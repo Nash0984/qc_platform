@@ -1,0 +1,98 @@
+/**
+ * Public Intake Stats — no authentication required.
+ *
+ * GET /api/public/intake-stats
+ *   Returns rolling-median completion time and average satisfaction score
+ *   from the intake_telemetry table.  Aggregate only — no PII.
+ *   Returns nulls when no data exists yet.
+ *
+ * POST /api/public/intake-stats
+ *   Records one anonymous session event.  Body: { durationSeconds: number,
+ *   satisfactionScore?: 1-5 }.  No user_id stored.
+ *
+ * Audit trail: neither endpoint calls auditLogService.log().
+ *   — GET returns anonymous aggregates (no forensic value).
+ *   — POST writes anonymous integers (not a case management event).
+ *   Routing either through the audit trail would add noise rows with zero
+ *   investigative value, compounding the high-volume logRequest problem
+ *   documented in audit-log-request-filter.md.
+ *
+ * Task #8884 — session telemetry wiring for IntakeAssistant.tsx stats strip.
+ */
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { db } from '../db';
+import { intakeTelemetry } from '../../cases/determinations/schema/eligibility.schema';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+const router = Router();
+
+interface IntakeStatsPayload {
+  medianCompletionSeconds: number | null;
+  avgSatisfactionScore: number | null;
+  sessionCount: number;
+  generatedAt: string;
+}
+
+const recordSchema = z.object({
+  durationSeconds: z.number().int().min(0).max(86400),
+  satisfactionScore: z.number().int().min(1).max(5).optional(),
+});
+
+/** @apiDoc {"title":"Get Intake Stats","auth":"none","description":"Returns rolling-median completion time and average satisfaction score from intake_telemetry. No PII — aggregate only."} */
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    const [row] = await db
+      .select({
+        medianSeconds: sql<number | null>`
+          percentile_cont(0.5) within group (
+            order by duration_seconds
+          ) filter (where duration_seconds is not null)
+        `,
+        avgScore: sql<number | null>`
+          round(avg(satisfaction_score)::numeric, 1)
+          filter (where satisfaction_score is not null)
+        `,
+        count: sql<number>`cast(count(*) as integer)`,
+      })
+      .from(intakeTelemetry);
+
+    const payload: IntakeStatsPayload = {
+      medianCompletionSeconds: row?.medianSeconds ?? null,
+      avgSatisfactionScore: row?.avgScore ?? null,
+      sessionCount: row?.count ?? 0,
+      generatedAt: new Date().toISOString(),
+    };
+
+    res.set('Cache-Control', 'no-store');
+    res.json(payload);
+  }),
+);
+
+/** @apiDoc {"title":"Record Intake Session","auth":"none","description":"Records an anonymous intake session (duration + optional satisfaction score). No user_id stored. No audit log."} */
+router.post(
+  '/',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = recordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error:
+          'durationSeconds (integer 0–86400) is required; satisfactionScore (1–5) is optional',
+      });
+      return;
+    }
+
+    await db.insert(intakeTelemetry).values({
+      durationSeconds: parsed.data.durationSeconds,
+      satisfactionScore: parsed.data.satisfactionScore ?? null,
+    });
+
+    res.status(201).json({ success: true });
+  }),
+);
+
+export default router;

@@ -1,0 +1,79 @@
+/**
+ * shared/utils/fnsEtQcGrouping.ts
+ *
+ * Pure helper for grouping partner activity submissions by FNS E&T component
+ * code for FNS Handbook 310 QC error-rate reporting.
+ *
+ * All seven standard component codes (7 CFR 273.7(e)(2)) are guaranteed to
+ * appear in the output — components with no submissions receive zeroed counts.
+ *
+ * Reference: FNS Handbook 310 — Quality Control Review Procedures
+ */
+
+import {
+  FNS_ET_ACTIVITY_CODES,
+  FNS_ET_CODE_LIST,
+  isFnsEtActivityCode,
+  type FnsEtActivityCode,
+} from '../constants/fnsEtActivityCodes';
+
+export interface PartnerSubmissionRow {
+  activityTypeCode: string;
+  hoursCertified?: string | number | null;
+  [key: string]: unknown;
+}
+
+export interface EtComponentQcGroup {
+  componentCode: FnsEtActivityCode;
+  componentLabel: string;
+  cfrCitation: string;
+  submissionCount: number;
+  totalHours: number;
+}
+
+/**
+ * Group an array of partner activity submissions by FNS E&T component code.
+ *
+ * Submissions with unrecognised codes are counted in a separate `unknownCount`
+ * field rather than silently dropped, preserving auditability.
+ *
+ * @param submissions - rows from partner_activity_submissions
+ * @returns one bucket per FNS code (all seven guaranteed) + unknownCount
+ */
+export function groupPartnerSubmissionsByEtComponent(
+  submissions: PartnerSubmissionRow[],
+): {
+  byComponent: EtComponentQcGroup[];
+  unknownCount: number;
+} {
+  const totals = new Map<FnsEtActivityCode, { count: number; hours: number }>();
+  for (const code of FNS_ET_CODE_LIST) {
+    totals.set(code, { count: 0, hours: 0 });
+  }
+
+  let unknownCount = 0;
+
+  for (const row of submissions) {
+    const code = row.activityTypeCode;
+    if (!isFnsEtActivityCode(code)) {
+      unknownCount++;
+      continue;
+    }
+    const bucket = totals.get(code)!;
+    bucket.count++;
+    bucket.hours += parseFloat(String(row.hoursCertified ?? 0)) || 0;
+  }
+
+  const byComponent: EtComponentQcGroup[] = FNS_ET_CODE_LIST.map((code) => {
+    const { count, hours } = totals.get(code)!;
+    return {
+      componentCode: code,
+      componentLabel: FNS_ET_ACTIVITY_CODES[code].label,
+      cfrCitation: FNS_ET_ACTIVITY_CODES[code].cfrCitation,
+      submissionCount: count,
+      totalHours: hours,
+    };
+  });
+
+  return { byComponent, unknownCount };
+}

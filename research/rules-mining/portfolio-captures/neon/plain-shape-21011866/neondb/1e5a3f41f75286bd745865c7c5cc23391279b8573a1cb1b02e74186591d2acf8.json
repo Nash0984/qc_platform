@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "plain-shape-21011866",
+    "branchId": "br-damp-bread-b8cdrjkt",
+    "database": "neondb"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/plain-shape-21011866/neondb-0.json",
+  "rawCaptureSha256": "1e5a3f41f75286bd745865c7c5cc23391279b8573a1cb1b02e74186591d2acf8",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": []
+}

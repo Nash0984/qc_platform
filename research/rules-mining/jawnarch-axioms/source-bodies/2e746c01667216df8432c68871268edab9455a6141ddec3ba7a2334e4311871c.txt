@@ -1,0 +1,488 @@
+// @adr ADR-057-cockatiel
+/**
+ * resilience.primitives.ts
+ *
+ * Pure, database-free resilience building blocks: circuit-breaker state,
+ * retry loop with exponential back-off, and an abortable-request factory.
+ *
+ * Design constraint — NO database imports, NO adapter imports.
+ * This file must remain a leaf node in the dependency graph so that any
+ * service (fdshAdapter, mefTransmission, twilioVoiceAdapter, aiProvider, …)
+ * can import these primitives without pulling the entire adapter ecosystem
+ * or the PostgreSQL connection pool into its module graph.
+ *
+ * Integration health monitoring (circuit-breaker state written to
+ * monitoringMetrics, adapter registry, stub-health reports) lives in
+ * integrationResilience.service.ts, which imports FROM this file.
+ *
+ * Architectural alignment:
+ *   ADR-009 / ADR-010 — single source of truth; no split-brain
+ *   Dependency constraint: resilience primitives must not import concrete
+ *     service adapters; service adapters import these primitives instead.
+ */
+
+import { z, type ZodSchema } from 'zod';
+import { logger } from '../shared/logger.service';
+import {
+  retry,
+  circuitBreaker,
+  timeout,
+  wrap,
+  handleAll,
+  handleWhen,
+  ExponentialBackoff,
+  ConsecutiveBreaker,
+  TimeoutStrategy,
+  noJitterGenerator,
+  CircuitState,
+  type CircuitBreakerPolicy,
+  type IPolicy,
+  type IDefaultPolicyContext,
+  type RetryPolicy,
+} from 'cockatiel';
+
+// ── Policy registry ──────────────────────────────────────────────────────────
+
+/**
+ * Module-level registry of every CircuitBreakerPolicy created by
+ * createResiliencePolicy.  Keyed by the policy name supplied in ResilienceConfig.
+ * The registry is intentionally process-scoped (not per-request) so that
+ * /api/health/ready always reflects the live breaker state.
+ */
+const _policyRegistry = new Map<string, CircuitBreakerPolicy>();
+
+export interface BreakerStatus {
+  name: string;
+  state: 'closed' | 'open' | 'half_open' | 'isolated';
+}
+
+/**
+ * Returns the current state of every registered circuit-breaker policy.
+ * Safe to call from any async context — reads are non-blocking.
+ */
+export function getBreakerStatuses(): BreakerStatus[] {
+  const result: BreakerStatus[] = [];
+  for (const [name, policy] of _policyRegistry.entries()) {
+    const raw = policy.state as number;
+    let state: BreakerStatus['state'];
+    if (raw === CircuitState.Open) {
+      state = 'open';
+    } else if (raw === CircuitState.HalfOpen) {
+      state = 'half_open';
+    } else if (raw === CircuitState.Isolated) {
+      state = 'isolated';
+    } else {
+      state = 'closed';
+    }
+    result.push({ name, state });
+  }
+  return result;
+}
+
+/**
+ * Returns the internal registry map for test access only.
+ * Production code should use getBreakerStatuses() instead.
+ * @internal
+ */
+export function _getPolicyRegistryForTest(): Map<string, CircuitBreakerPolicy> {
+  return _policyRegistry;
+}
+
+/**
+ * resetBreaker — manually forces a circuit-breaker policy back to the Closed
+ * state regardless of its current state (Open or Isolated).
+ *
+ * Implementation: calls `policy.isolate()` to obtain an isolation handle,
+ * then immediately calls `handle.dispose()`.  Cockatiel sets `innerState` to
+ * `Closed` when the last isolation handle is disposed, so this sequence is the
+ * canonical way to force-close a tripped or isolated breaker without waiting
+ * for the half-open timeout.
+ *
+ * @param name  The policy name as registered in `createResiliencePolicy`.
+ * @returns     `{ ok: true }` on success, or `{ ok: false, reason }` when the
+ *              name is not found in the registry.
+ */
+export function resetBreaker(
+  name: string,
+): { ok: true; reason?: undefined } | { ok: false; reason: string } {
+  const policy = _policyRegistry.get(name);
+  if (!policy) {
+    return {
+      ok: false,
+      reason: `No circuit breaker registered with name "${name}"`,
+    };
+  }
+  const handle = policy.isolate();
+  handle.dispose();
+  logger.info(`[resetBreaker] Circuit breaker manually closed`, { name });
+  return { ok: true };
+}
+
+// ── Public interfaces ────────────────────────────────────────────────────────
+
+export interface CircuitBreakerState {
+  failures: number;
+  lastFailureTime: number;
+  isOpen: boolean;
+  lastSuccessTime: number;
+}
+
+export interface ResilienceConfig {
+  serviceName: string;
+  timeoutMs: number;
+  maxRetries: number;
+  retryBaseDelayMs: number;
+  circuitBreakerThreshold: number;
+  circuitBreakerResetMs: number;
+  /**
+   * Optional hook called fire-and-forget whenever the circuit breaker transitions
+   * between open and closed states.  Intentionally untyped as a plain function so
+   * this file remains database-free — the caller (integrationResilience.service.ts)
+   * supplies a closure that performs the actual DB write.
+   */
+  onCircuitStateChange?: (
+    event: 'open' | 'closed',
+    serviceName: string,
+    failures: number,
+  ) => void;
+}
+
+// ── Internal defaults ────────────────────────────────────────────────────────
+
+const DEFAULT_CONFIG: Omit<ResilienceConfig, 'serviceName'> = {
+  timeoutMs: 30000,
+  maxRetries: 3,
+  retryBaseDelayMs: 1000,
+  circuitBreakerThreshold: 5,
+  circuitBreakerResetMs: 60000,
+};
+
+// ── Factory ──────────────────────────────────────────────────────────────────
+
+export function createResilienceConfig(
+  serviceName: string,
+  overrides?: Partial<Omit<ResilienceConfig, 'serviceName'>>,
+): ResilienceConfig {
+  return { serviceName, ...DEFAULT_CONFIG, ...overrides };
+}
+
+// ── Circuit-breaker state mutations ─────────────────────────────────────────
+
+export function isCircuitOpen(
+  state: CircuitBreakerState,
+  config: ResilienceConfig,
+): boolean {
+  if (!state.isOpen) return false;
+  if (Date.now() - state.lastFailureTime > config.circuitBreakerResetMs) {
+    state.isOpen = false;
+    state.failures = 0;
+    logger.info(`[${config.serviceName}] Circuit breaker reset (half-open)`, {
+      service: config.serviceName,
+    });
+    return false;
+  }
+  return true;
+}
+
+export function recordFailure(
+  state: CircuitBreakerState,
+  config: ResilienceConfig,
+): void {
+  state.failures++;
+  state.lastFailureTime = Date.now();
+  if (state.failures >= config.circuitBreakerThreshold) {
+    const alreadyOpen = state.isOpen;
+    state.isOpen = true;
+    logger.error(
+      `[${config.serviceName}] Circuit breaker OPEN after ${state.failures} failures`,
+      {
+        service: config.serviceName,
+        failures: state.failures,
+      },
+    );
+    if (!alreadyOpen) {
+      config.onCircuitStateChange?.('open', config.serviceName, state.failures);
+    }
+  }
+}
+
+export function recordSuccess(
+  state: CircuitBreakerState,
+  config?: Pick<ResilienceConfig, 'serviceName' | 'onCircuitStateChange'>,
+): void {
+  const wasOpen = state.isOpen;
+  state.failures = 0;
+  state.isOpen = false;
+  state.lastSuccessTime = Date.now();
+  if (wasOpen && config?.serviceName) {
+    logger.info(`[${config.serviceName}] Circuit breaker CLOSED (recovered)`, {
+      service: config.serviceName,
+    });
+    config.onCircuitStateChange?.('closed', config.serviceName, 0);
+  }
+}
+
+// ── Abortable request factory ────────────────────────────────────────────────
+
+/**
+ * createAbortableRequest — wraps a fetch-style function so that each call to
+ * the returned thunk creates a fresh AbortController, closing the underlying
+ * socket when withRetry's per-attempt timeout fires.
+ *
+ * Usage:
+ *   await withRetry(createAbortableRequest(signal => fetch(url, { signal })), config, state);
+ */
+export function createAbortableRequest<T>(
+  fn: (signal: AbortSignal) => Promise<T>,
+): () => Promise<T> {
+  return () => {
+    const controller = new AbortController();
+    const promise = fn(controller.signal);
+    promise.catch(() => {});
+    return promise;
+  };
+}
+
+// ── Inbound-shape validation ─────────────────────────────────────────────────
+
+/**
+ * validateInboundShape — parse and validate an upstream API response against a
+ * Zod schema, emitting a structured warning on mismatch (schema drift).
+ *
+ * Returns a discriminated union so callers can branch without try/catch:
+ *
+ *   const result = validateInboundShape(MySchema, raw, 'FdshWageRecord');
+ *   if (!result.success) {
+ *     // log drift, route to HITL, or return stub
+ *     return buildFallback();
+ *   }
+ *   const data = result.data; // fully typed
+ *
+ * Design: pure — no IO beyond the logger.warn call. This file must remain a
+ * leaf node in the dependency graph (no database, no adapter imports).
+ *
+ * @param schema   Zod schema for the expected upstream shape.
+ * @param data     Raw unknown value received from the upstream API.
+ * @param context  Short label used in the warning log (e.g., 'FDSH.WageRecord').
+ */
+export function validateInboundShape<T>(
+  schema: ZodSchema<T>,
+  data: unknown,
+  context: string,
+):
+  | { success: true; data: T; error?: undefined; issues?: undefined }
+  | { success: false; error: string; issues: z.ZodIssue[]; data?: undefined } {
+  const result = schema.safeParse(data);
+  if (result.success) {
+    return { success: true, data: result.data };
+  }
+  logger.warn(`[validateInboundShape] Schema drift detected: ${context}`, {
+    context,
+    issueCount: result.error.issues.length,
+    firstIssue: result.error.issues[0]?.message ?? 'unknown',
+    path: result.error.issues[0]?.path?.join('.') ?? '',
+  });
+  return {
+    success: false,
+    error: result.error.message,
+    issues: result.error.issues,
+  };
+}
+
+// ── Shared retry-policy builder ──────────────────────────────────────────────
+
+/**
+ * buildRetryPolicy — constructs a cockatiel RetryPolicy with exponential
+ * back-off and per-attempt structured logging.
+ *
+ * Exported so low-level callers (e.g. the DB pool query override) can use
+ * a retry-only policy without the circuit-breaker or timeout wrapper that
+ * createResiliencePolicy adds. All other callers should prefer
+ * createResiliencePolicy.
+ *
+ * @param config      ResilienceConfig (maxRetries, retryBaseDelayMs, serviceName).
+ * @param shouldRetry Predicate — return true if the error should be retried.
+ */
+export function buildRetryPolicy(
+  config: ResilienceConfig,
+  shouldRetry: (err: unknown) => boolean,
+): RetryPolicy {
+  const policy = retry(handleWhen(shouldRetry), {
+    maxAttempts: config.maxRetries - 1,
+    backoff: new ExponentialBackoff({
+      initialDelay: config.retryBaseDelayMs,
+      exponent: 2,
+      generator: noJitterGenerator,
+    }),
+  });
+
+  policy.onRetry((reason) => {
+    const errMsg =
+      'error' in reason ? reason.error.message : String(reason.value);
+    logger.warn(
+      `[${config.serviceName}] Retry ${reason.attempt}/${config.maxRetries} after ${reason.delay}ms`,
+      {
+        service: config.serviceName,
+        attempt: reason.attempt,
+        error: errMsg,
+      },
+    );
+  });
+
+  return policy;
+}
+
+// ── Default error-retryability predicate ────────────────────────────────────
+
+/**
+ * Returns true when the error should be retried.
+ *
+ * Permanent client errors (4xx, excluding 429 Too Many Requests which is
+ * transient) are NOT retried. The caller must attach a numeric `.status`
+ * property to the thrown Error for this detection to work:
+ *   Object.assign(new Error(`HTTP ${res.status}: …`), { status: res.status })
+ */
+function isRetryable(err: unknown): boolean {
+  const httpStatus = (err as { status?: unknown }).status;
+  if (typeof httpStatus !== 'number') return true; // non-HTTP errors are retried
+  if (httpStatus === 429) return true; // rate-limit is transient — always retry
+  return !(httpStatus >= 400 && httpStatus < 500);
+}
+
+// ── Cockatiel policy factory ─────────────────────────────────────────────────
+
+/**
+ * createResiliencePolicy — creates a composed cockatiel policy
+ * (circuit breaker → retry → per-attempt timeout) ready to wrap any async
+ * operation.
+ *
+ * Error-filter contract:
+ *   4xx HTTP errors (permanent client-side failures) are NOT retried. 429
+ *   Too Many Requests is the explicit exception — it is always retried.
+ *   Callers must attach a numeric `.status` property to thrown Errors.
+ *
+ * Callers that need a custom retry predicate (e.g. retry only 429, or only
+ * PostgreSQL transient codes) pass `options.shouldRetry`. All other resilience
+ * behaviour (CB, back-off shape, logging) is identical to the default.
+ *
+ * Circuit-breaker events are forwarded to `config.onCircuitStateChange` when
+ * provided so the caller (integrationResilience.service.ts) can write state
+ * to the DB without this file importing any DB module.
+ *
+ * Leaf-node constraint preserved: no database or adapter imports.
+ */
+export function createResiliencePolicy(
+  config: ResilienceConfig,
+  options?: { shouldRetry?: (err: unknown) => boolean },
+): IPolicy<IDefaultPolicyContext> {
+  const retryPolicy = buildRetryPolicy(
+    config,
+    options?.shouldRetry ?? isRetryable,
+  );
+
+  const breakerPolicy = circuitBreaker(handleAll, {
+    halfOpenAfter: config.circuitBreakerResetMs,
+    breaker: new ConsecutiveBreaker(config.circuitBreakerThreshold),
+  });
+
+  breakerPolicy.onBreak(() => {
+    logger.error(`[${config.serviceName}] Circuit breaker OPEN`, {
+      service: config.serviceName,
+    });
+    config.onCircuitStateChange?.(
+      'open',
+      config.serviceName,
+      config.circuitBreakerThreshold,
+    );
+  });
+
+  breakerPolicy.onReset(() => {
+    logger.info(`[${config.serviceName}] Circuit breaker CLOSED (recovered)`, {
+      service: config.serviceName,
+    });
+    config.onCircuitStateChange?.('closed', config.serviceName, 0);
+  });
+
+  breakerPolicy.onHalfOpen(() => {
+    logger.info(
+      `[${config.serviceName}] Circuit breaker half-open — allowing probe`,
+      {
+        service: config.serviceName,
+      },
+    );
+  });
+
+  _policyRegistry.set(config.serviceName, breakerPolicy);
+
+  const timeoutPolicy = timeout(config.timeoutMs, TimeoutStrategy.Aggressive);
+
+  return wrap(breakerPolicy, retryPolicy, timeoutPolicy);
+}
+
+// ── Retry loop (backward-compat shim) ────────────────────────────────────────
+
+/**
+ * withRetry — backward-compatible retry shim for callers that hold an external
+ * CircuitBreakerState (adapters, service layers).
+ *
+ * Internally delegates to buildRetryPolicy — the same shared cockatiel retry
+ * algorithm used by createResiliencePolicy — so the back-off shape, attempt
+ * accounting, and per-retry structured logging are identical across both paths.
+ *
+ * Differences from createResiliencePolicy:
+ *   1. Circuit-breaker is the caller-owned CircuitBreakerState, not cockatiel's
+ *      internal ConsecutiveBreaker. This preserves the state contract that
+ *      existing callers read (state.isOpen, state.failures, etc.).
+ *   2. Per-attempt timeout is a Promise.race so the error message remains
+ *      `"Timeout after ${timeoutMs}ms"` rather than cockatiel's TaskCancelledError.
+ *   3. 429 is treated as a permanent client error (same behaviour as pre-cockatiel
+ *      withRetry) so HTTP-adapter callers that must honour Retry-After headers
+ *      are not surprised by an automatic retry.
+ *
+ * 4xx HTTP errors (permanent client-side failures) are rethrown immediately
+ * without consuming any retry budget. The caller must attach a numeric `.status`
+ * property to the thrown Error for this detection to work; see fdshAdapter for
+ * the canonical pattern:
+ *   Object.assign(new Error(`HTTP ${res.status}: …`), { status: res.status })
+ */
+export async function withRetry<T>(
+  fn: () => Promise<T>,
+  config: ResilienceConfig,
+  state: CircuitBreakerState,
+): Promise<T> {
+  if (isCircuitOpen(state, config)) {
+    throw new Error(`Circuit breaker open for ${config.serviceName}`);
+  }
+
+  // Per-attempt timeout via Promise.race — preserves the `'Timeout after Xms'`
+  // error message contract that existing callers and tests depend on.
+  const timedFn = (): Promise<T> =>
+    Promise.race([
+      fn(),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error(`Timeout after ${config.timeoutMs}ms`)),
+          config.timeoutMs,
+        ),
+      ),
+    ]);
+
+  // Retry predicate: same 4xx pass-through as original, including 429.
+  const retryPolicy = buildRetryPolicy(config, (err: unknown) => {
+    const httpStatus = (err as { status?: unknown }).status;
+    return !(
+      typeof httpStatus === 'number' &&
+      httpStatus >= 400 &&
+      httpStatus < 500
+    );
+  });
+
+  try {
+    const result = await retryPolicy.execute(timedFn);
+    recordSuccess(state, config);
+    return result;
+  } catch (err) {
+    recordFailure(state, config);
+    throw err;
+  }
+}

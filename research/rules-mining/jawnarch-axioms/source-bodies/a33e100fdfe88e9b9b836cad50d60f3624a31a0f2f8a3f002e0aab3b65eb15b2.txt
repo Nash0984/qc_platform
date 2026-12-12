@@ -1,0 +1,132 @@
+// @control(7CFR/273.2-j): Illinois SNAP broad-based categorical eligibility (BBCE) — gross income limit raised to 165% FPL, asset test eliminated, per 89 Ill. Adm. Code § 112.64 and 7 CFR 273.2(j)
+// @control(42CFR/435.912): Illinois Medicaid — ACA expansion state; adults 138% FPL under 305 ILCS 5/5-2 and 42 CFR 435.912
+// @control(42USC/608a7): Illinois TANF — 60-month federal lifetime limit; no shorter state limit (305 ILCS 5/4-17; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): Illinois jurisdiction record scopes all eligibility workers to IL cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/IL.ts
+ *
+ * Illinois — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   Illinois IDHS (Department of Human Services) administers SNAP, TANF (TANF Cash),
+ *   and public assistance through local Family Community Resource Centers (FCRCs).
+ *   HFS (Healthcare and Family Services) administers Illinois Medicaid (Illinois All Kids /
+ *   Medicaid Assist). DCEO (Department of Commerce and Economic Opportunity) administers LIHEAP.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — IllinoisRulesEngine):
+ *   SNAP     — BBCE at 165% FPL; asset test eliminated (89 Ill. Adm. Code § 112.64; 7 CFR 273.2(j))
+ *   TANF     — Illinois TANF Cash; 60-month federal limit; no shorter state time limit
+ *              (305 ILCS 5/4-17; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — ACA expansion; adults 138% FPL (305 ILCS 5/5-2; ACA § 2001; 42 U.S.C. § 1396a)
+ *              Children <19: 313% FPL (All Kids CHIP); Pregnant: 213% FPL
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Child Care Assistance Programme (CCAP); income ceiling per IL state plan (45 CFR 98.20)
+ *   LIHEAP   — Administered by DCEO through community action agencies (42 U.S.C. § 8624)
+ */
+
+/** Base JurisdictionRecord for Illinois — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_IL',
+  code: 'IL',
+  name: 'Illinois',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * Illinois SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * Illinois holds a statewide BBCE waiver raising the gross income test to 165% FPL
+ * and eliminating the asset test. Net income test (100% FPL) still applies.
+ *
+ * Citation: 89 Ill. Adm. Code § 112.64; 305 ILCS 5/11-16.1; 7 CFR 273.2(j).
+ */
+export const IL_SNAP_OVERRIDES = {
+  bbceEnabled: true,
+  /** Gross income limit as a FPL percentage multiplier. */
+  grossIncomeLimitFplPct: 165,
+  /** Net income limit remains standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test waived under BBCE. */
+  assetTestWaived: true,
+  citations: [
+    '89 Ill. Adm. Code § 112.64',
+    '305 ILCS 5/11-16.1',
+    '7 CFR 273.2(j)',
+  ],
+} as const;
+
+/**
+ * Illinois TANF programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: IllinoisRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Illinois applies the full federal 60-month limit with no shorter state time limit.
+ * Illinois TANF Cash provides cash assistance through IDHS FCRCs.
+ *
+ * Citation: 305 ILCS 5/4-17; 42 U.S.C. § 608(a)(7).
+ */
+export const IL_TANF_OVERRIDES = {
+  programName: 'Illinois TANF Cash',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Lifetime limit in months (federal 60-month; Illinois applies full federal limit). */
+  lifetimeMonthLimit: 60,
+  citations: ['305 ILCS 5/4-17', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * Illinois Medicaid programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: IllinoisRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Illinois is an ACA expansion state. Illinois Medicaid (Medical Assistance) covers
+ * adults 19–64 at or below 138% FPL. HFS administers via HealthChoice Illinois
+ * managed care.
+ *
+ * Citations: 305 ILCS 5/5-2; ACA § 2001; 42 U.S.C. § 1396a.
+ */
+export const IL_MEDICAID_OVERRIDES = {
+  programName: 'Illinois Medicaid (Medical Assistance)',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64). */
+  adultFplPct: 138,
+  /** Children's coverage threshold (All Kids CHIP). */
+  childrenFplPct: 313,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 213,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['305 ILCS 5/5-2', 'ACA § 2001', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * Illinois LIHEAP overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: IllinoisRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Illinois LIHEAP is administered by DCEO through a network of community action agencies.
+ * Regular, emergency, and weatherisation components are available.
+ *
+ * Citation: 42 U.S.C. § 8624; Illinois LIHEAP State Plan.
+ */
+export const IL_LIHEAP_OVERRIDES = {
+  programName: 'Illinois LIHEAP / Home Energy Assistance',
+  administeredBy: 'Illinois DCEO / Community Action Agencies',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'Illinois LIHEAP State Plan'],
+} as const;

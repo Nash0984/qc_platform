@@ -1,0 +1,939 @@
+/**
+ * seedAdminBurden — Idempotent seed for all admin_burden_* tables.
+ *
+ * Populates baseline data required to demonstrate the Administrative Burden
+ * Reduction module, including:
+ *   - Burden components (learning, compliance, psychological)
+ *   - Config thresholds, colors, and labels
+ *   - Document requirements (SNAP, Medicaid, TANF)
+ *   - Uncertainty factors
+ *   - Equity metrics
+ *   - Staff feedback samples
+ *   - One active initiative ("Ex Parte Auto-Verification") with a start date
+ *     30 days ago so the dynamic reduction computation has data to work with
+ *   - Pre-initiative assessments (60–45 days ago, avg total_burden_score = 7.5)
+ *   - Post-initiative assessments (15–1 days ago, avg total_burden_score = 4.5)
+ *
+ * Dynamic reduction formula (computed at query time in getInitiatives):
+ *   actual_reduction_pct = ((avg_before - avg_after) / avg_before) * 100
+ *                        = ((7.5 - 4.5) / 7.5) * 100
+ *                        = 40.0 %
+ *
+ * All records use tenant_id = 'us' so they surface for every tenant.
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+
+const TENANT = 'us';
+
+async function tableIsEmpty(tableName: string): Promise<boolean> {
+  const res = await db.execute(
+    sql`SELECT COUNT(*)::int AS n FROM ${sql.identifier(tableName)} WHERE tenant_id = ${TENANT}`,
+  );
+  const rows = res.rows as Array<{ n: number }>;
+  return (rows[0]?.n ?? 0) === 0;
+}
+
+export async function seedAdminBurden(): Promise<void> {
+  await seedComponents();
+  await seedConfig();
+  await seedDocRequirements();
+  await seedUncertaintyFactors();
+  // Equity/compliance metrics are derived from governed case and workforce
+  // observations. Never seed synthetic demographic outcomes into production:
+  // an empty/insufficient dataset must remain explicitly unavailable.
+  await seedStaffFeedback();
+  await seedInitiativesAndAssessments();
+}
+
+async function seedComponents(): Promise<void> {
+  if (!(await tableIsEmpty('admin_burden_components'))) return;
+
+  await db.execute(sql`
+    INSERT INTO admin_burden_components
+      (tenant_id, component_code, component_name, component_category,
+       description, measurement_method, data_source, weight_factor, is_active)
+    VALUES
+      (${TENANT}, 'LEARN_ELIGIBILITY', 'Eligibility Rule Comprehension', 'learning',
+       'Applicant difficulty understanding which programs they qualify for',
+       'Survey score 0-10; lower = easier', 'Intake surveys + call-center escalations', 1.5, true),
+
+      (${TENANT}, 'LEARN_DOCS', 'Document Checklist Literacy', 'learning',
+       'Applicant ability to identify and assemble required documents',
+       'Return-trip rate for missing documents', 'Case worker observations', 1.2, true),
+
+      (${TENANT}, 'COMP_FORM', 'Application Form Complexity', 'compliance',
+       'Number of fields, conditional logic, and page length of application forms',
+       'Avg completion time in minutes; error rate per field', 'System telemetry', 1.4, true),
+
+      (${TENANT}, 'COMP_DOC', 'Documentation Burden Index', 'compliance',
+       'Total documents required weighted by difficulty of procurement',
+       'Sum of burden_weight per doc type required', 'Doc requirements table', 1.3, true),
+
+      (${TENANT}, 'PSYCH_STIGMA', 'Perceived Stigma Index', 'psychological',
+       'Applicant reluctance to apply due to social stigma',
+       'Opt-out rate at intake + denial-by-applicant-withdrawal rate', 'Exit interviews', 1.1, true),
+
+      (${TENANT}, 'PSYCH_UNCERTAINTY', 'Eligibility Uncertainty Score', 'psychological',
+       'Applicant uncertainty about whether they will be approved',
+       'Self-reported confidence score 1-5 at intake', 'Intake surveys', 1.0, true),
+
+      (${TENANT}, 'DOC_INSUFFICIENCY', 'Documentation Insufficiency Rate', 'compliance',
+       'Rate of rejected document submissions per case; auto-computed from document_verifications',
+       'rejected_count / total_count × 10 (0=no rejections, 10=all rejected)', 'Verdict engine', 1.2, true)
+    ON CONFLICT (program_code, parameter_key, jurisdiction_code, effective_date) DO UPDATE SET
+    jurisdiction_layer = EXCLUDED.jurisdiction_layer,
+    value_cents = EXCLUDED.value_cents,
+    value_percent = EXCLUDED.value_percent,
+    statutory_citation = EXCLUDED.statutory_citation,
+    status = EXCLUDED.status,
+    expires_at = EXCLUDED.expires_at,
+    unit = EXCLUDED.unit,
+    policy_engine_key = EXCLUDED.policy_engine_key,
+    created_at = EXCLUDED.created_at,
+    updated_at = EXCLUDED.updated_at
+  `);
+}
+
+async function seedConfig(): Promise<void> {
+  if (!(await tableIsEmpty('admin_burden_config'))) return;
+
+  const entries = [
+    ['threshold_severe', '7', 'threshold', 1],
+    ['threshold_high', '5', 'threshold', 2],
+    ['threshold_moderate', '3', 'threshold', 3],
+    ['color_severe', 'text-destructive', 'color', 4],
+    ['color_high', 'text-warning', 'color', 5],
+    ['color_moderate', 'text-warning', 'color', 6],
+    ['color_low', 'text-success', 'color', 7],
+    ['status_active', 'Active', 'label', 8],
+    ['status_piloting', 'Piloting', 'label', 9],
+    ['status_completed', 'Completed', 'label', 10],
+    ['status_planned', 'Planned', 'label', 11],
+    ['simplification_simplified', 'Simplified', 'label', 12],
+    ['simplification_database_verified', 'DB Verified', 'label', 13],
+    ['simplification_waived', 'Waived', 'label', 14],
+    ['simplification_standard', 'Standard', 'label', 15],
+  ];
+
+  for (const [key, value, type, order] of entries) {
+    await db.execute(sql`
+      INSERT INTO admin_burden_config (tenant_id, config_key, config_value, config_type, display_order)
+      VALUES (${TENANT}, ${key}, ${value}, ${type}, ${order})
+      ON CONFLICT (tenant_id, config_key) DO UPDATE SET
+    config_value   = EXCLUDED.config_value,
+    config_type    = EXCLUDED.config_type,
+    display_order  = EXCLUDED.display_order
+    `);
+  }
+}
+
+async function seedDocRequirements(): Promise<void> {
+  if (!(await tableIsEmpty('admin_burden_doc_requirements'))) return;
+
+  type DocRow = [
+    string,
+    string,
+    string,
+    boolean,
+    string,
+    string,
+    string,
+    number,
+    number,
+  ];
+  const docs: DocRow[] = [
+    [
+      'SNAP',
+      'IDENTITY_PHOTO',
+      'Government-issued Photo ID',
+      true,
+      "Passport, state ID, or driver's license accepted",
+      'in_person_review',
+      'database_verified',
+      1.0,
+      5,
+    ],
+    [
+      'SNAP',
+      'IDENTITY_SSN',
+      'Social Security Number Verification',
+      true,
+      'SSN card, W-2, or 1099 accepted',
+      'federal_data_match',
+      'database_verified',
+      0.8,
+      5,
+    ],
+    [
+      'SNAP',
+      'INCOME_PAYSTUB',
+      'Pay Stubs (last 30 days)',
+      true,
+      'Employer letter accepted if stubs unavailable',
+      'employer_verification',
+      'standard',
+      1.3,
+      20,
+    ],
+    [
+      'SNAP',
+      'INCOME_SELF',
+      'Self-Employment Income Statement',
+      false,
+      'IRS Schedule C or signed affidavit',
+      'irs_match',
+      'simplified',
+      1.5,
+      25,
+    ],
+    [
+      'SNAP',
+      'RESIDENCY_LEASE',
+      'Proof of Residence',
+      true,
+      'Utility bill, lease, or USPS mail',
+      'in_person_review',
+      'simplified',
+      0.9,
+      10,
+    ],
+    [
+      'SNAP',
+      'EXPENSE_UTILITY',
+      'Utility Expense Documentation',
+      false,
+      'Bill or provider statement',
+      'provider_query',
+      'waived',
+      0.7,
+      8,
+    ],
+
+    [
+      'MEDICAID',
+      'IDENTITY_PHOTO',
+      'Government-issued Photo ID',
+      true,
+      'Same as SNAP — shared verification',
+      'federal_data_match',
+      'database_verified',
+      1.0,
+      5,
+    ],
+    [
+      'MEDICAID',
+      'CITIZENSHIP',
+      'Citizenship / Immigration Status',
+      true,
+      'US birth certificate, passport, or SAVE verification',
+      'federal_save_query',
+      'database_verified',
+      1.2,
+      8,
+    ],
+    [
+      'MEDICAID',
+      'INCOME_PAYSTUB',
+      'Proof of Income',
+      true,
+      'Pay stubs, award letters, or SSA statement',
+      'irs_match',
+      'simplified',
+      1.1,
+      15,
+    ],
+    [
+      'MEDICAID',
+      'PREGNANCY_DOC',
+      'Pregnancy Verification',
+      false,
+      'Provider statement or hospital records',
+      'provider_query',
+      'waived',
+      0.6,
+      10,
+    ],
+    [
+      'MEDICAID',
+      'RESIDENCY_LEASE',
+      'Proof of State Residency',
+      true,
+      'Utility bill, lease agreement',
+      'in_person_review',
+      'simplified',
+      0.8,
+      10,
+    ],
+
+    [
+      'TANF',
+      'IDENTITY_PHOTO',
+      'Government-issued Photo ID',
+      true,
+      'State ID or passport',
+      'in_person_review',
+      'standard',
+      1.0,
+      5,
+    ],
+    [
+      'TANF',
+      'INCOME_PAYSTUB',
+      'Income Documentation',
+      true,
+      'Pay stubs or employer letter',
+      'employer_verification',
+      'standard',
+      1.3,
+      20,
+    ],
+    [
+      'TANF',
+      'CHILD_CUSTODY',
+      'Custody or Birth Certificate',
+      true,
+      'Court order or birth certificate',
+      'in_person_review',
+      'standard',
+      1.4,
+      15,
+    ],
+    [
+      'TANF',
+      'RESIDENCY_LEASE',
+      'Proof of Residence',
+      true,
+      'Lease, utility bill, or USPS mail',
+      'in_person_review',
+      'standard',
+      0.9,
+      10,
+    ],
+  ];
+
+  for (const [
+    prog,
+    type,
+    name,
+    required,
+    alt,
+    method,
+    simplification,
+    weight,
+    minutes,
+  ] of docs) {
+    await db.execute(sql`
+      INSERT INTO admin_burden_doc_requirements
+        (tenant_id, program_type, document_type, document_name, is_required,
+         alternative_accepted, verification_method, simplification_status,
+         burden_weight, estimated_minutes)
+      VALUES
+        (${TENANT}, ${prog}, ${type}, ${name}, ${required},
+         ${alt}, ${method}, ${simplification}, ${weight}, ${minutes})
+      ON CONFLICT (tenant_id, program_type, document_type) DO UPDATE SET
+    document_name         = EXCLUDED.document_name,
+    is_required           = EXCLUDED.is_required,
+    alternative_accepted  = EXCLUDED.alternative_accepted,
+    verification_method   = EXCLUDED.verification_method,
+    simplification_status = EXCLUDED.simplification_status,
+    burden_weight         = EXCLUDED.burden_weight,
+    estimated_minutes     = EXCLUDED.estimated_minutes
+    `);
+  }
+}
+
+async function seedUncertaintyFactors(): Promise<void> {
+  if (!(await tableIsEmpty('admin_burden_uncertainty_factors'))) return;
+
+  type FactorRow = [string, string, string, string, number, string, string];
+  const factors: FactorRow[] = [
+    [
+      'SNAP',
+      'SNAP_GROSS_NET',
+      'Gross vs. Net Income Calculation',
+      'eligibility_rules',
+      1.6,
+      'Explain deductions allowable; use side-by-side income calculator',
+      'Worker walks applicant through allowable deductions in real time',
+    ],
+    [
+      'SNAP',
+      'SNAP_ABAWD',
+      'ABAWD Work Requirement',
+      'eligibility_rules',
+      1.8,
+      'Plain-language ABAWD fact sheet + waiver status lookup',
+      'Confirm county waiver status; document good-cause exemption if applicable',
+    ],
+    [
+      'SNAP',
+      'SNAP_IEDSS_DELAY',
+      'State System Processing Delay',
+      'process_complexity',
+      1.2,
+      'Proactive status SMS or portal notification',
+      'Issue interim benefits if delay exceeds 5 business days',
+    ],
+
+    [
+      'MEDICAID',
+      'MCD_MAGI_CALC',
+      'MAGI Household Composition',
+      'eligibility_rules',
+      1.5,
+      'Auto-populate from tax filing data via IRS DEx',
+      'Gemini NLP guided household builder at intake',
+    ],
+    [
+      'MEDICAID',
+      'MCD_RETRO',
+      'Retroactive Coverage Window',
+      'eligibility_rules',
+      1.3,
+      'Explain 3-month retroactive eligibility in plain language',
+      'Generate retroactive claims automatically at approval',
+    ],
+
+    [
+      'TANF',
+      'TANF_WORK_REQT',
+      'Work Participation Requirement',
+      'eligibility_rules',
+      1.7,
+      'Checklist of qualifying activities + self-attestation form',
+      'Pre-approve qualifying activities at initial interview',
+    ],
+  ];
+
+  for (const [
+    prog,
+    code,
+    name,
+    category,
+    weight,
+    method,
+    resolution,
+  ] of factors) {
+    await db.execute(sql`
+      INSERT INTO admin_burden_uncertainty_factors
+        (tenant_id, program_type, factor_code, factor_name, factor_category,
+         uncertainty_weight, clarification_method, common_resolution, is_active)
+      VALUES
+        (${TENANT}, ${prog}, ${code}, ${name}, ${category},
+         ${weight}, ${method}, ${resolution}, true)
+      ON CONFLICT (tenant_id, program_type, factor_code) DO UPDATE SET
+    factor_name          = EXCLUDED.factor_name,
+    factor_category      = EXCLUDED.factor_category,
+    uncertainty_weight   = EXCLUDED.uncertainty_weight,
+    clarification_method = EXCLUDED.clarification_method,
+    common_resolution    = EXCLUDED.common_resolution,
+    is_active            = EXCLUDED.is_active
+    `);
+  }
+}
+
+async function seedEquityMetrics(): Promise<void> {
+  if (!(await tableIsEmpty('admin_burden_equity_metrics'))) return;
+
+  type MetricRow = [
+    string,
+    string,
+    string,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    boolean,
+    string | null,
+  ];
+  const period = '2025-Q4';
+  const metrics: MetricRow[] = [
+    [
+      'SNAP',
+      'race',
+      'White (Non-Hispanic)',
+      120,
+      5.2,
+      12.1,
+      0.72,
+      0.15,
+      0.38,
+      4.2,
+      false,
+      null,
+    ],
+    [
+      'SNAP',
+      'race',
+      'Black (Non-Hispanic)',
+      95,
+      6.8,
+      18.4,
+      0.61,
+      0.22,
+      0.54,
+      3.7,
+      true,
+      'Avg burden score 1.6 pts higher; documentation burden rate 16 pts higher than reference group',
+    ],
+    [
+      'SNAP',
+      'race',
+      'Hispanic/Latino',
+      88,
+      6.5,
+      16.2,
+      0.63,
+      0.19,
+      0.49,
+      3.5,
+      true,
+      'Language-barrier factor elevates contact frequency and processing delay',
+    ],
+    [
+      'SNAP',
+      'language',
+      'English',
+      210,
+      5.1,
+      11.8,
+      0.73,
+      0.14,
+      0.37,
+      4.3,
+      false,
+      null,
+    ],
+    [
+      'SNAP',
+      'language',
+      'Spanish',
+      75,
+      7.1,
+      19.6,
+      0.58,
+      0.25,
+      0.57,
+      3.4,
+      true,
+      'Processing time 7.8 days longer; approval rate 15 pts lower',
+    ],
+    [
+      'SNAP',
+      'disability',
+      'No Disability',
+      245,
+      5.3,
+      12.5,
+      0.7,
+      0.16,
+      0.4,
+      4.1,
+      false,
+      null,
+    ],
+    [
+      'SNAP',
+      'disability',
+      'With Disability',
+      58,
+      7.4,
+      22.3,
+      0.55,
+      0.28,
+      0.62,
+      3.2,
+      true,
+      'Documentation burden substantially higher; in-person office visits disproportionate',
+    ],
+
+    [
+      'MEDICAID',
+      'race',
+      'White (Non-Hispanic)',
+      98,
+      4.8,
+      10.2,
+      0.78,
+      0.12,
+      0.3,
+      4.5,
+      false,
+      null,
+    ],
+    [
+      'MEDICAID',
+      'race',
+      'Black (Non-Hispanic)',
+      82,
+      6.2,
+      15.7,
+      0.67,
+      0.18,
+      0.46,
+      3.8,
+      true,
+      'Churn rate 6 pts above reference; retroactive coverage under-utilized',
+    ],
+  ];
+
+  for (const [
+    prog,
+    category,
+    value,
+    size,
+    score,
+    days,
+    approval,
+    churn,
+    docRate,
+    courtesy,
+    flag,
+    notes,
+  ] of metrics) {
+    await db.execute(sql`
+      INSERT INTO admin_burden_equity_metrics
+        (tenant_id, reporting_period, program_type, demographic_category, demographic_value,
+         sample_size, avg_burden_score, avg_processing_days, approval_rate, churn_rate,
+         documentation_burden_rate, staff_courtesy_avg, disparity_flag, disparity_notes)
+      VALUES
+        (${TENANT}, ${period}, ${prog}, ${category}, ${value},
+         ${size}, ${score}, ${days}, ${approval}, ${churn},
+         ${docRate}, ${courtesy}, ${flag}, ${notes})
+      ON CONFLICT (tenant_id, reporting_period, program_type, demographic_category, demographic_value) DO UPDATE SET
+    sample_size                  = EXCLUDED.sample_size,
+    avg_burden_score             = EXCLUDED.avg_burden_score,
+    avg_processing_days          = EXCLUDED.avg_processing_days,
+    approval_rate                = EXCLUDED.approval_rate,
+    churn_rate                   = EXCLUDED.churn_rate,
+    documentation_burden_rate    = EXCLUDED.documentation_burden_rate,
+    staff_courtesy_avg           = EXCLUDED.staff_courtesy_avg,
+    disparity_flag               = EXCLUDED.disparity_flag,
+    disparity_notes              = EXCLUDED.disparity_notes
+    `);
+  }
+}
+
+async function seedStaffFeedback(): Promise<void> {
+  if (!(await tableIsEmpty('admin_burden_staff_feedback'))) return;
+
+  type FeedbackRow = [string, number, number, number, number, boolean, string];
+  const rows: FeedbackRow[] = [
+    [
+      'in_person',
+      5,
+      5,
+      4,
+      8,
+      true,
+      'Staff was extremely helpful explaining the income deduction rules.',
+    ],
+    [
+      'phone',
+      4,
+      4,
+      5,
+      12,
+      true,
+      'Clear explanation of ABAWD waiver status for my county.',
+    ],
+    [
+      'in_person',
+      3,
+      4,
+      3,
+      35,
+      false,
+      'Had to return because the document checklist was incomplete.',
+    ],
+    [
+      'phone',
+      5,
+      5,
+      5,
+      5,
+      true,
+      'Issue resolved in one call. Very courteous and efficient.',
+    ],
+    [
+      'in_person',
+      2,
+      3,
+      2,
+      60,
+      false,
+      'Long wait time. Needed multiple follow-up contacts.',
+    ],
+    [
+      'portal',
+      4,
+      4,
+      4,
+      0,
+      true,
+      'Portal submission was smooth once I found the right form.',
+    ],
+    [
+      'phone',
+      5,
+      5,
+      5,
+      7,
+      true,
+      'Worker proactively identified an additional deduction I was eligible for.',
+    ],
+    [
+      'in_person',
+      3,
+      3,
+      3,
+      20,
+      true,
+      'Office was helpful but the paperwork itself is confusing.',
+    ],
+  ];
+
+  for (const [type, courtesy, helpful, clarity, wait, resolved, text] of rows) {
+    await db.execute(sql`
+      INSERT INTO admin_burden_staff_feedback
+        (tenant_id, interaction_type, courtesy_rating, helpfulness_rating, clarity_rating,
+         wait_time_minutes, issue_resolved, feedback_text)
+      VALUES
+        (${TENANT}, ${type}, ${courtesy}, ${helpful}, ${clarity},
+         ${wait}, ${resolved}, ${text})
+      ON CONFLICT (tenant_id, interaction_type) DO UPDATE SET
+    courtesy_rating     = EXCLUDED.courtesy_rating,
+    helpfulness_rating  = EXCLUDED.helpfulness_rating,
+    clarity_rating      = EXCLUDED.clarity_rating,
+    wait_time_minutes   = EXCLUDED.wait_time_minutes,
+    issue_resolved      = EXCLUDED.issue_resolved,
+    feedback_text       = EXCLUDED.feedback_text
+    `);
+  }
+}
+
+async function seedInitiativesAndAssessments(): Promise<void> {
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const implDate = thirtyDaysAgo.toISOString().slice(0, 10);
+
+  await db.execute(sql`
+    INSERT INTO admin_burden_initiatives
+      (tenant_id, initiative_code, initiative_name, target_component, description,
+       implementation_date, status, expected_reduction_pct, affected_programs, metrics)
+    VALUES
+      (${TENANT}, 'INIT_EXPARTS_AUTO', 'Ex Parte Auto-Verification',
+       'COMP_DOC',
+       'Automated data matches via FDSH, IRS DEx, and TWN eliminate manual document submission for income and identity verification, reducing documentation burden for SNAP and Medicaid applicants.',
+       ${implDate}, 'active', 35,
+       ARRAY['SNAP', 'MEDICAID'],
+       ${{ dataMatchSuccessRate: null, documentsEliminated: null, avgTimeSaved: null }}::jsonb),
+
+      (${TENANT}, 'INIT_DIGITAL_UPLOAD', 'Digital Document Upload Portal',
+       'LEARN_DOCS',
+       'Self-service document upload portal with guided checklist to eliminate return trips for missing documentation.',
+       NULL, 'planned', 20,
+       ARRAY['SNAP', 'TANF', 'MEDICAID'],
+       ${{}}::jsonb),
+
+      (${TENANT}, 'INIT_PLAIN_LANG', 'Plain-Language Notice Redesign',
+       'PSYCH_UNCERTAINTY',
+       'Redesign all applicant notices and letters using Grade-6 reading level, plain-language standards (EO 13563), reducing eligibility uncertainty and appeal rates.',
+       NULL, 'piloting', 15,
+       ARRAY['SNAP', 'MEDICAID', 'TANF'],
+       ${{}}::jsonb)
+    ON CONFLICT (tenant_id, initiative_code) DO UPDATE SET
+    initiative_name = EXCLUDED.initiative_name,
+    target_component = EXCLUDED.target_component,
+    description = EXCLUDED.description,
+    implementation_date = EXCLUDED.implementation_date,
+    status = EXCLUDED.status,
+    expected_reduction_pct = EXCLUDED.expected_reduction_pct,
+    affected_programs = EXCLUDED.affected_programs,
+    metrics = EXCLUDED.metrics
+  `);
+
+  const existingAssess = await db.execute(sql`
+    SELECT COUNT(*)::int AS n FROM admin_burden_assessments WHERE tenant_id = ${TENANT}
+  `);
+  const assessRows = existingAssess.rows as Array<{ n: number }>;
+  if ((assessRows[0]?.n ?? 0) > 0) {
+    return;
+  }
+
+  type AssessRow = [number, number, string, string, number, string];
+  const preInitiative: AssessRow[] = [
+    [
+      60,
+      7.8,
+      'SNAP',
+      'high',
+      45,
+      'PRE-INITIATIVE: High documentation burden; applicant made 3 return trips for missing pay stubs.',
+    ],
+    [
+      58,
+      7.2,
+      'SNAP',
+      'high',
+      52,
+      'PRE-INITIATIVE: Income self-attestation rejected; manual reverification required.',
+    ],
+    [
+      55,
+      7.5,
+      'MEDICAID',
+      'high',
+      38,
+      'PRE-INITIATIVE: Citizenship doc held up case for 2 weeks.',
+    ],
+    [
+      53,
+      7.6,
+      'SNAP',
+      'high',
+      48,
+      'PRE-INITIATIVE: Applicant unable to produce SSN card; delayed 5 days.',
+    ],
+    [
+      50,
+      7.4,
+      'MEDICAID',
+      'high',
+      41,
+      'PRE-INITIATIVE: Manual income verification from employer took 12 days.',
+    ],
+    [
+      47,
+      7.3,
+      'SNAP',
+      'high',
+      55,
+      'PRE-INITIATIVE: Utility expense documentation not accepted initially.',
+    ],
+    [
+      45,
+      7.5,
+      'SNAP',
+      'high',
+      43,
+      'PRE-INITIATIVE: 4 documents required; 2 required re-submission.',
+    ],
+    [
+      44,
+      7.8,
+      'MEDICAID',
+      'high',
+      37,
+      'PRE-INITIATIVE: Language barrier created documentation confusion.',
+    ],
+  ];
+
+  const postInitiative: AssessRow[] = [
+    [
+      15,
+      4.8,
+      'SNAP',
+      'moderate',
+      18,
+      'POST-INITIATIVE: Identity matched via FDSH; no ID submission required.',
+    ],
+    [
+      13,
+      4.2,
+      'SNAP',
+      'moderate',
+      15,
+      'POST-INITIATIVE: Income verified via IRS DEx; zero paper stubs required.',
+    ],
+    [
+      11,
+      4.5,
+      'MEDICAID',
+      'moderate',
+      20,
+      'POST-INITIATIVE: SAVE query resolved citizenship; instant approval.',
+    ],
+    [
+      9,
+      4.6,
+      'SNAP',
+      'moderate',
+      16,
+      'POST-INITIATIVE: TWN employment match eliminated pay stub requirement.',
+    ],
+    [
+      7,
+      4.3,
+      'MEDICAID',
+      'moderate',
+      22,
+      'POST-INITIATIVE: Employer income confirmed via federal data match.',
+    ],
+    [
+      5,
+      4.4,
+      'SNAP',
+      'moderate',
+      14,
+      'POST-INITIATIVE: Applicant needed only 1 document vs. 4 previously.',
+    ],
+    [
+      3,
+      4.5,
+      'SNAP',
+      'moderate',
+      17,
+      'POST-INITIATIVE: Full ex parte verification completed in one session.',
+    ],
+    [
+      1,
+      4.2,
+      'MEDICAID',
+      'moderate',
+      19,
+      'POST-INITIATIVE: Zero return trips; all data sourced from federal matches.',
+    ],
+  ];
+
+  for (const [daysAgo, score, prog, level, minutes, notes] of preInitiative) {
+    const assessDate = new Date();
+    assessDate.setDate(assessDate.getDate() - daysAgo);
+    await db.execute(sql`
+      INSERT INTO admin_burden_assessments
+        (tenant_id, program_type, assessment_date, assessment_type, total_burden_score,
+         burden_level, time_spent_minutes, notes)
+      VALUES
+        (${TENANT}, ${prog}, ${assessDate.toISOString()}, 'case_review', ${score},
+         ${level}, ${minutes}, ${notes})
+      ON CONFLICT (tenant_id, program_type, assessment_date, assessment_type) DO UPDATE SET
+    total_burden_score  = EXCLUDED.total_burden_score,
+    burden_level        = EXCLUDED.burden_level,
+    time_spent_minutes  = EXCLUDED.time_spent_minutes,
+    notes               = EXCLUDED.notes
+    `);
+  }
+
+  for (const [daysAgo, score, prog, level, minutes, notes] of postInitiative) {
+    const assessDate = new Date();
+    assessDate.setDate(assessDate.getDate() - daysAgo);
+    await db.execute(sql`
+      INSERT INTO admin_burden_assessments
+        (tenant_id, program_type, assessment_date, assessment_type, total_burden_score,
+         burden_level, time_spent_minutes, notes)
+      VALUES
+        (${TENANT}, ${prog}, ${assessDate.toISOString()}, 'case_review', ${score},
+         ${level}, ${minutes}, ${notes})
+      ON CONFLICT (tenant_id, program_type, assessment_date, assessment_type) DO UPDATE SET
+    total_burden_score  = EXCLUDED.total_burden_score,
+    burden_level        = EXCLUDED.burden_level,
+    time_spent_minutes  = EXCLUDED.time_spent_minutes,
+    notes               = EXCLUDED.notes
+    `);
+  }
+}

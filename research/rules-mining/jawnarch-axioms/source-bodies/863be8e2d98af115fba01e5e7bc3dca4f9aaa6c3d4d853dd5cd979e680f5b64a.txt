@@ -1,0 +1,13 @@
+/**
+ * Explicit existing source namespaces, not a general state-prefix stripper.
+ * MEDASSIST remains distinct from ordinary Medicaid parameter authority.
+ */
+const sourceProgramNamespaces = new Map([
+  ['MD_MEDASSIST', 'MEDASSIST'],
+  ['GA_MEDICAID', 'MEDICAID'],
+]);
+
+export function normalizeFplParameterProgramCode(programCode: string): string {
+  const code = programCode.trim().toUpperCase();
+  return sourceProgramNamespaces.get(code) ?? code;
+}

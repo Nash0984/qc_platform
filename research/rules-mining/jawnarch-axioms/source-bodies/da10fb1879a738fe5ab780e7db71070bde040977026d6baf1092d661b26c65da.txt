@@ -1,0 +1,23 @@
+/**
+ * seedMultiStateLocalTaxRates — IN/OH/PA/NY/CA local tax rates for local_tax_rates table.
+ *
+ * Multi-state reference data required by the tax engine for all tenants.
+ * Safe to run unconditionally on every clean install — not Maryland-specific demo data.
+ *
+ * Delegates to seedMultiStateLocalTaxRates() in seedMarylandTenantParams.ts which
+ * holds the canonical data arrays (IN COIT, OH RITA, PA EIT, NY City/Yonkers, CA SDI).
+ *
+ * Included in the critical seed runner (seed-critical.ts) so that
+ * policyParams.service.getLocalTaxRate() can resolve rates for VITA
+ * preparation workflows across all supported jurisdictions without requiring
+ * SEED_DEMO_DATA=true.
+ *
+ * Statutory sources:
+ *   IN: Indiana DOR — County Tax Rates for Withholding TY2025
+ *   OH: Regional Income Tax Agency (RITA) — Municipal Income Tax Rates 2025
+ *   PA: PA DCED — Municipal EIT Rates TY2025
+ *   NY: NY Tax Law § 1304 (NYC); § 1330 (Yonkers surcharge)
+ *   CA: Cal. Unemp. Ins. Code § 984; EDD SDI Rate Notice TY2025 (AB 1107)
+ */
+
+export { seedMultiStateLocalTaxRates } from './seedMarylandTenantParams';

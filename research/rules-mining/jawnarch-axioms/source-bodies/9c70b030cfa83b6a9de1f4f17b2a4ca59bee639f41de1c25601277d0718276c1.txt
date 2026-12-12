@@ -1,0 +1,56 @@
+{
+  "classification": "non-runtime historical literals",
+  "approvalStatus": "not asserted",
+  "note": "Preserves former SSI supplement fallback values and their source comments. The comments are not evidence of approval or accuracy.",
+  "sources": [
+    {
+      "formerLocation": "benefitCalculationEngine state supplement map",
+      "unit": "monthly cents",
+      "values": {
+        "CA": 16000,
+        "NY": 8700,
+        "MA": 15000,
+        "CT": 5900,
+        "VA": 0,
+        "MD": 0,
+        "PA": 2750,
+        "DC": 0,
+        "NM": 0,
+        "TX": 0,
+        "FL": 0
+      },
+      "formerComments": [
+        "California SSP: +$160/month (Welf. & Inst. Code § 12200)",
+        "New York SSP: +$87/month (Social Services Law § 209)",
+        "Massachusetts EAEDC supplement: +$150/month (M.G.L. c. 117A)",
+        "Connecticut SSP: +$59/month (CGS § 17b-600)",
+        "Pennsylvania SSP: +$27.50/month (62 Pa. C.S. § 4301)"
+      ]
+    },
+    {
+      "formerLocation": "ssiRulesEngine state supplement fallback map",
+      "unit": "monthly cents by recipient type",
+      "values": {
+        "CA": {
+          "individual": 16072,
+          "couple": 40714
+        },
+        "NY": {
+          "individual": 8700,
+          "couple": 0
+        },
+        "MA": {
+          "individual": 11439,
+          "couple": 0
+        },
+        "PA": {
+          "individual": 2740,
+          "couple": 0
+        }
+      },
+      "formerComments": [
+        "The values were labelled as a fallback under 42 U.S.C. § 1382e."
+      ]
+    }
+  ]
+}

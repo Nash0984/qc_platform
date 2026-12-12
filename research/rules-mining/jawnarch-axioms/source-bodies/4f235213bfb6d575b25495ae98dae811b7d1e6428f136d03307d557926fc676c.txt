@@ -1,0 +1,502 @@
+/**
+ * Seed: Program × Jurisdiction Citations
+ *
+ * Populates `program_jurisdiction_citations` from the canonical in-process
+ * registry in `shared/citations/citationResolver.ts`.
+ *
+ * Pattern: same as seedStateEitcRates — the TypeScript constants are the
+ * single source of truth; the DB table is a queryable, admin-overridable
+ * mirror that feeds API responses and the admin citation editor UI.
+ *
+ * ON CONFLICT: skips existing rows (seed = idempotent baseline).
+ * Admin overrides (is_override = true) are never touched by this seed.
+ *
+ * Task #8855 — Jurisdiction-aware regulatory citations
+ */
+
+import { eq, and, inArray, sql } from 'drizzle-orm';
+import { db } from '../../infrastructure/database';
+import { programJurisdictionCitations } from '../../../shared/citations/schema';
+import {
+  PROGRAM_JURISDICTION_CITATIONS,
+  FEDERAL_FLOOR_CITATIONS_FOR_SEED,
+  NOTICE_CITATION_OVERRIDES,
+} from '../../../shared/citations/citationResolver';
+import { SUPPORTED_JURISDICTION_CODES } from '../../../shared/schema/enums';
+
+/**
+ * Generic, real (not invented) legal-research fallback URL used only when a
+ * source citation array (jurisdictions/*.ts, engine/z3/jurisdictionRules/*.rules.ts)
+ * has no dedicated codeUrl of its own — same fallback pattern already used by
+ * citationResolver.ts#resolveNoticeCitations for override citations without a
+ * standalone URL. The citation TEXT itself is always moved verbatim from the
+ * source file; only the pointer URL is generic. ADR-080.
+ */
+const GENERIC_CODE_URL_FALLBACK = 'https://www.ecfr.gov/current';
+
+/** Two/three-letter state postal codes with a `jurisdictions/states/<CODE>.ts` file. */
+const JURISDICTION_STATE_CODES = [
+  'AK',
+  'AL',
+  'AR',
+  'AZ',
+  'CA',
+  'CO',
+  'CT',
+  'DE',
+  'FL',
+  'GA',
+  'HI',
+  'IA',
+  'ID',
+  'IL',
+  'IN',
+  'KS',
+  'KY',
+  'LA',
+  'MA',
+  'MD',
+  'ME',
+  'MI',
+  'MN',
+  'MO',
+  'MS',
+  'MT',
+  'NC',
+  'ND',
+  'NE',
+  'NH',
+  'NJ',
+  'NM',
+  'NV',
+  'NY',
+  'OH',
+  'OK',
+  'OR',
+  'PA',
+  'RI',
+  'SC',
+  'SD',
+  'TN',
+  'TX',
+  'UT',
+  'VA',
+  'VT',
+  'WA',
+  'WI',
+  'WV',
+  'WY',
+];
+
+/** The 7 states with no jurisdictions/*.ts override data — sourced from z3 stateRules instead. */
+const Z3_GAP_STATE_CODES = ['ct', 'ia', 'ks', 'ms', 'ne', 'nv', 'ok'];
+
+interface ExtractedGeneralCitation {
+  programCode: string;
+  jurisdictionCode: string;
+  citationText: string;
+  sourceType: 'state' | 'local';
+}
+
+/**
+ * Extracts `programCode`/`jurisdictionCode`/`citations[]` triples from a
+ * `jurisdictions/*.ts` module's named `<CODE>_<PROGRAM>_OVERRIDES` exports.
+ * Data is moved verbatim — no rewording, no re-verification (ADR-080 §4).
+ */
+function extractFromJurisdictionModule(
+  mod: Record<string, unknown>,
+  jurisdictionCode: string,
+): ExtractedGeneralCitation[] {
+  const out: ExtractedGeneralCitation[] = [];
+  for (const [exportName, value] of Object.entries(mod)) {
+    const match = /^[A-Z]{2,3}_([A-Z]+)_OVERRIDES$/.exec(exportName);
+    if (!match) continue;
+    const programCode = match[1];
+    const citations = (value as { citations?: unknown })?.citations;
+    if (!Array.isArray(citations)) continue;
+    for (const citationText of citations) {
+      if (typeof citationText !== 'string' || citationText.trim().length === 0)
+        continue;
+      out.push({
+        programCode,
+        jurisdictionCode,
+        citationText,
+        sourceType: 'state',
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Extracts `programCode`/`jurisdictionCode`/`statutoryCitation` triples from a
+ * `engine/z3/jurisdictionRules/<code>.rules.ts` module's `<CODE>_AXIOMS` export, for
+ * the 7 states with no `jurisdictions/*.ts` override data (ADR-080 §"Revision").
+ */
+function extractFromZ3RulesModule(
+  mod: Record<string, unknown>,
+  jurisdictionCode: string,
+): ExtractedGeneralCitation[] {
+  const out: ExtractedGeneralCitation[] = [];
+  const seen = new Set<string>();
+  for (const [exportName, value] of Object.entries(mod)) {
+    if (!/^[A-Z]{2}_AXIOMS$/.test(exportName) || !Array.isArray(value))
+      continue;
+    for (const axiom of value as Array<{
+      programCode?: string;
+      statutoryCitation?: string;
+    }>) {
+      const rawProgramCode = axiom.programCode;
+      const statutoryCitation = axiom.statutoryCitation;
+      if (!rawProgramCode || !statutoryCitation) continue;
+      const programCode = rawProgramCode.split('_')[1]?.toUpperCase();
+      if (!programCode) continue;
+      // statutoryCitation is often a "; "-joined bundle of multiple citations —
+      // split it into individual rows, same granularity as jurisdictions/*.ts.
+      for (const citationText of statutoryCitation
+        .split(';')
+        .map((s) => s.trim())) {
+        if (citationText.length === 0) continue;
+        const key = `${programCode}:${citationText}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({
+          programCode,
+          jurisdictionCode,
+          citationText,
+          sourceType: 'state',
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Sources the ADR-080 `'GENERAL'`-sentinel general-program-citation rows for
+ * the 46 states + PR not already covered by the 12-state curated
+ * `PROGRAM_JURISDICTION_CITATIONS` data in citationResolver.ts.
+ */
+async function collectExtendedGeneralCitations(): Promise<
+  ExtractedGeneralCitation[]
+> {
+  const results: ExtractedGeneralCitation[] = [];
+
+  for (const code of JURISDICTION_STATE_CODES) {
+    try {
+      const mod: Record<string, unknown> = await import(
+        `../../../jurisdictions/states/${code}`
+      );
+      results.push(...extractFromJurisdictionModule(mod, code));
+    } catch (err) {
+      console.warn(
+        `[seedProgramJurisdictionCitations] Failed to load jurisdictions/states/${code}.ts`,
+        err,
+      );
+    }
+  }
+
+  try {
+    const dcMod: Record<string, unknown> =
+      await import('../../../jurisdictions/dc.ts');
+    results.push(...extractFromJurisdictionModule(dcMod, 'DC'));
+  } catch (err) {
+    console.warn(
+      '[seedProgramJurisdictionCitations] Failed to load jurisdictions/dc.ts',
+      err,
+    );
+  }
+
+  try {
+    const prMod: Record<string, unknown> =
+      await import('../../../jurisdictions/territories/PR.ts');
+    results.push(...extractFromJurisdictionModule(prMod, 'PR'));
+  } catch (err) {
+    console.warn(
+      '[seedProgramJurisdictionCitations] Failed to load jurisdictions/territories/PR.ts',
+      err,
+    );
+  }
+
+  for (const code of Z3_GAP_STATE_CODES) {
+    try {
+      const mod: Record<string, unknown> = await import(
+        `../../../engine/z3/jurisdictionRules/${code}.rules`
+      );
+      results.push(...extractFromZ3RulesModule(mod, code.toUpperCase()));
+    } catch (err) {
+      console.warn(
+        `[seedProgramJurisdictionCitations] Failed to load engine/z3/jurisdictionRules/${code}.rules.ts`,
+        err,
+      );
+    }
+  }
+
+  return results;
+}
+
+export async function seedProgramJurisdictionCitations(): Promise<void> {
+  console.log(
+    '[seedProgramJurisdictionCitations] Seeding program_jurisdiction_citations...',
+  );
+
+  let inserted = 0;
+  let skipped = 0;
+
+  for (const [programCode, jurisdictionMap] of Object.entries(
+    PROGRAM_JURISDICTION_CITATIONS,
+  )) {
+    for (const [jurisdictionCode, citations] of Object.entries(
+      jurisdictionMap,
+    )) {
+      for (let i = 0; i < citations.length; i++) {
+        const citation = citations[i];
+        const priority =
+          citation.sourceType === 'local'
+            ? 0
+            : citation.sourceType === 'state'
+              ? 10
+              : 100;
+
+        const result = await db
+          .insert(programJurisdictionCitations)
+          .values({
+            programCode,
+            jurisdictionCode,
+            citationText: citation.citationText,
+            codeUrl: citation.codeUrl,
+            sourceType: citation.sourceType,
+            priority,
+            isOverride: false,
+            isActive: true,
+            notes: `Seeded from shared/citations/citationResolver.ts (Task #8855)`,
+            createdBy: 'seed:task8855',
+          })
+          .onConflictDoUpdate({
+            target: programJurisdictionCitations.id,
+            set: {
+              programCode: sql`EXCLUDED.program_code`,
+              jurisdictionCode: sql`EXCLUDED.jurisdiction_code`,
+              noticeType: sql`EXCLUDED.notice_type`,
+              citationText: sql`EXCLUDED.citation_text`,
+              codeUrl: sql`EXCLUDED.code_url`,
+              sourceType: sql`EXCLUDED.source_type`,
+              priority: sql`EXCLUDED.priority`,
+              isOverride: sql`EXCLUDED.is_override`,
+              isActive: sql`EXCLUDED.is_active`,
+              notes: sql`EXCLUDED.notes`,
+              createdBy: sql`EXCLUDED.created_by`,
+            },
+          })
+          .returning({ id: programJurisdictionCitations.id });
+
+        if (result.length > 0) {
+          inserted++;
+        } else {
+          skipped++;
+        }
+      }
+    }
+  }
+
+  // Also seed the federal floor entries so callers can query the DB
+  // without needing the in-process fallback for federal citations.
+  for (const [programCode, citation] of Object.entries(
+    FEDERAL_FLOOR_CITATIONS_FOR_SEED,
+  )) {
+    const result = await db
+      .insert(programJurisdictionCitations)
+      .values({
+        programCode,
+        jurisdictionCode: 'us',
+        citationText: citation.citationText,
+        codeUrl: citation.codeUrl,
+        sourceType: 'federal',
+        priority: 100,
+        isOverride: false,
+        isActive: true,
+        notes:
+          'Federal floor — seeded from shared/citations/citationResolver.ts (Task #8855)',
+        createdBy: 'seed:task8855',
+      })
+      .onConflictDoUpdate({
+        target: programJurisdictionCitations.id,
+        set: {
+          programCode: sql`EXCLUDED.program_code`,
+          jurisdictionCode: sql`EXCLUDED.jurisdiction_code`,
+          noticeType: sql`EXCLUDED.notice_type`,
+          citationText: sql`EXCLUDED.citation_text`,
+          codeUrl: sql`EXCLUDED.code_url`,
+          sourceType: sql`EXCLUDED.source_type`,
+          priority: sql`EXCLUDED.priority`,
+          isOverride: sql`EXCLUDED.is_override`,
+          isActive: sql`EXCLUDED.is_active`,
+          notes: sql`EXCLUDED.notes`,
+          createdBy: sql`EXCLUDED.created_by`,
+        },
+      })
+      .returning({ id: programJurisdictionCitations.id });
+
+    if (result.length > 0) {
+      inserted++;
+    } else {
+      skipped++;
+    }
+  }
+
+  // ADR-080 (Task #10516): seed the 'GENERAL'-sentinel row for the ~46 states + PR not
+  // already covered above, sourced from jurisdictions/*.ts and engine/z3/jurisdictionRules/*.rules.ts
+  // (real, already-existing, already-legally-sourced data — no fabrication).
+  const extendedGeneralCitations = await collectExtendedGeneralCitations();
+  for (const citation of extendedGeneralCitations) {
+    const codeUrl =
+      FEDERAL_FLOOR_CITATIONS_FOR_SEED[citation.programCode]?.codeUrl ??
+      GENERIC_CODE_URL_FALLBACK;
+
+    const result = await db
+      .insert(programJurisdictionCitations)
+      .values({
+        programCode: citation.programCode,
+        jurisdictionCode: citation.jurisdictionCode,
+        noticeType: 'GENERAL',
+        citationText: citation.citationText,
+        codeUrl,
+        sourceType: citation.sourceType,
+        priority: citation.sourceType === 'local' ? 0 : 10,
+        isOverride: false,
+        isActive: true,
+        notes:
+          'Seeded from jurisdictions/*.ts or engine/z3/jurisdictionRules/*.rules.ts (ADR-080)',
+        createdBy: 'seed:adr080',
+      })
+      .onConflictDoUpdate({
+        target: programJurisdictionCitations.id,
+        set: {
+          programCode: sql`EXCLUDED.program_code`,
+          jurisdictionCode: sql`EXCLUDED.jurisdiction_code`,
+          noticeType: sql`EXCLUDED.notice_type`,
+          citationText: sql`EXCLUDED.citation_text`,
+          codeUrl: sql`EXCLUDED.code_url`,
+          sourceType: sql`EXCLUDED.source_type`,
+          priority: sql`EXCLUDED.priority`,
+          isOverride: sql`EXCLUDED.is_override`,
+          isActive: sql`EXCLUDED.is_active`,
+          notes: sql`EXCLUDED.notes`,
+          createdBy: sql`EXCLUDED.created_by`,
+        },
+      })
+      .returning({ id: programJurisdictionCitations.id });
+
+    if (result.length > 0) {
+      inserted++;
+    } else {
+      skipped++;
+    }
+  }
+
+  // ADR-080: seed the notice-type-specific override rows migrated verbatim from the
+  // deleted STATE_ADMIN_CITATIONS / FEDERAL_CITATIONS objects in noticeGeneration.service.ts.
+  for (const [programCode, jurisdictionMap] of Object.entries(
+    NOTICE_CITATION_OVERRIDES,
+  )) {
+    for (const [jurisdictionCode, noticeTypeMap] of Object.entries(
+      jurisdictionMap,
+    )) {
+      for (const [noticeType, citations] of Object.entries(noticeTypeMap)) {
+        for (const citationText of citations) {
+          const codeUrl =
+            FEDERAL_FLOOR_CITATIONS_FOR_SEED[programCode]?.codeUrl ??
+            GENERIC_CODE_URL_FALLBACK;
+          const sourceType = jurisdictionCode === 'US' ? 'federal' : 'state';
+
+          const result = await db
+            .insert(programJurisdictionCitations)
+            .values({
+              programCode,
+              jurisdictionCode,
+              noticeType,
+              citationText,
+              codeUrl,
+              sourceType,
+              priority: sourceType === 'federal' ? 100 : 10,
+              isOverride: false,
+              isActive: true,
+              notes:
+                'Notice-type override — migrated verbatim from deleted STATE_ADMIN_CITATIONS/' +
+                'FEDERAL_CITATIONS in noticeGeneration.service.ts (ADR-080)',
+              createdBy: 'seed:adr080',
+            })
+            .onConflictDoUpdate({
+              target: programJurisdictionCitations.id,
+              set: {
+                programCode: sql`EXCLUDED.program_code`,
+                jurisdictionCode: sql`EXCLUDED.jurisdiction_code`,
+                noticeType: sql`EXCLUDED.notice_type`,
+                citationText: sql`EXCLUDED.citation_text`,
+                codeUrl: sql`EXCLUDED.code_url`,
+                sourceType: sql`EXCLUDED.source_type`,
+                priority: sql`EXCLUDED.priority`,
+                isOverride: sql`EXCLUDED.is_override`,
+                isActive: sql`EXCLUDED.is_active`,
+                notes: sql`EXCLUDED.notes`,
+                createdBy: sql`EXCLUDED.created_by`,
+              },
+            })
+            .returning({ id: programJurisdictionCitations.id });
+
+          if (result.length > 0) {
+            inserted++;
+          } else {
+            skipped++;
+          }
+        }
+      }
+    }
+  }
+
+  console.log(
+    `[seedProgramJurisdictionCitations] Done — inserted ${inserted} rows, skipped ${skipped} existing.`,
+  );
+
+  await verifyLifelineCoverage();
+}
+
+/**
+ * Post-seed verification: confirms that every SUPPORTED_JURISDICTION_CODE
+ * (excluding 'US') has at least one active LIFELINE row in the DB.
+ *
+ * Logs a warning for any missing jurisdiction so operators know exactly what
+ * to fix before a re-seed, without blocking the rest of the seed pipeline.
+ */
+async function verifyLifelineCoverage(): Promise<void> {
+  const expectedCodes = (
+    SUPPORTED_JURISDICTION_CODES as readonly string[]
+  ).filter((code) => code !== 'US');
+
+  const rows = await db
+    .select({ jurisdictionCode: programJurisdictionCitations.jurisdictionCode })
+    .from(programJurisdictionCitations)
+    .where(
+      and(
+        eq(programJurisdictionCitations.programCode, 'LIFELINE'),
+        eq(programJurisdictionCitations.isActive, true),
+        inArray(programJurisdictionCitations.jurisdictionCode, expectedCodes),
+      ),
+    );
+
+  const covered = new Set(rows.map((r) => r.jurisdictionCode));
+  const missing = expectedCodes.filter((code) => !covered.has(code));
+
+  if (missing.length === 0) {
+    console.log(
+      `[seedProgramJurisdictionCitations] LIFELINE coverage verified — all ${expectedCodes.length} jurisdictions have an active DB row.`,
+    );
+  } else {
+    console.warn(
+      `[seedProgramJurisdictionCitations] LIFELINE coverage gap — ${missing.length} jurisdiction(s) missing from program_jurisdiction_citations: ${missing.join(', ')}`,
+    );
+    console.warn(
+      `[seedProgramJurisdictionCitations] Add entries for the missing codes to PROGRAM_JURISDICTION_CITATIONS.LIFELINE in shared/citations/citationResolver.ts; this product has no registered controlled publisher for these rows.`,
+    );
+  }
+}

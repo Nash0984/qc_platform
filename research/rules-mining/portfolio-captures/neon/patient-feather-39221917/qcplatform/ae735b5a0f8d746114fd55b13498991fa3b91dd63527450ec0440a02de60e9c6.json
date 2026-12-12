@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "patient-feather-39221917",
+    "branchId": "br-fragrant-fog-b7sazagf",
+    "database": "qcplatform"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/patient-feather-39221917/qcplatform-2300.json",
+  "rawCaptureSha256": "ae735b5a0f8d746114fd55b13498991fa3b91dd63527450ec0440a02de60e9c6",
+  "sourceObjectCount": 2493,
+  "offset": 2300,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "api_keys.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "audit_log.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "break_glass_requests.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "call_records.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "callback_requests.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "case_chat_facts.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "case_document_versions.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "case_documents.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "case_events.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "case_results.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "cases.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "challenges.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "clearances.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "consent_events.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "contact_preferences.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "contacts.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "corrective_action_events.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "corrective_actions.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "data_dictionary.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "deployment_marker.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "disputes.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "document_disposals.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "document_requirements.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "document_screenings.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "document_verifications.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "employer_requests.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "feature_switches.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "hearing_continuances.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "hearings.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "help_content.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "hitl_tasks.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "household_members.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "iee_cases.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "iee_extracts.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "iee_mappings.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "iee_recompute_results.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "iee_recompute_runs.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "iee_rejects.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "iee_schedules.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "income_consents.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "income_settings.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "income_sources.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "income_verifications.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "interpreter_options.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "interpreter_requests.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "job_state.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "language_preferences.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "letter_batches.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "letter_checks.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "row_security",
+      "schema_name": "public",
+      "object_name": "letter_languages.own_agency",
+      "signature": "own_agency",
+      "definition": "{\"roles\": [\"qcp_app\", \"qcp_audit_read\", \"qcp_reporting\"], \"using\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"command\": \"ALL\", \"withCheck\": \"(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))\", \"permissive\": \"PERMISSIVE\"}",
+      "definitionSha256": "14f91b8b5d08f54c9bfa9fecb4e5b18929994832d0b8c28a5e62492ad7a41131",
+      "observedAt": "2026-11-12T22:47:49.882Z",
+      "transactionSnapshot": "47109:47109:"
+    }
+  ]
+}

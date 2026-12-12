@@ -1,0 +1,35 @@
+/**
+ * 18F API Standards — Error Envelope Formatter
+ *
+ * Produces the standardized 18F REST API error response shape:
+ *   { "message": "...", "exception": "..." }
+ *
+ * This is a pure format utility — NOT a mounted Express middleware.
+ * It is imported by errorHandler.ts and applied inside formatErrorResponse().
+ *
+ * 18F Reference: https://github.com/18F/api-standards#http-errors
+ */
+
+export interface ApiErrorEnvelope {
+  message: string;
+  exception?: string;
+}
+
+/**
+ * Produce a 18F-compliant error envelope.
+ *
+ * @param message      User-facing description of the error. Must be sanitized
+ *                     (no internal details) before passing in.
+ * @param exception    Technical error details — stack trace or raw error message.
+ *                     Should only be included in non-production environments.
+ */
+export function formatApiError(
+  message: string,
+  exception?: string,
+): ApiErrorEnvelope {
+  const envelope: ApiErrorEnvelope = { message };
+  if (exception !== undefined) {
+    envelope.exception = exception;
+  }
+  return envelope;
+}

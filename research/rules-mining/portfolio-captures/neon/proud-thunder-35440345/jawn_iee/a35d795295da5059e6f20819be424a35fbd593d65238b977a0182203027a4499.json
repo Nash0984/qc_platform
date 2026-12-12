@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "proud-thunder-35440345",
+    "branchId": "br-tiny-glade-b89rj1ep",
+    "database": "jawn_iee"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/coherent/proud-thunder-35440345/jawn_iee-a35d795295da5059e6f20819be424a35fbd593d65238b977a0182203027a4499.json",
+  "rawCaptureSha256": "a35d795295da5059e6f20819be424a35fbd593d65238b977a0182203027a4499",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "captureConsistency": "single_statement_snapshot",
+  "completeDatabaseInspection": false,
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. One read-only statement snapshot.",
+  "objects": []
+}

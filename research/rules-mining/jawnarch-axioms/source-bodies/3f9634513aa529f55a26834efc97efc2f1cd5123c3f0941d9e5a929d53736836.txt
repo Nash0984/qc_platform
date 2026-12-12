@@ -1,0 +1,249 @@
+/**
+ * BC-03 — Jurisdiction Waiver Engine Service
+ *
+ * Provides a post-denial override layer for MAGI Medicaid determinations when
+ * a CMS-approved demonstration waiver grants eligibility at an FPL threshold
+ * above the federal 138% ACA floor.
+ *
+ * Design constraints:
+ *   - This service (BC-03) MUST NOT import from medicaidRulesEngine.service.ts
+ *     (BC-01) to prevent circular dependencies. A local structural type
+ *     `WaiverEligibilityResult` is used instead; it is structurally compatible
+ *     with MedicaidEligibilityResult and TypeScript's structural typing ensures
+ *     assignability at the call site.
+ *   - `applyWaiverToMAGIResult()` is a PURE function — no DB, no side effects.
+ *   - All FPL comparisons use integer-cent arithmetic via Math.floor().
+ *   - `getActiveWaiverForJurisdiction()` is fail-closed: it throws on DB error.
+ *
+ * Statutory authority:
+ *   42 U.S.C. § 1315           — Section 1115 research and demonstration waivers
+ *   42 U.S.C. § 1396a(e)(14)(A)— Section 1902(e)(14)(A) MAGI modification waivers
+ *   42 CFR § 430.25             — CMS waiver approval requirements
+ *   42 CFR § 435.603(b)(3)      — State option to use less restrictive MAGI rules
+ *
+ * NAMING NOTE (ADR-087, Task #10724): jurisdictions eligible to hold a waiver
+ * are not limited to the 50 states — DC and the territories (PR, GU, VI, AS, MP)
+ * are legally "States" for Medicaid purposes under 42 U.S.C. § 1301(a)(1).
+ */
+
+import { db } from '../../api/db';
+import {
+  jurisdictionWaivers,
+  type JurisdictionWaiver,
+} from './schema/jurisdictionWaiver.schema';
+import { eq, and, lte, gte, isNull, or, desc } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+
+// ---------------------------------------------------------------------------
+// Local structural type — avoids circular import from medicaidRulesEngine.
+// Structurally compatible with MedicaidEligibilityResult.
+// ---------------------------------------------------------------------------
+export interface WaiverEligibilityResult {
+  isEligible: boolean;
+  category: string;
+  categoryName: string;
+  pathway: 'MAGI' | 'Non-MAGI';
+  dataSource: 'database';
+  incomeTest: {
+    passed: boolean;
+    testType: 'MAGI' | 'Non-MAGI' | 'SSI_Automatic';
+    monthlyIncome: number;
+    annualIncome: number;
+    incomeLimit: number;
+    percentOfFPL: number;
+  };
+  assetTest?: {
+    passed: boolean;
+    countableAssets: number;
+    assetLimit: number;
+  };
+  coverageType: 'Full Medicaid' | 'CHIP' | 'Medically Needy' | null;
+  hasSpenddown: boolean;
+  spenddownAmount?: number;
+  reason?: string;
+  ineligibilityReasons?: string[];
+  calculationBreakdown: string[];
+  policyCitations: string[];
+  hybridVerification?: Record<string, unknown>;
+  /** Applied waiver record, if an override was triggered. */
+  appliedWaiver?: JurisdictionWaiver;
+}
+
+// ---------------------------------------------------------------------------
+// DB access — read-only
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns the most recently started active waiver for a given jurisdiction and
+ * program code as of `evaluationDate`, or null if none is found.
+ *
+ * FAIL-CLOSED: throws on DB error — callers must handle or surface the error.
+ *
+ * @param jurisdictionCode  Two-letter code (50 states + DC + territories per
+ *                          42 U.S.C. § 1301(a)(1), e.g. "CA", "DC", "PR").
+ * @param programCode Program identifier (e.g. "MEDICAID", "CHIP").
+ * @param evaluationDate  Date of evaluation; defaults to today.
+ */
+export async function getActiveWaiverForJurisdiction(
+  jurisdictionCode: string,
+  programCode: string,
+  evaluationDate: Date = new Date(),
+): Promise<JurisdictionWaiver | null> {
+  const todayStr = evaluationDate.toISOString().split('T')[0];
+
+  try {
+    const rows = await db
+      .select()
+      .from(jurisdictionWaivers)
+      .where(
+        and(
+          eq(jurisdictionWaivers.jurisdictionCode, jurisdictionCode),
+          eq(jurisdictionWaivers.programCode, programCode),
+          eq(jurisdictionWaivers.isActive, true),
+          lte(jurisdictionWaivers.startDate, todayStr),
+          or(
+            isNull(jurisdictionWaivers.endDate),
+            gte(jurisdictionWaivers.endDate, todayStr),
+          ),
+        ),
+      )
+      .orderBy(desc(jurisdictionWaivers.startDate))
+      .limit(1);
+
+    return rows[0] ?? null;
+  } catch (err) {
+    const cause = err instanceof Error ? err.message : String(err);
+    logger.error(
+      '[JurisdictionWaiverEngine] DB error querying jurisdiction_waivers',
+      {
+        jurisdictionCode,
+        programCode,
+        cause,
+      },
+    );
+    throw new Error(
+      `DB_ERROR: Failed to query jurisdiction_waivers for jurisdictionCode=${jurisdictionCode} ` +
+        `programCode=${programCode}. Cause: ${cause}`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// PURE override logic
+// ---------------------------------------------------------------------------
+
+/**
+ * Applies a CMS-approved waiver FPL override to a MAGI denial.
+ *
+ * PURE FUNCTION — no DB, no side effects. Deterministic given the same inputs.
+ * All FPL comparisons use integer-cent arithmetic per the platform integer-math mandate.
+ *
+ * @param magiContext  Annual MAGI and FPL in cents, sourced from calculateMagi().
+ * @param waiver       Active waiver record from jurisdiction_waivers.
+ * @param originalResult  The MAGI denial result to potentially override.
+ * @returns  Overridden result with isEligible=true if income ≤ waiver threshold;
+ *           otherwise returns originalResult unchanged.
+ */
+export function applyWaiverToMAGIResult(
+  magiContext: { magiAnnualCents: number; fplAnnualCents: number },
+  waiver: JurisdictionWaiver,
+  originalResult: WaiverEligibilityResult,
+): WaiverEligibilityResult {
+  const waiverThresholdCents = Math.floor(
+    (magiContext.fplAnnualCents * waiver.fplThresholdOverridePercent) / 100,
+  );
+
+  if (magiContext.magiAnnualCents > waiverThresholdCents) {
+    return originalResult;
+  }
+
+  const waiverLabel =
+    waiver.waiverName ?? waiver.waiverNumber ?? `${waiver.waiverType} waiver`;
+
+  const newBreakdown = [
+    ...originalResult.calculationBreakdown,
+    `Jurisdiction waiver override applied: ${waiverLabel} (${waiver.waiverType})`,
+    `Waiver FPL threshold: ${waiver.fplThresholdOverridePercent}% = ` +
+      `$${(waiverThresholdCents / 100).toFixed(2)}/year`,
+    `MAGI $${(magiContext.magiAnnualCents / 100).toFixed(2)} ≤ waiver threshold → ELIGIBLE`,
+  ];
+
+  const federalCite =
+    waiver.waiverType === 'section_1115'
+      ? '42 U.S.C. § 1315'
+      : '42 U.S.C. § 1396a(e)(14)(A)';
+
+  const newCitations = [
+    ...originalResult.policyCitations,
+    `${waiver.federalCitation ?? federalCite} — ${waiverLabel}`,
+  ];
+
+  return {
+    ...originalResult,
+    isEligible: true,
+    category: `${originalResult.category}_WAIVER`,
+    categoryName: `${originalResult.categoryName} (Jurisdiction Waiver: ${waiverLabel})`,
+    coverageType: 'Full Medicaid',
+    hasSpenddown: false,
+    spenddownAmount: undefined,
+    reason: undefined,
+    ineligibilityReasons: undefined,
+    incomeTest: {
+      ...originalResult.incomeTest,
+      passed: true,
+    },
+    calculationBreakdown: newBreakdown,
+    policyCitations: newCitations,
+    appliedWaiver: waiver,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Orchestrator — async, called from calculateEligibility()
+// ---------------------------------------------------------------------------
+
+/**
+ * Entry point called by medicaidRulesEngine.calculateEligibility() after any
+ * MAGI denial. If a CMS-approved waiver exists for the jurisdiction and the
+ * household's MAGI falls within the waiver FPL band, the denial is overridden.
+ *
+ * Non-MAGI results and MAGI approvals pass through UNCHANGED.
+ *
+ * @param originalResult  The result returned by applyMAGITest().
+ * @param magiContext     Annual MAGI and FPL in cents from calculateMagi().
+ * @param jurisdictionCode  Resolved jurisdiction code (never implicit; always explicit).
+ * @param programCode     Program being evaluated (default: "MEDICAID").
+ */
+export async function evaluateWithJurisdictionWaiver(
+  originalResult: WaiverEligibilityResult,
+  magiContext: { magiAnnualCents: number; fplAnnualCents: number },
+  jurisdictionCode: string,
+  programCode: string = 'MEDICAID',
+): Promise<WaiverEligibilityResult> {
+  if (originalResult.isEligible || originalResult.pathway !== 'MAGI') {
+    return originalResult;
+  }
+
+  const waiver = await getActiveWaiverForJurisdiction(
+    jurisdictionCode,
+    programCode,
+  );
+
+  if (!waiver) {
+    return originalResult;
+  }
+
+  logger.info(
+    '[JurisdictionWaiverEngine] Active waiver found — evaluating override',
+    {
+      jurisdictionCode,
+      programCode,
+      waiverNumber: waiver.waiverNumber ?? waiver.waiverName,
+      fplThresholdOverridePercent: waiver.fplThresholdOverridePercent,
+      magiAnnualCents: magiContext.magiAnnualCents,
+      fplAnnualCents: magiContext.fplAnnualCents,
+    },
+  );
+
+  return applyWaiverToMAGIResult(magiContext, waiver, originalResult);
+}

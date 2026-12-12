@@ -1,0 +1,53 @@
+SET search_path TO jawn_iee, pg_catalog;
+
+GRANT SELECT, INSERT, DELETE ON TABLE jawn_iee.audit_logs
+  TO jawn_lifecycle_authority;
+GRANT USAGE, SELECT ON SEQUENCE jawn_iee.audit_logs_sequence_number_seq
+  TO jawn_lifecycle_authority;
+
+CREATE OR REPLACE FUNCTION jawn_iee.jawn_purge_audit_logs(p_ids varchar[])
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = jawn_iee, pg_catalog
+AS $$
+DECLARE
+  purged_count integer;
+BEGIN
+  DELETE FROM jawn_iee.audit_logs WHERE id = ANY(p_ids);
+  GET DIAGNOSTICS purged_count = ROW_COUNT;
+
+  IF purged_count > 0 THEN
+    INSERT INTO jawn_iee.audit_logs (
+      id,
+      user_id,
+      action,
+      resource,
+      details,
+      success,
+      entry_hash
+    )
+    VALUES (
+      gen_random_uuid()::varchar,
+      session_user::text,
+      'AUDIT_PURGE',
+      'audit_logs',
+      jsonb_build_object(
+        'purgedCount', purged_count,
+        'purgedIds', to_jsonb(p_ids),
+        'sessionUser', session_user::text
+      ),
+      true,
+      ''
+    );
+  END IF;
+
+  RETURN purged_count;
+END;
+$$;
+
+ALTER FUNCTION jawn_iee.jawn_purge_audit_logs(varchar[])
+  OWNER TO jawn_lifecycle_authority;
+REVOKE ALL ON FUNCTION jawn_iee.jawn_purge_audit_logs(varchar[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION jawn_iee.jawn_purge_audit_logs(varchar[])
+  TO jawn_lifecycle_invoker;

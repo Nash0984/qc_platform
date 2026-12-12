@@ -1,0 +1,64 @@
+graph TD
+  subgraph Client
+    PORTAL[Staff web app]
+  end
+  subgraph Platform
+    SHELL[Shell and config]
+    IAM[Identity, access, audit]
+    DB[(Data store)]
+  end
+  subgraph Knowledge
+    RULES[Rules engine and settings]
+  end
+  subgraph QC_work[QC work]
+    CASE[QC case review]
+    SAMP[Sampling and federal reporting]
+    QA[State QA and pre-approval]
+    EVID[Evidence, documents, mailroom]
+  end
+  subgraph Inputs
+    IEE[Eligibility-system extract]
+  end
+  subgraph Outreach
+    COMM[Notices and outreach]
+  end
+  subgraph Optional[Optional subsystems]
+    OPT[Extra check list, AI governance, policy chat, training, ml_pipeline]
+  end
+  PORTAL -->|HTTP /api via gate| SHELL
+  SHELL -->|builds and routes| IAM
+  SHELL -->|builds and routes| RULES
+  SHELL -->|builds and routes| CASE
+  SHELL -->|builds and routes| SAMP
+  SHELL -->|builds and routes| QA
+  SHELL -->|builds and routes| EVID
+  SHELL -->|builds and routes| IEE
+  SHELL -->|builds and routes| COMM
+  SHELL -->|builds and routes| OPT
+  IAM -.-> DB
+  RULES -.-> DB
+  CASE -.-> DB
+  SAMP -.-> DB
+  QA -.-> DB
+  EVID -.-> DB
+  IEE -.-> DB
+  COMM -.-> DB
+  OPT -.-> DB
+  CASE -->|solve, qc_rules| RULES
+  CASE --> IAM
+  CASE -->|fiscal year, FNS-245/380| SAMP
+  IAM -->|stage marks| CASE
+  EVID --> RULES
+  EVID -->|extract mapping| IEE
+  EVID --> IAM
+  QA -->|iee_* tables| IEE
+  QA -->|element rules| OPT
+  QA --> CASE
+  QA --> SAMP
+  IEE -->|recompute| RULES
+  IEE --> IAM
+  COMM --> IAM
+  SAMP --> RULES
+  OPT --> RULES
+  OPT -->|closed cases| CASE
+  OPT -->|iee_* data| IEE

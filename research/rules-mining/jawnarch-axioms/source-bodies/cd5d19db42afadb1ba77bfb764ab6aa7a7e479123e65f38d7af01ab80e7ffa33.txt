@@ -1,0 +1,124 @@
+// @control(7CFR/273.2): South Dakota SNAP — federal 130% FPL gross income standard applies; South Dakota does not hold a BBCE waiver (ARSD 67:16:01:01; 7 CFR 273.9(a))
+// @control(42CFR/435.912): South Dakota Medicaid — ACA expansion state effective July 2023; adults 138% FPL under SDCL § 28-6-1.3 and 42 CFR 435.912
+// @control(42USC/608a7): South Dakota TANF — 60-month federal lifetime limit (S.D. Admin. R. 67:46:01; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): South Dakota jurisdiction record scopes all eligibility workers to SD cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/SD.ts
+ *
+ * South Dakota — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   South Dakota DSS (Department of Social Services) administers SNAP, TANF, and Medicaid
+ *   through regional DSS offices. South Dakota has 66 counties. LIHEAP is administered
+ *   through DSS and community action agencies.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — SouthDakotaRulesEngine):
+ *   SNAP     — Federal 130% FPL gross income standard; no BBCE waiver; net income 100% FPL
+ *              (ARSD 67:16:01:01; 7 CFR 273.9(a))
+ *   TANF     — 60-month federal limit (S.D. Admin. R. 67:46:01; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — ACA expansion effective July 1, 2023 (voter-approved Measure 2022-23B)
+ *              Adults 138% FPL (SDCL § 28-6-1.3; ACA § 2001; 42 U.S.C. § 1396a)
+ *              Children <19: 200% FPL (CHIP); Pregnant: 133% FPL
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Child Care Assistance; income ceiling per SD state plan (45 CFR 98.20)
+ *   LIHEAP   — Energy Assistance administered through DSS and CAAs
+ */
+
+/** Base JurisdictionRecord for South Dakota — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_SD',
+  code: 'SD',
+  name: 'South Dakota',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * South Dakota SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * South Dakota does NOT hold a BBCE waiver. Standard federal gross income test
+ * (130% FPL) and net income test (100% FPL) apply. Asset test applies.
+ *
+ * Citation: ARSD 67:16:01:01; 7 CFR 273.9(a).
+ */
+export const SD_SNAP_OVERRIDES = {
+  bbceEnabled: false,
+  /** Gross income limit as a FPL percentage multiplier (federal standard). */
+  grossIncomeLimitFplPct: 130,
+  /** Net income limit at federal standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test applies (no BBCE waiver). */
+  assetTestWaived: false,
+  citations: ['ARSD 67:16:01:01', '7 CFR 273.9(a)'],
+} as const;
+
+/**
+ * South Dakota TANF programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: SouthDakotaRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * South Dakota applies the full federal 60-month limit.
+ *
+ * Citation: S.D. Admin. R. 67:46:01; 42 U.S.C. § 608(a)(7).
+ */
+export const SD_TANF_OVERRIDES = {
+  programName: 'South Dakota TANF',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Lifetime limit in months (federal 60-month; SD applies full federal limit). */
+  lifetimeMonthLimit: 60,
+  citations: ['S.D. Admin. R. 67:46:01', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * South Dakota Medicaid programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: SouthDakotaRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * South Dakota is an ACA expansion state effective July 1, 2023, following voter
+ * approval of Measure 2022-23B in the November 2022 election. Adults 19–64 at or
+ * below 138% FPL are covered.
+ *
+ * Citations: SDCL § 28-6-1.3; ACA § 2001; 42 U.S.C. § 1396a.
+ */
+export const SD_MEDICAID_OVERRIDES = {
+  programName: 'South Dakota Medicaid',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64), effective July 2023. */
+  adultFplPct: 138,
+  /** Children's coverage threshold (CHIP). */
+  childrenFplPct: 200,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 133,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['SDCL § 28-6-1.3', 'ACA § 2001', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * South Dakota LIHEAP overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: SouthDakotaRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Citation: 42 U.S.C. § 8624; South Dakota LIHEAP State Plan.
+ */
+export const SD_LIHEAP_OVERRIDES = {
+  programName: 'South Dakota Energy Assistance (LIHEAP)',
+  administeredBy: 'South Dakota DSS / Community Action Agencies',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'South Dakota LIHEAP State Plan'],
+} as const;

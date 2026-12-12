@@ -1,0 +1,317 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPBBCEGrossIncomePctFromDB,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFMaxBenefitFromDB,
+  loadTANFGrossIncomeFplPctFromDB,
+  loadTANFEarnedIncomeDisregardGrossPctFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  calculateLIHEAPEligibility,
+} from '../jurisdictionRulesEngines.shared';
+
+export class MontanaRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    const snapData = await loadSNAPDataBundle(
+      'MT',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+      input.asOfDate,
+    );
+    breakdown.push(`Montana SNAP Eligibility`);
+
+    const snapBbcePct = await loadSNAPBBCEGrossIncomePctFromDB('MT');
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapBbcePct)) * 100;
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+    breakdown.push(
+      `Gross income limit (200% FPL BBCE): $${(grossLimit / 100).toFixed(2)}`,
+    );
+
+    const grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 200% FPL BBCE limit`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses)
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      shelterDeduction = Math.min(
+        Math.max(0, input.shelterCosts - Math.floor(incomeAfterDeductions / 2)),
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap,
+      );
+    }
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible)
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment -
+          Math.floor(netIncome * snapData.netIncomeAllotmentRate),
+      );
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'MT',
+      stateProgramName: 'Montana SNAP',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Montana SNAP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'ARM 37.78.866',
+          title: 'Montana SNAP',
+          description: '200% FPL BBCE; resource test waived',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Montana TANF Eligibility`);
+
+    const tanfIncomeFplPct = await loadTANFGrossIncomeFplPctFromDB('MT');
+    const incomeLimit = Math.round(
+      (await getMonthlyFPLPercent(input.householdSize, tanfIncomeFplPct)) * 100,
+    );
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'MT',
+      Math.min(input.householdSize, 8),
+    );
+
+    breakdown.push(
+      `Income limit (~46% FPL): $${(incomeLimit / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ~46% FPL TANF limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`Montana TANF requires dependent children`);
+      breakdown.push(`✗ Must have dependent children`);
+    }
+
+    const isEligible = incomePassed && hasChildren;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const eidGrossPct =
+        await loadTANFEarnedIncomeDisregardGrossPctFromDB('MT'); // DB-driven, ADR-010; 45 CFR § 260.30
+      monthlyBenefit = Math.max(
+        0,
+        maxBenefit -
+          Math.max(
+            0,
+            input.grossMonthlyIncome -
+              Math.floor(input.earnedIncome * (eidGrossPct / 100)),
+          ),
+      );
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'MT',
+      stateProgramName: 'Montana TANF',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Montana TANF'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'ARM 37.78.101; ARM 37.78.418',
+          title: 'Montana TANF',
+          description: '~46% FPL income limit; 60-month federal lifetime limit',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Montana Medicaid (HELP Act) Eligibility`);
+
+    let incomeLimit: number;
+    let category: string;
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('MT'),
+        )) * 100;
+      category = 'Pregnant Women (200% FPL)';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('MT'),
+        )) * 100;
+      category = 'Children (261% FPL — Healthy Montana Kids CHIP)';
+    } else {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('MT'),
+        )) * 100;
+      category = 'Adults (138% FPL — ACA expansion)';
+    }
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(`Category: ${category}`);
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`MAGI exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'MT',
+      stateProgramName: 'Montana Medicaid',
+      reason: incomePassed
+        ? `Eligible for Montana Medicaid (${category})`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'MCA § 53-6-1301',
+          title: 'Montana Medicaid (HELP Act)',
+          description:
+            '138% FPL ACA expansion; 261% children (Healthy Montana Kids CHIP); 200% pregnant',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'MT' });
+  }
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'MT' });
+  }
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'MT' });
+  }
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'MT' });
+  }
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateLIHEAPEligibility({ ...input, jurisdictionCode: 'MT' });
+  }
+}
+
+export const montanaRulesEngine = new MontanaRulesEngine();

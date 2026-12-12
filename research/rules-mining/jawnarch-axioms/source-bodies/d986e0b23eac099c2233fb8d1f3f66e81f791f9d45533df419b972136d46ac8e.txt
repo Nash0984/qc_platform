@@ -1,0 +1,4 @@
+import { pgSchema } from 'drizzle-orm/pg-core';
+
+/** PostgreSQL namespace owned by jawn_iee. */
+export const jawnIeeSchema = pgSchema('jawn_iee');

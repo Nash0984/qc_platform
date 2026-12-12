@@ -1,0 +1,438 @@
+/**
+ * Form 8879 VITA E-Signature Routes
+ *
+ * Mounted at /api/vita/form-8879
+ *
+ * IRS Publication 1345 §4.2.2 — Form 8879 two-party signing ceremony:
+ *   POST /taxpayer-sign/:returnId  — Step 1: create taxpayer signature request
+ *   POST /ero-attest/:returnId     — Step 2: ERO PIN attestation by eligibility worker
+ *   GET  /:returnId                — Query current ceremony status
+ *
+ * IRC § 6695(b) — Transmitting without signed 8879 is a preparer penalty offense.
+ * All ceremony events are logged to the cryptographic audit ledger.
+ *
+ * Role requirements:
+ *   taxpayer-sign: requireAuth (applicant or staff on behalf of applicant)
+ *   ero-attest: requireMinimumRole('eligibility_worker') — eligibility-worker/preparer only
+ *   GET status: requireAuth
+ */
+
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { hasMinimumRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { form8879Service } from '../../programs/vita/form8879.service';
+import { gdprService } from '../../compliance/pii/gdpr.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { z } from 'zod';
+import { db } from '../db';
+import { federalTaxReturns } from '../../integrations/state/schema/taxVita.schema';
+import { eq } from 'drizzle-orm';
+import type { UserRole } from '../../shared/schema/userRoles';
+
+const logger = createLogger('form8879');
+const router = Router();
+
+/**
+ * Return-level authorization check (IDOR prevention).
+ *
+ * Staff (eligibility_worker and above) may access any return in the system —
+ * they are the preparers and quality reviewers.
+ * Applicants may only access their own returns (federalReturn.userId === req.user.id).
+ *
+ * Returns null when authorized, or a 403 Response when denied.
+ */
+async function authorizeReturnAccess(
+  req: Request,
+  res: Response,
+  returnId: string,
+): Promise<boolean> {
+  const user = req.user!;
+  if (hasMinimumRole(user.role as UserRole, 'eligibility_worker')) {
+    return true;
+  }
+
+  const [fedReturn] = await db
+    .select({ userId: federalTaxReturns.userId })
+    .from(federalTaxReturns)
+    .where(eq(federalTaxReturns.id, returnId))
+    .limit(1);
+
+  if (!fedReturn) {
+    res
+      .status(404)
+      .json({ success: false, error: 'Federal tax return not found' });
+    return false;
+  }
+
+  if (fedReturn.userId !== user.id) {
+    res.status(403).json({
+      success: false,
+      error: 'Access denied — you do not have permission to access this return',
+    });
+    return false;
+  }
+
+  return true;
+}
+
+router.use(requireAuth);
+
+/**
+ * ESIGN Act §7001(c) disclosure version string.
+ * Increment when the disclosure text changes so consent records are versioned.
+ */
+const ESIGN_DISCLOSURE_VERSION = 'ESIGN_7001C_v1';
+
+const TaxpayerSignSchema = z.object({
+  signerEmail: z.string().email('Valid signer email is required'),
+  signerName: z.string().min(1, 'Signer name is required'),
+  /**
+   * ESIGN Act §7001(c) — The taxpayer (consumer) must have received and
+   * acknowledged the electronic disclosure of their right to a paper record
+   * and to withdraw consent before any binding e-signature ceremony proceeds.
+   *
+   * In the VITA in-person model, the preparer presents the §7001(c) disclosure
+   * to the taxpayer, who acknowledges it. The preparer records that acknowledgment
+   * via this field. Consent is subsequently persisted against the taxpayer's
+   * own identity (federalReturn.userId), not the preparer's account.
+   *
+   * Submission with any other value (including omission) is rejected HTTP 422.
+   */
+  esignConsentAcknowledged: z.literal(true, {
+    errorMap: () => ({
+      message:
+        'ESIGN Act §7001(c): the taxpayer consumer disclosure must be presented and acknowledged before initiating the signing ceremony (15 U.S.C. §7001(c)).',
+    }),
+  }),
+});
+
+const EroAttestSchema = z.object({
+  eroPin: z
+    .number()
+    .int('ERO PIN must be an integer')
+    .min(10000, 'ERO PIN must be between 10000 and 99999 (IRS Pub 1345 §4.2.2)')
+    .max(
+      99999,
+      'ERO PIN must be between 10000 and 99999 (IRS Pub 1345 §4.2.2)',
+    ),
+  preparerName: z.string().min(1, 'Preparer name is required'),
+  attestDeclaration: z.literal(true, {
+    errorMap: () => ({
+      message: 'You must attest to the ERO declaration (IRS Form 8879)',
+    }),
+  }),
+});
+
+/**
+ * GET /api/vita/form-8879/:returnId
+ * Returns current Form 8879 ceremony status for the return.
+ *
+ * HIPAA §164.312(b) — logSensitiveAccess() required: response includes FTI-linked
+ * taxpayer signature status (taxpayerTypedName, signedAt, preparerUserId).
+ */
+/** @apiDoc {"title":"Get ","auth":"user","description":"Returns a single form8879 record by the provided identifier. No authentication required."} */
+router.get(
+  '/:returnId',
+  asyncHandler(async (req: Request, res: Response) => {
+    const returnId = String(req.params.returnId);
+
+    const authorized = await authorizeReturnAccess(req, res, returnId);
+    if (!authorized) return;
+
+    try {
+      const status = await form8879Service.getForm8879Status(returnId);
+
+      auditLogService
+        .logSensitiveAccess(
+          req.user!.id,
+          'vita_ero_attestation',
+          'read',
+          [
+            'taxpayerSigned',
+            'taxpayerTypedName',
+            'taxpayerSignedAt',
+            'eroAttested',
+            'preparerUserId',
+          ],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[form8879] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.json({ success: true, form8879: status });
+    } catch (error) {
+      logger.error('[Form8879Routes] Failed to get Form 8879 status', {
+        returnId,
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to retrieve Form 8879 status' });
+    }
+  }),
+);
+
+/**
+ * POST /api/vita/form-8879/taxpayer-sign/:returnId
+ *
+ * Step 1: Initiate the taxpayer signing ceremony.
+ * Creates a signature request with IRS Form 8879 verbatim consent language.
+ * Returns a signingUrl for the taxpayer to visit and sign.
+ *
+ * IRS Pub 1345 §4.2.2 — Taxpayer must sign before ERO attestation.
+ */
+/** @apiDoc {"title":"Create Taxpayer Sign","auth":"user","description":"Creates a new taxpayer sign record. No authentication required.","requestShape":{"signerEmail":"required","signerName":"required","esignConsentAcknowledged":"required","errorMap":"required"}} */
+router.post(
+  '/taxpayer-sign/:returnId',
+  asyncHandler(async (req: Request, res: Response) => {
+    const returnId = String(req.params.returnId);
+
+    const parsed = TaxpayerSignSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+
+    const { signerEmail, signerName } = parsed.data;
+    const initiatingUserId = req.user!.id;
+
+    const authorized = await authorizeReturnAccess(req, res, returnId);
+    if (!authorized) return;
+
+    /**
+     * ESIGN Act §7001(c) — Resolve the taxpayer (consumer) identity and persist
+     * the consent record against their account, not the preparer's.
+     *
+     * IRS Form 8879 is signed by the taxpayer — they are the ESIGN consumer.
+     * When a eligibility worker initiates the ceremony on behalf of a taxpayer, the
+     * §7001(c) consent must still be stored against the taxpayer's userId
+     * (federalReturn.userId) so the audit trail correctly reflects the data
+     * subject's consent, not the preparer's identity.
+     *
+     * The schema already validated esignConsentAcknowledged === true, so we reach
+     * this point only after the disclosure was affirmatively acknowledged.
+     * Consent is persisted with IP, user-agent, and disclosure version; a missing
+     * or false field is rejected with HTTP 422 above (cannot be bypassed via API).
+     */
+    const [taxpayerReturn] = await db
+      .select({
+        userId: federalTaxReturns.userId,
+        tenantId: federalTaxReturns.tenantId,
+      })
+      .from(federalTaxReturns)
+      .where(eq(federalTaxReturns.id, returnId))
+      .limit(1);
+
+    if (!taxpayerReturn) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Federal tax return not found' });
+    }
+
+    // The taxpayer is the ESIGN data subject — consent stored against their identity.
+    // userId is nullable on federalTaxReturns (anonymous/pre-registration returns);
+    // reject the signing ceremony if no taxpayer account is linked.
+    const taxpayerUserId = taxpayerReturn.userId;
+    if (!taxpayerUserId) {
+      return res.status(422).json({
+        success: false,
+        error:
+          'Tax return is not linked to a taxpayer account — cannot record ESIGN consent',
+      });
+    }
+
+    await gdprService.recordConsent({
+      userId: taxpayerUserId,
+      purpose: `ESIGN_ACT_7001C_TAXPAYER_CONSUMER_CONSENT`,
+      consentGiven: true,
+      ipAddress: String(req.ip || req.socket?.remoteAddress || 'unknown'),
+      userAgent: String(req.headers['user-agent'] || 'unknown'),
+      consentMethod: 'VITA_PREPARER_FACILITATED',
+      consentText: `ESIGN Act §7001(c) disclosure presented to taxpayer (consumer) by VITA preparer; taxpayer acknowledged right to paper record and withdrawal before Form 8879 e-signature ceremony. Disclosure version: ${ESIGN_DISCLOSURE_VERSION}. Return ID: ${returnId}. Preparer: ${initiatingUserId}.`,
+    });
+
+    try {
+      const existing = await form8879Service.getForm8879Status(returnId);
+      if (existing.status === 'complete') {
+        return res.status(409).json({
+          success: false,
+          error:
+            'Form 8879 is already complete. If the return changed after signing, contact an authorized administrator to preserve and correct the existing attestation.',
+          code: 'FORM_8879_COMPLETION_REVIEW_REQUIRED',
+        });
+      }
+      if (existing.status === 'pending_ero') {
+        if (await form8879Service.isTaxpayerSignatureCurrent(returnId)) {
+          return res.status(409).json({
+            success: false,
+            error:
+              'Taxpayer has already signed the current return. Return is awaiting ERO attestation (Step 2).',
+            code: 'FORM_8879_TAXPAYER_ALREADY_SIGNED',
+          });
+        }
+      }
+
+      const result = await form8879Service.createTaxpayerSignatureRequest(
+        returnId,
+        signerEmail,
+        signerName,
+        taxpayerUserId,
+        taxpayerReturn.tenantId ?? undefined,
+      );
+
+      try {
+        await auditLogService.log({
+          userId: initiatingUserId,
+          action: 'FORM_8879_TAXPAYER_SIGN_INITIATED',
+          resource: 'vita_ero_attestation',
+          resourceId: result.attestationId,
+          details: {
+            returnId,
+            signatureRequestId: result.signatureRequestId,
+            signerEmail,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        success: true,
+        signatureRequestId: result.signatureRequestId,
+        signingUrl: result.signingUrl,
+        expiresAt: result.expiresAt,
+        attestationId: result.attestationId,
+        consentText: result.consentText,
+        message:
+          'Form 8879 taxpayer signature request created. ' +
+          'Taxpayer must sign before ERO attestation can proceed.',
+      });
+    } catch (error) {
+      const msg = safeError(
+        error,
+        'Failed to initiate Form 8879 taxpayer signing',
+      );
+      logger.error(
+        '[Form8879Routes] Failed to create taxpayer signature request',
+        {
+          returnId,
+          error: msg,
+        },
+      );
+      res.status(500).json({ success: false, error: msg });
+    }
+  }),
+);
+
+/**
+ * POST /api/vita/form-8879/ero-attest/:returnId
+ *
+ * Step 2: ERO enters self-selected 5-digit PIN and attests to preparer declaration.
+ * Requires eligibility-worker/preparer role (eligibility_worker or higher).
+ *
+ * IRS Pub 1345 §4.2.2 — ERO PIN must be a 5-digit integer (10000–99999).
+ * Validates that taxpayer has already signed before allowing ERO attestation.
+ * Stores ERO PIN AES-256-GCM encrypted (NIST 800-53 SC-28).
+ */
+/** @apiDoc {"title":"Create Ero Attest","auth":"min_role:eligibility_worker","description":"Creates a new ero attest record. Requires minimum eligibility_worker role.","requestShape":{"eroPin":"required","preparerName":"required","attestDeclaration":"required","errorMap":"required"}} */
+router.post(
+  '/ero-attest/:returnId',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const returnId = String(req.params.returnId);
+
+    const parsed = EroAttestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid ERO attestation request',
+        details: parsed.error.issues,
+        code: 'ERO_PIN_VALIDATION_FAILED',
+      });
+    }
+
+    const { eroPin, preparerName } = parsed.data;
+    const preparerUserId = req.user!.id;
+    const ipAddress = String(req.ip || req.socket?.remoteAddress || 'unknown');
+    const userAgent = String(req.headers['user-agent'] || 'unknown');
+
+    const authorized = await authorizeReturnAccess(req, res, returnId);
+    if (!authorized) return;
+
+    try {
+      const result = await form8879Service.recordEroAttestation({
+        returnId,
+        eroPin,
+        preparerUserId,
+        preparerName,
+        ipAddress,
+        userAgent,
+      });
+
+      if (!result.success) {
+        const statusCode = result.error?.includes('already complete')
+          ? 409
+          : result.error?.includes('not yet initiated')
+            ? 422
+            : result.error?.includes('Taxpayer has not yet signed')
+              ? 422
+              : 400;
+
+        return res.status(statusCode).json({
+          success: false,
+          error: result.error,
+          code: result.error?.includes('already complete')
+            ? 'FORM_8879_ALREADY_COMPLETE'
+            : 'FORM_8879_ERO_ATTEST_FAILED',
+        });
+      }
+
+      try {
+        await auditLogService.log({
+          userId: preparerUserId,
+          action: 'FORM_8879_ERO_ATTESTED',
+          resource: 'vita_ero_attestation',
+          resourceId: result.attestationId || returnId,
+          details: {
+            returnId,
+            preparerName,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json({
+        success: true,
+        attestationId: result.attestationId,
+        message:
+          'Form 8879 ERO attestation recorded. ' +
+          'Both parties have signed — return is cleared for MeF transmission.',
+      });
+    } catch (error) {
+      const msg = safeError(error, 'Failed to record ERO attestation');
+      logger.error('[Form8879Routes] Failed to record ERO attestation', {
+        returnId,
+        error: msg,
+      });
+      res.status(500).json({ success: false, error: msg });
+    }
+  }),
+);
+
+export default router;

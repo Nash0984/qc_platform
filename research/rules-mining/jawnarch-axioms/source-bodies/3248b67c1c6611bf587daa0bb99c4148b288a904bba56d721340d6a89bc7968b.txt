@@ -1,0 +1,71 @@
+/**
+ * Interpreter Bookings Schema — Section 1557 / GAP-LEP-002
+ *
+ * Tracks telephonic interpreter session requests for LEP clients.
+ * Legal basis: 42 U.S.C. §18116; 45 CFR §92.201 (2024 Final Rule).
+ *
+ * Integration: LanguageLine Solutions API (stub when LANGUAGELINE_API_KEY is absent).
+ */
+
+import { sql } from 'drizzle-orm';
+import {
+  pgTable,
+  varchar,
+  integer,
+  text,
+  timestamp,
+  index,
+} from 'drizzle-orm/pg-core';
+import { relations } from 'drizzle-orm';
+import { cases } from '../../../cases/determinations/schema/eligibility.schema';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { STATUTORY_CITATIONS } from '../../../shared/citations/cfrCitationConstants';
+
+export const interpreterBookings = pgTable(
+  'interpreter_bookings',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    caseId: integer('case_id')
+      .references(() => cases.id)
+      .notNull(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    language: varchar('language', { length: 20 }).notNull(),
+    status: varchar('status', { length: 30 }).default('pending').notNull(),
+    requestedBy: varchar('requested_by').notNull(),
+    requestedAt: timestamp('requested_at').defaultNow().notNull(),
+    scheduledAt: timestamp('scheduled_at'),
+    bookingProviderRef: varchar('booking_provider_ref', { length: 255 }),
+    interpreterName: varchar('interpreter_name', { length: 255 }),
+    conferencePhoneNumber: varchar('conference_phone_number', { length: 50 }),
+    notes: text('notes'),
+    completedAt: timestamp('completed_at'),
+    cancelledAt: timestamp('cancelled_at'),
+    cancelReason: text('cancel_reason'),
+    statutoryCitation: text('statutory_citation').default(
+      STATUTORY_CITATIONS.LANGUAGE_ACCESS,
+    ),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_interpreter_bookings_case').on(table.caseId),
+    index('idx_interpreter_bookings_status').on(table.status),
+    index('idx_interpreter_bookings_tenant').on(table.tenantId),
+    index('idx_interpreter_bookings_requested_at').on(table.requestedAt),
+  ],
+);
+
+export const interpreterBookingsRelations = relations(
+  interpreterBookings,
+  ({ one }) => ({
+    case: one(cases, {
+      fields: [interpreterBookings.caseId],
+      references: [cases.id],
+    }),
+  }),
+);
+
+export type InterpreterBooking = typeof interpreterBookings.$inferSelect;
+export type InsertInterpreterBooking = typeof interpreterBookings.$inferInsert;

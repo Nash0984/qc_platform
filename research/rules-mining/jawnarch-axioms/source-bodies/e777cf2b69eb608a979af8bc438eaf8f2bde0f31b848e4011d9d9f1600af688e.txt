@@ -1,0 +1,306 @@
+/**
+ * citationData/jurisdiction-profiles.citations.ts
+ *
+ * Canonical citation strings for jurisdiction_profiles.features JSONB keys:
+ *   snap_citation, tanf_citation, medicaid_citation, liheap_citation
+ *
+ * WHY THIS FILE EXISTS
+ * ─────────────────────
+ * Citations are part of the eligibility logic, not incidental metadata. They must
+ * have a single auditable home so drift is detectable; keep this file and the seed
+ * that consumes it in sync. This mirrors how axiomData/ is the canonical home for
+ * Z3 axiom seed constants.
+ *
+ * USAGE
+ * ─────
+ * Seed files spread these into their features object at insert time:
+ *
+ *   import { JURISDICTION_CITATIONS } from './citationData/jurisdiction-profiles.citations';
+ *   features: { enableVita: true, ...JURISDICTION_CITATIONS['MD'] }
+ *
+ * ADDING A NEW JURISDICTION
+ * ─────────────────────────
+ * 1. Add an entry to JURISDICTION_CITATIONS keyed by the jurisdiction_code used in DB.
+ * 2. Only include citation keys that are factually established. Omit rather than guess.
+ * 3. Verify the new citation key is consumed correctly by the seed that imports this file.
+ */
+
+export interface JurisdictionCitations {
+  snap_citation?: string;
+  tanf_citation?: string;
+  medicaid_citation?: string;
+  liheap_citation?: string;
+}
+
+export const JURISDICTION_CITATIONS: Readonly<
+  Record<string, JurisdictionCitations>
+> = {
+  AK: {
+    snap_citation: '7 AAC 15.010; 7 CFR 273.2',
+    tanf_citation: '7 AAC 45.010',
+    medicaid_citation: '7 AAC 105.010; 42 CFR 435.119',
+    liheap_citation: 'AS 18.55.120; 42 U.S.C. § 8621',
+  },
+  AL: {
+    snap_citation: 'Ala. Admin. Code r. 660-2-4-.03; 7 CFR 273.2',
+    tanf_citation: 'Ala. Admin. Code r. 660-2-8-.01',
+    medicaid_citation: 'Ala. Admin. Code r. 560-X-25-.01; 42 CFR 435.119',
+    liheap_citation: 'Ala. Code § 41-23-1; 42 U.S.C. § 8621',
+  },
+  AR: {
+    snap_citation: 'Ark. Code Ann. § 20-76-401; 7 CFR 273.2',
+    tanf_citation: 'Ark. Code Ann. § 20-76-201',
+    medicaid_citation: 'Ark. Code Ann. § 20-77-101; 42 CFR 435.119',
+    liheap_citation: 'Ark. Code Ann. § 20-77-1201; 42 U.S.C. § 8621',
+  },
+  CA: {
+    snap_citation: 'Cal. Welf. & Inst. Code § 18900; 7 CFR 273.2',
+    tanf_citation: 'Cal. Welf. & Inst. Code § 11200',
+    medicaid_citation: 'Cal. Welf. & Inst. Code § 14000; 42 CFR 435.119',
+    liheap_citation: 'Cal. Gov. Code § 16367.5; 42 U.S.C. § 8621',
+  },
+  CT: {
+    snap_citation: 'CGS § 17b-340; 7 CFR 273.2',
+    tanf_citation: 'CGS § 17b-112',
+    medicaid_citation: 'CGS § 17b-261; 42 CFR 435.119',
+    liheap_citation: 'CGS § 16a-41e; 42 U.S.C. § 8621',
+  },
+  DC: {
+    snap_citation: 'DC Code § 4-261.01; 7 CFR 273.2',
+    tanf_citation: 'DC Code § 4-205.19',
+    medicaid_citation: 'DC Code § 4-205.36; 42 CFR 435.119',
+    liheap_citation: 'DC Code § 8-171.03; 42 U.S.C. § 8621',
+  },
+  FL: {
+    snap_citation: 'Fla. Admin. Code r. 65A-1.205',
+    tanf_citation: 'Fla. Stat. § 414.065',
+    medicaid_citation: 'Fla. Stat. § 409.9042',
+    liheap_citation: 'Fla. Stat. § 409.508',
+  },
+  HI: {
+    snap_citation: 'Haw. Rev. Stat. § 346-71; Haw. Admin. Rules § 17-802',
+    tanf_citation: 'Haw. Rev. Stat. § 346-51',
+    medicaid_citation: 'Haw. Rev. Stat. § 346-29; 42 CFR 435.119',
+    liheap_citation: 'Haw. Admin. Rules § 17-1756; 42 U.S.C. § 8621',
+  },
+  IA: {
+    snap_citation: 'Iowa Admin. Code r. 441-65; 7 CFR 273.2',
+    tanf_citation: 'Iowa Code § 239B.1',
+    medicaid_citation: 'Iowa Code § 249A.3; 42 CFR 435.119',
+    liheap_citation: 'Iowa Code § 473A; 42 U.S.C. § 8621',
+  },
+  ID: {
+    snap_citation: 'Idaho Admin. Code r. 16.03.19; 7 CFR 273.2',
+    tanf_citation: 'Idaho Admin. Code r. 16.06.01',
+    medicaid_citation: 'Idaho Admin. Code r. 16.03.09; 42 CFR 435.119',
+    liheap_citation: 'Idaho Admin. Code r. 16.03.23; 42 U.S.C. § 8621',
+  },
+  IL: {
+    snap_citation: '89 Ill. Admin. Code § 120.6',
+    tanf_citation: '89 Ill. Adm. Code § 112.64',
+    medicaid_citation: '89 Ill. Admin. Code § 120.100',
+    liheap_citation: '89 Ill. Admin. Code § 120.327',
+  },
+  IN: {
+    snap_citation: '470 IAC 1-1-1; 7 CFR 273.2',
+    tanf_citation: 'IC 12-14-2-1',
+    medicaid_citation: 'IC 12-15-2-1; 42 CFR 435.119',
+    liheap_citation: 'IC 4-4-38; 42 U.S.C. § 8621',
+  },
+  KS: {
+    snap_citation: 'K.A.R. 30-4-1; 7 CFR 273.2',
+    tanf_citation: 'K.S.A. § 39-709',
+    medicaid_citation: 'K.A.R. 30-5-66; 42 CFR 435.119',
+    liheap_citation: 'K.S.A. § 75-4920; 42 U.S.C. § 8621',
+  },
+  KY: {
+    snap_citation: '921 Ky. Admin. Regs. 3:040; 7 CFR 273.2',
+    tanf_citation: '921 Ky. Admin. Regs. 2:020',
+    medicaid_citation: 'Ky. Rev. Stat. Ann. § 205.460; 42 CFR 435.119',
+    liheap_citation: 'KRS § 152.715; 42 U.S.C. § 8621',
+  },
+  LA: {
+    snap_citation: 'La. Admin. Code tit. 67 § V-1001; 7 CFR 273.2',
+    tanf_citation: 'La. Rev. Stat. § 46:231',
+    medicaid_citation: 'La. Rev. Stat. § 46:153; 42 CFR 435.119',
+    liheap_citation: 'La. Rev. Stat. § 51:2361; 42 U.S.C. § 8621',
+  },
+  MD: {
+    snap_citation: 'COMAR 07.03.17; 7 CFR 273.2',
+    tanf_citation: 'COMAR 07.03.03; Md. Code Ann., Hum. Serv. § 5-501',
+    medicaid_citation: 'COMAR 10.09.24; 42 CFR 435.119',
+    liheap_citation: 'COMAR 07.03.20; 42 U.S.C. § 8621',
+  },
+  ME: {
+    snap_citation: 'Me. Rev. Stat. Ann. tit. 22, § 3104; 7 CFR 273.2',
+    tanf_citation: 'Me. Rev. Stat. Ann. tit. 22, § 3762',
+    medicaid_citation: 'Me. Rev. Stat. Ann. tit. 22, § 3174; 42 CFR 435.119',
+    liheap_citation: 'Me. Rev. Stat. Ann. tit. 5, § 3305; 42 U.S.C. § 8621',
+  },
+  MI: {
+    snap_citation: 'Mich. Admin. Code r. 400.3101; 7 CFR 273.2',
+    tanf_citation: 'MCL 400.55',
+    medicaid_citation: 'MCL 400.105c; 42 CFR 435.119',
+    liheap_citation: 'MCL 400.55a; 42 U.S.C. § 8621',
+  },
+  MN: {
+    snap_citation: 'Minn. Stat. § 256D.09; Minn. R. 9500.3050',
+    tanf_citation: 'Minn. Stat. § 256J.12',
+    medicaid_citation: 'Minn. Stat. § 256B.056; 42 CFR 435.119',
+    liheap_citation: 'Minn. Stat. § 119B.09; 42 U.S.C. § 8621',
+  },
+  MO: {
+    snap_citation: 'Mo. Code Regs. Ann. tit. 13 § 40-7.010; 7 CFR 273.2',
+    tanf_citation: 'Mo. Rev. Stat. § 208.040',
+    medicaid_citation:
+      'Mo. Code Regs. Ann. tit. 13 § 70-20.010; 42 CFR 435.119',
+    liheap_citation: 'Mo. Code Regs. Ann. tit. 13 § 40-85; 42 U.S.C. § 8621',
+  },
+  MS: {
+    snap_citation: 'Miss. Admin. Code § 7-51-1; 7 CFR 273.2',
+    tanf_citation: 'Miss. Code Ann. § 43-17-1',
+    medicaid_citation: 'Miss. Code Ann. § 43-13-117; 42 CFR 435.119',
+    liheap_citation: 'Miss. Code Ann. § 43-1-49; 42 U.S.C. § 8621',
+  },
+  MT: {
+    snap_citation: 'Mont. Admin. R. 37.40.101; 7 CFR 273.2',
+    tanf_citation: 'Mont. Code Ann. § 53-4-601',
+    medicaid_citation: 'Mont. Code Ann. § 53-6-131; 42 CFR 435.119',
+    liheap_citation: 'Mont. Code Ann. § 90-1-141; 42 U.S.C. § 8621',
+  },
+  ND: {
+    snap_citation: 'N.D. Admin. Code § 75-02-01.2; 7 CFR 273.2',
+    tanf_citation: 'N.D. Cent. Code § 50-09-02',
+    medicaid_citation: 'N.D. Cent. Code § 50-24.1-01; 42 CFR 435.119',
+    liheap_citation: 'N.D. Cent. Code § 54-14-07; 42 U.S.C. § 8621',
+  },
+  NE: {
+    snap_citation: 'Neb. Admin. Code § 461-1; 7 CFR 273.2',
+    tanf_citation: 'Neb. Rev. Stat. § 68-1717',
+    medicaid_citation: 'Neb. Rev. Stat. § 68-901; 42 CFR 435.119',
+    liheap_citation: 'Neb. Rev. Stat. § 81-1519; 42 U.S.C. § 8621',
+  },
+  NH: {
+    snap_citation: 'N.H. Admin. Rules He-W 706; 7 CFR 273.2',
+    tanf_citation: 'N.H. Rev. Stat. Ann. § 167:82',
+    medicaid_citation: 'N.H. Admin. Rules He-W 530; 42 CFR 435.119',
+    liheap_citation: 'N.H. Rev. Stat. Ann. § 125-D:1; 42 U.S.C. § 8621',
+  },
+  NM: {
+    snap_citation: 'NMAC 8.139.410; 7 CFR 273.2',
+    tanf_citation: 'NMAC 8.102.500',
+    medicaid_citation: 'NMAC 8.200.400; 42 CFR 435.119',
+    liheap_citation: 'NMAC 8.139; 42 U.S.C. § 8621',
+  },
+  NV: {
+    snap_citation: 'NAC 422A.540; 7 CFR 273.2',
+    tanf_citation: 'NRS § 422A.325',
+    medicaid_citation: 'NAC 422.070; 42 CFR 435.119',
+    liheap_citation: 'NRS § 702.040; 42 U.S.C. § 8621',
+  },
+  NY: {
+    snap_citation: '18 NYCRR § 387.14; OTDA 16-ADM-06',
+    tanf_citation: 'NY SSL §§ 349\u2013358; 18 NYCRR § 370',
+    medicaid_citation: 'NY Pub. Health Law § 369-ee; 42 CFR § 435.119',
+    liheap_citation: 'N.Y. Soc. Serv. Law § 97; 18 NYCRR Part 393',
+  },
+  nyc: {
+    snap_citation: 'NY SSL § 95; 18 NYCRR § 387.14; OTDA 16-ADM-06',
+    tanf_citation: 'NY SSL §§ 157\u2013165; 18 NYCRR Part 352',
+    medicaid_citation: '42 CFR § 435.119; NY SSL § 366; NYS DOH GIS 24 MA/01',
+    liheap_citation: 'N.Y. Soc. Serv. Law § 97; 18 NYCRR Part 393',
+  },
+  OH: {
+    snap_citation: 'Ohio Admin. Code § 5101:4-2-07',
+    tanf_citation: 'ORC § 5107.161',
+    medicaid_citation: 'Ohio Rev. Code § 5101.51',
+    liheap_citation: 'Ohio Admin. Code § 5101:1-18-01',
+  },
+  OK: {
+    snap_citation: 'OAC 340:50; 7 CFR 273.2',
+    tanf_citation: 'OAC 340:10; 56 O.S. § 230.1',
+    medicaid_citation: 'OAC 317:30; 42 CFR 435.119',
+    liheap_citation: '74 O.S. § 3940.1; 42 U.S.C. § 8621',
+  },
+  OR: {
+    snap_citation: 'Or. Admin. R. 461-135-0505; 7 CFR 273.2',
+    tanf_citation: 'Or. Rev. Stat. § 411.816',
+    medicaid_citation: 'Or. Rev. Stat. § 414.025; 42 CFR 435.119',
+    liheap_citation: 'Or. Rev. Stat. § 411.111; 42 U.S.C. § 8621',
+  },
+  PA: {
+    snap_citation: '55 Pa. Code § 501.1; 7 CFR 273.2',
+    tanf_citation: '55 Pa. Code § 165.1; 62 Pa. C.S. § 401',
+    medicaid_citation: '55 Pa. Code § 140.1; 42 CFR 435.119',
+    liheap_citation: '55 Pa. Code Chapter 601; 42 U.S.C. § 8621',
+  },
+  RI: {
+    snap_citation: 'R.I. Gen. Laws § 40-6-8.12; 7 CFR 273.2',
+    tanf_citation: 'R.I. Gen. Laws § 40-5.2-12',
+    medicaid_citation: 'R.I. Gen. Laws § 40-8-3; 42 CFR 435.119',
+    liheap_citation: 'R.I. Gen. Laws § 42-7.2-10; 42 U.S.C. § 8621',
+  },
+  SC: {
+    snap_citation: 'S.C. Code Regs. 114-4600; 7 CFR 273.2',
+    tanf_citation: 'S.C. Code Ann. § 43-5-220',
+    medicaid_citation: 'S.C. Code Ann. § 44-6-5; 42 CFR 435.119',
+    liheap_citation: 'S.C. Code Ann. § 1-11-55; 42 U.S.C. § 8621',
+  },
+  SD: {
+    snap_citation: 'S.D. Admin. R. 67:16:01:01; 7 CFR 273.2',
+    tanf_citation: 'S.D. Codified Laws § 28-7A-2',
+    medicaid_citation: 'S.D. Codified Laws § 28-6-2; 42 CFR 435.119',
+    liheap_citation: 'S.D. Admin. R. 67:34; 42 U.S.C. § 8621',
+  },
+  TN: {
+    snap_citation: 'Tenn. Comp. R. & Regs. 1240-01-49; 7 CFR 273.2',
+    tanf_citation: 'Tenn. Code Ann. § 71-3-156',
+    medicaid_citation: 'Tenn. Code Ann. § 71-5-101; 42 CFR 435.119',
+    liheap_citation: 'Tenn. Code Ann. § 71-5-1001; 42 U.S.C. § 8621',
+  },
+  TX: {
+    snap_citation: '1 Tex. Admin. Code § 366.3',
+    tanf_citation: '1 Tex. Admin. Code § 380.467',
+    medicaid_citation: 'Tex. Hum. Res. Code § 32.024',
+    liheap_citation: 'Tex. Gov\u2019t Code § 531.0055; 42 U.S.C. § 8621',
+  },
+  US: {
+    liheap_citation: '42 U.S.C. §§ 8621\u20138630',
+  },
+  UT: {
+    snap_citation: 'UAC R982-301; 7 CFR 273.2',
+    tanf_citation: 'UAC R986-100; Utah Code § 35A-3-301',
+    medicaid_citation: 'UAC R414-302; 42 CFR 435.119',
+    liheap_citation: 'UAC R982-401; 42 U.S.C. § 8621',
+  },
+  VA: {
+    snap_citation: '22 VAC 40-601-10; 7 CFR 273.2',
+    tanf_citation: '22 VAC 40-450-10; Va. Code § 63.2-608',
+    medicaid_citation: '12 VAC 30-110-10; 42 CFR 435.119',
+    liheap_citation: 'VAC 22-40-325; 42 U.S.C. § 8621',
+  },
+  VT: {
+    snap_citation: 'Vt. Stat. Ann. tit. 33 § 3004; Vt. Admin. Code 13-1-60',
+    tanf_citation: 'Vt. Stat. Ann. tit. 33 § 2501',
+    medicaid_citation: 'Vt. Stat. Ann. tit. 33 § 1901; 42 CFR 435.119',
+    liheap_citation: 'Vt. Stat. Ann. tit. 33, § 2614; 42 U.S.C. § 8621',
+  },
+  WI: {
+    snap_citation: 'Wis. Admin. Code DHS § 201.02; 7 CFR 273.2',
+    tanf_citation: 'Wis. Stat. § 49.141',
+    medicaid_citation: 'Wis. Stat. § 49.46; 42 CFR 435.119',
+    liheap_citation: 'Wis. Stat. § 16.957; 42 U.S.C. § 8621',
+  },
+  WV: {
+    snap_citation: 'W. Va. Code R. § 78-2-4; 7 CFR 273.2',
+    tanf_citation: 'W. Va. Code § 9-9-1',
+    medicaid_citation: 'W. Va. Code § 9-4A-1; 42 CFR 435.119',
+    liheap_citation: 'W. Va. Code § 5-24A-1; 42 U.S.C. § 8621',
+  },
+  WY: {
+    snap_citation: 'Wyo. Rules & Regs. DFSWYO 020-0002-1; 7 CFR 273.2',
+    tanf_citation: 'Wyo. Stat. Ann. § 42-2-101',
+    medicaid_citation: 'Wyo. Stat. Ann. § 42-4-101; 42 CFR 435.119',
+    liheap_citation: 'Wyo. Stat. Ann. § 9-4-201; 42 U.S.C. § 8621',
+  },
+} as const;

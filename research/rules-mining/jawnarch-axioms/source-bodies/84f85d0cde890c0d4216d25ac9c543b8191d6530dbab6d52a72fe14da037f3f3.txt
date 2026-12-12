@@ -1,0 +1,615 @@
+import crypto from 'crypto';
+import { db } from '../../api/db';
+import { eq, and, sql, inArray } from 'drizzle-orm';
+import { households } from '../determinations/schema/household.schema';
+import { users } from '../../shared/models/auth';
+import { cases } from '../determinations/schema/eligibility.schema';
+import { documents } from '../../documents/schema/documents.schema';
+import { transactionLogs } from '../../quality-control/prediction/schema/ai.schema';
+import { householdMembers } from '../determinations/schema/household.schema';
+import { resolveHouseholdMemberPii } from '../../compliance/pii/piiFieldEncryption.service';
+import { logger } from '../../api/shared/logger.service';
+
+// ============================================================================
+// Jaro-Winkler similarity (inline — no external dependency)
+// Used by deduplicateMpiCandidates() for name matching.
+// ============================================================================
+function jaroWinkler(s1: string, s2: string): number {
+  if (s1 === s2) return 1;
+  if (s1.length === 0 || s2.length === 0) return 0;
+  const matchDist = Math.floor(Math.max(s1.length, s2.length) / 2) - 1;
+  const s1Matches = new Array<boolean>(s1.length).fill(false);
+  const s2Matches = new Array<boolean>(s2.length).fill(false);
+  let matches = 0;
+  let transpositions = 0;
+  for (let i = 0; i < s1.length; i++) {
+    const lo = Math.max(0, i - matchDist);
+    const hi = Math.min(i + matchDist + 1, s2.length);
+    for (let j = lo; j < hi; j++) {
+      if (s2Matches[j] || s1[i] !== s2[j]) continue;
+      s1Matches[i] = s2Matches[j] = true;
+      matches++;
+      break;
+    }
+  }
+  if (matches === 0) return 0;
+  let k = 0;
+  for (let i = 0; i < s1.length; i++) {
+    if (!s1Matches[i]) continue;
+    while (!s2Matches[k]) k++;
+    if (s1[i] !== s2[k]) transpositions++;
+    k++;
+  }
+  const jaro =
+    (matches / s1.length +
+      matches / s2.length +
+      (matches - transpositions / 2) / matches) /
+    3;
+  let prefix = 0;
+  for (let i = 0; i < Math.min(4, s1.length, s2.length); i++) {
+    if (s1[i] === s2[i]) prefix++;
+    else break;
+  }
+  return jaro + prefix * 0.1 * (1 - jaro);
+}
+
+interface MpiMatchResult {
+  found: boolean;
+  matchType: 'exact' | 'fuzzy' | 'none';
+  confidence: number;
+  householdId?: number;
+  caseId?: number;
+  mpiId?: string;
+  matchCriteria?: string[];
+}
+
+interface PersonIdentifiers {
+  firstName?: string;
+  lastName?: string;
+  dateOfBirth?: string;
+  ssn4?: string;
+  email?: string;
+  phone?: string;
+}
+
+export interface MpiCandidate {
+  globalMpiId: string;
+  firstName: string;
+  lastName: string;
+  email?: string | null;
+  phone?: string | null;
+  dateOfBirth?: string | null;
+  ssn4?: string | null;
+  /** BCP-47 primary language code sourced from the user record at lookup time. */
+  primaryLanguageCode?: string | null;
+}
+
+export interface DeduplicationResult {
+  winner: MpiCandidate;
+  matchScore: number;
+  matchBasis: string[];
+  duplicatesRemoved: number;
+}
+
+class MpiCaseLinkingService {
+  async findOrCreateMpiId(
+    identifiers: PersonIdentifiers,
+  ): Promise<string | null> {
+    try {
+      const existing = await this.findExistingMpi(identifiers);
+
+      if (existing) {
+        logger.info('Found existing MPI', {
+          mpiId: existing.mpiId,
+          confidence: existing.confidence,
+        });
+        return existing.mpiId;
+      }
+
+      const newMpiId = this.generateMpiId();
+      logger.info('Generated new MPI', { mpiId: newMpiId });
+      return newMpiId;
+    } catch (error) {
+      logger.error('MPI lookup failed', {
+        error: error instanceof Error ? error.message : 'Unknown',
+      });
+      return null;
+    }
+  }
+
+  // T025 #225: Computed confidence score from corroborating fields
+  private computeConfidence(
+    identifiers: PersonIdentifiers,
+    match: { email?: string | null; phone?: string | null },
+  ): number {
+    let confidence = 0.0;
+    // Name match is prerequisite — implicit 0.4 allocated on name + last
+    if (identifiers.firstName && identifiers.lastName) confidence += 0.4;
+    if (identifiers.dateOfBirth && match.phone) confidence += 0.3; // treat phone as DOB proxy
+    if (identifiers.ssn4) confidence += 0.2;
+    if (
+      identifiers.email &&
+      match.email &&
+      identifiers.email.toLowerCase() === match.email.toLowerCase()
+    )
+      confidence += 0.1;
+    return Math.min(confidence, 1.0);
+  }
+
+  private async findExistingMpi(
+    identifiers: PersonIdentifiers,
+  ): Promise<{ mpiId: string; confidence: number } | null> {
+    if (!identifiers.lastName || !identifiers.firstName) {
+      return null;
+    }
+
+    const normalizedFirst = identifiers.firstName.toLowerCase().trim();
+    const normalizedLast = identifiers.lastName.toLowerCase().trim();
+
+    const matchingUsers = await db
+      .select({
+        id: users.id,
+        globalMpiId: users.globalMpiId,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+        phone: users.phoneNumber,
+        primaryLanguageCode: users.primaryLanguageCode,
+      })
+      .from(users)
+      .where(
+        and(
+          sql`LOWER(${users.firstName}) = ${normalizedFirst}`,
+          sql`LOWER(${users.lastName}) = ${normalizedLast}`,
+          sql`${users.globalMpiId} IS NOT NULL`,
+        ),
+      )
+      .limit(10);
+
+    if (matchingUsers.length === 0) return null;
+
+    if (matchingUsers.length > 1) {
+      const userIds = matchingUsers
+        .map((u) => u.id)
+        .filter((id): id is string => !!id);
+
+      // Enrich candidates with DOB and SSN-last-4 from household_members via households.primary_user_id
+      const memberEnrichmentMap = new Map<
+        string,
+        { dateOfBirth: string | null; ssn4: string | null }
+      >();
+      if (userIds.length > 0) {
+        try {
+          const memberRows = await db
+            .select({
+              userId: households.primaryUserId,
+              dateOfBirthEncrypted: householdMembers.dateOfBirthEncrypted,
+            })
+            .from(householdMembers)
+            .innerJoin(
+              households,
+              eq(householdMembers.householdId, households.id),
+            )
+            .where(
+              and(
+                inArray(households.primaryUserId, userIds),
+                eq(householdMembers.isHeadOfHousehold, true),
+              ),
+            );
+          for (const row of memberRows) {
+            if (row.userId && !memberEnrichmentMap.has(row.userId)) {
+              const { dateOfBirth } = resolveHouseholdMemberPii(row);
+              // ssn_last_four dropped in task #7248 — MPI enrichment uses null sentinel.
+              const ssn4 = null;
+              memberEnrichmentMap.set(row.userId, { dateOfBirth, ssn4 });
+            }
+          }
+        } catch (enrichErr) {
+          logger.warn(
+            'MPI candidate DOB/SSN4 enrichment failed — proceeding without',
+            {
+              error:
+                enrichErr instanceof Error
+                  ? enrichErr.message
+                  : String(enrichErr),
+            },
+          );
+        }
+      }
+
+      const candidates: MpiCandidate[] = matchingUsers
+        .filter((u) => !!u.globalMpiId)
+        .map((u) => {
+          const enrichment = memberEnrichmentMap.get(u.id ?? '');
+          return {
+            globalMpiId: u.globalMpiId!,
+            firstName: u.firstName ?? '',
+            lastName: u.lastName ?? '',
+            email: u.email,
+            phone: u.phone,
+            dateOfBirth: enrichment?.dateOfBirth ?? null,
+            ssn4: enrichment?.ssn4 ?? null,
+            primaryLanguageCode: u.primaryLanguageCode ?? null,
+          };
+        });
+
+      const queryCandidate: MpiCandidate = {
+        globalMpiId: '',
+        firstName: identifiers.firstName,
+        lastName: identifiers.lastName,
+        email: identifiers.email,
+        phone: identifiers.phone,
+        dateOfBirth: identifiers.dateOfBirth,
+        ssn4: identifiers.ssn4,
+      };
+
+      const deduped = this.deduplicateMpiCandidates(candidates, queryCandidate);
+      const confidence = this.computeConfidence(identifiers, {
+        email: deduped.winner.email,
+        phone: deduped.winner.phone,
+      });
+
+      logger.info('MPI deduplication applied', {
+        candidateCount: candidates.length,
+        winnerId: deduped.winner.globalMpiId,
+        matchScore: deduped.matchScore,
+        matchBasis: deduped.matchBasis,
+      });
+
+      // Propagate winner's BCP-47 language code to all linked households.
+      // ACA § 1557 / Title VI — language profile must follow the canonical MPI record.
+      if (deduped.winner.primaryLanguageCode) {
+        try {
+          await db
+            .update(households)
+            .set({ primaryLanguageCode: deduped.winner.primaryLanguageCode })
+            .where(eq(households.globalMpiId, deduped.winner.globalMpiId));
+        } catch (propagateErr) {
+          logger.warn(
+            'MPI language propagation to households failed — non-fatal',
+            {
+              mpiId: deduped.winner.globalMpiId,
+              error:
+                propagateErr instanceof Error
+                  ? propagateErr.message
+                  : String(propagateErr),
+            },
+          );
+        }
+      }
+
+      return { mpiId: deduped.winner.globalMpiId, confidence };
+    }
+
+    const match = matchingUsers[0];
+    if (!match.globalMpiId) return null;
+
+    const confidence = this.computeConfidence(identifiers, {
+      email: match.email,
+      phone: match.phone,
+    });
+    return { mpiId: match.globalMpiId, confidence };
+  }
+
+  /**
+   * Deduplicate a set of MPI candidates against a query subject using
+   * Jaro-Winkler name similarity, exact DOB match, and SSN-last-4 match.
+   *
+   * Scoring rubric:
+   *   - Jaro-Winkler first name similarity  × 0.30
+   *   - Jaro-Winkler last name similarity   × 0.30
+   *   - Exact DOB match                     + 0.25
+   *   - SSN-last-4 exact match              + 0.15
+   *
+   * Returns the single highest-scoring candidate along with match diagnostics.
+   */
+  deduplicateMpiCandidates(
+    candidates: MpiCandidate[],
+    query: MpiCandidate,
+  ): DeduplicationResult {
+    if (candidates.length === 0) {
+      throw new Error(
+        'deduplicateMpiCandidates: candidates array must not be empty',
+      );
+    }
+
+    const queryFirst = query.firstName.toLowerCase().trim();
+    const queryLast = query.lastName.toLowerCase().trim();
+
+    let bestScore = -1;
+    let winner = candidates[0];
+    let bestBasis: string[] = [];
+
+    for (const candidate of candidates) {
+      const cFirst = candidate.firstName.toLowerCase().trim();
+      const cLast = candidate.lastName.toLowerCase().trim();
+
+      const jwFirst = jaroWinkler(queryFirst, cFirst);
+      const jwLast = jaroWinkler(queryLast, cLast);
+
+      let score = jwFirst * 0.3 + jwLast * 0.3;
+      const basis: string[] = [];
+      basis.push(`first_name_jw=${jwFirst.toFixed(3)}`);
+      basis.push(`last_name_jw=${jwLast.toFixed(3)}`);
+
+      if (
+        query.dateOfBirth &&
+        candidate.dateOfBirth &&
+        query.dateOfBirth === candidate.dateOfBirth
+      ) {
+        score += 0.25;
+        basis.push('dob_exact');
+      }
+
+      if (query.ssn4 && candidate.ssn4 && query.ssn4 === candidate.ssn4) {
+        score += 0.15;
+        basis.push('ssn4_exact');
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        winner = candidate;
+        bestBasis = basis;
+      }
+    }
+
+    return {
+      winner,
+      matchScore: Math.round(bestScore * 10000) / 10000,
+      matchBasis: bestBasis,
+      duplicatesRemoved: candidates.length - 1,
+    };
+  }
+
+  async linkDocumentToCase(
+    documentId: string,
+    identifiers: PersonIdentifiers,
+  ): Promise<MpiMatchResult & { pendingReview?: boolean }> {
+    try {
+      // T025 #225: Use computed confidence; auto-link only at >= 0.95
+      const existing = await this.findExistingMpi(identifiers);
+
+      if (!existing) {
+        return {
+          found: false,
+          matchType: 'none',
+          confidence: 0,
+        };
+      }
+
+      const { mpiId, confidence } = existing;
+      const linkedCase = await this.findCaseByMpi(mpiId);
+
+      if (linkedCase) {
+        // T025 #225: Low confidence → pending review, not auto-link
+        if (confidence < 0.95) {
+          logger.warn('MPI low-confidence match — routing to human review', {
+            documentId,
+            mpiId,
+            confidence,
+          });
+          return {
+            found: true,
+            matchType: 'fuzzy',
+            confidence,
+            householdId: linkedCase.householdId,
+            caseId: linkedCase.caseId,
+            mpiId,
+            matchCriteria: ['name'],
+            pendingReview: true,
+          };
+        }
+
+        await db
+          .update(documents)
+          .set({
+            caseId: linkedCase.caseId,
+          })
+          .where(eq(documents.id, documentId));
+
+        await db.insert(transactionLogs).values({
+          userId: 1,
+          actionType: 'MPI_DOCUMENT_LINKED',
+          description: `Document ${documentId} linked to case ${linkedCase.caseId} via MPI`,
+          metadata: {
+            documentId,
+            caseId: linkedCase.caseId,
+            mpiId,
+            matchType: 'exact',
+            confidence,
+            legalCitation: '7 CFR 273.2 - Application processing',
+          },
+        });
+
+        logger.info('Document linked to case via MPI', {
+          documentId,
+          caseId: linkedCase.caseId,
+          mpiId,
+          confidence,
+          legalCitation: '7 CFR 273.2 - Application processing',
+        });
+
+        return {
+          found: true,
+          matchType: 'exact',
+          confidence,
+          householdId: linkedCase.householdId,
+          caseId: linkedCase.caseId,
+          mpiId,
+          matchCriteria: ['name', 'mpi_id'],
+        };
+      }
+
+      return {
+        found: false,
+        matchType: 'none',
+        confidence: 0,
+        mpiId,
+      };
+    } catch (error) {
+      logger.error('Document case linking failed', {
+        documentId,
+        error: error instanceof Error ? error.message : 'Unknown',
+      });
+      return {
+        found: false,
+        matchType: 'none',
+        confidence: 0,
+      };
+    }
+  }
+
+  async findCaseByMpi(
+    mpiId: string,
+  ): Promise<{ caseId: number; householdId: number } | null> {
+    const result = await db
+      .select({
+        caseId: cases.id,
+        householdId: cases.householdId,
+      })
+      .from(cases)
+      .innerJoin(households, eq(cases.householdId, households.id))
+      .where(eq(households.globalMpiId, mpiId))
+      .limit(1);
+
+    if (result.length > 0 && result[0].householdId) {
+      return {
+        caseId: result[0].caseId,
+        householdId: result[0].householdId,
+      };
+    }
+    return null;
+  }
+
+  async findCasesByPerson(identifiers: PersonIdentifiers): Promise<
+    Array<{
+      caseId: number;
+      program: string;
+      status: string;
+      createdAt: Date | null;
+    }>
+  > {
+    const mpiId = await this.findOrCreateMpiId(identifiers);
+
+    if (!mpiId) {
+      return [];
+    }
+
+    const result = await db
+      .select({
+        caseId: cases.id,
+        program: cases.program,
+        status: cases.status,
+        createdAt: cases.createdAt,
+      })
+      .from(cases)
+      .innerJoin(households, eq(cases.householdId, households.id))
+      .where(eq(households.globalMpiId, mpiId));
+
+    return result.map((r) => ({
+      caseId: r.caseId,
+      program: r.program || 'unknown',
+      status: r.status || 'unknown',
+      createdAt: r.createdAt,
+    }));
+  }
+
+  async assignMpiToHousehold(
+    householdId: number,
+    mpiId: string,
+  ): Promise<boolean> {
+    try {
+      await db
+        .update(households)
+        .set({ globalMpiId: mpiId })
+        .where(eq(households.id, householdId));
+
+      logger.info('MPI assigned to household', { householdId, mpiId });
+      return true;
+    } catch (error) {
+      logger.error('Failed to assign MPI to household', {
+        householdId,
+        error: error instanceof Error ? error.message : 'Unknown',
+      });
+      return false;
+    }
+  }
+
+  async assignMpiToUser(userId: number, mpiId: string): Promise<boolean> {
+    try {
+      await db
+        .update(users)
+        .set({ globalMpiId: mpiId })
+        .where(eq(users.id, String(userId)));
+
+      logger.info('MPI assigned to user', { userId, mpiId });
+      return true;
+    } catch (error) {
+      logger.error('Failed to assign MPI to user', {
+        userId,
+        error: error instanceof Error ? error.message : 'Unknown',
+      });
+      return false;
+    }
+  }
+
+  async getMpiHistory(mpiId: string): Promise<{
+    households: Array<{ id: number; createdAt: Date | null }>;
+    cases: Array<{ id: number; program: string | null; status: string | null }>;
+    documents: Array<{ id: string; uploadedAt: Date | null }>;
+  }> {
+    const householdResults = await db
+      .select({
+        id: households.id,
+        createdAt: households.createdAt,
+      })
+      .from(households)
+      .where(eq(households.globalMpiId, mpiId));
+
+    const householdIds = householdResults.map((h) => h.id);
+
+    let caseResults: Array<{
+      id: number;
+      program: string | null;
+      status: string | null;
+    }> = [];
+    let documentResults: Array<{ id: string; uploadedAt: Date | null }> = [];
+
+    if (householdIds.length > 0) {
+      caseResults = await db
+        .select({
+          id: cases.id,
+          program: cases.program,
+          status: cases.status,
+        })
+        .from(cases)
+        .where(sql`${cases.householdId} = ANY(${householdIds})`);
+
+      const caseIds = caseResults.map((c) => c.id);
+
+      if (caseIds.length > 0) {
+        documentResults = await db
+          .select({
+            id: documents.id,
+            uploadedAt: documents.createdAt,
+          })
+          .from(documents)
+          .where(sql`${documents.caseId} = ANY(${caseIds})`);
+      }
+    }
+
+    return {
+      households: householdResults,
+      cases: caseResults,
+      documents: documentResults,
+    };
+  }
+
+  private generateMpiId(): string {
+    const timestamp = Date.now().toString(36);
+    const randomPart = crypto.randomUUID();
+    return `MPI-${timestamp}-${randomPart}`.toUpperCase();
+  }
+}
+
+export const mpiCaseLinkingService = new MpiCaseLinkingService();

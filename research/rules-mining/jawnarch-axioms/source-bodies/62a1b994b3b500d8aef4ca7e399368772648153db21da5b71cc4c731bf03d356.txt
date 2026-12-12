@@ -1,0 +1,231 @@
+/**
+ * Seed: cross_enrollment_triggers
+ *
+ * Seeds 5–7 representative cross-enrollment trigger rows keyed to real case
+ * IDs, covering all trigger_status variants used in the cross-enrollment
+ * lifecycle:
+ *   - chip_referred         (CHIP income floor met — 42 U.S.C. § 1397bb)
+ *   - marketplace_referred  (Exchange referral pathway — 45 CFR § 155.302(b))
+ *   - both_referred         (CHIP + marketplace — 42 U.S.C. § 18083)
+ *   - not_applicable        (Income > 400% FPL, no referral warranted)
+ *   - pending               (Awaiting income verification — manual trigger)
+ *
+ * Idempotent: skips all inserts when cross_enrollment_triggers is already
+ * populated (ON CONFLICT (source_program, target_program, jurisdiction_code) DO UPDATE SET
+    trigger_type = EXCLUDED.trigger_type,
+    threshold_percent = EXCLUDED.threshold_percent,
+    is_active = EXCLUDED.is_active,
+    updated_at = EXCLUDED.updated_at + early-exit guard).
+ *
+ * MUST run after seedCaseNotes / seedProgramEnrollments (depends on cases FK).
+ * MUST run before seedCrossEnrollmentOutcomes (outcomes reference trigger IDs).
+ *
+ * Legal Framework:
+ *   42 U.S.C. § 1397bb — CHIP federal income floor (200% FPL for children < 19)
+ *   45 CFR § 155.302(b) — ACA Exchange referral for Medicaid-ineligible applicants
+ *   42 U.S.C. § 18083   — Streamlined enrollment: no new application form required
+ *   42 CFR § 435.1200   — No wrong door: agencies must screen for adjacent programs
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+type TriggerSpec = {
+  triggerStatus: string;
+  triggerSource: string;
+  percentOfFpl: number;
+  chipEligible: boolean;
+  chipChildCount: number;
+  marketplaceEligible: boolean;
+  magiAnnualCents: number;
+  actorRole: string;
+  programsToScreen: string[];
+  legalBasis: string;
+};
+
+const TRIGGER_SPECS: TriggerSpec[] = [
+  {
+    triggerStatus: 'chip_referred',
+    triggerSource: 'snap_denial',
+    percentOfFpl: 195.4,
+    chipEligible: true,
+    chipChildCount: 2,
+    marketplaceEligible: false,
+    magiAnnualCents: 3840000,
+    actorRole: 'eligibility_worker',
+    programsToScreen: ['wic', 'liheap', 'ccdf'],
+    legalBasis:
+      '42 U.S.C. § 1397bb — CHIP federal income floor (200% FPL for children under 19)',
+  },
+  {
+    triggerStatus: 'marketplace_referred',
+    triggerSource: 'medicaid_denial',
+    percentOfFpl: 245.0,
+    chipEligible: false,
+    chipChildCount: 0,
+    marketplaceEligible: true,
+    magiAnnualCents: 4810000,
+    actorRole: 'eligibility_worker',
+    programsToScreen: ['medicaid', 'snap', 'liheap'],
+    legalBasis:
+      '45 CFR § 155.302(b) — Exchange referral pathway for Medicaid-ineligible applicants',
+  },
+  {
+    triggerStatus: 'both_referred',
+    triggerSource: 'recertification',
+    percentOfFpl: 178.2,
+    chipEligible: true,
+    chipChildCount: 1,
+    marketplaceEligible: true,
+    magiAnnualCents: 3500000,
+    actorRole: 'supervisor',
+    programsToScreen: ['medicaid', 'wic', 'ccdf', 'tanf'],
+    legalBasis:
+      '42 U.S.C. § 18083 — Streamlined enrollment: no new application form required',
+  },
+  {
+    triggerStatus: 'not_applicable',
+    triggerSource: 'change_report',
+    percentOfFpl: 420.0,
+    chipEligible: false,
+    chipChildCount: 0,
+    marketplaceEligible: false,
+    magiAnnualCents: 8250000,
+    actorRole: 'eligibility_worker',
+    programsToScreen: ['tanf', 'liheap'],
+    legalBasis:
+      '42 CFR § 435.1200 — No wrong door: agencies must screen for adjacent programs',
+  },
+  {
+    triggerStatus: 'pending',
+    triggerSource: 'manual',
+    percentOfFpl: 138.6,
+    chipEligible: true,
+    chipChildCount: 3,
+    marketplaceEligible: false,
+    magiAnnualCents: 2720000,
+    actorRole: 'eligibility_worker',
+    programsToScreen: ['snap', 'wic', 'liheap', 'section8'],
+    legalBasis: '42 U.S.C. § 18083 — Streamlined enrollment',
+  },
+  {
+    triggerStatus: 'chip_referred',
+    triggerSource: 'initial_application',
+    percentOfFpl: 188.0,
+    chipEligible: true,
+    chipChildCount: 1,
+    marketplaceEligible: false,
+    magiAnnualCents: 3690000,
+    actorRole: 'eligibility_worker',
+    programsToScreen: ['wic', 'ccdf'],
+    legalBasis:
+      '42 U.S.C. § 1397bb — CHIP categorical eligibility via SNAP receipt',
+  },
+  {
+    triggerStatus: 'marketplace_referred',
+    triggerSource: 'annual_renewal',
+    percentOfFpl: 310.0,
+    chipEligible: false,
+    chipChildCount: 0,
+    marketplaceEligible: true,
+    magiAnnualCents: 6085000,
+    actorRole: 'supervisor',
+    programsToScreen: ['medicaid', 'snap', 'section8'],
+    legalBasis:
+      '45 CFR § 155.302(b) — Exchange referral pathway; APTCs available between 100–400% FPL',
+  },
+];
+
+export async function seedCrossEnrollmentTriggers(): Promise<void> {
+  const db = getDb();
+
+  const existing = await db.execute<{ count: string }>(
+    sql`SELECT COUNT(*)::text AS count FROM cross_enrollment_triggers`,
+  );
+  const existingCount = parseInt(existing.rows[0]?.count ?? '0', 10);
+
+  if (existingCount > 0) {
+    logger.info(
+      `[seedCrossEnrollmentTriggers] ${existingCount} trigger row(s) already present — skipping`,
+    );
+    return;
+  }
+
+  const casesResult = await db.execute<{
+    id: number;
+    created_at: Date | string;
+  }>(sql`SELECT id, created_at FROM cases ORDER BY created_at ASC LIMIT 7`);
+
+  if (casesResult.rows.length === 0) {
+    logger.warn(
+      '[seedCrossEnrollmentTriggers] No cases found — cannot seed cross_enrollment_triggers (FK dependency not satisfied)',
+    );
+    return;
+  }
+
+  const cases = casesResult.rows as { id: number; created_at: Date | string }[];
+  let inserted = 0;
+
+  for (let i = 0; i < Math.min(cases.length, TRIGGER_SPECS.length); i++) {
+    const c = cases[i];
+    const spec = TRIGGER_SPECS[i];
+    const baseDate = new Date(c.created_at as string | Date);
+    const createdAt = new Date(
+      baseDate.getTime() + (i + 1) * 24 * 60 * 60 * 1000,
+    );
+
+    const result = await db.execute<{ id: number }>(sql`
+      INSERT INTO cross_enrollment_triggers (
+        case_id,
+        trigger_status,
+        trigger_source,
+        percent_of_fpl,
+        chip_eligible,
+        chip_child_count,
+        marketplace_eligible,
+        magi_annual_cents,
+        actor_id,
+        actor_role,
+        programs_to_screen,
+        legal_basis,
+        created_at
+      ) VALUES (
+        ${c.id as number},
+        ${spec.triggerStatus},
+        ${spec.triggerSource},
+        ${spec.percentOfFpl},
+        ${spec.chipEligible},
+        ${spec.chipChildCount},
+        ${spec.marketplaceEligible},
+        ${spec.magiAnnualCents},
+        'seed-system',
+        ${spec.actorRole},
+        ${spec.programsToScreen}::text[],
+        ${spec.legalBasis},
+        ${createdAt}
+      )
+      ON CONFLICT (case_id) DO UPDATE SET
+    trigger_status      = EXCLUDED.trigger_status,
+    trigger_source      = EXCLUDED.trigger_source,
+    percent_of_fpl      = EXCLUDED.percent_of_fpl,
+    chip_eligible       = EXCLUDED.chip_eligible,
+    chip_child_count    = EXCLUDED.chip_child_count,
+    marketplace_eligible = EXCLUDED.marketplace_eligible,
+    magi_annual_cents   = EXCLUDED.magi_annual_cents,
+    actor_id            = EXCLUDED.actor_id,
+    actor_role          = EXCLUDED.actor_role,
+    programs_to_screen  = EXCLUDED.programs_to_screen,
+    legal_basis         = EXCLUDED.legal_basis
+      RETURNING id
+    `);
+
+    if (result.rows.length > 0) {
+      inserted++;
+    }
+  }
+
+  logger.info(
+    `[seedCrossEnrollmentTriggers] Done — inserted ${inserted} cross_enrollment_triggers row(s)`,
+  );
+}

@@ -1,0 +1,255 @@
+import crypto from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { db } from '../../api/db';
+import {
+  isIeeUserAssignmentRole,
+  requiredAalForIeeRole,
+  type IeeUserAssignmentRole,
+} from '../../shared/auth/ieeProductAssignments';
+import { isIeeRequestableStaffRole } from './ieeStaffAccessRequest.service';
+import { tenantService } from './tenant.service';
+
+export interface CreateIeeUserAssignmentInput {
+  userId: string;
+  tenantId: string;
+  role: IeeUserAssignmentRole;
+  assignedBy: string;
+  reason: string;
+}
+
+export interface IeeUserAssignmentRow {
+  [key: string]: unknown;
+  id: string;
+  user_id: string;
+  product_id: 'jawn_iee';
+  tenant_id: string;
+  role: IeeUserAssignmentRole;
+  status: 'active' | 'revoked';
+  required_aal: number;
+  assignment_source: 'self_registration' | 'staff_admin';
+  assigned_by: string;
+  reason: string | null;
+  revoked_at: string | Date | null;
+  revoked_by: string | null;
+}
+
+class IeeUserAssignmentService {
+  private evidenceDigest(value: Record<string, unknown>): string {
+    return crypto
+      .createHash('sha256')
+      .update(JSON.stringify(value), 'utf8')
+      .digest('hex');
+  }
+
+  async createStaffAssignment(input: CreateIeeUserAssignmentInput) {
+    const reason = input.reason.trim();
+    if (
+      !isIeeUserAssignmentRole(input.role) ||
+      input.role === 'applicant' ||
+      isIeeRequestableStaffRole(input.role) ||
+      input.role.startsWith('vita_') ||
+      input.role.startsWith('qc_') ||
+      input.role === 'compliance_officer'
+    ) {
+      throw new Error('The requested role is not assignable within JAWN IEE');
+    }
+    if (!reason) throw new Error('An assignment reason is required');
+
+    const tenant = await tenantService.getTenantWithStateCodeById(
+      input.tenantId,
+    );
+    if (!tenant || tenant.tenant.status !== 'active') {
+      throw new Error('The assignment tenant is unavailable');
+    }
+
+    return db.transaction(async (tx) => {
+      const identityResult = await tx.execute<{ id: string }>(sql`
+        SELECT id
+          FROM users
+         WHERE id = ${input.userId}
+           AND is_active = true
+           AND deleted_at IS NULL
+         FOR UPDATE
+      `);
+      if (identityResult.rows.length !== 1) {
+        throw new Error('The target identity is unavailable');
+      }
+
+      const tenantResult = await tx.execute<{ id: string }>(sql`
+        SELECT id
+          FROM tenants
+         WHERE id = ${input.tenantId}
+           AND status = 'active'
+         FOR KEY SHARE
+      `);
+      if (tenantResult.rows.length !== 1) {
+        throw new Error('The assignment tenant is unavailable');
+      }
+
+      const activeAppointment = await tx.execute(sql`
+        SELECT id
+          FROM authority_appointments
+         WHERE product_id = 'jawn_iee'
+           AND activated_user_id = ${input.userId}
+           AND status = 'activated'
+         LIMIT 1
+         FOR UPDATE
+      `);
+      if (activeAppointment.rows.length > 0) {
+        throw new Error(
+          'An appointed administrator cannot also receive a user assignment',
+        );
+      }
+
+      const activeAssignment = await tx.execute(sql`
+        SELECT id
+          FROM jawn_iee_user_assignments
+         WHERE product_id = 'jawn_iee'
+           AND user_id = ${input.userId}
+           AND status = 'active'
+         LIMIT 1
+         FOR UPDATE
+      `);
+      if (activeAssignment.rows.length > 0) {
+        throw new Error('The target identity already has an active IEE assignment');
+      }
+
+      const requiredAal = requiredAalForIeeRole(input.role);
+      const evidence = { reason };
+      const insert = await tx.execute<IeeUserAssignmentRow>(sql`
+        INSERT INTO jawn_iee_user_assignments
+          (user_id, product_id, tenant_id, role, status, required_aal,
+           assignment_source, assigned_by, reason, evidence)
+        VALUES
+          (${input.userId}, 'jawn_iee', ${input.tenantId}, ${input.role},
+           'active', ${requiredAal}, 'staff_admin', ${input.assignedBy},
+           ${reason}, ${JSON.stringify(evidence)}::jsonb)
+        RETURNING id, user_id, product_id, tenant_id, role, status,
+                  required_aal, assignment_source, assigned_by, reason,
+                  revoked_at, revoked_by
+      `);
+      const assignment = insert.rows[0];
+      if (!assignment) throw new Error('The IEE assignment could not be saved');
+
+      await tx.execute(sql`
+        INSERT INTO authority_lifecycle_events
+          (product_id, tenant_id, action, actor_id, subject_id,
+           after_state, evidence_digest)
+        VALUES
+          ('jawn_iee', ${input.tenantId}, 'iee_user_assignment_created',
+           ${input.assignedBy}, ${input.userId},
+           ${JSON.stringify({
+             assignmentId: assignment.id,
+             role: input.role,
+             requiredAal,
+             source: 'staff_admin',
+             reason,
+           })}::jsonb,
+           ${this.evidenceDigest(evidence)})
+      `);
+      return assignment;
+    });
+  }
+
+  async revokeAssignment(
+    assignmentId: string,
+    actorId: string,
+    actorTenantId: string,
+    reason: string,
+  ) {
+    const normalizedReason = reason.trim();
+    if (!normalizedReason) throw new Error('A revocation reason is required');
+
+    return db.transaction(async (tx) => {
+      const selected = await tx.execute<IeeUserAssignmentRow>(sql`
+        SELECT id, user_id, product_id, tenant_id, role, status,
+               required_aal, assignment_source, assigned_by, reason,
+               revoked_at, revoked_by
+          FROM jawn_iee_user_assignments
+         WHERE id = ${assignmentId}
+           AND product_id = 'jawn_iee'
+           AND tenant_id = ${actorTenantId}
+         FOR UPDATE
+      `);
+      const before = selected.rows[0];
+      if (!before || before.status !== 'active') {
+        throw new Error('Only an active IEE assignment can be revoked');
+      }
+
+      const updated = await tx.execute<IeeUserAssignmentRow>(sql`
+        UPDATE jawn_iee_user_assignments
+           SET status = 'revoked',
+               revoked_at = now(),
+               revoked_by = ${actorId},
+               updated_at = now()
+         WHERE id = ${assignmentId}
+           AND status = 'active'
+        RETURNING id, user_id, product_id, tenant_id, role, status,
+                  required_aal, assignment_source, assigned_by, reason,
+                  revoked_at, revoked_by
+      `);
+      const after = updated.rows[0];
+      if (!after) throw new Error('The IEE assignment could not be revoked');
+      const evidence = { reason: normalizedReason };
+
+      await tx.execute(sql`
+        INSERT INTO authority_lifecycle_events
+          (product_id, tenant_id, action, actor_id, subject_id,
+           before_state, after_state, evidence_digest)
+        VALUES
+          ('jawn_iee', ${before.tenant_id}, 'iee_user_assignment_revoked',
+           ${actorId}, ${before.user_id},
+           ${JSON.stringify({
+             assignmentId: before.id,
+             role: before.role,
+             status: before.status,
+           })}::jsonb,
+           ${JSON.stringify({
+             assignmentId: after.id,
+             role: after.role,
+             status: after.status,
+             reason: normalizedReason,
+           })}::jsonb,
+           ${this.evidenceDigest(evidence)})
+      `);
+      const linkedRequest = await tx.execute<{
+        id: string;
+        requester_id: string;
+      }>(sql`
+        UPDATE jawn_iee_staff_access_requests
+           SET status = 'revoked', updated_at = now()
+         WHERE activated_assignment_id = ${assignmentId}
+           AND status = 'activated'
+         RETURNING id, requester_id
+      `);
+      for (const request of linkedRequest.rows) {
+        await tx.execute(sql`
+          INSERT INTO authority_lifecycle_events
+            (product_id, tenant_id, action, actor_id, subject_id,
+             before_state, after_state, evidence_digest)
+          VALUES
+            ('jawn_iee', ${before.tenant_id},
+             'iee_staff_access_request_revoked', ${actorId},
+             ${request.requester_id},
+             ${JSON.stringify({ requestId: request.id, status: 'activated' })}::jsonb,
+             ${JSON.stringify({
+               requestId: request.id,
+               status: 'revoked',
+               reason: normalizedReason,
+             })}::jsonb,
+             ${this.evidenceDigest({
+               requestId: request.id,
+               reason: normalizedReason,
+             })})
+        `);
+      }
+      await tx.execute(sql`
+        DELETE FROM sessions
+         WHERE sess->>'userId' = ${before.user_id}
+      `);
+      return after;
+    });
+  }
+}
+
+export const ieeUserAssignmentService = new IeeUserAssignmentService();

@@ -1,0 +1,590 @@
+{
+  "schemaVersion": 1,
+  "manifestVersion": "1.6.2",
+  "database": {
+    "standardUrlEnv": "DATABASE_URL",
+    "databaseId": "jawn_iee",
+    "schema": "jawn_iee",
+    "runtimeRole": "jawn_iee_runtime",
+    "migrationOwner": "jawn_iee_migrations",
+    "identityEnv": "jawn_database_identity",
+    "identityModeEnv": "jawn_database_identity_mode",
+    "logicalProductIdentityEnv": "jawn_logical_product_identity",
+    "physicalDatabaseIdentityEnv": "PGDATABASE",
+    "operationalIdentityEnv": "jawn_operational_database_identity",
+    "capabilitiesEnv": "jawn_db_capabilities"
+  },
+  "operations": [
+    {
+      "id": "db:migrate",
+      "version": 1,
+      "enabled": true,
+      "purpose": "Apply the ordered jawn_iee baseline and forward migrations.",
+      "dataClassification": "schema-and-release-data",
+      "owner": "database-operations",
+      "approvingAuthority": "release-approval",
+      "executableEntryPoint": "tsx source/api/db/lifecycle/cli.ts db:migrate",
+      "databaseUrlEnv": "JAWN_IEE_MIGRATION_DATABASE_URL",
+      "dependencies": [],
+      "ordering": 1,
+      "allowedTargets": ["jawn_iee"],
+      "environmentCapabilities": [],
+      "requiredDatabaseRole": "jawn_iee_migrator",
+      "minimumGrants": [
+        "Direct login as jawn_iee_migrator; SET ROLE membership to non-login owner jawn_iee_migrations"
+      ],
+      "requiredSchemaPrivileges": [
+        { "schema": "jawn_iee", "privileges": ["CREATE", "USAGE"] }
+      ],
+      "transaction": "Drizzle executes pending PostgreSQL migrations and their ledger inserts together in one transaction; schema and ledger creation precede that transaction.",
+      "concurrencyLock": "jawn:lifecycle:db:migrate; session-held advisory lock",
+      "idempotency": "The Drizzle journal makes every completed migration a no-op on repeat execution.",
+      "failurePolicy": {
+        "critical": "Stop immediately and return nonzero; preserve the baseline journal.",
+        "optional": "None; migration steps are critical."
+      },
+      "auditContract": "One success JSON result on stdout or failure JSON result on stderr, with operation, resolved database identity, resolved role, lock, outcome, and redacted diagnostics.",
+      "verification": "Drizzle journal is readable and the required schema objects exist after completion.",
+      "rollbackPolicy": "No automatic rollback; use a reviewed forward migration or the approved database recovery procedure.",
+      "legacyDisposition": "The former chain is consolidated into the clean baseline; later corrections use forward-only product migrations."
+    },
+    {
+      "id": "db:api-key:register",
+      "version": 1,
+      "enabled": true,
+      "purpose": "Register an existing deployment-managed bearer secret by digest with explicit tenant and least-privilege lifecycle metadata.",
+      "dataClassification": "machine-credential-metadata",
+      "owner": "security-and-platform-operations",
+      "approvingAuthority": "security-and-platform-operations",
+      "executableEntryPoint": "tsx source/api/db/lifecycle/cli.ts db:api-key:register",
+      "dependencies": ["db:migrate"],
+      "ordering": 3,
+      "allowedTargets": ["jawn_iee"],
+      "environmentCapabilities": ["api-key-registration"],
+      "requiredDatabaseRole": "jawn_iee_key_registrar",
+      "databaseUrlEnv": "JAWN_IEE_KEY_REGISTRAR_DATABASE_URL",
+      "minimumGrants": [
+        "CONNECT database",
+        "USAGE schema jawn_iee",
+        "INSERT and SELECT on jawn_iee.api_keys"
+      ],
+      "requiredSchemaPrivileges": [
+        { "schema": "jawn_iee", "privileges": ["USAGE"] }
+      ],
+      "transaction": "One operator connection through a parameterized insert with a digest uniqueness constraint; the secret is hashed in memory and is never written or emitted.",
+      "concurrencyLock": "jawn:lifecycle:db:api-key:register; session-held advisory lock plus unique digest constraint",
+      "idempotency": "The digest uniqueness constraint and metadata comparison make repeated registration safe; conflicts fail closed.",
+      "failurePolicy": {
+        "critical": "Missing secret, wrong identity, invalid metadata, duplicate metadata conflict, or database failure returns nonzero without reactivating a credential.",
+        "optional": "None; credential registration is critical."
+      },
+      "auditContract": "One JSON result includes non-secret credential metadata and the source environment-variable name; raw secret and digest are never emitted.",
+      "verification": "The returned lifecycle record has the requested tenant, exact scope, active status, and requested expiry.",
+      "rollbackPolicy": "Revoke the credential through the approved administrative path; this command never deletes or silently reactivates rows.",
+      "legacyDisposition": "Uses the standard application table and least-privilege lifecycle role; no bespoke database function is required."
+    },
+    {
+      "id": "db:rules-as-code:publish",
+      "version": 1,
+      "enabled": true,
+      "purpose": "Publish only independently approved, versioned, provenance-backed Rules-as-Code drafts.",
+      "dataClassification": "governed-reference-data",
+      "owner": "domain-rule-owners",
+      "approvingAuthority": "policy-and-legal-approval",
+      "executableEntryPoint": "tsx source/api/db/lifecycle/cli.ts db:rules-as-code:publish",
+      "dependencies": ["db:migrate"],
+      "ordering": 3,
+      "allowedTargets": ["jawn_iee"],
+      "environmentCapabilities": ["rules-as-code-publication"],
+      "requiredDatabaseRole": "jawn_reference_writer",
+      "minimumGrants": [
+        "CONNECT database",
+        "USAGE schema jawn_iee",
+        "DML only on explicitly owned reference tables"
+      ],
+      "requiredSchemaPrivileges": [
+        { "schema": "jawn_iee", "privileges": ["USAGE"] }
+      ],
+      "transaction": "Validate and publish all approved pending Rules-as-Code drafts in one transaction; any invalid approval, dependency, or conflicting projection rolls the transaction back.",
+      "concurrencyLock": "jawn:lifecycle:db:rules-as-code:publish; session-held advisory lock",
+      "idempotency": "An exact existing projection is a no-op and finalizes its approved draft; a conflicting projection is reported and never overwritten.",
+      "failurePolicy": {
+        "critical": "Missing, stale, unapproved, invalid, or conflicting approval/provenance/dependency evidence returns nonzero and rolls back all publication.",
+        "optional": "No optional rule publications are permitted."
+      },
+      "auditContract": "One JSON result includes the Rules-as-Code domain, changed and finalized draft counts, approval/provenance invariant outcome, resolved identity and role, lock, and audit event.",
+      "verification": "The restricted authority preflight verifies USAGE schema jawn_iee; each published projection is backed by a current independent approval snapshot, validated provenance, and available dependencies.",
+      "rollbackPolicy": "The transaction rolls back as a unit on failure; restore a previous approved version only through a separately reviewed Rules-as-Code draft.",
+      "legacyDisposition": "This command replaces only approved Rules-as-Code publication. Benefit-program and program-parameter publishers are unresolved and are not covered by this operation."
+    },
+    {
+      "id": "db:policy-embeddings:backfill",
+      "version": 1,
+      "enabled": true,
+      "purpose": "Rebuild missing policy embeddings in bounded, resumable, audited batches.",
+      "dataClassification": "derived-policy-search-data",
+      "owner": "policy-platform-operations",
+      "approvingAuthority": "policy-platform-operations",
+      "executableEntryPoint": "tsx source/api/db/lifecycle/cli.ts db:policy-embeddings:backfill",
+      "dependencies": ["db:migrate"],
+      "ordering": 4,
+      "allowedTargets": ["jawn_iee"],
+      "environmentCapabilities": ["policy-embedding-backfill"],
+      "requiredDatabaseRole": "jawn_iee_embedding_writer",
+      "databaseUrlEnv": "JAWN_IEE_EMBEDDING_DATABASE_URL",
+      "minimumGrants": [
+        "CONNECT database",
+        "USAGE schema jawn_iee",
+        "SELECT and embedding-column UPDATE on the three registered vector tables",
+        "SELECT, INSERT, UPDATE on policy_embedding_backfill_checkpoints"
+      ],
+      "requiredSchemaPrivileges": [
+        { "schema": "jawn_iee", "privileges": ["USAGE"] }
+      ],
+      "transaction": "Each embedding update and durable checkpoint commit atomically; each invocation selects at most the requested bounded batch.",
+      "concurrencyLock": "jawn:lifecycle:db:policy-embeddings:backfill; session-held advisory lock",
+      "idempotency": "Only rows with missing embeddings are selected; checkpoint identity is table, record, and model, so retries resume safely.",
+      "failurePolicy": {
+        "critical": "Wrong database URL, role, capability, physical identity, unsupported table, missing explicit provider endpoint/model, lock contention, provider failure, or checkpoint failure returns nonzero.",
+        "optional": "Rows with empty source text remain pending and are reported in the remaining count."
+      },
+      "auditContract": "One JSON result includes table, bounded batch size, selected/completed/remaining counts, model, dimensions, database identity, role, lock, and checkpoint table.",
+      "verification": "Every changed embedding has a same-transaction durable checkpoint and the remaining count is queried after the batch.",
+      "rollbackPolicy": "No automatic rollback across completed rows; clear embeddings only through a separately approved model-replacement operation.",
+      "legacyDisposition": "Replaces and retires seedPolicyEmbeddingsBatch.ts; direct seed-database and module-load API configuration are prohibited."
+    },
+    {
+      "id": "db:test-data",
+      "version": 1,
+      "enabled": true,
+      "purpose": "Load or remove named synthetic test data on an explicitly isolated database.",
+      "dataClassification": "synthetic-test-data",
+      "owner": "quality-engineering",
+      "approvingAuthority": "quality-engineering",
+      "executableEntryPoint": "tsx source/api/db/lifecycle/cli.ts db:test-data",
+      "dependencies": ["db:migrate"],
+      "ordering": 4,
+      "allowedTargets": ["isolated-fixture"],
+      "environmentCapabilities": ["test-data"],
+      "requiredDatabaseRole": "jawn_iee_fixture",
+      "minimumGrants": [
+        "CONNECT database",
+        "USAGE schema jawn_iee",
+        "DML only on fixture allowlist"
+      ],
+      "requiredSchemaPrivileges": [
+        { "schema": "jawn_iee", "privileges": ["USAGE"] }
+      ],
+      "transaction": "Load and clear are atomic; the writer may target only the registered multi-program evaluation data set and never the shared operational identity.",
+      "concurrencyLock": "jawn:lifecycle:db:test-data; session-held advisory lock",
+      "idempotency": "Deterministic case labels make load repeatable; clear removes only rows written by this named data set.",
+      "failurePolicy": {
+        "critical": "Wrong identity, missing capability, or any non-allowlisted writer returns nonzero before mutation.",
+        "optional": "Fixture failures are reported per batch and never reported as a successful complete setup."
+      },
+      "auditContract": "Result includes action, data set, isolated identity, allowlisted table, row counts, and failure details.",
+      "verification": "Data-set keys, source ownership, and database identity match the explicit isolated target.",
+      "rollbackPolicy": "Clear is the only supported removal; test data has no authority in operational data.",
+      "legacyDisposition": "Distributed demo/test seeds remain candidates pending individual allowlists and teardown contracts; only the multi-program evaluation set is promoted."
+    },
+    {
+      "id": "db:retention:plan",
+      "version": 1,
+      "enabled": true,
+      "purpose": "Produce a read-only, bounded retention candidate plan across registered relational surfaces.",
+      "dataClassification": "retention-metadata-and-candidate-identifiers",
+      "owner": "privacy-and-data-operations",
+      "approvingAuthority": "privacy-and-legal-approval",
+      "executableEntryPoint": "tsx source/api/db/lifecycle/cli.ts db:retention:plan",
+      "dependencies": ["db:migrate"],
+      "ordering": 5,
+      "allowedTargets": ["jawn_iee", "isolated-fixture"],
+      "environmentCapabilities": ["retention-plan"],
+      "requiredDatabaseRole": "jawn_iee_retention_planner",
+      "minimumGrants": [
+        "CONNECT database",
+        "USAGE schema jawn_iee",
+        "SELECT on registered retention surfaces"
+      ],
+      "requiredSchemaPrivileges": [
+        { "schema": "jawn_iee", "privileges": ["USAGE"] }
+      ],
+      "transaction": "Read-only transaction with a bounded candidate limit.",
+      "concurrencyLock": "jawn:lifecycle:db:retention; session-held advisory lock",
+      "idempotency": "Repeated plans do not mutate data; plan identifiers are unique result metadata.",
+      "failurePolicy": {
+        "critical": "Connection, identity, hold-query, or registry failures are visible and return nonzero.",
+        "optional": "Missing surfaces are listed as skipped, never silently treated as complete coverage."
+      },
+      "auditContract": "Plan JSON lists candidates, reason, hold status, storage surface, approval requirement, skipped surfaces, and counts.",
+      "verification": "Registered table existence and required retention columns are checked before candidate counts.",
+      "rollbackPolicy": "No rollback is needed because planning is read-only.",
+      "legacyDisposition": "Existing retention services and document scheduler remain non-authoritative writers until apply evidence is complete."
+    },
+    {
+      "id": "db:reference:review",
+      "version": 1,
+      "enabled": true,
+      "purpose": "Compare product-local reference source candidates with current rows for human review without approval or publication.",
+      "dataClassification": "governed-reference-data-review",
+      "owner": "benefit-program-and-parameter-domain-owners",
+      "approvingAuthority": "human-review-required; this operation grants no approval",
+      "executableEntryPoint": "tsx source/api/db/lifecycle/cli.ts db:reference:review",
+      "databaseUrlEnv": "JAWN_IEE_REFERENCE_REVIEW_DATABASE_URL",
+      "dependencies": ["db:migrate"],
+      "ordering": 5,
+      "allowedTargets": ["jawn_iee"],
+      "environmentCapabilities": ["reference-review"],
+      "requiredDatabaseRole": "jawn_iee_reference_review_operator",
+      "minimumGrants": [
+        "CONNECT database through a separate direct-login review operator",
+        "USAGE schema jawn_iee",
+        "SET ROLE to jawn_iee_reference_reviewer with SELECT limited by verified FORCE RLS policies"
+      ],
+      "requiredSchemaPrivileges": [
+        { "schema": "jawn_iee", "privileges": ["USAGE"] }
+      ],
+      "transaction": "One REPEATABLE READ READ ONLY transaction; SET LOCAL ROLE jawn_iee_reference_reviewer; verify role, FORCE RLS and exact policies before selecting all rows from both reference tables.",
+      "concurrencyLock": "jawn:lifecycle:db:reference:review; session-held advisory lock",
+      "idempotency": "Repeated reviews perform no writes and report the observed source and target digests.",
+      "failurePolicy": {
+        "critical": "Missing explicit identity, wrong direct-login/reviewer role, BYPASSRLS, missing FORCE RLS, changed reviewer policy, or read failure stops the review.",
+        "optional": "No source candidates or target rows are silently truncated; all candidates and observed rows are emitted."
+      },
+      "auditContract": "JSON or human-readable Markdown report includes product database identity, access-policy snapshot, digests, candidates, tenant scopes, differences, blockers, and target-only rows.",
+      "verification": "The report is produced only after the read-only transaction verifies current_user, session_user, non-BYPASSRLS, FORCE RLS on both tables, and exact product-local reviewer SELECT policies.",
+      "rollbackPolicy": "Read-only transaction is committed after successful observation or rolled back on error; no data changes are possible.",
+      "legacyDisposition": "Review only. No publication, approval, reconciliation, or seed execution is performed."
+    },
+    {
+      "id": "db:retention:apply",
+      "version": 1,
+      "enabled": true,
+      "purpose": "Apply only an approved, held-safe, bounded retention plan with durable evidence.",
+      "dataClassification": "destructive-disposal",
+      "owner": "privacy-and-data-operations",
+      "approvingAuthority": "privacy-and-legal-approval",
+      "executableEntryPoint": "tsx source/api/db/lifecycle/cli.ts db:retention:apply",
+      "dependencies": ["db:retention:plan"],
+      "ordering": 6,
+      "allowedTargets": ["jawn_iee", "isolated-fixture"],
+      "environmentCapabilities": ["retention-apply"],
+      "requiredDatabaseRole": "jawn_iee_retention_disposer",
+      "minimumGrants": [
+        "CONNECT database",
+        "USAGE schema jawn_iee",
+        "DELETE only on approved retention surfaces",
+        "INSERT audit/tombstone evidence"
+      ],
+      "requiredSchemaPrivileges": [
+        { "schema": "jawn_iee", "privileges": ["USAGE"] }
+      ],
+      "transaction": "Bounded idempotent batches with a durable checkpoint and immediate legal-hold recheck.",
+      "concurrencyLock": "jawn:lifecycle:db:retention; session-held advisory lock",
+      "idempotency": "Plan ID and record identity are checkpoint keys; retries skip completed tombstones and expose partial failures.",
+      "failurePolicy": {
+        "critical": "Missing approval, stale plan, legal hold, audit failure, or wrong identity stops before destructive mutation.",
+        "optional": "Per-record failures remain visible and make the result incomplete; they are retryable."
+      },
+      "auditContract": "Every applied or skipped record requires tombstone/audit evidence; result includes checkpoint and failure details.",
+      "verification": "Approval digest, bounded target, hold status, and tombstone count are verified before completion.",
+      "rollbackPolicy": "Destructive disposal is not reversible; restore is outside this command and requires approved recovery evidence.",
+      "legacyDisposition": "Live shared-database purge is intentionally not enabled by this refactor."
+    }
+  ],
+  "retentionSurfaces": [
+    {
+      "table": "federal_tax_returns",
+      "classification": "tax",
+      "policy": "tax_7yr"
+    },
+    {
+      "table": "maryland_tax_returns",
+      "classification": "tax",
+      "policy": "tax_7yr"
+    },
+    { "table": "tax_documents", "classification": "tax", "policy": "tax_7yr" },
+    {
+      "table": "vita_intake_sessions",
+      "classification": "tax",
+      "policy": "tax_7yr"
+    },
+    {
+      "table": "taxslayer_returns",
+      "classification": "tax",
+      "policy": "tax_7yr"
+    },
+    {
+      "table": "household_profiles",
+      "classification": "tax",
+      "policy": "tax_7yr"
+    },
+    {
+      "table": "client_cases",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "documents",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "ee_clients",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "ee_export_batches",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "cross_enrollment_opportunities",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "cross_enrollment_predictions",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "document_verifications",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "household_members",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "audit_logs",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "security_events",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "gdpr_consents",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "gdpr_data_subject_requests",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "gdpr_breach_incidents",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "cross_enrollment_audit_events",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "client_interaction_sessions",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "intake_sessions",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "unified_intake_sessions",
+      "classification": "account",
+      "policy": "user_account_90d"
+    },
+    {
+      "table": "appointments",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "feedback_submissions",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "hipaa_phi_access_logs",
+      "classification": "phi",
+      "policy": "phi_7yr"
+    },
+    {
+      "table": "hipaa_business_associate_agreements",
+      "classification": "phi",
+      "policy": "phi_7yr"
+    },
+    {
+      "table": "hipaa_risk_assessments",
+      "classification": "phi",
+      "policy": "phi_7yr"
+    },
+    {
+      "table": "hipaa_security_incidents",
+      "classification": "phi",
+      "policy": "phi_7yr"
+    },
+    {
+      "table": "hipaa_audit_logs",
+      "classification": "phi",
+      "policy": "phi_7yr"
+    },
+    {
+      "table": "client_consents",
+      "classification": "consent",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "consent_forms",
+      "classification": "consent",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "users",
+      "classification": "account",
+      "policy": "user_account_90d"
+    },
+    {
+      "table": "policy_snapshots",
+      "classification": "reference",
+      "policy": "reference_data_permanent"
+    },
+    {
+      "table": "notifications",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "workflow_gates",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "workflow_instances",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "aive_evaluations",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "aive_test_cases",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "community_partner_orgs",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "abawd_month_tracker",
+      "classification": "benefit",
+      "policy": "benefit_7yr"
+    },
+    {
+      "table": "phone_call_records",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "digital_twin_configs",
+      "classification": "reference",
+      "policy": "reference_data_permanent"
+    },
+    {
+      "table": "transaction_logs",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    },
+    {
+      "table": "notice_logs",
+      "classification": "audit",
+      "policy": "audit_log_7yr"
+    }
+  ],
+  "referenceDomains": [
+    {
+      "id": "benefit-programs",
+      "owner": "benefit-program-authority",
+      "canonicalSource": "source/api/db/authority/benefitProgramReferences.ts",
+      "ownedTables": ["benefit_programs"],
+      "handler": "unresolved; no registered benefit-program publisher"
+    },
+    {
+      "id": "formal-eligibility-rules",
+      "owner": "historical-compatibility-projection",
+      "canonicalSource": "retired formal_rules projection; canonical authority is rules-as-code",
+      "ownedTables": ["formal_rules"],
+      "handler": "retired historical projection; no publisher"
+    },
+    {
+      "id": "program-parameters",
+      "owner": "program-parameter-authority",
+      "canonicalSource": "source/api/db/authority/programParameters.ts",
+      "ownedTables": ["program_parameters"],
+      "handler": "unresolved; no registered program-parameter publisher"
+    },
+    {
+      "id": "rules-as-code",
+      "owner": "domain-rule-owners",
+      "canonicalSource": "rac_rule_drafts and rac_rule_reviews",
+      "ownedTables": ["rac_rule_drafts", "rac_rule_reviews", "rac_rules"],
+      "handler": "db:rules-as-code:publish"
+    }
+  ],
+  "legacyWriters": [
+    {
+      "id": "historical-program-seeds",
+      "entryPoint": "source/api/db/authority/sources/seedAllStatePrograms.ts",
+      "classification": "policy-reference",
+      "currentDisposition": "Rule seed writers removed; program source records remain pending authority and provenance review.",
+      "replacement": "Rules-as-Code candidates and approved drafts use db:rules-as-code:publish; non-RAC reference publication is unresolved.",
+      "evidence": "Direct historical formal_rules writers could overwrite approval status and rule logic on ID conflict; program source does not itself write rows."
+    },
+    {
+      "id": "lifecycle-demo-families",
+      "entryPoint": "source/api/db/seeds/seedLifecycleFamilies.ts",
+      "classification": "synthetic-fixture",
+      "currentDisposition": "Not callable through lifecycle commands until isolated-target allowlist and teardown are proven.",
+      "replacement": "db:test-data with explicit test-data identity and an allowlisted setup/clear contract.",
+      "evidence": "Current writer uses SEED_DEMO_DATA and inserts operational-looking rows; NODE_ENV is not accepted as a safety boundary."
+    },
+    {
+      "id": "retention-services",
+      "entryPoint": "source/compliance/pii/dataRetention.service.ts and source/documents/retention/documentRetentionScheduler.ts",
+      "classification": "retention-and-disposal",
+      "currentDisposition": "Retained for compatibility but not treated as authoritative apply paths.",
+      "replacement": "db:retention:plan followed by approved db:retention:apply.",
+      "evidence": "Current scheduler logs expiry/holds but does not prove approval, checkpoint, or complete surface coverage."
+    },
+    {
+      "id": "direct-reference-policy-seeders",
+      "entryPoint": "source/api/db/seeds/**/*.ts (all current direct-execution seed modules)",
+      "classification": "mixed-reference-policy-bootstrap",
+      "currentDisposition": "Retained individually as legacy writers; no direct module is promoted or removed by this contract.",
+      "replacement": "db:migrate for schema and release-coupled controls; db:rules-as-code:publish for approved RAC drafts; benefit-program and program-parameter publication remains unresolved; db:test-data for explicitly allowlisted synthetic data.",
+      "evidence": "Current source search found direct-execution guards across reference, notice, policy, axiom, program, and fixture modules; package, scheduler, and external caller evidence remains incomplete."
+    },
+    {
+      "id": "route-triggered-seed-writers",
+      "entryPoint": "Current seed routes for adapter conformance, ontology, FNS-310, feature flags, and tenant readiness",
+      "classification": "route-triggered-reference-bootstrap-evaluation",
+      "currentDisposition": "Retained pending router-level authorization, caller, ownership, and replacement evidence.",
+      "replacement": "A typed lifecycle operation or normal product flow after the owning domain approves the replacement.",
+      "evidence": "The automatic-writer review found authenticated and environment-gated route writers with inconsistent local authorization/metadata; no route is silently treated as a package command."
+    }
+  ]
+}

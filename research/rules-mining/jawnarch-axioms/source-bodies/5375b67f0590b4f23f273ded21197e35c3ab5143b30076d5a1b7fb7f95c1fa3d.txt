@@ -1,0 +1,387 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+// ─── Hoisted spy definitions ───────────────────────────────────────────────
+
+const { mockContextValue, whereSpy, offsetSpy, limitSpy, orderBySpy } =
+  vi.hoisted(() => {
+    const mockContextValue = { value: null as Record<string, unknown> | null };
+    const whereSpy = vi.fn();
+    const offsetSpy = vi.fn();
+    const limitSpy = vi.fn();
+    const orderBySpy = vi.fn();
+    return { mockContextValue, whereSpy, offsetSpy, limitSpy, orderBySpy };
+  });
+
+// ─── Schema mock (minimal columns used by HouseholdProfilesRepository) ────
+
+vi.mock('../../shared/schema', async () => {
+  const { pgTable, varchar, text, integer, boolean, timestamp } =
+    await import('drizzle-orm/pg-core');
+  const householdProfiles = pgTable('household_profiles', {
+    id: varchar('id').primaryKey(),
+    userId: varchar('user_id').notNull(),
+    tenantId: varchar('tenant_id'),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }),
+    name: text('name').notNull(),
+    profileMode: text('profile_mode').notNull(),
+    householdSize: integer('household_size').notNull(),
+    jurisdictionCode: text('state_code').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  });
+  return { householdProfiles };
+});
+
+// ─── DB mock — builds the full drizzle-like query chain statically ─────────
+//
+//  Chain topology used by HouseholdProfilesRepository:
+//    findByUser / findMany: select().from().where()
+//    findById / findOne  : select().from().limit(1).where()
+//    findManyPaginated   : select().from().orderBy().limit().offset().where()  (offset mode)
+//                          select().from().orderBy().limit().where()           (cursor mode)
+
+vi.mock('../db', () => {
+  const makeFromChain = () => ({
+    // findMany path: .where()
+    where: (cond: unknown) => whereSpy(cond),
+    // findOne path: .limit(1).where()
+    limit: (n: number) => {
+      limitSpy(n);
+      return {
+        where: (cond: unknown) => whereSpy(cond),
+      };
+    },
+    // findManyPaginated path: .orderBy().limit().offset?().where()
+    orderBy: (...args: unknown[]) => {
+      orderBySpy(...args);
+      return {
+        limit: (n: number) => {
+          limitSpy(n);
+          return {
+            offset: (o: number) => {
+              offsetSpy(o);
+              return {
+                where: (cond: unknown) => whereSpy(cond),
+              };
+            },
+            where: (cond: unknown) => whereSpy(cond),
+          };
+        },
+      };
+    },
+  });
+
+  return {
+    db: {
+      select: vi.fn(() => ({ from: vi.fn(() => makeFromChain()) })),
+    },
+  };
+});
+
+// ─── ExecutionContext mock ─────────────────────────────────────────────────
+
+vi.mock('../middleware/executionContext', () => ({
+  getExecutionContext: vi.fn(() => mockContextValue.value),
+  requireExecutionContext: vi.fn(() => {
+    if (!mockContextValue.value)
+      throw new Error('SECURITY EXCEPTION: no execution context');
+    return mockContextValue.value;
+  }),
+}));
+
+// ─── Helpers ──────────────────────────────────────────────────────────────
+
+function setContext(ctx: Record<string, unknown> | null) {
+  mockContextValue.value = ctx;
+}
+
+function wireWhere(rows: unknown[]) {
+  whereSpy.mockReturnValue(
+    Promise.resolve(rows as Parameters<typeof Promise.resolve>[0]),
+  );
+}
+
+const tenantACtx = {
+  tenantId: 'tenant-A',
+  jurisdictionId: 'CA',
+  userId: 'user-1',
+  roleLevel: 3,
+  traceId: 'trace-1',
+};
+
+const tenantBCtx = {
+  tenantId: 'tenant-B',
+  jurisdictionId: 'NY',
+  userId: 'user-2',
+  roleLevel: 3,
+  traceId: 'trace-2',
+};
+
+const platformMasterCtx = {
+  tenantId: 'FEDERAL',
+  jurisdictionId: 'FEDERAL',
+  userId: 'master-1',
+  roleLevel: 10,
+  traceId: 'trace-3',
+};
+
+// ─── Import under test ────────────────────────────────────────────────────
+
+import { HouseholdProfilesRepository } from './households.repository';
+
+// ─── Tests ────────────────────────────────────────────────────────────────
+
+describe('HouseholdProfilesRepository', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    wireWhere([]);
+  });
+
+  // ── findByUser ────────────────────────────────────────────────────────
+
+  describe('findByUser', () => {
+    it('issues a db.select and applies a where clause for the userId filter', async () => {
+      setContext(tenantACtx);
+      const { db } = await import('../db');
+      const repo = new HouseholdProfilesRepository();
+      await repo.findByUser('user-abc');
+      expect(db.select).toHaveBeenCalledOnce();
+      expect(whereSpy).toHaveBeenCalled();
+    });
+
+    it('returns households matching the userId', async () => {
+      setContext(tenantACtx);
+      const row = { id: 'hh-1', userId: 'user-abc', tenantId: 'tenant-A' };
+      wireWhere([row]);
+      const repo = new HouseholdProfilesRepository();
+      const result = await repo.findByUser('user-abc');
+      expect(result).toEqual([row]);
+    });
+
+    it('returns an empty array when no households match', async () => {
+      setContext(tenantACtx);
+      wireWhere([]);
+      const repo = new HouseholdProfilesRepository();
+      const result = await repo.findByUser('unknown-user');
+      expect(result).toEqual([]);
+    });
+
+    it('throws a SECURITY EXCEPTION when no execution context is set', async () => {
+      setContext(null);
+      const repo = new HouseholdProfilesRepository();
+      await expect(repo.findByUser('user-abc')).rejects.toThrow(
+        'SECURITY EXCEPTION',
+      );
+    });
+  });
+
+  // ── findById ──────────────────────────────────────────────────────────
+
+  describe('findById', () => {
+    it('calls limit(1) — never fetches more than one row', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findById('hh-99');
+      expect(limitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it('returns null when the household is not found', async () => {
+      setContext(tenantACtx);
+      wireWhere([]);
+      const repo = new HouseholdProfilesRepository();
+      const result = await repo.findById('hh-missing');
+      expect(result).toBeNull();
+    });
+
+    it('returns the household when found', async () => {
+      setContext(tenantACtx);
+      const row = { id: 'hh-99', userId: 'user-1', tenantId: 'tenant-A' };
+      wireWhere([row]);
+      const repo = new HouseholdProfilesRepository();
+      const result = await repo.findById('hh-99');
+      expect(result).toEqual(row);
+    });
+  });
+
+  // ── findManyPaginated — limit clamping ───────────────────────────────
+
+  describe('findManyPaginated — limit clamping', () => {
+    it('MAX_PAGE_SIZE constant is 200', () => {
+      expect(HouseholdProfilesRepository.MAX_PAGE_SIZE).toBe(200);
+    });
+
+    it('clamps an oversized limit down to MAX_PAGE_SIZE (200)', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(9999, 0);
+      expect(limitSpy).toHaveBeenCalledWith(
+        HouseholdProfilesRepository.MAX_PAGE_SIZE,
+      );
+    });
+
+    it('clamps a zero limit up to 1', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(0, 0);
+      expect(limitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it('clamps a negative limit up to 1', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(-5, 0);
+      expect(limitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it('passes a valid in-range limit through unchanged', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(50, 0);
+      expect(limitSpy).toHaveBeenCalledWith(50);
+    });
+  });
+
+  // ── findManyPaginated — offset mode ───────────────────────────────────
+
+  describe('findManyPaginated — offset mode', () => {
+    it('calls orderBy → limit → offset on the query chain', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(20, 60);
+      expect(orderBySpy).toHaveBeenCalled();
+      expect(limitSpy).toHaveBeenCalledWith(20);
+      expect(offsetSpy).toHaveBeenCalledWith(60);
+    });
+
+    it('clamps a negative offset to 0', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(10, -10);
+      expect(offsetSpy).toHaveBeenCalledWith(0);
+    });
+
+    it('applies a scope where clause in offset mode', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(10, 0);
+      expect(whereSpy).toHaveBeenCalled();
+      expect(whereSpy.mock.calls[0][0]).toBeDefined();
+    });
+
+    it('returns rows resolved by the where chain', async () => {
+      setContext(tenantACtx);
+      const rows = [
+        { id: 'hh-1', tenantId: 'tenant-A' },
+        { id: 'hh-2', tenantId: 'tenant-A' },
+      ];
+      wireWhere(rows);
+      const repo = new HouseholdProfilesRepository();
+      const result = await repo.findManyPaginated(10, 0);
+      expect(result).toEqual(rows);
+    });
+  });
+
+  // ── findManyPaginated — cursor mode ───────────────────────────────────
+
+  describe('findManyPaginated — cursor mode', () => {
+    it('does NOT call offset — cursor replaces offset-based pagination', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(10, 0, 'hh-cursor-50');
+      expect(offsetSpy).not.toHaveBeenCalled();
+    });
+
+    it('applies a scope where clause in cursor mode', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(10, 0, 'hh-cursor-50');
+      expect(whereSpy).toHaveBeenCalled();
+    });
+
+    it('returns rows resolved by the where chain in cursor mode', async () => {
+      setContext(tenantACtx);
+      const rows = [{ id: 'hh-51', tenantId: 'tenant-A' }];
+      wireWhere(rows);
+      const repo = new HouseholdProfilesRepository();
+      const result = await repo.findManyPaginated(10, 0, 'hh-50');
+      expect(result).toEqual(rows);
+    });
+
+    it('still clamps the limit in cursor mode', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(500, 0, 'hh-cursor-100');
+      expect(limitSpy).toHaveBeenCalledWith(
+        HouseholdProfilesRepository.MAX_PAGE_SIZE,
+      );
+    });
+  });
+
+  // ── Tenant isolation ──────────────────────────────────────────────────
+
+  describe('tenant isolation — household data is never mixed across tenants', () => {
+    it('applies a scope where clause when context has tenant-A', async () => {
+      setContext(tenantACtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(10, 0);
+      expect(whereSpy).toHaveBeenCalled();
+      expect(whereSpy.mock.calls[0][0]).toBeDefined();
+    });
+
+    it('applies a scope where clause when context has tenant-B', async () => {
+      setContext(tenantBCtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(10, 0);
+      expect(whereSpy).toHaveBeenCalled();
+      expect(whereSpy.mock.calls[0][0]).toBeDefined();
+    });
+
+    it('both tenants generate a where clause — neither bypasses tenant scoping', async () => {
+      const repoA = new HouseholdProfilesRepository();
+      const repoB = new HouseholdProfilesRepository();
+
+      setContext(tenantACtx);
+      await repoA.findManyPaginated(5, 0);
+      expect(whereSpy.mock.calls.length).toBeGreaterThan(0);
+
+      vi.clearAllMocks();
+      wireWhere([]);
+
+      setContext(tenantBCtx);
+      await repoB.findManyPaginated(5, 0);
+      expect(whereSpy.mock.calls.length).toBeGreaterThan(0);
+    });
+
+    it('platform master (roleLevel 10) bypasses scope — no where clause is applied', async () => {
+      setContext(platformMasterCtx);
+      const repo = new HouseholdProfilesRepository();
+      await repo.findManyPaginated(10, 0);
+      expect(whereSpy).not.toHaveBeenCalled();
+    });
+
+    it("findByUser scopes to the caller's tenant — where clause called for both tenants", async () => {
+      const repoA = new HouseholdProfilesRepository();
+
+      setContext(tenantACtx);
+      await repoA.findByUser('user-shared');
+      expect(whereSpy.mock.calls.length).toBeGreaterThan(0);
+
+      vi.clearAllMocks();
+      wireWhere([]);
+
+      setContext(tenantBCtx);
+      const repoB = new HouseholdProfilesRepository();
+      await repoB.findByUser('user-shared');
+      expect(whereSpy.mock.calls.length).toBeGreaterThan(0);
+    });
+
+    it('throws a SECURITY EXCEPTION when no context is set — prevents unscoped data access', async () => {
+      setContext(null);
+      const repo = new HouseholdProfilesRepository();
+      await expect(repo.findManyPaginated(10, 0)).rejects.toThrow(
+        'SECURITY EXCEPTION',
+      );
+    });
+  });
+});

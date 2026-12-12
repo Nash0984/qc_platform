@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentKind": "jawn-iee-conformal-monitoring-scope-conformance",
+  "authorityStatus": "runtime-acceptance-boundary",
+  "supportedScopes": [],
+  "unavailableReason": "No current corpus evidence proves a complete product, tenant, jurisdiction, program, verification-type, effective-period combination with uniquely approved configuration, controlling primary authority at every applicable level, and sufficient scope-specific calibration and held-out evidence.",
+  "requiredRecordFields": [
+    "productId",
+    "tenantId",
+    "jurisdictionCode",
+    "programCode",
+    "verificationType",
+    "effectiveFrom",
+    "effectiveThrough",
+    "controllingAuthorities",
+    "applicabilityDetermination",
+    "configurationProvenance",
+    "ruleProvenance",
+    "requiredOperationalBehavior",
+    "acceptanceEvidence"
+  ]
+}

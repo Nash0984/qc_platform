@@ -1,0 +1,626 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  IRS Modernized e-File (MeF) Return Schema
+  Namespace:  http://www.irs.gov/efile
+  Version:    2024v1.0
+
+  PURPOSE:
+  Validates the MeF XML submission package produced by
+  form1040XmlGenerator.service.ts. Covers the full Return envelope
+  (ReturnHeader, ReturnData) and validates the JAWN-specific
+  AuthorizationRecord/ELF8879Record extension with strict element ordering.
+
+  WHY THE FULL IRS XSD BUNDLE IS NOT IMPORTED HERE:
+  The IRS MeF XSD schema for Form 1040 is distributed exclusively through
+  the IRS e-Services ERO registration programme. It is NOT publicly
+  downloadable. Even IRS Direct File (the federal government open-source
+  tax filing system) uses the proprietary gov.irs.mef.inputcomposition
+  Java toolkit rather than committing XSD files to its public repo.
+  See NOTICE.md in this directory for full details and the ERO path.
+
+  ELEMENT-NAME AUTHORITY:
+  All IRS element names used in this schema and in form1040XmlGenerator.service.ts
+  were verified against the official IRS XSL stylesheet bundle py2024r1.zip,
+  publicly available at https://www.irs.gov/pub/irs-schema/py2024r1.zip.
+  The file PY2024R11/mef/Stylesheets/2023/IRS1040.xsl is the authoritative
+  source for Form 1040 element names (IndividualReturnFilingStatusCd,
+  SocSecBnftAmt, OwedAmt, PECFPrimaryInd, etc.). See NOTICE.md for the
+  full element-name verification table.
+
+  IRS1040 BODY USES xs:choice WITH NAMED SCHEDULES + xs:any FALLBACK:
+  The Form 1040 schema spans hundreds of elements across multiple XSD files.
+  Rather than importing the full (ERO-gated) bundle, IRS1040 admits child
+  content via an xs:choice:
+    - Schedule1, Schedule2, Schedule3 are validated against typed
+      xs:complexType definitions (Schedule1Type, Schedule2Type, Schedule3Type)
+      so generator bugs in those sections are caught before IRS rejection.
+    - All other Form 1040 elements use xs:any processContents="skip",
+      preserving the original architectural boundary: field-level validation
+      for non-schedule content is handled upstream by
+      outsideTaxCalculation.service.ts and the Z3 SMT formal
+      eligibility engine.
+  The envelope structure, SSN format, required attributes, and
+  AuthorizationRecord are validated strictly by this schema.
+
+  JAWN EXTENSION:
+  AuthorizationRecord/ELF8879Record is a JAWN-specific element that embeds
+  the Form 8879 HMAC-SHA256 certificate in MeF ReturnData so the ERO
+  authorization is co-located with the return it covers.
+  Authority: IRS Publication 1345 section 4.2.2 / IRC section 6695.
+
+  NAMING CONVENTIONS (IRS MeF standard):
+    Amt = monetary amount (dollars, 2-decimal)
+    Cd  = code / enumeration value
+    Ind = indicator (X or empty string)
+    Dt  = date (YYYY-MM-DD)
+    Ts  = timestamp (ISO 8601)
+    Nm  = name text
+    Nbr = number
+    SSN = 9-digit string (no dashes, per IRS e-file rules)
+
+  References:
+    IRS MeF Schema and Business Rules:
+      https://www.irs.gov/e-file-providers/modernized-e-file-mef-schema-and-business-rules
+    IRS Publication 1345, section 4.2.2 - ERO responsibilities / taxpayer e-signature
+    IRC section 6695 - Prohibition on transmission without signed authorization
+    IRS MeF Developer Guide:
+      https://www.irs.gov/e-file-providers/mef-developer-guide
+    Official IRS XSL source for element names:
+      https://www.irs.gov/pub/irs-schema/py2024r1.zip
+      File: PY2024R11/mef/Stylesheets/2023/IRS1040.xsl
+-->
+<xs:schema
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:efile="http://www.irs.gov/efile"
+    targetNamespace="http://www.irs.gov/efile"
+    elementFormDefault="qualified"
+    attributeFormDefault="unqualified"
+    version="2024v1.0">
+
+  <!-- ==================================================================
+       Simple Types
+  ================================================================== -->
+
+  <!--
+    SSN as stored in the MeF XML: 9 consecutive digits, no dashes.
+    formatSSNForXML() in form1040XmlGenerator.service.ts strips all
+    non-digit characters before writing the value here.
+  -->
+  <xs:simpleType name="SSNType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9]{9}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!--
+    Tax year: four-digit calendar year, e.g. 2024.
+  -->
+  <xs:simpleType name="TaxYearType">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="2000"/>
+      <xs:maxInclusive value="2099"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!--
+    IRS return type code. Only Form 1040 is handled by this schema.
+  -->
+  <xs:simpleType name="ReturnTypeCdType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="1040"/>
+      <xs:enumeration value="1040SR"/>
+      <xs:enumeration value="1040NR"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!--
+    Filing status codes per IRS MeF schema:
+      1 = Single
+      2 = Married Filing Jointly
+      3 = Married Filing Separately
+      4 = Head of Household
+      5 = Qualifying Surviving Spouse
+  -->
+  <xs:simpleType name="FilingStatusCdType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="1"/>
+      <xs:enumeration value="2"/>
+      <xs:enumeration value="3"/>
+      <xs:enumeration value="4"/>
+      <xs:enumeration value="5"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!--
+    Indicator field: 'X' when the box is checked, empty string when not.
+    IRS uses this pattern universally for checkbox fields.
+  -->
+  <xs:simpleType name="CheckboxType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="X"/>
+      <xs:enumeration value=""/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- ==================================================================
+       Root Element and Global Schedule Element Declarations
+  ================================================================== -->
+
+  <xs:element name="Return" type="efile:ReturnType"/>
+
+  <!--
+    Global element declarations for Schedule1, Schedule2, and Schedule3.
+
+    These declarations enable xs:any processContents="lax" inside IRS1040
+    to route schedule elements through their typed xs:complexType definitions
+    while accepting all other (undeclared) Form 1040 elements without
+    validation.  This satisfies the XSD 1.0 Unique Particle Attribution
+    constraint: IRS1040 contains a single xs:any particle (no ambiguity),
+    and lax processing handles the typed/untyped split automatically.
+
+    How xs:any processContents="lax" resolves each IRS1040 child:
+      • Schedule1 → found here as global xs:element → validated against
+        Schedule1Type (catches wrong child names, non-numeric amounts, etc.)
+      • Schedule2 → validated against Schedule2Type
+      • Schedule3 → validated against Schedule3Type
+      • IndividualReturnFilingStatusCd, TotalIncomeAmt, and all other
+        Form 1040 elements → no global declaration found → accepted without
+        schema validation (field-level correctness is enforced upstream by
+        outsideTaxCalculation.service.ts and the Z3 SMT engine).
+  -->
+  <xs:element name="Schedule1" type="efile:Schedule1Type"/>
+  <xs:element name="Schedule2" type="efile:Schedule2Type"/>
+  <xs:element name="Schedule3" type="efile:Schedule3Type"/>
+
+  <xs:complexType name="ReturnType">
+    <xs:sequence>
+      <xs:element name="ReturnHeader" type="efile:ReturnHeaderType"/>
+      <xs:element name="ReturnData"   type="efile:ReturnDataType"/>
+    </xs:sequence>
+    <!--
+      returnVersion identifies the IRS MeF schema year, e.g. "2024v1.0".
+      Required by IRS MeF submission rules.
+    -->
+    <xs:attribute name="returnVersion" type="xs:string" use="required"/>
+    <!-- anyAttribute allows xmlns:xsi and other namespace declarations -->
+    <xs:anyAttribute namespace="##other" processContents="skip"/>
+  </xs:complexType>
+
+  <!-- ==================================================================
+       ReturnHeader
+       Mirrors the IRS MeF ReturnHeaderType structure for Form 1040.
+  ================================================================== -->
+
+  <xs:complexType name="ReturnHeaderType">
+    <xs:sequence>
+      <!--
+        ReturnTs: timestamp when the return XML was generated.
+        Accepts ISO 8601 datetime string (xml2js serialises Date.toISOString()).
+      -->
+      <xs:element name="ReturnTs"           type="xs:string"/>
+      <xs:element name="TaxYr"              type="efile:TaxYearType"/>
+      <xs:element name="TaxPeriodBeginDt"   type="xs:string"/>
+      <xs:element name="TaxPeriodEndDt"     type="xs:string"/>
+      <xs:element name="ReturnTypeCd"       type="efile:ReturnTypeCdType"/>
+      <xs:element name="SubmissionId"       type="xs:string"/>
+      <xs:element name="Filer"              type="efile:FilerType"/>
+      <!-- Preparer is present only when a VITA/ERO preparer name is supplied -->
+      <xs:element name="Preparer"           type="efile:PreparerType" minOccurs="0"/>
+      <xs:element name="SoftwareId"         type="xs:string"          minOccurs="0"/>
+      <xs:element name="SoftwareVersion"    type="xs:string"          minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ==================================================================
+       Filer
+  ================================================================== -->
+
+  <xs:complexType name="FilerType">
+    <xs:sequence>
+      <xs:element name="PrimarySSN"     type="efile:SSNType"/>
+      <xs:element name="JurisdictionCd" type="xs:string"/>
+      <xs:element name="Name"           type="efile:FilerNameType"/>
+      <xs:element name="USAddress"      type="efile:USAddressType"/>
+      <!-- SpouseSSN present only for Married Filing Jointly -->
+      <xs:element name="SpouseSSN"      type="efile:SSNType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="FilerNameType">
+    <xs:sequence>
+      <xs:element name="NameLine1" type="xs:string"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="USAddressType">
+    <xs:sequence>
+      <xs:element name="AddressLine1" type="xs:string"/>
+      <!-- AddressLine2 present when an apartment/unit number exists -->
+      <xs:element name="AddressLine2" type="xs:string" minOccurs="0"/>
+      <xs:element name="City"         type="xs:string"/>
+      <xs:element name="State"        type="xs:string"/>
+      <xs:element name="ZIPCode"      type="xs:string"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="PreparerType">
+    <xs:sequence>
+      <xs:element name="PreparerPersonName" type="xs:string"/>
+      <xs:element name="PTIN"               type="xs:string" minOccurs="0"/>
+      <xs:element name="PreparerFirmEIN"    type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ==================================================================
+       ReturnData
+  ================================================================== -->
+
+  <xs:complexType name="ReturnDataType">
+    <xs:sequence>
+      <!--
+        IRS1040: the Form 1040 data block.
+
+        The full IRS-published Form 1040 schema spans hundreds of elements
+        across multiple XSD files. Rather than importing the entire
+        (ERO-gated) bundle, IRS1040 uses an xs:choice so that:
+
+          • Schedule1 (Additional Income and Adjustments) is validated
+            against Schedule1Type — catching wrong child element names
+            and type errors in the generator.
+          • Schedule2 (Additional Taxes) is validated against Schedule2Type.
+          • Schedule3 (Additional Credits and Payments) is validated against
+            Schedule3Type, covering the refundable credits produced by
+            buildIRS1040() in form1040XmlGenerator.service.ts.
+          • All other Form 1040 elements (filing status, income lines,
+            deductions, totals, payments, etc.) are still admitted via
+            xs:any processContents="skip", preserving the existing
+            architectural boundary: field-level validation for non-schedule
+            content is performed upstream by outsideTaxCalculation
+            and the Z3 formal eligibility engine.
+
+        This hybrid approach catches generator bugs in the most commonly
+        used schedule sections before they become IRS rejections, without
+        requiring the full IRS schema bundle.
+      -->
+      <xs:element name="IRS1040">
+        <xs:complexType>
+          <xs:sequence>
+            <!--
+              A single xs:any particle handles all IRS1040 child elements.
+
+              processContents="lax" is the key:
+                • Schedule1, Schedule2, Schedule3 are declared as global
+                  xs:element entries earlier in this schema.  When the
+                  validator encounters those elements here, it finds their
+                  global declaration and validates them against the typed
+                  xs:complexType definitions (Schedule1Type, Schedule2Type,
+                  Schedule3Type), catching wrong child names and type errors.
+                • Every other Form 1040 element (IndividualReturnFilingStatusCd,
+                  TotalIncomeAmt, etc.) has no global declaration in this
+                  schema and is accepted without validation — field-level
+                  correctness is enforced upstream by
+                  outsideTaxCalculation.service.ts and the Z3 engine.
+
+              Using a single xs:any particle satisfies the XSD 1.0 Unique
+              Particle Attribution (UPA) constraint, avoiding the
+              "content model is not determinist" error that xs:choice or
+              xs:sequence mixing named elements with xs:any would trigger
+              in libxml2/xmllint.
+            -->
+            <xs:any
+                namespace="##any"
+                processContents="lax"
+                minOccurs="0"
+                maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+
+      <!--
+        AuthorizationRecord — JAWN Extension
+        =====================================
+        Embeds the Form 8879 ERO authorization certificate in the MeF
+        ReturnData XML. Present only when an authorizationRecord is
+        supplied to generateForm1040XML().
+
+        This element is not part of the IRS-published MeF Return schema.
+        It is a JAWN-specific envelope that co-locates the cryptographic
+        authorization record with the return data it authorizes, providing
+        an immutable audit trail without a separate lookup.
+
+        The certificate is the HMAC-SHA256 value from signatureRequests.
+        signatureCertificate, generated in signature.service.ts and stored
+        at the time of the Form 8879 e-signature ceremony.
+
+        IRS Publication 1345, §4.2.2 — ERO must retain signed Form 8879
+        and provide authorization data when transmitting a return.
+        IRC § 6695 — Prohibition on electronic transmission without a
+        signed taxpayer authorization record.
+      -->
+      <xs:element name="AuthorizationRecord"
+                  type="efile:AuthorizationRecordType"
+                  minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ==================================================================
+       Schedule1Type — Additional Income and Adjustments
+       IRS Form 1040, Schedule 1 (Tax Year 2024)
+
+       Element names verified against IRS1040 Sch1.xsl in py2024r1.zip.
+       All child elements are optional (minOccurs="0") because taxpayers
+       include only the lines that apply to their situation.
+       The generator writes a <Schedule1> wrapper only when at least one
+       Schedule 1 field is non-zero.
+  ================================================================== -->
+
+  <xs:complexType name="Schedule1Type">
+    <xs:sequence>
+      <!-- Part I: Additional Income -->
+      <!--
+        TaxableRefundsAmt: taxable refunds, credits, or offsets of state
+        and local income taxes (Schedule 1, line 1).
+      -->
+      <xs:element name="TaxableRefundsAmt"           type="xs:decimal" minOccurs="0"/>
+      <!--
+        AlimonyReceivedAmt: alimony received under pre-2019 agreements
+        (Schedule 1, line 2a).
+      -->
+      <xs:element name="AlimonyReceivedAmt"           type="xs:decimal" minOccurs="0"/>
+      <!--
+        BusinessIncomeLossAmt: net profit or loss from Schedule C
+        (Schedule 1, line 3).
+      -->
+      <xs:element name="BusinessIncomeLossAmt"        type="xs:decimal" minOccurs="0"/>
+      <!--
+        OtherGainsLossesAmt: gains/losses from Form 4797
+        (Schedule 1, line 4).
+      -->
+      <xs:element name="OtherGainsLossesAmt"          type="xs:decimal" minOccurs="0"/>
+      <!--
+        RentalRealEstateAmt: rental real estate, royalties, partnerships,
+        S corporations, trusts (Schedule 1, line 5).
+      -->
+      <xs:element name="RentalRealEstateAmt"          type="xs:decimal" minOccurs="0"/>
+      <!--
+        FarmIncomeLossAmt: income or loss from Schedule F
+        (Schedule 1, line 6).
+      -->
+      <xs:element name="FarmIncomeLossAmt"            type="xs:decimal" minOccurs="0"/>
+      <!--
+        UnemploymentCompensationAmt: total unemployment compensation
+        received (Schedule 1, line 7).
+      -->
+      <xs:element name="UnemploymentCompensationAmt"  type="xs:decimal" minOccurs="0"/>
+      <!--
+        OtherIncomeAmt: other income not reported elsewhere
+        (Schedule 1, line 8z).
+      -->
+      <xs:element name="OtherIncomeAmt"               type="xs:decimal" minOccurs="0"/>
+      <!--
+        TotalAdditionalIncomeAmt: sum of all Schedule 1 Part I lines,
+        carried to Form 1040 line 8 (Schedule 1, line 10).
+      -->
+      <xs:element name="TotalAdditionalIncomeAmt"     type="xs:decimal" minOccurs="0"/>
+
+      <!-- Part II: Adjustments to Income -->
+      <!--
+        StudentLoanInterestDedAmt: deductible student loan interest
+        (Schedule 1, line 21).
+      -->
+      <xs:element name="StudentLoanInterestDedAmt"    type="xs:decimal" minOccurs="0"/>
+      <!--
+        TuitionFeesDedAmt: tuition and fees deduction (expired/limited;
+        Schedule 1, line 22 — included for backward-compat with older returns).
+      -->
+      <xs:element name="TuitionFeesDedAmt"            type="xs:decimal" minOccurs="0"/>
+      <!--
+        HealthSavingsAccountDedAmt: HSA deduction from Form 8889
+        (Schedule 1, line 13).
+      -->
+      <xs:element name="HealthSavingsAccountDedAmt"   type="xs:decimal" minOccurs="0"/>
+      <!--
+        SelfEmployedSEPDedAmt: SEP, SIMPLE, and qualified plans
+        (Schedule 1, line 16).
+      -->
+      <xs:element name="SelfEmployedSEPDedAmt"        type="xs:decimal" minOccurs="0"/>
+      <!--
+        SelfEmployedHealthInsDedAmt: self-employed health insurance
+        deduction (Schedule 1, line 17).
+      -->
+      <xs:element name="SelfEmployedHealthInsDedAmt"  type="xs:decimal" minOccurs="0"/>
+      <!--
+        AlimonyPaidAmt: alimony paid under pre-2019 agreements
+        (Schedule 1, line 19a).
+      -->
+      <xs:element name="AlimonyPaidAmt"               type="xs:decimal" minOccurs="0"/>
+      <!--
+        TotalAdjustmentsAmt: sum of all Schedule 1 Part II lines,
+        carried to Form 1040 line 10 (Schedule 1, line 26).
+      -->
+      <xs:element name="TotalAdjustmentsAmt"          type="xs:decimal" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ==================================================================
+       Schedule2Type — Additional Taxes
+       IRS Form 1040, Schedule 2 (Tax Year 2024)
+
+       All child elements optional. The generator sets Schedule2TaxAmt
+       directly in IRS1040 (not in a Schedule2 wrapper); a Schedule2
+       wrapper element may be added by the generator in a future iteration
+       to replace that flat element.
+  ================================================================== -->
+
+  <xs:complexType name="Schedule2Type">
+    <xs:sequence>
+      <!-- Part I: Tax -->
+      <!--
+        AlternativeMinimumTaxAmt: AMT from Form 6251
+        (Schedule 2, line 1).
+      -->
+      <xs:element name="AlternativeMinimumTaxAmt"        type="xs:decimal" minOccurs="0"/>
+      <!--
+        ExcessAdvancePremiumTaxCreditAmt: excess advance premium tax
+        credit repayment from Form 8962 (Schedule 2, line 2).
+      -->
+      <xs:element name="ExcessAdvancePremiumTaxCreditAmt" type="xs:decimal" minOccurs="0"/>
+      <!--
+        TotalPartITaxAmt: sum of lines 1–2 (Schedule 2, line 3).
+      -->
+      <xs:element name="TotalPartITaxAmt"                type="xs:decimal" minOccurs="0"/>
+
+      <!-- Part II: Other Taxes -->
+      <!--
+        SelfEmploymentTaxAmt: SE tax from Schedule SE
+        (Schedule 2, line 4).
+      -->
+      <xs:element name="SelfEmploymentTaxAmt"            type="xs:decimal" minOccurs="0"/>
+      <!--
+        UnreportedSocialSecurityAmt: unreported Social Security and
+        Medicare tax from Form 4137 or 8919 (Schedule 2, line 5).
+      -->
+      <xs:element name="UnreportedSocialSecurityAmt"     type="xs:decimal" minOccurs="0"/>
+      <!--
+        AdditionalTaxOnIRAsAmt: additional tax on IRAs, other qualified
+        retirement plans, etc., from Form 5329 (Schedule 2, line 8).
+      -->
+      <xs:element name="AdditionalTaxOnIRAsAmt"          type="xs:decimal" minOccurs="0"/>
+      <!--
+        HouseholdEmploymentTaxesAmt: household employment taxes from
+        Schedule H (Schedule 2, line 9).
+      -->
+      <xs:element name="HouseholdEmploymentTaxesAmt"     type="xs:decimal" minOccurs="0"/>
+      <!--
+        NetInvestmentIncomeTaxAmt: NIIT from Form 8960
+        (Schedule 2, line 12).
+      -->
+      <xs:element name="NetInvestmentIncomeTaxAmt"       type="xs:decimal" minOccurs="0"/>
+      <!--
+        UncollectedSocialSecurityAmt: uncollected SS and Medicare tax on
+        wages from Form W-2 box 12 (Schedule 2, line 6).
+      -->
+      <xs:element name="UncollectedSocialSecurityAmt"    type="xs:decimal" minOccurs="0"/>
+      <!--
+        TotalAdditionalTaxesAmt: total of all Schedule 2 lines,
+        carried to Form 1040 line 17 (Schedule 2, line 21).
+      -->
+      <xs:element name="TotalAdditionalTaxesAmt"         type="xs:decimal" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ==================================================================
+       Schedule3Type — Additional Credits and Payments
+       IRS Form 1040, Schedule 3 (Tax Year 2024)
+
+       Element names match the keys produced by buildIRS1040() in
+       form1040XmlGenerator.service.ts exactly:
+         EarnedIncomeCreditAmt, AdditionalChildTaxCreditAmt,
+         PremiumTaxCreditAmt (all written when the respective credit > 0).
+
+       All child elements optional — only present when credit is non-zero.
+  ================================================================== -->
+
+  <xs:complexType name="Schedule3Type">
+    <xs:sequence>
+      <!-- Part I: Nonrefundable Credits -->
+      <!--
+        ForeignTaxCreditAmt: foreign tax credit from Form 1116
+        (Schedule 3, line 1).
+      -->
+      <xs:element name="ForeignTaxCreditAmt"            type="xs:decimal" minOccurs="0"/>
+      <!--
+        ChildDependentCareExpensesAmt: credit for child and dependent care
+        expenses from Form 2441 (Schedule 3, line 2).
+      -->
+      <xs:element name="ChildDependentCareExpensesAmt"  type="xs:decimal" minOccurs="0"/>
+      <!--
+        EducationCreditAmt: education credits from Form 8863
+        (Schedule 3, line 3).
+      -->
+      <xs:element name="EducationCreditAmt"             type="xs:decimal" minOccurs="0"/>
+      <!--
+        RetirementSavingsCreditAmt: retirement savings contributions
+        credit from Form 8880 (Schedule 3, line 4).
+      -->
+      <xs:element name="RetirementSavingsCreditAmt"     type="xs:decimal" minOccurs="0"/>
+      <!--
+        ResidentialCleanEnergyCreditAmt: residential clean energy credit
+        from Form 5695 Part I (Schedule 3, line 5).
+      -->
+      <xs:element name="ResidentialCleanEnergyCreditAmt" type="xs:decimal" minOccurs="0"/>
+      <!--
+        OtherNonrefundableCreditsAmt: other nonrefundable credits
+        (Schedule 3, line 8).
+      -->
+      <xs:element name="OtherNonrefundableCreditsAmt"   type="xs:decimal" minOccurs="0"/>
+      <!--
+        TotalNonrefundableCreditsAmt: sum of Part I (Schedule 3, line 8).
+      -->
+      <xs:element name="TotalNonrefundableCreditsAmt"   type="xs:decimal" minOccurs="0"/>
+
+      <!-- Part II: Other Payments and Refundable Credits -->
+      <!--
+        EarnedIncomeCreditAmt: earned income credit
+        (Schedule 3 / Form 1040 line 27a).
+        Written by the generator when taxResult.eitc > 0.
+      -->
+      <xs:element name="EarnedIncomeCreditAmt"          type="xs:decimal" minOccurs="0"/>
+      <!--
+        AdditionalChildTaxCreditAmt: additional child tax credit from
+        Schedule 8812 (Schedule 3 / Form 1040 line 28).
+        Written by the generator when taxResult.additionalChildTaxCredit > 0.
+      -->
+      <xs:element name="AdditionalChildTaxCreditAmt"    type="xs:decimal" minOccurs="0"/>
+      <!--
+        PremiumTaxCreditAmt: net premium tax credit from Form 8962
+        (Schedule 3, line 9).
+        Written by the generator when taxResult.premiumTaxCredit > 0.
+      -->
+      <xs:element name="PremiumTaxCreditAmt"            type="xs:decimal" minOccurs="0"/>
+      <!--
+        OtherRefundableCreditsAmt: other refundable credits
+        (Schedule 3, line 12).
+      -->
+      <xs:element name="OtherRefundableCreditsAmt"      type="xs:decimal" minOccurs="0"/>
+      <!--
+        TotalAdditionalCreditsAmt: total of Schedule 3,
+        carried to Form 1040 line 31 (Schedule 3, line 15).
+      -->
+      <xs:element name="TotalAdditionalCreditsAmt"      type="xs:decimal" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ==================================================================
+       AuthorizationRecord / ELF8879Record
+  ================================================================== -->
+
+  <xs:complexType name="AuthorizationRecordType">
+    <xs:sequence>
+      <xs:element name="ELF8879Record" type="efile:ELF8879RecordType"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!--
+    ELF8879RecordType: the inner authorization record.
+
+    Field names follow IRS MeF element-naming conventions:
+      TaxpayerName               — full name as typed by the taxpayer
+      Form8879SignatureDate       — ISO timestamp of the e-signature event
+      Form8879SignatureCertificate — HMAC-SHA256 certificate (JSON-encoded)
+      SignerEmail                — optional, present when signerEmail is known
+
+    All four element names match buildAuthorizationRecord() in
+    form1040XmlGenerator.service.ts exactly. Any rename in the generator
+    must be reflected here and vice versa.
+  -->
+  <xs:complexType name="ELF8879RecordType">
+    <xs:sequence>
+      <xs:element name="TaxpayerName"                type="xs:string"/>
+      <xs:element name="Form8879SignatureDate"        type="xs:string"/>
+      <xs:element name="Form8879SignatureCertificate" type="xs:string"/>
+      <xs:element name="SignerEmail"                  type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+</xs:schema>

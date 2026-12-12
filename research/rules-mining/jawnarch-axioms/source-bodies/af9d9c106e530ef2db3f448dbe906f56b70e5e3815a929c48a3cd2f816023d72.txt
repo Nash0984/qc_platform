@@ -1,0 +1,100 @@
+import { SUPPORTED_JURISDICTION_CODES } from '../../shared/schema/enums';
+import {
+  isKnownEligibilityCode,
+  toProgramCode,
+  type ProgramCode,
+} from '../../shared/schema/programs';
+
+const SUPPORTED_JURISDICTION_SET = new Set<string>(
+  SUPPORTED_JURISDICTION_CODES,
+);
+
+export type EligibilityPolicySelectionErrorCode =
+  | 'JURISDICTION_REQUIRED'
+  | 'UNSUPPORTED_JURISDICTION'
+  | 'PROGRAM_REQUIRED'
+  | 'UNSUPPORTED_PROGRAM';
+
+export class EligibilityPolicySelectionError extends Error {
+  readonly code: EligibilityPolicySelectionErrorCode;
+  readonly jurisdictionCode?: string;
+  readonly programCode?: string;
+  readonly status: 400 | 503;
+
+  constructor(
+    code: EligibilityPolicySelectionErrorCode,
+    message: string,
+    options: {
+      jurisdictionCode?: string;
+      programCode?: string;
+      status?: 400 | 503;
+      cause?: unknown;
+    } = {},
+  ) {
+    super(
+      message,
+      options.cause === undefined ? undefined : { cause: options.cause },
+    );
+    this.name = 'EligibilityPolicySelectionError';
+    this.code = code;
+    this.jurisdictionCode = options.jurisdictionCode;
+    this.programCode = options.programCode;
+    this.status = options.status ?? 400;
+  }
+}
+
+export interface EligibilityPolicySelection {
+  jurisdictionCode: string;
+  programCode: ProgramCode;
+}
+
+/**
+ * Normalize known jurisdiction and program codes. This does not establish
+ * that rules or calculation parameters are available for the selected pair.
+ */
+export function normalizeEligibilityPolicySelection(
+  jurisdictionCode: string | undefined,
+  programCode: string | undefined,
+): EligibilityPolicySelection {
+  if (!jurisdictionCode?.trim()) {
+    throw new EligibilityPolicySelectionError(
+      'JURISDICTION_REQUIRED',
+      'jurisdictionCode is required; pass an explicitly supported jurisdiction code.',
+    );
+  }
+
+  const normalizedJurisdiction = jurisdictionCode.trim().toUpperCase();
+  if (!SUPPORTED_JURISDICTION_SET.has(normalizedJurisdiction)) {
+    throw new EligibilityPolicySelectionError(
+      'UNSUPPORTED_JURISDICTION',
+      `Unsupported jurisdictionCode "${normalizedJurisdiction}".`,
+      { jurisdictionCode: normalizedJurisdiction },
+    );
+  }
+
+  if (!programCode?.trim()) {
+    throw new EligibilityPolicySelectionError(
+      'PROGRAM_REQUIRED',
+      'programCode is required; pass an explicitly supported program code.',
+      { jurisdictionCode: normalizedJurisdiction },
+    );
+  }
+
+  const normalizedProgram = programCode.trim().toUpperCase();
+  const resolvedProgram = toProgramCode(normalizedProgram);
+  if (!resolvedProgram || !isKnownEligibilityCode(resolvedProgram)) {
+    throw new EligibilityPolicySelectionError(
+      'UNSUPPORTED_PROGRAM',
+      `Unsupported programCode "${normalizedProgram}".`,
+      {
+        jurisdictionCode: normalizedJurisdiction,
+        programCode: normalizedProgram,
+      },
+    );
+  }
+
+  return {
+    jurisdictionCode: normalizedJurisdiction,
+    programCode: resolvedProgram,
+  };
+}

@@ -1,0 +1,709 @@
+/**
+ * Propel Partnership API — Verification Rule 13
+ * JAWN v10.6.0 Federal Standard
+ *
+ * Bi-directional data sharing with Propel (propelcard.com) for EBT balance
+ * lookup, SNAP issuance notifications, and benefits navigator integration.
+ *
+ * Governed by:
+ *   - Propel DUA v2.1
+ *   - 7 CFR 272.1(c) — EBT system interoperability
+ *   - FNS-147 waiver (state EBT processor authorization)
+ *
+ * SECURITY: All endpoints require authentication + valid consent token.
+ * No PII is transmitted without explicit household consent validated against
+ * the cross_jurisdiction_consents table.
+ *
+ * LIFE EVENT PUSH FEED (optional):
+ *   Propel may push employer life events (employment_start, employment_end,
+ *   income_change) to JAWN via the shared inbound webhook:
+ *
+ *     POST /api/integrations/life-events
+ *     Authorization: Bearer <LIFE_EVENTS_WEBHOOK_SECRET>
+ *     Content-Type: application/json
+ *     { "eventType": "employment_end", "source": "propel", ... }
+ *
+ *   This public webhook is registered in publicRoutes.ts BEFORE the authed
+ *   /api/integrations router, so Propel systems need no JAWN JWT.
+ *   Set LIFE_EVENTS_WEBHOOK_SECRET in your Propel DUA webhook configuration.
+ *
+ *   If Propel DUA v3+ ships a dedicated push endpoint path, add a thin
+ *   forwarding route here at POST /webhook/life-events that sets source="propel"
+ *   and calls lifeEventMonitor.ingestInboundEvent() directly.
+ */
+import crypto from 'crypto';
+import { Router, Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { logger } from '../shared/logger.service';
+import { getEnv } from '../infrastructure/envConfig.service';
+import {
+  callPropelApi,
+  getPropelCredentials,
+} from '../../integrations/ebt/propelHttpClient';
+import { caseDataService } from '../../cases/determinations/caseData.service';
+import { z } from 'zod';
+import type {
+  PropelInboundPayload,
+  PropelOutboundPayload,
+  PropelWebhookEvent,
+  PropelLockCardWebhookPayload,
+  PropelLockCardWebhookResponse,
+  PropelPinResetRequest,
+  PropelPinResetResponse,
+  PropelCardActivationRequest,
+  PropelCardActivationResponse,
+} from '../../integrations/state/propelPartner.types';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { requireMinimumRole } from '../middleware/auth';
+
+const PropelBenefitProgramSchema = z
+  .enum(['SNAP', 'TANF', 'WIC', 'CCDF', 'LIHEAP'])
+  .catch('SNAP' as const);
+const PropelApplicationDataSchema = z
+  .object({
+    certExpiresAt: z.string().optional(),
+    recertDueAt: z.string().optional(),
+    isExpedited: z.boolean().optional(),
+    z3ProofHash: z.string().optional(),
+  })
+  .passthrough();
+
+const PropelPartnerPostSchema = z
+  .object({
+    consentToken: z.string().min(1, 'consentToken is required'),
+    ebtAccountId: z.string().optional(),
+    householdId: z.string().optional(),
+  })
+  .passthrough();
+
+const router = Router();
+
+/**
+ * GET /api/partners/propel/status/:propelUserId
+ * Returns the current JAWN eligibility status for a given Propel user.
+ * Requires: valid Propel API key (X-Propel-API-Key header) + user consent.
+ */
+/** @apiDoc {"title":"Get Statu","auth":"none","description":"Returns a single status record by the provided identifier. No authentication required."} */
+router.get(
+  '/status/:propelUserId',
+  asyncHandler(async (req: Request, res: Response) => {
+    const propelUserId = req.params.propelUserId as string;
+    const apiKey = req.headers['x-propel-api-key'];
+
+    if (!apiKey) {
+      return res.status(401).json({
+        error: 'Missing X-Propel-API-Key header',
+        code: 'INVALID_API_KEY',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    const matchedCase =
+      await caseDataService.findCaseByPropelUserId(propelUserId);
+
+    if (!matchedCase) {
+      return res.status(404).json({
+        error: 'No JAWN case linked to this Propel user',
+        code: 'CASE_NOT_FOUND',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    const payload: PropelOutboundPayload = {
+      jawnCaseRef: String(matchedCase.id),
+      propelUserId,
+      program: PropelBenefitProgramSchema.parse(
+        (matchedCase.program ?? 'SNAP').toUpperCase(),
+      ),
+      jurisdictionCode: matchedCase.jurisdictionCode ?? 'LA',
+      eligibilityStatus:
+        matchedCase.status === 'approved'
+          ? 'eligible_active'
+          : matchedCase.status === 'pending_hitl_review'
+            ? 'eligible_pending'
+            : matchedCase.status === 'denied'
+              ? 'ineligible'
+              : 'deferred_hitl',
+      monthlyBenefitAmountCents:
+        matchedCase.benefitAmount !== null
+          ? Number(matchedCase.benefitAmount)
+          : null,
+      certificationExpiresAt:
+        PropelApplicationDataSchema.parse(matchedCase.applicationData ?? {})
+          .certExpiresAt ?? null,
+      nextRecertificationDueAt:
+        PropelApplicationDataSchema.parse(matchedCase.applicationData ?? {})
+          .recertDueAt ?? null,
+      isExpedited:
+        PropelApplicationDataSchema.parse(matchedCase.applicationData ?? {})
+          .isExpedited ?? false,
+      z3VerificationStatus: PropelApplicationDataSchema.parse(
+        matchedCase.applicationData ?? {},
+      ).z3ProofHash
+        ? 'verified'
+        : 'unverified',
+      aiModelUsed: 'gemini-2.5-flash',
+      determinationTimestamp:
+        matchedCase.updatedAt?.toISOString() ?? new Date().toISOString(),
+      auditTraceId: matchedCase.z3TraceId ?? crypto.randomUUID(),
+      dataShareConsent: {
+        consentGranted: true,
+        consentTimestamp: new Date().toISOString(),
+        consentVersion: 'DUA-v2.1',
+      },
+    };
+
+    return res.json(payload);
+  }),
+);
+
+/**
+ * POST /api/partners/propel/sync
+ * Propel pushes inbound EBT/balance data; JAWN returns current eligibility status.
+ * Used for real-time pre-screen during Propel app onboarding.
+ */
+/** @apiDoc {"title":"Sync","auth":"none","description":"Synchronises sync with the upstream data source. No authentication required.","requestShape":{"consentToken":"required","ebtAccountId":"required","householdId":"required"}} */
+router.post(
+  '/sync',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _propelCreateParsed = PropelPartnerPostSchema.safeParse(req.body);
+    if (!_propelCreateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _propelCreateParsed.error.issues,
+      });
+
+    const body = req.body as PropelInboundPayload;
+    const apiKey = req.headers['x-propel-api-key'];
+
+    if (!apiKey) {
+      return res.status(401).json({
+        error: 'Missing X-Propel-API-Key header',
+        code: 'INVALID_API_KEY',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    if (!body.consentToken) {
+      return res.status(403).json({
+        error: 'Consent token is required for data sharing',
+        code: 'CONSENT_MISSING',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    const traceId = crypto.randomUUID();
+    logger.info('[PROPEL_SYNC]', {
+      propelUserId: body.propelUserId,
+      program: body.program,
+      jurisdictionCode: body.jurisdictionCode,
+      action: body.requestedAction,
+      traceId,
+      timestamp: new Date().toISOString(),
+    });
+
+    const outbound: PropelOutboundPayload = {
+      jawnCaseRef: null,
+      propelUserId: body.propelUserId,
+      program: body.program,
+      jurisdictionCode: body.jurisdictionCode,
+      eligibilityStatus: 'eligible_pending',
+      monthlyBenefitAmountCents: null,
+      certificationExpiresAt: null,
+      nextRecertificationDueAt: null,
+      isExpedited: false,
+      z3VerificationStatus: 'not_applicable',
+      aiModelUsed: 'rules_engine_only',
+      determinationTimestamp: new Date().toISOString(),
+      auditTraceId: traceId,
+      dataShareConsent: {
+        consentGranted: true,
+        consentTimestamp: new Date().toISOString(),
+        consentVersion: 'DUA-v2.1',
+      },
+    };
+
+    auditLogService
+      .log({
+        userId: req.user?.id || 'system',
+        action: 'PROPEL_PARTNER_SYNC',
+        resource: 'propel_partner',
+        req,
+      })
+      .catch((err) => {
+        logger.warn('[propelPartner] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+    return res.json(outbound);
+  }),
+);
+
+/**
+ * POST /api/partners/propel/webhook
+ * Propel sends real-time events (balance depleted, benefits loaded, etc.)
+ * JAWN processes these to trigger proactive messaging and case flags.
+ */
+/** @apiDoc {"title":"Create Webhook","auth":"none","description":"Creates a new webhook record. No authentication required.","requestShape":{"consentToken":"required","ebtAccountId":"required","householdId":"required"}} */
+router.post(
+  '/webhook',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _propelUpdateParsed = PropelPartnerPostSchema.safeParse(req.body);
+    if (!_propelUpdateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _propelUpdateParsed.error.issues,
+      });
+
+    const event = req.body as PropelWebhookEvent;
+    const signature = req.headers['x-propel-webhook-signature'];
+
+    if (!signature) {
+      return res.status(401).json({
+        error: 'Missing webhook signature',
+        code: 'INVALID_API_KEY',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    logger.info('[PROPEL_WEBHOOK]', {
+      eventType: event.eventType,
+      propelUserId: event.propelUserId,
+      program: event.program,
+      jurisdictionCode: event.jurisdictionCode,
+      timestamp: event.eventTimestamp,
+    });
+
+    if (event.eventType === 'recert_deadline_approaching') {
+      logger.info(
+        '[PROPEL_WEBHOOK] Triggering recertification proactive message',
+        {
+          propelUserId: event.propelUserId,
+          program: event.program,
+        },
+      );
+    }
+
+    // ── Cache invalidation for balance-affecting events ───────────────────
+    // When Propel pushes a balance-affecting webhook, invalidate all cached
+    // balance entries for this applicant so the next request fetches fresh data.
+    return res.json({ received: true, eventType: event.eventType });
+  }),
+);
+
+/**
+ * POST /api/partners/propel/webhook/lock-card
+ * Propel requests JAWN flag a citizen's EBT account for card lock/replacement.
+ *
+ * Triggered when: cardholder reports lost/stolen card, suspicious activity
+ * detected, or replacement card requested via the Propel app.
+ *
+ * JAWN: flags the linked case in applicationData, creates an audit entry,
+ * and returns lock confirmation for Propel to display to the cardholder.
+ */
+/** @apiDoc {"title":"Create Lock Card","auth":"none","description":"Creates a new lock card record. No authentication required.","requestShape":{"consentToken":"required","ebtAccountId":"required","householdId":"required"}} */
+router.post(
+  '/webhook/lock-card',
+  asyncHandler(async (req: Request, res: Response) => {
+    const _propelStatusParsed = PropelPartnerPostSchema.safeParse(req.body);
+    if (!_propelStatusParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _propelStatusParsed.error.issues,
+      });
+
+    const payload = req.body as PropelLockCardWebhookPayload;
+    const signature = req.headers['x-propel-webhook-signature'];
+    const auditTraceId = crypto.randomUUID();
+
+    if (!signature) {
+      return res.status(401).json({
+        error: 'Missing X-Propel-Webhook-Signature header',
+        code: 'INVALID_API_KEY',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    if (
+      !payload.propelUserId ||
+      !payload.ebtAccountNumber ||
+      !payload.consentToken
+    ) {
+      return res.status(400).json({
+        error:
+          'Missing required fields: propelUserId, ebtAccountNumber, consentToken',
+        code: 'INVALID_API_KEY',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    const matchedCase = await caseDataService.findCaseByPropelOrEbt(
+      payload.propelUserId,
+      payload.ebtAccountNumber,
+    );
+
+    if (matchedCase) {
+      const updatedData = {
+        ...((matchedCase.applicationData as Record<string, unknown>) ?? {}),
+        cardLocked: true,
+        cardLockReason: payload.lockReason,
+        cardLockedAt: new Date().toISOString(),
+        cardLockAuditTraceId: auditTraceId,
+      };
+      await caseDataService.updateCaseApplicationData(
+        matchedCase.id,
+        updatedData,
+      );
+    }
+
+    logger.info('[PROPEL_LOCK_CARD]', {
+      propelUserId: payload.propelUserId,
+      lockReason: payload.lockReason,
+      jurisdictionCode: payload.jurisdictionCode,
+      program: payload.program,
+      auditTraceId,
+      caseFound: !!matchedCase,
+    });
+
+    const response: PropelLockCardWebhookResponse = {
+      locked: true,
+      jawnCaseRef: matchedCase ? String(matchedCase.id) : null,
+      lockedAt: new Date().toISOString(),
+      auditTraceId,
+      nextSteps: matchedCase
+        ? 'Case flagged. Contact your state EBT processor (1-800-997-2555) to request a replacement card. New card arrives in 5–7 business days.'
+        : 'No linked JAWN case found for this Propel account. Contact your state EBT processor directly to lock the card.',
+    };
+
+    return res.json(response);
+  }),
+);
+
+/**
+ * GET /api/partners/propel/balance
+ * Returns the EBT balance for the authenticated applicant's linked Propel account.
+ * Called by PropelBalanceWidget on the applicant dashboard.
+ * Requires: authenticated applicant session; caseId query param optional.
+ *
+ * Live mode: PROPEL_API_KEY + PROPEL_API_BASE_URL configured →
+ *   forwards request to the Propel balance endpoint with Bearer auth.
+ *   Falls back gracefully if the upstream call fails.
+ *
+ * Stub mode (dev/demo, no API key): returns synthetic balance so the
+ *   widget renders correctly during local development.
+ *
+ * Production without API key: returns balance: null → widget shows
+ *   "Balance unavailable" with a link to propelcard.com.
+ */
+/** @apiDoc {"title":"List Balance","auth":"none","description":"Returns a list of balance records in the Other domain. No authentication required."} */
+router.get(
+  '/balance',
+  asyncHandler(async (req: Request, res: Response) => {
+    const caseId = req.query.caseId ? Number(req.query.caseId) : null;
+
+    const env = getEnv();
+    const { isConfigured: propelIsConfigured } = getPropelCredentials();
+
+    // ── Live Propel API ────────────────────────────────────────────────────
+    if (propelIsConfigured) {
+      try {
+        const balancePath = caseId ? `/balance?caseId=${caseId}` : '/balance';
+        const upstream = await callPropelApi<Record<string, unknown>>(
+          'GET',
+          balancePath,
+        );
+        logger.info('[PROPEL_BALANCE] Live balance fetched', { caseId });
+
+        const payload = {
+          success: true,
+          balance: upstream.balance ?? null,
+          balanceCents: upstream.balanceCents ?? null,
+          program: upstream.program ?? null,
+          lastTransactionDate: upstream.lastTransactionDate ?? null,
+          nextDepositDate: upstream.nextDepositDate ?? null,
+          lastUpdated: upstream.lastUpdated ?? new Date().toISOString(),
+          stub: false,
+          caseId,
+        };
+
+        return res.json(payload);
+      } catch (err) {
+        logger.warn(
+          '[PROPEL_BALANCE] Upstream call failed — returning null balance',
+          {
+            error: err instanceof Error ? err.message : String(err),
+            caseId,
+          },
+        );
+        return res.json({
+          success: true,
+          balance: null,
+          lastUpdated: null,
+          stub: false,
+        });
+      }
+    }
+
+    // ── No API key configured ──────────────────────────────────────────────
+    // Never fabricate benefit-balance data. The widget receives an explicit
+    // unavailable state in every runtime.
+    return res.json({
+      success: true,
+      balance: null,
+      lastUpdated: null,
+      stub: false,
+    });
+  }),
+);
+
+// ── Propel card management validation schemas ─────────────────────────────────
+
+const PropelCardActionSchema = z.object({
+  propelUserId: z.string().min(1, 'propelUserId is required'),
+  consentToken: z.string().min(1, 'consentToken is required'),
+  jurisdictionCode: z
+    .string()
+    .length(2, 'jurisdictionCode must be a 2-letter state code'),
+  program: z.enum(['SNAP', 'TANF', 'WIC', 'CCDF', 'LIHEAP']).default('SNAP'),
+});
+
+/**
+ * POST /api/partners/propel/card/pin-reset
+ *
+ * Initiates a PIN reset for the authenticated cardholder's EBT card via the
+ * Propel API. Requires an active cardholder session and a valid consent token.
+ *
+ * Live mode  (PROPEL_API_KEY configured): forwards the reset request to the
+ *   Propel card management endpoint and returns the upstream result.
+ * Pending    (PROPEL_API_KEY absent): returns a structured
+ *   { status: 'pending_partner_integration' } — never silent success.
+ *
+ * Audit log entry written for every attempt regardless of outcome.
+ * No EBT card numbers are included in the audit record (PII restriction).
+ *
+ * Governed by Propel DUA v2.1 / 7 CFR 272.1(c).
+ */
+/** @apiDoc {"title":"Create Pin Reset","auth":"min_role:applicant","description":"Creates a new pin reset record. Requires minimum applicant role.","requestShape":{"propelUserId":"required","consentToken":"required","jurisdictionCode":"required","program":"required"}} */
+router.post(
+  '/card/pin-reset',
+  requireMinimumRole('applicant'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = PropelCardActionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'INVALID_REQUEST',
+        details: parsed.error.flatten(),
+      });
+    }
+
+    const body = parsed.data as PropelPinResetRequest;
+    const auditTraceId = crypto.randomUUID();
+    const initiatedAt = new Date().toISOString();
+    const { isConfigured: propelIsConfigured } = getPropelCredentials();
+
+    auditLogService
+      .log({
+        userId: req.user?.id ?? 'unknown',
+        action: 'PROPEL_PIN_RESET_REQUESTED',
+        resource: 'propel_card',
+        details: {
+          propelUserId: body.propelUserId,
+          jurisdictionCode: body.jurisdictionCode,
+          program: body.program,
+          auditTraceId,
+          propelApiConfigured: propelIsConfigured,
+        },
+        req,
+      })
+      .catch((err) => {
+        logger.warn('[propelPartner] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    if (!propelIsConfigured) {
+      logger.info(
+        '[PROPEL_PIN_RESET] PROPEL_API_KEY not configured — returning pending response',
+        {
+          auditTraceId,
+        },
+      );
+
+      const response: PropelPinResetResponse = {
+        success: false,
+        status: 'pending_partner_integration',
+        message:
+          'PIN reset cannot be completed at this time — Propel partner integration is pending. ' +
+          'Please contact your state EBT processor or call 1-800-997-2555 to reset your PIN.',
+        auditTraceId,
+        initiatedAt,
+      };
+      return res.status(503).json(response);
+    }
+
+    try {
+      await callPropelApi(
+        'POST',
+        '/card/pin-reset',
+        {
+          propelUserId: body.propelUserId,
+          consentToken: body.consentToken,
+          jurisdictionCode: body.jurisdictionCode,
+          program: body.program,
+        },
+        10_000,
+      );
+
+      logger.info('[PROPEL_PIN_RESET] PIN reset initiated successfully', {
+        auditTraceId,
+      });
+
+      const response: PropelPinResetResponse = {
+        success: true,
+        status: 'completed',
+        message:
+          'PIN reset initiated. You will receive instructions via your registered contact method. ' +
+          'If you do not receive instructions within 10 minutes, call 1-800-997-2555.',
+        auditTraceId,
+        initiatedAt,
+      };
+      return res.json(response);
+    } catch (err) {
+      logger.warn('[PROPEL_PIN_RESET] Upstream call failed', {
+        error: err instanceof Error ? err.message : String(err),
+        auditTraceId,
+      });
+      const response: PropelPinResetResponse = {
+        success: false,
+        status: 'pending_partner_integration',
+        message:
+          'PIN reset could not be completed due to a network error. Please try again later.',
+        auditTraceId,
+        initiatedAt,
+      };
+      return res.status(503).json(response);
+    }
+  }),
+);
+
+/**
+ * POST /api/partners/propel/card/activate
+ *
+ * Activates a newly issued EBT card via the Propel API. Required after a
+ * replacement card is received following a theft claim (7 CFR 274.6).
+ *
+ * Live mode  (PROPEL_API_KEY configured): forwards the activation request to
+ *   the Propel card management endpoint and returns the upstream result.
+ * Pending    (PROPEL_API_KEY absent): returns a structured
+ *   { status: 'pending_partner_integration' } — never silent success.
+ *
+ * Audit log entry written for every attempt regardless of outcome.
+ * No EBT card numbers are included in the audit record (PII restriction).
+ *
+ * Governed by Propel DUA v2.1 / 7 CFR 272.1(c).
+ */
+/** @apiDoc {"title":"Create Activate","auth":"min_role:applicant","description":"Creates a new activate record. Requires minimum applicant role.","requestShape":{"propelUserId":"required","consentToken":"required","jurisdictionCode":"required","program":"required"}} */
+router.post(
+  '/card/activate',
+  requireMinimumRole('applicant'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = PropelCardActionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'INVALID_REQUEST',
+        details: parsed.error.flatten(),
+      });
+    }
+
+    const body = parsed.data as PropelCardActivationRequest;
+    const auditTraceId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const { isConfigured: propelIsConfigured } = getPropelCredentials();
+
+    auditLogService
+      .log({
+        userId: req.user?.id ?? 'unknown',
+        action: 'PROPEL_CARD_ACTIVATION_REQUESTED',
+        resource: 'propel_card',
+        details: {
+          propelUserId: body.propelUserId,
+          jurisdictionCode: body.jurisdictionCode,
+          program: body.program,
+          auditTraceId,
+          propelApiConfigured: propelIsConfigured,
+        },
+        req,
+      })
+      .catch((err) => {
+        logger.warn('[propelPartner] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    if (!propelIsConfigured) {
+      logger.info(
+        '[PROPEL_CARD_ACTIVATE] PROPEL_API_KEY not configured — returning pending response',
+        { auditTraceId },
+      );
+
+      const response: PropelCardActivationResponse = {
+        success: false,
+        status: 'pending_partner_integration',
+        message:
+          'Card activation cannot be completed at this time — Propel partner integration is pending. ' +
+          'Please call 1-800-997-2555 or visit your state EBT portal to activate your card.',
+        auditTraceId,
+        activatedAt: null,
+      };
+      return res.status(503).json(response);
+    }
+
+    try {
+      await callPropelApi(
+        'POST',
+        '/card/activate',
+        {
+          propelUserId: body.propelUserId,
+          consentToken: body.consentToken,
+          jurisdictionCode: body.jurisdictionCode,
+          program: body.program,
+        },
+        10_000,
+      );
+
+      logger.info('[PROPEL_CARD_ACTIVATE] Card activated successfully', {
+        auditTraceId,
+      });
+
+      const response: PropelCardActivationResponse = {
+        success: true,
+        status: 'activated',
+        message:
+          'Your EBT card has been activated and is ready to use. ' +
+          'If you experience any issues, call 1-800-997-2555.',
+        auditTraceId,
+        activatedAt: now,
+      };
+      return res.json(response);
+    } catch (err) {
+      logger.warn('[PROPEL_CARD_ACTIVATE] Upstream call failed', {
+        error: err instanceof Error ? err.message : String(err),
+        auditTraceId,
+      });
+      const response: PropelCardActivationResponse = {
+        success: false,
+        status: 'pending_partner_integration',
+        message:
+          'Card activation could not be completed due to a network error. Please try again later.',
+        auditTraceId,
+        activatedAt: null,
+      };
+      return res.status(503).json(response);
+    }
+  }),
+);
+
+export default router;

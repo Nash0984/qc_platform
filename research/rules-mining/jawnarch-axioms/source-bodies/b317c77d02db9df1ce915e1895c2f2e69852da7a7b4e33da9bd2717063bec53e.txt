@@ -1,0 +1,321 @@
+/**
+ * Drift-monitoring model registry — single source of truth for model baselines.
+ *
+ * Runtime source of truth: `getMonitoredModels()` queries `model_versions`
+ * for any row where `config.alertThreshold` is set and `status` is
+ * 'active' or 'deployed'.  Adding a new model to `model_versions` with
+ * those fields automatically brings it into drift monitoring without a
+ * code change.
+ *
+ * Fallback: `MONITORED_MODELS` — used when the DB row for a model is
+ * absent, and as the seeding reference for the initial three models.
+ *
+ * `alertThreshold` derivation:
+ *   churn_disenrollment_v1        — long-run outcome target (§2 validationCommitment)
+ *   churn_recidivism_v1           — long-run outcome target (§3 validationCommitment)
+ *   snap_error_v1_base    — statedConfidence 0.85 × 0.9 safety margin (§7)
+ *
+ * `metricProvenance` values:
+ *   'prior'     — model uses calibrated literature priors; empirical metrics
+ *                 pending outcome accumulation.  All models start here.
+ *   'empirical' — post-retraining empirical metrics exist in
+ *                 model_performance_metrics; badge auto-transitions.
+ *
+ * @authority OMB M-24-10 §5(b) ongoing-monitoring minimum practice
+ */
+
+import { sql } from 'drizzle-orm';
+import { db as globalDb } from '../../api/db';
+import { logger } from '../../api/shared/logger.service';
+
+export type MetricProvenance = 'prior' | 'empirical';
+
+interface MonitoredModel {
+  modelName: string;
+  alertThreshold: number;
+  modelCardRef: string;
+  /**
+   * Metric provenance for the admin transparency badge.
+   * 'prior'     — calibrated literature priors (default for all models at launch)
+   * 'empirical' — fitted on JAWN deployment data; empirical hold-out metrics exist
+   *
+   * The badge in the admin AI monitoring panel renders:
+   *   prior     → amber  "Prior estimate — N outcomes collected so far"
+   *   empirical → green  "Empirically validated"
+   *
+   * @authority OMB M-24-10 §5(b) transparency disclosure requirement
+   */
+  metricProvenance: MetricProvenance;
+}
+
+/**
+ * Hardcoded baseline — used as the fallback for models not yet registered in
+ * `model_versions` with a monitoring config, and as the canonical seed
+ * reference for the initial deployment.
+ *
+ * At runtime, always prefer `getMonitoredModels()`.
+ */
+export const MONITORED_MODELS: ReadonlyArray<MonitoredModel> = [
+  {
+    modelName: 'churn_disenrollment_v1',
+    alertThreshold: 0.82,
+    modelCardRef: 'churn_disenrollment_v1',
+    // Prior source: CBPP analyses of SNAP churn (multiple years); Urban Institute
+    // welfare retention studies; USDA FNS certification period patterns; Georgetown
+    // Center on Poverty administrative burden research.  Empirical retraining fires
+    // at 100 labeled outcomes via outcomeLabeler.service.ts.
+    metricProvenance: 'prior',
+  },
+  {
+    modelName: 'churn_recidivism_v1',
+    alertThreshold: 0.8,
+    modelCardRef: 'churn_recidivism_v1',
+    // Prior source: USDA FNS re-enrollment studies; CBPP and Urban Institute
+    // reapplication research; HHS ASPE benefit-cycle literature.  Empirical
+    // retraining fires at 100 labeled outcomes via outcomeLabeler.service.ts.
+    metricProvenance: 'prior',
+  },
+  {
+    modelName: 'snap_error_v1_base',
+    alertThreshold: 0.76,
+    modelCardRef: 'snap_error_v1_base',
+    // Prior source: Maryland SNAP QC database FY2017–FY2023; FNS Handbook 310;
+    // USDA ERS Food Environment Atlas; SNAP Annual QC Report (FY2023).
+    metricProvenance: 'prior',
+  },
+  {
+    // TANF QC error prediction — fallback until DB model_versions row is seeded.
+    // alertThreshold 0.77 = stated model confidence 0.85 × 0.9 safety margin
+    // tanf_error_v1_acf_2022_2023
+    modelName: 'TanfErrorPredictionModel',
+    alertThreshold: 0.77,
+    modelCardRef: 'tanf_error_v1',
+    // Prior source: ACF TANF QC Review Guide (2024); DHHS TANF Data Report
+    // FY2022–FY2023; 45 CFR 205.40 payment accuracy requirements.
+    metricProvenance: 'prior',
+  },
+  {
+    // Medicaid PERM error prediction — fallback until DB model_versions row is seeded.
+    // alertThreshold 0.76 = stated model confidence 0.85 × ~0.895 safety margin
+    // medicaid_error_v1_perm_2022_2023
+    modelName: 'MedicaidErrorPredictionModel',
+    alertThreshold: 0.76,
+    modelCardRef: 'medicaid_error_v1',
+    // Prior source: CMS PERM (Payment Error Rate Measurement) national rate
+    // FY2022–FY2023; 42 CFR 431.960–431.1010; CMS Medicaid Eligibility
+    // Review Guide (2024).
+    metricProvenance: 'prior',
+  },
+  {
+    // VITA tax preparation error prediction — fallback until DB model_versions row is seeded.
+    // alertThreshold 0.75 = stated model confidence 0.90 × ~0.833 safety margin
+    // vita_error_v1_irs_vita_guidelines
+    modelName: 'VitaErrorPredictionModel',
+    alertThreshold: 0.75,
+    modelCardRef: 'vita_error_v1_irs_vita_guidelines',
+    // Prior source: IRS VITA/TCE Volunteer Quality Review Procedures (2024);
+    // IRS Publication 5162 (EITC due diligence); IRS SPEC program standards.
+    metricProvenance: 'prior',
+  },
+  {
+    // WIC payment error prediction — alertThreshold 0.74 = stated model confidence 0.82 × 0.9 margin
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (WIC 1.79%); FNS WIC Policy Memo 2019-3
+    modelName: 'WicErrorPredictionModel',
+    alertThreshold: 0.74,
+    modelCardRef: 'wic_error_v1_fns_2024',
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (WIC improper payment rate
+    // 1.79%); USDA FNS WIC Integrity Profile (FY2023); 7 CFR Part 246.
+    metricProvenance: 'prior',
+  },
+  {
+    // SSI payment error prediction — alertThreshold 0.74 = stated model confidence 0.82 × 0.9 margin
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (SSI 7.35%); SSA POMS SI 00601.000
+    modelName: 'SsiErrorPredictionModel',
+    alertThreshold: 0.74,
+    modelCardRef: 'ssi_error_v1_ssa_2024',
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (SSI improper payment rate
+    // 7.35%); SSA OIG PIIA FY2023 compliance report; 20 CFR Part 416.
+    metricProvenance: 'prior',
+  },
+  {
+    // LIHEAP payment error prediction — alertThreshold 0.73 = stated model confidence 0.81 × 0.9 margin
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (LIHEAP 4.29%); 42 U.S.C. § 8621
+    modelName: 'LiheapErrorPredictionModel',
+    alertThreshold: 0.73,
+    modelCardRef: 'liheap_error_v1_doe_2024',
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (LIHEAP improper payment
+    // rate 4.29%); HHS ACF IM-2022-01 (LIHEAP integrity guidance);
+    // 42 U.S.C. § 8624 (LIHEAP statute).
+    metricProvenance: 'prior',
+  },
+  {
+    // CCDF childcare payment error prediction — alertThreshold 0.74 = stated model confidence 0.82 × 0.9 margin
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (CCDF 11.15%); 45 CFR Part 98
+    modelName: 'CcdfErrorPredictionModel',
+    alertThreshold: 0.74,
+    modelCardRef: 'ccdf_error_v1_acf_2024',
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (CCDF improper payment
+    // rate 11.15%); HHS ACF Child Care Payment Integrity Guide (2024);
+    // 45 CFR Part 98 Subpart K; 89 FR 15366.
+    metricProvenance: 'prior',
+  },
+  {
+    // Section 8 HCV payment error prediction — alertThreshold 0.73 = stated model confidence 0.81 × 0.9 margin
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (Section 8 3.21%); 24 CFR Part 982
+    modelName: 'Section8ErrorPredictionModel',
+    alertThreshold: 0.73,
+    modelCardRef: 'section8_error_v1_hud_2024',
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (HCV improper payment rate
+    // 3.21%); HUD OIG 2023-CH-0002; 24 CFR Part 982 HCV program regulations.
+    metricProvenance: 'prior',
+  },
+  {
+    // SEBT (Summer EBT) payment error prediction — alertThreshold 0.73 = stated model confidence 0.81 × 0.9 margin
+    // Prior source: OMB PaymentAccuracy.gov FY2024; USDA FNS Summer EBT guidance
+    modelName: 'SebtErrorPredictionModel',
+    alertThreshold: 0.73,
+    modelCardRef: 'sebt_error_v1_fns_2024',
+    // Prior source: OMB PaymentAccuracy.gov FY2024 (SEBT program launch year);
+    // USDA FNS Summer EBT Implementation Guidance (2024); 7 CFR Part 292;
+    // 89 FR 7296.
+    metricProvenance: 'prior',
+  },
+  {
+    // EITC tax credit error prediction — alertThreshold 0.74 = stated model confidence 0.82 × 0.9 margin
+    // Prior source: IRS EITC improper payment data FY2024; 26 U.S.C. § 32
+    modelName: 'EitcErrorPredictionModel',
+    alertThreshold: 0.74,
+    modelCardRef: 'eitc_error_v1_irs_2024',
+    // Prior source: IRS EITC improper payment rate FY2024 (estimated 31.6%);
+    // IRS Pub 5162 (due diligence); IRC § 32; 26 USC § 151-152 (Dependents).
+    metricProvenance: 'prior',
+  },
+  {
+    // Philadelphia city benefits error prediction — alertThreshold 0.74 = stated model confidence 0.82 × 0.9 margin
+    // Prior source: City of Philadelphia OPA FY2025; Philadelphia City Controller audit
+    modelName: 'PhlCityErrorPredictionModel',
+    alertThreshold: 0.74,
+    modelCardRef: 'phl_error_v1_opa_2024',
+    // Prior source: City of Philadelphia OPA assessment accuracy audit FY2025;
+    // Philadelphia City Controller audit report; Philadelphia Code § 19-1303
+    // (Homestead Exemption); LOOP sliding-scale schedule.
+    metricProvenance: 'prior',
+  },
+  {
+    // Administrative Churn Index — ADDITIVE to churn_disenrollment_v1 and
+    // churn_recidivism_v1.  Uses data sources those models ignore:
+    //   churn_tracking (prior churn pattern), life_events (address/employment),
+    //   sms_outreach_log (non-response rate), cross_enrollment_triggers (FPL cliff),
+    //   cross_enrollment_outcomes (cross-program stability).
+    //
+    // alertThreshold 0.80: composite index, not a calibrated probabilistic model.
+    // Empirical retraining fires at 100 labeled outcomes in prediction_history
+    // for prediction_type='administrative_churn_index'.
+    //
+    // Prior sources:
+    //   East, C. N. (2018). Journal of Human Resources 55(2) — prior churn = #1 predictor.
+    //   FNS / Mills et al. (2014). USDA EIB-121 — cert-period and address-change churn.
+    //   Herd & Moynihan (2018). Administrative Burden. Russell Sage Foundation.
+    //   CBPP / Rosenbaum (2015) — cross-program protective factor (~22% lower churn).
+    modelName: 'administrative_churn_index_v1',
+    alertThreshold: 0.8,
+    modelCardRef: 'administrative_churn_index_v1',
+    metricProvenance: 'prior',
+  },
+];
+
+/**
+ * DB-driven monitored models list.
+ *
+ * Queries `model_versions` for rows where:
+ *   - `config->>'alertThreshold'` is not null (monitoring is configured), AND
+ *   - `status` is 'active' or 'deployed'
+ *
+ * Returns the latest deployed version per distinct model name (ordered by
+ * `deployed_at DESC NULLS LAST, created_at DESC`).
+ *
+ * Any model name present in `MONITORED_MODELS` but absent from the
+ * DB result is included via the static fallback, so the three founding models
+ * are always monitored even before `model_versions` is seeded.
+ *
+ * Models present in `model_versions` with a valid `alertThreshold` take
+ * precedence over the static defaults.
+ *
+ * `metricProvenance` is resolved as follows:
+ *   1. If the DB config row includes a `metricProvenance` value, it is used.
+ *   2. Otherwise the static fallback value is used (always 'prior' for new models).
+ *   3. The caller (`getModelHealthStatus`) further checks `model_performance_metrics`
+ *      and upgrades to 'empirical' if post-retraining rows exist.
+ *
+ * @param dbInstance - optional db override for testing / DI.  Defaults to the
+ *   global singleton so callers in production pass nothing.
+ */
+export async function getMonitoredModels(
+  dbInstance?: typeof globalDb,
+): Promise<MonitoredModel[]> {
+  const database = dbInstance ?? globalDb;
+
+  let dbRows: Array<{ name: unknown; config: unknown }> = [];
+
+  try {
+    const result = await database.execute(sql`
+      SELECT DISTINCT ON (name)
+        name,
+        config
+      FROM model_versions
+      WHERE
+        config IS NOT NULL
+        AND (config->>'alertThreshold') IS NOT NULL
+        AND status IN ('active', 'deployed')
+      ORDER BY name, deployed_at DESC NULLS LAST, created_at DESC
+    `);
+    dbRows = result.rows as Array<{ name: unknown; config: unknown }>;
+  } catch (err) {
+    // DB unavailable (e.g. cold-start race, test environment without DB).
+    // Fall through to static fallback — monitoring continues uninterrupted.
+    // Emit a warning so operators can detect degraded mode.
+    logger.warn(
+      '[monitoredModels] DB query failed — falling back to MONITORED_MODELS',
+      {
+        cause: err instanceof Error ? err.message : String(err),
+        fallbackCount: MONITORED_MODELS.length,
+      },
+    );
+  }
+
+  // Build a map from the DB results.
+  const merged = new Map<string, MonitoredModel>();
+
+  for (const row of dbRows) {
+    const name = typeof row.name === 'string' ? row.name : null;
+    const cfg =
+      typeof row.config === 'object' && row.config !== null
+        ? (row.config as Record<string, unknown>)
+        : {};
+
+    const alertThreshold =
+      typeof cfg.alertThreshold === 'number' ? cfg.alertThreshold : null;
+    const modelCardRef =
+      typeof cfg.modelCardRef === 'string' ? cfg.modelCardRef : '';
+    const metricProvenance: MetricProvenance =
+      cfg.metricProvenance === 'empirical' ? 'empirical' : 'prior';
+
+    if (name && alertThreshold !== null) {
+      merged.set(name, {
+        modelName: name,
+        alertThreshold,
+        modelCardRef,
+        metricProvenance,
+      });
+    }
+  }
+
+  // Fill in the static fallback for any model not covered by the DB result.
+  for (const m of MONITORED_MODELS) {
+    if (!merged.has(m.modelName)) {
+      merged.set(m.modelName, m);
+    }
+  }
+
+  return Array.from(merged.values());
+}

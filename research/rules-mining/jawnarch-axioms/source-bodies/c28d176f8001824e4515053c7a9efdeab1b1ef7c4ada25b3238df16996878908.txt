@@ -1,0 +1,267 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  index,
+  uniqueIndex,
+  serial,
+} from 'drizzle-orm/pg-core';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import { z } from 'zod';
+import {
+  tenants,
+  jurisdictionOffices,
+} from '../../../users/auth/schema/tenancy.schema';
+import { jurisdictions } from '../../../users/auth/schema/jurisdictions.schema';
+import { programEnum } from '../../../shared/schema/enums';
+import { jawnIeeSchema } from '../../../shared/schema/jawnIeeSchema';
+
+export const flowTypeEnum = jawnIeeSchema.enum('flow_type', [
+  'full',
+  'expedited',
+  'minimum',
+  'renewal',
+  'recertification',
+  'later_docs',
+  'amendment',
+]);
+
+export const dataSourceEnum = jawnIeeSchema.enum('data_source', [
+  'user_entered',
+  'ai_extracted',
+  'system_calculated',
+  'imported',
+  'default',
+  'verified_external',
+]);
+
+export const wizardFlowConfigs = pgTable(
+  'wizard_flow_configs',
+  {
+    id: serial('id').primaryKey(),
+    name: varchar('name', { length: 100 }).notNull(),
+    programType: programEnum('program_type').notNull(),
+    flowType: flowTypeEnum('flow_type').notNull().default('full'),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 2 }),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    version: integer('version').notNull().default(1),
+    isActive: boolean('is_active').default(true),
+    flowGraph: jsonb('flow_graph').notNull(),
+    subflows: jsonb('subflows'),
+    landmarks: jsonb('landmarks'),
+    lifecycleHooks: jsonb('lifecycle_hooks'),
+    conditionalRules: jsonb('conditional_rules'),
+    validationRules: jsonb('validation_rules'),
+    description: text('description'),
+    federalBasis: varchar('federal_basis', { length: 255 }),
+    effectiveDate: timestamp('effective_date'),
+    expirationDate: timestamp('expiration_date'),
+    isDraft: boolean('is_draft').notNull().default(true),
+    publishedAt: timestamp('published_at'),
+    draftFlowGraph: jsonb('draft_flow_graph'),
+    draftLandmarks: jsonb('draft_landmarks'),
+    createdBy: varchar('created_by'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_wizard_flow_program').on(table.programType),
+    index('idx_wizard_flow_state').on(table.jurisdictionCode),
+    index('idx_wizard_flow_type').on(table.flowType),
+    index('idx_wizard_flow_active').on(table.isActive),
+    index('idx_wizard_flow_draft').on(table.isDraft),
+    uniqueIndex('idx_wizard_flow_unique').on(
+      table.name,
+      table.programType,
+      table.jurisdictionCode,
+      table.version,
+    ),
+  ],
+);
+
+export const eligibilityClassificationResultSchema = z.object({
+  status: z.enum(['eligible', 'ineligible', 'pending', 'wait_until']),
+  eligibleDate: z.date().optional(),
+  reason: z.string(),
+  rulesCited: z.array(z.string()),
+  z3ProofId: z.string().optional(),
+  confidenceScore: z.number().min(0).max(1),
+  classificationPipeline: z.array(
+    z.object({
+      step: z.string(),
+      result: z.string(),
+      ruleApplied: z.string().optional(),
+      citation: z.string().optional(),
+    }),
+  ),
+});
+
+export const jurisdictionRoutingConfig = pgTable(
+  'jurisdiction_routing_config',
+  {
+    id: serial('id').primaryKey(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 2 }).notNull(),
+    countyFips: varchar('county_fips', { length: 10 }),
+    countyName: varchar('county_name', { length: 255 }),
+    programType: programEnum('program_type').notNull(),
+    officeId: integer('office_id').references(() => jurisdictionOffices.id),
+    routingPriority: integer('routing_priority').default(1),
+    servicesAvailable: jsonb('services_available'),
+    officeHours: jsonb('office_hours'),
+    contactPhone: varchar('contact_phone', { length: 20 }),
+    contactEmail: varchar('contact_email', { length: 255 }),
+    contactWebsite: varchar('contact_website', { length: 500 }),
+    appointmentRequired: boolean('appointment_required').default(false),
+    walkInAvailable: boolean('walk_in_available').default(true),
+    virtualServicesAvailable: boolean('virtual_services_available').default(
+      false,
+    ),
+    languagesServed: jsonb('languages_served').default(['en']),
+    notes: text('notes'),
+    isActive: boolean('is_active').default(true),
+    effectiveDate: timestamp('effective_date'),
+    expirationDate: timestamp('expiration_date'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_routing_state').on(table.jurisdictionCode),
+    index('idx_routing_county').on(table.countyFips),
+    index('idx_routing_program').on(table.programType),
+    index('idx_routing_office').on(table.officeId),
+    index('idx_routing_active').on(table.isActive),
+    uniqueIndex('idx_routing_unique').on(
+      table.jurisdictionCode,
+      table.countyFips,
+      table.programType,
+    ),
+  ],
+);
+
+// state_eligibility_adapters — DROPPED (Task #11799: confirmed dead stub, 0 rows, 0 service refs)
+
+export const programCatalog = pgTable(
+  'program_catalog',
+  {
+    id: serial('id').primaryKey(),
+    programId: varchar('program_id', { length: 50 }).notNull().unique(),
+    name: varchar('name', { length: 100 }).notNull(),
+    shortDescription: text('short_description').notNull(),
+    fullDescription: text('full_description'),
+    category: varchar('category', { length: 50 }).notNull(),
+    iconKey: varchar('icon_key', { length: 50 }),
+    colorPrimary: varchar('color_primary', { length: 20 }),
+    colorSecondary: varchar('color_secondary', { length: 20 }),
+    requirements: jsonb('requirements'),
+    eligibilitySummary: text('eligibility_summary'),
+    applicationUrl: varchar('application_url', { length: 255 }),
+    externalInfoUrl: varchar('external_info_url', { length: 255 }),
+    availableStates: jsonb('available_states'),
+    isActive: boolean('is_active').default(true),
+    sortOrder: integer('sort_order').default(0),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_program_catalog_active').on(table.isActive),
+    index('idx_program_catalog_category').on(table.category),
+  ],
+);
+
+export const insertWizardFlowConfigSchema =
+  createInsertSchema(wizardFlowConfigs);
+export const selectWizardFlowConfigSchema =
+  createSelectSchema(wizardFlowConfigs);
+export type WizardFlowConfig = typeof wizardFlowConfigs.$inferSelect;
+export type InsertWizardFlowConfig = typeof wizardFlowConfigs.$inferInsert;
+
+export const insertJurisdictionRoutingConfigSchema = createInsertSchema(
+  jurisdictionRoutingConfig,
+);
+export const selectJurisdictionRoutingConfigSchema = createSelectSchema(
+  jurisdictionRoutingConfig,
+);
+export type JurisdictionRoutingConfig =
+  typeof jurisdictionRoutingConfig.$inferSelect;
+export type InsertJurisdictionRoutingConfig =
+  typeof jurisdictionRoutingConfig.$inferInsert;
+
+export const insertProgramCatalogSchema = createInsertSchema(programCatalog);
+export const selectProgramCatalogSchema = createSelectSchema(programCatalog);
+export type ProgramCatalogEntry = typeof programCatalog.$inferSelect;
+export type InsertProgramCatalogEntry = typeof programCatalog.$inferInsert;
+
+export const wizardFlowConfigJsonSchema = z.object({
+  name: z.string(),
+  programType: z.enum([
+    'snap',
+    'tanf',
+    'medicaid',
+    'ohep',
+    'ssi',
+    'vita',
+    'wic',
+    'liheap',
+    'section8',
+    'eitc',
+    'ctc',
+    'ccdf',
+  ]),
+  flowType: z.enum([
+    'full',
+    'expedited',
+    'minimum',
+    'renewal',
+    'recertification',
+    'later_docs',
+    'amendment',
+  ]),
+  jurisdictionCode: z.string().length(2).optional(),
+  version: z.number().int().positive(),
+  flow: z.record(
+    z.object({
+      nextScreens: z
+        .array(
+          z.object({
+            name: z.string(),
+            condition: z.string().optional(),
+          }),
+        )
+        .nullable()
+        .optional(),
+      subflow: z.string().optional(),
+      onPostAction: z.string().optional(),
+      beforeDisplayAction: z.string().optional(),
+      beforeSaveAction: z.string().optional(),
+      afterSaveAction: z.string().optional(),
+      crossFieldValidation: z.string().optional(),
+      requiredFields: z.array(z.string()).optional(),
+      optionalFields: z.array(z.string()).optional(),
+      helpTextKey: z.string().optional(),
+      regulatoryRef: z.string().optional(),
+    }),
+  ),
+  subflows: z
+    .record(
+      z.object({
+        entryScreen: z.string(),
+        iterationStartScreen: z.string(),
+        reviewScreen: z.string(),
+        deleteConfirmationScreen: z.string(),
+        maxIterations: z.number().optional(),
+      }),
+    )
+    .optional(),
+  landmarks: z.object({
+    firstScreen: z.string(),
+    afterSubmitPages: z.array(z.string()),
+  }),
+});

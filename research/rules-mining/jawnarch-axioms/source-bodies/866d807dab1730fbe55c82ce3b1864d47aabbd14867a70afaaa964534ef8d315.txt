@@ -1,0 +1,371 @@
+// @control(NIST-800-53/AC-2): authorized account lifecycle and succession
+// @control(NIST-800-53/AC-5): appointment and activation are separate actors
+// @control(NIST-800-53/AU-3): appointment evidence is digest-bound and audited
+// @control(NIST-800-63-4/6): activation creates a normal identity whose
+// authenticator lifecycle continues through the standard login/MFA routes.
+import crypto from 'node:crypto';
+import { sql, eq, and } from 'drizzle-orm';
+import { db } from '../../api/db';
+import {
+  users,
+  jawnQcAssignments,
+  jawnQcIdentityLifecycleAudit,
+} from '../../shared/models/auth';
+import type { UserRole } from '../../shared/schema/userRoles';
+import { authService } from '../auth/auth.service';
+import {
+  checkPasswordBreached,
+  validatePasswordStrength,
+} from '../auth/passwordSecurity.service';
+
+export type AuthorityAppointmentInput = {
+  productId: string;
+  tenantId: string;
+  username: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role:
+    | 'platform_admin'
+    | 'security_admin'
+    | 'program_admin'
+    | 'qc_supervisor'
+    | 'qc_reviewer';
+  evidence: Record<string, unknown>;
+  evidenceDigest: string;
+  registrarActor: string;
+};
+
+type AppointmentRow = {
+  id: string;
+  product_id: string;
+  tenant_id: string;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role: string;
+  evidence_digest: string;
+  activation_digest: string;
+  status: string;
+  expires_at: string | Date;
+  created_by: string;
+};
+
+function isQcAppointment(
+  row: AppointmentRow,
+): row is AppointmentRow & { role: 'qc_reviewer' | 'qc_supervisor' } {
+  return (
+    row.product_id === 'jawn_qc' &&
+    (row.role === 'qc_reviewer' || row.role === 'qc_supervisor')
+  );
+}
+
+function digest(value: string): string {
+  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+export function canonicalEvidenceDigest(
+  evidence: Record<string, unknown>,
+): string {
+  const canonicalize = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(canonicalize);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>)
+          .sort(([left], [right]) => left.localeCompare(right))
+          .map(([key, nested]) => [key, canonicalize(nested)]),
+      );
+    }
+    return value;
+  };
+  return digest(JSON.stringify(canonicalize(evidence)));
+}
+
+export function activationTokenDigest(token: string): string {
+  return digest(token);
+}
+
+class AuthorityAppointmentService {
+  async createAppointment(input: AuthorityAppointmentInput) {
+    const validRole =
+      input.productId === 'jawn_qc'
+        ? input.role === 'qc_reviewer' || input.role === 'qc_supervisor'
+        : input.productId === 'jawn_iee' &&
+          (input.role === 'platform_admin' ||
+            input.role === 'security_admin' ||
+            input.role === 'program_admin');
+    if (!validRole) {
+      throw new Error('The appointment contains an invalid product role');
+    }
+    const activationToken = crypto.randomBytes(32).toString('base64url');
+    const activationDigest = activationTokenDigest(activationToken);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const appointment = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${input.productId}:${input.tenantId}`}, 0))`,
+      );
+      const existing = await tx.execute(sql`
+        SELECT id FROM authority_appointments
+        WHERE product_id = ${input.productId}
+          AND tenant_id = ${input.tenantId}
+          AND status = 'pending'
+        LIMIT 1
+        FOR UPDATE
+      `);
+      if ((existing.rows as unknown[]).length > 0) {
+        throw new Error('An authority already exists for this product scope');
+      }
+      const existingUser = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(eq(users.username, input.username), eq(users.isActive, true)),
+        )
+        .limit(1);
+      if (existingUser.length > 0) {
+        throw new Error('The appointee username is already in use');
+      }
+      const result = await tx.execute(sql`
+        INSERT INTO authority_appointments
+          (product_id, tenant_id, username, email, first_name, last_name, role,
+           evidence_digest, evidence, activation_digest, expires_at, created_by)
+        VALUES
+          (${input.productId}, ${input.tenantId}, ${input.username}, ${input.email},
+           ${input.firstName}, ${input.lastName}, ${input.role},
+           ${input.evidenceDigest}, ${JSON.stringify(input.evidence)}::jsonb,
+           ${activationDigest}, ${expiresAt}, ${input.registrarActor})
+        RETURNING id, product_id, tenant_id, username, email, role, status, expires_at
+      `);
+      const row = (result.rows as AppointmentRow[])[0];
+      if (!row) throw new Error('Authority appointment could not be recorded');
+      await tx.execute(sql`
+        INSERT INTO authority_lifecycle_events
+          (appointment_id, product_id, tenant_id, action, actor_id,
+           after_state, evidence_digest)
+        VALUES
+          (${row.id}, ${input.productId}, ${input.tenantId},
+           'authority_appointment_created', ${input.registrarActor},
+           ${JSON.stringify({ role: input.role, status: 'pending' })}::jsonb,
+           ${input.evidenceDigest})
+      `);
+      return row;
+    });
+    return { appointment, activationToken };
+  }
+
+  async activateAppointment(
+    appointmentId: string,
+    activationToken: string,
+    password: string,
+  ) {
+    const passwordValidation = validatePasswordStrength(password);
+    if (!passwordValidation.isValid) {
+      throw new Error(
+        passwordValidation.errors[0] ||
+          'Password does not meet security requirements',
+      );
+    }
+    const breachError = checkPasswordBreached(password);
+    if (breachError) throw new Error(breachError);
+    return db.transaction(async (tx) => {
+      const result = await tx.execute(sql`
+        SELECT * FROM authority_appointments
+        WHERE id = ${appointmentId}
+        FOR UPDATE
+      `);
+      const row = (result.rows as AppointmentRow[])[0];
+      if (!row || row.status !== 'pending') {
+        throw new Error('This authority appointment is no longer available');
+      }
+      if (new Date(row.expires_at).getTime() <= Date.now()) {
+        await tx.execute(sql`
+          UPDATE authority_appointments SET status = 'expired', updated_at = now()
+          WHERE id = ${appointmentId}
+        `);
+        throw new Error('This authority appointment has expired');
+      }
+      if (
+        !crypto.timingSafeEqual(
+          Buffer.from(row.activation_digest, 'hex'),
+          Buffer.from(activationTokenDigest(activationToken), 'hex'),
+        )
+      ) {
+        throw new Error('This authority appointment is invalid');
+      }
+      const existing = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.username, row.username))
+        .limit(1);
+      if (existing.length > 0)
+        throw new Error('The appointee username is already in use');
+      const passwordHash = await authService.hashPassword(password);
+      const qcRole = isQcAppointment(row) ? row.role : null;
+      if (row.product_id === 'jawn_qc' && !qcRole) {
+        throw new Error('The QC appointment contains an invalid product role');
+      }
+      if (
+        row.product_id === 'jawn_iee' &&
+        row.role !== 'platform_admin' &&
+        row.role !== 'security_admin' &&
+        row.role !== 'program_admin'
+      ) {
+        throw new Error('The IEE appointment contains an invalid product role');
+      }
+      const [user] = await tx
+        .insert(users)
+        .values({
+          username: row.username,
+          email: row.email,
+          firstName: row.first_name,
+          lastName: row.last_name,
+          fullName: `${row.first_name} ${row.last_name}`,
+          password: passwordHash,
+          // Every product grant lives in its local authority record. The
+          // central identity remains unprivileged and tenantless.
+          role: 'applicant' as UserRole,
+          tenantId: null,
+          isActive: true,
+          passwordChangedAt: new Date(),
+        })
+        .returning({ id: users.id });
+      if (!user) throw new Error('Authority identity could not be activated');
+      if (qcRole) {
+        await tx.insert(jawnQcAssignments).values({
+          userId: user.id,
+          productId: 'jawn_qc',
+          role: qcRole,
+          tenantId: row.tenant_id,
+          createdBy: row.created_by,
+          isActive: false,
+          recoveryRequired: true,
+          recoveryStartedAt: new Date(),
+        });
+      }
+      await tx.execute(sql`
+        UPDATE authority_appointments
+        SET status = 'activated', activated_user_id = ${user.id},
+            activated_at = now(), updated_at = now()
+        WHERE id = ${appointmentId}
+      `);
+      await tx.execute(sql`
+        INSERT INTO authority_lifecycle_events
+          (appointment_id, product_id, tenant_id, action, actor_id, subject_id,
+           after_state, evidence_digest)
+        VALUES
+          (${appointmentId}, ${row.product_id}, ${row.tenant_id},
+           'authority_appointment_activated', ${`user:${user.id}`}, ${user.id},
+           ${JSON.stringify({ role: row.role, status: 'activated' })}::jsonb,
+           ${row.evidence_digest})
+      `);
+      if (qcRole) {
+        await tx.insert(jawnQcIdentityLifecycleAudit).values({
+          action: 'AUTHORITY_APPOINTMENT_ACTIVATED',
+          subjectId: user.id,
+          actorId: `user:${user.id}`,
+          productId: 'jawn_qc',
+          afterState: {
+            role: qcRole,
+            tenantId: row.tenant_id,
+            isActive: false,
+            recoveryRequired: true,
+          },
+          metadata: { appointmentId },
+        });
+      }
+      return { userId: user.id, username: row.username, role: row.role };
+    });
+  }
+
+  async revokeAppointment(appointmentId: string, actorId: string) {
+    return db.transaction(async (tx) => {
+      const result = await tx.execute(sql`
+        SELECT * FROM authority_appointments
+        WHERE id = ${appointmentId}
+        FOR UPDATE
+      `);
+      const row = (result.rows as AppointmentRow[])[0];
+      if (!row || row.status !== 'pending') {
+        throw new Error('Only a pending appointment can be revoked');
+      }
+      await tx.execute(sql`
+        UPDATE authority_appointments
+        SET status = 'revoked', revoked_at = now(), updated_at = now()
+        WHERE id = ${appointmentId}
+      `);
+      await tx.execute(sql`
+        INSERT INTO authority_lifecycle_events
+          (appointment_id, product_id, tenant_id, action, actor_id,
+           before_state, after_state, evidence_digest)
+        VALUES
+          (${appointmentId}, ${row.product_id}, ${row.tenant_id},
+           'authority_appointment_revoked', ${actorId},
+           ${JSON.stringify({ status: 'pending' })}::jsonb,
+           ${JSON.stringify({ status: 'revoked' })}::jsonb,
+           ${row.evidence_digest})
+      `);
+      return { appointmentId, status: 'revoked' as const };
+    });
+  }
+
+  async listQcAssignments(tenantId: string) {
+    return db
+      .select()
+      .from(jawnQcAssignments)
+      .where(
+        and(
+          eq(jawnQcAssignments.productId, 'jawn_qc'),
+          eq(jawnQcAssignments.tenantId, tenantId),
+        ),
+      );
+  }
+
+  async changeQcAssignment(
+    id: string,
+    action: 'revoke' | 'suspend' | 'restore',
+    actorId: string,
+    tenantId: string,
+  ) {
+    const [assignment] = await db
+      .select()
+      .from(jawnQcAssignments)
+      .where(
+        and(
+          eq(jawnQcAssignments.id, id),
+          eq(jawnQcAssignments.productId, 'jawn_qc'),
+          eq(jawnQcAssignments.tenantId, tenantId),
+        ),
+      )
+      .limit(1);
+    if (!assignment) throw new Error('QC assignment not found');
+    const active = action === 'restore';
+    await db
+      .update(jawnQcAssignments)
+      .set({
+        isActive: active,
+        revokedAt: active ? null : new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(jawnQcAssignments.id, id),
+          eq(jawnQcAssignments.productId, 'jawn_qc'),
+          eq(jawnQcAssignments.tenantId, tenantId),
+        ),
+      );
+    await db.execute(sql`
+      INSERT INTO authority_lifecycle_events
+        (product_id, tenant_id, action, actor_id, subject_id,
+         before_state, after_state)
+      VALUES
+        ('jawn_qc', ${assignment.tenantId}, ${`qc_assignment_${action}`},
+         ${actorId}, ${assignment.userId},
+         ${JSON.stringify({ isActive: assignment.isActive })}::jsonb,
+         ${JSON.stringify({ isActive: active })}::jsonb)
+    `);
+    return { ...assignment, isActive: active };
+  }
+}
+
+export const authorityAppointmentService = new AuthorityAppointmentService();

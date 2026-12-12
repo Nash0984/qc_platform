@@ -1,0 +1,190 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { crossEnrollmentEngineService } from '../../cases/applications/crossEnrollmentEngine.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../shared/logger.service';
+import { z } from 'zod';
+
+const CrossEnrollmentEnginePostSchema2 = z.object({
+  householdId: z.string(),
+  scenarios: z
+    .array(
+      z.object({
+        name: z.string(),
+        changes: z.record(z.unknown()),
+      }),
+    )
+    .min(1, 'scenarios must be a non-empty array of scenario objects'),
+});
+
+const CrossEnrollmentEnginePostSchema3 = z.object({
+  householdIds: z.array(z.string()),
+});
+
+const router = Router();
+
+/** @apiDoc {"title":"Analyze","auth":"min_role:eligibility_worker","description":"Creates a new analyze record. Requires minimum eligibility_worker role."} */
+router.post(
+  '/analyze/:householdId',
+  requireAuth,
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { householdId } = req.params;
+      auditLogService
+        .logSensitiveAccess(
+          req.user?.id || 'anonymous',
+          'cross_enrollment_analyze',
+          String(householdId),
+          ['eligibilityResult'],
+          req,
+        )
+        .catch((err) =>
+          logger.error('Audit log write failed (cross_enrollment_analyze)', {
+            err,
+          }),
+        );
+      const analysis = await crossEnrollmentEngineService.analyzeHousehold(
+        String(householdId),
+      );
+      res.json({ success: true, data: analysis });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      // Any error from analyzeHousehold means the household is unreachable —
+      // either it doesn't exist in the DB or the ID is malformed. Return 404
+      // so callers get a meaningful status rather than a generic 500.
+      logger.warn('cross_enrollment_analyze: household lookup failed', {
+        householdId: req.params.householdId,
+        reason: msg,
+      });
+      res.status(404).json({
+        success: false,
+        error: `Household ${req.params.householdId} not found`,
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create What If","auth":"min_role:eligibility_worker","description":"Creates a new what if record. Requires minimum eligibility_worker role.","requestShape":{"householdId":"required","scenarios":"required"}} */
+router.post(
+  '/what-if',
+  requireAuth,
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    const _parsed1 = CrossEnrollmentEnginePostSchema2.safeParse(req.body);
+    if (!_parsed1.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _parsed1.error.issues,
+      });
+    const { householdId, scenarios } = req.body;
+    if (!householdId || !scenarios) {
+      return res.status(400).json({
+        success: false,
+        error: 'householdId and scenarios are required',
+      });
+    }
+    try {
+      auditLogService
+        .logSensitiveAccess(
+          req.user?.id || 'anonymous',
+          'cross_enrollment_what_if',
+          householdId,
+          ['scenarioResults'],
+          req,
+        )
+        .catch((err) =>
+          logger.error('Audit log write failed (cross_enrollment_what_if)', {
+            err,
+          }),
+        );
+      const results =
+        await crossEnrollmentEngineService.generateWhatIfScenarios(
+          householdId,
+          scenarios,
+        );
+      res.json({ success: true, data: results });
+    } catch (err) {
+      next(err);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Batch Analyze","auth":"min_role:supervisor","description":"Creates a new batch analyze record. Requires minimum supervisor role.","requestShape":{"householdIds":"required"}} */
+router.post(
+  '/batch-analyze',
+  requireAuth,
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    const _parsed2 = CrossEnrollmentEnginePostSchema3.safeParse(req.body);
+    if (!_parsed2.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _parsed2.error.issues,
+      });
+    const { householdIds } = req.body;
+    if (!householdIds || !Array.isArray(householdIds)) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'householdIds array is required' });
+    }
+    if (householdIds.length > 50) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'Maximum 50 households per batch' });
+    }
+    try {
+      auditLogService
+        .logSensitiveAccess(
+          req.user?.id || 'anonymous',
+          'cross_enrollment_batch_analyze',
+          `batch(${householdIds.length})`,
+          ['eligibilityResult'],
+          req,
+        )
+        .catch((err) =>
+          logger.error(
+            'Audit log write failed (cross_enrollment_batch_analyze)',
+            { err },
+          ),
+        );
+      const results =
+        await crossEnrollmentEngineService.batchAnalyze(householdIds);
+      const serialized = Object.fromEntries(results);
+      res.json({ success: true, data: serialized });
+    } catch (err) {
+      next(err);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Unclaimed","auth":"min_role:eligibility_worker","description":"Returns a single unclaimed record by the provided identifier. Requires minimum eligibility_worker role."} */
+router.get(
+  '/unclaimed/:householdId',
+  requireAuth,
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const recommendations =
+        await crossEnrollmentEngineService.identifyUnclaimedBenefits(
+          String(req.params.householdId),
+        );
+      res.json({ success: true, data: recommendations });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logger.warn('cross_enrollment_unclaimed: household lookup failed', {
+        householdId: req.params.householdId,
+        reason: msg,
+      });
+      res.status(404).json({
+        success: false,
+        error: `Household ${req.params.householdId} not found`,
+      });
+    }
+  }),
+);
+
+export default router;

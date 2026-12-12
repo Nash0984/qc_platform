@@ -1,0 +1,272 @@
+/**
+ * ACA Referral Sweep Service — Pre-transfer APTC estimation pipeline
+ * ==================================================================
+ * Per 42 CFR § 155.310(b), applicants must see their APTC estimate BEFORE
+ * being transferred to the ACA marketplace. This service attaches an APTC
+ * estimate to each pending ACA marketplace referral by:
+ *
+ *   1. Loading household income + size from the associated case/household.
+ *   2. Looking up the SLCSP benchmark for the household's state/ZIP.
+ *   3. Calculating the APTC estimate (pure — no IO).
+ *   4. Persisting the estimate inside referralPayload (existing jsonb column).
+ *   5. Emitting an audit log entry for the APTC determination.
+ *
+ * Designed to run:
+ *   a. On-demand via POST /api/plan-choice/aca-referral/:referralId/aptc-estimate
+ *   b. Automatically before the marketplace transfer adapter fires
+ *
+ * Legal basis:
+ *   42 CFR § 155.310(b)    — APTC eligibility determination notice before transfer
+ *   45 CFR § 155.350       — Contents of eligibility notices
+ *   42 U.S.C. § 18083      — Streamlined enrollment coordination
+ *   26 U.S.C. § 36B        — Premium tax credit
+ */
+
+import { db } from '../../api/db';
+import { acaMarketplaceReferrals } from '../../cases/determinations/schema/acaMarketplaceReferral.schema';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { households } from '../../cases/determinations/schema/household.schema';
+import { eq } from 'drizzle-orm';
+import {
+  lookupSlscpBenchmark,
+  type NearbyPlan,
+} from './slscpBenchmark.service';
+import { calculateAptc } from './aptcCalculator.service';
+import { sbmRegistry } from './sbm/sbmRegistry';
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const log = logger.child({
+  domain: 'externalIntegration',
+  service: 'AcaReferralSweep',
+});
+
+/** Resolve the consumer-facing exchange name and enrollment URL for a state. */
+function resolveExchangeInfo(jurisdictionCode: string): {
+  exchangeName: string;
+  exchangeEnrollmentUrl: string;
+} {
+  const adapter = sbmRegistry.getAdapter(jurisdictionCode);
+  if (adapter) {
+    return {
+      exchangeName: adapter.exchangeName,
+      exchangeEnrollmentUrl: adapter.exchangeUrl,
+    };
+  }
+  return {
+    exchangeName: 'HealthCare.gov',
+    exchangeEnrollmentUrl: 'https://www.healthcare.gov',
+  };
+}
+
+export interface AptcEstimatePayload {
+  referralId: number;
+  jurisdictionCode: string;
+  zipCode?: string;
+  annualHouseholdIncomeCents: number;
+  householdSize: number;
+  coverageYear?: number;
+}
+
+export interface AptcEstimateResult {
+  referralId: number;
+  jurisdictionCode: string;
+  percentFpl: number;
+  slscpMonthlyPremiumCents: number | null;
+  estimatedMonthlyAptcCents: number;
+  estimatedAnnualAptcCents: number;
+  requiredContributionMonthlyCents: number;
+  aptcAvailable: boolean;
+  ineligibilityReason?: string;
+  slscpPlanName?: string;
+  isStubBased: boolean;
+  citation: string;
+  nearbyPlans: NearbyPlan[];
+}
+
+/**
+ * Compute and persist an APTC estimate for a single ACA referral.
+ *
+ * The estimate is stored in the existing referralPayload jsonb column so no
+ * schema migration is required — callers can read it back via:
+ *   referral.referralPayload?.aptcEstimate
+ */
+export async function computeAptcEstimateForReferral(
+  payload: AptcEstimatePayload,
+  actorId: string = 'system',
+): Promise<AptcEstimateResult> {
+  const {
+    referralId,
+    jurisdictionCode,
+    zipCode,
+    annualHouseholdIncomeCents,
+    householdSize,
+    coverageYear,
+  } = payload;
+
+  log.info('Computing APTC estimate', {
+    referralId,
+    jurisdictionCode,
+    householdSize,
+  });
+
+  const slscpResult = await lookupSlscpBenchmark({
+    jurisdictionCode,
+    zipCode,
+    coverageYear,
+  });
+
+  if (slscpResult.slscpMonthlyPremiumCents === null) {
+    log.warn('APTC estimate skipped — SLCSP benchmark unavailable', {
+      referralId,
+      jurisdictionCode,
+      resolution:
+        'Configure SLCSP_API_URL or provision SBM adapter credentials (42 CFR § 155.310(b))',
+    });
+    return {
+      referralId,
+      jurisdictionCode,
+      percentFpl: 0,
+      slscpMonthlyPremiumCents: null,
+      estimatedMonthlyAptcCents: 0,
+      estimatedAnnualAptcCents: 0,
+      requiredContributionMonthlyCents: 0,
+      aptcAvailable: false,
+      ineligibilityReason:
+        'SLCSP benchmark premium unavailable — configure SLCSP_API_URL or SBM adapter credentials (42 CFR § 155.310(b))',
+      slscpPlanName: slscpResult.planName,
+      isStubBased: true,
+      citation: '42 CFR § 155.310(b)',
+      nearbyPlans: slscpResult.nearbyPlans,
+    };
+  }
+
+  const aptcResult = calculateAptc(
+    {
+      annualHouseholdIncomeCents,
+      householdSize,
+      jurisdictionCode,
+      slscpMonthlyPremiumCents: slscpResult.slscpMonthlyPremiumCents,
+      coverageYear: slscpResult.coverageYear,
+    },
+    slscpResult.stubMode,
+  );
+
+  const exchangeInfo = resolveExchangeInfo(jurisdictionCode);
+
+  const aptcEstimate = {
+    computedAt: new Date().toISOString(),
+    percentFpl: aptcResult.percentFpl,
+    slscpMonthlyPremiumCents: slscpResult.slscpMonthlyPremiumCents,
+    slscpPlanName: slscpResult.planName,
+    estimatedMonthlyAptcCents: aptcResult.estimatedMonthlyAptcCents,
+    estimatedAnnualAptcCents: aptcResult.estimatedAnnualAptcCents,
+    requiredContributionMonthlyCents:
+      aptcResult.requiredContributionMonthlyCents,
+    aptcAvailable: aptcResult.aptcAvailable,
+    ineligibilityReason: aptcResult.ineligibilityReason,
+    isStubBased: slscpResult.stubMode,
+    citation: aptcResult.citation,
+    nearbyPlans: slscpResult.nearbyPlans,
+  };
+
+  const [existingReferral] = await db
+    .select()
+    .from(acaMarketplaceReferrals)
+    .where(eq(acaMarketplaceReferrals.id, referralId))
+    .limit(1);
+
+  const mergedPayload = {
+    ...((existingReferral?.referralPayload as Record<string, unknown> | null) ??
+      {}),
+    aptcEstimate,
+  };
+
+  await db
+    .update(acaMarketplaceReferrals)
+    .set({
+      referralPayload: mergedPayload,
+      exchangeName: exchangeInfo.exchangeName,
+      exchangeEnrollmentUrl: exchangeInfo.exchangeEnrollmentUrl,
+      updatedAt: new Date(),
+    })
+    .where(eq(acaMarketplaceReferrals.id, referralId));
+
+  await auditLogService.log({
+    userId: actorId,
+    action: 'APTC_ESTIMATE_COMPUTED',
+    resource: 'aca_marketplace_referral',
+    resourceId: String(referralId),
+    details: {
+      referralId,
+      percentFpl: aptcResult.percentFpl,
+      estimatedMonthlyAptcCents: aptcResult.estimatedMonthlyAptcCents,
+      slscpMonthlyPremiumCents: slscpResult.slscpMonthlyPremiumCents,
+      stubMode: slscpResult.stubMode,
+      citation: aptcResult.citation,
+    },
+  });
+
+  log.info('APTC estimate persisted in referralPayload', {
+    referralId,
+    estimatedMonthlyAptcCents: aptcResult.estimatedMonthlyAptcCents,
+    aptcAvailable: aptcResult.aptcAvailable,
+  });
+
+  return {
+    referralId,
+    jurisdictionCode,
+    percentFpl: aptcResult.percentFpl,
+    slscpMonthlyPremiumCents: slscpResult.slscpMonthlyPremiumCents,
+    estimatedMonthlyAptcCents: aptcResult.estimatedMonthlyAptcCents,
+    estimatedAnnualAptcCents: aptcResult.estimatedAnnualAptcCents,
+    requiredContributionMonthlyCents:
+      aptcResult.requiredContributionMonthlyCents,
+    aptcAvailable: aptcResult.aptcAvailable,
+    ineligibilityReason: aptcResult.ineligibilityReason,
+    slscpPlanName: slscpResult.planName,
+    isStubBased: slscpResult.stubMode,
+    citation: aptcResult.citation,
+    nearbyPlans: slscpResult.nearbyPlans,
+  };
+}
+
+/**
+ * Look up the household's income and size from the case/household tables,
+ * then compute and persist the APTC estimate.
+ *
+ * Used by the route handler when the caller supplies a referralId + caseId.
+ */
+export async function computeAptcEstimateForCase(
+  referralId: number,
+  caseId: number,
+  actorId: string = 'system',
+): Promise<AptcEstimateResult> {
+  const caseRow = await db.query.cases.findFirst({
+    where: eq(cases.id, caseId),
+  });
+
+  if (!caseRow) {
+    throw new Error(`Case ${caseId} not found`);
+  }
+
+  const householdRow = await db.query.households.findFirst({
+    where: eq(households.id, caseRow.householdId),
+  });
+
+  const jurisdictionCode = caseRow.jurisdictionCode ?? 'XX';
+  const monthlyIncomeCents = householdRow?.totalMonthlyIncome ?? 0;
+  const annualHouseholdIncomeCents = monthlyIncomeCents * 12;
+  const householdSize =
+    caseRow.householdSize ?? householdRow?.householdSize ?? 1;
+
+  return computeAptcEstimateForReferral(
+    {
+      referralId,
+      jurisdictionCode,
+      annualHouseholdIncomeCents,
+      householdSize,
+    },
+    actorId,
+  );
+}

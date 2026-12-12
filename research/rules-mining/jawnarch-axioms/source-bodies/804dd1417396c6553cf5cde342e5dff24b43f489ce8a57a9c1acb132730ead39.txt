@@ -1,0 +1,139 @@
+/**
+ * Seed: outreach_contacts
+ *
+ * Inserts representative outreach contact rows for the two earliest lifecycle
+ * households (Rivera and Johnson) linked to demo.navigator so the Navigator
+ * KPI dashboard is never empty out of the box.
+ *
+ * Statutory basis: 7 CFR 272.5 — SNAP outreach program documentation.
+ *
+ * Idempotent: skips if any outreach_contacts rows already exist for
+ * community_navigator.md, so re-running seed does not duplicate rows.
+ *
+ * Dependency order: must run AFTER seedLifecycleFamilies (households must
+ * exist) and AFTER seedJurisdictionTenants (which creates community_navigator.md).
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+const FEDERAL_TENANT_ID = 'us';
+
+function daysAgo(n: number): Date {
+  return new Date(Date.now() - n * 24 * 60 * 60 * 1000);
+}
+function daysFromNow(n: number): Date {
+  return new Date(Date.now() + n * 24 * 60 * 60 * 1000);
+}
+
+export async function seedOutreachContacts(): Promise<void> {
+  const db = getDb();
+
+  const navigatorRow = await db.execute<{ id: string }>(
+    sql`SELECT id FROM users WHERE username = 'community_navigator.md' LIMIT 1`,
+  );
+  const navigatorId = navigatorRow.rows[0]?.id as string | undefined;
+
+  if (!navigatorId) {
+    logger.warn(
+      '[seedOutreachContacts] community_navigator.md user not found — skipping outreach seed',
+    );
+    return;
+  }
+
+  const existingCount = await db.execute<{ n: string }>(
+    sql`SELECT COUNT(*)::text AS n FROM outreach_contacts WHERE navigator_id = ${navigatorId}`,
+  );
+  const count = parseInt(existingCount.rows[0]?.n ?? '0', 10);
+
+  if (count > 0) {
+    logger.info(
+      `[seedOutreachContacts] Already seeded (${count} rows for demo.navigator) — skipping`,
+    );
+    return;
+  }
+
+  const riveraRow = await db.execute<{ id: number }>(
+    sql`SELECT h.id FROM households h
+        JOIN cases c ON c.household_id = h.id
+        WHERE c.case_number LIKE 'LC-SNAP-2026-0001%' OR c.case_number = 'LC-LIFECYCLE-SEED-2026'
+        LIMIT 1`,
+  );
+
+  const johnsonRow = await db.execute<{ id: number }>(
+    sql`SELECT h.id FROM households h
+        JOIN cases c ON c.household_id = h.id
+        WHERE c.case_number LIKE 'LC-SNAP-2026-0002%'
+        LIMIT 1`,
+  );
+
+  const riveraHouseholdId = riveraRow.rows[0]?.id as number | undefined;
+  const johnsonHouseholdId = johnsonRow.rows[0]?.id as number | undefined;
+
+  if (!riveraHouseholdId || !johnsonHouseholdId) {
+    logger.warn(
+      '[seedOutreachContacts] Rivera/Johnson lifecycle households not found ' +
+        '(seedLifecycleFamilies may not have run yet) — skipping',
+    );
+    return;
+  }
+
+  await db.execute(sql`
+    INSERT INTO outreach_contacts (
+      navigator_id, household_id, tenant_id,
+      contact_type, contact_date, outcome,
+      programs_discussed, follow_up_required, follow_up_date,
+      notes, created_at, updated_at
+    ) VALUES (
+      ${navigatorId}, ${riveraHouseholdId}, ${FEDERAL_TENANT_ID},
+      'in_person', ${daysAgo(7)}, 'reached',
+      '["snap","medicaid"]'::jsonb,
+      true, ${daysFromNow(3)},
+      'Met with Rivera household at 814 N Fremont Ave. Screened for SNAP and Medicaid. ' ||
+      'Client eligible to apply — draft application started (LC-LIFECYCLE-SEED-2026). ' ||
+      'Follow-up scheduled to assist with document upload. 7 CFR 272.5.',
+      NOW(), NOW()
+    )
+  `);
+
+  await db.execute(sql`
+    INSERT INTO outreach_contacts (
+      navigator_id, household_id, tenant_id,
+      contact_type, contact_date, outcome,
+      programs_discussed, follow_up_required, follow_up_date,
+      notes, created_at, updated_at
+    ) VALUES (
+      ${navigatorId}, ${riveraHouseholdId}, ${FEDERAL_TENANT_ID},
+      'phone', ${daysAgo(2)}, 'left_message',
+      '["snap"]'::jsonb,
+      true, ${daysFromNow(1)},
+      'Called Rivera household to check on document upload progress. No answer — ' ||
+      'left voicemail. Will follow up in person if no callback within 24 hours.',
+      NOW(), NOW()
+    )
+  `);
+
+  await db.execute(sql`
+    INSERT INTO outreach_contacts (
+      navigator_id, household_id, tenant_id,
+      contact_type, contact_date, outcome,
+      programs_discussed, follow_up_required, follow_up_date,
+      notes, created_at, updated_at
+    ) VALUES (
+      ${navigatorId}, ${johnsonHouseholdId}, ${FEDERAL_TENANT_ID},
+      'in_person', ${daysAgo(5)}, 'reached',
+      '["snap","tanf"]'::jsonb,
+      false, NULL,
+      'Assisted Johnson household (2209 Guilford Ave) with full SNAP + TANF application. ' ||
+      'Application submitted (LC-SNAP-2026-0002, LC-TANF-2026-0002). All documents uploaded. ' ||
+      'Warm handoff to demo.worker completed. 7 CFR 272.5, 7 CFR 273.2(a).',
+      NOW(), NOW()
+    )
+  `);
+
+  logger.info(
+    '[seedOutreachContacts] Done — inserted 3 outreach_contacts rows ' +
+      '(Rivera: 2 contacts, Johnson: 1 contact) for demo.navigator.',
+  );
+}

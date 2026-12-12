@@ -1,0 +1,584 @@
+/**
+ * WebAuthn / FIDO2 Domain Service — JAWN Federal Standard
+ *
+ * Implements NIST SP 800-63B AAL3 hardware-bound passkey authentication.
+ * Uses @simplewebauthn/server for spec-compliant registration + authentication.
+ *
+ * AAL3 policy:
+ *   - User verification required (UV=required) for all operations.
+ *   - Allowed attestation types: 'none', 'indirect', 'direct'.
+ *   - Authenticator attachment: cross-platform (roaming hardware security key).
+ *   - Resident keys (discoverable credentials): required for usernameless flow.
+ *   - Challenge TTL: 5 minutes (enforced in session by route layer).
+ *   - Counter: monotone increase enforced (clone detection).
+ *   - Credential per user: max 5 active credentials.
+ *
+ * Challenge lifecycle (session-bound):
+ *   - Routes generate options → challenge is stored in req.session.webauthnChallenge.
+ *   - Routes verify responses → challenge is read from session and deleted before verification.
+ *   - Domain service is stateless; it never stores challenge state.
+ */
+
+import {
+  generateRegistrationOptions,
+  verifyRegistrationResponse,
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse,
+  type RegistrationResponseJSON,
+  type AuthenticationResponseJSON,
+} from '@simplewebauthn/server';
+import { db } from '../../api/db';
+import { webauthnCredentials } from './schema/webauthn.schema';
+import { eq, and } from 'drizzle-orm';
+import type { WebAuthnCredential } from './schema/webauthn.schema';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../../api/shared/logger.service';
+import {
+  getEnv,
+  isDeployedEnvironment,
+} from '../../api/infrastructure/envConfig.service';
+
+// ---------------------------------------------------------------------------
+// Configuration — fail-closed outside local development
+// ---------------------------------------------------------------------------
+// WEBAUTHN_RP_ID and WEBAUTHN_RP_ORIGIN MUST be set in any deployed environment.
+// Missing vars throw at startup when isDeployedEnvironment() returns true — this covers:
+//   • DEPLOYMENT_MODE=production or staging (portable deployments)
+//   • REPLIT_DEPLOYMENT=1 (Replit autoscale / reserved-VM containers)
+// In Replit dev workspaces (REPLIT_DEV_DOMAIN is set, REPLIT_DEPLOYMENT is not),
+// the RP_ID and origin are derived automatically from REPLIT_DEV_DOMAIN — no warning.
+// In plain local development (no Replit signals) a localhost fallback is used with WARN logs.
+
+function resolveRpId(): string {
+  const env = getEnv();
+  const rpId = env.WEBAUTHN_RP_ID;
+  if (rpId) return rpId;
+  if (isDeployedEnvironment(env)) {
+    throw new Error(
+      `FATAL: WEBAUTHN_RP_ID is required in deployed environments. ` +
+        'Set it to your verified domain (e.g. myapp.replit.app or the agency domain) before starting the server.',
+    );
+  }
+  // Replit dev workspace: REPLIT_DEV_DOMAIN is always set by the platform.
+  // Use it silently — no warning needed, this is the correct dev value.
+  const replitDevDomain = process.env.REPLIT_DEV_DOMAIN;
+  if (replitDevDomain) return replitDevDomain;
+  // eslint-disable-next-line no-console
+  console.warn(
+    '[WebAuthn] WEBAUTHN_RP_ID not set — using "localhost" fallback (development only). ' +
+      'This WILL break in any deployed environment.',
+  );
+  return 'localhost';
+}
+
+function resolveOrigin(rpId: string): string {
+  const env = getEnv();
+  const origin = env.WEBAUTHN_RP_ORIGIN;
+  if (origin) return origin;
+  if (isDeployedEnvironment(env)) {
+    throw new Error(
+      `FATAL: WEBAUTHN_RP_ORIGIN is required in deployed environments. ` +
+        'Set it to your verified origin (e.g. https://myapp.replit.app) before starting the server.',
+    );
+  }
+  // Replit dev workspace: derive origin from REPLIT_DEV_DOMAIN (always HTTPS).
+  const replitDevDomain = process.env.REPLIT_DEV_DOMAIN;
+  if (replitDevDomain) return `https://${replitDevDomain}`;
+  // eslint-disable-next-line no-console
+  console.warn(
+    `[WebAuthn] WEBAUTHN_RP_ORIGIN not set — using "http://${rpId}:5000" fallback (development only). ` +
+      'This WILL break in any deployed environment.',
+  );
+  return `http://${rpId}:5000`;
+}
+
+const RP_ID = resolveRpId();
+const RP_NAME =
+  getEnv().WEBAUTHN_RP_NAME ?? 'JAWN — Joint Access Welfare Network';
+const ORIGIN = resolveOrigin(RP_ID);
+/**
+ * Additional browser origins that may complete an existing authentication
+ * challenge (for example the separately routed QC console). Every origin must
+ * be HTTPS in deployed environments and be the RP ID itself or its subdomain;
+ * unrelated origins cannot safely share a WebAuthn credential.
+ */
+function resolveAuthenticationOrigins(
+  rpId: string,
+  primaryOrigin: string,
+): string[] {
+  const candidates = [
+    primaryOrigin,
+    ...(process.env.WEBAUTHN_ALLOWED_ORIGINS ?? '').split(','),
+  ]
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const origins = new Set<string>();
+
+  for (const candidate of candidates) {
+    let parsed: URL;
+    try {
+      parsed = new URL(candidate);
+    } catch {
+      throw new Error(
+        `FATAL: invalid WebAuthn authentication origin: ${candidate}`,
+      );
+    }
+    const host = parsed.hostname.toLowerCase();
+    const rpHost = rpId.toLowerCase();
+    const localDevelopment = host === 'localhost' || host === '127.0.0.1';
+    if (
+      parsed.origin !== candidate ||
+      (!localDevelopment && parsed.protocol !== 'https:') ||
+      (!localDevelopment && host !== rpHost && !host.endsWith(`.${rpHost}`))
+    ) {
+      throw new Error(
+        `FATAL: WebAuthn authentication origin must be an HTTPS origin on ${rpId} or its subdomain: ${candidate}`,
+      );
+    }
+    origins.add(parsed.origin);
+  }
+
+  return [...origins];
+}
+const AUTHENTICATION_ORIGINS = resolveAuthenticationOrigins(RP_ID, ORIGIN);
+const MAX_CREDENTIALS_PER_USER = 5;
+
+// ---------------------------------------------------------------------------
+// Domain Errors
+// ---------------------------------------------------------------------------
+
+export class WebAuthnChallengeExpiredError extends Error {
+  constructor() {
+    super('WebAuthn challenge has expired or is invalid');
+    this.name = 'WebAuthnChallengeExpiredError';
+  }
+}
+
+export class WebAuthnVerificationError extends Error {
+  constructor(detail: string) {
+    super(`WebAuthn verification failed: ${detail}`);
+    this.name = 'WebAuthnVerificationError';
+  }
+}
+
+export class WebAuthnCredentialLimitError extends Error {
+  constructor() {
+    super(
+      `Maximum of ${MAX_CREDENTIALS_PER_USER} credentials per user allowed`,
+    );
+    this.name = 'WebAuthnCredentialLimitError';
+  }
+}
+
+/**
+ * Thrown when an authentication or registration response is submitted without
+ * a corresponding pending challenge, or when a challenge has already been consumed
+ * (prevents replay attacks at the service layer).
+ * Note: In the session-bound architecture, this is primarily enforced at the
+ * route layer; this class serves as a semantic marker for replay-related rejections.
+ */
+export class WebAuthnReplayError extends Error {
+  constructor() {
+    super('WebAuthn challenge has already been consumed or was not issued');
+    this.name = 'WebAuthnReplayError';
+  }
+}
+
+/**
+ * Semantic alias for a challenge that was never issued or is no longer in the session.
+ * Thrown by route handlers that detect a missing challenge before calling the domain
+ * service, giving the caller a typed error instead of a generic 400.
+ * Carries a machine-readable code for upstream error classification (OWASP ASVS §2.7.4).
+ */
+export class WebAuthnChallengeError extends Error {
+  readonly code = 'CHALLENGE_EXPIRED' as const;
+  constructor() {
+    super('WebAuthn challenge has expired or was never issued');
+    this.name = 'WebAuthnChallengeError';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Service
+// ---------------------------------------------------------------------------
+
+class WebAuthnService {
+  // ---------------------------------------------------------------------------
+  // REGISTRATION
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Generate a registration options payload for a given user.
+   * Returns the options JSON (sent to browser) AND the raw challenge string
+   * so the calling route can persist it in req.session.
+   */
+  async generateRegistrationChallenge(
+    userId: string,
+    userDisplayName: string,
+  ): Promise<{ options: object; challenge: string }> {
+    const existing = await db
+      .select()
+      .from(webauthnCredentials)
+      .where(eq(webauthnCredentials.userId, userId));
+
+    if (existing.length >= MAX_CREDENTIALS_PER_USER) {
+      throw new WebAuthnCredentialLimitError();
+    }
+
+    const excludeCredentials = existing.map((c) => ({
+      id: c.credentialId,
+      type: 'public-key' as const,
+    }));
+
+    const options = await generateRegistrationOptions({
+      rpID: RP_ID,
+      rpName: RP_NAME,
+      userID: new TextEncoder().encode(userId),
+      userName: userDisplayName,
+      userDisplayName,
+      attestationType: 'none',
+      authenticatorSelection: {
+        userVerification: 'required',
+        residentKey: 'required',
+        authenticatorAttachment: 'cross-platform',
+      },
+      excludeCredentials,
+    });
+
+    logger.info('[WebAuthn] Registration challenge generated', {
+      userId,
+      rpId: RP_ID,
+    });
+    return { options, challenge: options.challenge };
+  }
+
+  /**
+   * Verify a registration response from the browser and persist the credential.
+   * `expectedChallenge` must be supplied by the caller from session storage.
+   */
+  async verifyAndSaveRegistration(
+    userId: string,
+    response: RegistrationResponseJSON,
+    expectedChallenge: string,
+    credentialName?: string,
+  ): Promise<WebAuthnCredential> {
+    let verification;
+    try {
+      verification = await verifyRegistrationResponse({
+        response,
+        expectedChallenge,
+        expectedOrigin:
+          AUTHENTICATION_ORIGINS.length === 1
+            ? AUTHENTICATION_ORIGINS[0]
+            : AUTHENTICATION_ORIGINS,
+        expectedRPID: RP_ID,
+        requireUserVerification: true,
+      });
+    } catch (err) {
+      await auditLogService.logExternalService({
+        service: 'WEBAUTHN',
+        action: 'RegisterCredential',
+        success: false,
+        metadata: { userId, error: String(err) },
+      });
+      throw new WebAuthnVerificationError(String(err));
+    }
+
+    if (!verification.verified || !verification.registrationInfo) {
+      await auditLogService.logExternalService({
+        service: 'WEBAUTHN',
+        action: 'RegisterCredential',
+        success: false,
+        metadata: { userId, reason: 'Verification returned false' },
+      });
+      throw new WebAuthnVerificationError('Verification returned false');
+    }
+
+    const { credential } = verification.registrationInfo;
+    // credential.id from @simplewebauthn/server v13 is already base64url-encoded.
+    // credential.publicKey is Uint8Array — stored as bytea (binary) in PostgreSQL.
+    // credentialDeviceType: 'singleDevice' | 'multiDevice' per FIDO2 backup eligibility flag.
+    // transports comes from the registration response (e.g. ['usb', 'nfc', 'ble', 'internal', 'hybrid']).
+    const credInfo = verification.registrationInfo;
+    const transports = (credInfo.credential as Record<string, unknown>)
+      ?.transports as string[] | undefined;
+    const deviceType = credInfo.credentialDeviceType ?? null;
+
+    const [saved] = await db
+      .insert(webauthnCredentials)
+      .values({
+        userId,
+        credentialId: credential.id,
+        publicKey: Buffer.from(credential.publicKey),
+        counter: credential.counter,
+        aaguid: credInfo.aaguid ?? null,
+        credentialName: credentialName ?? 'Security Key',
+        friendlyName: credentialName ?? null,
+        deviceType: deviceType as string | null,
+        transports: transports ?? null,
+        isActive: true,
+        lastUsedAt: new Date(),
+      })
+      .returning();
+
+    await auditLogService.logExternalService({
+      service: 'WEBAUTHN',
+      action: 'RegisterCredential',
+      success: true,
+      metadata: {
+        userId,
+        credentialId: saved.credentialId,
+        aaguid: saved.aaguid,
+      },
+    });
+
+    logger.info('[WebAuthn] Credential registered', {
+      userId,
+      credentialId: saved.credentialId,
+    });
+    return saved;
+  }
+
+  // ---------------------------------------------------------------------------
+  // AUTHENTICATION
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Generate an authentication options payload for a given user.
+   * Returns the options JSON AND the raw challenge string for session storage.
+   */
+  async generateAuthenticationChallenge(
+    userId: string,
+  ): Promise<{ options: object; challenge: string }> {
+    const credentials = await db
+      .select()
+      .from(webauthnCredentials)
+      .where(
+        and(
+          eq(webauthnCredentials.userId, userId),
+          eq(webauthnCredentials.isActive, true),
+        ),
+      );
+
+    if (credentials.length === 0) {
+      throw new WebAuthnVerificationError(
+        'No registered credentials for this user',
+      );
+    }
+
+    const allowCredentials = credentials.map((c) => ({
+      id: c.credentialId,
+      type: 'public-key' as const,
+    }));
+
+    const options = await generateAuthenticationOptions({
+      rpID: RP_ID,
+      userVerification: 'required',
+      allowCredentials,
+    });
+
+    logger.info('[WebAuthn] Authentication challenge generated', { userId });
+    return { options, challenge: options.challenge };
+  }
+
+  /**
+   * Verify an authentication response from the browser.
+   * `expectedChallenge` must be supplied by the caller from session storage.
+   * Updates the counter; caller must set session.aal = 3 on success.
+   */
+  async verifyAuthentication(
+    userId: string,
+    response: AuthenticationResponseJSON,
+    expectedChallenge: string,
+  ): Promise<{ success: boolean; credentialId: string }> {
+    const credential = await db
+      .select()
+      .from(webauthnCredentials)
+      .where(
+        and(
+          eq(webauthnCredentials.userId, userId),
+          eq(webauthnCredentials.credentialId, response.id),
+          eq(webauthnCredentials.isActive, true),
+        ),
+      )
+      .then((rows) => rows[0] ?? null);
+
+    if (!credential) {
+      throw new WebAuthnVerificationError('Credential not found or inactive');
+    }
+
+    let verification;
+    try {
+      verification = await verifyAuthenticationResponse({
+        response,
+        expectedChallenge,
+        expectedOrigin:
+          AUTHENTICATION_ORIGINS.length === 1
+            ? AUTHENTICATION_ORIGINS[0]
+            : AUTHENTICATION_ORIGINS,
+        expectedRPID: RP_ID,
+        requireUserVerification: true,
+        credential: {
+          id: credential.credentialId,
+          publicKey: new Uint8Array(credential.publicKey as Buffer),
+          counter: credential.counter,
+        },
+      });
+    } catch (err) {
+      await auditLogService.logExternalService({
+        service: 'WEBAUTHN',
+        action: 'AuthenticateCredential',
+        success: false,
+        metadata: {
+          userId,
+          credentialId: credential.credentialId,
+          error: String(err),
+        },
+      });
+      throw new WebAuthnVerificationError(String(err));
+    }
+
+    if (!verification.verified) {
+      throw new WebAuthnVerificationError('Authentication response rejected');
+    }
+
+    // Counter must be strictly greater than the stored counter (FIDO2 clone detection).
+    // A counter that is not monotonically increasing indicates a cloned or replayed authenticator.
+    // Enforce this explicitly so callers can distinguish replay from generic errors.
+    const storedCounter = credential.counter;
+    const newCounter = verification.authenticationInfo.newCounter;
+    if (storedCounter > 0 && newCounter <= storedCounter) {
+      await auditLogService.logExternalService({
+        service: 'WEBAUTHN',
+        action: 'AuthenticateCredential',
+        success: false,
+        metadata: {
+          userId,
+          credentialId: credential.credentialId,
+          reason: 'Counter replay / cloned authenticator detected',
+          storedCounter,
+          newCounter,
+        },
+      });
+      throw new WebAuthnReplayError();
+    }
+
+    await db
+      .update(webauthnCredentials)
+      .set({
+        counter: verification.authenticationInfo.newCounter,
+        lastUsedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(webauthnCredentials.id, credential.id));
+
+    await auditLogService.logExternalService({
+      service: 'WEBAUTHN',
+      action: 'AuthenticateCredential',
+      success: true,
+      metadata: {
+        userId,
+        credentialId: credential.credentialId,
+        counter: verification.authenticationInfo.newCounter,
+      },
+    });
+
+    logger.info('[WebAuthn] Authentication verified (AAL3)', {
+      userId,
+      credentialId: credential.credentialId,
+    });
+    return { success: true, credentialId: credential.credentialId };
+  }
+
+  // ---------------------------------------------------------------------------
+  // CREDENTIAL MANAGEMENT
+  // ---------------------------------------------------------------------------
+
+  async listCredentials(userId: string): Promise<WebAuthnCredential[]> {
+    return db
+      .select()
+      .from(webauthnCredentials)
+      .where(eq(webauthnCredentials.userId, userId));
+  }
+
+  async revokeCredential(userId: string, credentialId: string): Promise<void> {
+    await db
+      .update(webauthnCredentials)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(
+        and(
+          eq(webauthnCredentials.userId, userId),
+          eq(webauthnCredentials.credentialId, credentialId),
+        ),
+      );
+    logger.info('[WebAuthn] Credential revoked', { userId, credentialId });
+  }
+
+  async renameCredential(
+    userId: string,
+    credentialId: string,
+    friendlyName: string,
+  ): Promise<void> {
+    await db
+      .update(webauthnCredentials)
+      .set({ friendlyName: friendlyName.trim(), updatedAt: new Date() })
+      .where(
+        and(
+          eq(webauthnCredentials.userId, userId),
+          eq(webauthnCredentials.credentialId, credentialId),
+        ),
+      );
+    logger.info('[WebAuthn] Credential renamed', { userId, credentialId });
+  }
+
+  /**
+   * Generate an authentication challenge for the revoke re-authentication flow.
+   * Excludes the target credential from allowCredentials so the user must
+   * authenticate with a *different* registered key (NIST SP 800-63B §5.2.5).
+   */
+  async generateRevokeChallenge(
+    userId: string,
+    excludeCredentialId: string,
+  ): Promise<{ options: object; challenge: string }> {
+    const credentials = await db
+      .select()
+      .from(webauthnCredentials)
+      .where(
+        and(
+          eq(webauthnCredentials.userId, userId),
+          eq(webauthnCredentials.isActive, true),
+        ),
+      );
+
+    const allowCredentials = credentials
+      .filter((c) => c.credentialId !== excludeCredentialId)
+      .map((c) => ({ id: c.credentialId, type: 'public-key' as const }));
+
+    if (allowCredentials.length === 0) {
+      throw new WebAuthnVerificationError(
+        'No other credentials available for re-authentication. Use password confirmation instead.',
+      );
+    }
+
+    const options = await generateAuthenticationOptions({
+      rpID: RP_ID,
+      userVerification: 'required',
+      allowCredentials,
+    });
+
+    logger.info('[WebAuthn] Revoke challenge generated', {
+      userId,
+      excludeCredentialId,
+    });
+    return { options, challenge: options.challenge };
+  }
+
+  getRpId(): string {
+    return RP_ID;
+  }
+  getOrigin(): string {
+    return ORIGIN;
+  }
+}
+
+export const webAuthnService = new WebAuthnService();

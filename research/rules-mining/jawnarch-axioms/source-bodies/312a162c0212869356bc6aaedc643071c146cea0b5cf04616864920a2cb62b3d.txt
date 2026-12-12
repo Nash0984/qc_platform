@@ -1,0 +1,24 @@
+-- This restricted login has no legitimate group-role dependency. Disable
+-- inherited privileges and remove any cluster-global memberships that predate
+-- the product authority contract, including authority reachable by SET ROLE.
+ALTER ROLE jawn_iee_embedding_writer
+  LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+
+DO $$
+DECLARE
+  granted_role record;
+BEGIN
+  FOR granted_role IN
+    SELECT granted.rolname
+      FROM pg_auth_members membership
+      JOIN pg_roles granted ON granted.oid = membership.roleid
+      JOIN pg_roles member ON member.oid = membership.member
+     WHERE member.rolname = 'jawn_iee_embedding_writer'
+  LOOP
+    EXECUTE format(
+      'REVOKE %I FROM jawn_iee_embedding_writer',
+      granted_role.rolname
+    );
+  END LOOP;
+END
+$$;

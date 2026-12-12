@@ -1,0 +1,473 @@
+/**
+ * IllinoisIESAdapter — Illinois Integrated Eligibility System
+ *
+ * Deloitte-built SNAP/TANF/Medicaid integrated system. Operates under
+ * Illinois Department of Human Services (IDHS) oversight.
+ *
+ * PRODUCTION: Requires IL DHS API credentials via interoperability agreement.
+ *   IL_IES_API_URL  — base URL of the Illinois IES SOAP/REST endpoint
+ *   IL_IES_API_KEY  — API key issued by IL DHS
+ *   IL_IES_WSDL     — optional WSDL location for SOAP operations
+ *
+ * Fail-closed design:
+ *   - Public methods throw `AdapterNotConfiguredError` when credentials absent.
+ *   - Circuit breaker opens after `circuitBreakerThreshold` failures (counted once per request).
+ *   - Every outbound SOAP call is audit-logged via `auditLogService.logExternalService()`.
+ *
+ * Protocol: SOAP / REST over HTTPS
+ * systemCode: IL_IES
+ * jurisdiction: IL
+ * isLegacy: false
+ */
+
+import { Builder as XmlBuilder, parseStringPromise } from 'xml2js';
+import { logger } from '../../../../api/shared/logger.service';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import type {
+  StateLegacySystemAdapter,
+  CircuitBreakerConfig,
+  CaseSearchParams,
+  EECaseSearchResult,
+  EECaseHistory,
+  EEEligibilityParams,
+  EEEligibilityResult,
+  EEBenefitParams,
+  EEBenefitResult,
+  EECaseSubmission,
+  EESubmissionResult,
+  EEConnectionStatus,
+} from '../adapter.interface';
+import type { AdapterVersionMeta } from '../adapter.interface';
+import { applyFieldMap } from '../../../shared/fieldMap.util';
+import { AdapterNotConfiguredError } from './mdThink.adapter';
+import { getEnv } from '../../../../api/infrastructure/envConfig.service';
+import {
+  isCircuitOpen,
+  recordFailure,
+  recordSuccess,
+  type CircuitBreakerState,
+  type ResilienceConfig,
+} from '../../../../api/infrastructure/resilience.primitives';
+
+function redactKey(key: string): string {
+  if (!key || key.length < 8) return '***';
+  return key.slice(0, 4) + '***';
+}
+
+function buildSoapEnvelope(
+  operation: string,
+  body: Record<string, unknown>,
+): string {
+  const builder = new XmlBuilder({
+    xmldec: { version: '1.0', encoding: 'UTF-8' },
+    renderOpts: { pretty: false },
+  });
+  return builder.buildObject({
+    'soapenv:Envelope': {
+      $: {
+        'xmlns:soapenv': 'http://schemas.xmlsoap.org/soap/envelope/',
+        'xmlns:ies': 'http://illinois.gov/ies/v2',
+      },
+      'soapenv:Header': {},
+      'soapenv:Body': {
+        [`ies:${operation}`]: body,
+      },
+    },
+  });
+}
+
+async function parseSoapResponse<T>(
+  xml: string,
+  operation: string,
+): Promise<T> {
+  const parsed = await parseStringPromise(xml, {
+    explicitArray: false,
+    ignoreAttrs: true,
+  });
+  const envelope = parsed['soapenv:Envelope'] ?? parsed['Envelope'] ?? parsed;
+  const body = envelope['soapenv:Body'] ?? envelope['Body'] ?? envelope;
+  const responseKey = `${operation}Response`;
+  const ns = body[`ies:${responseKey}`] ?? body[responseKey] ?? body;
+  return ns as T;
+}
+
+/**
+ * Upstream-to-JAWN field name mapping for IL_IES.
+ * Use applyFieldMap(raw, FIELD_MAP) in mapping methods.
+ */
+export const FIELD_MAP: Record<string, string> = {
+  eligible: 'eligible',
+  EligibilityInd: 'eligible',
+  benefitAmount: 'benefitAmount',
+  certificationPeriod: 'certificationPeriod',
+  denialReason: 'denialReason',
+  legalCitation: 'legalCitation',
+  caseNumber: 'caseNumber',
+  CaseId: 'caseNumber',
+  clientName: 'clientName',
+  ClientName: 'clientName',
+  program: 'program',
+  ProgramCode: 'program',
+  status: 'status',
+  CaseStatus: 'status',
+  county: 'county',
+  CountyName: 'county',
+  assignedWorker: 'assignedWorker',
+  WorkerId: 'assignedWorker',
+  lastUpdated: 'lastUpdated',
+  LastUpdateDate: 'lastUpdated',
+};
+
+class IllinoisIESAdapter implements StateLegacySystemAdapter {
+  readonly systemCode = 'IL_IES';
+  readonly systemName = 'Illinois Integrated Eligibility System';
+  readonly jurisdiction = 'IL';
+  readonly isLegacy = false;
+  readonly versionMeta: AdapterVersionMeta = {
+    adapterVersion: '1.0.0',
+    targetApiVersion: 'v1',
+    lastVerified: '2026-06-04',
+    protocol: 'SOAP',
+  };
+  readonly circuitBreaker: CircuitBreakerConfig = {
+    timeoutMs: 30000,
+    maxRetries: 3,
+    retryBaseDelayMs: 1000,
+    circuitBreakerThreshold: 5,
+    circuitBreakerResetMs: 60000,
+  };
+
+  private cbState: CircuitBreakerState = {
+    failures: 0,
+    lastFailureTime: 0,
+    isOpen: false,
+    lastSuccessTime: 0,
+  };
+  private get resilienceConfig(): ResilienceConfig {
+    return { ...this.circuitBreaker, serviceName: this.systemCode };
+  }
+
+  private get apiUrl(): string {
+    return getEnv().IL_IES_API_URL ?? '';
+  }
+  private get apiKey(): string {
+    return getEnv().IL_IES_API_KEY ?? '';
+  }
+
+  private requireConfig(): void {
+    const missing: string[] = [];
+    if (!this.apiUrl) missing.push('IL_IES_API_URL');
+    if (!this.apiKey) missing.push('IL_IES_API_KEY');
+    if (missing.length > 0)
+      throw new AdapterNotConfiguredError('IllinoisIESAdapter', missing);
+  }
+
+  private async callSoap<T>(
+    operation: string,
+    body: Record<string, unknown>,
+  ): Promise<T> {
+    this.requireConfig();
+    if (isCircuitOpen(this.cbState, this.resilienceConfig))
+      throw new Error(`Circuit breaker open for ${this.systemCode}`);
+
+    const soapXml = buildSoapEnvelope(operation, body);
+    const url = `${this.apiUrl}/ieswebservice`;
+    const startMs = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(),
+      this.circuitBreaker.timeoutMs,
+    );
+
+    let success = false;
+    let errorMsg: string | undefined;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/xml; charset=utf-8',
+          SOAPAction: `http://illinois.gov/ies/v2/${operation}`,
+          'X-API-Key': this.apiKey,
+        },
+        signal: controller.signal,
+        body: soapXml,
+      });
+      clearTimeout(timer);
+      const responseText = await res.text();
+
+      if (!res.ok) {
+        errorMsg = `HTTP ${res.status}`;
+        recordFailure(this.cbState, this.resilienceConfig);
+        throw new Error(`IL IES SOAP error: HTTP ${res.status}`);
+      }
+
+      success = true;
+      recordSuccess(this.cbState, this.resilienceConfig);
+      return await parseSoapResponse<T>(responseText, operation);
+    } catch (err) {
+      clearTimeout(timer);
+      if (success) throw err;
+      if (!errorMsg) {
+        errorMsg = err instanceof Error ? err.message : String(err);
+        recordFailure(this.cbState, this.resilienceConfig);
+      }
+      logger.error(`[IllinoisIESAdapter] ${operation} failed`, {
+        error: errorMsg,
+      });
+      throw err;
+    } finally {
+      await auditLogService
+        .logExternalService({
+          service: this.systemCode,
+          action: operation,
+          success,
+          responseTime: Date.now() - startMs,
+          error: errorMsg,
+          metadata: {
+            soapOperation: operation,
+            apiKeyPrefix: redactKey(this.apiKey),
+          },
+        })
+        .catch((err) => {
+          logger.warn('[illinoisIES.adapter] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+    }
+  }
+
+  private mapIESEligibility(
+    raw: Record<string, unknown>,
+    program: string,
+  ): EEEligibilityResult {
+    const m = applyFieldMap(raw, FIELD_MAP);
+    const eligible =
+      m.eligible === 'Y' || m.eligible === 'true' || m.eligible === true;
+    return {
+      eligible: Boolean(eligible),
+      program,
+      benefitAmount:
+        typeof raw.benefitAmount === 'string'
+          ? parseFloat(raw.benefitAmount)
+          : typeof raw.benefitAmount === 'number'
+            ? raw.benefitAmount
+            : undefined,
+      certificationPeriod:
+        typeof raw.certificationPeriod === 'string'
+          ? raw.certificationPeriod
+          : undefined,
+      denialReason:
+        typeof raw.denialReason === 'string'
+          ? raw.denialReason
+          : eligible
+            ? undefined
+            : 'Ineligible per IL IES determination',
+      legalCitation:
+        typeof raw.legalCitation === 'string'
+          ? raw.legalCitation
+          : '305 ILCS 5 — Illinois Public Aid Code',
+    };
+  }
+
+  async searchCase(params: CaseSearchParams): Promise<EECaseSearchResult> {
+    this.requireConfig();
+    try {
+      const raw = await this.callSoap<Record<string, unknown>>('SearchCase', {
+        CaseNumber: params.caseNumber,
+        SSN4: params.ssn4,
+        LastName: params.lastName,
+        DateOfBirth: params.dateOfBirth,
+      });
+      const results: EECaseSearchResult['results'] = [];
+      const items = Array.isArray(raw.results)
+        ? raw.results
+        : raw.results
+          ? [raw.results]
+          : [];
+      for (const item of items as Record<string, unknown>[]) {
+        const mi = applyFieldMap(item, FIELD_MAP);
+        results.push({
+          caseNumber: String(mi.caseNumber ?? ''),
+          clientName: String(mi.clientName ?? ''),
+          program: String(mi.program ?? ''),
+          status: String(mi.status ?? ''),
+          county: String(mi.county ?? ''),
+          assignedWorker: String(mi.assignedWorker ?? ''),
+          lastUpdated: String(mi.lastUpdated ?? ''),
+        });
+      }
+      return { success: true, results };
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      const msg = err instanceof Error ? err.message : String(err);
+      return { success: false, results: [], message: msg };
+    }
+  }
+
+  async getCaseHistory(caseNumber: string): Promise<EECaseHistory> {
+    this.requireConfig();
+    try {
+      const raw = await this.callSoap<Record<string, unknown>>(
+        'GetCaseHistory',
+        {
+          CaseNumber: caseNumber,
+        },
+      );
+      const rawEvents = Array.isArray(raw.events)
+        ? raw.events
+        : raw.events
+          ? [raw.events]
+          : [];
+      const events = (rawEvents as Record<string, unknown>[]).map((e) => ({
+        date: String(e.date ?? e.EventDate ?? ''),
+        action: String(e.action ?? e.EventType ?? ''),
+        worker: String(e.worker ?? e.WorkerId ?? ''),
+        notes: String(e.notes ?? e.EventDescription ?? ''),
+      }));
+      return {
+        caseNumber,
+        events,
+        currentStatus: String(raw.currentStatus ?? raw.CaseStatus ?? 'UNKNOWN'),
+      };
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      const msg = err instanceof Error ? err.message : String(err);
+      return { caseNumber, events: [], currentStatus: msg };
+    }
+  }
+
+  async checkEligibility(
+    params: EEEligibilityParams,
+  ): Promise<EEEligibilityResult> {
+    this.requireConfig();
+    try {
+      const raw = await this.callSoap<Record<string, unknown>>(
+        'CheckEligibility',
+        {
+          CaseNumber: params.caseNumber,
+          ProgramCode: params.program,
+          HouseholdSize: params.householdSize,
+          GrossMonthlyIncome: params.grossMonthlyIncome,
+          NetMonthlyIncome: params.netMonthlyIncome,
+          Resources: params.resources,
+        },
+      );
+      return this.mapIESEligibility(raw, params.program);
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      const msg = err instanceof Error ? err.message : String(err);
+      return {
+        eligible: false,
+        program: params.program,
+        denialReason: msg,
+        legalCitation: 'System error',
+      };
+    }
+  }
+
+  async calculateBenefits(params: EEBenefitParams): Promise<EEBenefitResult> {
+    this.requireConfig();
+    try {
+      const raw = await this.callSoap<Record<string, unknown>>(
+        'CalculateBenefits',
+        {
+          CaseNumber: params.caseNumber,
+          ProgramCode: params.program,
+          HouseholdSize: params.householdData.size,
+          GrossIncome: params.householdData.grossIncome,
+          NetIncome: params.householdData.netIncome,
+          ShelterDeduction: params.householdData.deductions.shelter,
+          ChildCareDeduction: params.householdData.deductions.childCare,
+        },
+      );
+      const today = new Date().toISOString().split('T')[0];
+      return {
+        program: params.program,
+        monthlyBenefit:
+          typeof raw.monthlyBenefit === 'number'
+            ? raw.monthlyBenefit
+            : parseFloat(String(raw.monthlyBenefit ?? '0')),
+        certificationStart: String(raw.certificationStart ?? today),
+        certificationEnd: String(raw.certificationEnd ?? today),
+        allotmentDetails: {
+          baseAllotment:
+            typeof raw.baseAllotment === 'number'
+              ? raw.baseAllotment
+              : parseFloat(String(raw.baseAllotment ?? '0')),
+          deductions:
+            typeof raw.deductions === 'number'
+              ? raw.deductions
+              : parseFloat(String(raw.deductions ?? '0')),
+          netBenefit:
+            typeof raw.netBenefit === 'number'
+              ? raw.netBenefit
+              : parseFloat(String(raw.netBenefit ?? '0')),
+        },
+      };
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      const today = new Date().toISOString().split('T')[0];
+      return {
+        program: params.program,
+        monthlyBenefit: 0,
+        certificationStart: today,
+        certificationEnd: today,
+        allotmentDetails: { baseAllotment: 0, deductions: 0, netBenefit: 0 },
+      };
+    }
+  }
+
+  async submitCase(submission: EECaseSubmission): Promise<EESubmissionResult> {
+    this.requireConfig();
+    try {
+      const raw = await this.callSoap<Record<string, unknown>>('SubmitCase', {
+        CaseNumber: submission.caseNumber,
+        ProgramCode: submission.program,
+        ActionCode: submission.action,
+        EligibilityData: JSON.stringify(submission.eligibilityData),
+      });
+      return {
+        success: raw.success === 'true' || raw.success === true,
+        referenceId: String(raw.referenceId ?? raw.ConfirmationNumber ?? ''),
+        message: String(
+          raw.message ?? raw.StatusMessage ?? 'Submitted to IL IES',
+        ),
+      };
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      const msg = err instanceof Error ? err.message : String(err);
+      return { success: false, referenceId: '', message: msg };
+    }
+  }
+
+  getConnectionStatus(): EEConnectionStatus {
+    return {
+      connected: !this.cbState.isOpen && !!this.apiUrl && !!this.apiKey,
+      endpoint:
+        this.apiUrl || 'https://ilies.illinois.gov/api (not configured)',
+      hasCredentials: !!this.apiUrl && !!this.apiKey,
+      lastCheck: new Date().toISOString(),
+    };
+  }
+
+  isServiceAvailable(): boolean {
+    return !this.cbState.isOpen && !!this.apiUrl && !!this.apiKey;
+  }
+
+  async ping(): Promise<{
+    status: 'up' | 'down' | 'degraded';
+    latencyMs: number;
+  }> {
+    if (!this.apiUrl || !this.apiKey) return { status: 'down', latencyMs: 0 };
+    if (this.cbState.isOpen) return { status: 'down', latencyMs: 0 };
+    const start = Date.now();
+    try {
+      await this.callSoap('Ping', {});
+      return { status: 'up', latencyMs: Date.now() - start };
+    } catch {
+      return { status: 'down', latencyMs: Date.now() - start };
+    }
+  }
+}
+
+export const illinoisIESAdapter = new IllinoisIESAdapter();

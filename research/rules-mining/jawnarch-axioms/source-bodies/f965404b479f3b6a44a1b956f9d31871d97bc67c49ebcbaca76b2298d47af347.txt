@@ -1,0 +1,33 @@
+/**
+ * WIC federal policy constants — Special Supplemental Nutrition Program for
+ * Women, Infants, and Children.
+ *
+ * These are the single source of truth for WIC income eligibility thresholds
+ * across the entire JAWN codebase. All engine files, conformance services, and
+ * calculation modules must import from here rather than define inline constants.
+ *
+ * Corresponding program_parameters seeds are in:
+ *   api/db/authority/sources/seedProgramParameters.ts  (keys: WIC/income_limit_fpl_pct)
+ *
+ * Statutory basis:
+ *   42 U.S.C. § 1786(b)(1) — WIC program authorization
+ *   7 CFR 246.7(d)(1)      — Income eligibility standard: at or below 185% FPL
+ *
+ * Note: SEBT (Summer EBT / SUN Bucks) uses the same 185% FPL threshold.
+ * That threshold is seeded separately under SEBT/income_limit_fpl_pct.
+ * This file is the canonical WIC-specific home for the same federal floor value.
+ */
+
+/**
+ * WIC gross income eligibility limit — 185% of the federal poverty level.
+ *
+ * A household is income-eligible for WIC if its gross income is at or below
+ * 185% of the applicable federal poverty income guideline.
+ *
+ * State agencies may apply stricter tests (e.g., adjunctive eligibility for
+ * SNAP/Medicaid/TANF participants automatically satisfies WIC income screening),
+ * but the federal floor is 185% FPL.
+ *
+ * 42 U.S.C. § 1786(b)(1); 7 CFR 246.7(d)(1).
+ */
+export const WIC_INCOME_FPL_PCT = 185;

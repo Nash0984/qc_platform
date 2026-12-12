@@ -1,0 +1,133 @@
+// @control(7CFR/273.2): South Carolina SNAP — federal 130% FPL gross income standard applies; South Carolina does not hold a BBCE waiver (S.C. Code Regs. 114-4810; 7 CFR 273.9(a))
+// @control(42CFR/435.912): South Carolina Medicaid — NOT an ACA expansion state; children covered at 208% FPL; adults use traditional categories (S.C. Code Ann. § 44-6-170; 42 CFR 435.912)
+// @control(42USC/608a7): South Carolina TANF (Family Independence) — 24-month state time limit (S.C. Code Ann. § 43-5-380; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): South Carolina jurisdiction record scopes all eligibility workers to SC cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/SC.ts
+ *
+ * South Carolina — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   South Carolina DSS (Department of Social Services) administers SNAP, TANF (Family
+ *   Independence), and child welfare through county DSS offices in each of SC's 46 counties.
+ *   SCDHHS (Department of Health and Human Services) administers South Carolina Medicaid and
+ *   CHIP. SC Office of Economic Opportunity and CAAs administer LIHEAP.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — SouthCarolinaRulesEngine):
+ *   SNAP     — Federal 130% FPL gross income standard; no BBCE waiver; net income 100% FPL
+ *              (S.C. Code Regs. 114-4810; 7 CFR 273.9(a))
+ *   TANF     — Family Independence; 24-month state time limit
+ *              (S.C. Code Ann. § 43-5-380; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — NOT ACA expanded; children 208% FPL (S.C. CHIP); Pregnant: 194% FPL; adults traditional categories only
+ *              (S.C. Code Ann. § 44-6-170; 42 U.S.C. § 1396a)
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — ABC Voucher Programme; income ceiling per SC state plan (45 CFR 98.20)
+ *   LIHEAP   — Low Income Home Energy Assistance through SC OEO and CAAs
+ */
+
+/** Base JurisdictionRecord for South Carolina — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_SC',
+  code: 'SC',
+  name: 'South Carolina',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * South Carolina SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * South Carolina does NOT hold a BBCE waiver. Standard federal gross income test
+ * (130% FPL) and net income test (100% FPL) apply. Asset test applies.
+ *
+ * Citation: S.C. Code Regs. 114-4810; 7 CFR 273.9(a).
+ */
+export const SC_SNAP_OVERRIDES = {
+  bbceEnabled: false,
+  /** Gross income limit as a FPL percentage multiplier (federal standard). */
+  grossIncomeLimitFplPct: 130,
+  /** Net income limit at federal standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test applies (no BBCE waiver). */
+  assetTestWaived: false,
+  citations: ['S.C. Code Regs. 114-4810', '7 CFR 273.9(a)'],
+} as const;
+
+/**
+ * South Carolina TANF (Family Independence) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: SouthCarolinaRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * South Carolina imposes a 24-month cumulative time limit on Family Independence cash
+ * assistance, one of the shorter state limits. Recipients may reapply after a gap period.
+ *
+ * Citation: S.C. Code Ann. § 43-5-380; 42 U.S.C. § 608(a)(7).
+ */
+export const SC_TANF_OVERRIDES = {
+  programName: 'Family Independence',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Cumulative state time limit in months — SC applies a 24-month limit. */
+  lifetimeMonthLimit: 24,
+  citations: ['S.C. Code Ann. § 43-5-380', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * South Carolina Medicaid programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: SouthCarolinaRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * South Carolina has NOT expanded Medicaid under the ACA. Adults without dependent children
+ * are generally ineligible regardless of income. Coverage focuses on children, pregnant women,
+ * and certain limited adult categories.
+ *
+ * Citations: S.C. Code Ann. § 44-6-170; 42 U.S.C. § 1396a.
+ */
+export const SC_MEDICAID_OVERRIDES = {
+  programName: 'South Carolina Medicaid / SC Healthy Connections',
+  acaExpansionState: false,
+  /** Children's coverage threshold (SC CHIP). */
+  childrenFplPct: 208,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 194,
+  /**
+   * Adult coverage: traditional categories only (no ACA expansion).
+   * Adults without dependent children are generally ineligible.
+   */
+  adultExpansionEnabled: false,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['S.C. Code Ann. § 44-6-170', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * South Carolina LIHEAP overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: SouthCarolinaRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * South Carolina LIHEAP is administered through the SC Office of Economic Opportunity
+ * and community action agencies.
+ *
+ * Citation: 42 U.S.C. § 8624; South Carolina LIHEAP State Plan.
+ */
+export const SC_LIHEAP_OVERRIDES = {
+  programName: 'South Carolina Low Income Home Energy Assistance',
+  administeredBy:
+    'SC Office of Economic Opportunity / Community Action Agencies',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'South Carolina LIHEAP State Plan'],
+} as const;

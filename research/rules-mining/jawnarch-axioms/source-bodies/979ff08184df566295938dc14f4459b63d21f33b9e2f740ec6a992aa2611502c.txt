@@ -1,0 +1,226 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  decimal,
+  serial,
+  date,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+
+/* STUB-SCHEMA: bucket-b — OMB Circular A-11 burden scoring; no service wired */
+export const adminBurdenAssessments = pgTable('admin_burden_assessments', {
+  id: serial('id').primaryKey(),
+  tenantId: varchar('tenant_id', { length: 50 }),
+  caseId: varchar('case_id', { length: 100 }),
+  applicationId: varchar('application_id', { length: 100 }),
+  programType: varchar('program_type', { length: 30 }).notNull(),
+  assessmentDate: timestamp('assessment_date', {
+    withTimezone: true,
+  }).defaultNow(),
+  assessorId: varchar('assessor_id', { length: 100 }),
+  assessmentType: varchar('assessment_type', { length: 50 }).notNull(),
+  totalBurdenScore: decimal('total_burden_score'),
+  burdenLevel: varchar('burden_level', { length: 20 }),
+  componentScores: jsonb('component_scores').default({}),
+  timeSpentMinutes: integer('time_spent_minutes'),
+  documentsRequired: integer('documents_required'),
+  documentsSubmitted: integer('documents_submitted'),
+  contactsMade: integer('contacts_made'),
+  eligibilityUncertaintyScore: decimal('eligibility_uncertainty_score'),
+  staffCourtesyRating: integer('staff_courtesy_rating'),
+  notes: text('notes'),
+  burdenHoursEstimate: decimal('burden_hours_estimate'),
+  burdenCostEstimate: decimal('burden_cost_estimate'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+});
+
+/* STUB-SCHEMA: bucket-b — burden component breakdown; no service wired */
+export const adminBurdenComponents = pgTable(
+  'admin_burden_components',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 50 }),
+    componentCode: varchar('component_code', { length: 30 }).notNull(),
+    componentName: varchar('component_name', { length: 100 }).notNull(),
+    componentCategory: varchar('component_category', { length: 50 }).notNull(),
+    description: text('description'),
+    measurementMethod: text('measurement_method'),
+    dataSource: text('data_source'),
+    weightFactor: decimal('weight_factor').default('1.0'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('admin_burden_components_tenant_id_component_code_key').on(
+      table.tenantId,
+      table.componentCode,
+    ),
+  ],
+);
+
+/* STUB-SCHEMA: bucket-b — burden threshold configuration; no service wired */
+export const adminBurdenConfig = pgTable(
+  'admin_burden_config',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 50 }),
+    configKey: varchar('config_key', { length: 100 }).notNull(),
+    configValue: text('config_value').notNull(),
+    configType: varchar('config_type', { length: 30 }).notNull(),
+    displayOrder: integer('display_order').default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('admin_burden_config_tenant_id_config_key_key').on(
+      table.tenantId,
+      table.configKey,
+    ),
+  ],
+);
+
+/* STUB-SCHEMA: bucket-b — per-program document burden tracking; no service wired */
+export const adminBurdenDocRequirements = pgTable(
+  'admin_burden_doc_requirements',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 50 }),
+    programType: varchar('program_type', { length: 30 }).notNull(),
+    documentType: varchar('document_type', { length: 100 }).notNull(),
+    documentName: varchar('document_name', { length: 200 }).notNull(),
+    isRequired: boolean('is_required').default(true),
+    alternativeAccepted: text('alternative_accepted'),
+    verificationMethod: varchar('verification_method', { length: 100 }),
+    simplificationStatus: varchar('simplification_status', {
+      length: 30,
+    }).default('standard'),
+    regulatoryCitation: text('regulatory_citation'),
+    burdenWeight: decimal('burden_weight').default('1.0'),
+    estimatedMinutes: integer('estimated_minutes').default(15),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    uniqueIndex(
+      'admin_burden_doc_requirements_tenant_id_program_type_docume_key',
+    ).on(table.tenantId, table.programType, table.documentType),
+  ],
+);
+
+/* STUB-SCHEMA: bucket-b — equity/disparity burden metrics; no service wired */
+export const adminBurdenEquityMetrics = pgTable(
+  'admin_burden_equity_metrics',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 50 }),
+    reportingPeriod: varchar('reporting_period', { length: 20 }).notNull(),
+    programType: varchar('program_type', { length: 30 }).notNull(),
+    demographicCategory: varchar('demographic_category', {
+      length: 50,
+    }).notNull(),
+    demographicValue: varchar('demographic_value', { length: 100 }).notNull(),
+    sampleSize: integer('sample_size'),
+    avgBurdenScore: decimal('avg_burden_score'),
+    avgProcessingDays: decimal('avg_processing_days'),
+    approvalRate: decimal('approval_rate'),
+    churnRate: decimal('churn_rate'),
+    documentationBurdenRate: decimal('documentation_burden_rate'),
+    staffCourtesyAvg: decimal('staff_courtesy_avg'),
+    disparityFlag: boolean('disparity_flag').default(false),
+    disparityNotes: text('disparity_notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    uniqueIndex(
+      'admin_burden_equity_metrics_tenant_id_reporting_period_prog_key',
+    ).on(
+      table.tenantId,
+      table.reportingPeriod,
+      table.programType,
+      table.demographicCategory,
+      table.demographicValue,
+    ),
+  ],
+);
+
+/* STUB-SCHEMA: bucket-b — burden-reduction initiative tracking; no service wired */
+export const adminBurdenInitiatives = pgTable(
+  'admin_burden_initiatives',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 50 }),
+    initiativeCode: varchar('initiative_code', { length: 50 }).notNull(),
+    initiativeName: varchar('initiative_name', { length: 200 }).notNull(),
+    targetComponent: varchar('target_component', { length: 30 }).notNull(),
+    description: text('description'),
+    implementationDate: date('implementation_date'),
+    status: varchar('status', { length: 30 }).default('planned'),
+    expectedReductionPct: decimal('expected_reduction_pct'),
+    actualReductionPct: decimal('actual_reduction_pct'),
+    affectedPrograms: text('affected_programs').array(),
+    metrics: jsonb('metrics').default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('admin_burden_initiatives_tenant_id_initiative_code_key').on(
+      table.tenantId,
+      table.initiativeCode,
+    ),
+  ],
+);
+
+/* STUB-SCHEMA: bucket-b — eligibility worker burden feedback capture; no service wired */
+export const adminBurdenStaffFeedback = pgTable('admin_burden_staff_feedback', {
+  id: serial('id').primaryKey(),
+  tenantId: varchar('tenant_id', { length: 50 }),
+  caseId: varchar('case_id', { length: 100 }),
+  applicationId: varchar('application_id', { length: 100 }),
+  staffId: varchar('staff_id', { length: 100 }),
+  officeId: varchar('office_id', { length: 100 }),
+  interactionDate: timestamp('interaction_date', {
+    withTimezone: true,
+  }).defaultNow(),
+  interactionType: varchar('interaction_type', { length: 50 }).notNull(),
+  courtesyRating: integer('courtesy_rating'),
+  helpfulnessRating: integer('helpfulness_rating'),
+  clarityRating: integer('clarity_rating'),
+  waitTimeMinutes: integer('wait_time_minutes'),
+  issueResolved: boolean('issue_resolved'),
+  followUpRequired: boolean('follow_up_required').default(false),
+  feedbackText: text('feedback_text'),
+  responseRequired: boolean('response_required').default(false),
+  responseDate: timestamp('response_date', { withTimezone: true }),
+  responseText: text('response_text'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+});
+
+/* STUB-SCHEMA: bucket-b — uncertainty/variance factors in burden scoring; no service wired */
+export const adminBurdenUncertaintyFactors = pgTable(
+  'admin_burden_uncertainty_factors',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 50 }),
+    programType: varchar('program_type', { length: 30 }).notNull(),
+    factorCode: varchar('factor_code', { length: 50 }).notNull(),
+    factorName: varchar('factor_name', { length: 200 }).notNull(),
+    factorCategory: varchar('factor_category', { length: 50 }).notNull(),
+    uncertaintyWeight: decimal('uncertainty_weight').default('1.0'),
+    clarificationMethod: text('clarification_method'),
+    commonResolution: text('common_resolution'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    uniqueIndex(
+      'admin_burden_uncertainty_fact_tenant_id_program_type_factor_key',
+    ).on(table.tenantId, table.programType, table.factorCode),
+  ],
+);

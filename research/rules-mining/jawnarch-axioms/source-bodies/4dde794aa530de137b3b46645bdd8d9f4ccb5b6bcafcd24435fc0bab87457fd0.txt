@@ -1,0 +1,165 @@
+import type {
+  PQAErrorType,
+  PQAErrorCategory,
+  PQAPriority,
+  PQAStatus,
+  PQAQueueItem,
+  PerQueueDbRow,
+  RootCauseCategory,
+} from './types';
+
+export function analyzeErrorType(
+  riskFactors: string[],
+): { errorType: PQAErrorType; category: PQAErrorCategory } | null {
+  for (const factor of riskFactors) {
+    const factorUpper = factor.toUpperCase();
+
+    if (factorUpper.includes('INCOME') || factorUpper.includes('EARNER')) {
+      return { errorType: 'income_discrepancy', category: 'overpayment' };
+    }
+    if (factorUpper.includes('SHELTER') || factorUpper.includes('DEDUCTION')) {
+      return { errorType: 'deduction_error', category: 'underpayment' };
+    }
+    if (
+      factorUpper.includes('HOUSEHOLD') ||
+      factorUpper.includes('COMPOSITION')
+    ) {
+      return { errorType: 'household_composition', category: 'overpayment' };
+    }
+    if (
+      factorUpper.includes('PROCEDURAL') ||
+      factorUpper.includes('NOTICE') ||
+      factorUpper.includes('NOMI')
+    ) {
+      return { errorType: 'procedural_violation', category: 'procedural' };
+    }
+    if (factorUpper.includes('CALCULATION')) {
+      return { errorType: 'calculation_error', category: 'overpayment' };
+    }
+    if (factorUpper.includes('LATENCY') || factorUpper.includes('STALE')) {
+      return { errorType: 'documentation_gap', category: 'procedural' };
+    }
+    if (factorUpper.includes('WORK') || factorUpper.includes('ABAWD')) {
+      return { errorType: 'work_requirement', category: 'denial_error' };
+    }
+    if (factorUpper.includes('RESOURCE') || factorUpper.includes('ASSET')) {
+      return { errorType: 'resource_limit', category: 'overpayment' };
+    }
+  }
+
+  if (riskFactors.length > 0) {
+    return { errorType: 'documentation_gap', category: 'procedural' };
+  }
+
+  return null;
+}
+
+export function calculatePriority(
+  riskScore: number,
+  thresholds: Record<string, number>,
+): PQAPriority {
+  if (riskScore >= (thresholds.critical ?? 80)) return 'critical';
+  if (riskScore >= (thresholds.high ?? 60)) return 'high';
+  if (riskScore >= (thresholds.medium ?? 40)) return 'medium';
+  return 'low';
+}
+
+export function mapViolationToErrorType(violation: {
+  citation: string;
+  ruleName: string;
+}): {
+  errorType: PQAErrorType;
+  category: PQAErrorCategory;
+} {
+  const citation = violation.citation.toUpperCase();
+  const ruleName = violation.ruleName.toUpperCase();
+
+  if (citation.includes('273.9') || ruleName.includes('INCOME')) {
+    return { errorType: 'income_discrepancy', category: 'overpayment' };
+  }
+  if (
+    citation.includes('273.10') ||
+    ruleName.includes('CALCULATION') ||
+    ruleName.includes('ALLOTMENT')
+  ) {
+    return { errorType: 'calculation_error', category: 'overpayment' };
+  }
+  if (
+    citation.includes('273.8') ||
+    ruleName.includes('RESOURCE') ||
+    ruleName.includes('ASSET')
+  ) {
+    return { errorType: 'resource_limit', category: 'overpayment' };
+  }
+  if (
+    citation.includes('273.7') ||
+    ruleName.includes('WORK') ||
+    ruleName.includes('ABAWD')
+  ) {
+    return { errorType: 'work_requirement', category: 'denial_error' };
+  }
+  if (
+    citation.includes('273.4') ||
+    ruleName.includes('CITIZEN') ||
+    ruleName.includes('IMMIGRATION')
+  ) {
+    return { errorType: 'citizenship_status', category: 'denial_error' };
+  }
+  if (citation.includes('273.1') || ruleName.includes('HOUSEHOLD')) {
+    return { errorType: 'household_composition', category: 'overpayment' };
+  }
+  if (
+    citation.includes('273.2') ||
+    ruleName.includes('PROCEDURE') ||
+    ruleName.includes('VERIFICATION')
+  ) {
+    return { errorType: 'procedural_violation', category: 'procedural' };
+  }
+  if (citation.includes('273.2(J)') || ruleName.includes('CATEGORICAL')) {
+    return { errorType: 'categorical_eligibility', category: 'overpayment' };
+  }
+  if (ruleName.includes('DEDUCTION') || ruleName.includes('SHELTER')) {
+    return { errorType: 'deduction_error', category: 'underpayment' };
+  }
+
+  return { errorType: 'documentation_gap', category: 'procedural' };
+}
+
+export function mapRowToQueueItem(row: PerQueueDbRow): PQAQueueItem {
+  return {
+    id: row.id,
+    caseId: row.case_id,
+    householdId: row.household_id ?? undefined,
+    determinationId: row.determination_id ?? undefined,
+    riskScore: row.risk_score,
+    predictedErrorType: row.predicted_error_type as PQAErrorType,
+    errorCategory: row.error_category as PQAErrorCategory,
+    statutoryDeadline: new Date(row.statutory_deadline),
+    fns310Deadline: new Date(row.fns_310_deadline),
+    cfrCitation: row.cfr_citation ?? undefined,
+    discoveryDate: new Date(row.discovery_date),
+    priority: row.priority as PQAPriority,
+    status: row.status as PQAStatus,
+    assignedTo: row.assigned_to ?? undefined,
+    reviewNotes: row.review_notes ?? undefined,
+    correctionAction: row.correction_action ?? undefined,
+    correctedAt: row.corrected_at ? new Date(row.corrected_at) : undefined,
+    correctedBy: row.corrected_by ?? undefined,
+    originalBenefitAmount:
+      row.original_benefit_amount != null
+        ? Number(row.original_benefit_amount)
+        : undefined, // integer cents
+    correctedBenefitAmount:
+      row.corrected_benefit_amount != null
+        ? Number(row.corrected_benefit_amount)
+        : undefined, // integer cents
+    errorAmount:
+      row.error_amount != null ? Number(row.error_amount) : undefined, // integer cents
+    rootCause: row.root_cause ?? undefined,
+    rootCauseCategory:
+      (row.root_cause_category as RootCauseCategory) ?? undefined,
+    metadata: row.metadata ?? undefined,
+    createdAt: new Date(row.created_at),
+    updatedAt: new Date(row.updated_at),
+  };
+}

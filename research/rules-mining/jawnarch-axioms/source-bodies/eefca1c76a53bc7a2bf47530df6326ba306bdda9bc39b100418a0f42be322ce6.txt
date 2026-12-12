@@ -1,0 +1,86 @@
+import { and, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { benefitPrograms, type BenefitProgram } from './benefitPrograms.schema';
+
+type CatalogDatabase = Pick<NodePgDatabase, 'select'>;
+
+export interface ProgramCatalogQuery {
+  tenantId?: string;
+  jurisdiction?: string;
+  search?: string;
+  limit?: number;
+}
+
+/**
+ * Program catalog reads only. Callers supply their database resolver so every
+ * query uses the current request's connection rather than capturing a pool.
+ * Approval and evaluation support are separate from catalog membership.
+ */
+export class BenefitProgramRepository {
+  constructor(private readonly getDatabase: () => CatalogDatabase) {}
+
+  async findActive(query: ProgramCatalogQuery = {}): Promise<BenefitProgram[]> {
+    if (query.tenantId !== undefined &&
+        (!query.tenantId.trim() || query.tenantId.trim() === '*')) {
+      throw new Error('Program catalog tenant must be an explicit tenant ID');
+    }
+    if (query.limit !== undefined &&
+        (!Number.isSafeInteger(query.limit) || query.limit < 1 || query.limit > 50)) {
+      throw new Error('Program catalog limit must be an integer between 1 and 50');
+    }
+    const filters: SQL[] = [eq(benefitPrograms.isActive, true)];
+    if (query.tenantId !== undefined) {
+      // Preserve the existing tenant + federal catalog visibility contract.
+      filters.push(or(
+        eq(benefitPrograms.tenantId, query.tenantId),
+        eq(benefitPrograms.tenantId, 'us'),
+      )!);
+    } else if (query.jurisdiction !== undefined) {
+      filters.push(
+        // Text comparison: the jurisdiction enum is outside the runtime search_path.
+        sql`${benefitPrograms.jurisdiction}::text = ${query.jurisdiction}`,
+      );
+    }
+    if (query.search?.trim()) {
+      // A search term is literal text, not caller-supplied SQL LIKE syntax.
+      const pattern = `%${query.search.trim().replace(/[\\%_]/g, '\\$&')}%`;
+      filters.push(or(
+        ilike(benefitPrograms.name, pattern),
+        ilike(benefitPrograms.description, pattern),
+        ilike(benefitPrograms.code, pattern),
+      )!);
+    }
+    const statement = this.getDatabase()
+      .select()
+      .from(benefitPrograms)
+      .where(and(...filters))
+      .orderBy(benefitPrograms.name);
+    return query.limit === undefined ? statement : statement.limit(query.limit);
+  }
+
+  /** Jurisdiction-profile reads include federal programs and retain code ordering. */
+  async findApplicableToJurisdiction(jurisdiction: string): Promise<BenefitProgram[]> {
+    return this.getDatabase()
+      .select()
+      .from(benefitPrograms)
+      .where(and(
+        eq(benefitPrograms.isActive, true),
+        or(
+          eq(benefitPrograms.jurisdiction, 'us'),
+          sql`${benefitPrograms.jurisdiction}::text = ${jurisdiction.toLowerCase()}`,
+        ),
+      ))
+      .orderBy(benefitPrograms.code);
+  }
+
+  async findByCode(code: string, activeOnly = false): Promise<BenefitProgram | null> {
+    const filters = [eq(benefitPrograms.code, code)];
+    if (activeOnly) filters.push(eq(benefitPrograms.isActive, true));
+    const [program] = await this.getDatabase()
+      .select()
+      .from(benefitPrograms)
+      .where(and(...filters))
+      .limit(1);
+    return program ?? null;
+  }
+}

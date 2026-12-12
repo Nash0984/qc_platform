@@ -1,0 +1,1154 @@
+import { asyncHandler } from '../../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { logger } from '../../shared/logger.service';
+import { legalHoldService } from '../../../compliance/legalHold/legalHold.service';
+import { ok, fail } from '../../utils/apiResponse';
+import { requireRole } from '../../middleware/auth';
+import { attachExecutionContext } from '../../middleware/executionContext';
+import {
+  documentReprocessingService,
+  REPROCESS_REASONS,
+} from '../../../documents/classification/documentReprocessing.service';
+import { auditLogService } from '../../../compliance/audit/auditLog.service';
+import { getUserId, getReprocessReasonDescription } from './helpers';
+import { safeError } from '../../utils/safeErrorMessage';
+import { db } from '../../db';
+import { documentReviewQueue } from '../../../documents/schema/documents.schema';
+import { cases } from '../../../cases/determinations/schema/eligibility.schema';
+import { eq, inArray, desc, sql } from 'drizzle-orm';
+import { notificationService } from '../../../communications/notifications/notification.service';
+import { households } from '../../../cases/determinations/schema/household.schema';
+import { users } from '../../../shared/models/auth';
+import { z } from 'zod';
+import { findRequestTenantCase } from '../casework/casework.utils';
+
+const CheckComplianceSchema = z.object({
+  documentId: z.string().min(1),
+  jurisdictionCode: z.string().min(2).max(10),
+});
+
+const ValidateProofSchema = z.object({
+  documentId: z.string().min(1),
+  proofType: z.string().min(1),
+  verificationOutcome: z.string().min(1),
+  notes: z.string().optional(),
+});
+
+const ReprocessSchema = z.object({
+  documentId: z.string().min(1),
+  reason: z.string().optional(),
+});
+
+const RequestChecklistItemSchema = z.object({
+  caseId: z.union([z.number(), z.string()]),
+  checklistItemId: z.string().min(1),
+  checklistItemLabel: z.string().min(1),
+});
+
+const UpdateRerequestThresholdSchema = z.object({
+  program: z.string().optional(),
+  thresholdDays: z.union([z.number(), z.string()]),
+});
+
+const CancelChecklistRequestSchema = z.object({
+  caseId: z.union([z.number(), z.string()]),
+  checklistItemId: z.string().min(1),
+});
+
+export const documentsRouter = Router();
+
+/**
+ * @apiDoc {
+ *   "title": "Validate Document Proof",
+ *   "auth": "eligibility_worker",
+ *   "description": "Records a eligibility worker's proof-validation decision for a document. Emits a DOCUMENT_PROOF_VALIDATED audit event. Used when a worker manually reviews a submitted document.",
+ *   "requestShape": {
+ *     "documentId": "string (required)",
+ *     "proofType": "string (required, e.g. INCOME | IDENTITY | RESIDENCE)",
+ *     "verificationOutcome": "string (required, e.g. verified | rejected | needs_resubmission)",
+ *     "notes": "string (optional)"
+ *   }
+ * }
+ */
+documentsRouter.post(
+  '/validate-proof',
+  requireRole('eligibility_worker'),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _parsedValidateProof = ValidateProofSchema.safeParse(req.body);
+    if (!_parsedValidateProof.success) {
+      return res
+        .status(400)
+        .json(
+          fail(
+            'Missing required fields: documentId, proofType, verificationOutcome',
+          ),
+        );
+    }
+    const userId = getUserId(req);
+    const { documentId, proofType, verificationOutcome, notes } =
+      _parsedValidateProof.data;
+
+    try {
+      await auditLogService.log({
+        userId,
+        action: 'DOCUMENT_PROOF_VALIDATED',
+        resource: 'document',
+        resourceId: String(documentId),
+        details: {
+          proofType: String(proofType),
+          verificationOutcome: String(verificationOutcome),
+          notes: notes ? String(notes) : undefined,
+        },
+        req,
+      });
+
+      logger.info('Document proof validated', {
+        userId,
+        documentId: String(documentId),
+        proofType: String(proofType),
+        verificationOutcome: String(verificationOutcome),
+      });
+
+      return res.status(200).json(ok({ validated: true }));
+    } catch (error: unknown) {
+      logger.error('Failed to validate document proof', {
+        error: safeError(error, 'Internal server error'),
+        documentId: String(documentId),
+      });
+      return res.status(500).json(fail('Failed to validate document proof.'));
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Reprocess Document",
+ *   "auth": "eligibility_worker",
+ *   "description": "Queues a previously uploaded document for re-classification and field extraction by the AI pipeline. Useful when a document was misclassified or when AI model improvements are available.",
+ *   "requestShape": {
+ *     "documentId": "string (required)",
+ *     "reason": "string (required, one of the REPROCESS_REASONS enum values)"
+ *   }
+ * }
+ */
+documentsRouter.post(
+  '/reprocess',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _parsedReprocess = ReprocessSchema.safeParse(req.body);
+    if (!_parsedReprocess.success) {
+      return res.status(400).json(fail('Missing required field: documentId'));
+    }
+    const { documentId, reason } = _parsedReprocess.data;
+
+    const reasonStr = reason ? String(reason) : 'manual_reprocess';
+    const validReasons = Object.values(REPROCESS_REASONS);
+
+    if (!validReasons.includes(reasonStr as (typeof validReasons)[number])) {
+      return res
+        .status(400)
+        .json(
+          fail(`Invalid reason. Must be one of: ${validReasons.join(', ')}`),
+        );
+    }
+
+    try {
+      const result = await documentReprocessingService.queueForReprocessing(
+        String(documentId),
+        reasonStr as (typeof validReasons)[number],
+        getUserId(req),
+      );
+
+      await auditLogService.log({
+        userId: getUserId(req),
+        action: 'DOCUMENT_REPROCESSED',
+        resource: 'document',
+        resourceId: String(documentId),
+        details: {
+          reason: reasonStr,
+          reasonDescription: getReprocessReasonDescription(
+            reasonStr as (typeof validReasons)[number],
+          ),
+        },
+        req,
+      });
+
+      return res.status(200).json(ok(result));
+    } catch (error: unknown) {
+      logger.error('Failed to reprocess document', {
+        error: safeError(error, 'Internal server error'),
+        documentId: String(documentId),
+      });
+      return res.status(500).json(fail('Failed to reprocess document.'));
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "List Reprocess Reasons",
+ *   "auth": "eligibility_worker",
+ *   "description": "Returns the enumerated list of valid document reprocessing reasons with human-readable labels. Used to populate the reprocess modal dropdown."
+ * }
+ */
+documentsRouter.get(
+  '/reprocess-reasons',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (_req: Request, res: Response) => {
+    return res.status(200).json(
+      ok(
+        Object.values(REPROCESS_REASONS).map((r) => ({
+          value: r,
+          label: getReprocessReasonDescription(r),
+        })),
+      ),
+    );
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Document Review Queue",
+ *   "auth": "eligibility_worker",
+ *   "description": "Returns all documents currently in a pending review state (pending_from_applicant, pending_review, in_review), joined with case and program details. Up to 200 results, ordered by upload date. Access is HIPAA-audit-logged."
+ * }
+ */
+documentsRouter.get(
+  '/review-queue',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      if (!req.rlsDb) {
+        return res.status(403).json(fail('Tenant-scoped access is required'));
+      }
+      const requestDb = req.rlsDb;
+      const PENDING_STATUSES = [
+        'pending_from_applicant',
+        'pending_review',
+        'in_review',
+      ];
+
+      const rows = await requestDb
+        .select({
+          queueId: documentReviewQueue.id,
+          caseId: documentReviewQueue.caseId,
+          applicantName: documentReviewQueue.applicantName,
+          requestedVerificationType:
+            documentReviewQueue.requestedVerificationType,
+          status: documentReviewQueue.status,
+          priority: documentReviewQueue.priority,
+          createdAt: documentReviewQueue.createdAt,
+          assignedTo: documentReviewQueue.assignedTo,
+          caseNumber: cases.caseNumber,
+          program: cases.program,
+        })
+        .from(documentReviewQueue)
+        .leftJoin(cases, eq(documentReviewQueue.caseId, cases.id))
+        .where(inArray(documentReviewQueue.status, PENDING_STATUSES))
+        .orderBy(desc(documentReviewQueue.createdAt))
+        .limit(200);
+
+      auditLogService
+        .logSensitiveAccess(
+          req.user?.id || 'unknown',
+          'document_review_queue',
+          'all',
+          ['applicantName', 'caseNumber'],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[documents] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      return res.status(200).json(ok({ queue: rows }));
+    } catch (error: unknown) {
+      logger.error('Failed to fetch document review queue', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json(fail('Failed to fetch document review queue.'));
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Checklist Document Requests for Case",
+ *   "auth": "eligibility_worker",
+ *   "description": "Returns all persisted document checklist requests for a case, including who requested each item and when. Includes eligibility worker display names. Used to render the 'Requested' badge on the document checklist."
+ * }
+ */
+documentsRouter.get(
+  '/missing-requests/requests-for-case/:caseId',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsedCaseId = Number(req.params.caseId);
+    if (!Number.isFinite(parsedCaseId) || parsedCaseId <= 0) {
+      return res.status(400).json(fail('caseId must be a positive integer'));
+    }
+    if (!req.rlsDb || !(await findRequestTenantCase(req, parsedCaseId))) {
+      return res.status(404).json(fail('Case not found'));
+    }
+    const requestDb = req.rlsDb;
+
+    try {
+      const [caseRow] = await requestDb
+        .select({ applicationData: cases.applicationData })
+        .from(cases)
+        .where(eq(cases.id, parsedCaseId))
+        .limit(1);
+
+      if (!caseRow) {
+        return res.status(404).json(fail('Case not found'));
+      }
+
+      const appData =
+        (caseRow.applicationData as Record<string, unknown> | null) ?? {};
+      const rawRequests =
+        (appData.checklistRequests as Record<
+          string,
+          {
+            requestedAt: string;
+            requestedBy: string;
+            label: string;
+            originalRequestedAt?: string;
+          }
+        >) ?? {};
+
+      // Resolve eligibility worker display names for all unique requestedBy user IDs.
+      const userIds = [
+        ...new Set(
+          Object.values(rawRequests)
+            .map((r) => r.requestedBy)
+            .filter((id) => !!id && id !== 'system'),
+        ),
+      ];
+
+      const nameMap = new Map<string, string>();
+      if (userIds.length > 0) {
+        const userRows = await requestDb
+          .select({
+            id: users.id,
+            fullName: users.fullName,
+            firstName: users.firstName,
+            lastName: users.lastName,
+            username: users.username,
+          })
+          .from(users)
+          .where(inArray(users.id, userIds))
+          .limit(userIds.length);
+
+        for (const u of userRows) {
+          const display =
+            u.fullName ||
+            [u.firstName, u.lastName].filter(Boolean).join(' ') ||
+            u.username;
+          nameMap.set(u.id, display);
+        }
+      }
+
+      const checklistRequests = Object.fromEntries(
+        Object.entries(rawRequests).map(([itemId, record]) => [
+          itemId,
+          {
+            ...record,
+            requestedByName:
+              nameMap.get(record.requestedBy) ?? record.requestedBy ?? null,
+          },
+        ]),
+      );
+
+      return res.status(200).json(ok({ checklistRequests }));
+    } catch (error: unknown) {
+      logger.error('Failed to fetch checklist requests for case', {
+        error: safeError(error, 'Internal server error'),
+        caseId: parsedCaseId,
+      });
+      return res.status(500).json(fail('Failed to fetch checklist requests.'));
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Send Document Request to Applicant",
+ *   "auth": "eligibility_worker",
+ *   "description": "Sends a document-request notification to an applicant from the checklist panel and persists the request in the case record. Idempotent — re-requesting the same item updates the timestamp. Notifies the applicant via the notification service.",
+ *   "requestShape": {
+ *     "caseId": "number (required)",
+ *     "checklistItemId": "string (required)",
+ *     "checklistItemLabel": "string (required)"
+ *   }
+ * }
+ */
+documentsRouter.post(
+  '/missing-requests/request-item',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const _parsedRequestItem = RequestChecklistItemSchema.safeParse(req.body);
+    if (!_parsedRequestItem.success) {
+      return res
+        .status(400)
+        .json(
+          fail(
+            'Missing required fields: caseId, checklistItemId, checklistItemLabel',
+          ),
+        );
+    }
+    const { caseId, checklistItemId, checklistItemLabel } =
+      _parsedRequestItem.data;
+
+    const parsedCaseId = Number(caseId);
+    if (!Number.isFinite(parsedCaseId) || parsedCaseId <= 0) {
+      return res.status(400).json(fail('caseId must be a positive integer'));
+    }
+    if (!req.rlsDb || !(await findRequestTenantCase(req, parsedCaseId))) {
+      return res.status(404).json(fail('Case not found'));
+    }
+    const requestDb = req.rlsDb;
+
+    try {
+      const [caseRow] = await requestDb
+        .select({
+          householdId: cases.householdId,
+          caseNumber: cases.caseNumber,
+          program: cases.program,
+          applicationData: cases.applicationData,
+        })
+        .from(cases)
+        .where(eq(cases.id, parsedCaseId))
+        .limit(1);
+
+      if (!caseRow) {
+        return res.status(404).json(fail('Case not found'));
+      }
+
+      const [householdRow] = await requestDb
+        .select({ primaryUserId: households.primaryUserId })
+        .from(households)
+        .where(eq(households.id, caseRow.householdId))
+        .limit(1);
+
+      const applicantUserId = householdRow?.primaryUserId ?? null;
+
+      const requestedAt = new Date();
+      const label = String(checklistItemLabel);
+      const itemId = String(checklistItemId);
+      const program = caseRow.program ?? 'your program';
+      const caseRef = caseRow.caseNumber ?? `Case #${parsedCaseId}`;
+      const requestedBy = req.user?.id || 'system';
+
+      // Determine originalRequestedAt: set on the first re-request, never overwritten.
+      const existingAppData =
+        (caseRow.applicationData as Record<string, unknown> | null) ?? {};
+      const existingRequests =
+        (existingAppData.checklistRequests as Record<
+          string,
+          { requestedAt?: string; originalRequestedAt?: string }
+        >) ?? {};
+      const existingRecord = existingRequests[itemId];
+      const originalRequestedAt: string | null =
+        existingRecord?.originalRequestedAt ??
+        (existingRecord?.requestedAt ? existingRecord.requestedAt : null);
+
+      // Resolve eligibility worker display name for the response.
+      let requestedByName: string | null = null;
+      if (requestedBy !== 'system') {
+        const [workerRow] = await requestDb
+          .select({
+            fullName: users.fullName,
+            firstName: users.firstName,
+            lastName: users.lastName,
+            username: users.username,
+          })
+          .from(users)
+          .where(eq(users.id, requestedBy))
+          .limit(1);
+        if (workerRow) {
+          requestedByName =
+            workerRow.fullName ||
+            [workerRow.firstName, workerRow.lastName]
+              .filter(Boolean)
+              .join(' ') ||
+            workerRow.username;
+        }
+      }
+
+      // Persist request into cases.applicationData.checklistRequests so the
+      // badge survives page reloads. Re-requesting the same item updates the
+      // timestamp but never overwrites originalRequestedAt (set once on first
+      // re-request so the full follow-up trail is durable).
+      const itemRecord = originalRequestedAt
+        ? sql`jsonb_build_object('requestedAt', ${requestedAt.toISOString()}::text, 'requestedBy', ${requestedBy}::text, 'label', ${label}::text, 'originalRequestedAt', ${originalRequestedAt}::text)`
+        : sql`jsonb_build_object('requestedAt', ${requestedAt.toISOString()}::text, 'requestedBy', ${requestedBy}::text, 'label', ${label}::text)`;
+
+      await requestDb
+        .update(cases)
+        .set({
+          applicationData: sql`COALESCE(${cases.applicationData}, '{}'::jsonb) || jsonb_build_object('checklistRequests', COALESCE(${cases.applicationData}->'checklistRequests', '{}'::jsonb) || jsonb_build_object(${itemId}::text, ${itemRecord}))`,
+        })
+        .where(eq(cases.id, parsedCaseId));
+
+      if (applicantUserId) {
+        await notificationService.createNotification({
+          userId: applicantUserId,
+          type: 'documents',
+          title: 'Document requested',
+          message: `Your eligibility worker has requested the following document for ${program}: ${label}. Please upload it to avoid delays.`,
+          priority: 'high',
+          relatedEntityType: 'case',
+          relatedEntityId: String(parsedCaseId),
+          actionUrl: `/upload-documents?caseId=${parsedCaseId}&required=${encodeURIComponent(label)}`,
+          metadata: { checklistItemId: itemId, caseRef },
+        });
+      } else {
+        logger.warn(
+          'Document request: no applicant userId found — notification skipped',
+          {
+            caseId: parsedCaseId,
+          },
+        );
+      }
+
+      try {
+        await auditLogService.log({
+          userId: requestedBy,
+          action: 'DOCUMENT_REQUEST_SENT',
+          resource: 'case',
+          resourceId: String(parsedCaseId),
+          details: {
+            checklistItemId: itemId,
+            checklistItemLabel: label,
+            applicantUserId: applicantUserId ?? 'unknown',
+            eligibilityWorkerName: requestedByName ?? 'unknown',
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      logger.info('Document request sent from checklist panel', {
+        eligibilityWorkerId: requestedBy,
+        caseId: parsedCaseId,
+        checklistItemId: itemId,
+        applicantUserId: applicantUserId ?? 'unknown',
+      });
+
+      return res.status(200).json(
+        ok({
+          requestedAt: requestedAt.toISOString(),
+          requestedByName,
+          originalRequestedAt,
+        }),
+      );
+    } catch (error: unknown) {
+      logger.error('Failed to send document request from checklist', {
+        error: safeError(error, 'Internal server error'),
+        caseId: parsedCaseId,
+      });
+      return res
+        .status(500)
+        .json(fail('Failed to send document request. Please try again.'));
+    }
+  }),
+);
+
+const REREQUEST_THRESHOLD_CATEGORY = 'document_requests';
+const REREQUEST_THRESHOLD_KEY_PREFIX = 'rerequest_threshold_days';
+const REREQUEST_THRESHOLD_GLOBAL = `${REREQUEST_THRESHOLD_KEY_PREFIX}.GLOBAL`;
+const REREQUEST_DEFAULT_DAYS = 7;
+
+/**
+ * @apiDoc {
+ *   "title": "Get Re-request Threshold",
+ *   "auth": "eligibility_worker",
+ *   "description": "Returns the configured document re-request staleness threshold in days for a specific program (or GLOBAL fallback). Query param: program (SNAP | MEDICAID | TANF | LIHEAP). Default is 7 days."
+ * }
+ */
+documentsRouter.get(
+  '/rerequest-threshold',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'platform_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const program = req.query.program
+      ? String(req.query.program).toUpperCase()
+      : null;
+    try {
+      let thresholdDays: number | null = null;
+
+      if (program) {
+        const programKey = `${REREQUEST_THRESHOLD_KEY_PREFIX}.${program}`;
+        const programResult = await db.execute<{ setting_value: unknown }>(sql`
+          SELECT setting_value
+          FROM admin_config_settings
+          WHERE category = ${REREQUEST_THRESHOLD_CATEGORY}
+            AND setting_key = ${programKey}
+            AND is_active = true
+          LIMIT 1
+        `);
+        const programRow = (programResult.rows ?? [])[0];
+        if (programRow) {
+          const raw = programRow.setting_value;
+          const parsed =
+            typeof raw === 'number' ? raw : parseInt(String(raw), 10);
+          if (Number.isFinite(parsed) && parsed > 0) thresholdDays = parsed;
+        }
+      }
+
+      if (thresholdDays === null) {
+        const globalResult = await db.execute<{ setting_value: unknown }>(sql`
+          SELECT setting_value
+          FROM admin_config_settings
+          WHERE category = ${REREQUEST_THRESHOLD_CATEGORY}
+            AND setting_key = ${REREQUEST_THRESHOLD_GLOBAL}
+            AND is_active = true
+          LIMIT 1
+        `);
+        const globalRow = (globalResult.rows ?? [])[0];
+        if (globalRow) {
+          const raw = globalRow.setting_value;
+          const parsed =
+            typeof raw === 'number' ? raw : parseInt(String(raw), 10);
+          if (Number.isFinite(parsed) && parsed > 0) thresholdDays = parsed;
+        }
+      }
+
+      return res.status(200).json(
+        ok({
+          thresholdDays: thresholdDays ?? REREQUEST_DEFAULT_DAYS,
+          program: program ?? 'GLOBAL',
+          source: thresholdDays !== null ? 'db' : 'default',
+        }),
+      );
+    } catch (error: unknown) {
+      logger.error('Failed to fetch rerequest threshold', {
+        error: safeError(error, 'Internal server error'),
+        program,
+      });
+      return res.status(200).json(
+        ok({
+          thresholdDays: REREQUEST_DEFAULT_DAYS,
+          program: program ?? 'GLOBAL',
+          source: 'default',
+        }),
+      );
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Get All Re-request Thresholds",
+ *   "auth": "supervisor",
+ *   "description": "Returns all configured per-program and global document re-request staleness thresholds. Used by the supervisor settings page to display and edit threshold values."
+ * }
+ */
+documentsRouter.get(
+  '/rerequest-threshold-all',
+  requireRole('supervisor', 'program_admin', 'platform_admin'),
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const result = await db.execute<{
+        setting_key: string;
+        setting_value: unknown;
+        updated_at: unknown;
+        last_modified_by: unknown;
+      }>(sql`
+        SELECT setting_key, setting_value, updated_at, last_modified_by
+        FROM admin_config_settings
+        WHERE category = ${REREQUEST_THRESHOLD_CATEGORY}
+          AND setting_key LIKE ${REREQUEST_THRESHOLD_KEY_PREFIX + '.%'}
+          AND is_active = true
+        ORDER BY setting_key
+      `);
+
+      const rows = result.rows ?? [];
+      const thresholds = rows.map((row) => {
+        const keyParts = String(row.setting_key).split('.');
+        const programCode = keyParts.slice(1).join('.') || 'GLOBAL';
+        const raw = row.setting_value;
+        const days = typeof raw === 'number' ? raw : parseInt(String(raw), 10);
+        return {
+          program: programCode,
+          thresholdDays:
+            Number.isFinite(days) && days > 0 ? days : REREQUEST_DEFAULT_DAYS,
+          updatedAt: row.updated_at ?? null,
+          lastModifiedBy: row.last_modified_by ?? null,
+        };
+      });
+
+      const hasGlobal = thresholds.some((t) => t.program === 'GLOBAL');
+      if (!hasGlobal) {
+        thresholds.unshift({
+          program: 'GLOBAL',
+          thresholdDays: REREQUEST_DEFAULT_DAYS,
+          updatedAt: null,
+          lastModifiedBy: null,
+        });
+      }
+
+      return res.status(200).json(ok({ thresholds }));
+    } catch (error: unknown) {
+      logger.error('Failed to fetch all rerequest thresholds', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res
+        .status(500)
+        .json(fail('Failed to fetch rerequest thresholds.'));
+    }
+  }),
+);
+
+/**
+ * @apiDoc {
+ *   "title": "Update Re-request Threshold",
+ *   "auth": "supervisor",
+ *   "description": "Sets the document re-request staleness threshold for a specific program (or globally). Changes take effect immediately without a deployment.",
+ *   "requestShape": {
+ *     "program": "string (optional, defaults to 'GLOBAL')",
+ *     "thresholdDays": "number (required, integer 1–365)"
+ *   }
+ * }
+ */
+documentsRouter.put(
+  '/rerequest-threshold',
+  requireRole('supervisor', 'program_admin', 'platform_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const _parsedThreshold = UpdateRerequestThresholdSchema.safeParse(req.body);
+    if (!_parsedThreshold.success) {
+      return res
+        .status(400)
+        .json(fail('thresholdDays must be an integer between 1 and 365'));
+    }
+    const { program: rawProgram, thresholdDays: rawDays } =
+      _parsedThreshold.data;
+
+    const programCode = rawProgram
+      ? String(rawProgram).toUpperCase()
+      : 'GLOBAL';
+    const thresholdDays =
+      typeof rawDays === 'number'
+        ? rawDays
+        : parseInt(String(rawDays ?? ''), 10);
+
+    if (
+      !Number.isFinite(thresholdDays) ||
+      thresholdDays < 1 ||
+      thresholdDays > 365
+    ) {
+      return res
+        .status(400)
+        .json(fail('thresholdDays must be an integer between 1 and 365'));
+    }
+
+    const settingKey = `${REREQUEST_THRESHOLD_KEY_PREFIX}.${programCode}`;
+    const modifiedBy = (req.user as { id?: string } | undefined)?.id ?? null;
+
+    try {
+      const existing = await db.execute<{ id: number }>(sql`
+        SELECT id FROM admin_config_settings
+        WHERE category = ${REREQUEST_THRESHOLD_CATEGORY}
+          AND setting_key = ${settingKey}
+        LIMIT 1
+      `);
+
+      const existingRow = (existing.rows ?? [])[0];
+
+      if (existingRow) {
+        await db.execute(sql`
+          UPDATE admin_config_settings
+          SET setting_value    = ${thresholdDays}::jsonb,
+              last_modified_by = ${modifiedBy},
+              is_active        = true,
+              updated_at       = NOW()
+          WHERE id = ${existingRow.id}
+        `);
+      } else {
+        const displayName =
+          programCode === 'GLOBAL'
+            ? 'Re-request Staleness Threshold (Global)'
+            : `Re-request Staleness Threshold (${programCode})`;
+        await db.execute(sql`
+          INSERT INTO admin_config_settings
+            (category, setting_key, setting_value, setting_type, display_name, description,
+             is_active, last_modified_by, created_at, updated_at)
+          VALUES (
+            ${REREQUEST_THRESHOLD_CATEGORY},
+            ${settingKey},
+            ${thresholdDays}::jsonb,
+            'number',
+            ${displayName},
+            'Days after which a document request is considered stale and the Re-request button appears.',
+            true,
+            ${modifiedBy},
+            NOW(),
+            NOW()
+          )
+        `);
+      }
+
+      try {
+        await auditLogService.log({
+          userId: modifiedBy ?? 'system',
+          action: 'REREQUEST_THRESHOLD_UPDATED',
+          resource: 'admin_config_settings',
+          resourceId: `${REREQUEST_THRESHOLD_CATEGORY}:${settingKey}`,
+          details: { program: programCode, thresholdDays },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      logger.info('Re-request threshold updated', {
+        program: programCode,
+        thresholdDays,
+        modifiedBy,
+      });
+
+      return res.status(200).json(
+        ok({
+          program: programCode,
+          thresholdDays,
+          message: `Re-request threshold for ${programCode} set to ${thresholdDays} day(s)`,
+        }),
+      );
+    } catch (error: unknown) {
+      logger.error('Failed to update rerequest threshold', {
+        error: safeError(error, 'Internal server error'),
+        program: programCode,
+      });
+      return res
+        .status(500)
+        .json(fail('Failed to update re-request threshold.'));
+    }
+  }),
+);
+
+/**
+ * DELETE /api/documents/missing-requests/cancel-request
+ *
+ * Lets a eligibility worker cancel (remove) a pending checklist document request that
+ * was previously created via POST /missing-requests/request-item (Task #1644).
+ *
+ * Removes the item key from cases.applicationData.checklistRequests so the
+ * "Requested" badge is cleared for all eligibility workers on next load.
+ *
+ * Body: { caseId: number, checklistItemId: string }
+ * Returns: { data: { cancelled: true } }
+ */
+/** @apiDoc {"title":"Delete Cancel Request","auth":"role-restricted","description":"Permanently removes the cancel request record identified by the path parameter. Requires appropriate role."} */
+documentsRouter.delete(
+  '/missing-requests/cancel-request',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const _parsedCancelRequest = CancelChecklistRequestSchema.safeParse(
+      req.body,
+    );
+    if (!_parsedCancelRequest.success) {
+      return res
+        .status(400)
+        .json(fail('Missing required fields: caseId, checklistItemId'));
+    }
+    const { caseId, checklistItemId } = _parsedCancelRequest.data;
+
+    const parsedCaseId = Number(caseId);
+    if (!Number.isFinite(parsedCaseId) || parsedCaseId <= 0) {
+      return res.status(400).json(fail('caseId must be a positive integer'));
+    }
+    if (!req.rlsDb || !(await findRequestTenantCase(req, parsedCaseId))) {
+      return res.status(404).json(fail('Case not found'));
+    }
+    const requestDb = req.rlsDb;
+
+    const itemId = String(checklistItemId);
+
+    try {
+      let caseHold = { held: true, reasons: ['Legal hold check unavailable'] };
+      try {
+        caseHold = await legalHoldService.checkLegalHold(
+          'case',
+          String(parsedCaseId),
+        );
+      } catch (holdErr) {
+        logger.error('Legal hold check failed — defaulting to blocked', {
+          holdErr,
+        });
+      }
+      if (caseHold.held) {
+        legalHoldService
+          .logBlockedDeletion(
+            'case',
+            String(parsedCaseId),
+            caseHold.reasons,
+            req.user?.id || 'system',
+          )
+          .catch((err) => logger.error('Legal hold audit log failed', { err }));
+        return res.status(403).json(fail('Deletion blocked by legal hold'));
+      }
+
+      const [caseRow] = await requestDb
+        .select({ id: cases.id })
+        .from(cases)
+        .where(eq(cases.id, parsedCaseId))
+        .limit(1);
+
+      if (!caseRow) {
+        return res.status(404).json(fail('Case not found'));
+      }
+
+      await requestDb
+        .update(cases)
+        .set({
+          applicationData: sql`COALESCE(${cases.applicationData}, '{}'::jsonb) || jsonb_build_object('checklistRequests', (COALESCE(${cases.applicationData}->'checklistRequests', '{}'::jsonb)) - ${itemId}::text)`,
+        })
+        .where(eq(cases.id, parsedCaseId));
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'DOCUMENT_REQUEST_CANCELLED',
+          resource: 'case',
+          resourceId: String(parsedCaseId),
+          details: { checklistItemId: itemId },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      logger.info('Checklist document request cancelled', {
+        eligibilityWorkerId: req.user?.id,
+        caseId: parsedCaseId,
+        checklistItemId: itemId,
+      });
+
+      return res.status(200).json(ok({ cancelled: true }));
+    } catch (error: unknown) {
+      logger.error('Failed to cancel checklist document request', {
+        error: safeError(error, 'Internal server error'),
+        caseId: parsedCaseId,
+      });
+      return res.status(500).json(fail('Failed to cancel document request.'));
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Missing Requests","auth":"role-restricted","description":"Returns a list of missing requests records in the Documents domain. Requires appropriate role."} */
+documentsRouter.get(
+  '/missing-requests',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      if (!req.rlsDb) {
+        return res.status(403).json(fail('Tenant-scoped access is required'));
+      }
+      const requestDb = req.rlsDb;
+      const PENDING_STATUSES = [
+        'pending_from_applicant',
+        'pending_review',
+        'in_review',
+      ];
+
+      const rows = await requestDb
+        .select({
+          queueId: documentReviewQueue.id,
+          caseId: documentReviewQueue.caseId,
+          applicantName: documentReviewQueue.applicantName,
+          requestedVerificationType:
+            documentReviewQueue.requestedVerificationType,
+          status: documentReviewQueue.status,
+          priority: documentReviewQueue.priority,
+          createdAt: documentReviewQueue.createdAt,
+          assignedTo: documentReviewQueue.assignedTo,
+          caseNumber: cases.caseNumber,
+          program: cases.program,
+        })
+        .from(documentReviewQueue)
+        .leftJoin(cases, eq(documentReviewQueue.caseId, cases.id))
+        .where(inArray(documentReviewQueue.status, PENDING_STATUSES))
+        .orderBy(desc(documentReviewQueue.createdAt))
+        .limit(200);
+
+      const DUE_DAYS = 10;
+      const now = Date.now();
+
+      const missingCases = rows.map((row) => {
+        const requestDate = row.createdAt
+          ? new Date(row.createdAt)
+          : new Date();
+        const dueDate = new Date(
+          requestDate.getTime() + DUE_DAYS * 24 * 60 * 60 * 1000,
+        );
+        const msOverdue = now - dueDate.getTime();
+        const daysOverdue = Math.max(
+          0,
+          Math.floor(msOverdue / (1000 * 60 * 60 * 24)),
+        );
+        const dueSoon =
+          daysOverdue === 0 &&
+          dueDate.getTime() - now < 3 * 24 * 60 * 60 * 1000 &&
+          dueDate.getTime() > now;
+
+        return {
+          id: row.queueId.toString(),
+          caseNumber: row.caseNumber || `REQ-${row.queueId}`,
+          clientName: row.applicantName || 'Unknown',
+          program: row.program || 'SNAP',
+          missingDocuments: row.requestedVerificationType
+            ? [row.requestedVerificationType]
+            : ['Document Required'],
+          requestDate: requestDate.toISOString().split('T')[0],
+          dueDate: dueDate.toISOString().split('T')[0],
+          daysOverdue,
+          remindersSent: 0,
+          lastContact: 'N/A',
+          contactMethod: 'none' as const,
+          _dueSoon: dueSoon,
+        };
+      });
+
+      const stats = {
+        total: missingCases.length,
+        overdue: missingCases.filter((c) => c.daysOverdue > 0).length,
+        dueSoon: missingCases.filter((c) => c._dueSoon).length,
+        noContact: missingCases.filter((c) => c.contactMethod === 'none')
+          .length,
+        awaitingResponse: missingCases.filter((c: Record<string, unknown>) =>
+          (c.status as string | undefined)?.includes('pending'),
+        ).length,
+      };
+
+      const casesOut = missingCases.map(({ _dueSoon, ...rest }) => rest);
+
+      auditLogService
+        .logSensitiveAccess(
+          req.user?.id || 'unknown',
+          'missing_document_requests',
+          'all',
+          ['applicantName', 'caseNumber'],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[documents] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.status(200).json(ok({ cases: casesOut, stats }));
+    } catch (error: unknown) {
+      logger.error('Failed to fetch missing document requests', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json(fail('Failed to fetch missing document requests.'));
+    }
+  }),
+);
+
+/**
+ * POST /api/documents/check-compliance
+ * Authenticated endpoint — runs the Document Verdict Engine for a stored
+ * document against a jurisdiction and returns a DocumentVerdict.
+ * Requires eligibility_worker role or above.
+ */
+/** @apiDoc {"title":"Create Check Compliance","auth":"role:eligibility_worker","description":"Creates a new check compliance record. Requires eligibility_worker role.","requestShape":{"documentId":"required","jurisdictionCode":"required"}} */
+documentsRouter.post(
+  '/check-compliance',
+  requireRole('eligibility_worker'),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = CheckComplianceSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.issues,
+      });
+    }
+
+    const { documentId, jurisdictionCode } = parsed.data;
+
+    try {
+      const { documentVerdictEngine } =
+        await import('../../../documents/verification/documentVerdictEngine.service');
+
+      const verdict = await documentVerdictEngine.runVerdict({
+        documentId,
+        jurisdictionCode,
+        persist: true,
+      });
+
+      logger.info('[DOCUMENTS][CHECK_COMPLIANCE]', {
+        documentId,
+        jurisdictionCode,
+        verdict: verdict.verdict,
+        userId: req.user?.id ?? 'system',
+      });
+
+      return res.json(
+        ok({
+          documentId,
+          jurisdictionCode,
+          verdict: verdict.verdict,
+          plainLanguageSummary: verdict.plainLanguageSummary,
+          programsSatisfied: verdict.programsSatisfied,
+          programsRejected: verdict.programsRejected,
+          qualityScore: verdict.qualityScore,
+          requirementResults: verdict.requirementResults,
+          evaluatedAt: verdict.evaluatedAt,
+        }),
+      );
+    } catch (error: unknown) {
+      logger.error('Document compliance check failed', {
+        documentId,
+        jurisdictionCode,
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json(fail('Compliance check failed.'));
+    }
+  }),
+);

@@ -1,0 +1,54 @@
+// @control(42CFR/205.10-a): Adverse action notices require documented casework evidence stored as case notes
+// @control(NIST-800-53/AU-3): Case notes include authorId, authorRole, and timestamp for complete auditability
+/**
+ * BC-01 CaseManagement — Case Notes Service
+ *
+ * Domain boundary for case note read and write operations.
+ * Access restricted to eligibility_worker and above (enforced at route layer).
+ *
+ * 45 CFR § 205.10(a) — Adverse action notices require documented casework evidence.
+ */
+import { requireTenantDb } from '../../api/db/tenantRlsContext';
+import { desc, eq } from 'drizzle-orm';
+
+export interface CaseNoteInsert {
+  caseId: number;
+  authorId: string;
+  authorName: string;
+  authorRole: string | null;
+  subject?: string | null;
+  content: string;
+  noteType?: string;
+  isPrivate?: boolean;
+}
+
+class CaseNotesService {
+  async getByCase(caseId: number) {
+    const { caseNotes } = await import('../../cases/determinations/schema/eligibility.schema');
+    return requireTenantDb()
+      .select()
+      .from(caseNotes)
+      .where(eq(caseNotes.caseId, caseId))
+      .orderBy(desc(caseNotes.createdAt));
+  }
+
+  async create(data: CaseNoteInsert) {
+    const { caseNotes } = await import('../../cases/determinations/schema/eligibility.schema');
+    const [row] = await requireTenantDb()
+      .insert(caseNotes)
+      .values({
+        caseId: data.caseId,
+        authorId: data.authorId,
+        authorName: data.authorName,
+        authorRole: data.authorRole,
+        subject: data.subject ?? null,
+        content: data.content,
+        noteType: data.noteType ?? 'general',
+        isPrivate: data.isPrivate ?? false,
+      })
+      .returning();
+    return row;
+  }
+}
+
+export const caseNotesService = new CaseNotesService();

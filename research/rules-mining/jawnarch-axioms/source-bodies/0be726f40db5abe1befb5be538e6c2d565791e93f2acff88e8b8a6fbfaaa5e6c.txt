@@ -1,0 +1,35 @@
+import { and, eq, or, sql, type SQL } from 'drizzle-orm';
+import { aiIntakeSessions, cases } from '../../cases/determinations/schema/eligibility.schema';
+import { hasMinimumRole, type UserRole } from '../../shared/auth/rbac';
+
+interface IntakeSessionActor {
+  id: string;
+  tenantId: string;
+  role: UserRole;
+}
+
+/**
+ * A session belongs to its creator. An assigned worker may also access a
+ * case-linked session, while operational supervisors may see their tenant's
+ * sessions. Unlinked sessions have no inferred case assignment.
+ */
+export function visibleIntakeSessions(actor: IntakeSessionActor): SQL {
+  const tenantScope = eq(aiIntakeSessions.tenantId, actor.tenantId);
+  if (hasMinimumRole(actor.role, 'supervisor')) return tenantScope;
+
+  const assignedCase = hasMinimumRole(actor.role, 'eligibility_worker')
+    ? sql`EXISTS (
+        SELECT 1 FROM ${cases}
+        WHERE ${cases.id}::text = ${aiIntakeSessions.context}->>'caseId'
+          AND ${cases.tenantId} = ${actor.tenantId}
+          AND ${cases.assignedEligibilityWorkerId} = ${actor.id}
+          AND ${cases.jurisdictionCode} = ${aiIntakeSessions.context}->>'jurisdictionCode'
+          AND ${cases.program}::text = ${aiIntakeSessions.context}->>'programCode'
+      )`
+    : sql`FALSE`;
+
+  return and(
+    tenantScope,
+    or(sql`${aiIntakeSessions.context}->>'userId' = ${actor.id}`, assignedCase),
+  )!;
+}

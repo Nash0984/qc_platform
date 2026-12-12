@@ -1,0 +1,42 @@
+import { Router, type NextFunction } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { getFnsPerBenchmark } from '../../engine/policy/configLookup.service';
+
+const router = Router();
+const routeLogger = createLogger('config.routes');
+
+// GET /api/config/fns-per
+// Read-only endpoint returning the FNS national Payment Error Rate (PER)
+// reference benchmark stored in program_rules under key
+// 'fns.per.national_reference' (7 CFR 275.23).
+//
+// Accessible to any authenticated staff member (supervisor, qc_reviewer,
+// eligibility_worker, etc.) so SupervisorCockpit and QCWorkspace can display
+// the admin-configured value without requiring platform_admin.
+//
+// Admins write the value via PUT /api/admin/program-rules/fns.per.national_reference
+// which remains restricted to platform_admin.
+/** @apiDoc {"title":"List Fns Per","auth":"user","description":"Returns a list of fns per records in the Other domain. Requires authentication."} */
+router.get(
+  '/fns-per',
+  requireAuth,
+  asyncHandler(async (_req, res, next: NextFunction): Promise<void> => {
+    try {
+      const result = await getFnsPerBenchmark();
+      res.json({
+        success: true,
+        per: result.per,
+        configuredAt: result.configuredAt,
+      });
+    } catch (error) {
+      routeLogger.error('Failed to fetch FNS PER benchmark', {
+        error: String(error),
+      });
+      next(error);
+    }
+  }),
+);
+
+export default router;

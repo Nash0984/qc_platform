@@ -1,0 +1,448 @@
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  serial,
+  date,
+  index,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import {
+  jurisdictionEnum,
+  organizationTypeEnum,
+  programEnum,
+  tenantTypeEnum,
+} from '../../../shared/schema/enums';
+import { programCodeEnum } from '../../../shared/schema/programs';
+import { jurisdictions } from './jurisdictions.schema';
+
+export const tenants = pgTable('tenants', {
+  id: varchar('id').primaryKey(),
+  slug: text('slug'),
+  name: text('name'),
+  /**
+   * G-4 (Task #8809) — Tenant type enum.
+   * Enforced at DB level via the `tenant_type` pgEnum.
+   * Aligned with ADR-026 administrative_layer vocabulary.
+   * Legal basis: Social Security Act § 1101(a)(1); 7 CFR 271.2; 42 CFR 430.10.
+   *
+   * TODO: The DB column is still `text` type (migration created the enum but pre-existing
+   * `type` column was not ALTERed). A follow-on migration should run:
+   *   ALTER TABLE tenants ALTER COLUMN type TYPE tenant_type USING type::tenant_type;
+   * This is safe once any non-enum values are corrected or cleared.
+   */
+  type: tenantTypeEnum('type'),
+  /**
+   * G-4 (Task #8809) — Tenant parent FK.
+   * Self-referential FK to tenants(id) enabling DB-navigable hierarchy.
+   * Navajo Nation and multi-state CBOs may have NULL parentTenantId.
+   */
+  parentTenantId: varchar('parent_tenant_id').references(
+    (): import('drizzle-orm/pg-core').AnyPgColumn => tenants.id,
+  ),
+  status: text('status'),
+  domain: text('domain'),
+  /**
+   * ADR-058 (Task #9223) — Authoritative FK replacing the former `jurisdiction` text column.
+   * Enforces referential integrity: tenant → jurisdictions table (single source of truth).
+   * The old freeform `jurisdiction` column has been dropped (Task #9238).
+   *
+   * Legal basis: HIPAA 45 CFR 164.312(a)(2)(iv); MARS-E 2.2 AC-3; FedRAMP High AC-3/AC-4.
+   */
+  jurisdictionCode: varchar('jurisdiction_code', { length: 10 }).references(
+    () => jurisdictions.code,
+  ),
+  config: jsonb('config'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const jurisdictionOffices = pgTable(
+  'jurisdiction_offices',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 255 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    officeCode: varchar('office_code', { length: 50 }).notNull(),
+    officeName: varchar('office_name', { length: 255 }).notNull(),
+    officeType: varchar('office_type', { length: 50 }).default('LDSS'),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 2 }).notNull(),
+    countyCode: varchar('county_code', { length: 50 }),
+    regionCode: varchar('region_code', { length: 50 }),
+    addressLine1: varchar('address_line1', { length: 255 }),
+    addressLine2: varchar('address_line2', { length: 255 }),
+    city: varchar('city', { length: 100 }),
+    zipCode: varchar('zip_code', { length: 10 }),
+    phone: varchar('phone', { length: 20 }),
+    fax: varchar('fax', { length: 20 }),
+    email: varchar('email', { length: 255 }),
+    isActive: boolean('is_active').default(true),
+    effectiveStartDate: timestamp('effective_start_date'),
+    effectiveEndDate: timestamp('effective_end_date'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_jurisdiction_offices_tenant').on(table.tenantId),
+    index('idx_jurisdiction_offices_state').on(table.jurisdictionCode),
+    index('idx_jurisdiction_offices_county').on(table.countyCode),
+    uniqueIndex('jurisdiction_offices_tenant_id_office_code_key').on(
+      table.tenantId,
+      table.officeCode,
+    ),
+  ],
+);
+
+/**
+ * `partner_organizations` — Contracted CBO / navigator partner registry.
+ *
+ * PURPOSE: Tracks the contractual relationship between JAWN tenants and external
+ * community-based organizations (CBOs) such as food banks, legal aid societies, and
+ * SNAP outreach navigators. Each record represents a single partner entity.
+ * Multi-state CBOs that operate across multiple tenant jurisdictions are linked to
+ * N tenants via `tenant_partner_org_contracts` (many-to-many); single-tenant CBOs
+ * use the direct `tenant_id` FK (made nullable in Task #8809 to support multi-state).
+ *
+ * DISAMBIGUATION: This table is NOT the same as `community_partner_orgs`
+ * (`users/auth/schema/platform.schema.ts`). They serve different purposes:
+ *
+ *   partner_organizations (this table):
+ *     - Contract-oriented: tracks grant numbers, funding sources, contract dates
+ *     - Navigator-aware: tracks `max_active_navigators`, `allowed_programs`
+ *     - Multi-tenant: linked via `tenant_partner_org_contracts` for multi-state CBOs
+ *     - Used by the eligibility engine for outreach program routing
+ *
+ *   community_partner_orgs (platform.schema.ts):
+ *     - API-access-oriented: tracks EIN, API key hash/prefix, rate limits
+ *     - Certification-aware: tracks `max_monthly_certifications`, `certifications_this_month`
+ *     - Single-tenant: always has a NOT NULL `tenant_id`
+ *     - Used by the platform layer for third-party API access control and audit retention
+ *
+ * Legal basis: 7 CFR § 272.5 (community organization SNAP outreach authorization).
+ *
+ * ADR-054 Note (Task #8933): A duplicate FK constraint
+ * (`partner_organizations_tenant_id_fkey`, old hand-named) was removed; the
+ * Drizzle-generated FK (`partner_organizations_tenant_id_tenants_id_fk`) remains.
+ */
+export const partnerOrganizations = pgTable(
+  'partner_organizations',
+  {
+    id: serial('id').primaryKey(),
+    /**
+     * G-3 (Task #8809) — Made nullable to support multi-state CBOs.
+     * Multi-state CBOs (e.g., Benefits Data Trust) that operate across jurisdictions
+     * are linked to N tenants via tenant_partner_org_contracts, not via a single
+     * tenant_id. The FK remains for single-tenant CBO records.
+     * Previous single-tenant records are migrated to tenant_partner_org_contracts.
+     */
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    name: text('name').notNull(),
+    slug: varchar('slug', { length: 100 }).unique(),
+    type: organizationTypeEnum('type').notNull(),
+    address: jsonb('address'),
+    phone: varchar('phone', { length: 20 }),
+    email: varchar('email', { length: 255 }),
+    website: varchar('website', { length: 255 }),
+    grantNumber: varchar('grant_number', { length: 50 }),
+    fundingSource: varchar('funding_source', { length: 100 }),
+    contractStartDate: timestamp('contract_start_date'),
+    contractEndDate: timestamp('contract_end_date'),
+    isActive: boolean('is_active').default(true),
+    maxActiveNavigators: integer('max_active_navigators').default(10),
+    allowedPrograms: jsonb('allowed_programs').default(['snap']),
+    jurisdictions: jsonb('jurisdictions').default(['md']),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+    createdBy: varchar('created_by'),
+  },
+  (table) => [
+    index('idx_partner_orgs_tenant').on(table.tenantId),
+    index('idx_partner_orgs_active').on(table.isActive),
+    index('idx_partner_orgs_slug').on(table.slug),
+  ],
+);
+
+export const tenantConfigurations = pgTable(
+  'tenant_configurations',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id')
+      .references(() => tenants.id)
+      .notNull(),
+    jurisdiction: jurisdictionEnum('jurisdiction').notNull(),
+    program: programEnum('program').notNull(),
+    configKey: varchar('config_key', { length: 100 }).notNull(),
+    configValue: jsonb('config_value').notNull(),
+    description: text('description'),
+    federalBasis: varchar('federal_basis', { length: 100 }),
+    effectiveDate: timestamp('effective_date'),
+    expirationDate: timestamp('expiration_date'),
+    humanValidated: boolean('human_validated').default(false),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_config_tenant').on(table.tenantId),
+    index('idx_config_jurisdiction').on(table.jurisdiction),
+    index('idx_config_program').on(table.program),
+    index('idx_config_key').on(table.configKey),
+  ],
+);
+
+export const counties = pgTable(
+  'counties',
+  {
+    id: serial('id').primaryKey(),
+    code: varchar('code', { length: 10 }).unique().notNull(),
+    name: varchar('name', { length: 255 }).notNull(),
+    fips: varchar('fips', { length: 10 }),
+    region: varchar('region', { length: 100 }),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 2 }),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_counties_code').on(table.code),
+    index('idx_counties_state').on(table.jurisdictionCode),
+  ],
+);
+
+export const dssOffices = pgTable(
+  'dss_offices',
+  {
+    id: serial('id').primaryKey(),
+    countyId: integer('county_id').references(() => counties.id),
+    name: varchar('name', { length: 255 }).notNull(),
+    address: text('address'),
+    city: varchar('city', { length: 100 }),
+    state: varchar('state', { length: 2 }),
+    zipCode: varchar('zip_code', { length: 10 }),
+    phone: varchar('phone', { length: 20 }),
+    fax: varchar('fax', { length: 20 }),
+    email: varchar('email', { length: 255 }),
+    hoursOfOperation: text('hours_of_operation'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [index('idx_dss_offices_county').on(table.countyId)],
+);
+
+export const applicationProgress = pgTable(
+  'application_progress',
+  {
+    id: varchar('id', { length: 50 }).primaryKey(),
+    applicationId: varchar('application_id', { length: 50 }).notNull(),
+    programCode: programCodeEnum('program_code').notNull(),
+    currentStep: integer('current_step').default(1),
+    totalSteps: integer('total_steps').default(7),
+    formData: jsonb('form_data').default({}),
+    lastSavedAt: timestamp('last_saved_at').defaultNow(),
+    expiresAt: timestamp('expires_at'),
+    language: varchar('language', { length: 10 }).default('en'),
+    countyCode: varchar('county_code', { length: 10 }),
+    userId: varchar('user_id', { length: 255 }),
+    isComplete: boolean('is_complete').default(false),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_app_progress_application').on(table.applicationId),
+    index('idx_app_progress_program').on(table.programCode),
+    index('idx_app_progress_user').on(table.userId),
+  ],
+);
+
+/**
+ * user_program_scopes — Task #5086
+ *
+ * Explicit per-user program-access grants.  These rows are AUTHORITATIVE:
+ * when any active row exists for (userId, tenantId) the role-level defaults
+ * in ROLE_PROGRAM_MAPPINGS are bypassed entirely for that user.
+ *
+ * accessLevel hierarchy: view < process < approve < admin
+ *
+ * Legal basis: NIST SP 800-53 Rev5 AC-3, AC-6 (least privilege per account)
+ *              CJIS Policy §5.6 (access control for justice information)
+ *              IRS Pub 1075 §4.4 (individual FTI access authorizations)
+ */
+export const userProgramScopes = pgTable(
+  'user_program_scopes',
+  {
+    id: serial('id').primaryKey(),
+    userId: varchar('user_id', { length: 255 }).notNull(),
+    tenantId: varchar('tenant_id', { length: 255 }),
+    program: varchar('program', { length: 50 }).notNull(),
+    accessLevel: varchar('access_level', { length: 20 })
+      .notNull()
+      .default('view'),
+    grantedBy: varchar('granted_by', { length: 255 }).notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    effectiveDate: timestamp('effective_date').notNull().defaultNow(),
+    expirationDate: timestamp('expiration_date'),
+    notes: text('notes'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('idx_user_program_scopes_unique').on(
+      table.userId,
+      table.tenantId,
+      table.program,
+    ),
+    index('idx_user_program_scopes_user').on(table.userId),
+    index('idx_user_program_scopes_tenant').on(table.tenantId),
+    index('idx_user_program_scopes_program').on(table.program),
+    index('idx_user_program_scopes_active').on(
+      table.isActive,
+      table.effectiveDate,
+      table.expirationDate,
+    ),
+  ],
+);
+
+export type UserProgramScope = typeof userProgramScopes.$inferSelect;
+export type InsertUserProgramScope = typeof userProgramScopes.$inferInsert;
+
+/**
+ * tenant_partner_org_contracts — G-3 (Task #8809)
+ *
+ * Explicit many-to-many join table between `tenants` and `partner_organizations`.
+ * Solves the multi-state CBO problem: organizations like Benefits Data Trust operate
+ * across multiple state tenants. With a single `partner_organizations.tenant_id` (now
+ * nullable) those orgs could only be associated with one tenant at a time.
+ *
+ * This table encodes the contract/scope relationship: which programs a given CBO is
+ * authorized to assist with in which tenant jurisdiction, and for what date range.
+ *
+ * Legal basis: 7 CFR § 272.5 (community organization SNAP outreach authorization)
+ */
+export const tenantPartnerOrgContracts = pgTable(
+  'tenant_partner_org_contracts',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id')
+      .references(() => tenants.id)
+      .notNull(),
+    partnerOrgId: integer('partner_org_id')
+      .references(() => partnerOrganizations.id)
+      .notNull(),
+    /**
+     * JSONB array of programEnum values scoping this contract.
+     * Stored as JSONB (not a native enum array) to avoid Drizzle enum-array
+     * serialization complexity. Validated at the application layer.
+     */
+    allowedPrograms: jsonb('allowed_programs').default([]),
+    contractStart: date('contract_start').notNull(),
+    contractEnd: date('contract_end'),
+    isActive: boolean('is_active').notNull().default(true),
+    notes: text('notes'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('idx_tenant_partner_org_unique').on(
+      table.tenantId,
+      table.partnerOrgId,
+    ),
+    index('idx_tenant_partner_org_tenant').on(table.tenantId),
+    index('idx_tenant_partner_org_partner').on(table.partnerOrgId),
+    index('idx_tenant_partner_org_active').on(table.isActive),
+  ],
+);
+
+export type TenantPartnerOrgContract =
+  typeof tenantPartnerOrgContracts.$inferSelect;
+export type InsertTenantPartnerOrgContract =
+  typeof tenantPartnerOrgContracts.$inferInsert;
+
+export type Tenant = typeof tenants.$inferSelect;
+export type InsertTenant = typeof tenants.$inferInsert;
+
+export type PartnerOrganization = typeof partnerOrganizations.$inferSelect;
+export type InsertPartnerOrganization =
+  typeof partnerOrganizations.$inferInsert;
+
+export type TenantConfiguration = typeof tenantConfigurations.$inferSelect;
+export type InsertTenantConfiguration =
+  typeof tenantConfigurations.$inferInsert;
+
+/**
+ * tenant_configs — Per-tenant UI/branding configuration store.
+ *
+ * Distinct from `tenant_configurations` (program/eligibility parameter key-value store).
+ * This table holds a single row per tenant containing footer links, branding assets,
+ * contact info, and platform brand direction (A/B/C).
+ *
+ * Referenced by:
+ *   - api/infrastructure/adminConfig.service.ts  (getTenantFooterConfig / updateTenantFooterConfig)
+ *   - api/routes/adminBrandDirection.routes.ts   (GET/PATCH /api/admin/brand-direction)
+ */
+export const tenantConfigs = pgTable(
+  'tenant_configs',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 255 }).notNull().unique(),
+    footerLinks: jsonb('footer_links').default([]),
+    logoUrl: text('logo_url'),
+    supportEmail: varchar('support_email', { length: 255 }),
+    contactPhone: varchar('contact_phone', { length: 50 }),
+    accessibilityUrl: text('accessibility_url'),
+    nondiscriminationStatement: text('nondiscrimination_statement'),
+    brandDirection: varchar('brand_direction', { length: 1 }),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [index('idx_tenant_configs_tenant_id').on(table.tenantId)],
+);
+
+export type TenantConfig = typeof tenantConfigs.$inferSelect;
+export type InsertTenantConfig = typeof tenantConfigs.$inferInsert;
+
+/**
+ * tenant_ai_configs — Per-tenant AI provider selection (ADR-064).
+ *
+ * PURPOSE: Allows individual JAWN tenants to use a different AI provider (model
+ * vendor, endpoint, and model name) from the global `AI_PROVIDER` env var. This
+ * enables multi-jurisdiction deployments where different agencies have data-residency
+ * requirements or contractual obligations that mandate a specific AI provider.
+ *
+ * PRECEDENCE: tenant config > global env var > hardcoded default.
+ *
+ * API KEYS: Not stored here. Provided via env vars (e.g. TENANT_<ID>_AI_API_KEY
+ * for text, TENANT_<ID>_EMBED_API_KEY for embeddings). Secrets must not be
+ * persisted in cleartext in the database.
+ *
+ * One row per tenant. Only tenants with non-default provider requirements need a row.
+ *
+ * Legal basis: NIST SP 800-53 Rev5 SA-9 (external system services);
+ *              OMB M-24-10 §5 (responsible AI deployment);
+ *              FedRAMP High AC-4 (information flow control — data-residency).
+ */
+export const tenantAiConfigs = pgTable(
+  'tenant_ai_configs',
+  {
+    tenantId: varchar('tenant_id', { length: 255 })
+      .primaryKey()
+      .references(() => tenants.id),
+    aiProvider: varchar('ai_provider', { length: 32 }),
+    aiModel: varchar('ai_model', { length: 128 }),
+    aiBaseUrl: text('ai_base_url'),
+    embedProvider: varchar('embed_provider', { length: 32 }),
+    embedModel: varchar('embed_model', { length: 128 }),
+    embedBaseUrl: text('embed_base_url'),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [index('idx_tenant_ai_configs_tenant_id').on(table.tenantId)],
+);
+
+export type TenantAiConfig = typeof tenantAiConfigs.$inferSelect;
+export type InsertTenantAiConfig = typeof tenantAiConfigs.$inferInsert;

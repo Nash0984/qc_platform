@@ -1,0 +1,80 @@
+/**
+ * seedMiPrograms — Michigan benefit_programs rows
+ *
+ * Single source of truth for every benefit_programs row with jurisdiction='mi'.
+ * Parallel to seedMdPrograms (md), seedDcPrograms (dc), seedPaPrograms (pa),
+ * seedNycPrograms (nyc), seedPhiladelphiaPrograms (phl), seedChicagoPrograms (chi),
+ * seedFederalPrograms (us).
+ *
+ * Programs seeded:
+ *   MI_EITC  — Michigan Earned Income Tax Credit (MCL § 206.272)
+ *   MI_RMP   — Michigan Restaurant Meals Program (7 CFR § 278.1(m))
+ *              (seeded via seedRestaurantMealsPrograms; listed here for reference)
+ *
+ * All inserts are idempotent (ON CONFLICT (code) DO UPDATE SET name, description).
+ */
+
+import { db } from '../../infrastructure/database';
+import { benefitPrograms } from '../../../programs/catalog/benefitPrograms.schema';
+import { logger } from '../../shared/logger.service';
+import { assertProgramJurisdictions } from './seedUtils';
+
+interface BenefitProgramSeed {
+  code: string;
+  name: string;
+  description: string;
+  jurisdiction: string;
+  programType: string;
+}
+
+const MI_PROGRAMS: BenefitProgramSeed[] = [
+  {
+    code: 'MI_EITC',
+    name: 'Michigan Earned Income Tax Credit',
+    description:
+      'Michigan EITC: 30% of federal EITC (TY2023+, raised from 6%). Refundable. ' +
+      'MCL § 206.272.',
+    jurisdiction: 'mi',
+    programType: 'eitc',
+  },
+];
+
+export async function seedMiPrograms(): Promise<void> {
+  let inserted = 0;
+
+  for (const prog of MI_PROGRAMS) {
+    const rows = await db
+      .insert(benefitPrograms)
+      .values({
+        tenantId: 'us',
+        code: prog.code,
+        name: prog.name,
+        description: prog.description,
+        jurisdiction:
+          prog.jurisdiction as (typeof benefitPrograms.$inferInsert)['jurisdiction'],
+        isActive: true,
+        programType:
+          prog.programType as (typeof benefitPrograms.$inferInsert)['programType'],
+        hasBenefitVerification: true,
+      })
+      .onConflictDoUpdate({
+        target: benefitPrograms.code,
+        set: {
+          name: prog.name,
+          description: prog.description,
+        },
+      })
+      .returning({ id: benefitPrograms.id });
+    if (rows.length > 0) inserted++;
+  }
+
+  logger.info(
+    `[seedMiPrograms] ${MI_PROGRAMS.length} MI program rows attempted, ` +
+      `${inserted} upserted (${MI_PROGRAMS.length - inserted} already present). ` +
+      `Programs: ${MI_PROGRAMS.map((p) => p.code).join(', ')}.`,
+  );
+
+  await assertProgramJurisdictions('seedMiPrograms', [
+    { prefix: 'MI_', expectedJurisdiction: 'mi' },
+  ]);
+}

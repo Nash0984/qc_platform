@@ -1,0 +1,35 @@
+// @control(7CFR/273.9): Iowa SNAP — gross income limit 160% FPL under BBCE waiver (Iowa Admin. Code r. 441-65.1; 7 CFR 273.2(j)); asset test eliminated for BBCE-eligible households
+// @control(42CFR/435.912): Iowa Medicaid (Iowa Health and Wellness Plan) — ACA expansion state; adults 138% FPL (Iowa Code § 249A.3; 42 U.S.C. § 1396a)
+// @control(NIST-800-53/AC-4): Iowa jurisdiction record scopes eligibility workers to IA cases only; tenant isolation enforced at case-management layer
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/IA.ts
+ *
+ * Iowa — State jurisdiction configuration record.
+ *
+ * Administrative context:
+ *   Iowa HHS (Health and Human Services, formed 2022 from DHS + IDPH merger) administers
+ *   SNAP, TANF (FIP — Family Investment Program), Medicaid (Iowa Health and Wellness Plan),
+ *   and childcare assistance (CCAP).
+ *
+ * Key state-specific rules:
+ *   SNAP     — BBCE at 160% FPL; asset test eliminated (Iowa Admin. Code r. 441-65.1)
+ *   TANF     — FIP; 60-month federal limit; work requirements (Iowa Code § 239B.2)
+ *   MEDICAID — Iowa Health and Wellness Plan; ACA expansion (138% FPL) (Iowa Code § 249A.3)
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   LIHEAP   — LIHEAP/ECIP; 200% FPL (Iowa Code § 473A)
+ *
+ * Z3 axioms are defined in engine/z3/jurisdictionRules/ia.rules.ts (Task #9482).
+ * IA is promoted to SUPPORTED_STATES as of Task #9482.
+ */
+
+export const record: JurisdictionRecord = {
+  id: 'jur_IA',
+  code: 'IA',
+  name: 'Iowa',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};

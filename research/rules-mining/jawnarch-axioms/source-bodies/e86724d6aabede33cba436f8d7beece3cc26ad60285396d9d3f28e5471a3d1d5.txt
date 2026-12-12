@@ -1,0 +1,94 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { adminConfigService } from '../infrastructure/adminConfig.service';
+
+const logger = createLogger('featureFlags');
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const FeatureFlagsPatchSchema = z.object({
+  enabled: z.boolean().optional(),
+});
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('program_admin'));
+
+/** @apiDoc {"title":"List ","auth":"user","description":"Returns a list of featureflags records in the Other domain. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const jurisdictionCode = (req.query.jurisdictionCode as string) || 'US';
+      const flags =
+        await adminConfigService.getFeatureFlagsByJurisdiction(
+          jurisdictionCode,
+        );
+
+      res.json({
+        flags,
+        jurisdictionCode,
+        availability: flags.length > 0 ? 'configured' : 'unavailable',
+      });
+    } catch (error) {
+      logger.error('Failed to fetch feature flags', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Update ","auth":"user","description":"Partially updates the featureflags record identified by the path parameter. No authentication required.","requestShape":{"enabled":"required"}} */
+router.patch(
+  '/:flagId',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const flagId = parseInt(req.params.flagId as string);
+      const _parsed0 = FeatureFlagsPatchSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const { enabled } = req.body;
+      const userId = req.user?.id;
+
+      const updated = await adminConfigService.updateFeatureFlag(flagId, {
+        enabled: enabled === true,
+        updatedBy: userId,
+      });
+
+      if (!updated) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Feature flag not found' });
+      }
+
+      logger.info('Feature flag updated', {
+        flagId,
+        enabled,
+        updatedBy: userId,
+      });
+      await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'FEATURE_FLAG_TOGGLED',
+          resource: 'feature_flag',
+          req,
+        });
+      res.json({ success: true, flag: updated });
+    } catch (error) {
+      logger.error('Failed to update feature flag', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+export default router;

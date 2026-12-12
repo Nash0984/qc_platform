@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { mock, test } from 'node:test';
+import type { NextFunction, Request, Response } from 'express';
+import express from 'express';
+
+let connectionMode: 'fail' | 'ready' = 'fail';
+const redisClients: TestRedisClient[] = [];
+
+class TestRedisClient extends EventEmitter {
+  status = 'wait';
+
+  constructor(
+    _url: string,
+    _options: Record<string, unknown>,
+  ) {
+    super();
+    redisClients.push(this);
+  }
+
+  async connect(): Promise<void> {
+    if (connectionMode === 'fail') {
+      throw new Error('test Redis connection failure');
+    }
+    this.status = 'ready';
+    this.emit('ready');
+  }
+
+  async call(command: string): Promise<string> {
+    if (command === 'SCRIPT') return 'test-script-sha';
+    throw new Error('test Redis request-store failure');
+  }
+}
+
+const logger = {
+  debug() {},
+  info() {},
+  warn() {},
+  error() {},
+};
+
+mock.module('ioredis', { defaultExport: TestRedisClient });
+mock.module('../infrastructure/envConfig.service', {
+  namedExports: {
+    getEnv: () => ({
+      NODE_ENV: 'production',
+      REDIS_URL: 'redis://rate-limit-test.invalid:6379',
+    }),
+    isDeployedEnvironment: () => true,
+  },
+});
+mock.module('../shared/logger.service', {
+  namedExports: { logger, createLogger: () => logger },
+});
+
+const { authRateLimiter, initializeRateLimitStore } = await import(
+  './enhancedRateLimiting'
+);
+
+async function start(app: express.Express) {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  return {
+    server,
+    url: `http://127.0.0.1:${address.port}/`,
+  };
+}
+
+async function close(server: ReturnType<express.Express['listen']>) {
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+    server.closeAllConnections();
+  });
+}
+
+test('rate limiting counts failed logins and fails closed when Redis is unavailable', async () => {
+  const memoryApp = express();
+  memoryApp.post('/', authRateLimiter, (_req, res) => res.sendStatus(401));
+  const memoryServer = await start(memoryApp);
+  try {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const response = await fetch(memoryServer.url, { method: 'POST' });
+      assert.equal(response.status, 401);
+    }
+    const blocked = await fetch(memoryServer.url, { method: 'POST' });
+    assert.equal(blocked.status, 429);
+  } finally {
+    await close(memoryServer.server);
+  }
+
+  await assert.rejects(
+    initializeRateLimitStore(),
+    /Rate-limit Redis initialization failed/,
+  );
+
+  connectionMode = 'ready';
+  await initializeRateLimitStore();
+  const redisClient = redisClients.at(-1);
+  assert.ok(redisClient);
+  redisClient.emit('error', new Error('test Redis disconnected'));
+
+  const redisApp = express();
+  redisApp.post('/', authRateLimiter, (_req, res) => res.sendStatus(401));
+  redisApp.use(
+    (
+      _error: unknown,
+      _req: Request,
+      res: Response,
+      _next: NextFunction,
+    ) => res.status(503).send('rate-limit store unavailable'),
+  );
+  const redisServer = await start(redisApp);
+  try {
+    const response = await fetch(redisServer.url, { method: 'POST' });
+    assert.equal(response.status, 503);
+  } finally {
+    await close(redisServer.server);
+  }
+});

@@ -1,0 +1,352 @@
+/**
+ * LITC Tax Referral Routes
+ *
+ * Tax track referral bundle for EITC / preparer-penalty disputes.
+ * Served under /api/fair-hearing/ prefix (mounted by fairHearing.routes.ts convention)
+ * but kept in a separate file for domain clarity.
+ *
+ * FTI GATE — IRC § 6103 / IRS Pub 1075 §4.2:
+ *   The POST /tax-litc-consent route verifies vitaToBenefitsConsent before any bundle
+ *   construction. All bundles go through sanitizeTaxBundle() which enforces the
+ *   FTI allowlist and rejects income-derived values.
+ *
+ * Statutory authority:
+ *   26 U.S.C. § 7526 — Low Income Taxpayer Clinic grant program
+ *   IRC § 6695(g)    — EITC preparer penalty, $650/child fixed rate
+ *   IRC § 6103       — Federal tax information confidentiality
+ */
+
+import { Router } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireMinimumRole, requireAAL } from '../middleware/auth';
+import { getExecutionContext } from '../middleware/executionContext';
+import { db } from '../db';
+import { eq, and, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { referralPartners } from '../../cases/determinations/schema/referralPartners.schema';
+import {
+  sanitizeTaxBundle,
+  type DocassembleTaxFactBundle,
+} from '../../integrations/docassemble/phiGuard';
+import {
+  createSession,
+  setVariables,
+  getTempUrl,
+} from '../../integrations/docassemble/docassembleClient';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../shared/logger.service';
+
+const log = createLogger('litcReferral.routes');
+const router = Router();
+
+const extractActorId = (user: Express.User | undefined): string => {
+  if (!user) return 'unknown';
+  const u = user as { id?: string; userId?: string };
+  return u.id ?? u.userId ?? 'unknown';
+};
+
+// ---------------------------------------------------------------------------
+// POST /tax-litc-consent/:vitaCaseId
+// ---------------------------------------------------------------------------
+
+const TaxConsentSchema = z.object({
+  consentVersion: z.string().default('1.0.0'),
+});
+
+/**
+ * POST /api/fair-hearing/tax-litc-consent/:vitaCaseId
+ *
+ * Records applicant consent to share structural issue description with an LITC.
+ * Verifies that vitaToBenefitsConsent is true on the VITA session before proceeding.
+ *
+ * FTI gate: we read vitaToBenefitsConsent from the VITA session (a boolean already
+ * consented to by the client) — no FTI values are queried or returned here.
+ *
+ * @apiDoc { "title": "Tax LITC Consent", "auth": "user", "description": "Records tax track referral consent. Requires vitaToBenefitsConsent to be true on the VITA intake session. No FTI values queried. Returns 403 FTI_CONSENT_REQUIRED if consent is absent." }
+ */
+router.post(
+  '/tax-litc-consent/:vitaCaseId',
+  requireAAL(1),
+  requireMinimumRole('applicant'),
+  asyncHandler(async (req, res) => {
+    const vitaCaseId = req.params.vitaCaseId;
+    const actorId = extractActorId(req.user);
+
+    const parsed = TaxConsentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid body.', details: parsed.error.flatten() });
+    }
+
+    // FTI gate: verify vitaToBenefitsConsent
+    const vitaSessionResult = await db.execute<{
+      vita_to_benefits_consent: boolean;
+    }>(
+      sql`SELECT vita_to_benefits_consent FROM vita_intake_sessions WHERE id = ${vitaCaseId} LIMIT 1`,
+    );
+    const vitaSession = vitaSessionResult.rows[0];
+
+    if (!vitaSession) {
+      return res
+        .status(404)
+        .json({ error: 'VITA session not found.', code: 'SESSION_NOT_FOUND' });
+    }
+
+    if (!vitaSession.vita_to_benefits_consent) {
+      return res.status(403).json({
+        error:
+          'FTI consent is required. Please consent to VITA data sharing first.',
+        code: 'FTI_CONSENT_REQUIRED',
+      });
+    }
+
+    auditLogService
+      .log({
+        userId: actorId,
+        action: 'TAX_LITC_CONSENT_GIVEN',
+        resource: 'vita_intake_sessions',
+        resourceId: String(vitaCaseId),
+        details: { consentVersion: parsed.data.consentVersion },
+        req,
+      })
+      .catch((err) => {
+        log.warn('[litcReferral] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    return res.json({
+      success: true,
+      consentRecorded: true,
+      consentVersion: parsed.data.consentVersion,
+      vitaCaseId,
+    });
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// POST /tax-litc-referral/:vitaCaseId
+// ---------------------------------------------------------------------------
+
+const TaxReferralSchema = z.object({
+  eitcIssueType: z.enum([
+    'QUALIFYING_CHILD',
+    'EARNED_INCOME',
+    'FILING_STATUS',
+    'PREPARER_PENALTY',
+  ]),
+  form8867GapDescription: z.string().min(1).max(500),
+  taxYear: z.number().int().min(2000).max(new Date().getFullYear()),
+  ircCitation: z.string().min(1).default('26 U.S.C. § 7526'),
+  primaryLanguageCode: z.string().length(2).default('en'),
+  preferredPartnerId: z.string().optional(),
+  z3ProofId: z.string().optional(),
+});
+
+/**
+ * POST /api/fair-hearing/tax-litc-referral/:vitaCaseId
+ *
+ * Builds a DocassembleTaxFactBundle and (if an LITC partner has a docassemble_url)
+ * creates a Docassemble session. Returns a temp_url for the LITC intake interview.
+ *
+ * FTI gate: verifies vitaToBenefitsConsent before bundle construction.
+ * PHI gate: sanitizeTaxBundle() strips all prohibited + FTI-derived fields.
+ * Audit: TAX_LITC_BUNDLE_SENT written — bundle content NOT logged (IRC § 6103).
+ *
+ * maxStatutoryPenaltyPerChild is always 650 (IRC §6695(g) fixed rate) — never computed.
+ *
+ * @apiDoc { "title": "Tax LITC Referral Bundle", "auth": "user", "description": "Builds a FTI-compliant tax fact bundle for LITC referral. Verifies vitaToBenefitsConsent. maxStatutoryPenaltyPerChild is always the fixed statutory rate 650 (IRC §6695(g)).", "requestShape": { "eitcIssueType": "QUALIFYING_CHILD|EARNED_INCOME|FILING_STATUS|PREPARER_PENALTY", "form8867GapDescription": "string (structural gap only — no income figures)", "taxYear": "number", "ircCitation": "string (optional)" } }
+ */
+router.post(
+  '/tax-litc-referral/:vitaCaseId',
+  requireAAL(1),
+  requireMinimumRole('applicant'),
+  asyncHandler(async (req, res) => {
+    const vitaCaseId = req.params.vitaCaseId;
+    const actorId = extractActorId(req.user);
+    const ctx = getExecutionContext();
+    const tenantId = ctx?.tenantId ?? 'unknown';
+
+    const parsed = TaxReferralSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid body.', details: parsed.error.flatten() });
+    }
+
+    const {
+      eitcIssueType,
+      form8867GapDescription,
+      taxYear,
+      ircCitation,
+      primaryLanguageCode,
+      preferredPartnerId,
+      z3ProofId,
+    } = parsed.data;
+
+    // FTI gate: re-verify vitaToBenefitsConsent before bundle construction
+    const vitaSessionResult2 = await db.execute<{
+      vita_to_benefits_consent: boolean;
+      id: string;
+    }>(
+      sql`SELECT vita_to_benefits_consent, id FROM vita_intake_sessions WHERE id = ${vitaCaseId} LIMIT 1`,
+    );
+    const vitaSession = vitaSessionResult2.rows[0];
+
+    if (!vitaSession) {
+      return res
+        .status(404)
+        .json({ error: 'VITA session not found.', code: 'SESSION_NOT_FOUND' });
+    }
+
+    if (!vitaSession.vita_to_benefits_consent) {
+      return res.status(403).json({
+        error:
+          'FTI consent required. Call POST /tax-litc-consent/:vitaCaseId first.',
+        code: 'FTI_CONSENT_REQUIRED',
+      });
+    }
+
+    // Build opaque case reference (no raw VITA session ID in bundle — it is structural metadata)
+    const jawnCaseRef = `jawn-tax-${Buffer.from(String(vitaCaseId)).toString('base64url').slice(0, 12)}`;
+
+    const rawBundle = {
+      schemaVersion: '1.0' as const,
+      bundleType: 'tax_litc' as const,
+      jawnCaseRef,
+      tenantCode: tenantId,
+      ircCitation: ircCitation ?? '26 U.S.C. § 7526',
+      eitcIssueType,
+      form8867GapDescription,
+      maxStatutoryPenaltyPerChild: 650 as const,
+      taxYear,
+      z3ProofId: z3ProofId ?? `z3-tax-${jawnCaseRef}`,
+      primaryLanguageCode: primaryLanguageCode ?? 'en',
+    };
+
+    let bundle: DocassembleTaxFactBundle;
+    try {
+      bundle = sanitizeTaxBundle(rawBundle);
+    } catch (err) {
+      log.error('[TaxLITC] FTI/PHI guard rejected bundle', {
+        error: err,
+        vitaCaseId,
+      });
+      return res.status(500).json({
+        error: 'Bundle generation failed FTI/PHI validation.',
+        code: 'FTI_GUARD_FAILED',
+      });
+    }
+
+    // Find an LITC partner with docassemble URL
+    const partners = await db
+      .select()
+      .from(referralPartners)
+      .where(
+        and(
+          eq(referralPartners.tenantId, tenantId),
+          eq(referralPartners.active, true),
+          sql`'tax_representation' = ANY(${referralPartners.serviceTypes})`,
+        ),
+      )
+      .orderBy(referralPartners.orgName);
+
+    const partner = preferredPartnerId
+      ? (partners.find((p) => p.id === preferredPartnerId) ?? partners[0])
+      : partners[0];
+
+    // Audit: TAX_LITC_BUNDLE_SENT — NO bundle content (IRC § 6103)
+    auditLogService
+      .log({
+        userId: actorId,
+        action: 'TAX_LITC_BUNDLE_SENT',
+        resource: 'vita_intake_sessions',
+        resourceId: String(vitaCaseId),
+        details: {
+          tenantCode: tenantId,
+          ircCitation,
+          taxYear,
+          eitcIssueType,
+          partnerId: partner?.id ?? null,
+          hasDocassembleUrl: !!partner?.docassembleUrl,
+        },
+        req,
+      })
+      .catch((err) => {
+        log.warn('[litcReferral] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    // Note: hearingPartnerOutcomes requires a non-null FK to fair_hearing_requests.
+    // Tax-track referrals have no fair hearing request row, so we skip the outcome row here.
+    // Traceability is provided by the TAX_LITC_BUNDLE_SENT audit log entry above.
+
+    // If partner has Docassemble URL, create session
+    if (partner?.docassembleUrl) {
+      try {
+        const interviewPath = 'docassemble.ALFairHearing:taxLitcReferral.yml';
+        const session = await createSession(
+          partner.docassembleUrl,
+          tenantId,
+          interviewPath,
+        );
+        await setVariables(
+          partner.docassembleUrl,
+          tenantId,
+          session.sessionId,
+          bundle as unknown as import('../../integrations/docassemble/phiGuard').DocassembleFactBundle,
+        );
+        const tempUrl = await getTempUrl(
+          partner.docassembleUrl,
+          tenantId,
+          session.sessionId,
+        );
+
+        return res.json({
+          success: true,
+          mode: 'docassemble_session',
+          sessionId: session.sessionId,
+          tempUrl: tempUrl.tempUrl,
+          expiresAt: tempUrl.expiresAt,
+          partner: {
+            id: partner.id,
+            orgName: partner.orgName,
+            orgType: partner.orgType,
+            intakePhone: partner.intakePhone,
+            intakeEmail: partner.intakeEmail,
+          },
+          bundleType: 'tax_litc',
+        });
+      } catch (err) {
+        log.warn(
+          '[TaxLITC] Docassemble session failed — falling back to bundle-only',
+          {
+            error: err,
+          },
+        );
+      }
+    }
+
+    return res.json({
+      success: true,
+      mode: 'bundle_only',
+      bundleType: 'tax_litc',
+      bundle,
+      partner: partner
+        ? {
+            id: partner.id,
+            orgName: partner.orgName,
+            orgType: partner.orgType,
+            intakePhone: partner.intakePhone,
+            intakeEmail: partner.intakeEmail,
+            intakeUrl: partner.intakeUrl,
+          }
+        : null,
+    });
+  }),
+);
+
+export { router as litcReferralRouter };
+export default router;

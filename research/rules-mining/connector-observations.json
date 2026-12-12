@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-11-13T04:07:47Z",
+  "sources": [
+    {
+      "connector": "GitHub",
+      "status": "saved_revision_contents_captured",
+      "note": "Authorized connector attached; SDK returned no usable connection. Read-only GitHub CLI fallback captured 12,130 file occurrences across seven saved revisions, with tree/blob verification. Recovered prior registers retain exact commit and blob hashes. Capture integrity is not full-content semantic inspection; current remote main and other refs remain separate checks."
+    },
+    {
+      "connector": "Semaphore CI",
+      "status": "access_blocked",
+      "note": "Organization listed, but project read tools are disabled for this organization. No pipeline executed."
+    },
+    {
+      "connector": "Braintrust",
+      "status": "catalog_read",
+      "note": "Recent projects query returned an empty list. No dataset or evaluation run was created; this is not a claim about all historical or inaccessible evaluations."
+    },
+    {
+      "connector": "Notion",
+      "status": "returned_representations_reviewed",
+      "note": "92 returned representations have a hash-bound review in research/rules-inventory/reviews.json and research/rules-mining/notion-content-capture.json. This does not cover the whole workspace, linked code, archived rows or unreturned discussions. The nine earlier locators below retain their own unread states until individually matched to reviewed source IDs."
+    },
+    {
+      "connector": "Google Drive",
+      "status": "discovery_catalog_read",
+      "note": "All 58 result pages saved locally; 26,599 metadata entries. Some native workbook contents have separate captures recorded under Google Sheets. Most contents remain unread; metadata or titles do not determine scope.",
+      "contentCaptures": [
+        {
+          "fileId": "1gGdUH3IZQrBGSCKTnrN_ISx9mxxa0oMu",
+          "version": "2",
+          "observedAt": "2026-11-13T12:49:59.907Z",
+          "sha256": "7751721f5e55d4d81701258447d5e34120e289367e0edb41cfbb1d945d5bd67c",
+          "md5Checksum": "d40283201a4dda2f12032f2d24267974",
+          "bytes": 2524,
+          "versionWitnessesMatch": true,
+          "locator": "research/rules-mining/drive-content/7751721f5e55d4d81701258447d5e34120e289367e0edb41cfbb1d945d5bd67c.json",
+          "inspection": "classified_after_review",
+          "classification": "synthetic_ingestion_mapping",
+          "policyRuleOccurrencesAdded": 0
+        }
+      ]
+    },
+    {
+      "connector": "Google Sheets",
+      "status": "partial_full_grid_capture",
+      "note": "367 native workbook locators; 25 distinct workbooks captured, including 22 version-bound full-grid captures and three legacy captures without version witnesses. Saved capture hashes and spreadsheet IDs were reconciled by tools/dev/reconcile_portfolio_captures.py. Errors and retries are not additional completed sources. Semantic grid/formula inspection remains incomplete."
+    },
+    {
+      "connector": "Neon",
+      "status": "queried_definitions_captured",
+      "note": "18 projects, 18 listed branches, 27 databases. Saved single-statement observations capture 3,502 definition occurrences, retaining project/branch/database identities and source hashes. This is not a synchronized cross-database snapshot, full table-row capture, complete object-kind coverage or complete semantic inspection. Earlier capture versions remain retained as history."
+    },
+    {
+      "connector": "Replit development database",
+      "status": "catalog_and_aggregate_counts_read",
+      "note": "Separate heliumdb observation recorded 147 relations, 1,559 columns, 147 public routines, 67 public triggers and 972 rule_records. The stored test label is not an environment classification. Full row payloads, identity to the running application and wider project database discovery remain unresolved. Evidence: research/rules-mining/replit-development-table-catalog.csv and the task inspection checkpoint; cross-project findResources was unavailable."
+    }
+  ],
+  "notionLocators": [
+    {
+      "id": "414c68c9-e882-817b-b7de-cb55b3034a44",
+      "url": "https://app.notion.com/p/414c68c9e882817bb7decb55b3034a44?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "40fc68c9-e882-8154-a5c6-cccacf1949f5",
+      "url": "https://app.notion.com/p/40fc68c9e8828154a5c6cccacf1949f5?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-8131-b602-fa84319dd178",
+      "url": "https://app.notion.com/p/409c68c9e8828131b602fa84319dd178?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-81aa-ad84-efb95e2be72c",
+      "url": "https://app.notion.com/p/409c68c9e88281aaad84efb95e2be72c?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-8130-ab57-fdb405e770a7",
+      "url": "https://app.notion.com/p/409c68c9e8828130ab57fdb405e770a7?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-819c-800d-eaba0d77c3a4",
+      "url": "https://app.notion.com/p/409c68c9e882819c800deaba0d77c3a4?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-8164-bd89-eac6b0abf1e2",
+      "url": "https://app.notion.com/p/409c68c9e8828164bd89eac6b0abf1e2?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-812a-b456-def9b9e5970d",
+      "url": "https://app.notion.com/p/409c68c9e882812ab456def9b9e5970d?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-8111-9ca4-e1add45dce88",
+      "url": "https://app.notion.com/p/409c68c9e88281119ca4e1add45dce88?pvs=204",
+      "inspection": "discovered_unread"
+    }
+  ]
+}

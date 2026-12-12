@@ -1,0 +1,404 @@
+/**
+ * Seed program-agency mappings from the legacy hardcoded map
+ * (PROGRAM_AGENCY_HINT in portal/utils/agencyResolver.ts) into the new
+ * database-driven table.
+ *
+ * ADR-028 (2026-05-30) established `program_agency_mappings` as the
+ * gold-standard replacement for hardcoded agency hints.
+ *
+ * This script is idempotent: it checks for existing rows before inserting
+ * so it can be re-run safely without duplication.
+ */
+import { getDb } from '../../infrastructure/database';
+import { programAgencyMappings } from '../../../users/auth/schema/programAgencyMappings.schema';
+import { eq, and } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+import { type ProgramCode } from '../../../shared/schema/programs';
+
+/**
+ * Legacy hardcoded PROGRAM_AGENCY_HINT values.
+ * These are the source-of-truth fallback strings that were originally
+ * defined in portal/utils/agencyResolver.ts (Task #6999 / #7037).
+ *
+ * Each entry maps:
+ *   jurisdictionCode → programCode → ordered list of agency abbreviations
+ */
+const LEGACY_HINTS: Record<string, Record<string, string[]>> = {
+  // NYC (HRA, DSS) — HRA administers SNAP, Medicaid, TANF at case level.
+  // DSS is umbrella/contracts. HRA is primary for eligibility workers.
+  nyc: {
+    snap: ['HRA', 'DSS'],
+    medicaid: ['HRA', 'DSS'],
+    tanf: ['HRA', 'DSS'],
+    liheap: ['HRA', 'DSS'],
+    aca: ['HRA', 'DSS'],
+  },
+  // WI (DHS, DCF) — DHS = FoodShare (SNAP) + Medicaid/BadgerCare.
+  // DCF = TANF (W-2) + CCDF (childcare).
+  wi: {
+    snap: ['DHS', 'DCF'],
+    medicaid: ['DHS', 'DCF'],
+    tanf: ['DCF', 'DHS'],
+    ccdf: ['DCF', 'DHS'],
+    liheap: ['DHS', 'DCF'],
+    wic: ['DHS', 'DCF'],
+  },
+  // MA (EOHHS, DTA) — DTA = SNAP (Basic Food) + TANF (TAFDC) + LIHEAP (HEAP).
+  // EOHHS = MassHealth (Medicaid) + WIC + overall umbrella.
+  ma: {
+    snap: ['DTA', 'EOHHS'],
+    medicaid: ['EOHHS', 'DTA'],
+    tanf: ['DTA', 'EOHHS'],
+    liheap: ['DTA', 'EOHHS'],
+    ccdf: ['EOHHS', 'DTA'],
+    wic: ['EOHHS', 'DTA'],
+    aca: ['EOHHS', 'DTA'],
+  },
+  // MD — single-agency (DHS), hints still useful for consistency.
+  md: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  // PA — single-agency (DHS), hints for consistency.
+  pa: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  // Single-agency states with no multi-agency complexity.
+  // SSI has no hints because it is federally administered (SSA).
+  // These rows are optional; the resolver already falls back to agencies[0]
+  // when no hints exist. We include them for completeness.
+  va: {
+    snap: ['DSS'],
+    medicaid: ['DMAS'],
+    tanf: ['DSS'],
+    liheap: ['DSS'],
+    ccdf: ['DSS'],
+    wic: ['DSS'],
+  },
+  ca: {
+    snap: ['CDSS'],
+    medicaid: ['DHCS'],
+    tanf: ['CDSS'],
+    liheap: ['CDSS'],
+    ccdf: ['CDSS'],
+    wic: ['CDPH'],
+  },
+  dc: {
+    snap: ['DHS'],
+    medicaid: ['DHCF'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  in: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  mi: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  nm: {
+    snap: ['HSD'],
+    medicaid: ['HSD'],
+    tanf: ['HSD'],
+    liheap: ['HSD'],
+    ccdf: ['HSD'],
+    wic: ['HSD'],
+  },
+  ut: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  nj: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  co: {
+    snap: ['DHS'],
+    medicaid: ['HCPF'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  de: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  nc: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  tn: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  az: {
+    snap: ['DES'],
+    medicaid: ['AHCCCS'],
+    tanf: ['DES'],
+    liheap: ['DES'],
+    ccdf: ['DES'],
+    wic: ['DES'],
+  },
+  mn: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  or: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  wv: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  ky: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  mo: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  la: {
+    snap: ['DSS'],
+    medicaid: ['DSS'],
+    tanf: ['DSS'],
+    liheap: ['DSS'],
+    ccdf: ['DSS'],
+    wic: ['DSS'],
+  },
+  sc: {
+    snap: ['DSS'],
+    medicaid: ['DSS'],
+    tanf: ['DSS'],
+    liheap: ['DSS'],
+    ccdf: ['DSS'],
+    wic: ['DSS'],
+  },
+  al: {
+    snap: ['DHR'],
+    medicaid: ['DHR'],
+    tanf: ['DHR'],
+    liheap: ['DHR'],
+    ccdf: ['DHR'],
+    wic: ['DHR'],
+  },
+  ar: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  mt: {
+    snap: ['DPHHS'],
+    medicaid: ['DPHHS'],
+    tanf: ['DPHHS'],
+    liheap: ['DPHHS'],
+    ccdf: ['DPHHS'],
+    wic: ['DPHHS'],
+  },
+  id: {
+    snap: ['DHW'],
+    medicaid: ['DHW'],
+    tanf: ['DHW'],
+    liheap: ['DHW'],
+    ccdf: ['DHW'],
+    wic: ['DHW'],
+  },
+  wy: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  nd: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  sd: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  vt: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  nh: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  me: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  ak: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  hi: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  ri: {
+    snap: ['DHS'],
+    medicaid: ['DHS'],
+    tanf: ['DHS'],
+    liheap: ['DHS'],
+    ccdf: ['DHS'],
+    wic: ['DHS'],
+  },
+  // Federal fallback
+  us: {
+    snap: ['FNS'],
+    medicaid: ['CMS'],
+    tanf: ['ACF'],
+    liheap: ['OCS'],
+    ccdf: ['OCC'],
+    wic: ['FNS'],
+    ssi: ['SSA'],
+    aca: ['CMS'],
+  },
+};
+
+export async function seedProgramAgencyMappings(): Promise<void> {
+  const db = getDb();
+  let inserted = 0;
+  let skipped = 0;
+
+  for (const [jurisdictionCode, programMap] of Object.entries(LEGACY_HINTS)) {
+    for (const [programCode, agencyIds] of Object.entries(programMap)) {
+      const upperProgramCode = programCode.toUpperCase() as ProgramCode;
+      for (let priority = 0; priority < agencyIds.length; priority++) {
+        const agencyId = agencyIds[priority];
+        const hintSubstrings = [agencyId];
+
+        // Idempotency check: skip if an identical row already exists
+        const existing = await db
+          .select({ id: programAgencyMappings.id })
+          .from(programAgencyMappings)
+          .where(
+            and(
+              eq(programAgencyMappings.jurisdictionCode, jurisdictionCode),
+              eq(programAgencyMappings.programCode, upperProgramCode),
+              eq(programAgencyMappings.agencyId, agencyId),
+            ),
+          )
+          .limit(1);
+
+        if (existing.length > 0) {
+          skipped++;
+          continue;
+        }
+
+        await db.insert(programAgencyMappings).values({
+          jurisdictionCode,
+          programCode: upperProgramCode,
+          agencyId,
+          priority,
+          hintSubstrings,
+          isActive: true,
+          notes: `Seeded from legacy PROGRAM_AGENCY_HINT (Task #7099).`,
+          updatedBy: 'seed:Task-7099',
+        });
+        inserted++;
+      }
+    }
+  }
+
+  logger.info(
+    `[seedProgramAgencyMappings] Complete. Inserted ${inserted} row(s), skipped ${skipped} existing row(s).`,
+  );
+}

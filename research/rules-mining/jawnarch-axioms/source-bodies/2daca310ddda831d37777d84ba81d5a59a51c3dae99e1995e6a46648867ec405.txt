@@ -1,0 +1,73 @@
+/**
+ * Operational authority registry.
+ *
+ * This registry documents which typed database family is authoritative for each
+ * operational concept. It is deliberately not a generic key/value store: the
+ * owner table and its admin contract remain the only place that can change an
+ * operational value. Registry edits govern the ownership metadata, migration
+ * evidence, and consumer contract that staff use to find that owner.
+ */
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  varchar,
+} from 'drizzle-orm/pg-core';
+
+export const operationalAuthorityRecords = pgTable(
+  'operational_authority_records',
+  {
+    id: varchar('id', { length: 128 }).primaryKey(),
+    family: varchar('family', { length: 255 }).notNull(),
+    domain: varchar('domain', { length: 128 }).notNull(),
+    owner: jsonb('owner').notNull(),
+    adminEditability: jsonb('admin_editability').notNull(),
+    consumerContracts: jsonb('consumer_contracts').notNull(),
+    migration: jsonb('migration').notNull(),
+    unresolvedGaps: jsonb('unresolved_gaps').notNull().default([]),
+    evidence: jsonb('evidence').notNull().default([]),
+    version: integer('version').notNull().default(1),
+    isActive: integer('is_active').notNull().default(1),
+    reviewedAt: timestamp('reviewed_at').notNull().defaultNow(),
+    reviewedBy: varchar('reviewed_by', { length: 128 })
+      .notNull()
+      .default('system'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('operational_authority_domain_idx').on(table.domain),
+    index('operational_authority_active_idx').on(table.isActive),
+  ],
+);
+
+export const operationalAuthorityRevisions = pgTable(
+  'operational_authority_revisions',
+  {
+    id: varchar('id', { length: 64 }).primaryKey(),
+    authorityId: varchar('authority_id', { length: 128 })
+      .notNull()
+      .references(() => operationalAuthorityRecords.id),
+    version: integer('version').notNull(),
+    changedBy: varchar('changed_by', { length: 128 }).notNull(),
+    changeReason: text('change_reason').notNull(),
+    snapshot: jsonb('snapshot').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('operational_authority_revisions_authority_idx').on(
+      table.authorityId,
+      table.version,
+    ),
+  ],
+);
+
+export type OperationalAuthorityRecord =
+  typeof operationalAuthorityRecords.$inferSelect;
+export type InsertOperationalAuthorityRecord =
+  typeof operationalAuthorityRecords.$inferInsert;
+export type OperationalAuthorityRevision =
+  typeof operationalAuthorityRevisions.$inferSelect;

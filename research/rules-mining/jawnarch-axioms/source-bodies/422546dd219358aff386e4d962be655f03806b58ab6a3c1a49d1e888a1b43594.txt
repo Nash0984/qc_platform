@@ -1,0 +1,720 @@
+// @control(45CFR/155.410): Sweeps ACA marketplace referral queue per CMS special-enrollment-period eligibility rules
+/**
+ * ACA Referral Sweep Service — Task #372
+ * =======================================
+ * Automated expiry and retry sweep for stale ACA marketplace referrals.
+ *
+ * Legal Framework:
+ *   42 CFR § 435.1200(e) — Agency must obtain electronic consent before transferring
+ *                          account data to the marketplace. Referrals for which the
+ *                          applicant has not responded within the consent deadline must
+ *                          be closed and marked expired to prevent stale data transfer.
+ *   42 CFR § 435.1200(f) — Account transfer obligation; TRANSFER_FAILED referrals must
+ *                          be retried to fulfil the transfer mandate.
+ *
+ * EXPORTED FUNCTIONS:
+ *
+ *   runConsentExpirySweep(consentDeadlineDays?, batchSize?)
+ *     Marks PENDING_CONSENT referrals as EXPIRED when they have exceeded the
+ *     consent deadline without applicant response. Creates a single batch-level
+ *     supervisorAlert per sweep run when one or more referrals are expired.
+ *     Idempotent: a referral already in EXPIRED status is skipped.
+ *
+ *   runTransferFailedRetrySweep(maxRetries?, batchSize?)
+ *     Retries TRANSFER_FAILED referrals by re-calling the marketplace transfer
+ *     adapter. Per-referral error isolation (FAIL-OPEN): a single failure does
+ *     not abort the batch.
+ *     - If the retry succeeds → status = TRANSFERRED
+ *     - If the retry fails and retry_count < maxRetries → increment retry_count,
+ *       stay in TRANSFER_FAILED for the next sweep run
+ *     - If retry_count >= maxRetries → status = EXPIRED (permanent failure),
+ *       expiredAt stamped, supervisor alert raised for HITL intervention
+ *
+ * Pattern: follows certificationDocket.service.ts (cursor-paginated batch query,
+ * per-item error isolation, idempotent status transitions, structured logging).
+ */
+
+import { and, asc, eq, lt } from 'drizzle-orm';
+import { db } from '../../api/db';
+import { acaMarketplaceReferrals } from './schema/acaMarketplaceReferral.schema';
+import { supervisorAlerts } from './schema/eligibility.schema';
+import { transferToMarketplace } from '../../integrations/federal/adapters/marketplaceTransfer.adapter';
+import { transmitAtPayload } from '../../integrations/state/accountTransfer.service';
+import { logger } from '../../api/shared/logger.service';
+import { generateAcaReferralNotice } from '../../communications/notices/acaReferralNotices.service';
+
+const LOG_TAG = '[AcaReferralSweep]';
+
+export interface ConsentExpirySweepResult {
+  expired: number;
+  failed: number;
+  errors: Array<{ referralId: number; reason: string }>;
+}
+
+export interface TransferFailedRetryResult {
+  retried: number;
+  succeeded: number;
+  requeued: number;
+  permanentlyFailed: number;
+  failed: number;
+  errors: Array<{ referralId: number; reason: string }>;
+}
+
+// ── runConsentExpirySweep ─────────────────────────────────────────────────────
+
+/**
+ * Marks PENDING_CONSENT referrals as EXPIRED when their created_at timestamp
+ * predates the consent deadline by more than `consentDeadlineDays` days.
+ *
+ * Per 42 CFR § 435.1200(e): the agency must obtain electronic consent before
+ * transferring account data. Referrals that lapse without consent must be closed
+ * so that stale data is not transmitted to the marketplace.
+ *
+ * A single batch-level supervisorAlert is created when any referrals are expired,
+ * listing the count and caseIds involved for eligibility worker follow-up.
+ *
+ * @param consentDeadlineDays  Days after creation at which consent lapses (default: 90)
+ * @param batchSize            Max referrals per sweep run (default: 100)
+ */
+export async function runConsentExpirySweep(
+  consentDeadlineDays = 90,
+  batchSize = 100,
+): Promise<ConsentExpirySweepResult> {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - consentDeadlineDays);
+
+  const staleReferrals = await db
+    .select({
+      id: acaMarketplaceReferrals.id,
+      caseId: acaMarketplaceReferrals.caseId,
+      createdAt: acaMarketplaceReferrals.createdAt,
+    })
+    .from(acaMarketplaceReferrals)
+    .where(
+      and(
+        eq(acaMarketplaceReferrals.status, 'pending_consent'),
+        lt(acaMarketplaceReferrals.createdAt, cutoff),
+      ),
+    )
+    .orderBy(
+      asc(acaMarketplaceReferrals.createdAt),
+      asc(acaMarketplaceReferrals.id),
+    )
+    .limit(batchSize);
+
+  logger.info(`${LOG_TAG} Consent expiry sweep starting`, {
+    consentDeadlineDays,
+    cutoff: cutoff.toISOString(),
+    candidateCount: staleReferrals.length,
+  });
+
+  let expired = 0;
+  let failed = 0;
+  const errors: ConsentExpirySweepResult['errors'] = [];
+  const expiredCaseIds: number[] = [];
+  const now = new Date();
+
+  for (const referral of staleReferrals) {
+    try {
+      const updateResult = await db
+        .update(acaMarketplaceReferrals)
+        .set({
+          status: 'expired',
+          expiredAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(acaMarketplaceReferrals.id, referral.id),
+            eq(acaMarketplaceReferrals.status, 'pending_consent'),
+          ),
+        );
+
+      if ((updateResult.rowCount ?? 0) === 0) {
+        logger.warn(
+          `${LOG_TAG} Referral already transitioned — skipping (concurrent update?)`,
+          {
+            referralId: referral.id,
+          },
+        );
+        continue;
+      }
+
+      logger.info(`${LOG_TAG} Referral expired (consent deadline elapsed)`, {
+        referralId: referral.id,
+        caseId: referral.caseId,
+        createdAt: referral.createdAt?.toISOString(),
+        deadlineDays: consentDeadlineDays,
+        citation: '42 CFR § 435.1200(e)',
+      });
+
+      // Notify applicant via inbox notice (non-blocking; per-referral isolation)
+      generateAcaReferralNotice(referral.caseId, 'EXPIRED').catch(
+        (noticeErr) => {
+          logger.error(
+            `${LOG_TAG} ACA_TRANSFER EXPIRED notice failed (non-fatal)`,
+            {
+              referralId: referral.id,
+              error:
+                noticeErr instanceof Error
+                  ? noticeErr.message
+                  : String(noticeErr),
+            },
+          );
+        },
+      );
+
+      expiredCaseIds.push(referral.caseId);
+      expired++;
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      logger.error(`${LOG_TAG} Failed to expire referral`, {
+        referralId: referral.id,
+        reason,
+      });
+      errors.push({ referralId: referral.id, reason });
+      failed++;
+    }
+  }
+
+  if (expiredCaseIds.length > 0) {
+    try {
+      const firstCaseId = expiredCaseIds[0];
+      await db.insert(supervisorAlerts).values({
+        caseId: firstCaseId,
+        alertType: 'ACA_REFERRAL_CONSENT_EXPIRED',
+        severity: 'high',
+        title: `ACA Referral Consent Deadline Elapsed — ${expiredCaseIds.length} referral(s) expired`,
+        body:
+          `${expiredCaseIds.length} ACA marketplace referral(s) were marked EXPIRED because the applicant ` +
+          `did not grant consent within the ${consentDeadlineDays}-day deadline per 42 CFR § 435.1200(e). ` +
+          `Affected case IDs: ${expiredCaseIds.slice(0, 20).join(', ')}` +
+          `${expiredCaseIds.length > 20 ? ` …and ${expiredCaseIds.length - 20} more` : ''}. ` +
+          `EligibilityWorker outreach is required to determine if the applicant wishes to re-initiate the referral.`,
+        statutoryCitation:
+          '42 CFR § 435.1200(e) — Electronic consent required before account transfer to Exchange',
+        triggeredBy: 'acaReferralSweep:consentExpiry',
+        metadata: {
+          expiredCount: expiredCaseIds.length,
+          caseIds: expiredCaseIds,
+          cutoffDate: cutoff.toISOString().slice(0, 10),
+          consentDeadlineDays,
+        },
+      });
+      logger.warn(
+        `${LOG_TAG} Batch supervisor alert created for expired referrals`,
+        {
+          expiredCount: expiredCaseIds.length,
+          firstCaseId,
+        },
+      );
+    } catch (alertErr) {
+      logger.error(
+        `${LOG_TAG} Failed to create batch supervisor alert for expired referrals`,
+        {
+          reason:
+            alertErr instanceof Error ? alertErr.message : String(alertErr),
+        },
+      );
+    }
+  }
+
+  logger.info(`${LOG_TAG} Consent expiry sweep complete`, { expired, failed });
+
+  return { expired, failed, errors };
+}
+
+// ── runTransferFailedRetrySweep ───────────────────────────────────────────────
+
+/**
+ * Retries TRANSFER_FAILED referrals by re-invoking the marketplace transfer
+ * adapter. Per-referral error isolation: one failure does NOT abort the batch.
+ *
+ * Retry accounting uses the `retry_count` column on aca_marketplace_referrals:
+ *   - Before retry: retry_count is the number of sweep retries already attempted
+ *   - If retry_count < maxRetries: retry is permitted
+ *   - If retry_count >= maxRetries: referral is permanently failed (EXPIRED)
+ *
+ * Terminal states:
+ *   succeeded        — adapter returned success; status → TRANSFERRED
+ *   requeued         — adapter failed; retry_count < maxRetries; incremented, stays TRANSFER_FAILED
+ *   permanentlyFailed — retry_count >= maxRetries; status → EXPIRED; supervisor alert created
+ *
+ * @param maxRetries  Max sweep-level retries before permanent failure (default: 3)
+ * @param batchSize   Max referrals per sweep run (default: 50)
+ */
+export async function runTransferFailedRetrySweep(
+  maxRetries = 3,
+  batchSize = 50,
+): Promise<TransferFailedRetryResult> {
+  const eligibleReferrals = await db
+    .select({
+      id: acaMarketplaceReferrals.id,
+      caseId: acaMarketplaceReferrals.caseId,
+      crossEnrollmentTriggerId:
+        acaMarketplaceReferrals.crossEnrollmentTriggerId,
+      referralPayload: acaMarketplaceReferrals.referralPayload,
+      retryCount: acaMarketplaceReferrals.retryCount,
+      createdAt: acaMarketplaceReferrals.createdAt,
+    })
+    .from(acaMarketplaceReferrals)
+    .where(eq(acaMarketplaceReferrals.status, 'transfer_failed'))
+    .orderBy(
+      asc(acaMarketplaceReferrals.createdAt),
+      asc(acaMarketplaceReferrals.id),
+    )
+    .limit(batchSize);
+
+  logger.info(`${LOG_TAG} Transfer-failed retry sweep starting`, {
+    maxRetries,
+    candidateCount: eligibleReferrals.length,
+  });
+
+  let retried = 0;
+  let succeeded = 0;
+  let requeued = 0;
+  let permanentlyFailed = 0;
+  let failed = 0;
+  const errors: TransferFailedRetryResult['errors'] = [];
+  const now = new Date();
+  const permanentlyFailedItems: Array<{
+    referralId: number;
+    caseId: number;
+    finalRetryCount: number;
+  }> = [];
+
+  for (const referral of eligibleReferrals) {
+    try {
+      if (referral.retryCount >= maxRetries) {
+        const transitioned = await _expireReferral(
+          referral.id,
+          referral.retryCount,
+          now,
+        );
+        if (!transitioned) {
+          logger.warn(
+            `${LOG_TAG} Permanent-failure expire was a no-op — skipping (concurrent update?)`,
+            {
+              referralId: referral.id,
+            },
+          );
+          continue;
+        }
+        permanentlyFailedItems.push({
+          referralId: referral.id,
+          caseId: referral.caseId,
+          finalRetryCount: referral.retryCount,
+        });
+        logger.error(`${LOG_TAG} Referral permanently failed — HITL required`, {
+          referralId: referral.id,
+          caseId: referral.caseId,
+          finalRetryCount: referral.retryCount,
+          maxRetries,
+          citation: '42 CFR § 435.1200(f)',
+        });
+        // Notify applicant via inbox notice (non-blocking; per-referral isolation)
+        generateAcaReferralNotice(referral.caseId, 'EXPIRED').catch(
+          (noticeErr) => {
+            logger.error(
+              `${LOG_TAG} ACA_TRANSFER EXPIRED notice failed on retryCount-exhausted path (non-fatal)`,
+              {
+                referralId: referral.id,
+                error:
+                  noticeErr instanceof Error
+                    ? noticeErr.message
+                    : String(noticeErr),
+              },
+            );
+          },
+        );
+        permanentlyFailed++;
+        // NOTE: not counted under `retried` — no actual transfer attempt was made
+        continue;
+      }
+
+      const payload = referral.referralPayload as {
+        magiAnnualCents?: number;
+        percentOfFpl?: number;
+        householdSize?: number;
+        jurisdictionCode?: string;
+      } | null;
+
+      const transferResult = await transferToMarketplace({
+        referralId: referral.id,
+        caseId: referral.caseId,
+        magiAnnualCents: payload?.magiAnnualCents ?? 0,
+        percentOfFpl: payload?.percentOfFpl ?? 0,
+        householdSize: payload?.householdSize,
+        jurisdictionCode: payload?.jurisdictionCode,
+      });
+
+      retried++;
+
+      if (transferResult.success) {
+        await db
+          .update(acaMarketplaceReferrals)
+          .set({
+            status: 'transferred',
+            transferAttemptedAt: now,
+            updatedAt: now,
+          })
+          .where(eq(acaMarketplaceReferrals.id, referral.id));
+
+        logger.info(`${LOG_TAG} Retry succeeded — referral transferred`, {
+          referralId: referral.id,
+          caseId: referral.caseId,
+          confirmationId: transferResult.confirmationId,
+          retryCount: referral.retryCount,
+          citation: '42 CFR § 435.1200(f)',
+        });
+
+        succeeded++;
+      } else if (
+        transferResult.permanentFailure &&
+        referral.retryCount + 1 >= maxRetries
+      ) {
+        await _expireReferral(referral.id, referral.retryCount + 1, now);
+        permanentlyFailedItems.push({
+          referralId: referral.id,
+          caseId: referral.caseId,
+          finalRetryCount: referral.retryCount + 1,
+        });
+        logger.error(`${LOG_TAG} Referral permanently failed — HITL required`, {
+          referralId: referral.id,
+          caseId: referral.caseId,
+          finalRetryCount: referral.retryCount + 1,
+          maxRetries,
+          citation: '42 CFR § 435.1200(f)',
+        });
+        // Notify applicant via inbox notice (non-blocking; per-referral isolation)
+        generateAcaReferralNotice(referral.caseId, 'EXPIRED').catch(
+          (noticeErr) => {
+            logger.error(
+              `${LOG_TAG} ACA_TRANSFER EXPIRED notice failed on perm-fail path (non-fatal)`,
+              {
+                referralId: referral.id,
+                error:
+                  noticeErr instanceof Error
+                    ? noticeErr.message
+                    : String(noticeErr),
+              },
+            );
+          },
+        );
+        permanentlyFailed++;
+      } else {
+        const newRetryCount = referral.retryCount + 1;
+        await db
+          .update(acaMarketplaceReferrals)
+          .set({
+            status: 'transfer_failed',
+            retryCount: newRetryCount,
+            transferAttemptedAt: now,
+            updatedAt: now,
+          })
+          .where(eq(acaMarketplaceReferrals.id, referral.id));
+
+        logger.warn(
+          `${LOG_TAG} Retry failed — referral re-queued for next sweep`,
+          {
+            referralId: referral.id,
+            caseId: referral.caseId,
+            retryCount: newRetryCount,
+            maxRetries,
+            httpStatus: transferResult.httpStatus,
+          },
+        );
+
+        requeued++;
+      }
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      logger.error(`${LOG_TAG} Unexpected error during retry`, {
+        referralId: referral.id,
+        reason,
+      });
+      errors.push({ referralId: referral.id, reason });
+      failed++;
+    }
+  }
+
+  if (permanentlyFailedItems.length > 0) {
+    try {
+      const firstCaseId = permanentlyFailedItems[0].caseId;
+      const referralIds = permanentlyFailedItems.map((r) => r.referralId);
+      const caseIds = permanentlyFailedItems.map((r) => r.caseId);
+      await db.insert(supervisorAlerts).values({
+        caseId: firstCaseId,
+        alertType: 'ACA_REFERRAL_TRANSFER_PERMANENTLY_FAILED',
+        severity: 'high',
+        title: `ACA Referral Transfer Permanently Failed — ${permanentlyFailedItems.length} referral(s) require intervention`,
+        body:
+          `${permanentlyFailedItems.length} ACA marketplace referral(s) have permanently failed after ` +
+          `exhausting all ${maxRetries} retry attempt(s) and have been set to EXPIRED per 42 CFR § 435.1200(f). ` +
+          `Affected referral IDs: ${referralIds.slice(0, 20).join(', ')}` +
+          `${referralIds.length > 20 ? ` …and ${referralIds.length - 20} more` : ''}. ` +
+          `EligibilityWorker action is required: contact each applicant, verify marketplace eligibility, ` +
+          `and re-initiate the referral if appropriate.`,
+        statutoryCitation:
+          '42 CFR § 435.1200(f) — Agency must transmit account data to Exchange upon consent',
+        triggeredBy: 'acaReferralSweep:transferFailedRetry',
+        metadata: {
+          permanentlyFailedCount: permanentlyFailedItems.length,
+          referralIds,
+          caseIds,
+          maxRetries,
+          expiredAt: now.toISOString(),
+        },
+      });
+      logger.warn(
+        `${LOG_TAG} Batch supervisor alert created for permanently failed referrals`,
+        {
+          permanentlyFailedCount: permanentlyFailedItems.length,
+          firstCaseId,
+        },
+      );
+    } catch (alertErr) {
+      logger.error(
+        `${LOG_TAG} Failed to create batch supervisor alert for permanently failed referrals`,
+        {
+          reason:
+            alertErr instanceof Error ? alertErr.message : String(alertErr),
+        },
+      );
+    }
+  }
+
+  logger.info(`${LOG_TAG} Transfer-failed retry sweep complete`, {
+    retried,
+    succeeded,
+    requeued,
+    permanentlyFailed,
+    failed,
+  });
+
+  return { retried, succeeded, requeued, permanentlyFailed, failed, errors };
+}
+
+// ── AT Pending Transmission Sweep ─────────────────────────────────────────────
+
+export interface AtPendingSweepResult {
+  processed: number;
+  transmitted: number;
+  stubTransmitted: number;
+  failed: number;
+  errors: string[];
+}
+
+/**
+ * runAtPendingTransmissionSweep
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Processes all `at_pending` ACA marketplace referrals, transmits the stored
+ * AT payload to the CMS FFM endpoint (or logs in stub mode), and updates the
+ * referral status to `at_transmitted` or `at_stub_transmitted`.
+ *
+ * Transmission failures (network errors, 5xx) transition the referral to
+ * `transfer_failed` — the existing transfer-failed retry sweep will then pick
+ * it up and retry up to maxRetries times.
+ *
+ * Called by: ACA referral scheduler (application/acaReferralScheduler.service.ts)
+ * Legal basis: 42 CFR § 435.1200(f) — electronic account transfer mandate;
+ *              45 CFR § 155.302(b)   — Exchange referral pathway;
+ *              42 U.S.C. § 18083     — streamlined enrollment.
+ *
+ * @param batchSize  Max number of referrals to process in a single run (default 50)
+ */
+export async function runAtPendingTransmissionSweep(
+  batchSize = 50,
+): Promise<AtPendingSweepResult> {
+  const result: AtPendingSweepResult = {
+    processed: 0,
+    transmitted: 0,
+    stubTransmitted: 0,
+    failed: 0,
+    errors: [],
+  };
+
+  logger.info(`${LOG_TAG} Starting AT pending transmission sweep`, {
+    batchSize,
+    citation: '42 CFR § 435.1200(f) — electronic account transfer mandate',
+  });
+
+  const pending = await db
+    .select()
+    .from(acaMarketplaceReferrals)
+    .where(eq(acaMarketplaceReferrals.status, 'at_pending'))
+    .orderBy(asc(acaMarketplaceReferrals.createdAt))
+    .limit(batchSize);
+
+  if (pending.length === 0) {
+    logger.info(`${LOG_TAG} AT pending sweep: no records to process`);
+    return result;
+  }
+
+  logger.info(
+    `${LOG_TAG} AT pending sweep: ${pending.length} record(s) to process`,
+  );
+
+  for (const referral of pending) {
+    result.processed++;
+    const now = new Date();
+    try {
+      const storedPayload = referral.referralPayload as Record<
+        string,
+        unknown
+      > | null;
+      if (!storedPayload) {
+        throw new Error(
+          `referral ${referral.id} has null referralPayload — cannot transmit`,
+        );
+      }
+
+      const { generateAtPayload: buildAtPayload } =
+        await import('../../integrations/state/accountTransfer.service');
+
+      const atPayload = buildAtPayload({
+        caseId: referral.caseId,
+        referralId: referral.id,
+        jurisdictionCode:
+          (storedPayload['jurisdictionCode'] as string | undefined) ?? 'US',
+        magiAnnualCents:
+          (storedPayload['magiAnnualCents'] as number | undefined) ?? 0,
+        percentOfFpl:
+          (storedPayload['percentOfFpl'] as number | undefined) ?? 0,
+        householdSize:
+          (storedPayload['householdSize'] as number | undefined) ?? 1,
+        denialCode:
+          (storedPayload['denialCode'] as string | undefined) ??
+          'INCOME_EXCEEDS_MEDICAID_LIMIT',
+      });
+
+      const storedTransferId = storedPayload['transferId'];
+      if (typeof storedTransferId === 'string' && storedTransferId.length > 0) {
+        atPayload.transferId = storedTransferId;
+      }
+
+      const txResult = await transmitAtPayload(atPayload, referral.caseId);
+
+      if (txResult.success) {
+        const nextStatus = txResult.stubMode
+          ? 'at_stub_transmitted'
+          : 'at_transmitted';
+        await db
+          .update(acaMarketplaceReferrals)
+          .set({
+            status: nextStatus,
+            marketplaceReferenceId: txResult.marketplaceReferenceId ?? null,
+            atTransmittedAt: now,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(acaMarketplaceReferrals.id, referral.id),
+              eq(acaMarketplaceReferrals.status, 'at_pending'),
+            ),
+          );
+
+        if (txResult.stubMode) {
+          result.stubTransmitted++;
+        } else {
+          result.transmitted++;
+          generateAcaReferralNotice(referral.caseId, 'AT_TRANSMITTED', {
+            referralDate: now.toISOString().split('T')[0],
+          }).catch((noticeErr) => {
+            logger.error(
+              `${LOG_TAG} AT_TRANSMITTED notice failed (non-fatal)`,
+              {
+                referralId: referral.id,
+                caseId: referral.caseId,
+                error:
+                  noticeErr instanceof Error
+                    ? noticeErr.message
+                    : String(noticeErr),
+              },
+            );
+          });
+        }
+
+        logger.info(`${LOG_TAG} AT referral processed`, {
+          referralId: referral.id,
+          caseId: referral.caseId,
+          status: nextStatus,
+          marketplaceReferenceId: txResult.marketplaceReferenceId,
+          stubMode: txResult.stubMode,
+        });
+      } else {
+        await db
+          .update(acaMarketplaceReferrals)
+          .set({
+            status: 'transfer_failed',
+            retryCount: (referral.retryCount ?? 0) + 1,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(acaMarketplaceReferrals.id, referral.id),
+              eq(acaMarketplaceReferrals.status, 'at_pending'),
+            ),
+          );
+
+        result.failed++;
+        logger.error(
+          `${LOG_TAG} AT transmission failed — referral set to transfer_failed`,
+          {
+            referralId: referral.id,
+            caseId: referral.caseId,
+            message: txResult.message,
+            permanentFailure: txResult.permanentFailure,
+            httpStatus: txResult.httpStatus,
+            citation: '42 CFR § 435.1200(f) — sweep will retry',
+          },
+        );
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      result.errors.push(`referral ${referral.id}: ${msg}`);
+      result.failed++;
+      logger.error(
+        `${LOG_TAG} Unexpected error processing AT referral ${referral.id}`,
+        {
+          caseId: referral.caseId,
+          error: msg,
+        },
+      );
+    }
+  }
+
+  logger.info(`${LOG_TAG} AT pending sweep complete`, {
+    processed: result.processed,
+    transmitted: result.transmitted,
+    stubTransmitted: result.stubTransmitted,
+    failed: result.failed,
+    errors: result.errors.length,
+  });
+
+  return result;
+}
+
+// ── _expireReferral (private helper) ──────────────────────────────────────────
+
+async function _expireReferral(
+  referralId: number,
+  finalRetryCount: number,
+  now: Date,
+): Promise<boolean> {
+  const result = await db
+    .update(acaMarketplaceReferrals)
+    .set({
+      status: 'expired',
+      retryCount: finalRetryCount,
+      expiredAt: now,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(acaMarketplaceReferrals.id, referralId),
+        eq(acaMarketplaceReferrals.status, 'transfer_failed'),
+      ),
+    );
+  return (result.rowCount ?? 0) > 0;
+}

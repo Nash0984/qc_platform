@@ -1,0 +1,414 @@
+import type { Express, RequestHandler } from 'express';
+import {
+  casesRouter,
+  householdsRouter,
+  caseNotesRouter,
+  hitlRouter,
+} from '../casework.routes';
+import {
+  digitalTwinRouter,
+  scenarioRouter,
+  caseAnalysisRouter,
+} from '../digitalTwin.routes';
+import { caseloadTwinRouter } from '../caseloadTwin.routes';
+import {
+  autoPopulateRouter,
+  gatedWorkflowsRouter,
+  rpaRouter,
+} from '../automation.routes';
+import {
+  ebtTheftClaimCaseRouter,
+  ebtTheftClaimRouter,
+} from '../ebtTheftClaim.routes';
+import {
+  changeReportRouter,
+  changeReportQueueRouter,
+} from '../changeReport.routes';
+import { claimCaseRouter, claimRouter } from '../claimEstablishment.routes';
+import { crossEnrollmentTriggerRouter } from '../crossEnrollmentTrigger.routes';
+import {
+  caseEventsRouter,
+  wizardFlowRouter,
+  provenanceRouter,
+  snapTestRouter,
+  multiProgramTestRouter,
+  mefPoolRouter,
+} from '../researchPatterns.routes';
+import { certificationDocketRouter } from '../certificationDocket.routes';
+import { jurisdictionWaiverRouter } from '../jurisdictionWaiver.routes';
+import { medicaidMagiRouter } from '../magi.routes';
+import navigatorRoutes from '../navigator.routes';
+import callCenterRoutes from '../callCenter.routes';
+import { clientRouter, documentReprocessingRouter } from '../outreach.routes';
+import {
+  customerRouter,
+  supervisorRouter,
+  userRouter,
+  configRouter,
+} from '../misc.routes';
+import {
+  documentsRouter,
+  verifyDocumentRouter,
+  analyzeDocumentDetailedRouter,
+  documentReviewsRouter,
+  documentTrainingRouter,
+  uploadRouter,
+  evidenceRouter,
+  applicantDocumentsRouter,
+  applicantDocumentRequestsRouter,
+  applicantChecklistRequestsRouter,
+  documentStateRouter,
+  caseDocumentsRouter,
+  documentPreviewRouter,
+} from '../documents';
+import mailroomRoutes from '../mailroom.routes';
+import policyAuthoringRoutes from '../policyAuthoring.routes';
+import policyMonitorRoutes from '../policyMonitor.routes';
+import policyChangesRoutes from '../policyChanges.routes';
+import policySourcesRoutes from '../policySources.routes';
+import policyEmbeddingsRouter from '../policyEmbeddings.routes';
+import policySearchRouter from '../policySearch.routes';
+import myPolicyImpactsRoutes from '../myPolicyImpacts.routes';
+import policyVariablesRoutes from '../policyVariables.routes';
+import provisionMappingRoutes from '../provisionMappings.routes';
+import legislativeRoutes from '../legislative.routes';
+import legalOntologyRoutes from '../legalOntology.routes';
+import signatureRoutes from '../signature.routes';
+import supervisorBarRoutes from '../supervisorBar.routes';
+import caseAccuracyReviewRoutes from '../bar.routes';
+import supervisorReviewRoutes from '../supervisorReview.routes';
+import dbOutageIncidentsRoutes from '../dbOutageIncidents.routes';
+import workforceIntelligenceRoutes from '../workforceIntelligence.routes';
+import lapseRiskRouter from '../lapseRisk.routes';
+import lifecycleFamiliesRouter from '../lifecycleFamilies.routes';
+import trainingRoutes from '../training.routes';
+import { evaluationRouter } from '../evaluation.routes';
+import thesisEvaluationRoutes from '../thesisEvaluation.routes';
+import delegationRoutes from '../delegations.routes';
+import abawdVerificationsRoutes from '../abawdVerifications.routes';
+import platformDocumentationRoutes from '../platformDocumentation.routes';
+import propelPartnerRoutes from '../propelPartner.routes';
+import { communityResourcesRouter } from '../communityResources.routes';
+import communityReferralsRouter from '../communityReferrals.routes';
+import { vaLighthouseRouter } from '../vaLighthouse.routes';
+import householdProfilesRoutes from '../householdProfiles.routes';
+import manualSectionsRoutes from '../manualSections.routes';
+import intakeSessionsRoutes from '../intakeSessions.routes';
+import partnerPortalRoutes from '../partnerPortal.routes';
+import documentQueueRoutes from '../documentQueue.routes';
+import extractionJobsRoutes from '../extractionJobs.routes';
+import deskAidRoutes from '../deskAid.routes';
+import violationTraceRoutes from '../violationTrace.routes';
+import { ievsRouter } from '../ievs.routes';
+import { eligibilityWorkerJurisdictionRouter } from '../eligibilityWorkerJurisdiction.routes';
+import { programAgencyMappingRouter } from '../programAgencyMapping.routes';
+import { swicaAuditRouter } from '../swicaAudit.routes';
+import glossaryRouter from '../glossary.routes';
+import caseSubmissionFailuresRouter from '../caseSubmissionFailures.routes';
+import {
+  attachOrganizationContext,
+  requireMinimumRole,
+} from '../../middleware/auth';
+import { denyPlatformAdminCasework } from '../casework/casework.utils';
+
+type AuthedIsolated = readonly RequestHandler[];
+
+export function registerCaseworkRoutes(
+  app: Express,
+  authedIsolated: AuthedIsolated,
+): void {
+  const operationalCasework = [
+    ...authedIsolated,
+    denyPlatformAdminCasework,
+  ];
+  // Casework & case management
+  app.use('/api/cases', ...operationalCasework, casesRouter);
+  app.use('/api/cases', ...operationalCasework, caseDocumentsRouter);
+  app.use('/api/cases', ...operationalCasework, caseAnalysisRouter);
+  // EBT theft claims — GAP-EBT-003 (7 CFR 274.6; CAA 2023 §3)
+  app.use('/api/cases', ...operationalCasework, ebtTheftClaimCaseRouter);
+  app.use('/api/ebt-theft-claims', ...operationalCasework, ebtTheftClaimRouter);
+  // Change reports — 7 CFR § 273.12; 10-day MAGI recalculation pipeline
+  app.use('/api/cases', ...operationalCasework, changeReportRouter);
+  app.use('/api/change-reports', ...operationalCasework, changeReportQueueRouter);
+  // Overpayment claim establishment — 7 CFR §§ 273.18, 273.16
+  app.use('/api/cases', ...operationalCasework, claimCaseRouter);
+  app.use('/api/claims', ...operationalCasework, claimRouter);
+  // Cross-enrollment trigger per case — 42 CFR § 435.1200; 42 U.S.C. § 18083
+  app.use('/api/cases', ...operationalCasework, crossEnrollmentTriggerRouter);
+  app.use('/api/case-notes', ...operationalCasework, caseNotesRouter);
+  app.use('/api/case-events', ...operationalCasework, caseEventsRouter);
+  // Certification period docket — 45-day expiry windows + recertification batch FSM
+  app.use(
+    '/api/certification-docket',
+    ...operationalCasework,
+    certificationDocketRouter,
+  );
+  // Jurisdiction waivers — 42 U.S.C. § 1315 Section 1115 / 42 CFR § 430.25
+  app.use(
+    '/api/jurisdiction-waivers',
+    ...operationalCasework,
+    jurisdictionWaiverRouter,
+  );
+  app.use('/api/households', ...operationalCasework, householdsRouter);
+  app.use('/api/client', ...operationalCasework, clientRouter);
+  app.use('/api/customer', ...operationalCasework, customerRouter);
+  app.use('/api/hitl', ...operationalCasework, hitlRouter);
+  app.use('/api/auto-populate', ...operationalCasework, autoPopulateRouter);
+  app.use('/api/gated-workflows', ...operationalCasework, gatedWorkflowsRouter);
+  app.use('/api/rpa', ...operationalCasework, rpaRouter);
+  // Navigator
+  app.use(
+    '/api/navigator',
+    ...operationalCasework,
+    attachOrganizationContext,
+    navigatorRoutes,
+  );
+  app.use(
+    '/api/navigators',
+    ...operationalCasework,
+    attachOrganizationContext,
+    navigatorRoutes,
+  );
+  app.use('/api/call-center', ...operationalCasework, callCenterRoutes);
+
+  // Medicaid MAGI composite computation — 42 CFR § 435.603; 26 U.S.C. § 36B(d)(2)
+  app.use('/api/medicaid', ...operationalCasework, medicaidMagiRouter);
+
+  // Applicant self-service document upload (documents:upload_own permission, role=applicant)
+  app.use(
+    '/api/applicant/documents',
+    ...authedIsolated,
+    applicantDocumentsRouter,
+  );
+  // Applicant document requests — eligibility-worker-issued requests for this applicant's cases
+  app.use(
+    '/api/applicant/document-requests',
+    ...authedIsolated,
+    applicantDocumentRequestsRouter,
+  );
+  // Applicant checklist requests — eligibility worker checklist items from cases.applicationData
+  app.use(
+    '/api/applicant/checklist-requests',
+    ...authedIsolated,
+    applicantChecklistRequestsRouter,
+  );
+
+  // Documents & uploads
+  app.use('/api/documents', ...operationalCasework, documentPreviewRouter);
+  app.use('/api/documents', ...authedIsolated, documentsRouter);
+  app.use('/api/mailroom', ...authedIsolated, mailroomRoutes);
+  app.use('/api/verify-document', ...operationalCasework, verifyDocumentRouter);
+  app.use(
+    '/api/analyze-document-detailed',
+    ...operationalCasework,
+    analyzeDocumentDetailedRouter,
+  );
+  app.use('/api/document-reviews', ...operationalCasework, documentReviewsRouter);
+  app.use('/api/document-training', ...operationalCasework, documentTrainingRouter);
+  app.use('/api/upload', ...operationalCasework, uploadRouter);
+  app.use('/api/evidence', ...operationalCasework, evidenceRouter);
+  app.use('/api/documents/state', ...operationalCasework, documentStateRouter);
+  app.use(
+    '/api/document-reprocessing',
+    ...operationalCasework,
+    documentReprocessingRouter,
+  );
+
+  // Policy & authoring
+  app.use('/api/policy-authoring', ...authedIsolated, policyAuthoringRoutes);
+  app.use('/api/policy-monitor', ...authedIsolated, policyMonitorRoutes);
+  app.use('/api/policy-changes', ...authedIsolated, policyChangesRoutes);
+  app.use('/api/policy-sources', ...authedIsolated, policySourcesRoutes);
+  app.use('/api/policy/embeddings', ...authedIsolated, policyEmbeddingsRouter);
+  app.use('/api/policy/search', ...authedIsolated, policySearchRouter);
+  app.use('/api/policy-variables', ...authedIsolated, policyVariablesRoutes);
+  app.use('/api/my-policy-impacts', ...authedIsolated, myPolicyImpactsRoutes);
+  app.use('/api/provision-mappings', ...authedIsolated, provisionMappingRoutes);
+  app.use('/api/legislative', ...authedIsolated, legislativeRoutes);
+  app.use('/api/legal-ontology', ...authedIsolated, legalOntologyRoutes);
+
+  // Signatures & e-signatures
+  app.use('/api/signatures', ...authedIsolated, signatureRoutes);
+
+  // Supervisor — eligibility worker case review queue (benefits_access_reviews, 7 CFR § 273.2(f)(5))
+  app.use('/api/supervisor', ...operationalCasework, supervisorBarRoutes);
+
+  // Federal QC case accuracy sampling queue (bar_reviews, 7 CFR § 275.15); supervisor-accessible
+  app.use('/api/bar', ...operationalCasework, caseAccuracyReviewRoutes);
+
+  // Supervisor — unverified determinations queue
+  app.use('/api/supervisor', ...operationalCasework, supervisorReviewRoutes);
+
+  // Supervisor — DB outage incidents (post-incident case review)
+  app.use(
+    '/api/supervisor/db-outage-incidents',
+    ...operationalCasework,
+    dbOutageIncidentsRoutes,
+  );
+
+  // Supervisor — workforce intelligence & caseload equity
+  app.use(
+    '/api/workforce-intelligence',
+    ...operationalCasework,
+    workforceIntelligenceRoutes,
+  );
+
+  // Digital twin & scenarios
+  app.use('/api/digital-twin', ...authedIsolated, digitalTwinRouter);
+  app.use('/api/scenarios', ...operationalCasework, scenarioRouter);
+
+  // Caseload digital twin (infrastructure simulation) — Task #804
+  app.use('/api/admin/caseload-twin', ...authedIsolated, caseloadTwinRouter);
+
+  // Eligibility worker lapse-risk queue
+  app.use('/api/eligibility-worker', ...operationalCasework, lapseRiskRouter);
+
+  // Lifecycle demo families — Task #1287 (demo mode only)
+  app.use(
+    '/api/eligibility-worker',
+    ...operationalCasework,
+    lifecycleFamiliesRouter,
+  );
+
+  // Jurisdiction agency metadata — Task #6999
+  // GET /api/eligibility-worker/jurisdiction → { code, name, associatedAgencies, administrativeLayer }
+  app.use(
+    '/api/eligibility-worker',
+    ...authedIsolated,
+    eligibilityWorkerJurisdictionRouter,
+  );
+
+  // Program-agency mappings — ADR-028
+  // GET /api/eligibility-worker/program-agency-mappings/:jurisdictionCode
+  // GET /api/eligibility-worker/program-agency-mappings/:jurisdictionCode/:programCode
+  app.use(
+    '/api/eligibility-worker',
+    ...authedIsolated,
+    programAgencyMappingRouter,
+  );
+
+  // Training & evaluation
+  app.use('/api/training', ...authedIsolated, trainingRoutes);
+  app.use('/api/evaluation', ...authedIsolated, evaluationRouter);
+  app.use('/api/thesis-evaluation', ...authedIsolated, thesisEvaluationRoutes);
+
+  // Staff & user management
+  app.use('/api/supervisor', ...operationalCasework, supervisorRouter);
+  app.use('/api/user', ...authedIsolated, userRouter);
+  app.use('/api/delegations', ...authedIsolated, delegationRoutes);
+  app.use(
+    '/api/abawd-verifications',
+    ...operationalCasework,
+    abawdVerificationsRoutes,
+  );
+
+  // Platform documentation
+  app.use(
+    '/api/platform-documentation',
+    ...authedIsolated,
+    platformDocumentationRoutes,
+  );
+  app.use('/api/partners/propel', ...authedIsolated, propelPartnerRoutes);
+
+  // Community resources warm handoff — GAP-211-001
+  // GET /api/community-resources/denial-referrals?zip=&program= — 211/findhelp.org lookup at denial
+  app.use(
+    '/api/community-resources',
+    ...authedIsolated,
+    communityResourcesRouter,
+  );
+
+  // Community referrals — task-5925 HSDS / Open Referral integration
+  // POST /api/community-referrals          — log a eligibility worker referral from cross-enrollment panel
+  // GET  /api/community-referrals/stats    — aggregate outcome analytics (supervisor+)
+  // GET  /api/community-referrals/:caseId  — list referrals for a case
+  // PATCH /api/community-referrals/:id/outcome — update referral outcome
+  // POST /api/community-referrals/hsds-sync — trigger on-demand HSDS data sync (supervisor+)
+  app.use(
+    '/api/community-referrals',
+    ...operationalCasework,
+    communityReferralsRouter,
+  );
+
+  // VA Lighthouse veteran verification — GAP-VA-001
+  // POST /api/benefits/veteran-verify — veteran status + disability rating for work requirement exemptions
+  app.use(
+    '/api/benefits/veteran-verify',
+    ...authedIsolated,
+    vaLighthouseRouter,
+  );
+  app.use(
+    '/api/household-profiles',
+    ...operationalCasework,
+    householdProfilesRoutes,
+  );
+  app.use('/api/manual/sections', ...authedIsolated, manualSectionsRoutes);
+  app.use('/api/intake-sessions', ...operationalCasework, intakeSessionsRoutes);
+  app.use('/api/partner', ...operationalCasework, partnerPortalRoutes);
+  app.use('/api/document-queue', ...operationalCasework, documentQueueRoutes);
+
+  // Extraction
+  app.use('/api/extraction/jobs', ...operationalCasework, extractionJobsRoutes);
+
+  // Config & dev
+  app.use('/api/config', ...authedIsolated, configRouter);
+
+  // Research patterns
+  app.use('/api/wizard-flows', ...authedIsolated, wizardFlowRouter);
+  app.use('/api/provenance', ...authedIsolated, provenanceRouter);
+  app.use('/api/snap-test', ...authedIsolated, snapTestRouter);
+  app.use('/api/multi-program-test', ...authedIsolated, multiProgramTestRouter);
+  app.use('/api/mef-pool', ...authedIsolated, mefPoolRouter);
+
+  app.use('/api/desk-aids', ...authedIsolated, deskAidRoutes);
+
+  // Violation traces — Z3 denial reasons with statutory citations and appeal guidance
+  // requireMinimumRole('eligibility_worker') = eligibility worker+ (Level 2 and above)
+  app.use(
+    '/api/violation-traces',
+    ...operationalCasework,
+    requireMinimumRole('eligibility_worker'),
+    violationTraceRoutes,
+  );
+
+  // IEVS income cross-match — GAP-IEVS-001 / GAP-SSA-001 remediation
+  // POST /api/ievs/cross-match      — initiate FDSH IEVS cross-match
+  // GET  /api/ievs/match/:matchId   — retrieve cross-match audit record
+  // POST /api/ievs/resolve-discrepancy — record eligibility worker resolution
+  // requireMinimumRole('eligibility_worker') = eligibility worker+ (Level 2 and above)
+  // Citations: 42 U.S.C. § 1320b-7; 7 CFR 272.8; 7 CFR 273.12(c)(1)
+  app.use(
+    '/api/ievs',
+    ...operationalCasework,
+    requireMinimumRole('eligibility_worker'),
+    ievsRouter,
+  );
+
+  // SWICA crossmatch audit report — FNS-310 QC review requirement
+  // GET /api/reports/swica-crossmatch-audit        — paginated assertion detail
+  // GET /api/reports/swica-crossmatch-audit/summary — aggregated counts by state
+  // requireMinimumRole('supervisor') enforced at the router level
+  // Citations: 7 CFR 273.24(b)(2); FNS-310 § 5.3
+  app.use(
+    '/api/reports/swica-crossmatch-audit',
+    ...operationalCasework,
+    swicaAuditRouter,
+  );
+
+  // Program jargon glossary — plain-language definitions for all authenticated users
+  // GET /api/glossary/:federalProgram  — formal-source terminology discovery
+  // GET /api/glossary/term/:localTerm  — resolve a term through the authority contract
+  // requireMinimumRole('applicant') enforced at the router level — applicants need tooltips in self-service portal
+  app.use('/api/glossary', ...authedIsolated, glossaryRouter);
+
+  // Direct submission failure banner — eligibility worker queue alert
+  // GET /api/eligibility-worker/submission-failures → { count, caseIds }
+  // Returns permanently_failed direct submission queue entries so EligibilityWorkerCases.tsx
+  // can surface a "State system submission failed — manual follow-up required" banner.
+  app.use(
+    '/api/eligibility-worker',
+    ...operationalCasework,
+    caseSubmissionFailuresRouter,
+  );
+}

@@ -1,0 +1,138 @@
+import { db } from '../../infrastructure/database';
+import { runbookChecklistSteps } from '../runbookChecklist.schema';
+import { createLogger } from '../../shared/logger.service';
+import { sql } from 'drizzle-orm';
+
+const log = createLogger('seedJawnQcRunbookChecklist');
+
+const RUNBOOK_ID = 'jawn-qc-runbook';
+
+interface StepDef {
+  section: string;
+  label: string;
+  description: string;
+  displayOrder: number;
+}
+
+const STEPS: StepDef[] = [
+  {
+    section: 'infra',
+    label: 'Confirm jawn_qc package layout',
+    description:
+      'Verify the jawn-qc package is present and the standalone workspace is intact before changing runtime settings.',
+    displayOrder: 10,
+  },
+  {
+    section: 'infra',
+    label: 'Verify product-local QC database readiness',
+    description:
+      'Run the jawn_iee database lifecycle and verify the local QC model/history tables and tenant RLS policies are ready before enabling QC routes.',
+    displayOrder: 20,
+  },
+  {
+    section: 'infra',
+    label: 'Do not configure a remote QC authority',
+    description:
+      'jawn_iee QC routes execute locally. Do not configure a remote jawn_qc URL or permit cross-product database/browser-session access.',
+    displayOrder: 30,
+  },
+  {
+    section: 'infra',
+    label: 'Enable policy control intentionally',
+    description:
+      'Set jawn_enable_qc_policy_control only in the target deployment environment after the service is validated.',
+    displayOrder: 40,
+  },
+  {
+    section: 'legal',
+    label: 'Confirm rollout boundaries',
+    description:
+      'Confirm this runbook is applied to the product-local QC subsystem in jawn_iee; standalone jawn_qc remains independently deployable and is not a runtime authority here.',
+    displayOrder: 10,
+  },
+  {
+    section: 'legal',
+    label: 'Review production enablement',
+    description:
+      'Obtain the required production sign-off before setting jawn_enable_qc_policy_control in the deployment environment.',
+    displayOrder: 20,
+  },
+  {
+    section: 'dry_run',
+    label: 'Build the QC service',
+    description:
+      'Run: pnpm --filter @workspace/jawn_qc run build. Confirm the service bundle completes successfully before deployment.',
+    displayOrder: 10,
+  },
+  {
+    section: 'dry_run',
+    label: 'Typecheck the QC service',
+    description:
+      'Run: pnpm --filter @workspace/jawn_qc run typecheck. Resolve all TypeScript errors before rollout.',
+    displayOrder: 20,
+  },
+  {
+    section: 'dry_run',
+    label: 'Exercise QC tests and local startup',
+    description:
+      'Run the test and migration commands through pnpm --filter @workspace/jawn_qc. Start the service through its managed artifact workflow, then confirm its configured health endpoint responds.',
+    displayOrder: 30,
+  },
+  {
+    section: 'post_deploy',
+    label: 'Check service health',
+    description:
+      'Confirm GET /health returns 200 from the QC service after deployment.',
+    displayOrder: 10,
+  },
+  {
+    section: 'post_deploy',
+    label: 'Check QC API endpoints',
+    description:
+      'Confirm GET /api/qc/health and the /api/qc submission/results endpoints respond as expected.',
+    displayOrder: 20,
+  },
+  {
+    section: 'post_deploy',
+    label: 'Verify policy-control wiring',
+    description:
+      'Confirm GET /api/qc/health reports local database/model readiness and that product-local QC capability routes are protected by tenant context and role authorization.',
+    displayOrder: 30,
+  },
+];
+
+export async function seedJawnQcRunbookChecklist(): Promise<void> {
+  log.info(
+    '[seedJawnQcRunbookChecklist] seeding jawn_qc runbook checklist steps...',
+  );
+
+  for (const step of STEPS) {
+    await db
+      .insert(runbookChecklistSteps)
+      .values({
+        runbookId: RUNBOOK_ID,
+        section: step.section,
+        label: step.label,
+        description: step.description,
+        displayOrder: step.displayOrder,
+      })
+      .onConflictDoUpdate({
+        target: runbookChecklistSteps.id,
+        set: {
+          runbookId: sql`EXCLUDED.runbook_id`,
+          section: sql`EXCLUDED.section`,
+          label: sql`EXCLUDED.label`,
+          description: sql`EXCLUDED.description`,
+          displayOrder: sql`EXCLUDED.display_order`,
+          updatedAt: sql`EXCLUDED.updated_at`,
+        },
+      });
+  }
+
+  const count = await db.execute<{ count: string }>(
+    sql`SELECT COUNT(*) as count FROM runbook_checklist_steps WHERE runbook_id = ${RUNBOOK_ID}`,
+  );
+  log.info(
+    `[seedJawnQcRunbookChecklist] done — ${count.rows[0]?.count ?? '?'} rows in runbook_checklist_steps for runbook_id=${RUNBOOK_ID}`,
+  );
+}

@@ -1,0 +1,78 @@
+// Canonical session timeout defined in shared/config/index.ts → SESSION_TIMEOUT_MINUTES
+export const TIMEOUTS = {
+  RETRY_BASE_DELAY_MS: 1000,
+  API_TIMEOUT_MS: 30000,
+  WEBSOCKET_HEARTBEAT_MS: 30000,
+  METRICS_BROADCAST_MS: 30000,
+  GRACEFUL_SHUTDOWN_MS: 30000,
+  DB_CONNECTION_TIMEOUT_MS: 8000,
+  DB_IDLE_TIMEOUT_MS: 30000,
+  SESSION_MAX_AGE_MS: 30 * 60 * 1000, // Canonical value defined in shared/config/index.ts → SESSION_TIMEOUT_MINUTES
+  // NIST 800-63B §7.2: absolute maximum session duration regardless of activity
+  SESSION_ABSOLUTE_MAX_AGE_MS: 12 * 60 * 60 * 1000, // 12 hours (AAL1/PHI/FTI maximum per CMS MARS-E)
+  // NIST SP 800-63B §4.2.4: AAL2 idle re-authentication after 30 minutes of inactivity
+  SESSION_IDLE_AAL2_MS: 30 * 60 * 1000, // 30 minutes
+  // NIST SP 800-63B §4.3.4: AAL3 idle re-authentication after 15 minutes of inactivity
+  SESSION_IDLE_AAL3_MS: 15 * 60 * 1000, // 15 minutes
+  TAX_YEAR_CHECK_MS: 60 * 60 * 1000,
+  QUEUE_PROCESS_DELAY_MS: 1000,
+};
+
+/**
+ * Security exception expiry sweep configuration.
+ * The daily cron fires at 09:00 UTC and notifies admins at exactly
+ * SECURITY_EXCEPTION_WARN_30_DAYS and SECURITY_EXCEPTION_WARN_7_DAYS
+ * before the exception expires.
+ */
+export const SECURITY_EXCEPTION_SWEEP = {
+  CRON_SCHEDULE: '0 9 * * *',
+  WARN_30_DAYS: 30,
+  WARN_7_DAYS: 7,
+} as const;
+
+/**
+ * env_health_checks history pruning configuration.
+ * The daily sweep runs at 02:00 UTC and deletes rows that are either:
+ *   - older than RETENTION_DAYS (default 30), OR
+ *   - beyond the newest MAX_ROWS (default 1,000)
+ * Both criteria are applied in a single idempotent DELETE.
+ */
+export const ENV_HEALTH_CHECK_PRUNE_SWEEP = {
+  CRON_SCHEDULE: '0 2 * * *',
+  RETENTION_DAYS: 30,
+  MAX_ROWS: 1000,
+} as const;
+
+/**
+ * Competitive intelligence facts refresh configuration.
+ * The weekly sweep runs on Sundays at 04:00 UTC and refreshes the
+ * in-memory competitive facts cache from live code.
+ *
+ * COMPETITIVE_FACTS_REFRESH_CADENCE env-var overrides the default cron
+ * expression (valid node-cron syntax). Leave unset to use the default.
+ */
+export const COMPETITIVE_FACTS_REFRESH_SWEEP = {
+  CRON_SCHEDULE_DEFAULT: '0 4 * * 0',
+  STALENESS_DAYS_FACTS: 7,
+  STALENESS_DAYS_DIMENSIONS: 180,
+} as const;
+
+/**
+ * Z3 rule skip alert sweep configuration.
+ *
+ * The hourly sweep (at :30 past each hour) checks whether any Z3 rule skip
+ * events remain unacknowledged in the database for longer than
+ * DEFAULT_THRESHOLD_HOURS (24 h by default, overridable via
+ * Z3_SKIP_ALERT_THRESHOLD_HOURS env-var).  If so it sends an email to all
+ * platform_admin users linking to /admin/z3-health, and writes a signed audit
+ * log entry (NIST SP 800-53 AU-2).
+ *
+ * Deduplication: one alert per threshold-crossing event.  Once a notification
+ * fires, the sweep records an in-process timestamp and does not re-alert until
+ * the stale condition clears (all unacknowledged events are acknowledged) and
+ * then re-appears — preventing inbox flood for chronic skip situations.
+ */
+export const Z3_SKIP_ALERT_SWEEP = {
+  CRON_SCHEDULE: '30 * * * *',
+  DEFAULT_THRESHOLD_HOURS: 24,
+} as const;

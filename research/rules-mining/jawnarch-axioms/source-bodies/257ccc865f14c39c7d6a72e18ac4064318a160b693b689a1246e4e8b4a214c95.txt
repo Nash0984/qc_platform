@@ -1,0 +1,80 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { healthCheckService } from '../infrastructure/healthCheck.service';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const logger = createLogger('health');
+const router = Router();
+
+/** @apiDoc {"title":"List ","auth":"none","description":"Returns a list of health records in the System domain. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const health = await healthCheckService.checkAll();
+      const statusCode =
+        health.status === 'healthy'
+          ? 200
+          : health.status === 'degraded'
+            ? 200
+            : 503;
+      res.status(statusCode).json({ status: health.status });
+    } catch (error) {
+      logger.error('Health check failed', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(503).json({ status: 'unhealthy' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Internal Health Check","auth":"min_role:program_admin","description":"Returns the full checkAll() health payload for ops monitoring. Requires minimum program_admin role."} */
+router.get(
+  '/internal',
+  requireAuth,
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const health = await healthCheckService.checkAll();
+      const statusCode =
+        health.status === 'healthy'
+          ? 200
+          : health.status === 'degraded'
+            ? 200
+            : 503;
+      res.status(statusCode).json(health);
+    } catch (error) {
+      logger.error('Internal health check failed', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(503).json({
+        status: 'unhealthy',
+        error: safeError(error, 'Internal server error'),
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Compliance","auth":"min_role:program_admin","description":"Returns a list of compliance records in the System domain. Requires minimum program_admin role."} */
+router.get(
+  '/compliance',
+  requireAuth,
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (_req: Request, res: Response) => {
+    try {
+      const compliance = await healthCheckService.checkCompliance();
+      res.json(compliance);
+    } catch (error) {
+      logger.error('Compliance check failed', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Compliance check failed' });
+    }
+  }),
+);
+
+export default router;

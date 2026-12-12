@@ -1,0 +1,19 @@
+// @adr ADR-031b
+// @adr ADR-033
+import { getTenantDb } from '../db';
+
+export {
+  db,
+  pool,
+  connectionString,
+  tenantContextStore,
+  getTenantDb,
+  queryWithRetry,
+  verifyConnection,
+  checkPoolHealth,
+  getDbMetrics,
+} from '../db';
+
+export function getDb() {
+  return getTenantDb();
+}

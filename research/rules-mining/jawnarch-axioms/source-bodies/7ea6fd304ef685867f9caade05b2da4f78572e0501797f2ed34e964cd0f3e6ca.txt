@@ -1,0 +1,208 @@
+import assert from 'node:assert/strict';
+import { after, beforeEach, mock, test } from 'node:test';
+import { createServer } from 'node:http';
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
+
+let failOnAuditCall: number | null = null;
+let auditCallCount = 0;
+let statusCallCount = 0;
+let statusResult: Record<string, unknown> | null = null;
+let accessCallCount = 0;
+let ownerAccess = true;
+
+const auditLogService = {
+  async log(..._args: unknown[]) {
+    auditCallCount += 1;
+    if (auditCallCount === failOnAuditCall) {
+      throw new Error('audit persistence failed');
+    }
+  },
+};
+
+const lifelineApplicationService = {
+  async getApplicationStatus(..._args: unknown[]) {
+    statusCallCount += 1;
+    return statusResult;
+  },
+};
+
+const caseOwnershipService = {
+  async verifyClientCaseAccess(userId: string, caseId: number) {
+    accessCallCount += 1;
+    assert.equal(userId, 'owner');
+    assert.equal(caseId, 42);
+    return { authorized: ownerAccess };
+  },
+};
+
+mock.module('../middleware/auth', {
+  namedExports: {
+    requireAuth: (req: Request, res: Response, next: NextFunction) => {
+      if (!req.user) {
+        res.status(401).json({ error: 'Authentication required' });
+        return;
+      }
+      next();
+    },
+  },
+});
+mock.module('../middleware/productRouteBinding', {
+  namedExports: {
+    requireIeeProductPrincipal: (req: Request, res: Response, next: NextFunction) => {
+      if (!(req.user as Request['user'] & { productAuthorization?: unknown })?.productAuthorization) {
+        res.status(403).json({ error: 'Product authority required' });
+        return;
+      }
+      next();
+    },
+  },
+});
+mock.module('../../cases/determinations/caseOwnership.service', {
+  namedExports: { caseOwnershipService },
+});
+
+mock.module('../middleware/errorHandler', {
+  namedExports: {
+    asyncHandler:
+      (handler: express.RequestHandler) =>
+      (req: Request, res: Response, next: NextFunction) => {
+        Promise.resolve(handler(req, res, next)).catch(next);
+      },
+  },
+});
+mock.module('../../compliance/audit/auditLog.service', {
+  namedExports: { auditLogService },
+});
+mock.module('../../programs/lifeline/lifelineApplication.service', {
+  namedExports: { lifelineApplicationService },
+});
+mock.module('../shared/logger.service', {
+  namedExports: { logger: { error: () => undefined } },
+});
+mock.module('../middleware/validateBody', {
+  namedExports: {
+    validateBody:
+      (_schema: unknown) =>
+      (_req: Request, _res: Response, next: NextFunction) =>
+        next(),
+  },
+});
+mock.module('../utils/safeErrorMessage', {
+  namedExports: { safeError: (error: unknown) => String(error) },
+});
+mock.module('@workspace/domain-contracts/language-options', {
+  namedExports: { normaliseToBcp47: (language: string) => language },
+});
+mock.module('../utils/adapterSubmit', {
+  namedExports: { tryAdapterSubmit: async () => ({}) },
+});
+
+const { default: lifelineRouter } =
+  await import('./lifelineApplication.routes');
+
+function resetHarness() {
+  failOnAuditCall = null;
+  auditCallCount = 0;
+  statusCallCount = 0;
+  statusResult = null;
+  accessCallCount = 0;
+  ownerAccess = true;
+}
+
+async function withServer<T>(run: (baseUrl: string) => Promise<T>): Promise<T> {
+  const app = express();
+  app.use(express.json());
+  // This isolated handler test simulates identity after login; the full-app
+  // test exercises the real authentication middleware for anonymous requests.
+  app.use((req, _res, next) => {
+    if (req.header('X-Test-Applicant') === 'owner') {
+      req.user = {
+        id: 'owner',
+        productAuthorization: { productId: 'jawn_iee' },
+      } as Request['user'];
+    }
+    next();
+  });
+  app.use('/api/applications/lifeline', lifelineRouter);
+  app.use(
+    (_error: unknown, _req: Request, res: Response, _next: NextFunction) =>
+      res.status(500).json({ error: 'internal server error' }),
+  );
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  try {
+    return await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+}
+
+beforeEach(resetHarness);
+after(() => mock.restoreAll());
+
+test('Lifeline status fails closed before the service lookup', async () => {
+  failOnAuditCall = 1;
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/applications/lifeline/42`, {
+      headers: { 'X-Test-Applicant': 'owner' },
+    });
+    assert.equal(response.status, 500);
+    assert.equal(statusCallCount, 0);
+    assert.equal(accessCallCount, 1);
+    assert.equal(auditCallCount, 1);
+  });
+});
+
+test('Lifeline status rejects anonymous and non-owner requests before audit or lookup', async () => {
+  await withServer(async (baseUrl) => {
+    const anonymous = await fetch(`${baseUrl}/api/applications/lifeline/42`);
+    assert.equal(anonymous.status, 401);
+    assert.equal(accessCallCount, 0);
+
+    ownerAccess = false;
+    const otherApplicant = await fetch(`${baseUrl}/api/applications/lifeline/42`, {
+      headers: { 'X-Test-Applicant': 'owner' },
+    });
+    assert.equal(otherApplicant.status, 404);
+    assert.equal(accessCallCount, 1);
+    assert.equal(auditCallCount, 0);
+    assert.equal(statusCallCount, 0);
+  });
+});
+
+test('Lifeline status preserves not-found and found responses after durable auditing', async () => {
+  await withServer(async (baseUrl) => {
+    statusResult = null;
+    let response = await fetch(`${baseUrl}/api/applications/lifeline/42`, {
+      headers: { 'X-Test-Applicant': 'owner' },
+    });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      error: 'Lifeline application not found',
+      code: 'LIFELINE_APPLICATION_NOT_FOUND',
+    });
+
+    statusResult = { status: 'submitted', trackingNumber: 'LL-42' };
+    response = await fetch(`${baseUrl}/api/applications/lifeline/42`, {
+      headers: { 'X-Test-Applicant': 'owner' },
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      success: true,
+      status: 'submitted',
+      trackingNumber: 'LL-42',
+    });
+    assert.equal(statusCallCount, 2);
+    assert.equal(accessCallCount, 2);
+    assert.equal(auditCallCount, 2);
+  });
+});

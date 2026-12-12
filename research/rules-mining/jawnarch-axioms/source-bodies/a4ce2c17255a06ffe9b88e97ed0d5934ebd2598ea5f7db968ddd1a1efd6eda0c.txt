@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  computeConformalPredictionSet,
+  computeIcpPValue,
+  CONFORMAL_ALPHA_MAX,
+  CONFORMAL_ALPHA_MIN,
+  conformalEvidenceCutoffExclusive,
+  type ConformalCalibrationData,
+} from './conformalPrediction.calculations';
+
+test('ICP p-values are deterministic and include the finite-sample correction', () => {
+  assert.equal(computeIcpPValue(0.5, [0.1, 0.5, 0.9]), 0.75);
+  assert.equal(computeIcpPValue(0.5, []), 1);
+});
+
+test('prediction sets fail closed when both labels remain plausible', () => {
+  const calibration: ConformalCalibrationData = {
+    verificationType: 'income',
+    verifiedScores: [0.8, 0.85, 0.9],
+    notVerifiedScores: [0.2, 0.3, 0.4],
+    loadedAt: new Date('2026-01-01T00:00:00Z'),
+    calibrationSize: 6,
+  };
+  const result = computeConformalPredictionSet(0.6, calibration, 0.05);
+  assert.equal(result.isAmbiguous, true);
+  assert.deepEqual(result.predictionSet, ['VERIFIED', 'NOT_VERIFIED']);
+});
+
+test('product alpha bounds remain explicit safety bounds', () => {
+  assert.equal(CONFORMAL_ALPHA_MIN, 0.001);
+  assert.equal(CONFORMAL_ALPHA_MAX, 0.1);
+});
+
+test('historical evidence cutoff excludes every record after the requested day', () => {
+  assert.equal(
+    conformalEvidenceCutoffExclusive(
+      new Date('2025-06-01T00:00:00.000Z'),
+    ).toISOString(),
+    '2025-06-02T00:00:00.000Z',
+  );
+});

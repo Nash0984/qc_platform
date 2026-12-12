@@ -1,0 +1,505 @@
+/**
+ * Tax Document Extraction Service
+ *
+ * IRS Publication 1075 — Federal Tax Information (FTI) Safeguards
+ * NIST 800-53 Rev 5 Control Families:
+ *   AC-2  Access Control (authorized extractors only)
+ *   AU-2  Audit Events (document extraction events logged with FTI field identifiers)
+ *   AU-3  Content of Audit Records (document type, tax year, extracted field names)
+ *   SC-13 Cryptographic Protection (FIPS 140-validated encryption for FTI in transit)
+ *   SC-28 Protection of Information at Rest (extracted W-2/1099 data encrypted at rest)
+ *
+ * FTI Safeguard: Extracts SSN, EIN, wages, and withholding from W-2, 1099-MISC,
+ * and 1099-NEC documents. All extracted fields are classified as FTI under IRS Pub 1075.
+ * Extraction events must be audit-logged per §7.3.1 requirements.
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import { getTextProvider } from '../../api/infrastructure/aiProvider.service';
+import { ConfirmedTaxFieldsSchema } from '../../shared/types/taxDocumentFields';
+import type { ConfirmedTaxFields } from '../../shared/types/taxDocumentFields';
+
+export interface W2Data {
+  employerName?: string;
+  employerEIN?: string;
+  wages?: number;
+  federalTaxWithheld?: number;
+  socialSecurityWages?: number;
+  socialSecurityTax?: number;
+  medicareWages?: number;
+  medicareTax?: number;
+  stateTaxWithheld?: number;
+  stateWages?: number;
+  localTaxWithheld?: number;
+  localWages?: number;
+}
+
+export interface Form1099MISCData {
+  payerName?: string;
+  payerTIN?: string;
+  rents?: number;
+  royalties?: number;
+  otherIncome?: number;
+  federalTaxWithheld?: number;
+  nonemployeeCompensation?: number;
+}
+
+export interface Form1099NECData {
+  payerName?: string;
+  payerTIN?: string;
+  nonemployeeCompensation?: number;
+  federalTaxWithheld?: number;
+}
+
+export interface TaxDocumentExtractionResult {
+  documentType: string;
+  taxYear: number;
+  extractedFields: Partial<ConfirmedTaxFields>;
+  metadata: {
+    confidence: number;
+    warnings: string[];
+    processingTime: number;
+  };
+}
+
+/**
+ * Form field reference included in each extraction prompt.
+ */
+function buildFormTemplateCorpus(documentType: string): string {
+  const corpora: Record<string, string> = {
+    w2: `IRS Form W-2 — Wage and Tax Statement — Field Reference Corpus
+
+FORM OVERVIEW:
+The W-2 is issued by employers to employees and the IRS. It reports wages paid and
+taxes withheld during the calendar year. Employers must file a W-2 for each employee
+to whom they paid wages of $600 or more, or from whom they withheld any income, social
+security, or Medicare tax.
+
+BOX-BY-BOX FIELD DEFINITIONS:
+
+Box a — Employee's social security number
+  Format: XXX-XX-XXXX. Extract last 4 digits only (FTI privacy requirement).
+  Required field. Indicates the employee's SSN for tax filing.
+
+Box b — Employer identification number (EIN)
+  Format: XX-XXXXXXX. Nine-digit number assigned by the IRS.
+  Required field. Identifies the employer.
+
+Box c — Employer's name, address, and ZIP code
+  Multi-line field. Includes employer legal name, street address, city, state, ZIP.
+  Extract full employer name from this field.
+
+Box d — Control number
+  Optional employer-assigned control number for internal tracking.
+
+Box e — Employee's first name, middle initial, last name
+  Extract full name. Separate first and last name if possible.
+
+Box f — Employee's address and ZIP code
+  Employee's mailing address. Street, city, state, ZIP.
+
+Box 1 — Wages, tips, other compensation
+  Dollar amount. Total taxable wages, tips, and other compensation paid to the employee.
+  Does NOT include pre-tax deductions (401k, health insurance, etc.).
+  This is the primary income figure for federal income tax purposes.
+
+Box 2 — Federal income tax withheld
+  Dollar amount. Total federal income tax withheld from employee's paychecks.
+  Used on Form 1040 to calculate tax refund or amount owed.
+
+Box 3 — Social security wages
+  Dollar amount. Wages subject to social security tax (up to the annual wage base).
+  May differ from Box 1 if certain benefits are excluded.
+
+Box 4 — Social security tax withheld
+  Dollar amount. 6.2% of Box 3 (up to annual maximum).
+  Employee's share of social security tax.
+
+Box 5 — Medicare wages and tips
+  Dollar amount. Wages subject to Medicare tax. No annual maximum.
+  Generally equals or exceeds Box 3.
+
+Box 6 — Medicare tax withheld
+  Dollar amount. 1.45% of Box 5.
+  Employee's share of Medicare tax. Additional 0.9% applies above $200,000.
+
+Box 7 — Social security tips
+  Dollar amount. Tips reported to employer that are subject to social security tax.
+
+Box 8 — Allocated tips
+  Dollar amount. Tips allocated by employer (typically for food/beverage employees).
+
+Box 10 — Dependent care benefits
+  Dollar amount. Benefits from employer's dependent care assistance program.
+
+Box 11 — Nonqualified plans
+  Dollar amount. Distributions from nonqualified deferred compensation plans.
+
+Box 12 — Codes (a through FF)
+  Multiple entries possible. Each has a letter code and a dollar amount.
+  Common codes: D (401k contributions), E (403b), W (HSA contributions),
+  DD (cost of employer-sponsored health coverage), AA (designated Roth contributions).
+
+Box 13 — Checkboxes
+  Three checkboxes: Statutory employee, Retirement plan, Third-party sick pay.
+  Check which boxes are marked.
+
+Box 14 — Other
+  Employer-reported additional information. State disability insurance, union dues, etc.
+  Extract all entries in this box as key-value pairs.
+
+Box 15 — State / Employer's state ID number
+  State abbreviation and state employer ID number.
+
+Box 16 — State wages, tips, etc.
+  Dollar amount. Wages subject to state income tax.
+
+Box 17 — State income tax
+  Dollar amount. State income tax withheld.
+
+Box 18 — Local wages, tips, etc.
+  Dollar amount. Wages subject to local income tax.
+
+Box 19 — Local income tax
+  Dollar amount. Local income tax withheld.
+
+Box 20 — Locality name
+  Name of the local taxing jurisdiction.
+
+EXTRACTION INSTRUCTIONS:
+- Return a JSON object with field names matching the box names above
+- Use camelCase field names: wages, federalTaxWithheld, socialSecurityWages, etc.
+- Dollar amounts as numbers (no currency symbols or commas)
+- Include a confidence score (0.0 to 1.0)
+- Flag any fields that are unclear or partially obscured as warnings`,
+
+    '1099-misc': `IRS Form 1099-MISC — Miscellaneous Information — Field Reference Corpus
+
+FORM OVERVIEW:
+Form 1099-MISC is used to report miscellaneous income paid to individuals who are not
+employees. Payers must file when they pay $10 or more in royalties, $600 or more in
+rents, prizes, or other income. Replaces reporting of nonemployee compensation starting
+2020 (now on 1099-NEC).
+
+FIELD DEFINITIONS:
+
+PAYER section (top left):
+  Payer's name, street address, city or town, state or province, country, ZIP
+  Payer's TIN: Nine-digit taxpayer identification number (EIN or SSN)
+  Payer's telephone number
+
+RECIPIENT section (bottom left):
+  Recipient's TIN: SSN or EIN (extract last 4 only)
+  Recipient's name
+  Street address (including apt. no.)
+  City or town, state or province, country, ZIP or foreign postal code
+  Account number (optional, assigned by payer)
+  FATCA filing requirement checkbox
+
+BOX DEFINITIONS:
+
+Box 1 — Rents
+  Dollar amount. Rental income of $600 or more for real estate rentals,
+  machine rentals, etc.
+
+Box 2 — Royalties
+  Dollar amount. $10 or more in royalties from oil, gas, mineral properties,
+  copyrights, patents, or other property.
+
+Box 3 — Other income
+  Dollar amount. $600 or more of taxable income not reported in other boxes.
+  Prizes, awards, punitive damages, etc.
+
+Box 4 — Federal income tax withheld
+  Dollar amount. Backup withholding at 24% rate.
+
+Box 5 — Fishing boat proceeds
+  Dollar amount. Share of proceeds from sale of catch paid to a crew member.
+
+Box 6 — Medical and health care payments
+  Dollar amount. $600 or more paid to physicians, corporations, or other providers.
+
+Box 7 — Payer made direct sales totaling $5,000 or more
+  Checkbox (not a dollar amount). Check if direct sales threshold met.
+
+Box 8 — Substitute payments in lieu of dividends or interest
+  Dollar amount. $10 or more.
+
+Box 10 — Crop insurance proceeds
+  Dollar amount. $600 or more paid by insurance companies to farmers.
+
+Box 11 — Fish purchased for resale
+  Dollar amount. $600 or more paid to a fish dealer.
+
+Box 12 — Section 409A deferrals
+  Dollar amount. Current year deferrals under a nonqualified deferred compensation plan.
+
+Box 13 — Excess golden parachute payments
+  Dollar amount.
+
+Box 14 — Gross proceeds paid to an attorney
+  Dollar amount. $600 or more paid in connection with legal services.
+
+Box 15 — Section 409A income
+  Dollar amount. Income includible under section 409A.
+
+Box 16 — State tax withheld
+  Dollar amount.
+
+Box 17 — State/Payer's state no.
+  State abbreviation and state ID.
+
+Box 18 — State income
+  Dollar amount. State income.
+
+EXTRACTION INSTRUCTIONS:
+- Return JSON with camelCase field names
+- Dollar amounts as numbers
+- Include confidence score and warnings array`,
+
+    '1099-nec': `IRS Form 1099-NEC — Nonemployee Compensation — Field Reference Corpus
+
+FORM OVERVIEW:
+Form 1099-NEC was reintroduced in 2020 to report nonemployee compensation separately
+from 1099-MISC. Required when $600 or more is paid to non-employees (independent
+contractors, freelancers, self-employed individuals) in the course of a trade or business.
+
+FIELD DEFINITIONS:
+
+PAYER section:
+  Payer's name — business or individual name
+  Street address, city, state, ZIP
+  Payer's TIN — nine-digit EIN or SSN
+  Payer's telephone number
+
+RECIPIENT section:
+  Recipient's TIN — SSN or EIN (extract last 4 only, FTI requirement)
+  Recipient's name
+  Street address
+  City, state, ZIP
+
+BOX DEFINITIONS:
+
+Box 1 — Nonemployee compensation
+  Dollar amount. The primary box. Total payments of $600 or more made to the
+  recipient for services rendered in the course of the payer's business.
+  Includes fees, commissions, prizes, awards for services, and other forms of
+  compensation for services performed.
+
+Box 2 — Payer made direct sales totaling $5,000 or more
+  Checkbox. Mark if direct sales of consumer products threshold is met.
+
+Box 4 — Federal income tax withheld
+  Dollar amount. Backup withholding. Required when recipient did not furnish
+  TIN or IRS notified payer to withhold.
+
+Box 5 — State tax withheld
+  Dollar amount. State income tax withheld.
+
+Box 6 — State/Payer's state no.
+  State abbreviation and state employer identification number.
+
+Box 7 — State income
+  Dollar amount. Total amount of state income.
+
+EXTRACTION INSTRUCTIONS:
+- Primary field is Box 1: nonemployeeCompensation
+- Federal withholding in Box 4: federalTaxWithheld
+- Return JSON with confidence score and warnings
+- Flag any illegible boxes or photocopied fields`,
+
+    '1095-a': `IRS Form 1095-A — Health Insurance Marketplace Statement — Field Reference Corpus
+
+FORM OVERVIEW:
+Form 1095-A is issued by the Health Insurance Marketplace. It provides information
+needed to complete IRS Form 8962 (Premium Tax Credit). Recipients use it to reconcile
+advance premium tax credits and to claim the premium tax credit on their tax return.
+
+FIELD DEFINITIONS:
+
+Part I — Recipient Information:
+  Line 1: Marketplace-assigned policy number
+  Line 2: Social security number (extract last 4 only)
+  Line 3: Recipient's name
+  Lines 4-8: Address, city, state, ZIP
+  Line 9: Policy issuer name
+  Line 10: Policy start date (month/day/year)
+  Line 11: Policy termination date (month/day/year)
+  Line 12: Covered individual's name (policy holder)
+  Line 13: Covered individual's SSN (last 4 only)
+  Line 14: Covered individual's date of birth
+
+Part II — Covered Individuals:
+  For each covered individual (up to 5 per form, overflow on supplemental form):
+    Column A: Name
+    Column B: SSN or DOB
+    Column C: Coverage start date
+    Column D: Coverage termination date
+
+Part III — Coverage Information (12 monthly rows, one per month):
+  Column A — Monthly enrollment premiums (total premium for the plan)
+  Column B — Monthly second lowest cost silver plan (SLCSP) premium
+  Column C — Monthly advance payment of premium tax credit
+
+  Lines 21–32: January through December
+  Line 33: Annual totals (sum of columns A, B, C)
+
+CRITICAL FIELDS FOR EITC/ACA PROCESSING:
+  - Line 33 Column A: Total annual enrollment premium
+  - Line 33 Column B: Total annual SLCSP premium
+  - Line 33 Column C: Total annual advance PTC received
+
+EXTRACTION INSTRUCTIONS:
+- Extract all 12 monthly rows if visible
+- Extract annual totals from Line 33
+- Return JSON with monthly arrays and annual totals
+- Include confidence score per section`,
+  };
+
+  return (
+    corpora[documentType] ||
+    `IRS Tax Document — General Extraction Corpus
+
+Extract all visible fields from this tax document. The document may be a W-2,
+1099-MISC, 1099-NEC, 1095-A, or another IRS form.
+
+GENERAL EXTRACTION RULES:
+1. Identify the document type from the form title/header
+2. Extract all dollar amounts as numbers (no currency symbols)
+3. Extract all names, addresses, and identification numbers
+4. Truncate SSN/TIN to last 4 digits only (FTI privacy requirement)
+5. Include all box numbers and their corresponding values
+6. Return a confidence score reflecting extraction quality
+7. List any unclear or partially obscured fields in warnings
+
+Return JSON with: documentType, fields (key-value pairs), confidence, warnings`
+  );
+}
+
+export const taxDocumentExtractionService = {
+  async extractTaxDocument(
+    base64Image: string,
+    documentType: string,
+    taxYear: number,
+  ): Promise<TaxDocumentExtractionResult> {
+    const startTime = Date.now();
+
+    logger.info('taxDocumentExtraction: Starting extraction', {
+      service: 'taxDocumentExtraction',
+      documentType,
+      taxYear,
+    });
+
+    try {
+      const prompt = this.getExtractionPrompt(documentType, taxYear);
+      const analysis = await getTextProvider().analyzeImage(
+        base64Image,
+        prompt,
+        'image/jpeg',
+      );
+
+      let extractedFields: Partial<ConfirmedTaxFields> = {};
+      let confidence = 0.85;
+      const warnings: string[] = [];
+
+      try {
+        const jsonMatch = analysis.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+          const rawFields = (parsed.fields || parsed) as Record<
+            string,
+            unknown
+          >;
+          const fieldsResult = ConfirmedTaxFieldsSchema.safeParse(rawFields);
+          extractedFields = fieldsResult.success ? fieldsResult.data : {};
+          confidence = (parsed.confidence as number) || 0.85;
+          if (parsed.warnings) {
+            warnings.push(...(parsed.warnings as string[]));
+          }
+        }
+      } catch {
+        logger.warn(
+          'taxDocumentExtraction: Could not parse AI response as JSON',
+          {
+            service: 'taxDocumentExtraction',
+          },
+        );
+        warnings.push('Some fields may require manual verification');
+      }
+
+      const processingTime = Date.now() - startTime;
+
+      logger.info('taxDocumentExtraction: Extraction complete', {
+        service: 'taxDocumentExtraction',
+        documentType,
+        taxYear,
+        confidence,
+        processingTime,
+      });
+
+      return {
+        documentType,
+        taxYear,
+        extractedFields,
+        metadata: {
+          confidence,
+          warnings,
+          processingTime,
+        },
+      };
+    } catch (error) {
+      logger.error('taxDocumentExtraction: Extraction failed', {
+        service: 'taxDocumentExtraction',
+        error: error instanceof Error ? error.message : String(error),
+      });
+
+      return {
+        documentType,
+        taxYear,
+        extractedFields: {},
+        metadata: {
+          confidence: 0,
+          warnings: ['Extraction failed - please upload a clearer image'],
+          processingTime: Date.now() - startTime,
+        },
+      };
+    }
+  },
+
+  getExtractionPrompt(documentType: string, taxYear: number): string {
+    const prompts: Record<string, string> = {
+      w2: `Extract all fields from this W-2 form for tax year ${taxYear}:
+- Employer name and EIN
+- Employee name and SSN (last 4 only)
+- Box 1: Wages
+- Box 2: Federal withholding
+- Box 3-6: Social Security and Medicare
+- State wages and withholding
+Return JSON with fields object and confidence score.`,
+      '1099-misc': `Extract all fields from this 1099-MISC for tax year ${taxYear}:
+- Payer name and TIN
+- Recipient name and TIN (last 4 only)
+- Box 1-17 amounts
+Return JSON with fields object and confidence score.`,
+      '1099-nec': `Extract all fields from this 1099-NEC for tax year ${taxYear}:
+- Payer name and TIN
+- Recipient name and TIN (last 4 only)
+- Box 1: Nonemployee compensation
+- Box 4: Federal tax withheld
+Return JSON with fields object and confidence score.`,
+      '1095-a': `Extract all fields from this 1095-A for tax year ${taxYear}:
+- Marketplace identifier
+- Policy number
+- Monthly premium amounts
+- Monthly SLCSP amounts
+- Monthly advance payment amounts
+Return JSON with fields object and confidence score.`,
+    };
+
+    const instruction = (
+      prompts[documentType] ||
+      `Extract all visible fields from this tax document for year ${taxYear}. Return JSON with fields object and confidence score.`
+    );
+    return `${buildFormTemplateCorpus(documentType)}\n\n${instruction}\nReturn ONLY valid JSON with fields, confidence, and warnings.`;
+  },
+};

@@ -1,0 +1,243 @@
+import type pg from 'pg';
+import {
+  LifecycleError,
+  type LifecycleConnection,
+} from '../lifecycle/lifecycle';
+import {
+  compareReferenceCandidates,
+  renderReferenceConflictReview,
+  type ReferenceConflictReview,
+  type ReferenceRow,
+  type ReviewDomain,
+} from './referenceConflictReview';
+import type { ReferenceCandidate } from './referenceConflictReview';
+
+const REVIEWER_ROLE = 'jawn_iee_reference_reviewer';
+const OPERATOR_ROLE = 'jawn_iee_reference_review_operator';
+const TABLES = ['benefit_programs', 'program_parameters'] as const;
+const REVIEW_POLICY = 'jawn_iee_reference_reviewer_read';
+
+type PolicyRecord = {
+  table_name: string;
+  policy_name: string;
+  command: string;
+  permissive: boolean;
+  roles: string[];
+  using_expression: string | null;
+  check_expression: string | null;
+};
+
+function normalizedPolicyExpression(expression: string | null): string {
+  let normalized = (expression ?? '')
+    .toLowerCase()
+    .replace(/::(?:character varying|varchar|boolean|text|name|integer|bigint)(?=\W|$)/gu, '')
+    .replace(/\s+/gu, '');
+  while (/^(?:\()+/u.test(normalized)) normalized = normalized.replace(/^\(/u, '');
+  while (/\)(?:and|$)/u.test(normalized)) normalized = normalized.replace(/\)(?=and|$)/u, '');
+  normalized = normalized
+    .replace(/and\(/gu, 'and')
+    .replace(/=\(/gu, '=');
+  return normalized;
+}
+
+const EXPECTED_REVIEW_POLICY =
+  "current_database()='jawn_iee'andcurrent_setting('app.product_id',true)='jawn_iee'";
+
+function assertReviewAccess(
+  identity: {
+    current_user: string;
+    session_user: string;
+    role_bypass_rls: boolean;
+    tables: Array<{
+      table_name: string;
+      row_security_enabled: boolean;
+      row_security_forced: boolean;
+    }>;
+  },
+  policies: PolicyRecord[],
+): void {
+  if (
+    identity.current_user !== REVIEWER_ROLE ||
+    identity.session_user !== OPERATOR_ROLE ||
+    identity.role_bypass_rls
+  ) {
+    throw new LifecycleError(
+      'Reference review requires the non-BYPASSRLS reviewer role entered from its direct-login operator.',
+      'REFERENCE_REVIEW_ROLE_INVALID',
+      [
+        `current_user=${identity.current_user}; session_user=${identity.session_user}; reviewer_bypassrls=${identity.role_bypass_rls}`,
+      ],
+    );
+  }
+  for (const table of TABLES) {
+    const state = identity.tables.find(({ table_name }) => table_name === table);
+    if (!state?.row_security_enabled || !state.row_security_forced) {
+      throw new LifecycleError(
+        `Reference review refuses ${table} unless ENABLE and FORCE ROW LEVEL SECURITY are active.`,
+        'REFERENCE_REVIEW_RLS_INVALID',
+      );
+    }
+    const tablePolicies = policies.filter(({ table_name }) => table_name === table);
+    const reviewerPolicies = tablePolicies.filter(({ roles }) =>
+      roles.includes(REVIEWER_ROLE),
+    );
+    const expected = reviewerPolicies[0];
+    if (
+      reviewerPolicies.length !== 1 ||
+      !expected ||
+      expected.policy_name !== REVIEW_POLICY ||
+      expected.command !== 'SELECT' ||
+      !expected.permissive ||
+      expected.roles.length !== 1 ||
+      normalizedPolicyExpression(expected.using_expression) !==
+        EXPECTED_REVIEW_POLICY ||
+      expected.check_expression !== null
+    ) {
+      throw new LifecycleError(
+        `Reference review refuses ${table} because its exact reviewer SELECT policy is missing or has changed.`,
+        'REFERENCE_REVIEW_POLICY_INVALID',
+        [`Observed reviewer policies: ${JSON.stringify(reviewerPolicies)}`],
+      );
+    }
+  }
+}
+
+async function queryAccessSnapshot(client: pg.PoolClient): Promise<{
+  identity: {
+    current_user: string;
+    session_user: string;
+    role_bypass_rls: boolean;
+    tables: Array<{
+      table_name: string;
+      row_security_enabled: boolean;
+      row_security_forced: boolean;
+    }>;
+  };
+  policies: PolicyRecord[];
+}> {
+  const identityResult = await client.query<{
+    current_user: string;
+    session_user: string;
+    role_bypass_rls: boolean;
+    tables: Array<{
+      table_name: string;
+      row_security_enabled: boolean;
+      row_security_forced: boolean;
+    }>;
+  }>(
+      `SELECT current_user,
+              session_user,
+              reviewer.rolbypassrls AS role_bypass_rls,
+              COALESCE((
+                SELECT json_agg(json_build_object(
+                  'table_name', relation.relname,
+                  'row_security_enabled', relation.relrowsecurity,
+                  'row_security_forced', relation.relforcerowsecurity
+                ) ORDER BY relation.relname)
+                  FROM pg_class relation
+                  JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+                 WHERE namespace.nspname = 'jawn_iee'
+                   AND relation.relname = ANY($1::text[])
+                   AND relation.relkind IN ('r', 'p')
+              ), '[]'::json) AS tables
+         FROM pg_roles reviewer
+        WHERE reviewer.rolname = current_user`,
+      [TABLES],
+  );
+  const policyResult = await client.query<PolicyRecord>(
+      `SELECT relation.relname AS table_name,
+              policy.polname AS policy_name,
+              CASE policy.polcmd
+                WHEN 'r' THEN 'SELECT'
+                WHEN 'a' THEN 'INSERT'
+                WHEN 'w' THEN 'UPDATE'
+                WHEN 'd' THEN 'DELETE'
+                ELSE 'ALL'
+              END AS command,
+              policy.polpermissive AS permissive,
+              ARRAY(
+                SELECT CASE WHEN role_oid = 0 THEN 'PUBLIC' ELSE role.rolname END
+                  FROM unnest(policy.polroles) AS role_oid
+                  LEFT JOIN pg_roles role ON role.oid = role_oid
+               )::text[] AS roles,
+              pg_get_expr(policy.polqual, policy.polrelid) AS using_expression,
+              pg_get_expr(policy.polwithcheck, policy.polrelid) AS check_expression
+         FROM pg_policy policy
+         JOIN pg_class relation ON relation.oid = policy.polrelid
+         JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+        WHERE namespace.nspname = 'jawn_iee'
+          AND relation.relname = ANY($1::text[])
+        ORDER BY relation.relname, policy.polname`,
+      [TABLES],
+  );
+  const identity = identityResult.rows[0];
+  if (!identity) {
+    throw new LifecycleError(
+      'Reference reviewer role could not be resolved for access verification.',
+      'REFERENCE_REVIEW_ROLE_UNRESOLVED',
+    );
+  }
+  return { identity, policies: policyResult.rows };
+}
+
+export interface ReferenceReviewOutput {
+  report: ReferenceConflictReview;
+  context: {
+    databaseIdentity: string;
+    observedAt: string;
+    accessSnapshot: unknown;
+  };
+}
+
+export async function runReferenceConflictReview(
+  connection: LifecycleConnection,
+  domain: ReviewDomain,
+  observedAt = new Date().toISOString(),
+  suppliedCandidates?: readonly ReferenceCandidate[],
+): Promise<ReferenceReviewOutput> {
+  const candidates = suppliedCandidates ??
+    await (await import('./referenceCandidateCorpus')).referenceCandidatesForDomain(domain);
+  const client = connection.client;
+  await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  try {
+    await client.query(`SET LOCAL ROLE ${REVIEWER_ROLE}`);
+    const { identity, policies } = await queryAccessSnapshot(client);
+    assertReviewAccess(identity, policies);
+
+    const selectedTable =
+      domain === 'benefit-programs' ? 'benefit_programs' : 'program_parameters';
+    const result = await client.query<ReferenceRow>(
+      `SELECT * FROM jawn_iee.${selectedTable}`,
+    );
+    const report = compareReferenceCandidates(
+      domain,
+      candidates,
+      result.rows,
+    );
+    await client.query('COMMIT');
+    return {
+      report,
+      context: {
+        databaseIdentity: connection.databaseIdentity,
+        observedAt,
+        accessSnapshot: {
+          currentUser: identity.current_user,
+          sessionUser: identity.session_user,
+          bypassRls: identity.role_bypass_rls,
+          tables: identity.tables,
+          currentPolicies: policies,
+          selectedTable,
+          selectedRowCount: result.rows.length,
+          observedRows: result.rows,
+        },
+      },
+    };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  }
+}
+
+export function renderReferenceReviewMarkdown(output: ReferenceReviewOutput): string {
+  return renderReferenceConflictReview(output.report, output.context);
+}

@@ -1,0 +1,627 @@
+/**
+ * Unified Ingestion Service — JAWN Federal Standard
+ *
+ * STATUS: IMPLEMENTED — GAP-ARC-116 resolved (Task #1020)
+ *
+ * Normalization boundary between external data sources (FDSH, PARIS, NDNH,
+ * TWN, state legacy adapters) and JAWN's internal domain models.
+ *
+ * Pipeline (per record):
+ *   1. Validate source identifier against known system codes
+ *   2. Normalize heterogeneous field names to canonical EE dictionary names
+ *   3. Convert all monetary fields to integer cents (ADR-006)
+ *   4. Write an immutable audit ledger entry (NIST 800-53 AU-12)
+ *   5. Emit ExternalDataIngestedEvent on the internal event bus
+ *   6. Return stable recordId for downstream correlation
+ *
+ * CMS MARS-E 2.2 SA-9 (External Information System Services):
+ * This service is the single normalization choke-point through which all
+ * heterogeneous adapter payloads pass before reaching the eligibility
+ * engine, QC risk gate, or ML pipeline.
+ *
+ * Batch support: ingestBatch() processes arrays of records in one call,
+ * returning per-record results and aggregate stats (e.g. for CSV imports,
+ * FNS-380 batches, and MCO encounter files routed outside the MCO pipeline).
+ *
+ * ADR-006 compliance: all monetary fields are converted to integer cents.
+ * Floating-point monetary arithmetic is architecturally prohibited.
+ */
+
+import crypto from 'crypto';
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { domainEventBus } from './../../api/shared/events/DomainEventBus.ts';
+import type { ExternalDataIngestedEvent } from './../../api/shared/events/DomainEvents.ts';
+
+// ── Known source system codes ──────────────────────────────────────────────
+// These codes correspond to the systemCode on each StateLegacySystemAdapter
+// plus the federal data source identifiers used by the FDSH/NDNH adapters.
+
+export const KNOWN_SOURCES = new Set([
+  // State E&E systems
+  'BEACON',
+  'MD_THINK',
+  'CALSAWS',
+  'IL_IES',
+  'TX_TIERS',
+  'NY_WMS',
+  'FL_ACCESS',
+  'MN_MAXIS',
+  'WA_ACES',
+  'PA_COMPASS',
+  'OH_OB',
+  'ME_ACES',
+  'MO_FAMIS',
+  'NJ_TEPS',
+  'NM_ASPEN',
+  // Federal / cross-state
+  'FDSH',
+  'PARIS',
+  'NDNH',
+  'TWN',
+  'SAVE',
+  // File-based ingestion
+  'CSV_IMPORT',
+  'FNS_380',
+  'MCO_ENCOUNTER',
+]);
+
+// ── Canonical field-name alias map ─────────────────────────────────────────
+// Maps common heterogeneous field names from state legacy systems and federal
+// data sources to JAWN's canonical EE dictionary field names
+// (EEDataDictionaryFields in externalDataIntegration.service.ts).
+//
+// Pattern: { sourceAlias: canonicalName }
+// Only the most common cross-system divergences are covered here; the full
+// 172-field EE dictionary mapping belongs in a per-source adapter.
+
+const FIELD_ALIASES: Record<string, string> = {
+  // Identity
+  client_id: 'individualId',
+  clientId: 'individualId',
+  client_number: 'individualId',
+  case_head_id: 'individualId',
+  participant_id: 'individualId',
+  mdm_id: 'mdmId',
+  first_name: 'firstName',
+  given_name: 'firstName',
+  last_name: 'lastName',
+  family_name: 'lastName',
+  surname: 'lastName',
+  middle_name: 'middleName',
+  dob: 'dateOfBirth',
+  birth_date: 'dateOfBirth',
+  date_of_birth: 'dateOfBirth',
+  birthDate: 'dateOfBirth',
+  social_security_number: 'ssn',
+  ssn_last4: 'ssn',
+  sex: 'gender',
+
+  // Address
+  address_line_1: 'residentialAddress1',
+  address1: 'residentialAddress1',
+  street_address: 'residentialAddress1',
+  address_line_2: 'residentialAddress2',
+  address2: 'residentialAddress2',
+  city: 'residentialCity',
+  state: 'residentialState',
+  zip: 'residentialZip',
+  zip_code: 'residentialZip',
+  postal_code: 'residentialZip',
+  county: 'residentialCounty',
+
+  // Contact
+  phone: 'primaryPhone',
+  phone_number: 'primaryPhone',
+  cell_phone: 'secondaryPhone',
+  email_address: 'email',
+
+  // SNAP
+  case_number: 'snapCaseNumber',
+  snap_case: 'snapCaseNumber',
+  application_date: 'snapApplicationDate',
+  cert_start: 'snapCertificationStartDate',
+  cert_end: 'snapCertificationEndDate',
+  benefit_amount: 'snapBenefitAmount',
+  household_size: 'snapHouseholdSize',
+  hh_size: 'snapHouseholdSize',
+
+  // Income (common state system field name variants)
+  gross_monthly_income: 'grossMonthlyEarnedIncome',
+  monthly_earned_income: 'grossMonthlyEarnedIncome',
+  earned_income: 'grossMonthlyEarnedIncome',
+  unearned_income: 'grossMonthlyUnearnedIncome',
+  monthly_unearned_income: 'grossMonthlyUnearnedIncome',
+  self_employment: 'selfEmploymentIncome',
+  social_security: 'socialSecurityIncome',
+  ssi: 'ssiIncome',
+  unemployment: 'unemploymentIncome',
+  ui_income: 'unemploymentIncome',
+  child_support: 'childSupportReceived',
+  child_support_received: 'childSupportReceived',
+  child_support_paid: 'childSupportPaid',
+
+  // Shelter
+  rent: 'shelterCosts',
+  shelter: 'shelterCosts',
+  utility: 'utilityAllowanceType',
+  dependent_care: 'dependentCareCosts',
+  medical: 'medicalExpenses',
+
+  // Employment
+  employment_status: 'employmentStatus',
+  employer: 'employerName',
+  employer_name: 'employerName',
+  hours_per_week: 'hoursWorkedPerWeek',
+  weekly_hours: 'hoursWorkedPerWeek',
+
+  // ABAWD
+  abawd_status: 'abawdStatus',
+  abawd_months: 'abawdMonthsUsed',
+
+  // Verification flags
+  identity_verified: 'identityVerified',
+  income_verified: 'incomeVerified',
+  shelter_verified: 'shelterVerified',
+  citizenship_verified: 'citizenshipVerified',
+
+  // Metadata
+  last_updated: 'lastUpdated',
+  updated_at: 'lastUpdated',
+  last_updated_by: 'lastUpdatedBy',
+  updated_by: 'lastUpdatedBy',
+  source_system: 'sourceSystem',
+};
+
+// ── Monetary field name patterns (ADR-006) ─────────────────────────────────
+// Fields matching these suffixes (case-insensitive) contain dollar amounts
+// and must be converted to integer cents.  The normalizer walks the entire
+// payload recursively so nested objects are covered.
+// Checked AFTER canonical alias resolution so remapped names are also caught.
+
+const MONETARY_SUFFIXES = [
+  'income',
+  'benefit',
+  'amount',
+  'cost',
+  'costs',
+  'allotment',
+  'wage',
+  'wages',
+  'payment',
+  'expense',
+  'expenses',
+  'deduction',
+  'support',
+  'allowance',
+  'earnings',
+  'received',
+];
+
+// ── Types ──────────────────────────────────────────────────────────────────
+
+export interface IngestionResult {
+  recordId: string;
+  source: string;
+  normalizedFieldCount: number;
+  monetaryFieldsConverted: number;
+  canonicalFieldsRemapped: number;
+  /**
+   * The fully-normalized record (canonical field names + integer cents).
+   * Downstream services (eligibility engine, QC, ML pipeline) can act on
+   * this directly without re-fetching.  The `recordId` is the correlation
+   * key for the matching audit_logs row (action=EXTERNAL_DATA_INGESTED).
+   */
+  normalizedData: Record<string, unknown>;
+  ingestedAt: string;
+}
+
+export interface BatchIngestionResult {
+  batchId: string;
+  source: string;
+  totalRecords: number;
+  acceptedCount: number;
+  rejectedCount: number;
+  results: Array<
+    { index: number } & (
+      | { status: 'accepted'; result: IngestionResult }
+      | { status: 'rejected'; error: string }
+    )
+  >;
+  ingestedAt: string;
+}
+
+// ── Internal helpers ───────────────────────────────────────────────────────
+
+const log = logger.child({
+  domain: 'externalIntegration',
+  service: 'UnifiedIngestionService',
+});
+
+/**
+ * Remap heterogeneous field names to canonical EE dictionary names.
+ * Only top-level keys are remapped (nested objects keep their own shape
+ * until per-source adapters provide deep mappings).
+ * Returns { remapped, canonicalFieldsRemapped } where remapped is a new object.
+ */
+function applyCanonicalAliases(obj: Record<string, unknown>): {
+  remapped: Record<string, unknown>;
+  canonicalFieldsRemapped: number;
+} {
+  const remapped: Record<string, unknown> = {};
+  let canonicalFieldsRemapped = 0;
+
+  for (const [key, value] of Object.entries(obj)) {
+    const canonical = FIELD_ALIASES[key];
+    if (canonical && canonical !== key) {
+      remapped[canonical] = value;
+      canonicalFieldsRemapped++;
+    } else {
+      remapped[key] = value;
+    }
+  }
+
+  return { remapped, canonicalFieldsRemapped };
+}
+
+/**
+ * Returns true when a field name's last segment looks like a monetary field.
+ * E.g. "grossMonthlyIncome" → true, "firstName" → false.
+ */
+function isMonetaryFieldName(key: string): boolean {
+  const lower = key.toLowerCase();
+  return MONETARY_SUFFIXES.some((suffix) => lower.endsWith(suffix));
+}
+
+/**
+ * Convert a dollar value (possibly a string like "$1,234.56") to integer cents.
+ * Returns the original value if it cannot be parsed as a number.
+ *
+ * ADR-006: floating-point monetary arithmetic is prohibited.  Multiply by 100
+ * and round before storing — never allow fractional cents to propagate.
+ */
+export function dollarsToCents(raw: unknown): unknown {
+  if (typeof raw === 'number') {
+    return Math.round(raw * 100);
+  }
+  if (typeof raw === 'string') {
+    const cleaned = raw.replace(/[$,\s]/g, '');
+    const parsed = parseFloat(cleaned);
+    if (!isNaN(parsed)) {
+      return Math.round(parsed * 100);
+    }
+  }
+  return raw;
+}
+
+/**
+ * Recursively walk an object and convert monetary fields to cents.
+ * Returns a new object (does not mutate the input).
+ */
+function normalizeMonetary(
+  obj: Record<string, unknown>,
+  stats: { converted: number },
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      result[key] = normalizeMonetary(value as Record<string, unknown>, stats);
+    } else if (isMonetaryFieldName(key)) {
+      const converted = dollarsToCents(value);
+      result[key] = converted;
+      if (converted !== value) {
+        stats.converted++;
+      }
+    } else {
+      result[key] = value;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Validate and coerce the raw payload into a plain object.
+ * Throws if the payload is null/undefined/array.
+ * Warns if source is unrecognised (allows unknown sources for forward-compat).
+ */
+function validateSinglePayload(
+  source: string,
+  rawPayload: unknown,
+): Record<string, unknown> {
+  if (!source || typeof source !== 'string' || source.trim() === '') {
+    throw new Error('[UnifiedIngestion] source must be a non-empty string');
+  }
+
+  if (!KNOWN_SOURCES.has(source)) {
+    log.warn('[UnifiedIngestion] Unknown source — treating as unverified', {
+      source,
+    });
+  }
+
+  if (rawPayload === null || rawPayload === undefined) {
+    throw new Error('[UnifiedIngestion] payload must not be null or undefined');
+  }
+
+  if (typeof rawPayload !== 'object' || Array.isArray(rawPayload)) {
+    throw new Error('[UnifiedIngestion] payload must be a plain object');
+  }
+
+  return rawPayload as Record<string, unknown>;
+}
+
+/**
+ * Core single-record normalization pipeline (no audit/event side effects).
+ * Extracted so ingestBatch() can reuse it without per-record DB writes.
+ */
+function normalizeRecord(rawData: Record<string, unknown>): {
+  normalizedData: Record<string, unknown>;
+  normalizedFieldCount: number;
+  monetaryFieldsConverted: number;
+  canonicalFieldsRemapped: number;
+} {
+  // Step A: canonical alias resolution
+  const { remapped, canonicalFieldsRemapped } = applyCanonicalAliases(rawData);
+
+  // Step B: monetary conversion (ADR-006)
+  const monetaryStats = { converted: 0 };
+  const normalizedData = normalizeMonetary(remapped, monetaryStats);
+
+  return {
+    normalizedData,
+    normalizedFieldCount: Object.keys(normalizedData).length,
+    monetaryFieldsConverted: monetaryStats.converted,
+    canonicalFieldsRemapped,
+  };
+}
+
+// ── Service class ──────────────────────────────────────────────────────────
+
+export class UnifiedIngestionService {
+  /**
+   * Ingest a single heterogeneous record from an external data source.
+   *
+   * @param source  System code of the originating adapter (e.g. "BEACON", "FDSH").
+   *                Must match one of KNOWN_SOURCES or will be logged as unverified.
+   * @param payload Raw data object from the external adapter.
+   *                Field names are remapped to canonical EE dictionary names.
+   *                Monetary fields are converted to integer cents (ADR-006).
+   *
+   * @returns IngestionResult with stable recordId and normalisation stats.
+   *
+   * @throws If source is empty, payload is null, or payload is not a plain object.
+   *         Use ingestBatch() to ingest arrays of records.
+   */
+  async ingest(source: string, payload: unknown): Promise<IngestionResult> {
+    const ingestedAt = new Date();
+    const recordId = `ingest_${Date.now()}_${crypto.randomUUID()}`;
+
+    // ── Step 1: Validate ────────────────────────────────────────────────────
+    const rawData = validateSinglePayload(source, payload);
+
+    // ── Step 2 & 3: Canonical alias resolution + monetary normalization ──────
+    const {
+      normalizedData,
+      normalizedFieldCount,
+      monetaryFieldsConverted,
+      canonicalFieldsRemapped,
+    } = normalizeRecord(rawData);
+
+    log.info('[UnifiedIngestion] Record normalized', {
+      recordId,
+      source,
+      normalizedFieldCount,
+      monetaryFieldsConverted,
+      canonicalFieldsRemapped,
+    });
+
+    // ── Step 4: Write immutable audit ledger entry (NIST 800-53 AU-12) ──────
+    try {
+      await auditLogService.log({
+        action: 'EXTERNAL_DATA_INGESTED',
+        resource: 'unified_ingestion',
+        resourceId: recordId,
+        details: {
+          source,
+          normalizedFieldCount,
+          monetaryFieldsConverted,
+          canonicalFieldsRemapped,
+          ingestedAt: ingestedAt.toISOString(),
+        },
+        sensitiveDataAccessed: false,
+        complianceFramework: 'CMS_MARS-E_2.2,NIST_800-53_SI-12',
+        success: true,
+      });
+    } catch (auditErr) {
+      log.warn(
+        '[UnifiedIngestion] Audit log write failed — non-fatal, continuing',
+        {
+          recordId,
+          err: auditErr instanceof Error ? auditErr.message : String(auditErr),
+        },
+      );
+    }
+
+    // ── Step 5: Emit event (carries full normalizedData for consumers) ─
+    const event: ExternalDataIngestedEvent = {
+      type: 'EXTERNAL_DATA_INGESTED',
+      recordId,
+      source,
+      normalizedFieldCount,
+      monetaryFieldsConverted,
+      canonicalFieldsRemapped,
+      normalizedData,
+      ingestedAt,
+    };
+    domainEventBus.publish(event);
+
+    log.info('[UnifiedIngestion] Ingestion complete', { recordId, source });
+
+    return {
+      recordId,
+      source,
+      normalizedFieldCount,
+      monetaryFieldsConverted,
+      canonicalFieldsRemapped,
+      normalizedData,
+      ingestedAt: ingestedAt.toISOString(),
+    };
+  }
+
+  /**
+   * Batch-ingest an array of heterogeneous records from an external source.
+   *
+   * Each record is normalized independently (canonical alias resolution +
+   * monetary conversion).  A single batch audit entry is written; one
+   * ExternalDataIngestedEvent is emitted per accepted record.
+   *
+   * Failures on individual records are captured as `rejected` items in the
+   * result — they do not abort the rest of the batch.
+   *
+   * @param source   System code of the originating adapter.
+   * @param records  Array of raw data objects (heterogeneous source schemas).
+   *
+   * @returns BatchIngestionResult with per-record status and aggregate stats.
+   *
+   * @throws If source is empty or records is not a non-empty array.
+   */
+  async ingestBatch(
+    source: string,
+    records: unknown[],
+  ): Promise<BatchIngestionResult> {
+    if (!source || typeof source !== 'string' || source.trim() === '') {
+      throw new Error('[UnifiedIngestion] source must be a non-empty string');
+    }
+    if (!Array.isArray(records) || records.length === 0) {
+      throw new Error('[UnifiedIngestion] records must be a non-empty array');
+    }
+
+    if (!KNOWN_SOURCES.has(source)) {
+      log.warn(
+        '[UnifiedIngestion] Unknown source in batch — treating as unverified',
+        { source },
+      );
+    }
+
+    const batchId = `batch_${Date.now()}_${crypto.randomUUID()}`;
+    const ingestedAt = new Date();
+    const results: BatchIngestionResult['results'] = [];
+    let acceptedCount = 0;
+    let rejectedCount = 0;
+
+    log.info('[UnifiedIngestion] Starting batch ingestion', {
+      batchId,
+      source,
+      totalRecords: records.length,
+    });
+
+    for (let i = 0; i < records.length; i++) {
+      const raw = records[i];
+
+      if (
+        raw === null ||
+        raw === undefined ||
+        typeof raw !== 'object' ||
+        Array.isArray(raw)
+      ) {
+        rejectedCount++;
+        results.push({
+          index: i,
+          status: 'rejected',
+          error: `Record at index ${i} is not a plain object`,
+        });
+        continue;
+      }
+
+      try {
+        const recordId = `ingest_${Date.now()}_${crypto.randomUUID()}`;
+        const {
+          normalizedData,
+          normalizedFieldCount,
+          monetaryFieldsConverted,
+          canonicalFieldsRemapped,
+        } = normalizeRecord(raw as Record<string, unknown>);
+
+        // Emit per-record event (carries full normalizedData for consumers)
+        const event: ExternalDataIngestedEvent = {
+          type: 'EXTERNAL_DATA_INGESTED',
+          recordId,
+          source,
+          normalizedFieldCount,
+          monetaryFieldsConverted,
+          canonicalFieldsRemapped,
+          normalizedData,
+          ingestedAt,
+        };
+        domainEventBus.publish(event);
+
+        acceptedCount++;
+        results.push({
+          index: i,
+          status: 'accepted',
+          result: {
+            recordId,
+            source,
+            normalizedFieldCount,
+            monetaryFieldsConverted,
+            canonicalFieldsRemapped,
+            normalizedData,
+            ingestedAt: ingestedAt.toISOString(),
+          },
+        });
+      } catch (err) {
+        rejectedCount++;
+        results.push({
+          index: i,
+          status: 'rejected',
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    // Single batch audit log entry (avoid N audit writes for large batches)
+    try {
+      await auditLogService.log({
+        action: 'EXTERNAL_BATCH_INGESTED',
+        resource: 'unified_ingestion',
+        resourceId: batchId,
+        details: {
+          source,
+          totalRecords: records.length,
+          acceptedCount,
+          rejectedCount,
+          ingestedAt: ingestedAt.toISOString(),
+        },
+        sensitiveDataAccessed: false,
+        complianceFramework: 'CMS_MARS-E_2.2,NIST_800-53_SI-12',
+        success: rejectedCount < records.length,
+      });
+    } catch (auditErr) {
+      log.warn('[UnifiedIngestion] Batch audit log write failed — non-fatal', {
+        batchId,
+        err: auditErr instanceof Error ? auditErr.message : String(auditErr),
+      });
+    }
+
+    log.info('[UnifiedIngestion] Batch ingestion complete', {
+      batchId,
+      source,
+      totalRecords: records.length,
+      acceptedCount,
+      rejectedCount,
+    });
+
+    return {
+      batchId,
+      source,
+      totalRecords: records.length,
+      acceptedCount,
+      rejectedCount,
+      results,
+      ingestedAt: ingestedAt.toISOString(),
+    };
+  }
+}
+
+export const unifiedIngestionService = new UnifiedIngestionService();

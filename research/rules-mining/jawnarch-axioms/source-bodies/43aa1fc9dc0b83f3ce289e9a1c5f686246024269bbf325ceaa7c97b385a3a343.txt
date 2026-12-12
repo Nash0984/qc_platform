@@ -1,0 +1,139 @@
+// @control(7CFR/273.2): Utah SNAP — federal 130% FPL gross income standard applies; Utah does not hold a BBCE waiver (Utah Code § 35A-3-301; 7 CFR 273.9(a))
+// @control(42CFR/435.912): Utah Medicaid (Medicaid Expansion) — ACA expansion state effective January 2020; adults 138% FPL under modified state plan (Utah Code § 26-18-3)
+// @control(42USC/608a7): Utah TANF (Family Employment Program) — 36-month state time limit, stricter than 60-month federal ceiling (Utah Code § 35A-3-304; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): Utah jurisdiction record scopes all eligibility workers to UT cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/UT.ts
+ *
+ * Utah — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   Utah DWS (Department of Workforce Services) administers SNAP, TANF (Family Employment
+ *   Program), and Employment Support Services. Utah DHHS (Department of Health and Human
+ *   Services) administers Medicaid (Utah Medicaid Expansion / traditional categories) and CHIP.
+ *   LIHEAP is administered by community action agencies under contract with Utah Community
+ *   Services Office (UCSO).
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — UtahRulesEngine):
+ *   SNAP     — Federal 130% FPL gross income standard; no BBCE waiver; net income 100% FPL
+ *              (Utah Code § 35A-3-301; 7 CFR 273.9(a))
+ *   TANF     — Family Employment Program (FEP); 36-month state time limit
+ *              (Utah Code § 35A-3-304; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — Full ACA expansion effective January 2020; adults 19–64 at 138% FPL
+ *              (Utah Code § 26-18-3; ACA § 2001; 42 U.S.C. § 1396a)
+ *              Children <19: 200% FPL (CHIP); Pregnant: 144% FPL
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Child care subsidy; income ceiling per UT state plan (45 CFR 98.20)
+ *   LIHEAP   — Administered via UCSO and community action agencies (42 U.S.C. § 8624)
+ */
+
+/** Base JurisdictionRecord for Utah — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_UT',
+  code: 'UT',
+  name: 'Utah',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * Utah SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ * They exist to give the compliance scanner and human reviewers a single
+ * typed, annotated record of Utah's SNAP policy position.
+ *
+ * Authoritative runtime source: UtahRulesEngine.calculateSNAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Utah does NOT hold a BBCE waiver. The standard federal gross income test
+ * (130% FPL) and net income test (100% FPL) apply. Asset test applies to
+ * households without elderly or disabled members.
+ *
+ * Citation: Utah Code § 35A-3-301; 7 CFR 273.9(a).
+ */
+export const UT_SNAP_OVERRIDES = {
+  bbceEnabled: false,
+  /** Gross income limit as a FPL percentage multiplier (federal standard). */
+  grossIncomeLimitFplPct: 130,
+  /** Net income limit at federal standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test applies (no BBCE waiver). */
+  assetTestWaived: false,
+  citations: ['Utah Code § 35A-3-301', '7 CFR 273.9(a)'],
+} as const;
+
+/**
+ * Utah TANF (Family Employment Program) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: UtahRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ * DB-backed max-benefit amounts are loaded via loadTANFMaxBenefitFromDB('UT').
+ *
+ * Utah imposes a 36-month lifetime limit, stricter than the 60-month federal ceiling.
+ * The programme emphasises rapid employment through the Family Employment Program (FEP).
+ *
+ * Citation: Utah Code § 35A-3-304; 42 U.S.C. § 608(a)(7).
+ */
+export const UT_TANF_OVERRIDES = {
+  programName: 'Family Employment Program (FEP)',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Lifetime limit in months — Utah applies a 36-month state limit, shorter than federal 60. */
+  lifetimeMonthLimit: 36,
+  citations: ['Utah Code § 35A-3-304', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * Utah Medicaid programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: UtahRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Utah is an ACA expansion state effective January 2020 (full expansion after
+ * Proposition 3 was passed by voters in 2018). Medicaid Expansion covers adults
+ * 19–64 at or below 138% FPL under the standard MAGI methodology.
+ *
+ * Citations: Utah Code § 26-18-3; ACA § 2001; 42 U.S.C. § 1396a.
+ */
+export const UT_MEDICAID_OVERRIDES = {
+  programName: 'Utah Medicaid Expansion',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64). */
+  adultFplPct: 138,
+  /** Children's coverage threshold (CHIP). */
+  childrenFplPct: 200,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 144,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['Utah Code § 26-18-3', 'ACA § 2001', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * Utah LIHEAP overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: UtahRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * LIHEAP is administered through community action agencies under the Utah
+ * Community Services Office (UCSO). Income ceiling is 150% FPL per Utah state plan.
+ *
+ * Citation: 42 U.S.C. § 8624; Utah LIHEAP State Plan.
+ */
+export const UT_LIHEAP_OVERRIDES = {
+  programName: 'Utah Home Energy Assistance Target (HEAT) Program',
+  administeredBy:
+    'Utah Community Services Office (UCSO) / Community Action Agencies',
+  /** Income ceiling as a percentage of Federal Poverty Level. */
+  incomeLimitFplPct: 150,
+  citations: ['42 U.S.C. § 8624', 'Utah LIHEAP State Plan'],
+} as const;

@@ -1,0 +1,578 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { getDb } from '../../../infrastructure/database';
+import { sql, and, eq, gt, inArray, isNull } from 'drizzle-orm';
+import { logger } from '../../../shared/logger.service';
+import { requireAuth } from '../../../middleware/auth';
+import { requireIeeProductPrincipal } from '../../../middleware/productRouteBinding';
+import {
+  productPrincipalHasPermission,
+  type ProductAuthorizedUser,
+  type ProductPrincipal,
+} from '../../../middleware/productPrincipal';
+import { emailService } from '../../../../communications/notifications/email.service';
+import { createHash, randomBytes } from 'node:crypto';
+import { hashSessionToken } from '../../../utils/sessionTokenHash';
+
+const router = Router({ mergeParams: true });
+const ACCOUNT_LINK_TTL_MS = 10 * 60 * 1000;
+
+function applicationInSession(
+  caseIds: unknown,
+  applicationId: string,
+): boolean {
+  return Boolean(
+    caseIds &&
+      typeof caseIds === 'object' &&
+      !Array.isArray(caseIds) &&
+      (caseIds as Record<string, unknown>).applicationId === applicationId,
+  );
+}
+
+function challengeDigest(challenge: string): string {
+  return createHash('sha256').update(challenge).digest('hex');
+}
+
+function sessionTokenFromBody(body: unknown): string | null {
+  if (!body || typeof body !== 'object') return null;
+  const token = (body as Record<string, unknown>).sessionToken;
+  return typeof token === 'string' && token.length >= 16 ? token : null;
+}
+
+function userTenantId(req: Request): string | null {
+  const principal = (req.user as ProductAuthorizedUser | undefined)
+    ?.productAuthorization;
+  return principal?.productId === 'jawn_iee' &&
+    typeof principal.tenantId === 'string'
+    ? principal.tenantId
+    : null;
+}
+
+function numericCaseIds(caseIds: unknown): number[] | null {
+  if (!caseIds || typeof caseIds !== 'object' || Array.isArray(caseIds)) {
+    return null;
+  }
+  const rawCases = (caseIds as Record<string, unknown>).cases;
+  if (!Array.isArray(rawCases) || rawCases.length === 0) return null;
+
+  const parsed: number[] = [];
+  for (const caseId of rawCases) {
+    const value =
+      typeof caseId === 'number'
+        ? caseId
+        : typeof caseId === 'string' && /^[1-9]\d*$/.test(caseId)
+          ? Number(caseId)
+          : NaN;
+    if (!Number.isSafeInteger(value) || value <= 0) return null;
+    parsed.push(value);
+  }
+  if (new Set(parsed).size !== parsed.length) return null;
+  return parsed;
+}
+
+async function workerAssignedToEveryCase(
+  db: ReturnType<typeof getDb>,
+  caseIds: unknown,
+  principal: ProductPrincipal,
+): Promise<boolean> {
+  const ids = numericCaseIds(caseIds);
+  if (
+    !ids ||
+    !productPrincipalHasPermission(
+      {
+        id: principal.principalId,
+        role: principal.role,
+        productAuthorization: principal,
+      },
+      'cases:read',
+    )
+  ) {
+    return false;
+  }
+
+  const { cases } =
+    await import('../../../../cases/determinations/schema/eligibility.schema');
+  const rows = await db
+    .select({
+      id: cases.id,
+      tenantId: cases.tenantId,
+      status: cases.status,
+      deletedAt: cases.deletedAt,
+      assignedEligibilityWorkerId: cases.assignedEligibilityWorkerId,
+      assignedSupervisorId: cases.assignedSupervisorId,
+    })
+    .from(cases)
+    .where(
+      and(
+        inArray(cases.id, ids),
+        eq(cases.tenantId, principal.tenantId),
+      ),
+    );
+  if (rows.length !== ids.length) return false;
+
+  const assignments = new Map(rows.map((row) => [row.id, row]));
+  return ids.every((id) => {
+    const record = assignments.get(id);
+    if (
+      !record ||
+      record.tenantId !== principal.tenantId ||
+      !record.status ||
+      record.status === 'draft' ||
+      record.deletedAt
+    ) {
+      return false;
+    }
+    // eligibility_worker is the canonical jawn_iee caseworker role.
+    if (principal.role === 'eligibility_worker') {
+      return record.assignedEligibilityWorkerId === principal.principalId;
+    }
+    if (principal.role === 'supervisor') {
+      return record.assignedSupervisorId === principal.principalId;
+    }
+    return false;
+  });
+}
+
+router.post(
+  '/multi-benefit/:applicationId/link-challenge',
+  requireAuth,
+  requireIeeProductPrincipal,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const applicationId = String(req.params.applicationId ?? '');
+      const sessionToken = sessionTokenFromBody(req.body);
+      const user = req.user as ProductAuthorizedUser | undefined;
+      const principal = user?.productAuthorization;
+      if (
+        !user?.id ||
+        principal?.role !== 'applicant' ||
+        principal.principalId !== user.id ||
+        !sessionToken
+      ) {
+        return res.status(401).json({
+          error: 'Sign in as an applicant to link this application.',
+          code: 'APPLICANT_AUTH_REQUIRED',
+        });
+      }
+      if (!/^MBA-[A-Z0-9]+-[A-Z0-9]+$/.test(applicationId)) {
+        return res.status(404).json({ error: 'Application not found.' });
+      }
+      await auditLogService.logSensitiveAccess(
+        user.id,
+        'multi_benefit_account_link_challenge',
+        applicationId,
+        ['sessionToken', 'submissionContactEmail'],
+        req,
+        { waitForPersistence: true, throwOnPersistenceFailure: true },
+      );
+
+      const db = getDb();
+      const { unifiedIntakeSessions: uis } =
+        await import('../../../../users/auth/schema/platform.schema');
+      const tenantId = userTenantId(req);
+      if (!tenantId) {
+        return res.status(403).json({
+          error: 'Applicant tenant scope is required to link this application.',
+          code: 'TENANT_SCOPE_REQUIRED',
+        });
+      }
+      const [session] = await db
+        .select({
+          id: uis.id,
+          userId: uis.userId,
+          tenantId: uis.tenantId,
+          status: uis.submissionStatus,
+          caseIds: uis.caseIds,
+          contactEmail: uis.submissionContactEmail,
+          challengeExpiresAt: uis.accountLinkChallengeExpiresAt,
+        })
+        .from(uis)
+        .where(
+          and(
+            eq(uis.sessionTokenHash, hashSessionToken(sessionToken)),
+            eq(uis.tenantId, tenantId),
+          ),
+        )
+        .limit(1);
+      if (
+        !session ||
+        !applicationInSession(session.caseIds, applicationId) ||
+        session.status === 'draft' ||
+        session.userId !== null ||
+        session.tenantId !== tenantId ||
+        !session.contactEmail ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(session.contactEmail)
+      ) {
+        return res.status(404).json({
+          error:
+            'This application cannot be linked. Verify you are signed in to the correct applicant account and that a submission contact email was provided.',
+          code: 'APPLICATION_NOT_LINKABLE',
+        });
+      }
+      if (session.challengeExpiresAt && session.challengeExpiresAt > new Date()) {
+        return res.status(429).json({
+          error: 'A verification code was recently sent. Wait for it to expire before requesting another.',
+          code: 'LINK_CHALLENGE_RATE_LIMITED',
+        });
+      }
+
+      const challenge = randomBytes(32).toString('base64url');
+      const expiresAt = new Date(Date.now() + ACCOUNT_LINK_TTL_MS);
+      await db
+        .update(uis)
+        .set({
+          accountLinkChallengeHash: challengeDigest(challenge),
+          accountLinkChallengeExpiresAt: expiresAt,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(uis.id, session.id), isNull(uis.userId)));
+
+      let delivered = false;
+      try {
+        delivered = await emailService.sendEmail({
+          to: session.contactEmail,
+          subject: 'Verify your application account link',
+          text:
+            `Use this one-time verification code to link application ${applicationId} ` +
+            `to your signed-in account: ${challenge}\n\nIt expires in 10 minutes. ` +
+            'If you did not request this, you can ignore this email.',
+          html:
+            `<p>Use this one-time verification code to link application ` +
+            `<strong>${applicationId}</strong> to your signed-in account:</p>` +
+            `<p style="font-family:monospace;word-break:break-all">${challenge}</p>` +
+            '<p>It expires in 10 minutes. If you did not request this, ignore this email.</p>',
+        });
+      } catch (emailError) {
+        await db
+          .update(uis)
+          .set({
+            accountLinkChallengeHash: null,
+            accountLinkChallengeExpiresAt: null,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(uis.id, session.id),
+              eq(uis.accountLinkChallengeHash, challengeDigest(challenge)),
+            ),
+          );
+        throw emailError;
+      }
+      if (!delivered) {
+        await db
+          .update(uis)
+          .set({
+            accountLinkChallengeHash: null,
+            accountLinkChallengeExpiresAt: null,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(uis.id, session.id),
+              eq(uis.accountLinkChallengeHash, challengeDigest(challenge)),
+            ),
+          );
+        return res.status(503).json({
+          error: 'Verification email could not be delivered. Please try again later.',
+          code: 'CHALLENGE_DELIVERY_FAILED',
+        });
+      }
+      return res.json({
+        success: true,
+        message: 'A verification code was sent to the contact email on the submitted application.',
+        expiresInSeconds: ACCOUNT_LINK_TTL_MS / 1000,
+      });
+    } catch (error) {
+      logger.error('[applicationLink] Could not issue link challenge', { error });
+      next(error);
+    }
+  }),
+);
+
+router.post(
+  '/multi-benefit/:applicationId/link-confirm',
+  requireAuth,
+  requireIeeProductPrincipal,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const applicationId = String(req.params.applicationId ?? '');
+      const sessionToken = sessionTokenFromBody(req.body);
+      const challenge = (req.body as Record<string, unknown> | null)?.challenge;
+      const user = req.user as ProductAuthorizedUser | undefined;
+      const principal = user?.productAuthorization;
+      if (
+        !user?.id ||
+        principal?.role !== 'applicant' ||
+        principal.principalId !== user.id ||
+        !sessionToken ||
+        typeof challenge !== 'string' ||
+        challenge.length < 32 ||
+        challenge.length > 128
+      ) {
+        return res.status(400).json({
+          error: 'A valid session token and email verification code are required.',
+          code: 'INVALID_LINK_CHALLENGE',
+        });
+      }
+      await auditLogService.logSensitiveAccess(
+        user.id,
+        'multi_benefit_account_link_confirm',
+        applicationId,
+        ['sessionToken', 'challenge'],
+        req,
+        { waitForPersistence: true, throwOnPersistenceFailure: true },
+      );
+      const db = getDb();
+      const { unifiedIntakeSessions: uis } =
+        await import('../../../../users/auth/schema/platform.schema');
+      const digest = challengeDigest(challenge);
+      const now = new Date();
+      const tenantId = userTenantId(req);
+      if (!tenantId) {
+        return res.status(403).json({
+          error: 'Applicant tenant scope is required to link this application.',
+          code: 'TENANT_SCOPE_REQUIRED',
+        });
+      }
+      await auditLogService.log({
+        userId: user.id,
+        action: 'MULTI_BENEFIT_APPLICATION_ACCOUNT_LINK_BIND_ATTEMPT',
+        resource: 'unified_intake_session',
+        resourceId: applicationId,
+        req,
+        waitForPersistence: true,
+        throwOnPersistenceFailure: true,
+      });
+
+      const result = await db.transaction(async (tx) => {
+        const [session] = await tx
+          .select({
+            id: uis.id,
+            userId: uis.userId,
+            tenantId: uis.tenantId,
+            status: uis.submissionStatus,
+            caseIds: uis.caseIds,
+            challengeHash: uis.accountLinkChallengeHash,
+            challengeExpiresAt: uis.accountLinkChallengeExpiresAt,
+          })
+          .from(uis)
+          .where(
+            and(
+              eq(uis.sessionTokenHash, hashSessionToken(sessionToken)),
+              eq(uis.tenantId, tenantId),
+            ),
+          )
+          .for('update')
+          .limit(1);
+        if (
+          !session ||
+          !applicationInSession(session.caseIds, applicationId) ||
+          session.status === 'draft' ||
+          session.userId !== null ||
+          session.tenantId !== tenantId ||
+          session.challengeHash !== digest ||
+          !session.challengeExpiresAt ||
+          session.challengeExpiresAt <= now
+        ) {
+          return false;
+        }
+        const bound = await tx
+          .update(uis)
+          .set({
+            userId: user.id,
+            accountLinkChallengeHash: null,
+            accountLinkChallengeExpiresAt: null,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(uis.id, session.id),
+              isNull(uis.userId),
+              eq(uis.tenantId, tenantId),
+              eq(uis.accountLinkChallengeHash, digest),
+              gt(uis.accountLinkChallengeExpiresAt, now),
+            ),
+          )
+          .returning({ id: uis.id });
+        return bound.length === 1;
+      });
+      if (!result) {
+        return res.status(404).json({
+          error: 'The application or verification code is invalid or expired.',
+          code: 'LINK_VERIFICATION_FAILED',
+        });
+      }
+      return res.json({ success: true, applicationId });
+    } catch (error) {
+      logger.error('[applicationLink] Could not bind application account', {
+        error,
+      });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * GET /api/applications/multi-benefit/:applicationId/status
+ * Allows applicants to poll real-time processing state for a finalized
+ * multi-benefit application.  The applicationId is the MBA-... identifier
+ * returned by the finalize endpoint and stored in the session's caseIds JSONB.
+ *
+ * @apiDoc { "title": "Get Multi-Benefit Application Status", "auth": "applicant-owner-or-authorized-worker",
+ *   "description": "Returns status only to the signed-in owning applicant or an authorized worker scoped to the session tenant. Application IDs alone do not grant access." }
+ */
+router.get(
+  '/multi-benefit/:applicationId/status',
+  requireAuth,
+  requireIeeProductPrincipal,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { applicationId } = req.params as Record<string, string>;
+      if (!applicationId || !/^MBA-[A-Z0-9]+-[A-Z0-9]+$/.test(applicationId)) {
+        return res.status(400).json({
+          error: 'Invalid applicationId format. Expected MBA-XXXXXXXX-XXXXXX.',
+          code: 'INVALID_APPLICATION_ID',
+        });
+      }
+
+      const user = req.user as ProductAuthorizedUser | undefined;
+      if (!user?.id) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const principal = user.productAuthorization as
+        | ProductPrincipal
+        | undefined;
+      const tenantId = userTenantId(req);
+      if (!tenantId) {
+        return res.status(403).json({
+          error: 'Applicant tenant scope is required to check application status.',
+          code: 'TENANT_SCOPE_REQUIRED',
+        });
+      }
+      await auditLogService.log({
+        userId: user.id,
+        action: 'MULTI_BENEFIT_STATUS_POLLED',
+        resource: 'multi_benefit_application',
+        resourceId: applicationId,
+        req,
+        waitForPersistence: true,
+        throwOnPersistenceFailure: true,
+      });
+
+      const dbConn = getDb();
+      const { unifiedIntakeSessions: uis } =
+        await import('../../../../users/auth/schema/platform.schema');
+
+      // Resolve the application ID only inside the product principal's tenant.
+      // The identifier is stored in caseIds JSONB at finalize time.
+      const rows = await dbConn
+        .select({
+          id: uis.id,
+          userId: uis.userId,
+          tenantId: uis.tenantId,
+          submissionStatus: uis.submissionStatus,
+          submittedAt: uis.submittedAt,
+          updatedAt: uis.updatedAt,
+          programsApplied: uis.programsApplied,
+          caseIds: uis.caseIds,
+        })
+        .from(uis)
+        .where(
+          and(
+            sql`${uis.caseIds}->>'applicationId' = ${applicationId}`,
+            eq(uis.tenantId, tenantId),
+          ),
+        )
+        .limit(1);
+
+      if (!rows.length) {
+        return res.status(404).json({
+          error:
+            'Application not found. The applicationId may be invalid or the application has not been finalized.',
+          code: 'APPLICATION_NOT_FOUND',
+        });
+      }
+
+      const row = rows[0];
+      const sameTenant =
+        Boolean(row.tenantId) &&
+        Boolean(principal?.tenantId) &&
+        row.tenantId === principal?.tenantId;
+      const isOwner =
+        principal?.role === 'applicant' &&
+        row.userId === principal.principalId &&
+        sameTenant;
+      const isAuthorizedWorker =
+        Boolean(
+          principal &&
+            ['eligibility_worker', 'supervisor'].includes(principal.role) &&
+            sameTenant,
+        ) &&
+        (await workerAssignedToEveryCase(dbConn, row.caseIds, principal!));
+      if (!sameTenant || (!isOwner && !isAuthorizedWorker)) {
+        return res.status(404).json({
+          error: 'Application not found.',
+          code: 'APPLICATION_NOT_FOUND',
+        });
+      }
+      const caseIds = row.caseIds as Record<string, unknown> | null;
+
+      const statusDescriptions: Record<string, string> = {
+        submitted: 'Application received and being queued for processing.',
+        processing: 'Eligibility engine is evaluating your application.',
+        determined:
+          'Eligibility determination is complete. A eligibility worker may contact you for final review.',
+        routed:
+          'Application has been routed to a eligibility worker for manual review.',
+      };
+
+      return res.json({
+        success: true,
+        applicationId,
+        submissionStatus: row.submissionStatus,
+        statusDescription:
+          statusDescriptions[row.submissionStatus] ??
+          'Status unknown — please contact your local agency.',
+        submittedAt: row.submittedAt ? row.submittedAt.toISOString() : null,
+        lastUpdated: row.updatedAt ? row.updatedAt.toISOString() : null,
+        programsApplied: row.programsApplied ?? [],
+        trackingNumber: caseIds?.trackingNumber ?? null,
+        signatureRequestId: caseIds?.signatureRequestId ?? null,
+      });
+    } catch (error) {
+      logger.error('[multiBenefitStatus] Error fetching application status', {
+        error,
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Legacy SSN Status Lookup (Retired)","auth":"none","description":"Retired. Returns 410 without looking up application data."} */
+router.post(
+  '/status',
+  (_req: Request, res: Response) =>
+    res.status(410).json({
+      error: 'Public application status lookup has been retired.',
+      code: 'SECURE_ACCOUNT_REQUIRED',
+    }),
+);
+
+/**
+ * Retired public status route. Tracking number and DOB are not authorization.
+ *
+ * @apiDoc { "title": "Legacy Public Multi-Benefit Status (Retired)", "auth": "none",
+ *   "description": "Retired. Returns 410 without looking up application data." }
+ * }
+ */
+router.get(
+  '/multi-benefit/status',
+  (_req: Request, res: Response) =>
+    res.status(410).json({
+      error: 'Public application status lookup has been retired.',
+      code: 'SECURE_ACCOUNT_REQUIRED',
+    }),
+);
+
+export default router;

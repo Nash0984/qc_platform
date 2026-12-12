@@ -1,0 +1,143 @@
+/**
+ * Zen ↔ Z3 Comparison Service
+ *
+ * Runs the same SNAP income scenario through:
+ *   1. gorules/zen decision table (visual rule layer, HH 1–8 via table; HH > 8 via arithmetic fallback)
+ *   2. Z3-style threshold arithmetic (inline — avoids the full DB-backed solver)
+ *
+ * The purpose is to verify that a gorules/zen decision table produces the same
+ * pass/fail outcome as the Z3 formal rules currently encoded as SMT2 axioms.
+ *
+ * This is a proof-of-concept: in production, the Z3 path would invoke
+ * z3Solver.service.ts with real DB-backed rules. The inline arithmetic here
+ * mirrors the exact thresholds used in formalRules.service.ts and z3Solver.service.ts
+ * for the SNAP gross/net income test so the comparison is apples-to-apples.
+ *
+ * Coverage: household sizes 1–N (unbounded). Sizes 1–8 use the zen decision table
+ * directly; sizes > 8 use the arithmetic fallback in zenSnapRule.service.ts.
+ * The Z3-style path uses the same arithmetic for all sizes, so agree: boolean
+ * is valid across the full range.
+ *
+ * Statutory basis:
+ *   7 CFR § 273.9(a)(1) — Gross: 130% FPL
+ *   7 CFR § 273.9(a)(2) — Net:   100% FPL
+ *
+ */
+
+import {
+  evaluateSnapIncomeRule,
+  ZenSnapInput,
+  ZenSnapResult,
+} from './zenSnapRule.service';
+import { createLogger } from '../../../api/shared/logger.service';
+
+const log = createLogger('zenZ3Comparison');
+
+export interface Z3StyleResult {
+  eligible: boolean;
+  passesGrossIncomeTest: boolean;
+  passesNetIncomeTest: boolean;
+  grossIncomeLimitCents: number;
+  netIncomeLimitCents: number;
+  appliedRules: string[];
+  method: 'z3-inline-arithmetic';
+}
+
+export interface ComparisonReport {
+  input: ZenSnapInput;
+  zenResult: ZenSnapResult;
+  z3Result: Z3StyleResult;
+  agree: boolean;
+  disagreementNote: string | null;
+  comparedAt: string;
+}
+
+const SNAP_FPL_2025_CONUS_CENTS: Record<
+  number,
+  { gross130: number; net100: number }
+> = {
+  1: { gross130: 158000, net100: 121500 },
+  2: { gross130: 213700, net100: 164300 },
+  3: { gross130: 269400, net100: 207200 },
+  4: { gross130: 325000, net100: 250000 },
+  5: { gross130: 380700, net100: 292700 },
+  6: { gross130: 436400, net100: 335500 },
+  7: { gross130: 492100, net100: 378200 },
+  8: { gross130: 547800, net100: 421000 },
+};
+
+const EACH_ADDITIONAL_GROSS = 55700;
+const EACH_ADDITIONAL_NET = 42800;
+
+function getSnapLimits(householdSize: number): {
+  gross130: number;
+  net100: number;
+} {
+  if (householdSize <= 0) return { gross130: 0, net100: 0 };
+  if (householdSize <= 8) return SNAP_FPL_2025_CONUS_CENTS[householdSize];
+  const base = SNAP_FPL_2025_CONUS_CENTS[8];
+  const extra = householdSize - 8;
+  return {
+    gross130: base.gross130 + extra * EACH_ADDITIONAL_GROSS,
+    net100: base.net100 + extra * EACH_ADDITIONAL_NET,
+  };
+}
+
+function runZ3StyleCheck(input: ZenSnapInput): Z3StyleResult {
+  const { householdSize, grossMonthlyIncomeCents, netMonthlyIncomeCents } =
+    input;
+  const limits = getSnapLimits(householdSize);
+
+  const passesGross = grossMonthlyIncomeCents <= limits.gross130;
+  const passesNet = netMonthlyIncomeCents <= limits.net100;
+
+  return {
+    eligible: passesGross && passesNet,
+    passesGrossIncomeTest: passesGross,
+    passesNetIncomeTest: passesNet,
+    grossIncomeLimitCents: limits.gross130,
+    netIncomeLimitCents: limits.net100,
+    appliedRules: [
+      `7 CFR § 273.9(a)(1) — HH${householdSize} 130% FPL $${(limits.gross130 / 100).toFixed(0)}/mo`,
+      `7 CFR § 273.9(a)(2) — HH${householdSize} 100% FPL $${(limits.net100 / 100).toFixed(0)}/mo`,
+    ],
+    method: 'z3-inline-arithmetic',
+  };
+}
+
+export async function compareZenVsZ3(
+  input: ZenSnapInput,
+): Promise<ComparisonReport> {
+  log.info('zen ↔ Z3 comparison start', { householdSize: input.householdSize });
+
+  const [zenResult, z3Result] = await Promise.all([
+    evaluateSnapIncomeRule(input),
+    Promise.resolve(runZ3StyleCheck(input)),
+  ]);
+
+  const agree = zenResult.eligible === z3Result.eligible;
+
+  let disagreementNote: string | null = null;
+  if (!agree) {
+    disagreementNote =
+      `zen says eligible=${zenResult.eligible} ` +
+      `but Z3-style check says eligible=${z3Result.eligible}. ` +
+      `Gross: zen=${zenResult.gross.passesGrossIncomeTest}, z3=${z3Result.passesGrossIncomeTest}. ` +
+      `Net: zen=${zenResult.net.passesNetIncomeTest}, z3=${z3Result.passesNetIncomeTest}.`;
+    log.warn('zen ↔ Z3 disagreement detected', { disagreementNote, input });
+  }
+
+  log.info('zen ↔ Z3 comparison complete', {
+    agree,
+    zenEligible: zenResult.eligible,
+  });
+
+  return {
+    input,
+    zenResult,
+    z3Result,
+    agree,
+    disagreementNote,
+    comparedAt: new Date().toISOString(),
+  };
+}

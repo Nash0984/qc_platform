@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { verifyRlsCoverage } from './rlsVerification';
+
+test('RLS catalog verification fails with the uncovered tenant tables', async () => {
+  await assert.rejects(
+    () =>
+      verifyRlsCoverage({
+        query: async () => ({
+          rows: [{ table_name: 'cases', problem: 'RLS is not forced' }],
+        }),
+      }),
+    /cases \(RLS is not forced\)/,
+  );
+});
+
+test('RLS catalog verification accepts complete coverage', async () => {
+  await verifyRlsCoverage({ query: async () => ({ rows: [] }) });
+});
+
+test('RLS catalog verification rejects a tenant table without a product identity predicate', async () => {
+  await assert.rejects(
+    () =>
+      verifyRlsCoverage({
+        query: async () => ({
+          rows: [
+            {
+              table_name: 'protected_records',
+              problem: 'restrictive product identity predicate is absent',
+            },
+          ],
+        }),
+      }),
+    /protected_records \(restrictive product identity predicate is absent\)/,
+  );
+});
+
+test('RLS catalog verification rejects a tenant table without a permissive tenant predicate', async () => {
+  await assert.rejects(
+    () =>
+      verifyRlsCoverage({
+        query: async () => ({
+          rows: [
+            {
+              table_name: 'protected_records',
+              problem: 'tenant-scoped permissive policy is absent',
+            },
+          ],
+        }),
+      }),
+    /protected_records \(tenant-scoped permissive policy is absent\)/,
+  );
+});
+
+test('RLS catalog verification supports a product schema', async () => {
+  let statement = '';
+  await verifyRlsCoverage(
+    {
+      query: async (text) => {
+        statement = text;
+        return { rows: [] };
+      },
+    },
+    'jawn_iee',
+  );
+  assert.match(statement, /c\.table_schema = 'jawn_iee'/);
+  assert.match(statement, /p\.schemaname = 'jawn_iee'/);
+  assert.match(statement, /p\.qual/);
+  assert.match(statement, /p\.with_check/);
+  assert.match(statement, /app\.product_id/);
+  assert.match(statement, /app\.tenant_id/);
+  assert.match(statement, /app_current_tenant_matches/);
+  assert.match(statement, /p\.permissive = 'PERMISSIVE'/);
+  assert.match(statement, /p\.permissive = 'RESTRICTIVE'/);
+});

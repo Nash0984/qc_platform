@@ -1,0 +1,54 @@
+/**
+ * Shared schemas and helpers for CHIP, NSLP, and Summer EBT application routes.
+ *
+ * Attestation is required by 42 CFR § 457.380.
+ * PII masking mirrors multiProgramApplications.routes.ts:77-83.
+ */
+
+import { z } from 'zod';
+
+// ── Shared attestation fields (42 CFR § 457.380) ────────────────────────────
+export const attestationSchema = z.object({
+  rightsAcknowledged: z.literal(true, {
+    errorMap: () => ({
+      message:
+        'rightsAcknowledged must be true — 42 CFR § 457.380 requires affirmative acknowledgment',
+    }),
+  }),
+  penaltyWarningAcknowledged: z.literal(true, {
+    errorMap: () => ({
+      message:
+        'penaltyWarningAcknowledged must be true — 42 CFR § 457.380 requires affirmative penalty warning acknowledgment',
+    }),
+  }),
+  signatureConsent: z.literal(true, {
+    errorMap: () => ({
+      message:
+        'signatureConsent must be true — applicant must consent to electronic signature',
+    }),
+  }),
+});
+
+// ── PII masking helper (mirrors multiProgramApplications.routes.ts:77-83) ────
+export function maskPii(
+  payload: Record<string, unknown>,
+): Record<string, unknown> {
+  const masked = { ...payload };
+  if (masked.applicant && typeof masked.applicant === 'object') {
+    const applicant = masked.applicant as Record<string, unknown>;
+    if (applicant.ssnLastFour) {
+      masked.applicant = { ...applicant, ssnLastFour: '****' };
+    }
+  }
+  if (Array.isArray(masked.children)) {
+    masked.children = (masked.children as Record<string, unknown>[]).map((c) =>
+      c.ssn ? { ...c, ssn: '****' } : c,
+    );
+  }
+  if (Array.isArray(masked.householdMembers)) {
+    masked.householdMembers = (
+      masked.householdMembers as Record<string, unknown>[]
+    ).map((m) => (m.ssnLastFour ? { ...m, ssnLastFour: '****' } : m));
+  }
+  return masked;
+}

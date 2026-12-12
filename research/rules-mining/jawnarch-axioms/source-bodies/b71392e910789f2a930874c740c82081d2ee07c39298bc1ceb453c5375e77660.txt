@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { hasPermission } from '../permissions';
+
+const sourceFiles = [
+  '../../api/routes/programScope.routes.ts',
+  '../../api/routes/crossEnrollment.routes.ts',
+  '../../api/routes/qcStatisticalReport.routes.ts',
+  '../../api/routes/vitaConsent.routes.ts',
+  '../../cases/determinations/caseDelegations.service.ts',
+  '../../api/infrastructure/training.service.ts',
+];
+
+function sourceAt(relativePath: string): string {
+  return readFileSync(new URL(relativePath, import.meta.url), 'utf8');
+}
+
+describe('IEE product-local user authority contracts', () => {
+  it('does not base the scoped decisions on central user role or tenant fields', () => {
+    for (const relativePath of sourceFiles) {
+      const source = sourceAt(relativePath);
+      assert.doesNotMatch(
+        source,
+        /\busers\.(?:role|tenantId)\b|\breq\.user\??\.(?:role|tenantId)\b/,
+        `${relativePath} must not use central users.role or users.tenant_id`,
+      );
+    }
+  });
+
+  it('resolves route permissions through active product-local authority', () => {
+    for (const relativePath of sourceFiles.slice(0, 4)) {
+      const source = sourceAt(relativePath);
+      assert.match(source, /getIeeAuthority/);
+      assert.match(source, /hasPermission/);
+    }
+    for (const relativePath of sourceFiles.slice(4)) {
+      const source = sourceAt(relativePath);
+      assert.match(source, /jawnIeeUserAssignments/);
+      assert.match(source, /productId, 'jawn_iee'/);
+      assert.match(source, /status, 'active'/);
+    }
+  });
+
+  it('uses explicit operation permissions rather than role rank', () => {
+    assert.equal(hasPermission('eligibility_worker', 'cases:write'), true);
+    assert.equal(hasPermission('eligibility_worker', 'cases:review'), false);
+    assert.equal(hasPermission('qc_reviewer', 'analytics:export'), true);
+    assert.equal(hasPermission('training_staff', 'training:review'), true);
+    assert.equal(hasPermission('training_staff', 'cases:write'), false);
+  });
+});

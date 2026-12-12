@@ -1,0 +1,27 @@
+/**
+ * Historical federal program payloads, retained for read-only comparison.
+ * This module does not seed or publish records. Authority, scope and current
+ * policy values require separate review before any database write.
+ */
+export type LegacyFederalProgram = {
+  code: string;
+  name: string;
+  description: string;
+  programType: string | null;
+  benefitCategory?: string | null;
+};
+
+export const LEGACY_FEDERAL_PROGRAM_CANDIDATES: readonly LegacyFederalProgram[] = [
+  { code: 'CHIP', name: "Children's Health Insurance Program (CHIP)", description: 'Low-cost or free health coverage for children in families that earn too much for Medicaid. Federal floor: income ≤ 200% FPL; states may extend to 300–400% FPL (e.g., PA at 300% FPL). 42 U.S.C. § 1397aa; 42 CFR 457.310.', programType: null },
+  { code: 'NSLP', name: 'National School Lunch Program (NSLP)', description: 'Free or reduced-price meals for school-age children in households at or below 185% FPL. Free meals: ≤ 130% FPL. Reduced-price ($0.40/lunch): 130–185% FPL. Includes School Breakfast Program (SBP). 42 U.S.C. § 1751; 7 CFR 245.6.', programType: null },
+  { code: 'LIFELINE', name: 'Lifeline Broadband & Phone Subsidy', description: 'FCC Lifeline program: $9.25/month phone or broadband discount for qualifying households. Income test: ≤ 135% FPL. Adjunct eligibility via SNAP, Medicaid, SSI, FPHA, Veterans Pension, or Survivors Benefit. ACP ended June 2024; Lifeline continues. 47 CFR 54.409.', programType: null },
+  { code: 'CDCC', name: 'Child and Dependent Care Credit (CDCC)', description: 'Non-refundable federal tax credit for work-related childcare and dependent care expenses. Up to 35% of qualifying expenses ($3,000 for one, $6,000 for two+ qualifying persons). Rate phases down to 20% floor for AGI above $43,000. IRC § 21.', programType: 'tax_credits' },
+  { code: 'AOTC', name: 'American Opportunity Tax Credit (AOTC)', description: 'Federal tax credit for the first 4 years of post-secondary education. Up to $2,500/student (100% of first $2,000 + 25% of next $2,000 in qualified expenses). 40% refundable (max $1,000). Income phase-out: $80,000–$90,000 (single), $160,000–$180,000 (MFJ). IRC § 25A(b).', programType: 'tax_credits' },
+  { code: 'SEBT', name: 'Summer EBT', description: 'Summer electronic benefit transfer for school-age children (ages 6–18) in households at or below 185% FPL. $40/child/month during June–August. Pub. L. 117-328 § 502(c); 42 U.S.C. § 1762.', programType: 'sebt' },
+  { code: 'TAX_AOC', name: 'American Opportunity Credit — Tax Filing Path (AOC)', description: 'VITA/MeF tax filing path for the American Opportunity Credit. Up to $2,500/eligible student for the first 4 years of post-secondary education. MAGI phase-out: $80,000–$90,000 (single), $160,000–$180,000 (MFJ). IRC § 25A(b).', programType: 'tax_credits', benefitCategory: 'tax_path' },
+  { code: 'TAX_LLC', name: 'Lifetime Learning Credit — Tax Filing Path (LLC)', description: 'VITA/MeF tax filing path for the Lifetime Learning Credit. 20% of up to $10,000 in qualified expenses (max $2,000/return); no year limit; any post-secondary education. MAGI phase-out: $80,000–$90,000 (single), $160,000–$180,000 (MFJ). IRC § 25A(c).', programType: 'tax_credits', benefitCategory: 'tax_path' },
+  { code: 'TAX_SAVERS_CREDIT', name: "Retirement Savings Contributions Credit (Saver's Credit)", description: 'Non-refundable tax credit for retirement contributions to 401(k), IRA, or similar plans. Credit rate 10–50% depending on AGI tier. MFJ ceiling: $79,000 AGI (TY2025). Filer must be 18+, not a full-time student, not a dependent. IRC § 25B.', programType: 'tax_credits', benefitCategory: 'tax_path' },
+  { code: 'TAX_DEPENDENT_CARE', name: 'Child and Dependent Care Credit — Tax Filing Path', description: 'VITA/MeF tax filing path for Child and Dependent Care Credit. Non-refundable credit on qualifying employment-related care expenses. Expense cap: $3,000 (one qualifying person) / $6,000 (two or more). Must have earned income. IRC § 21.', programType: 'tax_credits', benefitCategory: 'tax_path' },
+  { code: 'ACA_MARKETPLACE', name: 'ACA Health Insurance Marketplace (APTC)', description: 'Affordable Care Act health insurance marketplace plans with income-based premium tax credits (APTC). Available to individuals and families not eligible for Medicaid who lack affordable employer coverage. 26 U.S.C. § 36B; 42 U.S.C. § 18091.', programType: null },
+  { code: 'MARKETPLACE', name: 'Health Insurance Marketplace (APTC)', description: 'Affordable Care Act health insurance marketplace plans with income-based premium tax credits (APTC). Available to individuals and families not eligible for Medicaid who lack affordable employer coverage. 26 U.S.C. § 36B; 42 U.S.C. § 18091.', programType: null },
+];

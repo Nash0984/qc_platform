@@ -1,0 +1,15 @@
+ssi.federal_benefit_rate:
+  description: SSI federal_benefit_rate
+  values:
+    - end_date: '2026-12-31'
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        SSA COLA Notice CY2026 (ssa.gov/cola/automatic.htm) — 2.8% COLA
+        effective Jan 1, 2026
+      start_date: '2026-01-01'
+      status: approved
+      statutory_citation: 42 U.S.C. § 1382(b); 20 CFR § 416.410
+      value_cents: 99400
+      value_percent: null
+      value_text: null

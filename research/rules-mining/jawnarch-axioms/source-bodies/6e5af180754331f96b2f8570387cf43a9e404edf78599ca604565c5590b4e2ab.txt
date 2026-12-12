@@ -1,0 +1,61 @@
+import {
+  pgTable,
+  uuid,
+  varchar,
+  text,
+  boolean,
+  integer,
+  timestamp,
+  uniqueIndex,
+  index,
+} from 'drizzle-orm/pg-core';
+
+export const runbookChecklistSteps = pgTable(
+  'runbook_checklist_steps',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    runbookId: varchar('runbook_id', { length: 100 }).notNull(),
+    section: varchar('section', { length: 100 }).notNull(),
+    label: varchar('label', { length: 500 }).notNull(),
+    description: text('description').notNull(),
+    displayOrder: integer('display_order').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    index('idx_runbook_steps_runbook_id').on(table.runbookId),
+    index('idx_runbook_steps_order').on(table.runbookId, table.displayOrder),
+  ],
+);
+
+export const runbookChecklistState = pgTable(
+  'runbook_checklist_state',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    stepId: uuid('step_id')
+      .notNull()
+      .references(() => runbookChecklistSteps.id, { onDelete: 'cascade' }),
+    runbookId: varchar('runbook_id', { length: 100 }).notNull(),
+    checkedByUserId: integer('checked_by_user_id').notNull(),
+    isChecked: boolean('is_checked').notNull().default(false),
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('idx_runbook_state_step_user').on(
+      table.stepId,
+      table.checkedByUserId,
+    ),
+    index('idx_runbook_state_runbook_user').on(
+      table.runbookId,
+      table.checkedByUserId,
+    ),
+  ],
+);
+
+export type RunbookChecklistStep = typeof runbookChecklistSteps.$inferSelect;
+export type InsertRunbookChecklistStep =
+  typeof runbookChecklistSteps.$inferInsert;
+export type RunbookChecklistState = typeof runbookChecklistState.$inferSelect;
+export type InsertRunbookChecklistState =
+  typeof runbookChecklistState.$inferInsert;

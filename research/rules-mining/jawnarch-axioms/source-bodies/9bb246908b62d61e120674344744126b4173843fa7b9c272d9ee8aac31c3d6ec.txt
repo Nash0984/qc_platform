@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { after, before, mock, test } from 'node:test';
+import { createServer, type Server } from 'node:http';
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
+
+// SEC-002: /api/documents/state/* requires eligibility_worker or above and
+// scopes every read and change to the caller's tenant.
+
+const APPLICANT_LEVEL = 0;
+const WORKER_LEVEL = 2;
+const SUPERVISOR_LEVEL = 3;
+const ROLE_LEVEL: Record<string, number> = {
+  applicant: APPLICANT_LEVEL,
+  eligibility_worker: WORKER_LEVEL,
+  supervisor: SUPERVISOR_LEVEL,
+};
+const HTTP_OK = 200;
+const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
+const LINKED_CASE_ID = 7;
+const OTHER_CASE_ID = 999;
+
+const calls: Array<{ fn: string; args: unknown[] }> = [];
+let visibleState: Record<string, unknown> | null = null;
+
+mock.module('../../middleware/errorHandler', {
+  namedExports: { asyncHandler: (handler: express.RequestHandler) => handler },
+});
+mock.module('../../middleware/auth', {
+  namedExports: {
+    requireMinimumRole:
+      (minimum: string) =>
+      (req: Request, res: Response, next: NextFunction) => {
+        const role = String(req.headers['x-test-role'] ?? '');
+        if ((ROLE_LEVEL[role] ?? -1) < ROLE_LEVEL[minimum]) {
+          return res
+            .status(HTTP_FORBIDDEN)
+            .json({ error: 'Insufficient permissions' });
+        }
+        next();
+      },
+  },
+});
+mock.module('../../middleware/tenantMiddleware', {
+  namedExports: {
+    getTenantId: (req: Request) =>
+      (req.headers['x-test-tenant'] as string | undefined) ?? null,
+  },
+});
+mock.module('../../../documents/classification/documentStateMachine.service', {
+  namedExports: {
+    documentStateMachineService: {
+      listByStatus: async (...args: unknown[]) => {
+        calls.push({ fn: 'listByStatus', args });
+        return [];
+      },
+      getStats: async (...args: unknown[]) => {
+        calls.push({ fn: 'getStats', args });
+        return { total: 0 };
+      },
+      getProcessingStateForTenant: async (...args: unknown[]) => {
+        calls.push({ fn: 'getProcessingStateForTenant', args });
+        return visibleState;
+      },
+      transitionDocument: async (...args: unknown[]) => {
+        calls.push({ fn: 'transitionDocument', args });
+        return { success: true, state: { documentId: args[0] } };
+      },
+    },
+  },
+});
+
+let server: Server;
+let baseUrl = '';
+
+before(async () => {
+  const { documentStateRouter } = await import('./documentState.routes');
+  const app = express();
+  app.use(express.json());
+  app.use('/api/documents/state', documentStateRouter);
+  server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const address = server.address();
+  baseUrl = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/api/documents/state`;
+});
+
+after(() => {
+  server.close();
+});
+
+const call = (
+  path: string,
+  headers: Record<string, string>,
+  init: RequestInit = {},
+) =>
+  fetch(`${baseUrl}${path}`, {
+    ...init,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
+
+const worker = {
+  'x-test-role': 'eligibility_worker',
+  'x-test-tenant': 'tenant-a',
+};
+
+void test('an applicant cannot read document processing state', async () => {
+  const res = await call('/status/needs_review', {
+    'x-test-role': 'applicant',
+    'x-test-tenant': 'tenant-a',
+  });
+  assert.equal(res.status, HTTP_FORBIDDEN);
+});
+
+void test('a worker without a tenant context is refused', async () => {
+  const res = await call('/stats/summary', {
+    'x-test-role': 'eligibility_worker',
+  });
+  assert.equal(res.status, HTTP_FORBIDDEN);
+});
+
+void test('list and summary are scoped to the caller tenant', async () => {
+  calls.length = 0;
+  assert.equal((await call('/status/needs_review', worker)).status, HTTP_OK);
+  assert.equal((await call('/stats/summary', worker)).status, HTTP_OK);
+  assert.equal(calls[0].fn, 'listByStatus');
+  assert.equal(calls[0].args[0], 'tenant-a');
+  assert.equal(calls[1].fn, 'getStats');
+  assert.equal(calls[1].args[0], 'tenant-a');
+});
+
+void test('a document outside the caller tenant reads as not found', async () => {
+  visibleState = null;
+  const res = await call('/doc-9', worker);
+  assert.equal(res.status, HTTP_NOT_FOUND);
+});
+
+void test('a transition on another tenant document is refused before any change', async () => {
+  calls.length = 0;
+  visibleState = null;
+  const res = await call('/doc-9/transition', worker, {
+    method: 'POST',
+    body: JSON.stringify({ newStatus: 'accepted' }),
+  });
+  assert.equal(res.status, HTTP_NOT_FOUND);
+  assert.ok(!calls.some((entry) => entry.fn === 'transitionDocument'));
+});
+
+void test('a transition cannot relink the document to another case', async () => {
+  calls.length = 0;
+  visibleState = { documentId: 'doc-1', caseId: LINKED_CASE_ID };
+  const res = await call('/doc-1/transition', worker, {
+    method: 'POST',
+    body: JSON.stringify({ newStatus: 'accepted', caseId: OTHER_CASE_ID }),
+  });
+  assert.equal(res.status, HTTP_OK);
+  const transition = calls.find((entry) => entry.fn === 'transitionDocument');
+  assert.ok(transition);
+  assert.equal(
+    (transition.args[3] as { caseId?: unknown } | undefined)?.caseId,
+    undefined,
+  );
+});

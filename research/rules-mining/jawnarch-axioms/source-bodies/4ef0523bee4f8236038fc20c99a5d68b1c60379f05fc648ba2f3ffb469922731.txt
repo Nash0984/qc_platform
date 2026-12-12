@@ -1,0 +1,630 @@
+/**
+ * Auto-Evaluate Service — BC-01 CaseManagement
+ *
+ * Automatically runs the EligibilityEngineFacade for all programs configured
+ * for a case's jurisdiction the moment a case transitions to `submitted`.
+ *
+ * Jurisdiction → program mapping:
+ *   MD  → 5 programs  (MD_SNAP, MD_TANF, MD_MEDASSIST, MD_OHEP, MD_CCAP)
+ *   PA  → 5 programs  (PA_SNAP, PA_TANF, PA_MEDICAID, PA_LIHEAP, PA_CHIP)
+ *   PHL → 7 programs  (PHL_LOOP, PHL_TAX_FREEZE, PHL_BSRP, PHL_CITY_ID,
+ *                       PHL_WAGE_TAX_REFUND, PHL_SPLASH, PHL_UESF)
+ *   other → the single program from the case's own programType field
+ *
+ * Design decisions:
+ *   • Always fire-and-forget: callers use triggerAutoEvaluate() which never
+ *     blocks the HTTP response or submission transaction.
+ *   • Adjudication mode: produces a legally-valid DueProcessTrace that
+ *     eligibility workers can rely on immediately (not a preview advisory run).
+ *   • Circuit-tripped results (Z3 failure, WASM crash, open breaker) are
+ *     logged at ERROR and persisted with determination=false so the
+ *     eligibility worker sees a record rather than an empty panel.
+ *   • pooledAllSettled: a failure on one program never blocks others. Concurrency
+ *     is capped at AUTO_EVALUATE_CONCURRENCY (default 3) to prevent DB pool saturation.
+ *   • Source of truth: household.totalMonthlyIncome (cents), household.totalAssets
+ *     (cents), household.householdSize. Downstream enrichment (verified income,
+ *     assets, categorical facts) can re-run determination via the manual trigger.
+ *
+ * @see ADR-009 — Engine Primacy Consolidation
+ * @see ADR-011 — Facade Circuit Breaker
+ * @see 7 CFR § 273.10(e)(1) — SNAP timely determination requirements
+ * @see 42 CFR § 435.912 — Medicaid timely determination requirements
+ */
+
+import { db } from '../../../api/db';
+import { households } from '../../../cases/determinations/schema/household.schema';
+import { sebtProgramLimits } from '../../../programs/snap/schema/programRules.schema';
+import { householdMembers } from '../../../cases/determinations/schema/household.schema';
+import { resolveHouseholdMemberPii } from '../../../compliance/pii/piiFieldEncryption.service';
+import { eq, and } from 'drizzle-orm';
+import { eligibilityEngineFacade } from './facade';
+import { eligibilityDeterminationService } from '../eligibilityDetermination.service';
+import { auditLogService } from '../../../compliance/audit/auditLog.service';
+import { logger } from '../../../api/shared/logger.service';
+import { getEnv } from '../../../api/infrastructure/envConfig.service';
+import { pooledAllSettled } from './../../../api/utils/pooledAllSettled.ts';
+import {
+  recordAutoEvaluateRun,
+  shouldFireAlert,
+  markAlertFired,
+  getCapTightAlertStatus,
+} from './autoEvaluateMetrics.store';
+import { notificationService } from '../../../communications/notifications/notification.service';
+import {
+  MD_JURISDICTION_PROGRAMS,
+  PA_JURISDICTION_PROGRAMS,
+  PHL_CITY_PROGRAMS,
+  CHI_CITY_PROGRAMS,
+} from './derivedAssertions';
+import type { HouseholdFactsInput } from '../hybridGateway/types';
+
+/**
+ * Maximum number of program evaluations allowed to run simultaneously for a
+ * single case. Caps DB connection consumption when a jurisdiction triggers
+ * many programs at once (e.g. PHL → 7 programs). Override with the
+ * AUTO_EVALUATE_CONCURRENCY environment variable. Default: 3.
+ */
+const AUTO_EVALUATE_CONCURRENCY = Number(
+  getEnv().AUTO_EVALUATE_CONCURRENCY ?? 3,
+);
+
+/** Canonical DB program codes (lowercase) keyed by facade program code (uppercase). */
+const PROGRAM_CODE_TO_DB: Record<string, string> = {
+  SNAP: 'snap',
+  MEDICAID: 'medicaid',
+  TANF: 'tanf',
+  LIHEAP: 'liheap',
+  SSI: 'ssi',
+  OHEP: 'ohep',
+  WIC: 'wic',
+  EITC: 'eitc',
+  CTC: 'ctc',
+  CCDF: 'ccdf',
+  SEBT: 'sebt',
+  TAX_CREDITS: 'tax_credits',
+  SECTION8: 'section8',
+  // Maryland
+  MD_SNAP: 'md_snap',
+  MD_TANF: 'md_tanf',
+  MD_MEDASSIST: 'md_medassist',
+  MD_OHEP: 'md_ohep',
+  MD_CCAP: 'md_ccap',
+  // Pennsylvania
+  PA_SNAP: 'pa_snap',
+  PA_TANF: 'pa_tanf',
+  PA_MEDICAID: 'pa_medicaid',
+  PA_LIHEAP: 'pa_liheap',
+  PA_CHIP: 'pa_chip',
+  // Philadelphia
+  PHL_LOOP: 'phl_loop',
+  PHL_TAX_FREEZE: 'phl_tax_freeze',
+  PHL_BSRP: 'phl_bsrp',
+  PHL_CITY_ID: 'phl_city_id',
+  PHL_WAGE_TAX_REFUND: 'phl_wage_tax_refund',
+  PHL_SPLASH: 'phl_splash',
+  PHL_UESF: 'phl_uesf',
+  // Chicago / Cook County
+  CHI_UBR: 'chi_ubr',
+  CHI_CITYKEY: 'chi_citykey',
+  CHI_EMERGENCY_AID: 'chi_emergency_aid',
+  COOK_HOMEOWNER_EXEMPTION: 'cook_homeowner_exemption',
+  COOK_SENIOR_EXEMPTION: 'cook_senior_exemption',
+  COOK_SENIOR_FREEZE: 'cook_senior_freeze',
+  COOK_DISABILITY_EXEMPTION: 'cook_disability_exemption',
+};
+
+export interface AutoEvaluateParams {
+  /** Numeric case ID (cases.id). */
+  caseId: number;
+  /**
+   * Two-letter state code or jurisdiction code. Null is treated as 'US'.
+   * Determines which program set to evaluate.
+   */
+  jurisdictionCode: string | null;
+  /**
+   * The case's own programType (e.g. 'SNAP', 'MEDICAID', 'TANF').
+   * Used as the single program to evaluate for non-MD/PA/PHL jurisdictions.
+   * Must be a valid PROGRAM_CODE_TO_DB key (uppercase).
+   */
+  caseProgramType: string;
+  /** Household ID for fetching income / household facts. */
+  householdId: number;
+  /** Propagated for audit trail; may be null for applicant-submitted cases. */
+  tenantId: string | null;
+}
+
+/**
+ * Resolve the ordered list of program codes to evaluate for a given
+ * jurisdictionCode + caseProgramType combination.
+ *
+ * MD/PA/PHL/CHI return all configured jurisdiction programs.
+ * All other states return a single-element array with the case's own program.
+ */
+export function resolveProgramsForJurisdiction(
+  jurisdictionCode: string,
+  caseProgramType: string,
+): string[] {
+  const state = jurisdictionCode.toUpperCase();
+
+  const JURISDICTION_PROGRAMS: Record<string, Set<string>> = {
+    MD: MD_JURISDICTION_PROGRAMS,
+    PA: PA_JURISDICTION_PROGRAMS,
+    PHL: PHL_CITY_PROGRAMS,
+    CHI: CHI_CITY_PROGRAMS,
+  };
+  if (JURISDICTION_PROGRAMS[state]) return [...JURISDICTION_PROGRAMS[state]!];
+
+  const normalised = caseProgramType.toUpperCase();
+  if (PROGRAM_CODE_TO_DB[normalised]) return [normalised];
+
+  logger.warn('[AutoEvaluate] Unknown programType — skipping auto-evaluate', {
+    jurisdictionCode,
+    caseProgramType,
+  });
+  return [];
+}
+
+/**
+ * Map a case row's programType (e.g. 'SNAP') to the jurisdictionCode that the
+ * facade's internal routers expect.
+ *
+ * PHL programs must be evaluated with jurisdictionCode='PHL' so the facade routes
+ * to PhiladelphiaRulesEngine. MD and PA programs use their two-letter state.
+ * Everything else uses the jurisdictionCode from the case record (or 'US').
+ *
+ * SEBT (Summer EBT / SUN Bucks) is a special case: `engine/z3/summerEbtRules.ts`
+ * only seeds federal (`jurisdictionCode: 'US'`) formal rules — codified at 42 U.S.C. § 1762,
+ * enacted by Pub. L. 117-328 § 502(c) (Consolidated Appropriations Act, 2023) —
+ * there is no MD/PA/PHL-specific SEBT rule set. State-level participation is a
+ * DB-driven eligibility gate (see `maybeAppendSebt` below), not a distinct rules
+ * engine, so SEBT is always routed to 'US' regardless of the case's own jurisdiction.
+ *
+ * Citations: all SEBT statutory citations corrected to 42 U.S.C. § 1762 /
+ * Pub. L. 117-328 § 502(c) (Consolidated Appropriations Act, 2023) across
+ * summerEbtRules.ts, seedAllStatePrograms.ts, benefitProgramDescriptions.ts,
+ * programRules.schema.ts, RULES_AS_CODE_MANIFEST.md, and LEGAL_ACCURACY_REGISTER.md.
+ */
+function resolveEngineStateCode(
+  jurisdictionCode: string,
+  programCode: string,
+): string {
+  const prog = programCode.toUpperCase();
+  if (prog === 'SEBT') return 'US';
+  if (PHL_CITY_PROGRAMS.has(prog)) return 'PHL';
+  if (MD_JURISDICTION_PROGRAMS.has(prog)) return 'MD'; // md-state-ok: conditional route decision mapping MD-specific program codes to MD engine; not a default, a required program→jurisdiction mapping
+  if (PA_JURISDICTION_PROGRAMS.has(prog)) return 'PA';
+  if (CHI_CITY_PROGRAMS.has(prog)) return 'CHI';
+  return jurisdictionCode;
+}
+
+/**
+ * SNAP/TANF program codes (across federal + MD/PA jurisdiction variants) whose
+ * approval categorically triggers Summer EBT eligibility for school-age
+ * children — direct-certification/categorical enrollment per 42 U.S.C. §
+ * 1762(c)(1)(A) and the "eligible child" definition at 42 U.S.C. § 1762(h)(2)
+ * (see FLAG note above resolveEngineStateCode() re: the citation used in
+ * summerEbtRules.ts). PHL has no PHL-specific SNAP/TANF program code
+ * (Philadelphia SNAP/TANF cases run under the PA engine).
+ */
+const SNAP_TANF_TRIGGER_PROGRAMS = new Set([
+  'SNAP',
+  'TANF',
+  'MD_SNAP',
+  'MD_TANF',
+  'PA_SNAP',
+  'PA_TANF',
+]);
+
+/**
+ * Minimum/maximum SEBT-eligible child age. NOTE: 42 U.S.C. § 1762 does not
+ * itself define a numeric age band — eligibility turns on NSLP/SBP
+ * certification status, not age. "6 through 18" is USDA FNS's plain-language
+ * description of the school-age population Summer EBT reaches, used here as
+ * an operational proxy (see FLAG note above resolveEngineStateCode()).
+ */
+const SEBT_MIN_ELIGIBLE_AGE = 6;
+const SEBT_MAX_ELIGIBLE_AGE = 18;
+
+/**
+ * Whether any household member's decrypted date of birth falls within the
+ * SEBT school-age band (6-18 as of today). Fails closed (returns false) on
+ * missing/unparseable DOB or a DB/decryption error — no SEBT evaluation is
+ * appended for a household we cannot confirm has an eligible child.
+ */
+async function hasSebtEligibleAgeChild(householdId: number): Promise<boolean> {
+  try {
+    const rows = await db
+      .select({ dateOfBirthEncrypted: householdMembers.dateOfBirthEncrypted })
+      .from(householdMembers)
+      .where(eq(householdMembers.householdId, householdId));
+
+    const today = new Date();
+    for (const row of rows) {
+      const { dateOfBirth } = resolveHouseholdMemberPii(row);
+      if (!dateOfBirth) continue;
+      const birth = new Date(dateOfBirth);
+      if (isNaN(birth.getTime())) continue;
+      let age = today.getFullYear() - birth.getFullYear();
+      const monthDiff = today.getMonth() - birth.getMonth();
+      if (
+        monthDiff < 0 ||
+        (monthDiff === 0 && today.getDate() < birth.getDate())
+      )
+        age--;
+      if (age >= SEBT_MIN_ELIGIBLE_AGE && age <= SEBT_MAX_ELIGIBLE_AGE)
+        return true;
+    }
+    return false;
+  } catch (err) {
+    logger.warn(
+      '[AutoEvaluate] SEBT age eligibility lookup failed — skipping SEBT',
+      {
+        householdId,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    return false;
+  }
+}
+
+/**
+ * Conditionally append 'SEBT' to the resolved program list for this case.
+ *
+ * 42 U.S.C. § 1762(c)(1)(A) — households categorically eligible via SNAP/TANF
+ * approval must be evaluated for Summer EBT without a separate application,
+ * but only when the household has at least one school-age child (ages 6-18,
+ * 42 U.S.C. § 1762 (age band is USDA FNS guidance, not a codified statutory age test)). Participation is derived from the
+ * `sebt_program_limits` table (real per-jurisdiction opt-in data seeded by
+ * `seedSebtProgramLimits.ts`) rather than a hardcoded jurisdiction list,
+ * matching the same DB-driven gate used in `crossEnrollmentEngine.service.ts`.
+ * PHL is normalised to 'PA' because PA's Summer EBT seed note states PDE
+ * administers Summer EBT statewide, including Philadelphia.
+ */
+async function maybeAppendSebt(
+  programs: string[],
+  effectiveStateCode: string,
+  householdId: number,
+): Promise<string[]> {
+  if (programs.some((p) => p.toUpperCase() === 'SEBT')) return programs;
+  const hasSnapOrTanf = programs.some((p) =>
+    SNAP_TANF_TRIGGER_PROGRAMS.has(p.toUpperCase()),
+  );
+  if (!hasSnapOrTanf) return programs;
+
+  const normalised =
+    effectiveStateCode === 'PHL' ? 'pa' : effectiveStateCode.toLowerCase();
+  if (normalised === 'us') return programs;
+
+  const hasEligibleChild = await hasSebtEligibleAgeChild(householdId);
+  if (!hasEligibleChild) return programs;
+
+  try {
+    const rows = await db
+      .select({ id: sebtProgramLimits.id })
+      .from(sebtProgramLimits)
+      .where(
+        and(
+          eq(sebtProgramLimits.tenantId, normalised),
+          eq(sebtProgramLimits.isActive, true),
+        ),
+      )
+      .limit(1);
+    if (rows.length === 0) return programs;
+  } catch (err) {
+    logger.warn(
+      '[AutoEvaluate] SEBT jurisdiction participation lookup failed — skipping SEBT',
+      {
+        jurisdictionCode: effectiveStateCode,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    return programs;
+  }
+
+  return [...programs, 'SEBT'];
+}
+
+/**
+ * Build a minimal HouseholdFactsInput from a households row.
+ *
+ * All monetary values stored in the household table are in cents (schema
+ * comment: `// cents`). The auto-evaluate run uses these as-is; a eligibility worker
+ * re-run with verified income documents will supply richer facts.
+ */
+function buildHouseholdFacts(household: {
+  householdSize: number | null;
+  totalMonthlyIncome: number | null;
+  totalAssets: number | null;
+}): HouseholdFactsInput {
+  return {
+    householdSize: household.householdSize ?? 1,
+    grossMonthlyIncomeCents: household.totalMonthlyIncome ?? 0,
+    earnedIncomeCents: household.totalMonthlyIncome ?? 0,
+    countableResourcesCents: household.totalAssets ?? 0,
+    countableAssetsCents: household.totalAssets ?? 0,
+    isResident: true,
+    isPhiladelphiaResident: true,
+  };
+}
+
+/**
+ * Core async work: fetch household, resolve programs, evaluate each in
+ * adjudication mode, persist results.
+ *
+ * Never throws — all errors are caught and logged so the submission
+ * transaction is never rolled back.
+ */
+async function runAutoEvaluate(params: AutoEvaluateParams): Promise<void> {
+  const { caseId, jurisdictionCode, caseProgramType, householdId, tenantId } =
+    params;
+  const effectiveStateCode = (jurisdictionCode ?? 'US').toUpperCase();
+
+  const resolvedPrograms = resolveProgramsForJurisdiction(
+    effectiveStateCode,
+    caseProgramType,
+  );
+  if (resolvedPrograms.length === 0) return;
+
+  // 42 U.S.C. § 1762(c)(1)(A) — append SEBT (Summer EBT / Summer EBT) when this case's
+  // program set includes SNAP/TANF and the jurisdiction has opted into Summer EBT
+  // per the sebt_program_limits table (DB-driven, no hardcoded jurisdiction list).
+  const programs = await maybeAppendSebt(
+    resolvedPrograms,
+    effectiveStateCode,
+    householdId,
+  );
+
+  const [householdRow] = await db
+    .select({
+      householdSize: households.householdSize,
+      totalMonthlyIncome: households.totalMonthlyIncome,
+      totalAssets: households.totalAssets,
+    })
+    .from(households)
+    .where(eq(households.id, householdId))
+    .limit(1);
+
+  if (!householdRow) {
+    logger.warn('[AutoEvaluate] Household not found — skipping', {
+      caseId,
+      householdId,
+    });
+    return;
+  }
+
+  const householdFacts = buildHouseholdFacts(householdRow);
+
+  logger.info('[AutoEvaluate] Starting auto-evaluation on case submission', {
+    caseId,
+    jurisdictionCode: effectiveStateCode,
+    programs,
+    concurrencyCap: AUTO_EVALUATE_CONCURRENCY,
+    service: 'AutoEvaluateService',
+  });
+
+  const runStartMs = Date.now();
+
+  const { results, metrics } = await pooledAllSettled(
+    programs.map((programCode) => async () => {
+      const engineStateCode = resolveEngineStateCode(
+        effectiveStateCode,
+        programCode,
+      );
+
+      const facadeResult = await eligibilityEngineFacade.adjudicate(
+        {
+          caseId: String(caseId),
+          jurisdictionCode: engineStateCode,
+          programCode,
+          householdFacts,
+          options: {
+            tenantId: tenantId ?? undefined,
+            triggeredBy: 'auto_submission',
+          },
+        },
+        { callerName: 'AutoEvaluateService', wave: 1 },
+      );
+
+      const dbProgram =
+        PROGRAM_CODE_TO_DB[programCode.toUpperCase()] ??
+        programCode.toLowerCase();
+
+      if (facadeResult.contract === 'adjudication_failure') {
+        logger.error(
+          '[AutoEvaluate] Circuit tripped during auto-evaluation — persisting as pending_review',
+          {
+            caseId,
+            programCode,
+            reason: facadeResult.reason,
+            service: 'AutoEvaluateService',
+          },
+        );
+
+        await eligibilityDeterminationService.create({
+          caseId,
+          program: dbProgram,
+          isEligible: false,
+          determinationType: 'auto_submission',
+          z3VerificationResult: {
+            mode: 'circuit_tripped',
+            reason: facadeResult.reason,
+            determination: 'pending_review',
+          },
+          humanReviewRequired: true,
+        });
+
+        return;
+      }
+
+      if (facadeResult.contract === 'adjudication') {
+        const gw = facadeResult.gatewayResult;
+        const isEligible = gw.decision?.determination === 'eligible';
+        const citations =
+          gw.rulesAsCodeContext?.statutorySourcesReferenced?.map(
+            (s) => s.citation,
+          );
+
+        await eligibilityDeterminationService.create({
+          caseId,
+          program: dbProgram,
+          isEligible,
+          determinationType: 'auto_submission',
+          rulesEngineResult: gw.symbolicLayer ?? null,
+          z3VerificationResult: gw.auditTrail ?? null,
+          neuroSymbolicTrace: gw.neuralLayer ?? null,
+          statutoryCitations: citations ?? null,
+          confidenceScore: isEligible ? '1.0' : '0.0',
+          humanReviewRequired: true,
+          cfrCitation: citations?.[0] ?? undefined,
+          parameterBindingSnapshot: facadeResult.parameterBindingSnapshot,
+        });
+
+        logger.info('[AutoEvaluate] Determination persisted', {
+          caseId,
+          programCode,
+          isEligible,
+          determination: gw.decision?.determination,
+          gatewayRunId: gw.gatewayRunId,
+          service: 'AutoEvaluateService',
+        });
+      }
+    }),
+    AUTO_EVALUATE_CONCURRENCY,
+  );
+
+  const totalWallClockMs = Date.now() - runStartMs;
+  const failed = results.filter((r) => r.status === 'rejected');
+  const succeeded = results.filter((r) => r.status === 'fulfilled');
+
+  const maxQueueWaitMs =
+    metrics.taskQueueWaitMs.length > 0
+      ? Math.max(...metrics.taskQueueWaitMs)
+      : 0;
+  const avgQueueWaitMs =
+    metrics.taskQueueWaitMs.length > 0
+      ? Math.round(
+          metrics.taskQueueWaitMs.reduce((a, b) => a + b, 0) /
+            metrics.taskQueueWaitMs.length,
+        )
+      : 0;
+  const capSaturationPct =
+    metrics.concurrencyCap > 0
+      ? Math.round(
+          (metrics.peakActiveConcurrency / metrics.concurrencyCap) * 100,
+        )
+      : 0;
+
+  logger.info('[AutoEvaluate] Concurrency metrics', {
+    caseId,
+    jurisdictionCode: effectiveStateCode,
+    totalTasks: metrics.totalTasks,
+    concurrencyCap: metrics.concurrencyCap,
+    peakActiveConcurrency: metrics.peakActiveConcurrency,
+    capSaturationPct,
+    totalQueuedCount: metrics.totalQueuedCount,
+    maxQueueWaitMs,
+    avgQueueWaitMs,
+    totalWallClockMs,
+    capTight: capSaturationPct >= 100,
+    service: 'AutoEvaluateService',
+    metric: 'auto_evaluate_concurrency',
+  });
+
+  recordAutoEvaluateRun({
+    completedAt: Date.now(),
+    caseId,
+    jurisdictionCode: effectiveStateCode,
+    totalTasks: metrics.totalTasks,
+    concurrencyCap: metrics.concurrencyCap,
+    peakActiveConcurrency: metrics.peakActiveConcurrency,
+    capSaturationPct,
+    totalQueuedCount: metrics.totalQueuedCount,
+    maxQueueWaitMs,
+    avgQueueWaitMs,
+    totalWallClockMs,
+    succeededCount: succeeded.length,
+    failedCount: failed.length,
+  });
+
+  if (shouldFireAlert()) {
+    markAlertFired();
+    const alertStatus = getCapTightAlertStatus();
+    notificationService
+      .notifyAdminsOfCapSaturation({
+        capTightCount: alertStatus.capTightCount,
+        threshold: alertStatus.threshold,
+        windowHours: alertStatus.windowHours,
+        concurrencyCap: metrics.concurrencyCap,
+      })
+      .catch((err) => {
+        logger.error('[AutoEvaluate] Failed to dispatch cap-saturation alert', {
+          caseId,
+          error: err instanceof Error ? err.message : String(err),
+          service: 'AutoEvaluateService',
+        });
+      });
+  }
+
+  if (failed.length > 0) {
+    const reasons = failed.map((r) =>
+      r.status === 'rejected' ? String(r.reason) : '',
+    );
+    logger.error('[AutoEvaluate] One or more program evaluations failed', {
+      caseId,
+      failedCount: failed.length,
+      succeededCount: succeeded.length,
+      programs,
+      reasons,
+      service: 'AutoEvaluateService',
+    });
+  }
+
+  auditLogService
+    .log({
+      userId: 'system',
+      action: 'AUTO_ELIGIBILITY_EVALUATION',
+      resource: 'case',
+      resourceId: String(caseId),
+      details: {
+        jurisdictionCode: effectiveStateCode,
+        programs,
+        succeededCount: succeeded.length,
+        failedCount: failed.length,
+        trigger: 'case_submitted',
+        complianceFramework: '7 CFR § 273.10(e)(1) / 42 CFR § 435.912',
+      },
+    })
+    .catch((err) => {
+      logger.warn('[autoEvaluate] operation failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+}
+
+/**
+ * Fire-and-forget entry point for post-submission auto-evaluation.
+ *
+ * Call this immediately after a case transitions to `submitted` status.
+ * Does NOT block the caller — errors are absorbed and logged.
+ *
+ * @example
+ * // Inside submitCase() or applicationSubmission.service.ts
+ * triggerAutoEvaluate({
+ *   caseId: updatedCase.id,
+ *   jurisdictionCode: updatedCase.jurisdictionCode,
+ *   caseProgramType: updatedCase.programType ?? updatedCase.program ?? 'SNAP',
+ *   householdId: updatedCase.householdId,
+ *   tenantId: updatedCase.tenantId,
+ * });
+ */
+export function triggerAutoEvaluate(params: AutoEvaluateParams): void {
+  runAutoEvaluate(params).catch((err) => {
+    logger.error('[AutoEvaluate] Unhandled error in auto-evaluation', {
+      caseId: params.caseId,
+      jurisdictionCode: params.jurisdictionCode,
+      error: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack : undefined,
+      service: 'AutoEvaluateService',
+    });
+  });
+}

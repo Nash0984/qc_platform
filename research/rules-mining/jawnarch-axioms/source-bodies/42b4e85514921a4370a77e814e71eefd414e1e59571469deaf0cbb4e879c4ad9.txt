@@ -1,0 +1,874 @@
+// @control(NIST-800-53/SC-5): Role-tiered rate limiting mitigates denial-of-service and credential-stuffing attacks
+// @control(NIST-800-53/SI-10): Auth-endpoint budget (5 req/15 min in production) blocks brute-force enumeration
+// @control(NIST-800-53/SI-10): Password-reset budget (5 req/15 min per IP and per email) blocks brute-force enumeration
+// @control(MARS-E/SC-5): Distributed Redis-backed limiter protects benefits portal availability across nodes
+// @control(IRS-1075/9.3.6): Rate limiting safeguards FTI endpoints from automated bulk-access attacks
+// @control(FedRAMP/AC-7): FedRAMP Moderate AC-7 — unsuccessful logon attempt lockout; auth budget (5 attempts/15 min) satisfies lockout-on-consecutive-failure requirement
+// @control(FedRAMP/SI-10): FedRAMP SI-10 — information input validation; auth-endpoint rate limits reject malformed and automated credential stuffing requests
+
+/**
+ * Enhanced Rate Limiting with Role-Based Tiers + Redis-Backed Distributed Store
+ *
+ * Architecture:
+ * - MutableDelegatingStore: wraps a Store instance and supports hot-swapping the
+ *   delegate at runtime without replacing the limiter object.
+ * - All limiters start with MemoryStore (synchronous, always available).
+ * - When REDIS_URL is set and Redis emits 'ready', ALL stores swap to RedisStore.
+ * - A Redis error leaves affected limiters on the distributed store. Requests
+ *   fail closed until that store is available again; counters are never reset
+ *   by swapping in empty per-process stores.
+ * - Redis client uses enableOfflineQueue:false + maxRetriesPerRequest:1 to
+ *   surface errors immediately and never hang the request pipeline.
+ */
+
+import rateLimit, {
+  type RateLimitRequestHandler,
+  type Store,
+  type IncrementResponse,
+  type Options,
+  MemoryStore,
+} from 'express-rate-limit';
+import { RedisStore } from 'rate-limit-redis';
+import { Request } from 'express';
+import crypto from 'crypto';
+import { logger } from '../shared/logger.service';
+import {
+  getEnv,
+  isDeployedEnvironment,
+} from '../infrastructure/envConfig.service';
+class MutableDelegatingStore implements Store {
+  private delegate: Store;
+  private lastOptions: Options | null = null;
+
+  constructor(initial: Store) {
+    this.delegate = initial;
+  }
+
+  swap(newStore: Store): void {
+    if (this.lastOptions) {
+      newStore.init?.(this.lastOptions);
+    }
+    this.delegate = newStore;
+  }
+
+  init(options: Options): void {
+    this.lastOptions = options;
+    this.delegate.init?.(options);
+  }
+
+  increment(key: string): Promise<IncrementResponse> {
+    return Promise.resolve(this.delegate.increment(key));
+  }
+
+  decrement(key: string): Promise<void> {
+    return Promise.resolve(this.delegate.decrement(key));
+  }
+
+  resetKey(key: string): Promise<void> {
+    return Promise.resolve(this.delegate.resetKey(key));
+  }
+
+  resetAll(): Promise<void> {
+    return this.delegate.resetAll
+      ? Promise.resolve(this.delegate.resetAll())
+      : Promise.resolve();
+  }
+}
+
+const NAMED_PREFIXES = [
+  'rl:standard:',
+  'rl:auth:',
+  'rl:ai:',
+  'rl:upload:',
+  'rl:public:',
+  'rl:blocked:',
+  'rl:bulk:',
+  'rl:engine-radar:',
+  'rl:engine-check:',
+  'rl:ai-intensive:',
+  'rl:pw-reset-ip:',
+  'rl:pw-reset-email:',
+] as const;
+
+const mutableStores = new Map<string, MutableDelegatingStore>(
+  NAMED_PREFIXES.map((prefix) => [
+    prefix,
+    new MutableDelegatingStore(new MemoryStore()),
+  ]),
+);
+
+let liveRedisClient: import('ioredis').Redis | null = null;
+
+
+/**
+ * Build a sendCommand adapter for rate-limit-redis using the ioredis array-args overload:
+ *   client.call(command: string, args: (string|Buffer|number)[])
+ * rate-limit-redis calls sendCommand(...['COMMAND', arg1, arg2, ...]), which we split into
+ * the command verb and the remaining arguments array.
+ */
+function buildSendCommand(client: import('ioredis').Redis) {
+  return (...args: string[]): Promise<string | number> => {
+    const [command, ...commandArgs] = args;
+    return client.call(command, commandArgs) as Promise<string | number>;
+  };
+}
+
+function getOrCreateStore(prefix: string): MutableDelegatingStore {
+  if (!mutableStores.has(prefix)) {
+    const store = new MutableDelegatingStore(new MemoryStore());
+    if (liveRedisClient) {
+      store.swap(
+        new RedisStore({
+          prefix,
+          sendCommand: buildSendCommand(liveRedisClient),
+        }),
+      );
+    }
+    mutableStores.set(prefix, store);
+  }
+  return mutableStores.get(prefix)!;
+}
+
+/**
+ * Connect the rate-limit Redis client and register store-swap handlers.
+ * Called explicitly before the HTTP listener starts.
+ *
+ * @internal — not part of the public API surface.
+ */
+async function connectRateLimitRedis(): Promise<void> {
+  const redisUrl = getEnv().REDIS_URL;
+  if (!redisUrl) return;
+
+  try {
+    const { default: Redis } = await import('ioredis');
+    const client = new Redis(redisUrl, {
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 1,
+      lazyConnect: true,
+      connectTimeout: 3000,
+    });
+
+    client.on('error', (err: Error) => {
+      logger.error('Rate-limit Redis request store is unavailable', {
+        service: 'rateLimiting',
+        action: 'redisUnavailable',
+        error: err.message,
+      });
+    });
+
+    client.on('end', () => {
+      logger.error('Rate-limit Redis connection closed; requests fail closed', {
+        service: 'rateLimiting',
+        action: 'redisConnectionClosed',
+      });
+    });
+
+    await client.connect();
+    const sendCommand = buildSendCommand(client);
+    const replacements = [...mutableStores].map(([prefix, store]) => ({
+      delegate: store,
+      redis: new RedisStore({ prefix, sendCommand }),
+    }));
+    await Promise.all(
+      replacements.flatMap(({ redis }) => [
+        redis.incrementScriptSha,
+        redis.getScriptSha,
+      ]),
+    );
+    for (const { delegate, redis } of replacements) delegate.swap(redis);
+    liveRedisClient = client;
+    logger.info('Distributed rate-limit stores initialized', {
+      service: 'rateLimiting',
+      action: 'redisReady',
+      storeCount: mutableStores.size,
+    });
+  } catch (err: unknown) {
+    logger.error('Rate-limit Redis initialization failed', {
+      service: 'rateLimiting',
+      action: 'redisInitializationFailed',
+      error: err instanceof Error ? err.message : String(err),
+    });
+    throw new Error('Rate-limit Redis initialization failed', { cause: err });
+  }
+}
+
+export async function initializeRateLimitStore(): Promise<void> {
+  const env = getEnv();
+  if (isDeployedEnvironment(env) && !env.REDIS_URL) {
+    throw new Error(
+      'REDIS_URL is required by the distributed rate-limit configuration. ' +
+      'Configure its store before starting this production server.',
+    );
+  }
+  if (env.REDIS_URL) {
+    await connectRateLimitRedis();
+  }
+}
+
+function createSafeIpKey(ip: string | undefined): string {
+  if (!ip) return 'unknown';
+  return crypto.createHash('md5').update(ip).digest('hex').substring(0, 16);
+}
+
+const RATE_LIMIT_TIERS = {
+  platform_admin: {
+    windowMs: 15 * 60 * 1000,
+    max: 1000,
+    message: 'Too many requests from platform admin account',
+  },
+  program_admin: {
+    windowMs: 15 * 60 * 1000,
+    max: 1000,
+    message: 'Too many requests from program admin account',
+  },
+  supervisor: {
+    windowMs: 15 * 60 * 1000,
+    max: 600,
+    message: 'Too many requests from supervisor account',
+  },
+  qc_reviewer: {
+    windowMs: 15 * 60 * 1000,
+    max: 500,
+    message: 'Too many requests from QC reviewer account',
+  },
+  eligibility_worker: {
+    windowMs: 15 * 60 * 1000,
+    max: 500,
+    message: 'Too many requests from eligibility worker account',
+  },
+  community_navigator: {
+    windowMs: 15 * 60 * 1000,
+    max: 500,
+    message: 'Too many requests from navigator account',
+  },
+  applicant: {
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    message: 'Too many requests from your account',
+  },
+  anonymous: {
+    windowMs: 15 * 60 * 1000,
+    max: 300,
+    message: 'Too many requests. Please log in for higher limits.',
+  },
+};
+
+function getRateLimitForUser(req: Request): {
+  windowMs: number;
+  max: number;
+  message: string;
+} {
+  const user = req.user;
+  if (!user) return RATE_LIMIT_TIERS.anonymous;
+  const role = user.role as keyof typeof RATE_LIMIT_TIERS;
+  return RATE_LIMIT_TIERS[role] || RATE_LIMIT_TIERS.applicant;
+}
+
+export const standardRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: (req: Request) => getRateLimitForUser(req).max,
+  message: (req: Request) => {
+    const limit = getRateLimitForUser(req);
+    return {
+      error: 'Too Many Requests',
+      message: limit.message,
+      retryAfter: Math.ceil(limit.windowMs / 1000),
+      limit: limit.max,
+    };
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: false,
+  store: getOrCreateStore('rl:standard:'),
+  keyGenerator: (req: Request) => {
+    const user = req.user as { tenantId?: string; id?: string } | undefined;
+    const tenantId =
+      user?.tenantId ||
+      (req.session as { user?: { tenantId?: string } } | undefined)?.user
+        ?.tenantId ||
+      'global';
+    return user
+      ? `user:${user.id}:${tenantId}`
+      : `ip:${createSafeIpKey(req.ip)}:${tenantId}`;
+  },
+  skip: (req: Request) => {
+    if (req.path === '/health' || req.path === '/ready') return true;
+    if (req.path === '/auth/user' && req.method === 'GET') return true;
+    return false;
+  },
+  handler: (req, res) => {
+    const limit = getRateLimitForUser(req);
+    logger.warn('Rate limit exceeded', {
+      service: 'rateLimiting',
+      action: 'standardLimitExceeded',
+      method: req.method,
+      path: req.path,
+      clientAddr: req.ip,
+    });
+    res.status(429).json({
+      error: 'Too Many Requests',
+      message: limit.message,
+      retryAfter: Math.ceil(limit.windowMs / 1000),
+      limit: limit.max,
+    });
+  },
+});
+
+/**
+ * Env-aware login attempt budget. Production keeps the OWASP-recommended
+ * 5/15min for credential-stuffing defence; development uses a much higher
+ * ceiling so multi-role E2E flows do not exhaust the budget mid-test.
+ * (See industry precedent: Stripe, GitHub, Auth0 all loosen non-prod
+ * rate limits for the same reason.) `AUTH_RATE_LIMIT_MAX` overrides if
+ * an operator wants to tune either environment explicitly. (#162 alignment)
+ */
+const PRODUCTION_AUTH_RATE_LIMIT_MAX = 5;
+const DEVELOPMENT_AUTH_RATE_LIMIT_MAX = 50;
+
+function getAuthRateLimitMax(): number {
+  const explicit = getEnv().AUTH_RATE_LIMIT_MAX;
+  if (explicit !== undefined) return explicit;
+  return getEnv().NODE_ENV === 'development'
+    ? DEVELOPMENT_AUTH_RATE_LIMIT_MAX
+    : PRODUCTION_AUTH_RATE_LIMIT_MAX;
+}
+
+export const authRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: getAuthRateLimitMax(),
+  skipSuccessfulRequests: true,
+  validate: false,
+  store: getOrCreateStore('rl:auth:'),
+  message: {
+    error: 'Too Many Login Attempts',
+    message: 'Too many login attempts. Please try again later.',
+    retryAfter: 900,
+  },
+  keyGenerator: (req: Request) => {
+    const tenantId =
+      (req.session as { user?: { tenantId?: string } } | undefined)?.user
+        ?.tenantId || 'global';
+    return `auth:${createSafeIpKey(req.ip)}:${tenantId}`;
+  },
+  skip: () => false,
+  handler: (req, res) => {
+    logger.warn('Auth rate limit exceeded', {
+      service: 'rateLimiting',
+      action: 'authLimitExceeded',
+      clientAddr: req.ip,
+    });
+    res.status(429).json({
+      error: 'Too Many Login Attempts',
+      message: 'Too many login attempts. Please try again in 15 minutes.',
+      retryAfter: 900,
+    });
+  },
+});
+
+export const aiRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 60 * 1000,
+  max: (req: Request) => {
+    const user = req.user;
+    if (!user) return 30;
+    if (user.role === 'platform_admin' || user.role === 'program_admin')
+      return 30;
+    if (
+      user.role === 'community_navigator' ||
+      user.role === 'eligibility_worker'
+    )
+      return 20;
+    return 10;
+  },
+  validate: false,
+  store: getOrCreateStore('rl:ai:'),
+  message: {
+    error: 'Too Many AI Requests',
+    message: 'AI request limit exceeded. Please wait before trying again.',
+    retryAfter: 60,
+  },
+  keyGenerator: (req: Request) => {
+    const user = req.user as { tenantId?: string; id?: string } | undefined;
+    const tenantId =
+      user?.tenantId ||
+      (req.session as { user?: { tenantId?: string } } | undefined)?.user
+        ?.tenantId ||
+      'global';
+    return user
+      ? `ai:user:${user.id}:${tenantId}`
+      : `ai:ip:${createSafeIpKey(req.ip)}:${tenantId}`;
+  },
+  skip: () => false,
+});
+
+export const uploadRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: (req: Request) => {
+    const user = req.user;
+    if (!user) return 5;
+    if (user.role === 'platform_admin' || user.role === 'program_admin')
+      return 200;
+    if (
+      user.role === 'community_navigator' ||
+      user.role === 'eligibility_worker'
+    )
+      return 100;
+    return 50;
+  },
+  validate: false,
+  store: getOrCreateStore('rl:upload:'),
+  message: {
+    error: 'Upload Limit Exceeded',
+    message: 'Upload limit exceeded for this hour. Please try again later.',
+    retryAfter: 3600,
+  },
+  keyGenerator: (req: Request) => {
+    const user = req.user;
+    return user
+      ? `upload:user:${user.id}`
+      : `upload:ip:${createSafeIpKey(req.ip)}`;
+  },
+  skip: () => false,
+});
+
+let _customPrefixSeq = 0;
+
+export function createCustomRateLimiter(
+  windowMs: number,
+  maxRequests: number,
+  message: string,
+  storePrefix?: string,
+): RateLimitRequestHandler {
+  const resolvedPrefix = storePrefix ?? `rl:custom:${++_customPrefixSeq}`;
+  return rateLimit({
+    windowMs,
+    max: maxRequests,
+    validate: false,
+    store: getOrCreateStore(resolvedPrefix),
+    message: {
+      error: 'Rate Limit Exceeded',
+      message,
+      retryAfter: Math.ceil(windowMs / 1000),
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req: Request) => `custom:${createSafeIpKey(req.ip)}`,
+    skip: () => false,
+  });
+}
+
+export const publicRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 60 * 1000,
+  max: 100,
+  validate: false,
+  store: getOrCreateStore('rl:public:'),
+  message: {
+    error: 'Rate Limit Exceeded',
+    message:
+      'Too many requests to public endpoints. Please wait a moment before trying again.',
+    retryAfter: 60,
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => `public:${createSafeIpKey(req.ip)}`,
+  skip: () => false,
+  handler: (req, res) => {
+    logger.warn('Public endpoint rate limit exceeded', {
+      service: 'rateLimiting',
+      action: 'publicLimitExceeded',
+      method: req.method,
+      path: req.path,
+      clientAddr: req.ip,
+    });
+    res.status(429).json({
+      error: 'Rate Limit Exceeded',
+      message: 'Too many requests. Please wait a moment before trying again.',
+      retryAfter: 60,
+    });
+  },
+});
+
+/**
+ * Dedicated rate limiter for AI-intensive public endpoints (Gemini OCR, Z3 + Gemini).
+ *
+ * These routes trigger expensive external calls, so a lower cap is applied per IP to
+ * bound worst-case API cost exposure independent of the shared publicRateLimiter budget.
+ *
+ * Cap: 10 requests per minute per IP (vs. 100 for publicRateLimiter).
+ *
+ * @control(NIST-800-53/SC-5): Cost-based DoS mitigation for AI-backed public endpoints.
+ */
+export const aiIntensiveRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  validate: false,
+  store: getOrCreateStore('rl:ai-intensive:'),
+  message: {
+    error: 'Rate Limit Exceeded',
+    message:
+      'Too many AI document requests. Please wait a moment before trying again.',
+    retryAfter: 60,
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => `ai-intensive:${createSafeIpKey(req.ip)}`,
+  skip: () => false,
+  handler: (req, res) => {
+    logger.warn('AI-intensive public endpoint rate limit exceeded', {
+      service: 'rateLimiting',
+      action: 'aiIntensiveLimitExceeded',
+      method: req.method,
+      path: req.path,
+      clientAddr: req.ip,
+    });
+    res.status(429).json({
+      error: 'Rate Limit Exceeded',
+      message:
+        'Too many AI document requests. Please wait a moment before trying again.',
+      retryAfter: 60,
+    });
+  },
+});
+
+export const aggressiveRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  skipSuccessfulRequests: false,
+  validate: false,
+  store: getOrCreateStore('rl:blocked:'),
+  message: {
+    error: 'IP Blocked - Rate Limit Abuse',
+    message:
+      'Your IP has been temporarily blocked due to excessive requests. Please contact support if this is an error.',
+    retryAfter: 900,
+  },
+  keyGenerator: (req: Request) => `blocked:${createSafeIpKey(req.ip)}`,
+  skip: () => false,
+  handler: (req, res) => {
+    logger.error('IP BLOCKED due to rate limit abuse', {
+      service: 'rateLimiting',
+      action: 'ipBlocked',
+      clientAddr: req.ip,
+      method: req.method,
+      path: req.path,
+    });
+    res.status(429).json({
+      error: 'IP Temporarily Blocked',
+      message:
+        'Your IP has been temporarily blocked due to excessive requests. This block will expire in 15 minutes.',
+      retryAfter: 900,
+    });
+  },
+});
+
+export const bulkOperationRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  validate: false,
+  store: getOrCreateStore('rl:bulk:'),
+  message: {
+    error: 'Bulk Operation Limit Exceeded',
+    message:
+      'Too many bulk operations. Please wait before retrying batch requests.',
+    retryAfter: 3600,
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => {
+    const user = req.user;
+    return user ? `bulk:user:${user.id}` : `bulk:ip:${createSafeIpKey(req.ip)}`;
+  },
+  skip: () => false,
+  handler: (req, res) => {
+    logger.warn('Bulk operation rate limit exceeded', {
+      service: 'rateLimiting',
+      action: 'bulkOperationLimitExceeded',
+      method: req.method,
+      path: req.path,
+      userId: req.user?.id,
+      clientAddr: req.ip,
+    });
+    res.status(429).json({
+      error: 'Bulk Operation Limit Exceeded',
+      message:
+        'Too many bulk operations. Maximum 10 batch requests per hour. Please wait before retrying.',
+      retryAfter: 3600,
+      limit: 10,
+    });
+  },
+});
+
+export const eligibilityScreenerRateLimiter: RateLimitRequestHandler =
+  rateLimit({
+    windowMs: 60 * 1000,
+    max: (req: Request) => {
+      const user = req.user;
+      if (!user) return 3;
+      if (user.role === 'platform_admin' || user.role === 'program_admin')
+        return 30;
+      if (user.role === 'supervisor' || user.role === 'qc_reviewer') return 20;
+      if (
+        user.role === 'eligibility_worker' ||
+        user.role === 'community_navigator'
+      )
+        return 15;
+      return 5;
+    },
+    validate: false,
+    store: getOrCreateStore('rl:engine-radar:'),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req: Request) => {
+      const user = req.user;
+      return user
+        ? `engine-radar:user:${user.id}`
+        : `engine-radar:ip:${createSafeIpKey(req.ip)}`;
+    },
+    skip: () => false,
+    handler: (req, res) => {
+      const user = req.user;
+      const role = user?.role || 'anonymous';
+      const limit = !user
+        ? 3
+        : role === 'platform_admin' || role === 'program_admin'
+          ? 30
+          : role === 'supervisor' || role === 'qc_reviewer'
+            ? 20
+            : role === 'eligibility_worker' || role === 'community_navigator'
+              ? 15
+              : 5;
+      logger.warn('Engine radar rate limit exceeded', {
+        service: 'rateLimiting',
+        action: 'engineRadarLimitExceeded',
+        method: req.method,
+        path: req.path,
+        userId: user?.id,
+        role,
+        clientAddr: req.ip,
+      });
+      res.status(429).json({
+        error: 'Engine Rate Limit Exceeded',
+        message:
+          'Too many eligibility radar requests. Please wait before trying again.',
+        retryAfter: 60,
+        limit,
+      });
+    },
+  });
+
+export const engineCheckRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 60 * 1000,
+  max: (req: Request) => {
+    const user = req.user;
+    if (!user) return 10;
+    if (user.role === 'platform_admin' || user.role === 'program_admin')
+      return 120;
+    if (user.role === 'supervisor' || user.role === 'qc_reviewer') return 80;
+    if (
+      user.role === 'eligibility_worker' ||
+      user.role === 'community_navigator'
+    )
+      return 60;
+    return 30;
+  },
+  validate: false,
+  store: getOrCreateStore('rl:engine-check:'),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => {
+    const user = req.user;
+    return user
+      ? `engine-check:user:${user.id}`
+      : `engine-check:ip:${createSafeIpKey(req.ip)}`;
+  },
+  skip: () => false,
+  handler: (req, res) => {
+    const user = req.user;
+    const role = user?.role || 'anonymous';
+    const limit = !user
+      ? 10
+      : role === 'platform_admin' || role === 'program_admin'
+        ? 120
+        : role === 'supervisor' || role === 'qc_reviewer'
+          ? 80
+          : role === 'eligibility_worker' || role === 'community_navigator'
+            ? 60
+            : 30;
+    logger.warn('Engine check rate limit exceeded', {
+      service: 'rateLimiting',
+      action: 'engineCheckLimitExceeded',
+      method: req.method,
+      path: req.path,
+      userId: user?.id,
+      role,
+      clientAddr: req.ip,
+    });
+    res.status(429).json({
+      error: 'Engine Rate Limit Exceeded',
+      message:
+        'Too many eligibility check requests. Please wait before trying again.',
+      retryAfter: 60,
+      limit,
+    });
+  },
+});
+
+// @control(NIST-800-53/SI-10): Per-user budget on last-credential DELETE closes brute-force password path
+// @control(NIST-800-53/IA-5): 5 attempts / 15 min mirrors OWASP brute-force guidance for credential deletion
+/**
+ * Factory for the per-user rate limiter on DELETE /api/auth/webauthn/credentials/:id.
+ *
+ * Accepts an optional `store` override so tests can inject a fresh MemoryStore
+ * without touching NODE_ENV — the canonical DI pattern for testable rate limiters.
+ * Production callers use the zero-arg default which routes through the
+ * MutableDelegatingStore + Redis failover like every other limiter in this file.
+ *
+ * The last-credential path requires a password confirmation — this limiter
+ * prevents brute-forcing that password field.  Keyed by userId (from session)
+ * so the window is per-user, not per-IP (avoids shared-NAT false positives).
+ * Falls back to IP key when no session userId is present.
+ */
+export function createCredentialRevokeLimiter(
+  opts: { store?: Store } = {},
+): RateLimitRequestHandler {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    skipSuccessfulRequests: false,
+    validate: false,
+    store: opts.store ?? getOrCreateStore('rl:credential-revoke:'),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req: Request) => {
+      const userId = req.session?.userId;
+      return userId
+        ? `credential-revoke:user:${userId}`
+        : `credential-revoke:ip:${createSafeIpKey(req.ip)}`;
+    },
+    handler: (req, res) => {
+      logger.warn('Credential revoke rate limit exceeded', {
+        service: 'rateLimiting',
+        action: 'credentialRevokeLimitExceeded',
+        userId: req.session?.userId,
+        clientAddr: req.ip,
+      });
+      const retryAfterSecs = 15 * 60;
+      res.setHeader('Retry-After', String(retryAfterSecs));
+      res.status(429).json({
+        error: 'Too Many Attempts',
+        message:
+          'Too many credential revocation attempts. Please try again in 15 minutes.',
+        retryAfter: retryAfterSecs,
+        code: 'CREDENTIAL_REVOKE_RATE_LIMITED',
+      });
+    },
+  });
+}
+
+export const credentialRevokeLimiter: RateLimitRequestHandler =
+  createCredentialRevokeLimiter();
+
+// @control(NIST-800-53/SI-10): Per-IP budget on password-reset endpoints blocks enumeration and brute-force
+// @control(NIST-800-53/IA-5): 5 attempts / 15 min per IP mirrors OWASP brute-force guidance
+/**
+ * IP-based rate limiter for POST /api/auth/forgot-password and POST /api/auth/reset-password.
+ *
+ * Limits each IP to 5 requests per 15-minute window.  Applied in addition to the
+ * global standardRateLimiter so password-reset endpoints get a tighter dedicated budget.
+ *
+ * All responses (hit or miss) count toward the limit (skipSuccessfulRequests: false) so
+ * that a valid-email confirmation does not "free up" a slot for continued enumeration.
+ */
+export const passwordResetIpRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  skipSuccessfulRequests: false,
+  validate: false,
+  store: getOrCreateStore('rl:pw-reset-ip:'),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => `pw-reset-ip:${createSafeIpKey(req.ip)}`,
+  skip: () => false,
+  handler: (req, res) => {
+    logger.warn('Password reset IP rate limit exceeded', {
+      service: 'rateLimiting',
+      action: 'passwordResetIpLimitExceeded',
+      clientAddr: req.ip,
+      path: req.path,
+    });
+    const retryAfterSecs = 15 * 60;
+    res.setHeader('Retry-After', String(retryAfterSecs));
+    res.status(429).json({
+      error: 'Too Many Requests',
+      message:
+        'Too many password reset requests. Please try again in 15 minutes.',
+      retryAfter: retryAfterSecs,
+      code: 'PASSWORD_RESET_RATE_LIMITED',
+    });
+  },
+});
+
+// @control(NIST-800-53/SI-10): Per-email budget closes targeted account-hammering via shared NAT bypasses
+/**
+ * Per-email rate limiter for POST /api/auth/forgot-password.
+ *
+ * Limits each normalized email address to 5 requests per 15-minute window.
+ * Keying by hashed email (separate from IP key) catches attackers rotating IPs
+ * while targeting a specific account.  The email is taken directly from req.body,
+ * so this limiter must be placed after body-parsing middleware.
+ *
+ * Applies only to forgot-password (reset-password uses a token, not an email).
+ */
+export const passwordResetEmailRateLimiter: RateLimitRequestHandler = rateLimit(
+  {
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    skipSuccessfulRequests: false,
+    validate: false,
+    store: getOrCreateStore('rl:pw-reset-email:'),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req: Request) => {
+      const rawEmail =
+        typeof req.body === 'object' &&
+        req.body !== null &&
+        typeof req.body.email === 'string'
+          ? (req.body.email as string).trim().toLowerCase()
+          : '';
+      return `pw-reset-email:${crypto.createHash('sha256').update(rawEmail).digest('hex').substring(0, 24)}`;
+    },
+    skip: () => false,
+    handler: (req, res) => {
+      logger.warn('Password reset email rate limit exceeded', {
+        service: 'rateLimiting',
+        action: 'passwordResetEmailLimitExceeded',
+        clientAddr: req.ip,
+      });
+      const retryAfterSecs = 15 * 60;
+      res.setHeader('Retry-After', String(retryAfterSecs));
+      res.status(429).json({
+        error: 'Too Many Requests',
+        message:
+          'Too many password reset requests for this account. Please try again in 15 minutes.',
+        retryAfter: retryAfterSecs,
+        code: 'PASSWORD_RESET_RATE_LIMITED',
+      });
+    },
+  },
+);
+
+export const rateLimiters = {
+  standard: standardRateLimiter,
+  auth: authRateLimiter,
+  ai: aiRateLimiter,
+  upload: uploadRateLimiter,
+  public: publicRateLimiter,
+  aiIntensive: aiIntensiveRateLimiter,
+  aggressive: aggressiveRateLimiter,
+  bulkOperation: bulkOperationRateLimiter,
+  eligibilityScreener: eligibilityScreenerRateLimiter,
+  engineCheck: engineCheckRateLimiter,
+  credentialRevoke: credentialRevokeLimiter,
+  passwordResetIp: passwordResetIpRateLimiter,
+  passwordResetEmail: passwordResetEmailRateLimiter,
+  custom: createCustomRateLimiter,
+};

@@ -1,0 +1,168 @@
+{
+  "project": "qc-platform",
+  "database": "qcplatform",
+  "page": 11,
+  "credentialValueRedactionApplied": true,
+  "objects": [
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_predictions",
+      "signature": "second_look_predictions_list_sha256_check",
+      "definition": "CHECK (list_sha256 ~ '^[0-9a-f]{64}$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_predictions",
+      "signature": "second_look_predictions_provenance_check",
+      "definition": "CHECK (provenance = ANY (ARRAY['unvalidated_prior'::text, 'validated'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_predictions",
+      "signature": "second_look_predictions_result_check",
+      "definition": "CHECK (result = ANY (ARRAY['flagged'::text, 'not_flagged'::text, 'unavailable'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_predictions",
+      "signature": "second_look_predictions_run_kind_check",
+      "definition": "CHECK (run_kind = ANY (ARRAY['sampled_case'::text, 'file_run'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_predictions",
+      "signature": "second_look_predictions_sample_month_check",
+      "definition": "CHECK (sample_month ~ '^\\d{4}-(0[1-9]|1[0-2])$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_runs",
+      "signature": "second_look_runs_budget_check",
+      "definition": "CHECK (budget = ANY (ARRAY['05'::text, '10'::text, 'learned'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_runs",
+      "signature": "second_look_runs_check",
+      "definition": "CHECK ((n_flagged + n_not_flagged + n_unavailable) = n_cases)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_runs",
+      "signature": "second_look_runs_list_sha256_check",
+      "definition": "CHECK (list_sha256 ~ '^[0-9a-f]{64}$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_runs",
+      "signature": "second_look_runs_n_cases_check",
+      "definition": "CHECK (n_cases >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_runs",
+      "signature": "second_look_runs_n_comparison_check",
+      "definition": "CHECK (n_comparison >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_runs",
+      "signature": "second_look_runs_n_flagged_check",
+      "definition": "CHECK (n_flagged >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_runs",
+      "signature": "second_look_runs_n_not_flagged_check",
+      "definition": "CHECK (n_not_flagged >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_runs",
+      "signature": "second_look_runs_n_unavailable_check",
+      "definition": "CHECK (n_unavailable >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_runs",
+      "signature": "second_look_runs_sample_month_check",
+      "definition": "CHECK (sample_month ~ '^\\d{4}-(0[1-9]|1[0-2])$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_settings",
+      "signature": "second_look_settings_base_version_check",
+      "definition": "CHECK (base_version >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_settings",
+      "signature": "second_look_settings_check",
+      "definition": "CHECK (status <> 'active'::text OR version IS NOT NULL)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_settings",
+      "signature": "second_look_settings_emergency_off_only",
+      "definition": "CHECK (NOT emergency OR enabled = false)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_settings",
+      "signature": "second_look_settings_list_file_check",
+      "definition": "CHECK (list_file ~ '^([A-Za-z0-9_.-]+budget(05|10)|learned_[a-z0-9_]+)\\.csv$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_settings",
+      "signature": "second_look_settings_reason_check",
+      "definition": "CHECK (length(btrim(reason)) >= 10)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "second_look_settings",
+      "signature": "second_look_settings_roles_check",
+      "definition": "CHECK (roles = ANY (ARRAY['core'::text, 'core,buffer'::text]))",
+      "redactionCount": 0
+    }
+  ]
+}

@@ -1,0 +1,1745 @@
+// @control(NIST-800-53/SC-28): AES-256-GCM field-level encryption protects PII/FTI at rest in the database
+// @control(NIST-800-53/SC-12): Key-rotation support and per-installation key management protect cryptographic material
+// @control(HIPAA/164.312-a2iv): Encryption of PHI fields (SSN, bank account, tax data) satisfies HIPAA encryption safeguard
+// @control(IRS-1075/9.4): AES-256 field encryption satisfies IRS Publication 1075 encryption-at-rest requirement for FTI
+// @control(MARS-E/SC-28): Envelope encryption with KMS integration meets MARS-E data-at-rest protection requirements
+// @control(FedRAMP/SC-28): FedRAMP Moderate SC-28 — protection of information at rest; AES-256-GCM satisfies cryptographic protection requirement
+// @control(FedRAMP/SC-28(1)): FedRAMP SC-28(1) enhancement — cryptographic protection of PII/FTI at rest using AES-256-GCM with versioned DEK rotation
+import crypto from 'crypto';
+import { db } from '../../api/db';
+import { sql, eq } from 'drizzle-orm';
+import { createLogger } from '../../api/shared/logger.service';
+import { encryptionKeys } from '../reporting/schema/compliance.schema';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { castTo } from './../../api/utils/castTo.ts';
+
+type _AWSKMSClient = unknown;
+type _GCPKMSClient = unknown;
+type _AzureKeyClient = unknown;
+type _AzureCredential = unknown;
+
+const logger = createLogger('encryption');
+
+/**
+ * Field-Level Encryption Service
+ *
+ * Provides AES-256-GCM encryption for sensitive PII data (SSNs, bank accounts, tax data)
+ * Supports key rotation and secure key management via environment variables
+ *
+ * PRODUCTION REQUIREMENTS:
+ * - Set ENCRYPTION_KEY as a 64-character hex string (32 bytes) in environment
+ * - Rotate keys periodically using ENCRYPTION_KEY_PREVIOUS for seamless migration
+ * - Never log encrypted or decrypted values
+ * - Use FIPS-compliant crypto module in production environments
+ *
+ * KEY HIERARCHY:
+ *   Cloud KMS (HSM) → KEK → wraps DEK → encrypts Data
+ *   The KEK never leaves the HSM. DEKs are generated locally, wrapped via KMS
+ *   encrypt call, and stored as `wrapped_dek` in the `encryption_keys` table.
+ *
+ * FIPS 140-2 Level 2+ COMPLIANCE (SC-12 / SC-13):
+ *   When AWS_REGION + KMS_KEY_ID, GCP_PROJECT + KMS_KEY_ID, or AZURE_TENANT_ID +
+ *   AZURE_KEYVAULT_URL + AZURE_KMS_KEY_NAME are set, the KEK lives exclusively in
+ *   the cloud HSM and all wrap/unwrap operations are delegated to the provider API.
+ *   The plaintext DEK is held in memory only for the duration of a single
+ *   encrypt/decrypt call and is never persisted.
+ */
+
+interface EncryptionResult {
+  ciphertext: string; // Base64-encoded encrypted data
+  iv: string; // Base64-encoded initialization vector
+  authTag: string; // Base64-encoded authentication tag
+  keyVersion: number; // Key version used for encryption (supports rotation)
+}
+
+// ============================================================
+// KMS PROVIDER ABSTRACTION — POA&M-001 Resolution
+// Implements FIPS 140-2 Level 2+ key wrapping via cloud HSM.
+// The provider is selected at runtime based on environment variables.
+// ============================================================
+
+/**
+ * Thin interface that every KMS backend must satisfy.
+ * - `wrapKey`:   encrypts a plaintext DEK (32-byte Buffer) using the HSM-held KEK
+ *                and returns an opaque base64 or JSON blob safe to store in the DB.
+ * - `unwrapKey`: reverses the operation and returns the plaintext DEK Buffer.
+ * - `providerName`: human-readable label used in audit logs.
+ */
+interface KmsProvider {
+  readonly providerName: string;
+  wrapKey(plaintextDek: Buffer): Promise<string>;
+  unwrapKey(wrappedBlob: string): Promise<Buffer>;
+}
+
+/**
+ * AWS KMS provider — delegates KEK operations to AWS KMS.
+ *
+ * FIPS compliance: AWS KMS GovCloud endpoints are FIPS 140-2 Level 2 validated.
+ * The `KMS_KEY_ID` env var must be set to the key ARN or alias
+ * (e.g. `alias/jawn-kek` or a full `arn:aws:kms:…` string).
+ *
+ * IAM requirements:
+ *   kms:Encrypt, kms:Decrypt on the specified key
+ *
+ * The plaintext DEK is transmitted over TLS to the KMS endpoint and the
+ * encrypted blob (CiphertextBlob) is stored in `encryption_keys.wrapped_dek`.
+ * The KEK never leaves AWS HSM hardware.
+ */
+class AwsKmsProvider implements KmsProvider {
+  readonly providerName = 'aws-kms';
+  private readonly keyId: string;
+  private readonly region: string;
+
+  constructor(keyId: string, region: string) {
+    this.keyId = keyId;
+    this.region = region;
+  }
+
+  async wrapKey(plaintextDek: Buffer): Promise<string> {
+    const awsKmsPath = '@aws-sdk/client-kms';
+    const awsKms = await import(/* webpackIgnore: true */ awsKmsPath).catch(
+      () => {
+        throw new Error(
+          'AWS KMS SDK not installed. Run: npm install @aws-sdk/client-kms',
+        );
+      },
+    );
+    const { KMSClient, EncryptCommand } = awsKms;
+    const kms = new KMSClient({ region: this.region });
+    const result = await kms.send(
+      new EncryptCommand({
+        KeyId: this.keyId,
+        Plaintext: plaintextDek,
+      }),
+    );
+    if (!result.CiphertextBlob) {
+      throw new Error('AWS KMS encrypt returned empty CiphertextBlob');
+    }
+    const ciphertext = Buffer.from(result.CiphertextBlob).toString('base64');
+    return JSON.stringify({ provider: 'aws-kms', ciphertext });
+  }
+
+  async unwrapKey(wrappedBlob: string): Promise<Buffer> {
+    const { provider, ciphertext } = JSON.parse(wrappedBlob) as {
+      provider: string;
+      ciphertext: string;
+    };
+    if (provider !== 'aws-kms') {
+      throw new Error(
+        `KMS provider mismatch: blob was wrapped by '${provider}', expected 'aws-kms'`,
+      );
+    }
+    const awsKmsPath = '@aws-sdk/client-kms';
+    const awsKms = await import(/* webpackIgnore: true */ awsKmsPath).catch(
+      () => {
+        throw new Error(
+          'AWS KMS SDK not installed. Run: npm install @aws-sdk/client-kms',
+        );
+      },
+    );
+    const { KMSClient, DecryptCommand } = awsKms;
+    const kms = new KMSClient({ region: this.region });
+    const ciphertextBlob = Buffer.from(ciphertext, 'base64');
+    // Note: KeyId is intentionally omitted from DecryptCommand.
+    // AWS KMS embeds the key reference inside the ciphertext blob, so specifying
+    // KeyId would cause failures when rotating to a new key (old ciphertext still
+    // references the previous key ID). Omitting it lets KMS resolve the key automatically.
+    const result = await kms.send(
+      new DecryptCommand({
+        CiphertextBlob: ciphertextBlob,
+      }),
+    );
+    if (!result.Plaintext) {
+      throw new Error('AWS KMS decrypt returned empty Plaintext');
+    }
+    return Buffer.from(result.Plaintext);
+  }
+}
+
+/**
+ * GCP Cloud KMS provider — delegates KEK operations to Google Cloud KMS.
+ *
+ * FIPS compliance: GCP Cloud HSM keys are FIPS 140-2 Level 3 validated.
+ * The `KMS_KEY_ID` env var must be the full crypto key resource name:
+ *   `projects/{project}/locations/{loc}/keyRings/{ring}/cryptoKeys/{key}`
+ *
+ * IAM requirements:
+ *   cloudkms.cryptoKeyVersions.useToEncrypt
+ *   cloudkms.cryptoKeyVersions.useToDecrypt
+ *
+ * The plaintext DEK is transmitted over TLS to the KMS endpoint and the
+ * ciphertext blob is stored in `encryption_keys.wrapped_dek`.
+ * The KEK never leaves GCP HSM hardware.
+ */
+class GcpKmsProvider implements KmsProvider {
+  readonly providerName = 'gcp-kms';
+  private readonly cryptoKeyName: string;
+
+  constructor(cryptoKeyName: string) {
+    this.cryptoKeyName = cryptoKeyName;
+  }
+
+  async wrapKey(plaintextDek: Buffer): Promise<string> {
+    const gcpKmsPath = '@google-cloud/kms';
+    const gcpKms = await import(/* webpackIgnore: true */ gcpKmsPath).catch(
+      () => {
+        throw new Error(
+          'GCP KMS SDK not installed. Run: npm install @google-cloud/kms',
+        );
+      },
+    );
+    const { KeyManagementServiceClient } = gcpKms;
+    const client = new KeyManagementServiceClient();
+    const [result] = await client.encrypt({
+      name: this.cryptoKeyName,
+      plaintext: plaintextDek,
+    });
+    if (!result.ciphertext) {
+      throw new Error('GCP Cloud KMS encrypt returned empty ciphertext');
+    }
+    const ciphertext = Buffer.from(result.ciphertext as Uint8Array).toString(
+      'base64',
+    );
+    return JSON.stringify({ provider: 'gcp-kms', ciphertext });
+  }
+
+  async unwrapKey(wrappedBlob: string): Promise<Buffer> {
+    const { provider, ciphertext } = JSON.parse(wrappedBlob) as {
+      provider: string;
+      ciphertext: string;
+    };
+    if (provider !== 'gcp-kms') {
+      throw new Error(
+        `KMS provider mismatch: blob was wrapped by '${provider}', expected 'gcp-kms'`,
+      );
+    }
+    const gcpKmsPath = '@google-cloud/kms';
+    const gcpKms = await import(/* webpackIgnore: true */ gcpKmsPath).catch(
+      () => {
+        throw new Error(
+          'GCP KMS SDK not installed. Run: npm install @google-cloud/kms',
+        );
+      },
+    );
+    const { KeyManagementServiceClient } = gcpKms;
+    const client = new KeyManagementServiceClient();
+    const ciphertextBuffer = Buffer.from(ciphertext, 'base64');
+    const [result] = await client.decrypt({
+      name: this.cryptoKeyName,
+      ciphertext: ciphertextBuffer,
+    });
+    if (!result.plaintext) {
+      throw new Error('GCP Cloud KMS decrypt returned empty plaintext');
+    }
+    return Buffer.from(result.plaintext as Uint8Array);
+  }
+}
+
+/**
+ * Azure Key Vault provider — delegates KEK operations to Azure Key Vault HSM.
+ *
+ * FIPS compliance: Azure Key Vault Managed HSM is FIPS 140-2 Level 3 validated;
+ * standard Key Vault uses FIPS 140-2 Level 2 HSMs.
+ *
+ * Required env vars:
+ *   AZURE_TENANT_ID, AZURE_KEYVAULT_URL, AZURE_KMS_KEY_NAME
+ *
+ * IAM requirements:
+ *   Key Vault Crypto User role (wrapKey + unwrapKey permissions)
+ *
+ * The plaintext DEK is wrapped using RSA-OAEP-256. The ciphertext is stored in
+ * `encryption_keys.wrapped_dek`. The KEK private key never leaves Azure HSM hardware.
+ */
+class AzureKmsProvider implements KmsProvider {
+  readonly providerName = 'azure-keyvault';
+  private readonly vaultUrl: string;
+  private readonly keyName: string;
+
+  constructor(vaultUrl: string, keyName: string) {
+    this.vaultUrl = vaultUrl;
+    this.keyName = keyName;
+  }
+
+  async wrapKey(plaintextDek: Buffer): Promise<string> {
+    const azureKeysPath = '@azure/keyvault-keys';
+    const azureIdentityPath = '@azure/identity';
+    const azureKeys = await import(
+      /* webpackIgnore: true */ azureKeysPath
+    ).catch(() => {
+      throw new Error(
+        'Azure Key Vault SDK not installed. Run: npm install @azure/keyvault-keys @azure/identity',
+      );
+    });
+    const azureIdentity = await import(
+      /* webpackIgnore: true */ azureIdentityPath
+    ).catch(() => {
+      throw new Error(
+        'Azure Identity SDK not installed. Run: npm install @azure/identity',
+      );
+    });
+    const { CryptographyClient } = azureKeys;
+    const { DefaultAzureCredential } = azureIdentity;
+    const credential = new DefaultAzureCredential();
+    const cryptoClient = new CryptographyClient(
+      `${this.vaultUrl}/keys/${this.keyName}`,
+      credential,
+    );
+    const result = await cryptoClient.wrapKey('RSA-OAEP-256', plaintextDek);
+    const ciphertext = Buffer.from(result.result).toString('base64');
+    return JSON.stringify({ provider: 'azure-keyvault', ciphertext });
+  }
+
+  async unwrapKey(wrappedBlob: string): Promise<Buffer> {
+    const { provider, ciphertext } = JSON.parse(wrappedBlob) as {
+      provider: string;
+      ciphertext: string;
+    };
+    if (provider !== 'azure-keyvault') {
+      throw new Error(
+        `KMS provider mismatch: blob was wrapped by '${provider}', expected 'azure-keyvault'`,
+      );
+    }
+    const azureKeysPath = '@azure/keyvault-keys';
+    const azureIdentityPath = '@azure/identity';
+    const azureKeys = await import(
+      /* webpackIgnore: true */ azureKeysPath
+    ).catch(() => {
+      throw new Error(
+        'Azure Key Vault SDK not installed. Run: npm install @azure/keyvault-keys @azure/identity',
+      );
+    });
+    const azureIdentity = await import(
+      /* webpackIgnore: true */ azureIdentityPath
+    ).catch(() => {
+      throw new Error(
+        'Azure Identity SDK not installed. Run: npm install @azure/identity',
+      );
+    });
+    const { CryptographyClient } = azureKeys;
+    const { DefaultAzureCredential } = azureIdentity;
+    const credential = new DefaultAzureCredential();
+    const cryptoClient = new CryptographyClient(
+      `${this.vaultUrl}/keys/${this.keyName}`,
+      credential,
+    );
+    const ciphertextBuffer = Buffer.from(ciphertext, 'base64');
+    const result = await cryptoClient.unwrapKey(
+      'RSA-OAEP-256',
+      ciphertextBuffer,
+    );
+    return Buffer.from(result.result);
+  }
+}
+
+// ============================================================
+// BLOB-AWARE PROVIDER SELECTION  (POA&M-001 — read path)
+//
+// This function is the correct way to choose a KmsProvider when UNWRAPPING
+// an existing wrapped_dek blob — as opposed to getKmsProvider() which selects
+// the current write provider. Reading the provider field identifies the cloud
+// KMS that must be available for decryption.
+//
+// Exported so that tests can drive it directly without spinning up DB.
+// ============================================================
+
+/**
+ * Return the correct KmsProvider to use for unwrapping `wrappedBlob`.
+ *
+ * Decision logic (in priority order):
+ *   1. Read `provider` field from the blob JSON.
+ *   2. Instantiate the matching provider class with credentials from env vars.
+ *   3. If `provider` is absent, reject the legacy software-wrapped blob.
+ *   4. If `provider` is unrecognised, reject it.
+ *
+ * Legacy software-wrapped blobs are intentionally not readable: accepting them
+ * would silently reintroduce a non-approved key-management path.
+ */
+export function getProviderForBlob(wrappedBlob: string): KmsProvider {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(wrappedBlob) as Record<string, unknown>;
+  } catch {
+    throw new Error('Cannot unwrap KMS blob: invalid JSON');
+  }
+
+  const providerName = parsed['provider'] as string | undefined;
+
+  if (!providerName) {
+    throw new Error('Cannot unwrap KMS blob: provider is missing');
+  }
+
+  switch (providerName) {
+    case 'software':
+      throw new Error(
+        'Cannot unwrap KMS blob: software key wrapping is not supported',
+      );
+
+    case 'aws-kms': {
+      const env = castTo<Record<string, string | undefined>>(getEnv());
+      const kmsKeyId = env['KMS_KEY_ID'];
+      const awsRegion = (getEnv() as { AWS_REGION?: string }).AWS_REGION;
+      if (!awsRegion || !kmsKeyId) {
+        throw new Error(
+          `Cannot unwrap aws-kms blob: AWS_REGION and KMS_KEY_ID env vars are required`,
+        );
+      }
+      return new AwsKmsProvider(kmsKeyId, awsRegion);
+    }
+
+    case 'gcp-kms': {
+      const env = castTo<Record<string, string | undefined>>(getEnv());
+      const kmsKeyId = env['KMS_KEY_ID'];
+      if (!kmsKeyId) {
+        throw new Error(
+          `Cannot unwrap gcp-kms blob: KMS_KEY_ID (full crypto key resource name) is required`,
+        );
+      }
+      return new GcpKmsProvider(kmsKeyId);
+    }
+
+    case 'azure-keyvault': {
+      const env = castTo<Record<string, string | undefined>>(getEnv());
+      const azureKeyName = env['AZURE_KMS_KEY_NAME'];
+      const azureVaultUrl = (getEnv() as { AZURE_KEYVAULT_URL?: string })
+        .AZURE_KEYVAULT_URL;
+      if (!azureVaultUrl || !azureKeyName) {
+        throw new Error(
+          `Cannot unwrap azure-keyvault blob: AZURE_KEYVAULT_URL and AZURE_KMS_KEY_NAME are required`,
+        );
+      }
+      return new AzureKmsProvider(azureVaultUrl, azureKeyName);
+    }
+
+    default:
+      throw new Error(
+        `Cannot unwrap KMS blob: unsupported provider '${providerName}'`,
+      );
+  }
+}
+
+class EncryptionService {
+  private readonly ALGORITHM = 'aes-256-gcm';
+  private readonly IV_LENGTH = 12; // 96 bits for GCM
+  private readonly AUTH_TAG_LENGTH = 16; // 128 bits
+  private readonly KEY_LENGTH = 32; // 256 bits
+
+  // Key version tracking for rotation support
+  private currentKeyVersion = 1;
+
+  // ============================================================
+  // KMS PROVIDER SELECTION
+  // Auto-detected at first use from environment variables.
+  // Order of precedence: AWS → GCP → Azure. Missing KMS fails closed.
+  // ============================================================
+
+  private _kmsProvider: KmsProvider | null = null;
+
+  /**
+   * Select and cache the KMS provider based on configured environment variables.
+   *
+   * AWS KMS:         AWS_REGION + KMS_KEY_ID
+   * GCP Cloud KMS:   (GCP_PROJECT or GOOGLE_CLOUD_PROJECT) + KMS_KEY_ID
+   * Azure Key Vault: AZURE_TENANT_ID + AZURE_KEYVAULT_URL + AZURE_KMS_KEY_NAME
+   * No configured provider: fail closed
+   *
+   * POA&M-001 (SC-12): Cloud KMS providers satisfy FIPS 140-2 Level 2+ by
+   * delegating all KEK operations to the HSM. The Software provider is
+   * explicitly not compliant and will produce a WARN log in non-dev environments.
+   *
+   * This method selects the WRITE provider (for wrapKey / new DEK creation).
+   * For reading/decrypting EXISTING wrapped DEKs, use `getProviderForBlob()` so
+   * that blobs wrapped by an older provider are still readable after migration.
+   */
+  private getKmsProvider(): KmsProvider {
+    if (this._kmsProvider) return this._kmsProvider;
+
+    const env = getEnv();
+    const kmsKeyId =
+      castTo<Record<string, string | undefined>>(env)['KMS_KEY_ID'];
+
+    if (env.AWS_REGION && kmsKeyId) {
+      logger.info('KMS provider selected: AWS KMS (FIPS 140-2 Level 2)', {
+        region: env.AWS_REGION,
+        keyId: kmsKeyId,
+        service: 'Encryption',
+        fipsCompliant: true,
+        poamItem: 'POA&M-001 Resolved',
+      });
+      this._kmsProvider = new AwsKmsProvider(kmsKeyId, env.AWS_REGION);
+      return this._kmsProvider;
+    }
+
+    const gcpProject = env.GCP_PROJECT || env.GOOGLE_CLOUD_PROJECT;
+    if (gcpProject && kmsKeyId) {
+      logger.info('KMS provider selected: GCP Cloud KMS (FIPS 140-2 Level 3)', {
+        project: gcpProject,
+        cryptoKeyName: kmsKeyId,
+        service: 'Encryption',
+        fipsCompliant: true,
+        poamItem: 'POA&M-001 Resolved',
+      });
+      this._kmsProvider = new GcpKmsProvider(kmsKeyId);
+      return this._kmsProvider;
+    }
+
+    const azureKeyName =
+      castTo<Record<string, string | undefined>>(env)['AZURE_KMS_KEY_NAME'];
+    if (env.AZURE_TENANT_ID && env.AZURE_KEYVAULT_URL && azureKeyName) {
+      logger.info(
+        'KMS provider selected: Azure Key Vault (FIPS 140-2 Level 2/3)',
+        {
+          vaultUrl: env.AZURE_KEYVAULT_URL,
+          keyName: azureKeyName,
+          service: 'Encryption',
+          fipsCompliant: true,
+          poamItem: 'POA&M-001 Resolved',
+        },
+      );
+      this._kmsProvider = new AzureKmsProvider(
+        env.AZURE_KEYVAULT_URL,
+        azureKeyName,
+      );
+      return this._kmsProvider;
+    }
+
+    throw new Error(
+      'No cloud KMS configured. Encryption requires one of: (AWS) KMS_KEY_ID + AWS_REGION, ' +
+        '(GCP) KMS_KEY_ID + GCP_PROJECT, or ' +
+        '(Azure) AZURE_KEYVAULT_URL + AZURE_KMS_KEY_NAME + AZURE_TENANT_ID.',
+    );
+  }
+
+  /**
+   * Get encryption key from environment with validation
+   */
+  private getEncryptionKey(
+    keyVersion: number = this.currentKeyVersion,
+  ): Buffer {
+    const keyEnvVar =
+      keyVersion === 1 ? 'ENCRYPTION_KEY' : `ENCRYPTION_KEY_V${keyVersion}`;
+    // Dynamic key-name lookup: every supported rotation slot
+    // (ENCRYPTION_KEY, ENCRYPTION_KEY_V2..V5) is enumerated in the schema, so
+    // this is a typed live-view read, not a raw process.env escape.
+    const env = castTo<Record<string, string | undefined>>(getEnv());
+    const keyHex = env[keyEnvVar];
+
+    if (!keyHex) {
+      throw new Error(
+        `${keyEnvVar} environment variable is required for encryption`,
+      );
+    }
+
+    // Validate key format
+    if (!/^[0-9a-f]{64}$/i.test(keyHex)) {
+      throw new Error(
+        `${keyEnvVar} must be a 64-character hexadecimal string (32 bytes)`,
+      );
+    }
+
+    return Buffer.from(keyHex, 'hex');
+  }
+
+  /**
+   * Get previous encryption key for decryption during key rotation
+   */
+  private getPreviousKey(): Buffer | null {
+    const prevKeyHex = getEnv().ENCRYPTION_KEY_PREVIOUS;
+    if (!prevKeyHex) return null;
+
+    if (!/^[0-9a-f]{64}$/i.test(prevKeyHex)) {
+      logger.error('ENCRYPTION_KEY_PREVIOUS has invalid format, ignoring', {
+        service: 'Encryption',
+      });
+      return null;
+    }
+
+    return Buffer.from(prevKeyHex, 'hex');
+  }
+
+  /**
+   * PRIMARY async encrypt API (DEK-aware).
+   * When options.dekId is provided, uses the 3-tier KEK→DEK→Data hierarchy.
+   * When omitted, uses the shared application key (legacy single-key path).
+   * Preferred over the sync encrypt() for all new call sites.
+   */
+  async encryptAsync(
+    plaintext: string | null | undefined,
+    options?: { dekId?: string },
+  ): Promise<EncryptionResult | null> {
+    if (plaintext === null || plaintext === undefined || plaintext === '')
+      return null;
+    if (options?.dekId) {
+      return this.encryptWithDek(plaintext, options.dekId);
+    }
+    return this.encrypt(plaintext);
+  }
+
+  /**
+   * PRIMARY async decrypt API (DEK-aware).
+   * When options.dekId is provided, uses the 3-tier KEK→DEK→Data hierarchy.
+   * When omitted, uses the shared application key (legacy single-key path).
+   */
+  async decryptAsync(
+    encryptedData: EncryptionResult | null | undefined,
+    options?: { dekId?: string },
+  ): Promise<string | null> {
+    if (!encryptedData) return null;
+    if (options?.dekId) {
+      return this.decryptWithDek(encryptedData, options.dekId);
+    }
+    return this.decrypt(encryptedData);
+  }
+
+  /**
+   * Encrypt a string value using AES-256-GCM.
+   * Accepts an optional `dekId` parameter — when provided, the 3-tier KEK→DEK hierarchy
+   * is used instead of the shared application key. Because DEK retrieval is async, calling
+   * this method with `dekId` throws synchronously to direct callers to `encryptAsync()`.
+   * For DEK-aware encryption, use `encryptAsync({ dekId })` instead.
+   */
+  encrypt(
+    plaintext: string | null | undefined,
+    dekId?: string,
+  ): EncryptionResult | null {
+    if (dekId !== undefined) {
+      throw new TypeError(
+        'encrypt(): DEK-based encryption requires async key retrieval — use encryptAsync({ dekId }) instead.',
+      );
+    }
+    if (plaintext === null || plaintext === undefined || plaintext === '') {
+      return null;
+    }
+
+    try {
+      const key = this.getEncryptionKey();
+      const iv = crypto.randomBytes(this.IV_LENGTH);
+
+      const cipher = crypto.createCipheriv(this.ALGORITHM, key, iv, {
+        authTagLength: 16,
+      });
+
+      let ciphertext = cipher.update(plaintext, 'utf8', 'base64');
+      ciphertext += cipher.final('base64');
+
+      const authTag = cipher.getAuthTag();
+
+      return {
+        ciphertext,
+        iv: iv.toString('base64'),
+        authTag: authTag.toString('base64'),
+        keyVersion: this.currentKeyVersion,
+      };
+    } catch (error) {
+      logger.error('Encryption failed', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        errorDetails: error,
+        service: 'Encryption',
+      });
+      throw new Error('Failed to encrypt sensitive data');
+    }
+  }
+
+  /**
+   * Decrypt a value encrypted with AES-256-GCM.
+   * Accepts an optional `dekId` parameter — when provided, the 3-tier KEK→DEK hierarchy
+   * is used. Because DEK retrieval is async, calling this method with `dekId` throws
+   * synchronously. For DEK-aware decryption, use `decryptAsync({ dekId })` instead.
+   */
+  decrypt(
+    encryptedData: EncryptionResult | null | undefined,
+    dekId?: string,
+  ): string | null {
+    if (dekId !== undefined) {
+      throw new TypeError(
+        'decrypt(): DEK-based decryption requires async key retrieval — use decryptAsync({ dekId }) instead.',
+      );
+    }
+    if (!encryptedData) {
+      return null;
+    }
+
+    try {
+      const { ciphertext, iv, authTag, keyVersion } = encryptedData;
+
+      // Try current key first, then previous key for rotation support
+      const key = this.getEncryptionKey(keyVersion || this.currentKeyVersion);
+
+      try {
+        return this.decryptWithKey(ciphertext, iv, authTag, key);
+      } catch (error) {
+        // If decryption fails and previous key exists, try previous key
+        const previousKey = this.getPreviousKey();
+        if (previousKey) {
+          logger.warn(
+            'Attempting decryption with previous key (key rotation in progress)',
+            {
+              keyVersion: keyVersion || this.currentKeyVersion,
+              service: 'Encryption',
+            },
+          );
+          return this.decryptWithKey(ciphertext, iv, authTag, previousKey);
+        }
+        throw error;
+      }
+    } catch (error) {
+      logger.error('Decryption failed', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        errorDetails: error,
+        service: 'Encryption',
+      });
+      throw new Error('Failed to decrypt sensitive data');
+    }
+  }
+
+  /**
+   * Decrypt using a specific key
+   */
+  private decryptWithKey(
+    ciphertext: string,
+    iv: string,
+    authTag: string,
+    key: Buffer,
+  ): string {
+    const decipher = crypto.createDecipheriv(
+      this.ALGORITHM,
+      key,
+      Buffer.from(iv, 'base64'),
+    );
+
+    decipher.setAuthTag(Buffer.from(authTag, 'base64'));
+
+    let plaintext = decipher.update(ciphertext, 'base64', 'utf8');
+    plaintext += decipher.final('utf8');
+
+    return plaintext;
+  }
+
+  /**
+   * Encrypt SSN with formatting (XXX-XX-XXXX)
+   */
+  encryptSSN(ssn: string | null | undefined): EncryptionResult | null {
+    if (!ssn) return null;
+
+    // Remove formatting before encryption
+    const cleanSSN = ssn.replace(/[^0-9]/g, '');
+
+    // Validate SSN format (9 digits)
+    if (!/^\d{9}$/.test(cleanSSN)) {
+      throw new Error('Invalid SSN format - must be 9 digits');
+    }
+
+    return this.encrypt(cleanSSN);
+  }
+
+  /**
+   * Decrypt SSN and return formatted version
+   */
+  decryptSSN(
+    encryptedSSN: EncryptionResult | null | undefined,
+    formatted: boolean = true,
+  ): string | null {
+    const decrypted = this.decrypt(encryptedSSN);
+    if (!decrypted) return null;
+
+    if (formatted && decrypted.length === 9) {
+      return `${decrypted.slice(0, 3)}-${decrypted.slice(3, 5)}-${decrypted.slice(5)}`;
+    }
+
+    return decrypted;
+  }
+
+  /**
+   * Mask SSN for display (shows last 4 digits only)
+   */
+  maskSSN(ssn: string | EncryptionResult | null | undefined): string {
+    if (!ssn) return 'XXX-XX-XXXX';
+
+    let plainSSN: string | null;
+
+    if (typeof ssn === 'string') {
+      plainSSN = ssn;
+    } else {
+      plainSSN = this.decryptSSN(ssn, false);
+    }
+
+    if (!plainSSN || plainSSN.length < 4) {
+      return 'XXX-XX-XXXX';
+    }
+
+    const last4 = plainSSN.slice(-4);
+    return `XXX-XX-${last4}`;
+  }
+
+  /**
+   * Encrypt bank account number
+   */
+  encryptBankAccount(
+    accountNumber: string | null | undefined,
+  ): EncryptionResult | null {
+    if (!accountNumber) return null;
+
+    // Remove formatting
+    const cleanAccount = accountNumber.replace(/[^0-9]/g, '');
+
+    // Validate account number (4-17 digits typical range)
+    if (!/^\d{4,17}$/.test(cleanAccount)) {
+      throw new Error('Invalid bank account number format');
+    }
+
+    return this.encrypt(cleanAccount);
+  }
+
+  /**
+   * Decrypt bank account number
+   */
+  decryptBankAccount(
+    encryptedAccount: EncryptionResult | null | undefined,
+  ): string | null {
+    return this.decrypt(encryptedAccount);
+  }
+
+  /**
+   * Mask bank account for display (shows last 4 digits only)
+   */
+  maskBankAccount(
+    account: string | EncryptionResult | null | undefined,
+  ): string {
+    if (!account) return '****';
+
+    let plainAccount: string | null;
+
+    if (typeof account === 'string') {
+      plainAccount = account;
+    } else {
+      plainAccount = this.decryptBankAccount(account);
+    }
+
+    if (!plainAccount || plainAccount.length < 4) {
+      return '****';
+    }
+
+    const last4 = plainAccount.slice(-4);
+    return `****${last4}`;
+  }
+
+  /**
+   * Re-encrypt data with new key (for key rotation)
+   */
+  async rotateEncryption(
+    encryptedData: EncryptionResult,
+  ): Promise<EncryptionResult> {
+    const plaintext = this.decrypt(encryptedData);
+    if (!plaintext) {
+      throw new Error('Cannot rotate null data');
+    }
+
+    const reEncrypted = this.encrypt(plaintext);
+    if (!reEncrypted) {
+      throw new Error('Re-encryption failed');
+    }
+
+    return reEncrypted;
+  }
+
+  /**
+   * Generate a new encryption key (for setup/rotation)
+   * Returns 64-character hex string suitable for ENCRYPTION_KEY env var
+   */
+  static generateKey(): string {
+    return crypto.randomBytes(32).toString('hex');
+  }
+
+  /**
+   * CRIT-002: Cryptographic Shredding for NIST 800-88 Compliance
+   *
+   * Implements NIST SP 800-88 Rev. 1 media sanitization guidelines
+   * for secure data disposal through key deletion (cryptographic shredding).
+   *
+   * When encryption keys are securely destroyed, encrypted data becomes
+   * irrecoverably unusable - satisfying NIST 800-88 "Clear" or "Purge" levels.
+   */
+
+  /**
+   * Securely delete an encryption key from environment/key store
+   *
+   * Multi-cloud KMS integration for FedRAMP-compliant deployments:
+   * - AWS GovCloud: AWS KMS ScheduleKeyDeletion (7-30 day waiting period)
+   * - GCP: Cloud KMS DestroyCryptoKeyVersion
+   * - Azure Government: Key Vault DeleteKey (soft-delete with purge protection)
+   * - Local/Dev: Environment variable removal (non-production only)
+   *
+   * WARNING: This permanently destroys the key. All data encrypted with
+   * this key will become irrecoverably unusable. Use only for CRIT-002 data disposal.
+   *
+   * @param keyVersion - Key version to delete (1 = current, higher for rotated keys)
+   * @returns Promise<boolean> - True if key deletion was scheduled/completed
+   */
+  async deleteEncryptionKey(keyVersion: number): Promise<boolean> {
+    logger.warn(
+      `🔒 Cryptographic Shredding: Deleting encryption key v${keyVersion}`,
+      {
+        keyVersion,
+        service: 'Encryption',
+        action: 'deleteEncryptionKey',
+      },
+    );
+
+    // Detect cloud environment for KMS routing
+    const cloudProvider = this.detectCloudProvider();
+
+    try {
+      switch (cloudProvider) {
+        case 'aws':
+          return await this.deleteKeyAWS(keyVersion);
+
+        case 'gcp':
+          return await this.deleteKeyGCP(keyVersion);
+
+        case 'azure':
+          return await this.deleteKeyAzure(keyVersion);
+
+        case 'local':
+        default:
+          return await this.deleteKeyLocal(keyVersion);
+      }
+    } catch (error) {
+      logger.error(`Failed to delete encryption key v${keyVersion}`, {
+        keyVersion,
+        cloudProvider,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        service: 'Encryption',
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Detect cloud provider for KMS routing
+   * Deployment-agnostic design supports AWS/GCP/Azure/Local
+   */
+  private detectCloudProvider(): 'aws' | 'gcp' | 'azure' | 'local' {
+    // AWS GovCloud detection (AWS_REGION env var)
+    if (getEnv().AWS_REGION) {
+      return 'aws';
+    }
+
+    // GCP detection (GCP_PROJECT or GOOGLE_CLOUD_PROJECT env var)
+    if (getEnv().GCP_PROJECT || getEnv().GOOGLE_CLOUD_PROJECT) {
+      return 'gcp';
+    }
+
+    // Azure Government detection (AZURE_TENANT_ID env var)
+    if (getEnv().AZURE_TENANT_ID) {
+      return 'azure';
+    }
+
+    // Local/development (no cloud KMS)
+    return 'local';
+  }
+
+  /**
+   * AWS KMS key deletion (AWS GovCloud compatible)
+   * Uses ScheduleKeyDeletion with 7-30 day waiting period
+   *
+   * PRODUCTION SETUP:
+   * 1. Install AWS SDK: npm install @aws-sdk/client-kms
+   * 2. Set AWS_REGION environment variable
+   * 3. Configure IAM role with kms:ScheduleKeyDeletion permission
+   * 4. Create KMS key alias: alias/jawn-encryption-key-v{version}
+   */
+  private async deleteKeyAWS(keyVersion: number): Promise<boolean> {
+    logger.info(`AWS KMS: Scheduling key deletion v${keyVersion}`, {
+      keyVersion,
+      region: getEnv().AWS_REGION,
+      service: 'Encryption',
+      cloudProvider: 'aws',
+    });
+
+    try {
+      // Optional dependency - dynamically import to avoid compile-time resolution
+      const awsKmsPath = '@aws-sdk/client-kms';
+      const awsKms = await import(/* webpackIgnore: true */ awsKmsPath).catch(
+        () => {
+          throw new Error(
+            'AWS KMS SDK not installed. Run: npm install @aws-sdk/client-kms',
+          );
+        },
+      );
+      const { KMSClient, ScheduleKeyDeletionCommand, DescribeKeyCommand } =
+        awsKms;
+
+      const kms = new KMSClient({ region: getEnv().AWS_REGION });
+      const keyAlias = `alias/jawn-encryption-key-v${keyVersion}`;
+
+      // Step 1: Look up key ARN from alias (ScheduleKeyDeletion requires ARN, not alias)
+      const describeResult = await kms.send(
+        new DescribeKeyCommand({
+          KeyId: keyAlias,
+        }),
+      );
+
+      if (!describeResult.KeyMetadata?.KeyId) {
+        throw new Error(`Failed to resolve key ARN for alias: ${keyAlias}`);
+      }
+
+      const keyArn =
+        describeResult.KeyMetadata.Arn || describeResult.KeyMetadata.KeyId;
+
+      // Step 2: Schedule key deletion using ARN
+      const result = await kms.send(
+        new ScheduleKeyDeletionCommand({
+          KeyId: keyArn, // Use ARN, not alias
+          PendingWindowInDays: 7, // Minimum for GovCloud compliance
+        }),
+      );
+
+      logger.info(`✅ AWS KMS: Key v${keyVersion} scheduled for deletion`, {
+        keyVersion,
+        region: getEnv().AWS_REGION,
+        deletionDate: result.DeletionDate,
+        keyId: result.KeyId,
+        service: 'Encryption',
+        compliance: 'NIST 800-88, FedRAMP Rev. 5',
+        kmsOperation: 'ScheduleKeyDeletion',
+      });
+
+      return true;
+    } catch (error) {
+      logger.error(
+        `AWS KMS key deletion failed - cryptographic shredding incomplete`,
+        {
+          keyVersion,
+          region: getEnv().AWS_REGION,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          service: 'Encryption',
+        },
+      );
+      throw new Error(
+        `AWS KMS key deletion failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
+  }
+
+  /**
+   * GCP Cloud KMS key deletion
+   * Uses DestroyCryptoKeyVersion for immediate destruction
+   *
+   * PRODUCTION SETUP:
+   * 1. Install GCP SDK: npm install @google-cloud/kms
+   * 2. Set GCP_PROJECT or GOOGLE_CLOUD_PROJECT environment variable
+   * 3. Configure service account with cloudkms.cryptoKeyVersions.destroy permission
+   * 4. Create KMS key: projects/{project}/locations/us/keyRings/jawn/cryptoKeys/encryption-key
+   */
+  private async deleteKeyGCP(keyVersion: number): Promise<boolean> {
+    const project = getEnv().GCP_PROJECT || getEnv().GOOGLE_CLOUD_PROJECT;
+
+    logger.info(`GCP Cloud KMS: Destroying key version v${keyVersion}`, {
+      keyVersion,
+      project,
+      service: 'Encryption',
+      cloudProvider: 'gcp',
+    });
+
+    try {
+      // Optional dependency - dynamically import to avoid compile-time resolution
+      const gcpKmsPath = '@google-cloud/kms';
+      const gcpKms = await import(/* webpackIgnore: true */ gcpKmsPath).catch(
+        () => {
+          throw new Error(
+            'GCP KMS SDK not installed. Run: npm install @google-cloud/kms',
+          );
+        },
+      );
+      const { KeyManagementServiceClient } = gcpKms;
+
+      const client = new KeyManagementServiceClient();
+      const name = `projects/${project}/locations/us/keyRings/jawn/cryptoKeys/encryption-key/cryptoKeyVersions/${keyVersion}`;
+      const [result] = await client.destroyCryptoKeyVersion({ name });
+
+      logger.info(`✅ GCP Cloud KMS: Key v${keyVersion} destroyed`, {
+        keyVersion,
+        project,
+        state: result.state,
+        destroyTime: result.destroyTime,
+        service: 'Encryption',
+        compliance: 'NIST 800-88, FedRAMP Rev. 5',
+        kmsOperation: 'DestroyCryptoKeyVersion',
+      });
+
+      return true;
+    } catch (error) {
+      logger.error(
+        `GCP KMS key deletion failed - cryptographic shredding incomplete`,
+        {
+          keyVersion,
+          project,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          service: 'Encryption',
+        },
+      );
+      throw new Error(
+        `GCP KMS key deletion failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
+  }
+
+  /**
+   * Azure Key Vault key deletion (Azure Government compatible)
+   * Uses DeleteKey with soft-delete and purge protection
+   *
+   * PRODUCTION SETUP:
+   * 1. Install Azure SDKs: npm install @azure/keyvault-keys @azure/identity
+   * 2. Set AZURE_TENANT_ID and AZURE_KEYVAULT_URL environment variables
+   * 3. Configure managed identity or service principal with Key Vault Crypto Officer role
+   * 4. Create Key Vault key: jawn-encryption-key-v{version}
+   */
+  private async deleteKeyAzure(keyVersion: number): Promise<boolean> {
+    const tenantId = getEnv().AZURE_TENANT_ID;
+    const vaultUrl = getEnv().AZURE_KEYVAULT_URL;
+
+    if (!vaultUrl) {
+      throw new Error(
+        'AZURE_KEYVAULT_URL environment variable required for Azure Key Vault',
+      );
+    }
+
+    logger.info(`Azure Key Vault: Deleting key v${keyVersion}`, {
+      keyVersion,
+      tenantId,
+      vaultUrl,
+      service: 'Encryption',
+      cloudProvider: 'azure',
+    });
+
+    try {
+      // Attempt to load Azure Key Vault SDK (may not be installed in dev)
+      // Optional dependencies - dynamically import to avoid compile-time resolution
+      const azureKeysPath = '@azure/keyvault-keys';
+      const azureKeys = await import(
+        /* webpackIgnore: true */ azureKeysPath
+      ).catch(() => {
+        throw new Error(
+          'Azure Key Vault SDK not installed. Run: npm install @azure/keyvault-keys @azure/identity',
+        );
+      });
+      const azureIdentityPath = '@azure/identity';
+      const azureIdentity = await import(
+        /* webpackIgnore: true */ azureIdentityPath
+      ).catch(() => {
+        throw new Error(
+          'Azure Identity SDK not installed. Run: npm install @azure/identity',
+        );
+      });
+      const { KeyClient } = azureKeys;
+      const { DefaultAzureCredential } = azureIdentity;
+
+      const credential = new DefaultAzureCredential();
+      const client = new KeyClient(vaultUrl, credential);
+      const keyName = `jawn-encryption-key-v${keyVersion}`;
+
+      // Step 1: Soft delete the key
+      const deletePoller = await client.beginDeleteKey(keyName);
+      const deletedKey = await deletePoller.pollUntilDone();
+
+      logger.info(
+        `Azure Key Vault: Key v${keyVersion} soft-deleted, purging...`,
+        {
+          keyVersion,
+          deletedOn: deletedKey.deletedOn,
+          service: 'Encryption',
+        },
+      );
+
+      // Step 2: Purge the key (permanent destruction)
+      await client.purgeDeletedKey(keyName);
+
+      logger.info(`✅ Azure Key Vault: Key v${keyVersion} purged`, {
+        keyVersion,
+        tenantId,
+        vaultUrl,
+        service: 'Encryption',
+        compliance: 'NIST 800-88, FedRAMP Rev. 5',
+        kmsOperation: 'DeleteKey + PurgeDeletedKey',
+      });
+
+      return true;
+    } catch (error) {
+      logger.error(
+        `Azure Key Vault key deletion failed - cryptographic shredding incomplete`,
+        {
+          keyVersion,
+          tenantId,
+          vaultUrl,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          service: 'Encryption',
+        },
+      );
+      throw new Error(
+        `Azure Key Vault key deletion failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
+  }
+
+  /**
+   * Local key deletion (development/non-cloud environments)
+   * Removes key from environment variables (NOT for production FTI/PHI)
+   */
+  private async deleteKeyLocal(keyVersion: number): Promise<boolean> {
+    const keyEnvVar =
+      keyVersion === 1 ? 'ENCRYPTION_KEY' : `ENCRYPTION_KEY_V${keyVersion}`;
+
+    logger.warn(`Local key deletion: ${keyEnvVar} (dev/non-cloud only)`, {
+      keyVersion,
+      keyEnvVar,
+      service: 'Encryption',
+      cloudProvider: 'local',
+      warning:
+        'Local key deletion is NOT suitable for production FTI/PHI. Use cloud KMS.',
+    });
+
+    // In local/dev environments, remove from process.env.
+    // This is an intentional WRITE — the typed env loader is a read boundary;
+    // env mutation is permitted here (and in server/security/testBypassToken.ts)
+    // because rotation/deprovisioning must take effect process-wide. The schema
+    // enumerates every rotation slot so the deletion target is still typed.
+    // NOTE: This does NOT provide NIST 800-88 compliance for production.
+    delete process.env[keyEnvVar];
+
+    logger.info(`✅ Local key v${keyVersion} removed from environment`, {
+      keyVersion,
+      keyEnvVar,
+      service: 'Encryption',
+      compliance: 'Local dev only - NOT NIST 800-88 compliant',
+    });
+
+    return true;
+  }
+
+  /**
+   * Recursively extract all keyVersion values from record snapshots
+   * Handles nested structures like { encrypted: { keyVersion, ... } }
+   *
+   * @param recordSnapshots - Record snapshots to inspect
+   * @returns Set of unique key versions found
+   */
+  private extractKeyVersionsFromRecords(
+    recordSnapshots: Record<string, unknown>,
+  ): Set<number> {
+    const keyVersions = new Set<number>();
+
+    /**
+     * Recursive helper to traverse object tree and find keyVersion fields
+     */
+    const extractFromValue = (value: unknown): void => {
+      if (!value) return;
+
+      // Check if this object has a keyVersion field (EncryptionResult structure)
+      if (typeof value === 'object' && 'keyVersion' in value) {
+        const version =
+          (value as { keyVersion?: number }).keyVersion ??
+          this.currentKeyVersion;
+        keyVersions.add(version);
+      }
+
+      // If it's an object, recursively check all its properties
+      if (typeof value === 'object' && !Array.isArray(value)) {
+        for (const key in value) {
+          extractFromValue((value as Record<string, unknown>)[key]);
+        }
+      }
+      // If it's an array, check each element
+      else if (Array.isArray(value)) {
+        value.forEach((item) => extractFromValue(item));
+      }
+      // If it's a string, try parsing as JSON (might be stringified EncryptionResult)
+      else if (typeof value === 'string') {
+        try {
+          const parsed = JSON.parse(value);
+          extractFromValue(parsed);
+        } catch {
+          // Not JSON, skip
+        }
+      }
+    };
+
+    // Traverse all record snapshots
+    for (const recordId in recordSnapshots) {
+      const snapshot = recordSnapshots[recordId];
+      extractFromValue(snapshot);
+    }
+
+    return keyVersions;
+  }
+
+  /**
+   * Cryptographically shred encrypted data by deleting keys
+   *
+   * NIST 800-88 Compliance: By destroying the encryption key, the encrypted
+   * data becomes irrecoverably unusable (equivalent to media destruction).
+   *
+   * @param tableName - Table containing encrypted data
+   * @param recordIds - Array of record IDs to shred
+   * @param deletedBy - User ID performing the deletion
+   * @returns Promise<{shreddedCount: number, disposalLogIds: string[]}>
+   */
+  async shredEncryptedData(
+    tableName: string,
+    recordIds: string[],
+    deletedBy: string,
+  ): Promise<{ shreddedCount: number; disposalLogIds: string[] }> {
+    logger.warn(
+      `🔥 Cryptographic Shredding: ${recordIds.length} records in ${tableName}`,
+      {
+        tableName,
+        recordCount: recordIds.length,
+        deletedBy,
+        service: 'Encryption',
+        action: 'shredEncryptedData',
+      },
+    );
+
+    const disposalLogIds: string[] = [];
+
+    try {
+      // Step 1: Fetch record snapshots before key deletion
+      const recordSnapshots: Record<string, unknown> = {};
+      for (const recordId of recordIds) {
+        try {
+          const result = await db.execute(sql`
+            SELECT *
+            FROM ${sql.identifier(tableName)}
+            WHERE id = ${recordId}
+          `);
+
+          if (result.rows.length > 0) {
+            recordSnapshots[recordId] = result.rows[0];
+          }
+        } catch (error) {
+          logger.error(
+            `Failed to fetch record snapshot for ${tableName}:${recordId}`,
+            {
+              tableName,
+              recordId,
+              error: error instanceof Error ? error.message : 'Unknown error',
+              service: 'Encryption',
+            },
+          );
+        }
+      }
+
+      // Step 2: Identify unique key versions used by these records
+      // Recursively extract keyVersion from all encrypted fields in the record snapshots
+      const keyVersions = this.extractKeyVersionsFromRecords(recordSnapshots);
+
+      // Fallback: if no key versions found in encrypted fields, use current key
+      if (keyVersions.size === 0) {
+        logger.warn(
+          'No encrypted key versions found in records, using current key version',
+          {
+            currentKeyVersion: this.currentKeyVersion,
+            service: 'Encryption',
+          },
+        );
+        keyVersions.add(this.currentKeyVersion);
+      }
+
+      logger.info(
+        `Detected ${keyVersions.size} unique encryption key versions for shredding`,
+        {
+          keyVersions: Array.from(keyVersions),
+          recordCount: Object.keys(recordSnapshots).length,
+          service: 'Encryption',
+        },
+      );
+
+      // Step 3: Delete encryption keys (makes data irrecoverably unusable)
+      const keyDeletionResults: Record<number, boolean> = {};
+      const keyVersionArray = Array.from(keyVersions);
+      for (const keyVersion of keyVersionArray) {
+        keyDeletionResults[keyVersion] =
+          await this.deleteEncryptionKey(keyVersion);
+      }
+
+      // Step 4: Write disposal logs to data_disposal_logs table (immutable audit trail)
+      for (const recordId of recordIds) {
+        try {
+          const recordSnapshot = recordSnapshots[recordId];
+
+          const result = await db.execute(sql`
+            INSERT INTO data_disposal_logs (
+              table_name,
+              record_id,
+              deletion_reason,
+              deleted_by,
+              deletion_method,
+              record_snapshot,
+              legal_hold_status,
+              audit_trail
+            ) VALUES (
+              ${tableName},
+              ${recordId},
+              'retention_period_expired_cryptographic_shredding',
+              ${deletedBy},
+              'crypto_shred',
+              ${JSON.stringify(recordSnapshot || {})},
+              'no_holds',
+              ${JSON.stringify({
+                action: 'cryptographic_shredding',
+                timestamp: new Date().toISOString(),
+                performedBy: deletedBy,
+                keyVersionsDeleted: Array.from(keyVersions),
+                keyDeletionResults,
+                compliance:
+                  'NIST 800-88 Rev. 1, IRS Pub 1075 §9.3.4, GDPR Art. 5',
+                method: 'encryption_key_destruction',
+              })}
+            )
+            RETURNING id
+          `);
+
+          if (result.rows.length > 0) {
+            disposalLogIds.push(String((result.rows[0] as { id: unknown }).id));
+          }
+        } catch (error) {
+          logger.error(
+            `Failed to write disposal log for ${tableName}:${recordId}`,
+            {
+              tableName,
+              recordId,
+              error: error instanceof Error ? error.message : 'Unknown error',
+              service: 'Encryption',
+            },
+          );
+        }
+      }
+
+      logger.info(
+        `✅ Cryptographic shredding complete: ${recordIds.length} records, ${disposalLogIds.length} disposal logs`,
+        {
+          tableName,
+          recordCount: recordIds.length,
+          disposalLogsCreated: disposalLogIds.length,
+          keyVersionsDeleted: Array.from(keyVersions),
+          deletedBy,
+          service: 'Encryption',
+          compliance: 'NIST 800-88, IRS Pub 1075, GDPR Art. 5',
+        },
+      );
+
+      return {
+        shreddedCount: recordIds.length,
+        disposalLogIds,
+      };
+    } catch (error) {
+      logger.error(`Cryptographic shredding failed`, {
+        tableName,
+        recordCount: recordIds.length,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        service: 'Encryption',
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Verify that an encryption key has been deleted (audit proof)
+   *
+   * @param keyVersion - Key version to verify
+   * @returns Promise<{deleted: boolean, verifiedAt: Date}>
+   */
+  async verifyKeyDeletion(
+    keyVersion: number,
+  ): Promise<{ deleted: boolean; verifiedAt: Date }> {
+    // In production, this would query the KMS to verify key state:
+    // - AWS KMS: GetKeyMetadata → KeyState = "PendingDeletion" or "Disabled"
+    // - GCP KMS: GetCryptoKeyVersion → state = "DESTROYED"
+    // - Azure Key Vault: GetDeletedKey → confirming soft-delete
+
+    logger.info(`🔍 Verifying encryption key v${keyVersion} deletion`, {
+      keyVersion,
+      service: 'Encryption',
+      action: 'verifyKeyDeletion',
+    });
+
+    // Attempt to retrieve the key (should fail if deleted)
+    try {
+      const keyEnvVar =
+        keyVersion === 1 ? 'ENCRYPTION_KEY' : `ENCRYPTION_KEY_V${keyVersion}`;
+      const env = castTo<Record<string, string | undefined>>(getEnv());
+      const keyExists = !!env[keyEnvVar];
+
+      if (keyExists) {
+        logger.warn(`⚠️ Encryption key v${keyVersion} still exists!`, {
+          keyVersion,
+          service: 'Encryption',
+          action: 'verifyKeyDeletion',
+          status: 'NOT_DELETED',
+        });
+        return {
+          deleted: false,
+          verifiedAt: new Date(),
+        };
+      }
+
+      logger.info(`✅ Encryption key v${keyVersion} verified deleted`, {
+        keyVersion,
+        service: 'Encryption',
+        action: 'verifyKeyDeletion',
+        status: 'DELETED',
+      });
+
+      return {
+        deleted: true,
+        verifiedAt: new Date(),
+      };
+    } catch (error) {
+      logger.error(`❌ Key deletion verification failed`, {
+        keyVersion,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        service: 'Encryption',
+      });
+      return {
+        deleted: false,
+        verifiedAt: new Date(),
+      };
+    }
+  }
+
+  // ===========================================================
+  // 3-TIER KEK → DEK → DATA HIERARCHY  (POA&M-001 Resolution)
+  //
+  // The KEK lives exclusively in the cloud KMS HSM. Per-record DEKs are:
+  //   1. Generated locally with crypto.randomBytes(32)
+  //   2. Wrapped (encrypted) by the KMS provider → stored in encryption_keys.wrapped_dek
+  //   3. Retrieved and unwrapped on demand — plaintext DEK never persisted
+  //
+  // Plaintext DEK is held in memory only for the duration of a single
+  // encrypt/decrypt call and is immediately GC-eligible afterward.
+  //
+  // The `wrapped_dek` column in the `encryption_keys` table stores an opaque
+  // JSON blob whose format is determined by the KmsProvider implementation:
+  //   AWS: {"provider":"aws-kms","ciphertext":"<base64>"}
+  //   GCP: {"provider":"gcp-kms","ciphertext":"<base64>"}
+  //   Azure: {"provider":"azure-keyvault","ciphertext":"<base64>"}
+  //   Software/legacy blobs are rejected by getProviderForBlob().
+  // ===========================================================
+
+  async createDek(): Promise<string> {
+    const dek = crypto.randomBytes(this.KEY_LENGTH);
+    const provider = this.getKmsProvider();
+    const wrappedDek = await provider.wrapKey(dek);
+    const wrappingAlg = provider.providerName;
+    const [row] = await db
+      .insert(encryptionKeys)
+      .values({ wrappedDek, wrappingAlg })
+      .returning();
+    logger.info('DEK created', {
+      provider: provider.providerName,
+      service: 'Encryption',
+    });
+    return row.id;
+  }
+
+  async encryptWithDek(
+    plaintext: string,
+    dekId: string,
+  ): Promise<EncryptionResult> {
+    const [row] = await db
+      .select()
+      .from(encryptionKeys)
+      .where(eq(encryptionKeys.id, dekId))
+      .limit(1);
+    if (!row || !row.wrappedDek || row.deletedAt) {
+      throw new Error(`DEK ${dekId} is unavailable (shredded or not found)`);
+    }
+    // Use blob-aware provider so DEKs wrapped by a previous provider remain readable.
+    const provider = getProviderForBlob(row.wrappedDek);
+    const dek = await provider.unwrapKey(row.wrappedDek);
+    const iv = crypto.randomBytes(this.IV_LENGTH);
+    const cipher = crypto.createCipheriv(this.ALGORITHM, dek, iv, {
+      authTagLength: 16,
+    });
+    let ciphertext = cipher.update(plaintext, 'utf8', 'base64');
+    ciphertext += cipher.final('base64');
+    const authTag = cipher.getAuthTag();
+    return {
+      ciphertext,
+      iv: iv.toString('base64'),
+      authTag: authTag.toString('base64'),
+      keyVersion: 1,
+    };
+  }
+
+  async decryptWithDek(
+    encryptedData: EncryptionResult,
+    dekId: string,
+  ): Promise<string> {
+    const [row] = await db
+      .select()
+      .from(encryptionKeys)
+      .where(eq(encryptionKeys.id, dekId))
+      .limit(1);
+    if (!row || !row.wrappedDek || row.deletedAt) {
+      throw new Error(`DEK ${dekId} is unavailable (shredded or not found)`);
+    }
+    // Use blob-aware provider so DEKs wrapped by a previous provider remain readable.
+    const provider = getProviderForBlob(row.wrappedDek);
+    const dek = await provider.unwrapKey(row.wrappedDek);
+    return this.decryptWithKey(
+      encryptedData.ciphertext,
+      encryptedData.iv,
+      encryptedData.authTag,
+      dek,
+    );
+  }
+
+  async shredDek(dekId: string, deletedBy?: string): Promise<void> {
+    await db
+      .update(encryptionKeys)
+      .set({ wrappedDek: null, deletedAt: new Date() })
+      .where(eq(encryptionKeys.id, dekId));
+    logger.warn('DEK shredded — ciphertext is now irrecoverable', {
+      deletedBy,
+      service: 'Encryption',
+      compliance: 'NIST 800-88',
+    });
+  }
+
+  /**
+   * Re-wrap a DEK under a new KMS key or provider configuration.
+   *
+   * This supports KEK rotation without ever exposing the plaintext DEK outside
+   * of this function's stack frame. The operation is:
+   *   1. Unwrap the existing wrapped_dek using the old provider/KEK
+   *   2. Re-wrap with the current provider (which may have a new KEK)
+   *   3. Update the encryption_keys row atomically
+   *
+   * After this call the old wrapped blob is overwritten and irrecoverable.
+   * All data encrypted under the DEK remains valid — only the key wrapping changes.
+   *
+   * @param dekId - UUID of the DEK to rotate
+   * @returns The new wrapped_dek blob (for audit purposes — do NOT log plaintext DEK)
+   */
+  async rotateDekWrapping(
+    dekId: string,
+  ): Promise<{ dekId: string; newProvider: string }> {
+    const [row] = await db
+      .select()
+      .from(encryptionKeys)
+      .where(eq(encryptionKeys.id, dekId))
+      .limit(1);
+    if (!row || !row.wrappedDek || row.deletedAt) {
+      throw new Error(`DEK ${dekId} is unavailable (shredded or not found)`);
+    }
+
+    // Step 1: unwrap with the provider that wrote the existing blob (may differ from current).
+    const oldProvider = getProviderForBlob(row.wrappedDek);
+    const plaintextDek = await oldProvider.unwrapKey(row.wrappedDek);
+
+    // Step 2: re-wrap with the CURRENT configured provider (may be a new cloud HSM).
+    const newProvider = this.getKmsProvider();
+    const newWrappedDek = await newProvider.wrapKey(plaintextDek);
+    const newProviderName = newProvider.providerName;
+
+    await db
+      .update(encryptionKeys)
+      .set({ wrappedDek: newWrappedDek, wrappingAlg: newProviderName })
+      .where(eq(encryptionKeys.id, dekId));
+
+    logger.info('DEK wrapping rotated', {
+      oldProvider: oldProvider.providerName,
+      newProvider: newProviderName,
+      crossProviderMigration: oldProvider.providerName !== newProviderName,
+      service: 'Encryption',
+      compliance: 'NIST SP 800-57 Part 1 Rev. 5 §5.3 (key lifecycle)',
+    });
+
+    return { dekId, newProvider: newProviderName };
+  }
+
+  // ===========================================================
+  // CASE APPLICATION DATA — per-record DEK lifecycle
+  // Encrypts the `applicationData` JSONB field using a per-case DEK.
+  // On case closure, shredDek() is called, rendering the PII irrecoverable.
+  // ===========================================================
+
+  async encryptCaseApplicationData(
+    caseId: number,
+    applicationData: Record<string, unknown>,
+  ): Promise<{ encryptedPayload: EncryptionResult; dekId: string }> {
+    const { cases } =
+      await import('../../cases/determinations/schema/eligibility.schema');
+    const plaintext = JSON.stringify(applicationData);
+    const dekId = await this.createDek();
+    const encryptedPayload = await this.encryptWithDek(plaintext, dekId);
+    await db
+      .update(cases)
+      .set({ dekId })
+      .where(sql`id = ${caseId}`);
+    logger.info('Case applicationData encrypted with DEK', {
+      caseId,
+      service: 'Encryption',
+    });
+    return { encryptedPayload, dekId };
+  }
+
+  async decryptCaseApplicationData(
+    encryptedPayload: EncryptionResult,
+    dekId: string,
+  ): Promise<Record<string, unknown>> {
+    const plaintext = await this.decryptWithDek(encryptedPayload, dekId);
+    return JSON.parse(plaintext) as Record<string, unknown>;
+  }
+
+  async shredCaseDek(caseId: number, closedBy?: string): Promise<void> {
+    const { cases } =
+      await import('../../cases/determinations/schema/eligibility.schema');
+    const [row] = await db
+      .select({ dekId: cases.dekId })
+      .from(cases)
+      .where(sql`id = ${caseId}`)
+      .limit(1);
+    if (!row?.dekId) {
+      logger.info(
+        'No DEK to shred for case (applicationData was not encrypted or already shredded)',
+        { caseId },
+      );
+      return;
+    }
+    await this.shredDek(row.dekId, closedBy);
+    logger.warn(
+      'Case DEK shredded on case closure — applicationData PII irrecoverable',
+      {
+        caseId,
+        closedBy,
+        compliance: 'NIST 800-88 + IRS Pub 1075',
+      },
+    );
+  }
+}
+
+export const encryptionService = new EncryptionService();
+
+// Export types
+export type { EncryptionResult };
+// Export provider classes for testing and extension
+export { AwsKmsProvider, GcpKmsProvider, AzureKmsProvider };
+export type { KmsProvider };
+
+/**
+ * Reset the cached KMS provider on the singleton service instance.
+ *
+ * This is a typed test-hook for unit tests that need to change env vars between
+ * test cases and have `getKmsProvider()` re-evaluate the env.  It must only be
+ * called from test files — it is intentionally not a method on the class so it
+ * cannot be accidentally invoked from application code.
+ *
+ * @internal
+ */
+export function resetKmsProviderCacheForTest(): void {
+  // EncryptionService._kmsProvider is private; we access it via a typed
+  // declaration rather than an `any` cast so the TypeScript compiler still
+  // validates the field name if it changes.
+  type KmsServiceInternals = { _kmsProvider: KmsProvider | null };
+  castTo<KmsServiceInternals>(encryptionService)._kmsProvider = null;
+}

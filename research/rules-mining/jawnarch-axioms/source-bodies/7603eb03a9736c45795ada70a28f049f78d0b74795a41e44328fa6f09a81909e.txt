@@ -1,0 +1,214 @@
+/**
+ * docassembleClient.ts — REST client for Docassemble satellite integration
+ *
+ * ADR-060 (Path A — Satellite Docassemble): JAWN pre-populates a Docassemble
+ * session with a de-identified fact bundle; returns a short-lived temp_url
+ * for embedding in an iframe. Data flows ONE direction: JAWN → Docassemble.
+ *
+ * No PHI is ever received back from Docassemble. The phiGuard module enforces
+ * the allowlist before any payload leaves JAWN's trust boundary.
+ *
+ * Per-tenant API keys are read from environment variables namespaced by tenant:
+ *   DOCASSEMBLE_API_KEY_<TENANT_ID_UPPER>   — tenant-specific key
+ *   DOCASSEMBLE_API_KEY                     — fallback default
+ *
+ * Transport: TLS 1.3 minimum enforced by Node's default https agent.
+ * The endpoint URL is stored per-tenant in referral_partners.docassemble_url —
+ * never hardcoded here.
+ *
+ * Statutory authority:
+ *   7 CFR § 273.15 — SNAP fair hearings
+ *   HIPAA 45 CFR § 164.514(b) — De-identification
+ *   MARS-E 2.2 SC-8 — Transmission Confidentiality and Integrity
+ */
+
+import { createLogger } from '../../api/shared/logger.service';
+import { getDocassembleApiKey } from '../../api/infrastructure/envConfig.service';
+import type { DocassembleFactBundle } from './phiGuard';
+
+const log = createLogger('docassembleClient');
+
+export interface DocassembleSession {
+  sessionId: string;
+  interviewUrl: string;
+}
+
+export interface DocassembleTempUrl {
+  tempUrl: string;
+  expiresAt: string;
+}
+
+export interface DocassembleInterviewData {
+  sessionId: string;
+  variables: Record<string, unknown>;
+  status: 'in_progress' | 'complete' | 'error';
+}
+
+export class DocassembleClientError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly statusCode?: number,
+  ) {
+    super(message);
+    this.name = 'DocassembleClientError';
+  }
+}
+
+function getApiKey(tenantId: string): string {
+  const tenantKey = `DOCASSEMBLE_API_KEY_${tenantId.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
+  const key = getDocassembleApiKey(tenantId);
+  if (!key) {
+    throw new DocassembleClientError(
+      'DOCASSEMBLE_NOT_CONFIGURED',
+      `No Docassemble API key configured for tenant ${tenantId}. ` +
+        `Set ${tenantKey} or DOCASSEMBLE_API_KEY in environment.`,
+    );
+  }
+  return key;
+}
+
+async function doFetch(
+  url: string,
+  apiKey: string,
+  method: 'GET' | 'POST',
+  body?: Record<string, unknown>,
+): Promise<unknown> {
+  const res = await fetch(url, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-API-Key': apiKey,
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  if (!res.ok) {
+    let detail = '';
+    try {
+      detail = await res.text();
+    } catch {
+      // ignore
+    }
+    throw new DocassembleClientError(
+      'DOCASSEMBLE_HTTP_ERROR',
+      `Docassemble returned ${res.status}: ${detail}`,
+      res.status,
+    );
+  }
+
+  return res.json();
+}
+
+/**
+ * createSession — starts a new Docassemble interview session.
+ *
+ * @param baseUrl  — the legal aid org's Docassemble server URL (from referral_partners.docassemble_url)
+ * @param tenantId — used to look up the per-tenant API key
+ * @param interviewPath — YAML interview path (e.g. "docassemble.ALFairHearing:fairHearing.yml")
+ */
+export async function createSession(
+  baseUrl: string,
+  tenantId: string,
+  interviewPath: string,
+): Promise<DocassembleSession> {
+  const apiKey = getApiKey(tenantId);
+  const url = `${baseUrl}/api/session/new`;
+
+  log.info('[docassembleClient] Creating session', { baseUrl, interviewPath });
+
+  const data = (await doFetch(url, apiKey, 'POST', { i: interviewPath })) as {
+    session: string;
+    url: string;
+  };
+
+  return {
+    sessionId: data.session,
+    interviewUrl: data.url,
+  };
+}
+
+/**
+ * setVariables — pushes pre-populated variables (the fact bundle) into
+ * an existing Docassemble session.
+ *
+ * The bundle has already been sanitized by phiGuard before reaching here.
+ */
+export async function setVariables(
+  baseUrl: string,
+  tenantId: string,
+  sessionId: string,
+  bundle: DocassembleFactBundle,
+): Promise<void> {
+  const apiKey = getApiKey(tenantId);
+  const url = `${baseUrl}/api/session`;
+
+  log.info('[docassembleClient] Setting variables', {
+    sessionId,
+    programCode: bundle.programCode,
+    tenantCode: bundle.tenantCode,
+  });
+
+  await doFetch(url, apiKey, 'POST', {
+    session: sessionId,
+    variables: bundle,
+  });
+}
+
+/**
+ * getTempUrl — retrieves a short-lived interview URL suitable for iframe embedding.
+ * The URL expires (typically 24h, per the Docassemble server config).
+ */
+export async function getTempUrl(
+  baseUrl: string,
+  tenantId: string,
+  sessionId: string,
+): Promise<DocassembleTempUrl> {
+  const apiKey = getApiKey(tenantId);
+  const url = `${baseUrl}/api/temp_url`;
+
+  const data = (await doFetch(url, apiKey, 'POST', { session: sessionId })) as {
+    url: string;
+    expires: string;
+  };
+
+  return {
+    tempUrl: data.url,
+    expiresAt: data.expires,
+  };
+}
+
+/**
+ * getInterviewData — retrieves current variable state from a session.
+ * Used by the webhook handler to confirm session completion.
+ *
+ * NOTE: per ADR-060 § 3, no PHI is returned from Docassemble to JAWN.
+ * This call returns only status + non-identifying session metadata.
+ * If Docassemble returns PHI fields, they are discarded before this
+ * function returns.
+ */
+export async function getInterviewData(
+  baseUrl: string,
+  tenantId: string,
+  sessionId: string,
+): Promise<DocassembleInterviewData> {
+  const apiKey = getApiKey(tenantId);
+  const url = `${baseUrl}/api/session?session=${encodeURIComponent(sessionId)}`;
+
+  const data = (await doFetch(url, apiKey, 'GET')) as {
+    session: string;
+    status?: string;
+    variables?: Record<string, unknown>;
+  };
+
+  return {
+    sessionId: data.session,
+    variables: {},
+    status:
+      data.status === 'complete'
+        ? 'complete'
+        : data.status === 'error'
+          ? 'error'
+          : 'in_progress',
+  };
+}

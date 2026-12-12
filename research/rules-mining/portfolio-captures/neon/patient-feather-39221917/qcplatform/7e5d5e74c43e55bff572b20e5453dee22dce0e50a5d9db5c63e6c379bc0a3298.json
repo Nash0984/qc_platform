@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "patient-feather-39221917",
+    "branchId": "br-fragrant-fog-b7sazagf",
+    "database": "qcplatform"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/patient-feather-39221917/qcplatform-250.json",
+  "rawCaptureSha256": "7e5d5e74c43e55bff572b20e5453dee22dce0e50a5d9db5c63e6c379bc0a3298",
+  "sourceObjectCount": 2493,
+  "offset": 250,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_assignments.created_at",
+      "signature": "42292",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_badge_awards.agency_id",
+      "signature": "44586",
+      "definition": "qcp_current_agency()",
+      "definitionSha256": "3354134e5cbc072f6b574c15a6314d62960e5d1a4b911b29789dd860f07e06af",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_badge_awards.awarded_at",
+      "signature": "42343",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_certificates.status",
+      "signature": "42260",
+      "definition": "'current'::text",
+      "definitionSha256": "0e1a0cf6a62f4eae7b25ea41c740eb75f0bad12e6308da02fd82669fdd78920b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_completions.attempts",
+      "signature": "42231",
+      "definition": "0",
+      "definitionSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_completions.started_at",
+      "signature": "42232",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_completions.status",
+      "signature": "42230",
+      "definition": "'in_progress'::text",
+      "definitionSha256": "0b7c9a6b8eed9256f94afa1d9a321407a5fe82908fb673a7d9e00180d7a14158",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_lessons.agency_id",
+      "signature": "44584",
+      "definition": "qcp_current_agency()",
+      "definitionSha256": "3354134e5cbc072f6b574c15a6314d62960e5d1a4b911b29789dd860f07e06af",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_lessons.citations",
+      "signature": "42197",
+      "definition": "'[]'::text",
+      "definitionSha256": "b31654538091179c7b26812fa008dd43bfd167d1cb189992156766e40f2f212b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_lessons.common_errors",
+      "signature": "42200",
+      "definition": "'[]'::text",
+      "definitionSha256": "b31654538091179c7b26812fa008dd43bfd167d1cb189992156766e40f2f212b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_lessons.key_terms",
+      "signature": "42198",
+      "definition": "'[]'::text",
+      "definitionSha256": "b31654538091179c7b26812fa008dd43bfd167d1cb189992156766e40f2f212b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_lessons.questions",
+      "signature": "42201",
+      "definition": "'[]'::text",
+      "definitionSha256": "b31654538091179c7b26812fa008dd43bfd167d1cb189992156766e40f2f212b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_lessons.scenarios",
+      "signature": "42199",
+      "definition": "'[]'::text",
+      "definitionSha256": "b31654538091179c7b26812fa008dd43bfd167d1cb189992156766e40f2f212b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_lessons.verification",
+      "signature": "42202",
+      "definition": "'pending'::text",
+      "definitionSha256": "a89df8d14a00b7bd2ead7e86414dcd5232bff306786856171b38584e153bb73f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_modules.created_at",
+      "signature": "42169",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_modules.kind",
+      "signature": "42163",
+      "definition": "'module'::text",
+      "definitionSha256": "cda80aa81d5d7af99571828a3e5fdbfde42ae9501332fad40548a078709815a0",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_modules.objectives",
+      "signature": "42165",
+      "definition": "'[]'::text",
+      "definitionSha256": "b31654538091179c7b26812fa008dd43bfd167d1cb189992156766e40f2f212b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_modules.prerequisites",
+      "signature": "42164",
+      "definition": "'[]'::text",
+      "definitionSha256": "b31654538091179c7b26812fa008dd43bfd167d1cb189992156766e40f2f212b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_modules.refs",
+      "signature": "42166",
+      "definition": "'[]'::text",
+      "definitionSha256": "b31654538091179c7b26812fa008dd43bfd167d1cb189992156766e40f2f212b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_modules.required",
+      "signature": "42167",
+      "definition": "false",
+      "definitionSha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "training_modules.status",
+      "signature": "42168",
+      "definition": "'draft'::text",
+      "definitionSha256": "465e7ba2b7715e69c0e0b45f365d8767283687aef1e384664e15d3b028e2e1db",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "transmittals.case_ids",
+      "signature": "41293",
+      "definition": "'[]'::text",
+      "definitionSha256": "b31654538091179c7b26812fa008dd43bfd167d1cb189992156766e40f2f212b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "transmittals.created_at",
+      "signature": "41295",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "transmittals.status",
+      "signature": "41294",
+      "definition": "'drafted'::text",
+      "definitionSha256": "cdebb02a46630505e9ca224a7394ea5bfcfb5c5f4639acfd200fad35a8169786",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "user_roles.agency_id",
+      "signature": "44566",
+      "definition": "qcp_current_agency()",
+      "definitionSha256": "3354134e5cbc072f6b574c15a6314d62960e5d1a4b911b29789dd860f07e06af",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "user_roles.granted_at",
+      "signature": "41070",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "users.created_at",
+      "signature": "40980",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "users.failed_attempts",
+      "signature": "40976",
+      "definition": "0",
+      "definitionSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "users.kind",
+      "signature": "40974",
+      "definition": "'human'::text",
+      "definitionSha256": "8e5ef64064eb2cc6a2c4efa85b636cc6c789a92c23af2e0a6685c6cccdcb7dc0",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "users.must_change_password",
+      "signature": "40977",
+      "definition": "false",
+      "definitionSha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "users.provisioned_by",
+      "signature": "40978",
+      "definition": "'admin'::text",
+      "definitionSha256": "ec75a8f5963fe2fb29f4ff14f47a3e6de83f3c524ec57fabde3951bc9a03a16d",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "users.status",
+      "signature": "40975",
+      "definition": "'active'::text",
+      "definitionSha256": "bc587d16fe04f2dc435392330ab3f1d862259110e3f739541615410e35793930",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "users.updated_at",
+      "signature": "40979",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "verification_sources.readiness",
+      "signature": "42679",
+      "definition": "'unconfigured'::text",
+      "definitionSha256": "953c1e5c7abb0a19b9d1161538eb8ad1315cb76f9ab1daeceebe04f649b96f5a",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "wage_batches.loaded_at",
+      "signature": "44232",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "wage_records.data_source",
+      "signature": "44202",
+      "definition": "'case'::text",
+      "definitionSha256": "3d10b4bf93a4c900a4292e26c590288b286500016907253224841feb59dfa407",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "wage_records.loaded_at",
+      "signature": "44203",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials.agency_id",
+      "signature": "44572",
+      "definition": "qcp_current_agency()",
+      "definitionSha256": "3354134e5cbc072f6b574c15a6314d62960e5d1a4b911b29789dd860f07e06af",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials.counter",
+      "signature": "41117",
+      "definition": "0",
+      "definitionSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "webauthn_credentials.created_at",
+      "signature": "41118",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "access_changes_agency_id_not_null",
+      "signature": "42984",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "access_changes_approved_by_fkey",
+      "signature": "43007",
+      "definition": "FOREIGN KEY (approved_by) REFERENCES users(id)",
+      "definitionSha256": "28c52fd0167013a9078c2122dc05629e9ec783b6e0d2614c7e554f12f424eff6",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "access_changes_basis_kind_check",
+      "signature": "42981",
+      "definition": "CHECK (basis_kind = ANY (ARRAY['legal'::text, 'operational'::text]))",
+      "definitionSha256": "a0488eab167a427482c3aa786777dc894e3196e471dc959abfe70e11c6ede782",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "access_changes_basis_kind_not_null",
+      "signature": "42987",
+      "definition": "NOT NULL basis_kind",
+      "definitionSha256": "244dbe92139b96764c1258e4b70241a3aaf268caf20760a2d1e12a387587ee38",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "access_changes_basis_text_not_null",
+      "signature": "42988",
+      "definition": "NOT NULL basis_text",
+      "definitionSha256": "f619f5dba9144b5cb1cfcc562c5a9c4c8910e2c52ad34611e89ee768ec0a7ef8",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "access_changes_changes_not_null",
+      "signature": "42985",
+      "definition": "NOT NULL changes",
+      "definitionSha256": "89c0129925ff84e51ec1d28881c8607e0c110033a247d18bbf4edf01f07eb09b",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "access_changes_concurred_by_fkey",
+      "signature": "43012",
+      "definition": "FOREIGN KEY (concurred_by) REFERENCES users(id)",
+      "definitionSha256": "1e28632796056b6b68b0e6ef076a2e03e9533f62272ea73ecf2aa9c359eb2636",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "access_changes_effective_at_not_null",
+      "signature": "42989",
+      "definition": "NOT NULL effective_at",
+      "definitionSha256": "d6ca6159b8571ecc3355796d5fa57850d064c98a9cccff3de952ea0521c3feff",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "access_changes_id_not_null",
+      "signature": "42983",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "access_changes_pkey",
+      "signature": "42996",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-12T22:44:55.243Z",
+      "transactionSnapshot": "47105:47105:"
+    }
+  ]
+}

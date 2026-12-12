@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict';
+import {mock, test} from 'node:test';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+
+const asOf = {asOfDate: '2024-02-29', timeZone: 'UTC'};
+let databaseMode: 'unavailable' | 'missing' | 'rows' = 'unavailable';
+let databaseRows: Record<string, unknown>[] = [];
+
+const database = {
+  select: () => {
+    if (databaseMode === 'unavailable') {
+      const error = new Error('database connection refused');
+      Object.assign(error, {code: 'ECONNREFUSED'});
+      throw error;
+    }
+    return {
+      from: () => ({
+        where: () => ({
+          orderBy: async () => (databaseMode === 'rows' ? databaseRows : []),
+        }),
+      }),
+    };
+  },
+};
+
+mock.module('../../api/db', {
+  namedExports: {db: database},
+});
+
+const {
+  getProgramParameter,
+  getProgramParameterCents,
+  resolveEligibilityParameter,
+  getProgramParameterCentsExact,
+  getProgramParameterPercentExact,
+} = await import('./programParameter.service');
+
+void test('preserves database authority failures as DATABASE_UNAVAILABLE', async () => {
+  databaseMode = 'unavailable';
+
+  await assert.rejects(
+    getProgramParameter('SNAP', 'max_allotment', null, asOf),
+    (error: unknown) =>
+      error instanceof Error &&
+      (error as Error & {code?: string}).code === 'DATABASE_UNAVAILABLE' &&
+      error.message.includes('2024-02-29'),
+  );
+  await assert.rejects(
+    resolveEligibilityParameter('SNAP', 'max_allotment', null, undefined, asOf),
+    /DATABASE_UNAVAILABLE/,
+  );
+});
+
+void test('does not return a caller fallback when the historical row is missing', async () => {
+  databaseMode = 'missing';
+
+  await assert.rejects(
+    getProgramParameterCents('SNAP', 'max_allotment', null, asOf),
+    (error: unknown) =>
+      error instanceof ManualReviewRequiredError &&
+      error.code === 'MANUAL_REVIEW_REQUIRED' &&
+      error.message.includes('2024-02-29'),
+  );
+});
+
+const federalRow = {
+  id: 1,
+  parameterKey: 'income_limit',
+  unit: 'percent',
+  valueCents: null,
+  valuePercent: 185,
+  valueText: null,
+  jurisdictionCode: null,
+  jurisdictionLayer: 'federal',
+  effectiveDate: '2024-01-01',
+  expiresAt: null,
+};
+
+void test('exact jurisdiction reads normalize casing but never inherit another jurisdiction', async () => {
+  databaseMode = 'rows';
+  databaseRows = [
+    federalRow,
+    {
+      ...federalRow,
+      id: 2,
+      jurisdictionCode: ' mD ',
+      jurisdictionLayer: ' StAtE ',
+      valuePercent: 300,
+    },
+  ];
+  assert.equal(
+    await getProgramParameterPercentExact('CHIP', 'income_limit', ' MD ', asOf),
+    300,
+  );
+  await assert.rejects(
+    getProgramParameterPercentExact('CHIP', 'income_limit', 'PA', asOf),
+    ManualReviewRequiredError,
+  );
+});
+
+void test('explicit and implicit federal jurisdiction representations resolve without state substitution', async () => {
+  databaseMode = 'rows';
+  for (const jurisdictionCode of [null, 'US', 'us', ' uS ']) {
+    databaseRows = [
+      {...federalRow, jurisdictionCode, jurisdictionLayer: ' FeDeRaL '},
+    ];
+    assert.equal(
+      await getProgramParameterPercentExact('WIC', 'income_limit', 'US', asOf),
+      185,
+    );
+  }
+});
+
+void test('ambiguous approved values are not resolved by selecting the latest row', async () => {
+  databaseMode = 'rows';
+  databaseRows = [federalRow, {...federalRow, id: 2}];
+  await assert.rejects(
+    getProgramParameterPercentExact('WIC', 'income_limit', 'US', asOf),
+    /MANUAL_REVIEW_REQUIRED.*ambiguous/,
+  );
+});
+
+void test('cents and percent reads reject invalid numbers while preserving legitimate zero', async () => {
+  databaseMode = 'rows';
+  for (const valuePercent of [NaN, Infinity, -1]) {
+    databaseRows = [{...federalRow, valuePercent}];
+    await assert.rejects(
+      getProgramParameterPercentExact('WIC', 'income_limit', 'US', asOf),
+      ManualReviewRequiredError,
+    );
+  }
+  for (const valueCents of [
+    NaN,
+    Infinity,
+    -1,
+    1.5,
+    Number.MAX_SAFE_INTEGER + 1,
+  ]) {
+    databaseRows = [
+      {...federalRow, unit: 'cents', valuePercent: null, valueCents},
+    ];
+    await assert.rejects(
+      getProgramParameterCentsExact('SSI', 'exclusion', 'US', asOf),
+      ManualReviewRequiredError,
+    );
+  }
+  databaseRows = [
+    {...federalRow, unit: 'cents', valuePercent: null, valueCents: 0},
+  ];
+  assert.equal(
+    await getProgramParameterCentsExact('SSI', 'exclusion', 'US', asOf),
+    0,
+  );
+});
+
+void test('case-variant duplicate authority scopes remain ambiguous', async () => {
+  databaseMode = 'rows';
+  databaseRows = [
+    {
+      ...federalRow,
+      programCode: 'wIc',
+      parameterKey: 'Income_Limit',
+      jurisdictionCode: 'uS',
+      jurisdictionLayer: ' FeDeRaL ',
+    },
+    {
+      ...federalRow,
+      id: 2,
+      programCode: 'WIC',
+      jurisdictionCode: 'US',
+      valuePercent: 200,
+    },
+  ];
+  await assert.rejects(
+    getProgramParameterPercentExact('wic', 'INCOME_LIMIT', 'us', asOf),
+    error =>
+      error instanceof ManualReviewRequiredError &&
+      error.reason === 'ambiguous',
+  );
+});

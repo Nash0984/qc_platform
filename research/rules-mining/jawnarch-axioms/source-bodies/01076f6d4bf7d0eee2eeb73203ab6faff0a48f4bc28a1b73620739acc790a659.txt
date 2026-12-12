@@ -1,0 +1,914 @@
+/** Pure policy source data extracted from seedMtIdWyNdSdVtNhMeAkHiRiZ3Axioms.ts. */
+
+export interface StateAxiomSeed {
+  id: string;
+  tenantId: string;
+  jurisdictionCode: string;
+  programCode: string;
+  ruleName: string;
+  description: string;
+  eligibilityDomain: string;
+  ruleType: string;
+  z3Logic: string;
+  statutoryCitation: string;
+  effectiveDate: Date;
+}
+
+const FY2026 = new Date('2025-10-01');
+
+export const MT_ID_WY_ND_SD_VT_NH_ME_AK_HI_RI_AXIOMS: StateAxiomSeed[] = [
+  // ────────────────────────────────────────────────────────────────────────────
+  // MONTANA TANF (mt_tanf)
+  // Authority: ARM 37.78.101 (DPHHS); ARM 37.78.418
+  // MT conforms to the federal 60-month limit; income limit ≈ 46% FPL.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_mt_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'mt',
+    programCode: 'mt_tanf',
+    ruleName: 'Montana TANF — Federal 60-Month Lifetime Limit (ARM 37.78.101)',
+    description:
+      'Montana TANF conforms to the federal 60-month lifetime limit. ' +
+      'ARM 37.78.101 applies the federal ceiling (42 USC 608(a)(7)); Montana does not impose ' +
+      'a shorter state time limit. Countable TANF months tracked in TEAMS (Montana eligibility system).',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= mtTanfCountableMonths 60))',
+    statutoryCitation: 'ARM 37.78.101; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_mt_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'mt',
+    programCode: 'mt_tanf',
+    ruleName:
+      'Montana TANF — Gross Income Test Against Payment Standard (ARM 37.78.418)',
+    description:
+      'Montana TANF gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=MT). Source: ARM 37.78.418 (DPHHS). ' +
+      'Income limit ≈ 46% FPL. Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation: 'ARM 37.78.418; ARM 37.78.101; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // MONTANA SNAP BBCE (mt_snap) — 200% FPL
+  // Authority: ARM 37.78.866; 7 CFR 273.2(j)
+  // MT uses BBCE with 200% FPL gross income limit; eliminates asset test.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_mt_snap_bbce_200fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'mt',
+    programCode: 'mt_snap',
+    ruleName: 'Montana SNAP — BBCE Gross Income Test (200% FPL; ARM 37.78.866)',
+    description:
+      'Montana SNAP uses Broad-Based Categorical Eligibility (BBCE) with a gross income limit of ' +
+      '200% of the Federal Poverty Level — higher than the federal 130% FPL standard. ' +
+      'BBCE eliminates the asset test for qualifying households (7 CFR 273.2(j)). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: 'ARM 37.78.866; 7 CFR 273.2(j)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_mt_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'mt',
+    programCode: 'mt_snap',
+    ruleName:
+      'Montana SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Montana SNAP net monthly income must not exceed 100% FPL even under BBCE. ' +
+      'BBCE eliminates the asset test but not the net income floor per 7 CFR 273.2(j). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); ARM 37.78.866',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // IDAHO TANF (id_tanf)
+  // Authority: IDAPA 16.06.01 (IDHW); I.C. § 56-201
+  // ID imposes a 24-month state time limit within any 60-month period; income ≈ 26% FPL.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_id_tanf_24_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'id',
+    programCode: 'id_tanf',
+    ruleName: 'Idaho TANF — 24-Month State Time Limit (IDAPA 16.06.01)',
+    description:
+      'Idaho TANF imposes a 24-month cumulative state time limit within any 60-month period, ' +
+      'shorter than the federal 60-month lifetime limit (42 USC 608(a)(7)). ' +
+      'Source: IDAPA 16.06.01 (Idaho Health and Welfare). ' +
+      'Countable Idaho TANF months include all months of Cash Assistance receipt.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= idTanfCountableMonths 24))',
+    statutoryCitation:
+      'IDAPA 16.06.01; I.C. § 56-201; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_id_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'id',
+    programCode: 'id_tanf',
+    ruleName:
+      'Idaho TANF — Gross Income Test Against Payment Standard (IDAPA 16.06.01.100)',
+    description:
+      'Idaho TANF gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=ID). Source: IDAPA 16.06.01.100 (IDHW). ' +
+      'Income limit ≈ 26% FPL — among the most restrictive nationally. ' +
+      'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation: 'IDAPA 16.06.01.100; I.C. § 56-201; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // IDAHO SNAP (id_snap) — standard 130% FPL gross (no BBCE)
+  // Authority: 7 CFR 273.9; Idaho has not elected BBCE.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_id_snap_gross_130fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'id',
+    programCode: 'id_snap',
+    ruleName: 'Idaho SNAP — Standard 130% FPL Gross Income Test (7 CFR 273.9)',
+    description:
+      'Idaho SNAP uses the standard federal 130% FPL gross income test — no BBCE waiver. ' +
+      'Idaho has not elected Broad-Based Categorical Eligibility. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 130 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.9(a); 7 U.S.C. § 2014(c)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_id_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'id',
+    programCode: 'id_snap',
+    ruleName: 'Idaho SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Idaho SNAP net monthly income must not exceed 100% of the Federal Poverty Level. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); 7 U.S.C. § 2014(e)',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // WYOMING TANF (wy_tanf)
+  // Authority: W.S. § 42-2-103 (DFS); Wyoming TANF State Plan
+  // WY conforms to the federal 60-month lifetime limit; income limit ≈ 36% FPL.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_wy_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'wy',
+    programCode: 'wy_tanf',
+    ruleName:
+      'Wyoming TANF — Federal 60-Month Lifetime Limit (W.S. § 42-2-103)',
+    description:
+      'Wyoming TANF conforms to the federal 60-month lifetime limit. ' +
+      'W.S. § 42-2-103 applies the federal ceiling (42 USC 608(a)(7)); Wyoming does not impose ' +
+      'a shorter state time limit. Countable months tracked via Wyoming DFS case management system.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= wyTanfCountableMonths 60))',
+    statutoryCitation: 'W.S. § 42-2-103; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_wy_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'wy',
+    programCode: 'wy_tanf',
+    ruleName:
+      'Wyoming TANF — Gross Income Test Against Payment Standard (Wyoming DFS Policy)',
+    description:
+      'Wyoming TANF gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=WY). Source: Wyoming DFS TANF Policy Manual. ' +
+      'Income limit ≈ 36% FPL. Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation:
+      'W.S. § 42-2-103; Wyoming DFS TANF Policy Manual; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // WYOMING SNAP (wy_snap) — standard 130% FPL gross (no BBCE)
+  // Authority: 7 CFR 273.9; Wyoming has not elected BBCE.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_wy_snap_gross_130fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'wy',
+    programCode: 'wy_snap',
+    ruleName:
+      'Wyoming SNAP — Standard 130% FPL Gross Income Test (7 CFR 273.9)',
+    description:
+      'Wyoming SNAP uses the standard federal 130% FPL gross income test — no BBCE waiver. ' +
+      'Wyoming has not elected Broad-Based Categorical Eligibility. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 130 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.9(a); 7 U.S.C. § 2014(c)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_wy_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'wy',
+    programCode: 'wy_snap',
+    ruleName:
+      'Wyoming SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Wyoming SNAP net monthly income must not exceed 100% of the Federal Poverty Level. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); 7 U.S.C. § 2014(e)',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // NORTH DAKOTA TANF (nd_tanf)
+  // Authority: N.D. Admin. Code ch. 75-02-01.2 (NDDHS)
+  // ND conforms to the federal 60-month lifetime limit; income limit ≈ 40% FPL.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_nd_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'nd',
+    programCode: 'nd_tanf',
+    ruleName:
+      'North Dakota TANF — Federal 60-Month Lifetime Limit (N.D. Admin. Code 75-02-01.2)',
+    description:
+      'North Dakota TANF conforms to the federal 60-month lifetime limit. ' +
+      'N.D. Admin. Code ch. 75-02-01.2 applies the federal ceiling (42 USC 608(a)(7)). ' +
+      'North Dakota does not impose a shorter state time limit. Countable TANF months tracked in TEEM.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= ndTanfCountableMonths 60))',
+    statutoryCitation:
+      'N.D. Admin. Code ch. 75-02-01.2; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_nd_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'nd',
+    programCode: 'nd_tanf',
+    ruleName:
+      'North Dakota TANF — Gross Income Test Against Payment Standard (N.D. Admin. Code 75-02-01.2-65)',
+    description:
+      'North Dakota TANF gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=ND). Source: N.D. Admin. Code 75-02-01.2-65 (NDDHS). ' +
+      'Income limit ≈ 40% FPL. Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation: 'N.D. Admin. Code 75-02-01.2-65; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // NORTH DAKOTA SNAP BBCE (nd_snap) — 200% FPL
+  // Authority: N.D. Admin. Code 75-02-01.2-65; 7 CFR 273.2(j)
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_nd_snap_bbce_200fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nd',
+    programCode: 'nd_snap',
+    ruleName:
+      'North Dakota SNAP — BBCE Gross Income Test (200% FPL; N.D. Admin. Code 75-02-01.2-65)',
+    description:
+      'North Dakota SNAP uses Broad-Based Categorical Eligibility (BBCE) with a gross income limit of ' +
+      '200% of the Federal Poverty Level. BBCE eliminates the asset test (7 CFR 273.2(j)). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: 'N.D. Admin. Code 75-02-01.2-65; 7 CFR 273.2(j)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_nd_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nd',
+    programCode: 'nd_snap',
+    ruleName:
+      'North Dakota SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'North Dakota SNAP net monthly income must not exceed 100% FPL even under BBCE. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); N.D. Admin. Code 75-02-01.2-65',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // SOUTH DAKOTA TANF (sd_tanf)
+  // Authority: S.D. Admin. R. 67:46:01 (DSS)
+  // SD conforms to the federal 60-month lifetime limit; income limit ≈ 52% FPL.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_sd_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'sd',
+    programCode: 'sd_tanf',
+    ruleName:
+      'South Dakota TANF — Federal 60-Month Lifetime Limit (S.D. Admin. R. 67:46:01)',
+    description:
+      'South Dakota TANF conforms to the federal 60-month lifetime limit. ' +
+      'S.D. Admin. R. 67:46:01 applies the federal ceiling (42 USC 608(a)(7)). ' +
+      'South Dakota does not impose a shorter state time limit. Countable TANF months tracked in SD DSS.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= sdTanfCountableMonths 60))',
+    statutoryCitation:
+      'S.D. Admin. R. 67:46:01; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_sd_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'sd',
+    programCode: 'sd_tanf',
+    ruleName:
+      'South Dakota TANF — Gross Income Test Against Payment Standard (S.D. Admin. R. 67:46:01)',
+    description:
+      'South Dakota TANF gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=SD). Source: S.D. Admin. R. 67:46:01 (DSS). ' +
+      'Income limit ≈ 52% FPL. Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation: 'S.D. Admin. R. 67:46:01; SDCL § 28-7A-1; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // SOUTH DAKOTA SNAP (sd_snap) — standard 130% FPL gross (no BBCE)
+  // Authority: 7 CFR 273.9; South Dakota has not elected BBCE.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_sd_snap_gross_130fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'sd',
+    programCode: 'sd_snap',
+    ruleName:
+      'South Dakota SNAP — Standard 130% FPL Gross Income Test (7 CFR 273.9)',
+    description:
+      'South Dakota SNAP uses the standard federal 130% FPL gross income test — no BBCE waiver. ' +
+      'South Dakota has not elected Broad-Based Categorical Eligibility. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 130 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.9(a); 7 U.S.C. § 2014(c)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_sd_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'sd',
+    programCode: 'sd_snap',
+    ruleName:
+      'South Dakota SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'South Dakota SNAP net monthly income must not exceed 100% of the Federal Poverty Level. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); 7 U.S.C. § 2014(e)',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // VERMONT TANF / REACH UP (vt_tanf)
+  // Authority: 33 V.S.A. § 1124 (DCF); 12-000 Code of Vermont Rules
+  // VT conforms to the federal 60-month limit; income limit ≈ 138% FPL (most generous in set).
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_vt_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'vt',
+    programCode: 'vt_tanf',
+    ruleName:
+      'Vermont Reach Up — Federal 60-Month Lifetime Limit (33 V.S.A. § 1124)',
+    description:
+      'Vermont Reach Up (TANF) conforms to the federal 60-month lifetime limit. ' +
+      '33 V.S.A. § 1124 applies the federal ceiling (42 USC 608(a)(7)). ' +
+      'Vermont does not impose a shorter state time limit. Countable Reach Up months tracked in BEACON.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= vtReachUpCountableMonths 60))',
+    statutoryCitation:
+      '33 V.S.A. § 1124; 12-000 Code of Vermont Rules; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_vt_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'vt',
+    programCode: 'vt_tanf',
+    ruleName:
+      'Vermont Reach Up — Gross Income Test Against Payment Standard (33 V.S.A. § 1124)',
+    description:
+      'Vermont Reach Up gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=VT). Source: 33 V.S.A. § 1124; Vermont DCF Reach Up Manual. ' +
+      'Income limit ≈ 138% FPL — among the most generous TANF thresholds nationally. ' +
+      'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation:
+      '33 V.S.A. § 1124; 12-000 Code of Vermont Rules; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // VERMONT SNAP BBCE (vt_snap) — 185% FPL
+  // Authority: 3 V.S.A. § 3091; 7 CFR 273.2(j)
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_vt_snap_bbce_185fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'vt',
+    programCode: 'vt_snap',
+    ruleName:
+      'Vermont SNAP — BBCE Gross Income Test (185% FPL; 3 V.S.A. § 3091)',
+    description:
+      'Vermont SNAP uses Broad-Based Categorical Eligibility (BBCE) with a gross income limit of ' +
+      '185% of the Federal Poverty Level. BBCE eliminates the asset test (7 CFR 273.2(j)). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 185 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation: '3 V.S.A. § 3091; 7 CFR 273.2(j)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_vt_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'vt',
+    programCode: 'vt_snap',
+    ruleName:
+      'Vermont SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Vermont SNAP net monthly income must not exceed 100% FPL even under BBCE. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); 3 V.S.A. § 3091',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // NEW HAMPSHIRE TANF / FAMILY ASSISTANCE (nh_tanf)
+  // Authority: N.H. Rev. Stat. § 167:82 (DHHS); He-W 600
+  // NH conforms to the federal 60-month limit; income limit ≈ 39% FPL.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_nh_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'nh',
+    programCode: 'nh_tanf',
+    ruleName:
+      'New Hampshire Family Assistance — Federal 60-Month Lifetime Limit (N.H. Rev. Stat. § 167:82)',
+    description:
+      'New Hampshire Family Assistance (TANF) conforms to the federal 60-month lifetime limit. ' +
+      'N.H. Rev. Stat. § 167:82 applies the federal ceiling (42 USC 608(a)(7)). ' +
+      'New Hampshire does not impose a shorter state time limit. Countable months tracked in NH DHHS EASY system.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= nhFamilyAssistCountableMonths 60))',
+    statutoryCitation:
+      'N.H. Rev. Stat. § 167:82; He-W 600; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_nh_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'nh',
+    programCode: 'nh_tanf',
+    ruleName:
+      'New Hampshire Family Assistance — Gross Income Test Against Payment Standard (He-W 600)',
+    description:
+      'New Hampshire Family Assistance gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=NH). Source: He-W 600 (NH DHHS). ' +
+      'Income limit ≈ 39% FPL. Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation: 'He-W 600; N.H. Rev. Stat. § 167:82; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // NEW HAMPSHIRE SNAP BBCE (nh_snap) — 185% FPL
+  // Authority: He-W 706; 7 CFR 273.2(j)
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_nh_snap_bbce_185fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nh',
+    programCode: 'nh_snap',
+    ruleName:
+      'New Hampshire SNAP — BBCE Gross Income Test (185% FPL; He-W 706)',
+    description:
+      'New Hampshire SNAP uses Broad-Based Categorical Eligibility (BBCE) with a gross income limit of ' +
+      '185% of the Federal Poverty Level. BBCE eliminates the asset test (7 CFR 273.2(j)). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 185 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation: 'He-W 706; 7 CFR 273.2(j)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_nh_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nh',
+    programCode: 'nh_snap',
+    ruleName:
+      'New Hampshire SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'New Hampshire SNAP net monthly income must not exceed 100% FPL even under BBCE. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); He-W 706',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // MAINE TANF / ASPIRE (me_tanf)
+  // Authority: 22 M.R.S. § 3769 (DHHS); 10-144 CMR 601
+  // ME conforms to the federal 60-month limit; income limit ≈ 46% FPL.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_me_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'me',
+    programCode: 'me_tanf',
+    ruleName:
+      'Maine ASPIRE — Federal 60-Month Lifetime Limit (22 M.R.S. § 3769)',
+    description:
+      'Maine ASPIRE/TANF conforms to the federal 60-month lifetime limit. ' +
+      '22 M.R.S. § 3769 applies the federal ceiling (42 USC 608(a)(7)). ' +
+      'Maine does not impose a shorter state time limit. Countable months tracked in Maine DHHS ACES.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= meAspireCountableMonths 60))',
+    statutoryCitation:
+      '22 M.R.S. § 3769; 10-144 CMR 601; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_me_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'me',
+    programCode: 'me_tanf',
+    ruleName:
+      'Maine ASPIRE — Gross Income Test Against Payment Standard (10-144 CMR 601)',
+    description:
+      'Maine ASPIRE gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=ME). Source: 10-144 CMR 601 (Maine DHHS). ' +
+      'Income limit ≈ 46% FPL. Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation: '10-144 CMR 601; 22 M.R.S. § 3769; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // MAINE SNAP BBCE (me_snap) — 185% FPL
+  // Authority: 10-144 CMR 301; 7 CFR 273.2(j)
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_me_snap_bbce_185fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'me',
+    programCode: 'me_snap',
+    ruleName: 'Maine SNAP — BBCE Gross Income Test (185% FPL; 10-144 CMR 301)',
+    description:
+      'Maine SNAP uses Broad-Based Categorical Eligibility (BBCE) with a gross income limit of ' +
+      '185% of the Federal Poverty Level. BBCE eliminates the asset test (7 CFR 273.2(j)). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 185 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation: '10-144 CMR 301; 7 CFR 273.2(j)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_me_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'me',
+    programCode: 'me_snap',
+    ruleName: 'Maine SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Maine SNAP net monthly income must not exceed 100% FPL even under BBCE. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); 10-144 CMR 301',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // ALASKA TANF / ATAP (ak_tanf)
+  // Authority: AS 47.27.005 (DHSS); 7 AAC 45
+  // AK conforms to the federal 60-month limit; income limit ≈ 46% FPL (adjusted for AK cost of living).
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_ak_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'ak',
+    programCode: 'ak_tanf',
+    ruleName: 'Alaska ATAP — Federal 60-Month Lifetime Limit (AS 47.27.005)',
+    description:
+      'Alaska Adult Public Assistance (ATAP/TANF) conforms to the federal 60-month lifetime limit. ' +
+      'AS 47.27.005 applies the federal ceiling (42 USC 608(a)(7)). ' +
+      'Alaska does not impose a shorter state time limit. Countable ATAP months tracked in ARIES (Alaska eligibility system).',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= akAtapCountableMonths 60))',
+    statutoryCitation: 'AS 47.27.005; 7 AAC 45; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_ak_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'ak',
+    programCode: 'ak_tanf',
+    ruleName:
+      'Alaska ATAP — Gross Income Test Against Payment Standard (7 AAC 45.010)',
+    description:
+      'Alaska ATAP gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=AK). Source: 7 AAC 45.010 (Alaska DHSS). ' +
+      'Income limit ≈ 46% FPL (Alaska FPL levels are higher than continental U.S. per 48 U.S.C. § 1469a). ' +
+      'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation: '7 AAC 45.010; AS 47.27.005; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // ALASKA SNAP BBCE (ak_snap) — 200% FPL
+  // Authority: 7 AAC 45.010; 7 CFR 273.2(j)
+  // AK uses BBCE with 200% FPL; Alaska FPL levels are higher (48 U.S.C. § 1469a).
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_ak_snap_bbce_200fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ak',
+    programCode: 'ak_snap',
+    ruleName: 'Alaska SNAP — BBCE Gross Income Test (200% FPL; 7 AAC 45.010)',
+    description:
+      'Alaska SNAP uses Broad-Based Categorical Eligibility (BBCE) with a gross income limit of ' +
+      '200% of the Federal Poverty Level. BBCE eliminates the asset test (7 CFR 273.2(j)). ' +
+      'Alaska FPL thresholds are higher than continental U.S. per 48 U.S.C. § 1469a. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: '7 AAC 45.010; 7 CFR 273.2(j); 48 U.S.C. § 1469a',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_ak_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ak',
+    programCode: 'ak_snap',
+    ruleName:
+      'Alaska SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Alaska SNAP net monthly income must not exceed 100% FPL even under BBCE. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); 7 AAC 45.010',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // HAWAII TANF / FAM (hi_tanf)
+  // Authority: HRS § 346-53 (DHS); HAR § 17-641
+  // HI conforms to the federal 60-month limit; income limit ≈ 45% FPL.
+  // HI FPL levels are higher than continental U.S. per 48 U.S.C. § 1469a.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_hi_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'hi',
+    programCode: 'hi_tanf',
+    ruleName: 'Hawaii FAM — Federal 60-Month Lifetime Limit (HRS § 346-53)',
+    description:
+      'Hawaii Financial Assistance (FAM/TANF) conforms to the federal 60-month lifetime limit. ' +
+      'HRS § 346-53 applies the federal ceiling (42 USC 608(a)(7)). ' +
+      'Hawaii does not impose a shorter state time limit. Countable FAM months tracked in Hawaii DHS HAWI system. ' +
+      'Hawaii FPL thresholds are higher than continental U.S. per 48 U.S.C. § 1469a.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= hiFamCountableMonths 60))',
+    statutoryCitation:
+      'HRS § 346-53; HAR § 17-641; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_hi_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'hi',
+    programCode: 'hi_tanf',
+    ruleName:
+      'Hawaii FAM — Gross Income Test Against Payment Standard (HAR § 17-641)',
+    description:
+      'Hawaii FAM gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=HI). Source: HAR § 17-641 (Hawaii DHS). ' +
+      'Income limit ≈ 45% FPL (Hawaii FPL levels are higher per 48 U.S.C. § 1469a). ' +
+      'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation: 'HAR § 17-641; HRS § 346-53; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // HAWAII SNAP BBCE (hi_snap) — 200% FPL
+  // Authority: HAR § 17-671-4; 7 CFR 273.2(j)
+  // HI uses BBCE with 200% FPL; Hawaii FPL thresholds are higher.
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_hi_snap_bbce_200fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'hi',
+    programCode: 'hi_snap',
+    ruleName: 'Hawaii SNAP — BBCE Gross Income Test (200% FPL; HAR § 17-671-4)',
+    description:
+      'Hawaii SNAP uses Broad-Based Categorical Eligibility (BBCE) with a gross income limit of ' +
+      '200% of the Federal Poverty Level. BBCE eliminates the asset test (7 CFR 273.2(j)). ' +
+      'Hawaii FPL thresholds are higher than continental U.S. per 48 U.S.C. § 1469a. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: 'HAR § 17-671-4; 7 CFR 273.2(j); 48 U.S.C. § 1469a',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_hi_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'hi',
+    programCode: 'hi_snap',
+    ruleName:
+      'Hawaii SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Hawaii SNAP net monthly income must not exceed 100% FPL even under BBCE. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); HAR § 17-671-4',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // RHODE ISLAND TANF / FAMILY INDEPENDENCE PROGRAM (ri_tanf)
+  // Authority: R.I. Gen. Laws § 40-5.2-12 (EOHHS); RI 218 RICR
+  // RI imposes a 48-month cumulative state time limit; income limit ≈ 115% FPL (generous).
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_ri_tanf_48_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'ri',
+    programCode: 'ri_tanf',
+    ruleName:
+      'Rhode Island FIP — 48-Month State Time Limit (R.I. Gen. Laws § 40-5.2-12)',
+    description:
+      'Rhode Island Family Independence Program (FIP/TANF) imposes a 48-month cumulative time limit ' +
+      'on cash assistance, shorter than the federal 60-month lifetime limit (42 USC 608(a)(7)). ' +
+      'Source: R.I. Gen. Laws § 40-5.2-12; RI 218 RICR (Rhode Island Code of Regulations). ' +
+      'Countable Rhode Island FIP months include all months of RI cash assistance receipt.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= riFipCountableMonths 48))',
+    statutoryCitation:
+      'R.I. Gen. Laws § 40-5.2-12; RI 218 RICR; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_ri_tanf_income_gross',
+    tenantId: 'us',
+    jurisdictionCode: 'ri',
+    programCode: 'ri_tanf',
+    ruleName:
+      'Rhode Island FIP — Gross Income Test Against Payment Standard (RI 218 RICR)',
+    description:
+      'Rhode Island FIP gross monthly income must not exceed the payment standard for the household size, ' +
+      'stored in tanf_income_limits (jurisdictionCode=RI). Source: RI 218 RICR (Rhode Island DHS). ' +
+      'Income limit ≈ 115% FPL — among the most generous TANF thresholds in the set after Vermont. ' +
+      'Integer direct comparison per ADR-006: monthlyGrossIncome ≤ tanfPaymentStandard.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= monthlyGrossIncome tanfPaymentStandard))',
+    statutoryCitation: 'RI 218 RICR; R.I. Gen. Laws § 40-5.2-12; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ────────────────────────────────────────────────────────────────────────────
+  // RHODE ISLAND SNAP BBCE (ri_snap) — 185% FPL
+  // Authority: R.I. Gen. Laws § 40-6-8; 7 CFR 273.2(j)
+  // ────────────────────────────────────────────────────────────────────────────
+  {
+    id: 'fr_ri_snap_bbce_185fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ri',
+    programCode: 'ri_snap',
+    ruleName:
+      'Rhode Island SNAP — BBCE Gross Income Test (185% FPL; R.I. Gen. Laws § 40-6-8)',
+    description:
+      'Rhode Island SNAP uses Broad-Based Categorical Eligibility (BBCE) with a gross income limit of ' +
+      '185% of the Federal Poverty Level. BBCE eliminates the asset test (7 CFR 273.2(j)). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 185 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))',
+    statutoryCitation: 'R.I. Gen. Laws § 40-6-8; 7 CFR 273.2(j)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_ri_snap_net_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'ri',
+    programCode: 'ri_snap',
+    ruleName:
+      'Rhode Island SNAP — Net Income Test (100% FPL; 7 CFR 273.10(e)(1)(ii))',
+    description:
+      'Rhode Island SNAP net monthly income must not exceed 100% FPL even under BBCE. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyNetIncome ≤ 100 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation: '7 CFR 273.10(e)(1)(ii); R.I. Gen. Laws § 40-6-8',
+    effectiveDate: FY2026,
+  },
+];

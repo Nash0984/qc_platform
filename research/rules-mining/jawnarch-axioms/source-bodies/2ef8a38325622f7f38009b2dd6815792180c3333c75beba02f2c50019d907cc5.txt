@@ -1,0 +1,146 @@
+/**
+ * CANONICAL Gemini API Service — Low-level AI API operations.
+ *
+ * All public function signatures are unchanged — callers import from here
+ * exactly as before.  Internally, generateTextWithGemini() and
+ * generateEmbedding() now route through the configurable AI provider
+ * abstraction (aiProvider.service.ts) so the underlying LLM/embedding
+ * backend can be swapped via environment variables without touching any
+ * call site.
+ *
+ * getGeminiClient() remains for services that need the raw GoogleGenAI
+ * object directly (aiOrchestrator.service.ts, geminiClass.service.ts).
+ *
+ * Related: ./geminiClass.service.ts — Higher-level eligibility-specific Gemini orchestration.
+ * Both are intentionally separate per the three-layer neuro-symbolic architecture:
+ *   - This file: Neural Layer utilities (document extraction, embeddings)
+ *   - geminiClass.service.ts: Neural Layer orchestration (eligibility interpretation)
+ */
+import { createLogger } from '../shared/logger.service';
+import { getTextProvider, getEmbedProvider } from './aiProvider.service';
+
+export { sanitizePrompt } from './promptUtils';
+
+const log = createLogger('gemini');
+
+/**
+ * Get a configured Gemini client instance.
+ *
+ * Used by aiOrchestrator.service.ts and geminiClass.service.ts which need
+ * direct Gemini SDK access for advanced features (context caching, code
+ * execution, streaming). For simple text/embedding calls, prefer
+ * generateTextWithGemini() and generateEmbedding() which route through the
+ * configurable provider layer.
+ */
+
+/**
+ * Generate text using the configured AI provider (default: Gemini).
+ * Set AI_PROVIDER=openai + AI_API_KEY + AI_BASE_URL to use any
+ * OpenAI-compatible endpoint (Groq, Together AI, OpenRouter, etc.).
+ */
+export async function generateTextWithGemini(prompt: string): Promise<string> {
+  try {
+    return await getTextProvider().generateText(prompt);
+  } catch (error) {
+    const e = error as { name?: string; message?: string; status?: number };
+    log.error('Error generating text', {
+      service: 'gemini',
+      name: e?.name,
+      message: e?.message,
+      status: e?.status,
+    });
+    return '';
+  }
+}
+
+/**
+ * Analyze a document or image using the configured vision provider (default: Gemini).
+ *
+ * @param base64Image - Base64-encoded file content (no data URL prefix).
+ * @param prompt      - Instruction prompt for the model.
+ * @param mimeType    - MIME type of the content. Defaults to 'image/jpeg'.
+ *                      Pass 'application/pdf' for PDF inputs — Gemini 1.5+ accepts PDF natively.
+ *                      Supported: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf'
+ */
+export async function analyzeImageWithGemini(
+  base64Image: string,
+  prompt: string,
+  mimeType:
+    | 'image/jpeg'
+    | 'image/png'
+    | 'image/webp'
+    | 'application/pdf' = 'image/jpeg',
+): Promise<string> {
+  try {
+    return await getTextProvider().analyzeImage(base64Image, prompt, mimeType);
+  } catch (error) {
+    const e = error as { name?: string; message?: string; status?: number };
+    log.error('Error analyzing image', {
+      service: 'gemini',
+      name: e?.name,
+      message: e?.message,
+      status: e?.status,
+    });
+    return '';
+  }
+}
+
+/**
+ * Generate embeddings for text using the configured embedding provider (default: Gemini).
+ *
+ * Set EMBED_PROVIDER=openai + EMBED_API_KEY + EMBED_BASE_URL + EMBED_MODEL to
+ * use any OpenAI-compatible embedding endpoint (Jina AI, Together AI, etc.).
+ */
+export async function generateEmbedding(text: string): Promise<number[]> {
+  try {
+    const embedding = await getEmbedProvider().generateEmbedding(
+      text.substring(0, 8000),
+    );
+
+    return embedding;
+  } catch (error) {
+    const e = error as {
+      name?: string;
+      message?: string;
+      status?: number;
+      statusText?: string;
+    };
+    log.error('Error generating embedding', {
+      service: 'gemini',
+      name: e?.name,
+      message: e?.message,
+      status: e?.status,
+      statusText: e?.statusText,
+      textLength: text.length,
+    });
+    return new Array(768).fill(0);
+  }
+}
+
+/**
+ * Calculate cosine similarity between two vectors.
+ */
+export function cosineSimilarity(vecA: number[], vecB: number[]): number {
+  if (vecA.length !== vecB.length) {
+    throw new Error('Vectors must have the same length');
+  }
+
+  let dotProduct = 0;
+  let normA = 0;
+  let normB = 0;
+
+  for (let i = 0; i < vecA.length; i++) {
+    dotProduct += vecA[i] * vecB[i];
+    normA += vecA[i] * vecA[i];
+    normB += vecB[i] * vecB[i];
+  }
+
+  normA = Math.sqrt(normA);
+  normB = Math.sqrt(normB);
+
+  if (normA === 0 || normB === 0) {
+    return 0;
+  }
+
+  return dotProduct / (normA * normB);
+}

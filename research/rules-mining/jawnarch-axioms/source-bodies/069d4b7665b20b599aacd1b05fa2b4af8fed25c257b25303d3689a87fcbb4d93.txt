@@ -1,0 +1,276 @@
+import assert from 'node:assert/strict';
+import { after, beforeEach, mock, test } from 'node:test';
+
+let screeningEvaluationCalls = 0;
+let adjudicationVerificationCalls = 0;
+let waveEnabled = false;
+let screeningFailure = false;
+let adjudicationFailure = false;
+let screeningLegallyGrounded = true;
+
+const rawEngineResult = {
+  engineRunId: 'engine-run-1',
+  caseId: 'case-1',
+  jurisdictionCode: 'MD',
+  programCode: 'SNAP',
+  determination: 'eligible' as const,
+  isLegallyGrounded: true,
+  policyProof: {
+    gatewayRunId: 'must-not-leak',
+    solverRunId: 'must-not-leak',
+    statutoryCitations: ['7 CFR § 273.9'],
+  },
+};
+
+const gatewayResult = {
+  gatewayRunId: 'gateway-run-1',
+  caseId: 'case-1',
+  jurisdictionCode: 'MD',
+  programCode: 'SNAP',
+  operationType: 'adjudication',
+  timestamp: '2026-09-02T00:00:00.000Z',
+  decision: {
+    determination: 'eligible' as const,
+    isLegallyGrounded: true,
+    statutoryCitationsCount: 1,
+    appealReady: true,
+  },
+  auditTrail: {
+    gatewayRunId: 'gateway-run-1',
+    neuralExtractionConfidence: null,
+    solverRunId: 'solver-run-1',
+    ontologyTermsMatched: [],
+    unsatCore: [],
+    statutoryCitations: ['7 CFR § 273.9'],
+    processingPath: ['z3'],
+    totalProcessingTimeMs: 1,
+  },
+  symbolicLayer: { isSatisfied: true, violations: [] },
+  rulesAsCodeContext: { formalRulesUsed: [] },
+  auditLogId: 'audit-log-1',
+};
+
+mock.module('../hybridGateway/index', {
+  namedExports: {
+    classifyGatewayError: () => 'unknown',
+    neuroSymbolicHybridGateway: {
+      verifyEligibility: async () => {
+        adjudicationVerificationCalls += 1;
+        if (adjudicationFailure) throw new Error('solver unavailable');
+        return gatewayResult;
+      },
+    },
+  },
+});
+
+mock.module('../neuroSymbolicEngine/index', {
+  namedExports: {
+    neuroSymbolicEngine: {
+      evaluate: async () => {
+        screeningEvaluationCalls += 1;
+        if (screeningFailure) throw new Error('screening unavailable');
+        return {
+          ...rawEngineResult,
+          isLegallyGrounded: screeningLegallyGrounded,
+        };
+      },
+    },
+  },
+});
+
+mock.module('../neuroSymbolicGateway.service', {
+  namedExports: { neuroSymbolicGateway: {} },
+});
+
+mock.module('../../../api/infrastructure/envConfig.service', {
+  namedExports: {
+    getEnv: () => ({
+      ELIGIBILITY_FACADE_WAVE1_ENABLED: waveEnabled ? 'true' : 'false',
+      ELIGIBILITY_FACADE_WAVE2_ENABLED: waveEnabled ? 'true' : 'false',
+      ELIGIBILITY_FACADE_WAVE3_ENABLED: waveEnabled ? 'true' : 'false',
+    }),
+  },
+});
+
+mock.module('../../../api/shared/logger.service', {
+  namedExports: {
+    logger: {
+      warn: () => undefined,
+      error: () => undefined,
+    },
+  },
+});
+
+const { eligibilityEngineFacade } = await import('./facade');
+
+const screeningRequest = {
+  caseId: 'case-1',
+  jurisdictionCode: 'MD',
+  programCode: 'SNAP',
+  householdFacts: { householdSize: 1, grossMonthlyIncomeCents: 100 },
+};
+
+const adjudicationRequest = {
+  ...screeningRequest,
+  options: { tenantId: 'tenant-1' },
+};
+
+beforeEach(() => {
+  screeningEvaluationCalls = 0;
+  adjudicationVerificationCalls = 0;
+  waveEnabled = false;
+  screeningFailure = false;
+  adjudicationFailure = false;
+  screeningLegallyGrounded = true;
+});
+
+after(() => mock.restoreAll());
+
+for (const isLegallyGrounded of [true, false]) {
+  test(`screen preserves engine grounding=${isLegallyGrounded} without promoting it to adjudication`, async () => {
+    waveEnabled = true;
+    screeningLegallyGrounded = isLegallyGrounded;
+
+    const response = await eligibilityEngineFacade.screen(screeningRequest);
+
+    assert.equal(response.contract, 'advisory_screening');
+    assert.equal(response.engineResult.isLegallyGrounded, isLegallyGrounded);
+    assert.equal('policyProof' in response.engineResult, false);
+    assert.equal('gatewayResult' in response.engineResult, false);
+    assert.equal('auditLogId' in response.engineResult, false);
+    assert.equal(screeningEvaluationCalls, 1);
+    assert.equal(adjudicationVerificationCalls, 0);
+    assert.equal('policyProof' in rawEngineResult, true);
+  });
+}
+
+test('screen returns an advisory failure discriminant when its engine trips', async () => {
+  waveEnabled = true;
+  screeningFailure = true;
+
+  const response = await eligibilityEngineFacade.screen(screeningRequest);
+
+  assert.deepEqual(response, {
+    contract: 'advisory_screening_failure',
+    circuit_tripped: true,
+    determination: 'pending_review',
+    reason: 'screening unavailable',
+    caseId: 'case-1',
+    jurisdictionCode: 'MD',
+    programCode: 'SNAP',
+  });
+});
+
+test('adjudicate returns a success discriminant with persisted policy proof', async () => {
+  waveEnabled = true;
+
+  const response =
+    await eligibilityEngineFacade.adjudicate(adjudicationRequest);
+
+  assert.equal(response.contract, 'adjudication');
+  assert.deepEqual(response.policyProof, {
+    gatewayRunId: 'gateway-run-1',
+    solverRunId: 'solver-run-1',
+    statutoryCitations: ['7 CFR § 273.9'],
+    auditLogId: 'audit-log-1',
+  });
+  assert.equal(adjudicationVerificationCalls, 1);
+  assert.equal(screeningEvaluationCalls, 0);
+});
+
+test('adjudicate returns an adjudication failure discriminant when verification trips', async () => {
+  waveEnabled = true;
+  adjudicationFailure = true;
+
+  const response =
+    await eligibilityEngineFacade.adjudicate(adjudicationRequest);
+
+  assert.equal(response.contract, 'adjudication_failure');
+  assert.equal(response.circuit_tripped, true);
+  assert.equal(response.determination, 'pending_review');
+  assert.match(response.reason, /solver unavailable/);
+});
+
+test('a disabled wave cannot promote a legacy advisory result into adjudication', async () => {
+  const legacyAdvisoryResult = {
+    contract: 'advisory_screening' as const,
+    engineResult: { ...rawEngineResult, isLegallyGrounded: true },
+  };
+
+  const response = await eligibilityEngineFacade.adjudicate(
+    adjudicationRequest,
+    {
+      wave: 1,
+      legacyFn: async () => legacyAdvisoryResult as never,
+    },
+  );
+
+  assert.equal(response.contract, 'adjudication_failure');
+  assert.match(response.reason, /persisted policy-proof metadata/);
+  assert.equal(screeningEvaluationCalls, 0);
+  assert.equal(adjudicationVerificationCalls, 0);
+});
+
+test('adjudication rejects a legacy success without persisted policy proof', async () => {
+  const response = await eligibilityEngineFacade.adjudicate(
+    adjudicationRequest,
+    {
+      wave: 1,
+      legacyFn: async () =>
+        ({
+          contract: 'adjudication' as const,
+          gatewayResult,
+        }) as never,
+    },
+  );
+
+  assert.equal(response.contract, 'adjudication_failure');
+  assert.match(response.reason, /persisted policy-proof metadata/);
+  assert.equal(adjudicationVerificationCalls, 0);
+});
+
+test('a disabled wave cannot promote a legacy adjudication result into screening', async () => {
+  const legacyAdjudicationResult = {
+    contract: 'adjudication' as const,
+    gatewayResult,
+    policyProof: {
+      gatewayRunId: 'gateway-run-1',
+      solverRunId: 'solver-run-1',
+      statutoryCitations: ['7 CFR § 273.9'],
+    },
+  };
+
+  const response = await eligibilityEngineFacade.screen(screeningRequest, {
+    wave: 1,
+    legacyFn: async () => legacyAdjudicationResult as never,
+  });
+
+  assert.equal(response.contract, 'advisory_screening_failure');
+  assert.equal(response.engineResult, undefined);
+  assert.match(response.reason, /non-advisory response/);
+  assert.equal(screeningEvaluationCalls, 0);
+  assert.equal(adjudicationVerificationCalls, 0);
+});
+
+for (const isLegallyGrounded of [true, false]) {
+  test(`disabled-wave screening preserves callback grounding=${isLegallyGrounded} and remains advisory`, async () => {
+    const legacyResult = {
+      contract: 'advisory_screening' as const,
+      engineResult: { ...rawEngineResult, isLegallyGrounded },
+    };
+    const response = await eligibilityEngineFacade.screen(screeningRequest, {
+      wave: 1,
+      legacyFn: async () => legacyResult,
+    });
+
+    assert.equal(response.contract, 'advisory_screening');
+    assert.equal(response.engineResult.isLegallyGrounded, isLegallyGrounded);
+    assert.equal('policyProof' in response.engineResult, false);
+    assert.equal('gatewayResult' in response.engineResult, false);
+    assert.equal('auditLogId' in response.engineResult, false);
+    assert.equal(screeningEvaluationCalls, 0);
+    assert.equal(adjudicationVerificationCalls, 0);
+    assert.equal(legacyResult.engineResult.isLegallyGrounded, isLegallyGrounded);
+    assert.equal('policyProof' in legacyResult.engineResult, true);
+  });
+}

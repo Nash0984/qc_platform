@@ -1,0 +1,557 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+// ─── Hoisted spy definitions ───────────────────────────────────────────────
+
+const {
+  mockContextValue,
+  mockTenantRlsContext,
+  mockRequestDb,
+  mockTenantDbSelect,
+  requireExecutionContextSpy,
+  whereSpy,
+  offsetSpy,
+  limitSpy,
+  orderBySpy,
+} = vi.hoisted(() => {
+  const mockContextValue = { value: null as Record<string, unknown> | null };
+  const mockTenantRlsContext = { value: null as Record<string, unknown> | null };
+  const mockRequestDb = { value: null as Record<string, unknown> | null };
+  const mockTenantDbSelect = vi.fn();
+  const requireExecutionContextSpy = vi.fn();
+  const whereSpy = vi.fn();
+  const offsetSpy = vi.fn();
+  const limitSpy = vi.fn();
+  const orderBySpy = vi.fn();
+  return {
+    mockContextValue,
+    mockTenantRlsContext,
+    mockRequestDb,
+    mockTenantDbSelect,
+    requireExecutionContextSpy,
+    whereSpy,
+    offsetSpy,
+    limitSpy,
+    orderBySpy,
+  };
+});
+
+// ─── Schema mock (minimal columns used by CasesRepository) ────────────────
+
+vi.mock('../../shared/schema', async () => {
+  const { pgTable, serial, varchar, integer, text } =
+    await import('drizzle-orm/pg-core');
+  const cases = pgTable('cases', {
+    id: serial('id'),
+    tenantId: varchar('tenant_id'),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }),
+    householdId: integer('household_id'),
+    status: text('status'),
+    program: text('program'),
+  });
+  return { cases };
+});
+
+vi.mock('../../cases/determinations/schema/eligibility.schema', async () => {
+  const { cases } = await import('../../shared/schema');
+  return { cases };
+});
+
+vi.mock('../../shared/schema/enums', () => ({
+  caseStatusEnum: {
+    enumValues: ['draft', 'active', 'approved', 'denied', 'closed'],
+  },
+  programEnum: { enumValues: ['SNAP', 'MEDICAID', 'TANF', 'CCAP', 'WIC'] },
+}));
+
+// ─── DB mock — builds the full drizzle-like query chain statically ─────────
+//
+//  Chain topology used by CasesRepository:
+//    findMany / findByX  : select().from().where()
+//    findOne / findOneById: select().from().limit(1).where()
+//    findPaginated       : select().from().orderBy().limit().offset().where()
+//                          select().from().orderBy().limit().where()          (cursor)
+//    findCasesForStaff   : select().from().orderBy().limit().offset().where()
+//                          select().from().orderBy().limit().where()          (cursor)
+//    findCaseForStaff    : select().from().where()
+
+vi.mock('../db', () => {
+  const makeFromChain = () => ({
+    // used by findMany, findCaseForStaff
+    where: (cond: unknown) => whereSpy(cond),
+    // used by findOne
+    limit: (n: number) => {
+      limitSpy(n);
+      return {
+        where: (cond: unknown) => whereSpy(cond),
+      };
+    },
+    // used by findPaginated / findCasesForStaff
+    orderBy: (...args: unknown[]) => {
+      orderBySpy(...args);
+      return {
+        limit: (n: number) => {
+          limitSpy(n);
+          return {
+            offset: (o: number) => {
+              offsetSpy(o);
+              return {
+                where: (cond: unknown) => whereSpy(cond),
+              };
+            },
+            where: (cond: unknown) => whereSpy(cond),
+          };
+        },
+      };
+    },
+  });
+
+  const db = {
+      select: vi.fn(() => ({ from: vi.fn(() => makeFromChain()) })),
+    };
+  mockTenantDbSelect.mockImplementation(() => ({
+    from: vi.fn(() => makeFromChain()),
+  }));
+  mockRequestDb.value = { select: mockTenantDbSelect };
+  return {
+    db,
+    tenantContextStore: {
+      getStore: () => mockTenantRlsContext.value,
+    },
+  };
+});
+
+// ─── ExecutionContext mock ─────────────────────────────────────────────────
+
+vi.mock('../middleware/executionContext', () => ({
+  getExecutionContext: vi.fn(() => mockContextValue.value),
+  requireExecutionContext: requireExecutionContextSpy,
+}));
+
+// ─── typeUtils passthrough ─────────────────────────────────────────────────
+
+vi.mock('../utils/typeUtils', () => ({
+  asType: (v: unknown) => v,
+}));
+
+// ─── Helpers ──────────────────────────────────────────────────────────────
+
+function setContext(ctx: Record<string, unknown> | null) {
+  mockContextValue.value = ctx;
+  mockTenantRlsContext.value = ctx
+    ? {
+        tenantId: ctx.tenantId,
+        rlsDb: mockRequestDb.value,
+      }
+    : null;
+}
+
+function wireWhere(rows: unknown[]) {
+  whereSpy.mockReturnValue(
+    Promise.resolve(rows as Parameters<typeof Promise.resolve>[0]),
+  );
+}
+
+const tenantACtx = {
+  tenantId: 'tenant-A',
+  jurisdictionId: 'CA',
+  userId: 'user-1',
+  roleLevel: 3,
+  traceId: 'trace-1',
+};
+
+const tenantBCtx = {
+  tenantId: 'tenant-B',
+  jurisdictionId: 'NY',
+  userId: 'user-2',
+  roleLevel: 3,
+  traceId: 'trace-2',
+};
+
+const platformAdminCtx = {
+  tenantId: 'tenant-A',
+  jurisdictionId: 'CA',
+  userId: 'admin-1',
+  roleLevel: 8,
+  traceId: 'trace-3',
+};
+
+const federalCtx = {
+  tenantId: 'FEDERAL',
+  jurisdictionId: 'FEDERAL',
+  userId: 'fed-1',
+  roleLevel: 5,
+  traceId: 'trace-4',
+};
+
+// ─── Import under test ────────────────────────────────────────────────────
+
+import { CasesRepository } from './cases.repository';
+
+// ─── Tests ────────────────────────────────────────────────────────────────
+
+describe('CasesRepository', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    // Default: queries resolve to empty rows
+    wireWhere([]);
+
+    // Default requireExecutionContext reads from the shared context value
+    requireExecutionContextSpy.mockImplementation(() => {
+      if (!mockContextValue.value)
+        throw new Error('SECURITY EXCEPTION: no execution context');
+      return mockContextValue.value;
+    });
+  });
+
+  // ── findByStatus ──────────────────────────────────────────────────────
+
+  describe('findByStatus', () => {
+    it('issues a db.select and applies a where clause for the status filter', async () => {
+      setContext(tenantACtx);
+      const { db } = await import('../db');
+      const repo = new CasesRepository();
+      await repo.findByStatus('active');
+      expect(db.select).toHaveBeenCalledOnce();
+      expect(whereSpy).toHaveBeenCalled();
+    });
+
+    it('returns the rows resolved by the db query', async () => {
+      setContext(tenantACtx);
+      const row = { id: 1, status: 'active', tenantId: 'tenant-A' };
+      wireWhere([row]);
+      const repo = new CasesRepository();
+      const result = await repo.findByStatus('active');
+      expect(result).toEqual([row]);
+    });
+  });
+
+  // ── findByProgram ─────────────────────────────────────────────────────
+
+  describe('findByProgram', () => {
+    it('issues a db.select and applies a where clause for the program filter', async () => {
+      setContext(tenantACtx);
+      const { db } = await import('../db');
+      const repo = new CasesRepository();
+      await repo.findByProgram('SNAP');
+      expect(db.select).toHaveBeenCalledOnce();
+      expect(whereSpy).toHaveBeenCalled();
+    });
+
+    it('returns the rows resolved by the db query', async () => {
+      setContext(tenantACtx);
+      const row = { id: 2, program: 'SNAP', tenantId: 'tenant-A' };
+      wireWhere([row]);
+      const repo = new CasesRepository();
+      const result = await repo.findByProgram('SNAP');
+      expect(result).toEqual([row]);
+    });
+  });
+
+  // ── findByHousehold ───────────────────────────────────────────────────
+
+  describe('findByHousehold', () => {
+    it('issues a db.select and applies a where clause for the householdId filter', async () => {
+      setContext(tenantACtx);
+      const { db } = await import('../db');
+      const repo = new CasesRepository();
+      await repo.findByHousehold(42);
+      expect(db.select).toHaveBeenCalledOnce();
+      expect(whereSpy).toHaveBeenCalled();
+    });
+
+    it('returns all cases for the given household', async () => {
+      setContext(tenantACtx);
+      const row = { id: 3, householdId: 42, tenantId: 'tenant-A' };
+      wireWhere([row]);
+      const repo = new CasesRepository();
+      const result = await repo.findByHousehold(42);
+      expect(result).toEqual([row]);
+    });
+  });
+
+  // ── findOneById ───────────────────────────────────────────────────────
+
+  describe('findOneById', () => {
+    it('calls limit(1) exactly once — never fetches more than one row', async () => {
+      setContext(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findOneById(99);
+      expect(limitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it('returns null when no matching case is found', async () => {
+      setContext(tenantACtx);
+      wireWhere([]);
+      const repo = new CasesRepository();
+      const result = await repo.findOneById(999);
+      expect(result).toBeNull();
+    });
+
+    it('returns the case when found', async () => {
+      setContext(tenantACtx);
+      const row = { id: 99, tenantId: 'tenant-A' };
+      wireWhere([row]);
+      const repo = new CasesRepository();
+      const result = await repo.findOneById(99);
+      expect(result).toEqual(row);
+    });
+  });
+
+  // ── findPaginated ──────────────────────────────────────────────────────
+
+  describe('findPaginated', () => {
+    it('offset mode: calls orderBy → limit → offset on the query chain', async () => {
+      setContext(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findPaginated([], 20, 40);
+      expect(orderBySpy).toHaveBeenCalled();
+      expect(limitSpy).toHaveBeenCalledWith(20);
+      expect(offsetSpy).toHaveBeenCalledWith(40);
+    });
+
+    it('offset mode: returns rows resolved by the chain', async () => {
+      setContext(tenantACtx);
+      const rows = [{ id: 1 }, { id: 2 }];
+      wireWhere(rows);
+      const repo = new CasesRepository();
+      const result = await repo.findPaginated([], 20, 0);
+      expect(result).toEqual(rows);
+    });
+
+    it('cursor mode: calls orderBy → limit but NOT offset', async () => {
+      setContext(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findPaginated([], 20, 0, 55);
+      expect(orderBySpy).toHaveBeenCalled();
+      expect(limitSpy).toHaveBeenCalledWith(20);
+      expect(offsetSpy).not.toHaveBeenCalled();
+    });
+
+    it('cursor mode: applies a gt(cases.id, cursor) filter via .where()', async () => {
+      setContext(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findPaginated([], 10, 0, 100);
+      expect(whereSpy).toHaveBeenCalled();
+    });
+
+    it('defaults to limit=50 and offset=0 when no arguments are provided', async () => {
+      setContext(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findPaginated();
+      expect(limitSpy).toHaveBeenCalledWith(50);
+      expect(offsetSpy).toHaveBeenCalledWith(0);
+    });
+  });
+
+  // ── findCasesForStaff — tenant isolation ──────────────────────────────
+
+  describe('findCasesForStaff — tenant isolation', () => {
+    it('reads the execution context to enforce tenant scoping', async () => {
+      setContext(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findCasesForStaff({}, 'eligibility_worker');
+      expect(requireExecutionContextSpy).toHaveBeenCalled();
+    });
+
+    it("non-admin staff: applies a where clause that limits results to caller's tenant", async () => {
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findCasesForStaff({}, 'eligibility_worker');
+      expect(whereSpy).toHaveBeenCalled();
+    });
+
+    it('executes protected case-list queries on the request-pinned database, not the global pool', async () => {
+      setContext(tenantACtx);
+      const { db } = await import('../db');
+      const repo = new CasesRepository();
+      await repo.findCasesForStaff({}, 'eligibility_worker');
+      expect(mockTenantDbSelect).toHaveBeenCalledOnce();
+      expect(db.select).not.toHaveBeenCalled();
+    });
+
+    it('throws "Access denied" when a non-admin staff has a FEDERAL tenantId', async () => {
+      setContext(federalCtx);
+      requireExecutionContextSpy.mockReturnValue(federalCtx);
+      const repo = new CasesRepository();
+      await expect(
+        repo.findCasesForStaff({}, 'eligibility_worker'),
+      ).rejects.toThrow('Access denied - staff must have tenant assignment');
+    });
+
+    it('denies platform_admin because tenant administration does not grant casework', async () => {
+      setContext(federalCtx);
+      requireExecutionContextSpy.mockReturnValue(federalCtx);
+      const repo = new CasesRepository();
+      await expect(
+        repo.findCasesForStaff({}, 'platform_admin'),
+      ).rejects.toThrow('role does not grant operational case access');
+    });
+
+    it('denies unknown roles before issuing a query', async () => {
+      setContext(tenantACtx);
+      const { db } = await import('../db');
+      const repo = new CasesRepository();
+      await expect(repo.findCasesForStaff({}, '')).rejects.toThrow(
+        'role does not grant operational case access',
+      );
+      expect(db.select).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when no tenant-pinned RLS database is present', async () => {
+      setContext(tenantACtx);
+      mockTenantRlsContext.value = null;
+      const repo = new CasesRepository();
+      await expect(repo.findCasesForStaff({}, 'eligibility_worker')).rejects.toThrow(
+        'tenant RLS context is required',
+      );
+    });
+
+    it('applies status filter when provided', async () => {
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findCasesForStaff({ status: 'active' }, 'eligibility_worker');
+      expect(whereSpy).toHaveBeenCalled();
+    });
+
+    it('applies program filter when provided', async () => {
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findCasesForStaff({ program: 'SNAP' }, 'eligibility_worker');
+      expect(whereSpy).toHaveBeenCalled();
+    });
+
+    it('cursor mode: skips offset — cursor is used as the pagination continuation point', async () => {
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findCasesForStaff({}, 'eligibility_worker', 25, 0, 200);
+      expect(offsetSpy).not.toHaveBeenCalled();
+      expect(limitSpy).toHaveBeenCalledWith(25);
+    });
+
+    it('offset mode: applies the given offset to the query chain', async () => {
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      const repo = new CasesRepository();
+      await repo.findCasesForStaff({}, 'eligibility_worker', 25, 50);
+      expect(offsetSpy).toHaveBeenCalledWith(50);
+    });
+  });
+
+  // ── findCaseForStaff — cross-tenant isolation ─────────────────────────
+
+  describe('findCaseForStaff — cross-tenant isolation', () => {
+    it('returns null when the case does not exist in the DB', async () => {
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      wireWhere([]);
+      const repo = new CasesRepository();
+      const result = await repo.findCaseForStaff(999, 'eligibility_worker');
+      expect(result).toBeNull();
+    });
+
+    it("returns the case when the caller's tenant matches the case's tenant", async () => {
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      const caseRow = { id: 1, tenantId: 'tenant-A', status: 'active' };
+      wireWhere([caseRow]);
+      const repo = new CasesRepository();
+      const result = await repo.findCaseForStaff(1, 'eligibility_worker');
+      expect(result).toEqual(caseRow);
+    });
+
+    it('uses the connection-pinned tenant database for single-case reads', async () => {
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      wireWhere([{ id: 2, tenantId: 'tenant-A' }]);
+      const { db } = await import('../db');
+      const repo = new CasesRepository();
+      await repo.findCaseForStaff(2, 'eligibility_worker');
+      expect(mockTenantDbSelect).toHaveBeenCalledOnce();
+      expect(db.select).not.toHaveBeenCalled();
+    });
+
+    it('BLOCKS cross-tenant access — throws when case belongs to a different tenant', async () => {
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      const caseRow = { id: 5, tenantId: 'tenant-B', status: 'active' };
+      wireWhere([caseRow]);
+      const repo = new CasesRepository();
+      await expect(
+        repo.findCaseForStaff(5, 'eligibility_worker'),
+      ).rejects.toThrow('Access denied - case belongs to different tenant');
+    });
+
+    it('BLOCKS cross-tenant access — tenant-B caller cannot read a tenant-A case', async () => {
+      setContext(tenantBCtx);
+      requireExecutionContextSpy.mockReturnValue(tenantBCtx);
+      const caseRow = { id: 7, tenantId: 'tenant-A', status: 'draft' };
+      wireWhere([caseRow]);
+      const repo = new CasesRepository();
+      await expect(
+        repo.findCaseForStaff(7, 'eligibility_worker'),
+      ).rejects.toThrow('Access denied - case belongs to different tenant');
+    });
+
+    it('BLOCKS access when the case has no tenantId set (null guard)', async () => {
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      const caseRow = { id: 8, tenantId: null, status: 'draft' };
+      wireWhere([caseRow]);
+      const repo = new CasesRepository();
+      await expect(
+        repo.findCaseForStaff(8, 'eligibility_worker'),
+      ).rejects.toThrow('Access denied - case belongs to different tenant');
+    });
+
+    it('denies platform_admin single-case lookup', async () => {
+      setContext(platformAdminCtx);
+      requireExecutionContextSpy.mockReturnValue(platformAdminCtx);
+      const repo = new CasesRepository();
+      await expect(repo.findCaseForStaff(10, 'platform_admin')).rejects.toThrow(
+        'role does not grant operational case access',
+      );
+    });
+
+    it('non-admin with FEDERAL tenantId throws even when the case exists', async () => {
+      setContext(federalCtx);
+      requireExecutionContextSpy.mockReturnValue(federalCtx);
+      const caseRow = { id: 11, tenantId: 'tenant-A', status: 'active' };
+      wireWhere([caseRow]);
+      const repo = new CasesRepository();
+      await expect(
+        repo.findCaseForStaff(11, 'eligibility_worker'),
+      ).rejects.toThrow('Access denied - staff must have tenant assignment');
+    });
+
+    it('cases from different tenants are never mixed — sequential calls with different contexts stay isolated', async () => {
+      const repo = new CasesRepository();
+
+      // tenant-A context can read its own case
+      const caseA = { id: 20, tenantId: 'tenant-A', status: 'active' };
+      setContext(tenantACtx);
+      requireExecutionContextSpy.mockReturnValue(tenantACtx);
+      wireWhere([caseA]);
+      const resultA = await repo.findCaseForStaff(20, 'eligibility_worker');
+      expect(resultA).toEqual(caseA);
+
+      // tenant-B context is blocked from reading tenant-A's case
+      setContext(tenantBCtx);
+      requireExecutionContextSpy.mockReturnValue(tenantBCtx);
+      wireWhere([caseA]);
+      await expect(
+        repo.findCaseForStaff(20, 'eligibility_worker'),
+      ).rejects.toThrow('Access denied - case belongs to different tenant');
+
+      // tenant-B context can read its own case
+      const caseB = { id: 21, tenantId: 'tenant-B', status: 'active' };
+      wireWhere([caseB]);
+      const resultB = await repo.findCaseForStaff(21, 'eligibility_worker');
+      expect(resultB).toEqual(caseB);
+    });
+  });
+});

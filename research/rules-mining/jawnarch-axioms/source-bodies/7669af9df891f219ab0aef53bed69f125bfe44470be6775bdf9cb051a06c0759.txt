@@ -1,0 +1,32 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { getPolicyChanges } from '../../engine/z3/policyManualQuery.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const logger = createLogger('policyChanges');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('eligibility_worker'));
+
+/** @apiDoc {"title":"List ","auth":"user","description":"Returns a list of policychanges records in the Policy domain. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const changes = await getPolicyChanges(100);
+        res.json({ data: changes, total: changes.length });
+      } catch (error) {
+        logger.error('Failed to fetch policy changes', {
+          error: safeError(error, 'Internal server error'),
+        });
+        next(error);
+      }
+    },
+  ),
+);
+
+export default router;

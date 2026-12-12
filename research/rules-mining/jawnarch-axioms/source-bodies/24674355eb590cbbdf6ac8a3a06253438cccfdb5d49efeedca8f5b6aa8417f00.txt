@@ -1,0 +1,62 @@
+/**
+ * GET /api/qc/regression-trees
+ *
+ * Returns SNAP QC CART structures for all 53 source jurisdictions. Trees are
+ * parsed from the pinned Giannella PDFs; terminal means are rounded to the
+ * nearest dollar in the published charts.
+ *
+ * Consumed by: portal/pages/admin/RegressionTreeView (embedded in SystemMapHub)
+ * Auth: requireAuth + enforceTenantIsolation (via authedIsolated in complianceRoutes)
+ * Role gate: any authenticated staff user (SystemMapHub itself is platform_admin only)
+ *
+ * Optional query parameter:
+ *   jurisdiction — comma-separated state/territory codes to filter (e.g. DC,MD,GU)
+ *
+ * @apiDoc { "title": "QC Regression Trees", "auth": "required", "description":
+ *   "Returns source-backed SNAP QC CART structures from the pinned Giannella revision.",
+ *   "queryParams": { "jurisdiction": "string (optional, comma-separated codes)" } }
+ */
+
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import {
+  SNAP_QC_CART_TREES,
+  SNAP_QC_CART_SOURCE,
+  SNAP_QC_CART_MODEL_META,
+  type RegressionTreesResponse,
+} from '../../shared/qcRegressionTrees';
+
+const router = Router();
+
+router.get('/', (req: Request, res: Response): void => {
+  const { jurisdiction } = req.query as Record<string, string | undefined>;
+
+  const filter = jurisdiction
+    ? new Set(
+        jurisdiction
+          .toUpperCase()
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      )
+    : null;
+
+  const trees = filter
+    ? SNAP_QC_CART_TREES.filter((t) => filter.has(t.jurisdiction))
+    : SNAP_QC_CART_TREES;
+
+  const totalNodes = trees.reduce((sum, t) => sum + t.nodeCount, 0);
+
+  res.json({
+    trees,
+    meta: {
+      totalJurisdictions: trees.length,
+      totalNodes,
+      source: SNAP_QC_CART_SOURCE,
+      sourceRevision: SNAP_QC_CART_MODEL_META.sourceRevision,
+      valuePrecision: SNAP_QC_CART_MODEL_META.valuePrecision,
+    },
+  } satisfies RegressionTreesResponse);
+});
+
+export default router;

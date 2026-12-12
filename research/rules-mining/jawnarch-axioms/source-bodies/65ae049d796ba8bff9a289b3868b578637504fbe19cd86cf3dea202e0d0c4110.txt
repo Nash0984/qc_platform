@@ -1,0 +1,320 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * SNAP Work Requirement Notices API Routes
+ *
+ * Per Task 22 requirements:
+ * - Basic Work Rules, Job Search, ABAWD Time Limit notices
+ * - Fair hearing rights
+ * - Good cause exceptions
+ * - Spanish language support
+ *
+ * References: 7 CFR 273.7, 7 CFR 273.24, 7 CFR 273.15, FNS Annotated Guidance
+ */
+
+import { Router, Request, Response } from 'express';
+import { workRequirementNoticesService } from '../../communications/notices/workRequirementNotices.service';
+import { logger } from '../shared/logger.service';
+import {
+  requireAuth,
+  requireStaff,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { explicitTenantScopeId } from '../middleware/explicitTenantScope';
+
+import { z } from 'zod';
+
+const WorkRequirementNoticesPostSchema = z.object({
+  noticeType: z.string(),
+  languageCode: z.string().optional(),
+  caseId: z.string().optional(),
+  clientCaseId: z.string().optional(),
+  clientName: z.string().optional(),
+  monthsUsed: z.string().optional(),
+  monthsRemaining: z.string().optional(),
+  periodEndDate: z.string().optional(),
+  customVariables: z.string().optional(),
+});
+
+const router = Router();
+
+router.use(requireAuth, requireStaff);
+router.use(requireMinimumRole('eligibility_worker'));
+router.use((req: Request, res: Response, next) => {
+  if (!explicitTenantScopeId(req.user?.tenantId)) {
+    return res.status(403).json({
+      success: false,
+      error: 'Tenant context is required for this operation',
+      code: 'TENANT_SCOPE_REQUIRED',
+    });
+  }
+  next();
+});
+
+function getTenantId(req: Request): string {
+  return req.user!.tenantId!;
+}
+
+/** @apiDoc {"title":"List Templates","auth":"none","description":"Returns a list of templates records in the Other domain. No authentication required."} */
+router.get(
+  '/templates',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const languageCode =
+        typeof req.query.language === 'string' ? req.query.language : undefined;
+
+      const templates =
+        await workRequirementNoticesService.getAllNoticeTemplates(
+          tenantId,
+          languageCode,
+        );
+
+      res.json({ templates });
+    } catch (error) {
+      logger.error('Error fetching notice templates:', error as Error);
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch notice templates' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Template","auth":"none","description":"Returns a single templates record by the provided identifier. No authentication required."} */
+router.get(
+  '/templates/:noticeType',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const noticeType = req.params.noticeType as string;
+      const languageCode =
+        typeof req.query.language === 'string' ? req.query.language : 'en';
+
+      const template = await workRequirementNoticesService.getNoticeTemplate(
+        tenantId,
+        noticeType,
+        languageCode,
+      );
+
+      if (!template) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Notice template not found' });
+      }
+
+      const sections =
+        await workRequirementNoticesService.getNoticeTemplateSections(
+          template.id,
+        );
+
+      res.json({ template, sections });
+    } catch (error) {
+      logger.error('Error fetching notice template:', error as Error);
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch notice template' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Notice Types","auth":"none","description":"Returns a list of notice types records in the Other domain. No authentication required."} */
+router.get(
+  '/notice-types',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const noticeTypes =
+        await workRequirementNoticesService.getNoticeTypeConfigs(tenantId);
+      res.json({ noticeTypes });
+    } catch (error) {
+      logger.error('Error fetching notice types:', error as Error);
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch notice types' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Good Cause Exceptions","auth":"none","description":"Returns a list of good cause exceptions records in the Other domain. No authentication required."} */
+router.get(
+  '/good-cause-exceptions',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const exceptions =
+        await workRequirementNoticesService.getGoodCauseExceptions(tenantId);
+      res.json({ exceptions });
+    } catch (error) {
+      logger.error('Error fetching good cause exceptions:', error as Error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch good cause exceptions',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Fair Hearing","auth":"none","description":"Returns a list of fair hearing records in the Other domain. No authentication required."} */
+router.get(
+  '/fair-hearing',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const languageCode =
+        typeof req.query.language === 'string' ? req.query.language : 'en';
+
+      const content = await workRequirementNoticesService.getFairHearingContent(
+        tenantId,
+        languageCode,
+      );
+
+      res.json({ content });
+    } catch (error) {
+      logger.error('Error fetching fair hearing content:', error as Error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch fair hearing content',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Config","auth":"none","description":"Returns a list of config records in the Other domain. No authentication required."} */
+router.get(
+  '/config',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const languageCode =
+        typeof req.query.language === 'string' ? req.query.language : 'en';
+
+      const config = await workRequirementNoticesService.getNoticeContentConfig(
+        tenantId,
+        languageCode,
+      );
+
+      res.json({ config });
+    } catch (error) {
+      logger.error('Error fetching notice config:', error as Error);
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch notice config' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Languages","auth":"none","description":"Returns a list of languages records in the Other domain. No authentication required."} */
+router.get(
+  '/languages',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const languages =
+        await workRequirementNoticesService.getSupportedLanguages(tenantId);
+      res.json({ languages });
+    } catch (error) {
+      logger.error('Error fetching supported languages:', error as Error);
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch supported languages' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Stats","auth":"none","description":"Returns a list of stats records in the Other domain. No authentication required."} */
+router.get(
+  '/stats',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const stats =
+        await workRequirementNoticesService.getNoticeStats(tenantId);
+      res.json({ stats });
+    } catch (error) {
+      logger.error('Error fetching notice stats:', error as Error);
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch notice stats' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Generate","auth":"none","description":"Generates a new generate artifact. No authentication required.","requestShape":{"noticeType":"required","languageCode":"required","caseId":"required","clientCaseId":"required","clientName":"required","monthsUsed":"required","monthsRemaining":"required","periodEndDate":"required","customVariables":"required"}} */
+router.post(
+  '/generate',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const tenantId = getTenantId(req);
+      const _parsed0 = WorkRequirementNoticesPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const {
+        noticeType,
+        languageCode = 'en',
+        caseId,
+        clientCaseId,
+        clientName,
+        monthsUsed,
+        monthsRemaining,
+        periodEndDate,
+        customVariables,
+      } = req.body;
+
+      if (!noticeType) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'noticeType is required' });
+      }
+
+      const result = await workRequirementNoticesService.generateWorkNotice(
+        tenantId,
+        noticeType,
+        languageCode,
+        {
+          caseId,
+          clientCaseId,
+          clientName,
+          monthsUsed,
+          monthsRemaining,
+          periodEndDate,
+          customVariables,
+        },
+      );
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'WORK_REQUIREMENT_NOTICE_CREATE',
+          resource: 'work_requirement_notice',
+          resourceId: String(caseId || clientCaseId || 'generated'),
+          details: {
+            tenantId,
+            noticeType,
+            languageCode,
+            clientName,
+            caseId,
+            clientCaseId,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      logger.error('Error generating notice:', error as Error);
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to generate notice' });
+    }
+  }),
+);
+
+export default router;

@@ -1,0 +1,285 @@
+import { getDb } from './../../../api/infrastructure/database.ts';
+import { communityNavigatorKpis, type CommunityNavigatorKpi, type InsertCommunityNavigatorKpi } from './schema/gamification.schema';
+import { eq, and, desc, sql } from 'drizzle-orm';
+import { badgeEvaluationService } from './badgeEvaluation.service';
+import { logger } from '../../../api/shared/logger.service';
+import { castTo } from './../../../api/utils/castTo.ts';
+
+// ============================================================================
+// NAVIGATOR KPIS
+// ============================================================================
+//
+// Badge auto-award invocation chain (Task #1304):
+//
+//   KPI write event (case closed, cross-enrollment identified, etc.)
+//     └─▶ kpiTrackingService.track*()           [kpiTracking.service.ts]
+//           └─▶ kpiRepo.createNavigatorKpi()    [this file — insert path]
+//                 OR kpiRepo.updateNavigatorKpi()[this file — update path]
+//                   └─▶ badgeEvaluationService.evaluateAndAward()
+//                         — fire-and-forget, never awaited in hot path
+//                         — checks 8 KPI thresholds against community_navigator_kpis
+//                         — awards eligible badges via INSERT … ON CONFLICT DO NOTHING
+//                         — UNIQUE (community_navigator_id, badge_code) enforces idempotency at DB level
+//                         — fires BADGE_AWARD notification only when a new row is inserted
+//                           (onConflictDoNothing → returning() empty array suppresses dup notifs)
+//
+// Cross-enrollment → first_cross_enrollment badge path specifically:
+//   crossEnrollmentTrigger.service.ts → kpiTrackingService.trackCrossEnrollmentIdentified()
+//     → updateKpiPeriod (all 4 periods) → kpiRepo.create/updateNavigatorKpi
+//       → badgeEvaluationService.evaluateAndAward → awards first_cross_enrollment
+//         when allTimeCrossEnrollments >= 1 (+ cross_enrollment_10_monthly when monthly >= 10)
+//
+// ============================================================================
+
+/**
+ * Shape returned by getAllNavigatorKpis — one aggregated row per navigator.
+ * Only includes columns that actually exist in the live community_navigator_kpis table.
+ * The Drizzle schema has diverged (extra columns cases_opened,
+ * client_satisfaction_score, and metadata do not exist in the DB), so we
+ * expose a typed DTO rather than NavigatorKpi to keep the contract explicit.
+ */
+export interface TeamKpiRow {
+  id: string;
+  navigatorId: string;
+  navigatorName: string | null;
+  countyId: string | null;
+  periodType: string;
+  periodStart: Date;
+  periodEnd: Date;
+  casesClosed: number | null;
+  casesApproved: number | null;
+  casesDenied: number | null;
+  successRate: number | null;
+  totalBenefitsSecured: number | null;
+  avgBenefitPerCase: number | null;
+  highValueCases: number | null;
+  avgResponseTime: number | null;
+  avgCaseCompletionTime: number | null;
+  documentsProcessed: number | null;
+  documentsVerified: number | null;
+  avgDocumentQuality: number | null;
+  crossEnrollmentsIdentified: number | null;
+  aiRecommendationsAccepted: number | null;
+  performanceScore: number | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface TeamKpiFilter {
+  periodType: string;
+  countyId?: string;
+  /** Restrict rows to those whose period_start falls on or after this date */
+  dateFrom?: Date;
+  /** Restrict rows to those whose period_start falls on or before this date */
+  dateTo?: Date;
+}
+
+export async function getLatestNavigatorKpi(
+  navigatorId: string,
+  periodType: string,
+): Promise<CommunityNavigatorKpi | undefined> {
+  const [kpi] = await getDb()
+    .select()
+    .from(communityNavigatorKpis)
+    .where(
+      and(
+        eq(communityNavigatorKpis.communityNavigatorId, navigatorId),
+        eq(communityNavigatorKpis.periodType, periodType),
+      ),
+    )
+    .orderBy(desc(communityNavigatorKpis.createdAt))
+    .limit(1);
+  return kpi || undefined;
+}
+
+export async function createNavigatorKpi(
+  data: InsertCommunityNavigatorKpi,
+): Promise<CommunityNavigatorKpi> {
+  const [kpi] = await getDb()
+    .insert(communityNavigatorKpis)
+    .values(data)
+    .returning();
+  // Fire badge evaluation after the insert resolves — fire-and-forget, never awaited.
+  badgeEvaluationService
+    .evaluateAndAward(kpi.communityNavigatorId)
+    .catch((err) => {
+      logger.warn('[kpi.repository] Badge evaluation failed after insert', {
+        navigatorId: kpi.communityNavigatorId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    });
+  return kpi;
+}
+
+export async function updateNavigatorKpi(
+  id: number,
+  data: Partial<InsertCommunityNavigatorKpi>,
+): Promise<CommunityNavigatorKpi> {
+  const [updated] = await getDb()
+    .update(communityNavigatorKpis)
+    .set({ ...data, updatedAt: new Date() })
+    .where(eq(communityNavigatorKpis.id, id))
+    .returning();
+  // Fire badge evaluation after the update resolves — fire-and-forget, never awaited.
+  badgeEvaluationService
+    .evaluateAndAward(updated.communityNavigatorId)
+    .catch((err) => {
+      logger.warn('[kpi.repository] Badge evaluation failed after update', {
+        navigatorId: updated.communityNavigatorId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    });
+  return updated;
+}
+
+/**
+ * Compute the start of the CURRENT period for a given periodType.
+ * Only used as the default lower-bound when no explicit dateFrom is provided.
+ */
+function currentPeriodStart(periodType: string): Date {
+  const now = new Date();
+  switch (periodType) {
+    case 'daily':
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    case 'weekly': {
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const weekStart = new Date(today);
+      weekStart.setDate(today.getDate() - today.getDay());
+      return weekStart;
+    }
+    case 'monthly':
+      return new Date(now.getFullYear(), now.getMonth(), 1);
+    case 'all_time':
+    default:
+      return new Date('2024-01-01');
+  }
+}
+
+/**
+ * Minimum epoch used as an open lower bound when the caller supplies only
+ * a dateTo but no dateFrom — ensures all historical rows are included.
+ */
+const EPOCH_START = new Date('2000-01-01');
+
+/**
+ * Return live, aggregated KPI rows for the supervisor team dashboard.
+ *
+ * Results are aggregated with GROUP BY community_navigator_id so that one row per
+ * navigator is always returned — even when the date range spans multiple
+ * stored period rows (e.g. three monthly rows for Jan–Mar).  Additive
+ * metrics (cases_closed, etc.) are summed; rate/quality metrics are averaged.
+ *
+ * Uses raw SQL because the Drizzle schema has diverged from the live table
+ * (extra columns cases_opened, client_satisfaction_score, metadata are in the
+ * ORM schema but do not exist in the DB).  The result is typed via TeamKpiRow.
+ *
+ * Date bound semantics:
+ *   - If neither dateFrom nor dateTo is supplied → default lower bound is
+ *     currentPeriodStart(periodType) (existing behavior).
+ *   - If dateFrom is supplied → use it as-is.
+ *   - If only dateTo is supplied (no dateFrom) → lower bound is EPOCH_START
+ *     so the full history up to dateTo is included.
+ */
+export async function getAllNavigatorKpis(
+  filter: TeamKpiFilter,
+): Promise<TeamKpiRow[]>;
+/** @deprecated Pass a TeamKpiFilter object; this overload exists for backward compat */
+export async function getAllNavigatorKpis(
+  periodType: string,
+  countyId?: string,
+): Promise<TeamKpiRow[]>;
+export async function getAllNavigatorKpis(
+  filterOrPeriodType: TeamKpiFilter | string,
+  countyIdArg?: string,
+): Promise<TeamKpiRow[]> {
+  const filter: TeamKpiFilter =
+    typeof filterOrPeriodType === 'string'
+      ? { periodType: filterOrPeriodType, countyId: countyIdArg }
+      : filterOrPeriodType;
+
+  const { periodType, countyId, dateFrom, dateTo } = filter;
+
+  // Determine the effective lower bound for period_start:
+  // - explicit dateFrom wins
+  // - if only dateTo is given, use a far-past epoch so no records are excluded
+  // - otherwise default to the natural start of the current period
+  const effectiveDateFrom: Date =
+    dateFrom != null
+      ? dateFrom
+      : dateTo != null
+        ? EPOCH_START
+        : currentPeriodStart(periodType);
+
+  // Aggregated SELECT — one row per navigator, summing counts and averaging rates.
+  const AGGREGATED_COLS = sql`
+    MIN(id)                                          AS id,
+    community_navigator_id                            AS "navigatorId",
+    (SELECT NULLIF(TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')), '')
+       FROM users WHERE id::text = community_navigator_id LIMIT 1)
+                                                     AS "navigatorName",
+    MAX(county_id)                                   AS "countyId",
+    period_type                                      AS "periodType",
+    MIN(period_start)                                AS "periodStart",
+    MAX(period_end)                                  AS "periodEnd",
+    SUM(cases_closed)                                AS "casesClosed",
+    SUM(cases_approved)                              AS "casesApproved",
+    SUM(cases_denied)                                AS "casesDenied",
+    AVG(success_rate)                                AS "successRate",
+    SUM(total_benefits_secured)                      AS "totalBenefitsSecured",
+    AVG(avg_benefit_per_case)                        AS "avgBenefitPerCase",
+    SUM(high_value_cases)                            AS "highValueCases",
+    AVG(avg_response_time)                           AS "avgResponseTime",
+    AVG(avg_case_completion_time)                    AS "avgCaseCompletionTime",
+    SUM(documents_processed)                         AS "documentsProcessed",
+    SUM(documents_verified)                          AS "documentsVerified",
+    AVG(avg_document_quality)                        AS "avgDocumentQuality",
+    SUM(cross_enrollments_identified)                AS "crossEnrollmentsIdentified",
+    SUM(ai_recommendations_accepted)                 AS "aiRecommendationsAccepted",
+    AVG(performance_score)                           AS "performanceScore",
+    MIN(created_at)                                  AS "createdAt",
+    MAX(updated_at)                                  AS "updatedAt"
+  `;
+
+  let query: ReturnType<typeof sql>;
+
+  if (countyId && dateTo) {
+    query = sql`
+      SELECT ${AGGREGATED_COLS}
+      FROM community_navigator_kpis
+      WHERE period_type = ${periodType}
+        AND period_start >= ${effectiveDateFrom}
+        AND period_start <= ${dateTo}
+        AND county_id = ${countyId}
+      GROUP BY community_navigator_id, period_type
+      ORDER BY MAX(updated_at) DESC`;
+  } else if (countyId) {
+    query = sql`
+      SELECT ${AGGREGATED_COLS}
+      FROM community_navigator_kpis
+      WHERE period_type = ${periodType}
+        AND period_start >= ${effectiveDateFrom}
+        AND county_id = ${countyId}
+      GROUP BY community_navigator_id, period_type
+      ORDER BY MAX(updated_at) DESC`;
+  } else if (dateTo) {
+    query = sql`
+      SELECT ${AGGREGATED_COLS}
+      FROM community_navigator_kpis
+      WHERE period_type = ${periodType}
+        AND period_start >= ${effectiveDateFrom}
+        AND period_start <= ${dateTo}
+      GROUP BY community_navigator_id, period_type
+      ORDER BY MAX(updated_at) DESC`;
+  } else {
+    query = sql`
+      SELECT ${AGGREGATED_COLS}
+      FROM community_navigator_kpis
+      WHERE period_type = ${periodType}
+        AND period_start >= ${effectiveDateFrom}
+      GROUP BY community_navigator_id, period_type
+      ORDER BY MAX(updated_at) DESC`;
+  }
+
+  const result = await getDb().execute<Record<string, unknown>>(query);
+  return castTo<TeamKpiRow[]>(result.rows);
+}

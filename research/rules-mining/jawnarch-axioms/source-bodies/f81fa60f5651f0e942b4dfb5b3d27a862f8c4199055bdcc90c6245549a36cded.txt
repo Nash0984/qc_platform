@@ -1,0 +1,24 @@
+interface EligibilityWorkerReminderParams {
+  eligibilityWorkerName: string;
+  caseId: string;
+  checkpointName: string | null;
+  dueDate: string;
+  daysUntil: number;
+}
+
+export function eligibilityWorkerReminderTemplate(
+  params: EligibilityWorkerReminderParams,
+) {
+  const { eligibilityWorkerName, caseId, checkpointName, dueDate, daysUntil } =
+    params;
+  const urgency = daysUntil <= 1 ? 'URGENT: ' : '';
+
+  return {
+    subject: `${urgency}BAR Checkpoint Reminder - Case ${caseId}`,
+    html: `<p>Dear ${eligibilityWorkerName},</p>
+<p>This is a reminder that the checkpoint <strong>${checkpointName || 'Unnamed'}</strong> for case <strong>${caseId}</strong> is due on <strong>${dueDate}</strong> (${daysUntil} day${daysUntil !== 1 ? 's' : ''} remaining).</p>
+<p>Please ensure all required documentation and actions are completed before the deadline.</p>
+<p>Thank you,<br/>jawn_benefits Access Review System</p>`,
+    text: `Dear ${eligibilityWorkerName},\n\nThis is a reminder that the checkpoint "${checkpointName || 'Unnamed'}" for case ${caseId} is due on ${dueDate} (${daysUntil} day(s) remaining).\n\nPlease ensure all required documentation and actions are completed before the deadline.\n\nThank you,\njawn_benefits Access Review System`,
+  };
+}

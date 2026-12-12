@@ -1,0 +1,93 @@
+import { AsyncLocalStorage } from 'async_hooks';
+import type { Request, Response, NextFunction } from 'express';
+import { ROLE_LEVEL } from '../../shared/schema/enums';
+import type { ExecutionContext } from '@workspace/domain-contracts/execution-context';
+
+export const executionContextStore = new AsyncLocalStorage<ExecutionContext>();
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      executionContext?: ExecutionContext;
+      requestId?: string;
+    }
+  }
+}
+
+/**
+ * Assembles ExecutionContext from req.user + req.tenant + request metadata,
+ * attaches it to req.executionContext, and runs the downstream handler
+ * inside AsyncLocalStorage so service-layer code can read it without
+ * threading the context through every function call.
+ *
+ * Must be registered AFTER requireAuth + detectTenantContext.
+ */
+export function attachExecutionContext(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const user = req.user;
+  if (!user) {
+    return next();
+  }
+
+  const traceId =
+    (req.headers['x-trace-id'] as string) ||
+    (req.headers['x-request-id'] as string) ||
+    req.requestId ||
+    crypto.randomUUID();
+
+  // Jurisdiction is derived from TenantContext (canonical) — never from AuthUser.
+  // Priority: explicit header override → tenant jurisdictionCode (from jurisdiction_profiles) →
+  // tenant slug uppercased (legacy fallback) → FEDERAL for unenrolled tenants.
+  const tenantStateCode =
+    (req.headers['x-jurisdiction-id'] as string) ||
+    req.tenant?.tenant?.jurisdictionCode ||
+    req.tenant?.tenant?.slug?.toUpperCase() ||
+    'us';
+
+  const ctx: ExecutionContext = {
+    tenantId: user.tenantId || req.tenant?.tenant?.id || 'us',
+    jurisdictionId: tenantStateCode,
+    userId: user.id,
+    roleLevel: ROLE_LEVEL[user.role as keyof typeof ROLE_LEVEL] ?? 0,
+    traceId,
+    jurisdictionCode: req.tenant?.tenant?.jurisdictionCode || undefined,
+    requestId: req.requestId,
+    sessionId: req.session?.id,
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent'],
+    timestamp: new Date(),
+  };
+
+  req.executionContext = ctx;
+
+  executionContextStore.run(ctx, () => {
+    next();
+  });
+}
+
+/**
+ * Retrieves the current ExecutionContext from AsyncLocalStorage.
+ * Returns null outside of a request context (e.g., background jobs).
+ */
+export function getExecutionContext(): ExecutionContext | null {
+  return executionContextStore.getStore() ?? null;
+}
+
+/**
+ * Returns the ExecutionContext or throws — use in service methods that
+ * must only be called within a request lifecycle.
+ */
+export function requireExecutionContext(): ExecutionContext {
+  const ctx = getExecutionContext();
+  if (!ctx) {
+    throw new Error(
+      '[ExecutionContext] No context found. ' +
+        'Ensure attachExecutionContext middleware is registered before this service call.',
+    );
+  }
+  return ctx;
+}

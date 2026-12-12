@@ -1,0 +1,250 @@
+/**
+ * Product-local QC verification contract.
+ *
+ * This router is deliberately implemented in jawn_iee.  The standalone QC
+ * application has the same HTTP contract, but it is not an authority for the
+ * integrated product and is never used as a runtime fallback.
+ */
+import { Router, type Request } from 'express';
+import { randomUUID, createHash } from 'node:crypto';
+import { z } from 'zod';
+import { and, eq } from 'drizzle-orm';
+import { requireMinimumRole, requirePermission } from '../middleware/auth';
+import { getTenantDb } from '../db';
+import {
+  qcGatewaySubmissions,
+} from '../../quality-control/prediction/schema/mlPlatform.schema';
+import { snapErrorPredictionService } from '../../quality-control/prediction/snapErrorPrediction.service';
+import capabilityManifest from '../../quality-control/qc-capability.manifest.json';
+import { QcSubmittedProgramCode } from './qcSubmissionProgram.schema';
+
+const router = Router();
+
+const CaseSubmission = z.object({
+  caseId: z.string().min(1),
+  programCode: QcSubmittedProgramCode,
+  householdSize: z.number().int().nonnegative(),
+  grossMonthlyIncome: z.number().finite().nonnegative(),
+  netMonthlyIncome: z.number().finite().nonnegative().optional(),
+  childrenCount: z.number().int().nonnegative().optional(),
+  state: z.string().min(2).max(3),
+  abawd: z
+    .object({
+      applicable: z.boolean(),
+      age: z.number().optional(),
+      workHoursPerWeek: z.number().optional(),
+      exemptionCategory: z.string().optional(),
+      communityEngagementDocumented: z.boolean().optional(),
+    })
+    .optional(),
+  existingDetermination: z.enum(['eligible', 'ineligible', 'pending']).optional(),
+  determinationDate: z.string().optional(),
+  vita: z.record(z.unknown()).optional(),
+  section8: z.record(z.unknown()).optional(),
+  ccdf: z.record(z.unknown()).optional(),
+  sebt: z.record(z.unknown()).optional(),
+  unearnedMonthlyIncome: z.number().finite().optional(),
+  shelterMonthlyCents: z.number().finite().nonnegative().optional(),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+const SubmitSchema = z.union([
+  CaseSubmission,
+  z.object({
+    cases: z.array(CaseSubmission).min(1).max(1000),
+    batchMetadata: z.record(z.unknown()).optional(),
+  }),
+]);
+
+function tenantId(req: Request): string | undefined {
+  return req.tenant?.tenant?.id ?? req.user?.tenantId;
+}
+
+function auditHash(value: unknown): string {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+function unavailableResult(
+  submissionId: string,
+  c: z.infer<typeof CaseSubmission>,
+  reason: string,
+) {
+  return {
+    submissionId,
+    caseId: c.caseId,
+    tenantId: '',
+    status: 'unknown' as const,
+    riskScore: 0,
+    errorRiskBand: 'unknown' as const,
+    evaluationBasis: 'No approved local model authority',
+    flags: [],
+    proofTrace: {
+      solver: 'rule-engine' as const,
+      verdict: 'UNKNOWN' as const,
+      rulesApplied: [],
+      satisfiedConstraints: [],
+      auditHash: auditHash({ submissionId, caseId: c.caseId, reason }),
+    },
+    errorPrediction: {
+      predictedErrorRate: 0,
+      confidence: 0,
+      predictionStatus: 'unavailable' as const,
+      primaryErrorCategories: [],
+      fns310Categories: [],
+    },
+    processedAt: new Date().toISOString(),
+    methodologyNote: reason,
+  };
+}
+
+/** GET /api/qc/capabilities */
+router.get('/capabilities', requirePermission('qc:read'), (_req, res) => {
+  res.json({
+    productId: 'jawn_iee',
+    implementation: 'product_local',
+    authoritativeDatabase: 'jawn_iee',
+    capabilities: capabilityManifest.capabilities.map((capability) => capability.id),
+    modelIdentities: capabilityManifest.modelIdentities.map((model) => model.id),
+  });
+});
+
+/** POST /api/qc/submit */
+router.post(
+  '/submit',
+  requireMinimumRole('qc_reviewer'),
+  async (req, res, next) => {
+    try {
+      const parsed = SubmitSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid QC submission', details: parsed.error.flatten() });
+        return;
+      }
+      const scopedTenant = tenantId(req);
+      if (!scopedTenant) {
+        res.status(403).json({ error: 'Tenant context is required' });
+        return;
+      }
+      const raw = parsed.data as
+        | z.infer<typeof CaseSubmission>
+        | { cases: Array<z.infer<typeof CaseSubmission>> };
+      const items = 'cases' in raw ? raw.cases : [raw];
+      const submissionId = randomUUID();
+      const results = [];
+      for (const item of items) {
+        // The established program dispatcher invokes every product-local model.
+        // Non-numeric external IDs are retained verbatim and fail closed because
+        // no authoritative case feature row can be established for them.
+        const numericCaseId = /^\d+$/.test(item.caseId);
+        if (!numericCaseId) {
+          results.push({ ...unavailableResult(submissionId, item, 'Authoritative case features are unavailable for this external case identifier.'), tenantId: scopedTenant });
+          continue;
+        }
+        const prediction = await snapErrorPredictionService.predictProgramPaymentError(
+          item.caseId,
+          item.state,
+          item.programCode === 'PHILADELPHIA' ? 'PHL' : item.programCode,
+        );
+        if (!prediction.available || prediction.predictionStatus === 'unavailable') {
+          results.push({
+            ...unavailableResult(
+              submissionId,
+              item,
+              prediction.unavailableReason ??
+                'Approved local model authority or feature evidence is unavailable.',
+            ),
+            tenantId: scopedTenant,
+          });
+          continue;
+        }
+        const riskScore = Math.round((prediction.compositeProbability ?? 0) * 100);
+        results.push({
+          submissionId,
+          caseId: item.caseId,
+          tenantId: scopedTenant,
+          status: riskScore >= 50 ? 'flagged' : 'verified',
+          riskScore,
+          errorRiskBand: prediction.errorRiskBand,
+          evaluationBasis: prediction.citedResearch,
+          flags: [],
+          proofTrace: {
+            solver: 'rule-engine' as const,
+            verdict: 'SAT' as const,
+            rulesApplied: prediction.topPredictors.map((p) => p.feature),
+            satisfiedConstraints: [],
+            auditHash: auditHash(prediction),
+          },
+          errorPrediction: {
+            predictedErrorRate: prediction.compositeProbability ?? 0,
+            confidence: prediction.confidence,
+            predictionStatus: 'available' as const,
+            primaryErrorCategories: prediction.topPredictors.map((p) => p.feature),
+            fns310Categories: prediction.fnsElementAttribution.map((e) => e.code),
+          },
+          processedAt: new Date().toISOString(),
+          methodologyNote: prediction.citedResearch,
+        });
+      }
+      await getTenantDb().insert(qcGatewaySubmissions).values({
+        submissionId,
+        tenantId: scopedTenant,
+        requestPayload: parsed.data,
+        resultPayload: results,
+        accepted: results.length,
+        rejected: 0,
+        status: 'complete',
+      });
+      const predictionsAvailable = results.filter(
+        (r) => r.errorPrediction.predictionStatus === 'available',
+      ).length;
+      res.status(202).json({
+        submissionId,
+        accepted: results.length,
+        rejected: 0,
+        predictionsAvailable,
+        predictionsUnavailable: results.length - predictionsAvailable,
+        status: 'complete',
+        resultsUrl: `/api/qc/results/${submissionId}`,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/** GET /api/qc/results/:caseId */
+router.get('/results/:submissionId', requirePermission('qc:read'), async (req, res, next) => {
+  try {
+    const scopedTenant = tenantId(req);
+    if (!scopedTenant) {
+      res.status(403).json({ error: 'Tenant context is required' });
+      return;
+    }
+    const [submission] = await getTenantDb()
+      .select()
+      .from(qcGatewaySubmissions)
+      .where(and(
+        eq(qcGatewaySubmissions.submissionId, req.params.submissionId),
+        eq(qcGatewaySubmissions.tenantId, scopedTenant),
+      ))
+      .limit(1);
+    if (!submission) {
+      res.status(404).json({ error: 'QC result not found' });
+      return;
+    }
+    const results = Array.isArray(submission.resultPayload) ? submission.resultPayload : [];
+    res.json({
+      submissionId: submission.submissionId,
+      summary: {
+        total: results.length,
+        flagged: results.filter((r) => (r as { status?: string }).status === 'flagged').length,
+        verified: results.filter((r) => (r as { status?: string }).status === 'verified').length,
+        unavailable: results.filter((r) => (r as { status?: string }).status === 'unknown').length,
+      },
+      results,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+export default router;

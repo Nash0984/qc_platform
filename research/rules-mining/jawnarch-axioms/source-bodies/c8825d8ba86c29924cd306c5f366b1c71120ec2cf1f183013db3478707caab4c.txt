@@ -1,0 +1,798 @@
+import { z } from 'zod';
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { requireAuth, requireRole } from '../../../middleware/auth';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { caseDataService } from '../../../../cases/determinations/caseData.service';
+import { householdService } from '../../../../cases/households/household.service';
+import { churnPredictionService } from '../../../../quality-control/prediction/churnPrediction.service';
+import { notificationService } from '../../../../communications/notifications/notification.service';
+import {
+  findRequestTenantCase,
+  getUserId,
+} from '../casework.utils';
+import { eq, and, inArray, desc } from 'drizzle-orm';
+import { cases } from '../../../../cases/determinations/schema/eligibility.schema';
+import { auditLogs } from '../../../../compliance/audit/auditLog.schema';
+import { caseAssertions } from '../../../../engine/policy/schema/policy.schema';
+import { eligibilityDeterminations } from '../../../../cases/determinations/schema/eligibility.schema';
+import { logger } from '../../../shared/logger.service';
+import { validateBody } from '../../../middleware/validateBody';
+
+const router = Router({ mergeParams: true });
+
+router.param('id', (req, res, next, rawId) => {
+  const caseId = Number(rawId);
+  if (!Number.isInteger(caseId) || caseId <= 0) {
+    return res.status(400).json({ success: false, error: 'Invalid case ID' });
+  }
+  void findRequestTenantCase(req, caseId)
+    .then((caseRow) => {
+      if (!caseRow) {
+        return res.status(404).json({ success: false, error: 'Case not found' });
+      }
+      return next();
+    })
+    .catch(next);
+});
+
+/**
+ * GET /api/cases/:id/reasonable-compatibility
+ *
+ * Returns the most recent MAGI Medicaid reasonable-compatibility check result
+ * for a case (42 CFR 435.952). Only populated after a hybridGateway
+ * verifyIncomeDiscrepancy run with isMagiMedicaid=true.
+ *
+ * Response shape:
+ *   { applied: false }                          — no check on record
+ *   { applied: true, accepted: true, ... }      — income accepted
+ *   { applied: true, accepted: false, rfiTaskId, auditLogId, ... } — RFI pending
+ */
+/** @apiDoc {"title":"Get Reasonable Compatibility","auth":"user","description":"Returns a single reasonable compatibility record by the provided identifier. Requires authentication."} */
+router.get(
+  '/:id/reasonable-compatibility',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = parseInt(String(req.params.id), 10);
+      if (isNaN(parsedId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const caseData =
+        await caseDataService.getByIdForRequestTenant(parsedId);
+      if (!caseData) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      const userId = getUserId(req);
+
+      if (req.user?.role === 'applicant') {
+        const userHouseholds =
+          await householdService.getByUserForRequestTenant(userId);
+        if (!userHouseholds.some((h) => h.id === caseData.householdId)) {
+          return res
+            .status(403)
+            .json({ success: false, error: 'Access denied' });
+        }
+      }
+
+      const db = req.rlsDb!;
+      const rows = await db
+        .select()
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.resource, 'income_verification'),
+            eq(auditLogs.resourceId, String(parsedId)),
+            inArray(auditLogs.action, [
+              'medicaid_reasonable_compat_accepted',
+              'income_verification_rfi',
+            ]),
+          ),
+        )
+        .orderBy(desc(auditLogs.createdAt))
+        .limit(1);
+
+      if (!rows.length) {
+        return res.json({ applied: false });
+      }
+
+      const row = rows[0];
+      const details = (row.details ?? {}) as Record<string, unknown>;
+      const accepted = row.action === 'medicaid_reasonable_compat_accepted';
+
+      return res.json({
+        applied: true,
+        accepted,
+        threshold: details.thresholdPercent ?? 10,
+        discrepancyPercent: details.discrepancyPercent ?? 0,
+        rfiTaskId: accepted
+          ? undefined
+          : ((details.rfiTaskId as string | undefined) ?? row.id),
+        auditLogId: row.id,
+        checkedAt: row.createdAt,
+        cfrCitation:
+          (details.cfrCitation as string | undefined) ?? '42 CFR 435.952',
+      });
+    } catch (error) {
+      logger.error('Error fetching reasonable compatibility status', { error });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * GET /api/cases/:id/doc-gate-status
+ *
+ * Returns the document-completeness gate status for the latest eligibility
+ * determination on the case.  When the hybrid gateway blocked auto-approval
+ * because required documents were STALE or MISSING, this endpoint surfaces the
+ * specific proof types so the eligibility worker UI can show a targeted callout.
+ *
+ * Response shape:
+ *   { active: false }
+ *   { active: true, staleProofTypes: string[], missingProofTypes: string[], statutoryCitation: string }
+ *
+ * Auth: eligibility_worker and above.  Applicant-facing roles are denied.
+ * Compliance: 7 CFR 273.2(f)(1)–(4); 45 CFR 205.46; 42 CFR 435.952; 20 CFR 416.704
+ */
+/** @apiDoc {"title":"Get Doc Gate Statu","auth":"role-restricted","description":"Returns a single doc gate status record by the provided identifier. Requires appropriate role."} */
+router.get(
+  '/:id/doc-gate-status',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'municipal_eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'security_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = parseInt(String(req.params.id), 10);
+      if (isNaN(parsedId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const db = req.rlsDb!;
+
+      const [latestDetermination] = await db
+        .select({
+          id: eligibilityDeterminations.id,
+          verificationPath: eligibilityDeterminations.verificationPath,
+        })
+        .from(eligibilityDeterminations)
+        .where(eq(eligibilityDeterminations.caseId, parsedId))
+        .orderBy(desc(eligibilityDeterminations.createdAt))
+        .limit(1);
+
+      if (
+        !latestDetermination ||
+        latestDetermination.verificationPath !== 'doc_completeness_incomplete'
+      ) {
+        return res.json({ active: false });
+      }
+
+      const [auditRow] = await db
+        .select({ details: auditLogs.details, createdAt: auditLogs.createdAt })
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.action, 'doc_completeness_gate_blocked'),
+            eq(auditLogs.resourceId, String(parsedId)),
+          ),
+        )
+        .orderBy(desc(auditLogs.createdAt))
+        .limit(1);
+
+      const details = (auditRow?.details ?? {}) as Record<string, unknown>;
+      const staleProofTypes = Array.isArray(details.staleDocTypes)
+        ? (details.staleDocTypes as string[])
+        : [];
+      const missingProofTypes = Array.isArray(details.missingDocTypes)
+        ? (details.missingDocTypes as string[])
+        : [];
+
+      return res.json({
+        active: true,
+        staleProofTypes,
+        missingProofTypes,
+        statutoryCitation:
+          '7 CFR 273.2(f)(1)–(4); 45 CFR 205.46; 42 CFR 435.952; 20 CFR 416.704',
+        triggeredAt: auditRow?.createdAt ?? null,
+      });
+    } catch (error) {
+      logger.error('Error fetching doc gate status', { error });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * GET /api/cases/:id/missed-appointments
+ *
+ * Returns the full history of missed appointment events for a case, drawn from
+ * two DB sources:
+ *   1. case_events rows with appointment-related missed event types (by caseId)
+ *   2. appointments rows with status='no_show'/'missed' (by clientIdentifier)
+ *
+ * Response shape:
+ *   { caseId, totalCount, isHighRisk, events: [ { date, eventType, source, description, appointmentType } ] }
+ *
+ * isHighRisk is true when totalCount >= 2 (threshold used by the churn model).
+ * Used by the MissedAppointmentsPanel in CaseDetail to surface no-show history
+ * for high-risk cases so eligibility workers can intervene.
+ *
+ * Auth: eligibility_worker and above.
+ * Compliance: 7 CFR 273.2(e)(1) — interview / appointment requirements
+ */
+/** @apiDoc {"title":"Get Missed Appointments","auth":"role-restricted","description":"Returns the missed appointment history for a case from case_events and appointments tables. Requires eligibility worker role."} */
+router.get(
+  '/:id/missed-appointments',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'municipal_eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'security_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = parseInt(String(req.params.id), 10);
+      if (isNaN(parsedId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const caseData =
+        await caseDataService.getByIdForRequestTenant(parsedId);
+      if (!caseData) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      const clientIdentifier = (caseData as Record<string, unknown>)
+        .clientIdentifier as string | null | undefined;
+
+      const history = await churnPredictionService.getMissedAppointmentHistory(
+        String(parsedId),
+        clientIdentifier,
+      );
+
+      return res.json({ caseId: String(parsedId), ...history });
+    } catch (error) {
+      logger.error('Error fetching missed appointments for case', { error });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * GET /api/cases/:id/missed-appointment-history
+ *
+ * Returns the full missed-appointment history for a case, drawn from two DB
+ * sources (case_events and appointments), aggregated by getMissedAppointmentHistory.
+ *
+ * Response shape:
+ *   { caseId, totalCount, isHighRisk, events: [ { date, eventType, source, description, appointmentType } ] }
+ *
+ * isHighRisk is true when totalCount >= 2 (threshold used by the churn model).
+ * Used by the MissedAppointmentsPanel in CaseDetail to surface no-show history
+ * counts so eligibility workers can act on high-risk signals (reschedule, outreach).
+ *
+ * Auth: eligibility_worker and above. Applicant role excluded.
+ * Compliance: 7 CFR 273.2(e)(1) — interview / appointment requirements
+ */
+/** @apiDoc {"title":"Get Missed Appointment History","auth":"role-restricted","description":"Returns the full missed-appointment history (totalCount, isHighRisk, per-event list) for a case. Requires eligibility worker or supervisor role. Applicant role excluded."} */
+router.get(
+  '/:id/missed-appointment-history',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'municipal_eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'security_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = parseInt(String(req.params.id), 10);
+      if (isNaN(parsedId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const caseData =
+        await caseDataService.getByIdForRequestTenant(parsedId);
+      if (!caseData) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      const clientIdentifier = (caseData as Record<string, unknown>)
+        .clientIdentifier as string | null | undefined;
+
+      const history = await churnPredictionService.getMissedAppointmentHistory(
+        String(parsedId),
+        clientIdentifier,
+      );
+
+      return res.json({ caseId: String(parsedId), ...history });
+    } catch (error) {
+      logger.error('Error fetching missed appointment history for case', {
+        error,
+      });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * GET /api/cases/:id/csea-assertions
+ *
+ * Returns CSEA child support match assertions for a case so the eligibility worker UI
+ * can surface matched amounts, source (stub/live), last updated date, and any
+ * prior review decision before benefit issuance.
+ *
+ * Queries case_assertions for predicates child_support_received_monthly and
+ * child_support_paid_monthly where extractionMethod = 'external_match'.
+ *
+ * Response shape:
+ *   { present: false }                   — no CSEA assertions on this case
+ *   { present: true, stub, amounts, ... } — CSEA match data with review status
+ *
+ * Auth: eligibility_worker and above.
+ * Compliance: 7 CFR § 273.2(f)(1)(vii) — IEVS CSEA match review requirement
+ */
+/** @apiDoc {"title":"Get CSEA Child Support Assertions","auth":"role-restricted","description":"Returns CSEA child support match assertion data for a case. Requires eligibility worker role."} */
+router.get(
+  '/:id/csea-assertions',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'municipal_eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'security_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = parseInt(String(req.params.id), 10);
+      if (isNaN(parsedId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const userId = (req.user as { id?: string } | undefined)?.id ?? 'unknown';
+      const db = req.rlsDb!;
+
+      await auditLogService.logSensitiveAccess(
+        userId,
+        'csea_assertions',
+        'read',
+        ['child_support_received_monthly', 'child_support_paid_monthly'],
+        req,
+      );
+
+      const CSEA_PREDICATES = [
+        'child_support_received_monthly',
+        'child_support_paid_monthly',
+      ] as const;
+
+      const rows = await db
+        .select()
+        .from(caseAssertions)
+        .where(
+          and(
+            eq(caseAssertions.caseId, parsedId),
+            inArray(caseAssertions.predicateName, [...CSEA_PREDICATES]),
+            eq(caseAssertions.extractionMethod, 'external_match'),
+          ),
+        )
+        .orderBy(desc(caseAssertions.createdAt));
+
+      if (rows.length === 0) {
+        return res.json({ present: false });
+      }
+
+      const receivedRow = rows.find(
+        (r) => r.predicateName === 'child_support_received_monthly',
+      );
+      const paidRow = rows.find(
+        (r) => r.predicateName === 'child_support_paid_monthly',
+      );
+
+      const childSupportReceivedMonthlyCents = receivedRow
+        ? parseInt(receivedRow.predicateValue, 10)
+        : null;
+      const childSupportPaidMonthlyCents = paidRow
+        ? parseInt(paidRow.predicateValue, 10)
+        : null;
+
+      const newestRow = rows[0];
+      const jurisdictionCode = newestRow.jurisdictionCode ?? null;
+      const programCode = newestRow.programCode ?? null;
+
+      const sourceField = newestRow.sourceField ?? '';
+      const stub =
+        sourceField === 'csea_match'
+          ? (newestRow.sourceReference?.includes('stub') ?? false)
+          : false;
+
+      const [reviewAuditRow] = await db
+        .select({
+          details: auditLogs.details,
+          createdAt: auditLogs.createdAt,
+          userId: auditLogs.userId,
+        })
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.action, 'csea_match_review'),
+            eq(auditLogs.resourceId, String(parsedId)),
+          ),
+        )
+        .orderBy(desc(auditLogs.createdAt))
+        .limit(1);
+
+      let reviewStatus: 'pending' | 'approved' | 'flagged' | null = null;
+      let reviewedAt: string | null = null;
+      let reviewedBy: string | null = null;
+      let reviewNote: string | null = null;
+
+      if (reviewAuditRow) {
+        const details = (reviewAuditRow.details ?? {}) as Record<
+          string,
+          unknown
+        >;
+        const rawAction = details.reviewAction as string | undefined;
+        reviewStatus =
+          rawAction === 'approve'
+            ? 'approved'
+            : rawAction === 'flag_manual'
+              ? 'flagged'
+              : null;
+        reviewedAt = reviewAuditRow.createdAt?.toISOString() ?? null;
+        reviewedBy = reviewAuditRow.userId ?? null;
+        reviewNote = (details.note as string | null) ?? null;
+      }
+
+      const lastUpdated = newestRow.createdAt?.toISOString() ?? null;
+
+      return res.json({
+        present: true,
+        stub,
+        jurisdictionCode,
+        programCode,
+        lastUpdated,
+        childSupportReceivedMonthlyCents,
+        childSupportPaidMonthlyCents,
+        assertions: rows.map((r) => ({
+          id: r.id,
+          predicateName: r.predicateName,
+          predicateValue: r.predicateValue,
+          sourceField: r.sourceField ?? '',
+          extractionMethod: r.extractionMethod ?? '',
+          isVerified: r.isVerified ?? false,
+          createdAt: r.createdAt?.toISOString() ?? null,
+        })),
+        reviewStatus: reviewStatus ?? 'pending',
+        reviewedAt,
+        reviewedBy,
+        reviewNote,
+      });
+    } catch (error) {
+      logger.error('Error fetching CSEA assertions', { error });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * GET /api/cases/:id/assertions
+ *
+ * Returns persisted case_assertions for a case, filtered by sourceType query param.
+ * Primary consumer: eligibility worker UI panels that surface cross-match evidence without
+ * requiring direct DB access (FNS-310 QC audit trail requirement).
+ *
+ * Query params:
+ *   sourceType — required; filters by case_assertions.source_type (e.g. 'swica_crossmatch')
+ *
+ * Response for sourceType=swica_crossmatch:
+ *   { present: false }                              — no SWICA assertions on this case
+ *   { present: true, verificationStatus, totalHoursReported, quarterRange, sourceReference, timestamp }
+ *
+ * verificationStatus is derived from stored predicates:
+ *   'auto_verified'      — AbawdWorkHoursVerified = 'true', live source
+ *   'insufficient_hours' — AbawdWorkHoursVerified = 'false', live source
+ *   'manual_review'      — sourceReference contains ':stub'
+ *   'no_adapter'         — SwicaCrossmatchAttempt row present
+ *
+ * Auth: eligibility_worker and above.
+ * Compliance: 7 CFR § 273.24(b)(2) — ABAWD wage cross-match evidence; FNS-310 QC
+ */
+/** @apiDoc {"title":"Get Case Assertions by Source Type","auth":"role-restricted","description":"Returns persisted case_assertions filtered by sourceType. Supports sourceType=swica_crossmatch for SWICA wage evidence panels."} */
+router.get(
+  '/:id/assertions',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'municipal_eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'security_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = parseInt(String(req.params.id), 10);
+      if (isNaN(parsedId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const sourceType = String(req.query.sourceType ?? '').trim();
+      if (!sourceType) {
+        return res.status(400).json({
+          success: false,
+          error: 'sourceType query param is required',
+        });
+      }
+
+      const userId = (req.user as { id?: string } | undefined)?.id ?? 'unknown';
+      const db = req.rlsDb!;
+
+      await auditLogService.logSensitiveAccess(
+        userId,
+        'case_assertions',
+        'read',
+        ['sourceType', sourceType],
+        req,
+      );
+
+      const rows = await db
+        .select()
+        .from(caseAssertions)
+        .where(
+          and(
+            eq(caseAssertions.caseId, parsedId),
+            eq(caseAssertions.sourceType, sourceType),
+          ),
+        )
+        .orderBy(desc(caseAssertions.createdAt));
+
+      if (rows.length === 0) {
+        return res.json({ present: false });
+      }
+
+      if (sourceType === 'swica_crossmatch') {
+        const hoursRow = rows.find(
+          (r) => r.predicateName === 'AbawdSwicaHoursTotal',
+        );
+        const verifiedRow = rows.find(
+          (r) => r.predicateName === 'AbawdWorkHoursVerified',
+        );
+        const noAdapterRow = rows.find(
+          (r) => r.predicateName === 'SwicaCrossmatchAttempt',
+        );
+
+        const newestRow = rows[0];
+        const sourceReference = newestRow.sourceReference ?? null;
+        const timestamp = newestRow.createdAt?.toISOString() ?? null;
+        const jurisdictionCode = newestRow.jurisdictionCode ?? null;
+        const programCode = newestRow.programCode ?? null;
+
+        const totalHoursReported = hoursRow
+          ? parseInt(hoursRow.predicateValue, 10)
+          : 0;
+
+        let quarterRange: { startQuarter: string; endQuarter: string } | null =
+          null;
+        if (sourceReference) {
+          const parts = sourceReference.split(':');
+          if (parts.length >= 4) {
+            const rangeSegment = parts[2] ?? '';
+            const dashIdx = rangeSegment.indexOf('-');
+            if (dashIdx > -1) {
+              quarterRange = {
+                startQuarter: rangeSegment.slice(0, dashIdx),
+                endQuarter: rangeSegment.slice(dashIdx + 1),
+              };
+            }
+          }
+        }
+
+        let verificationStatus:
+          | 'auto_verified'
+          | 'insufficient_hours'
+          | 'manual_review'
+          | 'no_adapter';
+        if (noAdapterRow && !hoursRow && !verifiedRow) {
+          verificationStatus = 'no_adapter';
+        } else if (sourceReference?.includes(':stub')) {
+          verificationStatus = 'manual_review';
+        } else if (verifiedRow?.predicateValue === 'true') {
+          verificationStatus = 'auto_verified';
+        } else {
+          verificationStatus = 'insufficient_hours';
+        }
+
+        return res.json({
+          present: true,
+          verificationStatus,
+          totalHoursReported,
+          quarterRange,
+          sourceReference,
+          jurisdictionCode,
+          programCode,
+          timestamp,
+          assertionCount: rows.length,
+        });
+      }
+
+      return res.json({
+        present: true,
+        sourceType,
+        assertions: rows.map((r) => ({
+          id: r.id,
+          predicateName: r.predicateName,
+          predicateValue: r.predicateValue,
+          predicateType: r.predicateType ?? null,
+          sourceReference: r.sourceReference ?? null,
+          isVerified: r.isVerified ?? false,
+          createdAt: r.createdAt?.toISOString() ?? null,
+        })),
+      });
+    } catch (error) {
+      logger.error('Error fetching case assertions', { error });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * POST /api/cases/:id/csea-review
+ *
+ * Records a eligibility worker review decision for CSEA child support match data.
+ * Writes an audit entry so the review is traceable for due process compliance
+ * per 7 CFR § 273.2(f)(1)(vii) and Goldberg v. Kelly, 397 U.S. 254.
+ *
+ * Body: { action: 'approve' | 'flag_manual', note?: string }
+ *
+ * Response: { success: true, auditTraceId, action, reviewedAt }
+ *
+ * Auth: eligibility_worker and above.
+ */
+/** @apiDoc {"title":"Record CSEA Match Review","auth":"role-restricted","description":"Records a eligibility worker approve or flag-for-manual-verification decision for a CSEA child support match. Writes an audit entry."} */
+router.post(
+  '/:id/csea-review',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'municipal_eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'security_admin',
+  ),
+  validateBody(
+    z.object({
+      action: z.enum(['approve', 'flag_manual']),
+      note: z.string().max(2000).optional(),
+    }),
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsedId = parseInt(String(req.params.id), 10);
+      if (isNaN(parsedId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const userId = (req.user as { id?: string } | undefined)?.id ?? 'unknown';
+      const { action, note } = req.body as {
+        action: 'approve' | 'flag_manual';
+        note?: string;
+      };
+
+      const reviewedAt = new Date();
+      const auditTraceId = `csea-review-${parsedId}-${reviewedAt.getTime()}`;
+
+      await auditLogService.log({
+        userId,
+        action: 'csea_match_review',
+        resource: 'case',
+        resourceId: String(parsedId),
+        caseId: String(parsedId),
+        details: {
+          reviewAction: action,
+          note: note ?? null,
+          auditTraceId,
+          regulatory: '7 CFR § 273.2(f)(1)(vii)',
+          dueProcessRef: 'Goldberg v. Kelly, 397 U.S. 254',
+        },
+        success: true,
+        req,
+      });
+
+      if (action === 'flag_manual') {
+        const db = req.rlsDb!;
+        const callerTenantId = req.tenant?.tenant?.id ?? null;
+
+        const caseWhereClause = callerTenantId
+          ? and(eq(cases.id, parsedId), eq(cases.tenantId, callerTenantId))
+          : eq(cases.id, parsedId);
+
+        const [caseRow] = await db
+          .select({ id: cases.id, tenantId: cases.tenantId })
+          .from(cases)
+          .where(caseWhereClause)
+          .limit(1);
+
+        if (!caseRow) {
+          return res.status(403).json({
+            success: false,
+            error: 'Access denied — cross-tenant operation rejected',
+          });
+        }
+
+        await db
+          .update(cases)
+          .set({ supervisorReviewRequired: true })
+          .where(eq(cases.id, parsedId));
+
+        notificationService
+          .notifySupervisorsOfCseaFlagManual({
+            caseId: parsedId,
+            eligibilityWorkerNote: note ?? null,
+            flaggedByUserId: userId,
+            tenantId: callerTenantId,
+          })
+          .catch((err) =>
+            logger.error(
+              '[CseaReview] Failed to dispatch supervisor notification',
+              { err },
+            ),
+          );
+      }
+
+      logger.info('[CseaReview] eligibility worker review recorded', {
+        caseId: parsedId,
+        userId,
+        action,
+        auditTraceId,
+      });
+
+      return res.json({
+        success: true,
+        auditTraceId,
+        action,
+        reviewedAt: reviewedAt.toISOString(),
+      });
+    } catch (error) {
+      logger.error('Error recording CSEA review', { error });
+      next(error);
+    }
+  }),
+);
+
+export default router;

@@ -1,0 +1,578 @@
+import { logger } from '../../../api/shared/logger.service';
+import { db } from '../../../api/db';
+import { sql } from 'drizzle-orm';
+import type {
+  DocumentCategory,
+  DocumentSubType,
+  DocumentClassification,
+  FormalRuleMatch,
+} from './types';
+import { ABAWD_EXEMPTION_TYPES as ABAWD_TYPES } from './types';
+import { ABAWD_REQUIRED_WEEKLY_HOURS } from '../../../shared/abawdPolicyConstants';
+
+export function validateCategory(category: string): DocumentCategory {
+  const validCategories: DocumentCategory[] = [
+    'INCOME_VERIFICATION',
+    'IDENTITY',
+    'RESIDENCE',
+    'UTILITY_EXPENSE',
+    'MEDICAL_EXPENSE',
+    'DEPENDENT_CARE',
+    'RESOURCE_VERIFICATION',
+    'PROGRAM_CORRESPONDENCE',
+    'TAX_DOCUMENT',
+    'WORK_EXEMPTION',
+    'VOLUNTEER_SERVICE',
+    'TRAINING_PROGRAM',
+    'DISABILITY_DOCUMENTATION',
+    'OTHER',
+  ];
+  return validCategories.includes(category as DocumentCategory)
+    ? (category as DocumentCategory)
+    : 'OTHER';
+}
+
+export function validateSubType(subType: string): DocumentSubType {
+  const validSubTypes: DocumentSubType[] = [
+    'PAYSTUB',
+    'W2',
+    'TAX_RETURN',
+    'SSA_AWARD_LETTER',
+    'UNEMPLOYMENT_STATEMENT',
+    'SELF_EMPLOYMENT_LEDGER',
+    'BANK_STATEMENT',
+    'UTILITY_BILL',
+    'RENT_RECEIPT',
+    'LEASE_AGREEMENT',
+    'MORTGAGE_STATEMENT',
+    'PROPERTY_TAX',
+    'MEDICAL_BILL',
+    'PRESCRIPTION_RECEIPT',
+    'DAYCARE_INVOICE',
+    'SCHOOL_TUITION',
+    'DRIVERS_LICENSE',
+    'STATE_ID',
+    'BIRTH_CERTIFICATE',
+    'SOCIAL_SECURITY_CARD',
+    'PASSPORT',
+    'SNAP_NOTICE',
+    'MEDICAID_CARD',
+    'SSI_NOTICE',
+    'HANDWRITTEN_STATEMENT',
+    'GREEN_CARD',
+    'EAD',
+    'I94_ARRIVAL',
+    'TRIBAL_ENROLLMENT',
+    'DD214',
+    'VA_AWARD_LETTER',
+    '1099_G',
+    'SSA_1099',
+    'IRS_TAX_TRANSCRIPT',
+    'CHILD_SUPPORT_ORDER',
+    'SECTION_8_LETTER',
+    'SCHEDULE_C',
+    'SCHEDULE_SE',
+    'HOUSING_AUTHORITY_LETTER',
+    'PROPERTY_DEED',
+    'WATER_ACCOUNT_STATEMENT',
+    'CITY_WAGE_TAX_RETURN',
+    '1099_NEC',
+    '1099_MISC',
+    '1099_INT',
+    '1099_DIV',
+    'UNKNOWN',
+  ];
+  return validSubTypes.includes(subType as DocumentSubType)
+    ? (subType as DocumentSubType)
+    : 'UNKNOWN';
+}
+
+export function evaluateABAWDExemption(
+  classification: DocumentClassification,
+  extractedFields: Record<string, unknown>,
+): {
+  isExempt: boolean;
+  exemptionType?: keyof typeof ABAWD_TYPES;
+  exemptionReason?: string;
+} {
+  if (
+    classification.category === 'DISABILITY_DOCUMENTATION' ||
+    classification.category === 'WORK_EXEMPTION'
+  ) {
+    const workCapability = String(
+      extractedFields.workCapabilityStatement ?? '',
+    ).toLowerCase();
+    const diagnosisOrCondition = String(
+      extractedFields.diagnosisOrCondition ?? '',
+    ).toLowerCase();
+    const disabilityType = String(
+      extractedFields.disabilityType ?? '',
+    ).toLowerCase();
+    const docContent = String(extractedFields.rawContent ?? '').toLowerCase();
+
+    if (
+      workCapability.includes('unable to work') ||
+      workCapability.includes('unfit to work') ||
+      workCapability.includes('cannot work') ||
+      workCapability.includes('disabled') ||
+      disabilityType.includes('disability') ||
+      docContent.includes('disability determination') ||
+      docContent.includes('ssa award') ||
+      docContent.includes('social security disability')
+    ) {
+      return {
+        isExempt: true,
+        exemptionType: 'DIS',
+        exemptionReason: ABAWD_TYPES.DIS.reason,
+      };
+    }
+
+    if (
+      diagnosisOrCondition.includes('pregnant') ||
+      extractedFields.isPregnant === true ||
+      workCapability.includes('pregnancy') ||
+      docContent.includes('pregnancy verification') ||
+      docContent.includes('prenatal')
+    ) {
+      return {
+        isExempt: true,
+        exemptionType: 'PRE',
+        exemptionReason: ABAWD_TYPES.PRE.reason,
+      };
+    }
+
+    if (
+      docContent.includes('incapacitated') ||
+      docContent.includes('caretaker') ||
+      (docContent.includes('caring for') &&
+        (docContent.includes('disabled') || docContent.includes('ill'))) ||
+      diagnosisOrCondition.includes('caregiver') ||
+      extractedFields.isCaretaker === true
+    ) {
+      return {
+        isExempt: true,
+        exemptionType: 'CAR',
+        exemptionReason: ABAWD_TYPES.CAR.reason,
+      };
+    }
+  }
+
+  if (
+    classification.category === 'DEPENDENT_CARE' ||
+    classification.subType === 'BIRTH_CERTIFICATE'
+  ) {
+    const childAge = extractedFields.childAge || extractedFields.age;
+    const childDOB =
+      extractedFields.childDateOfBirth || extractedFields.dateOfBirth;
+
+    if (childAge !== undefined && (childAge as number) < 6) {
+      return {
+        isExempt: true,
+        exemptionType: 'CHI',
+        exemptionReason: ABAWD_TYPES.CHI.reason,
+      };
+    }
+
+    if (childDOB) {
+      const birthDate = new Date(childDOB as string);
+      const ageInYears =
+        (Date.now() - birthDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+      if (ageInYears < 6) {
+        return {
+          isExempt: true,
+          exemptionType: 'CHI',
+          exemptionReason: ABAWD_TYPES.CHI.reason,
+        };
+      }
+    }
+  }
+
+  if (classification.category === 'PROGRAM_CORRESPONDENCE') {
+    const docContent = String(extractedFields.rawContent ?? '').toLowerCase();
+    const enrollmentStatus = String(
+      extractedFields.enrollmentStatus ?? '',
+    ).toLowerCase();
+
+    if (
+      docContent.includes('half-time') ||
+      docContent.includes('half time') ||
+      (docContent.includes('enrolled') && docContent.includes('student')) ||
+      (enrollmentStatus.includes('enrolled') &&
+        docContent.includes('school')) ||
+      (extractedFields.creditHours as number) >= 6
+    ) {
+      return {
+        isExempt: true,
+        exemptionType: 'STU',
+        exemptionReason: ABAWD_TYPES.STU.reason,
+      };
+    }
+  }
+
+  if (classification.category === 'INCOME_VERIFICATION') {
+    const hoursWorkedVal = extractedFields.hoursWorked as number | undefined;
+    const hoursPerWeek =
+      (extractedFields.hoursPerWeek as number | undefined) ||
+      (hoursWorkedVal && extractedFields.payFrequency === 'BIWEEKLY'
+        ? hoursWorkedVal / 2
+        : null) ||
+      (hoursWorkedVal && extractedFields.payFrequency === 'WEEKLY'
+        ? hoursWorkedVal
+        : null);
+
+    if (hoursPerWeek !== null && (hoursPerWeek as number) >= 20) {
+      return {
+        isExempt: true,
+        exemptionType: 'WRK',
+        exemptionReason: ABAWD_TYPES.WRK.reason,
+      };
+    }
+  }
+
+  if (classification.category === 'TRAINING_PROGRAM') {
+    const enrollmentStatus = String(
+      extractedFields.enrollmentStatus ?? '',
+    ).toLowerCase();
+    const docContent = String(extractedFields.rawContent ?? '').toLowerCase();
+
+    if (
+      enrollmentStatus.includes('enrolled') ||
+      enrollmentStatus.includes('active') ||
+      docContent.includes('training program') ||
+      docContent.includes('job training') ||
+      docContent.includes('snap e&t') ||
+      docContent.includes('workforce development')
+    ) {
+      return {
+        isExempt: true,
+        exemptionType: 'TRN',
+        exemptionReason: ABAWD_TYPES.TRN.reason,
+      };
+    }
+  }
+
+  if (classification.category === 'VOLUNTEER_SERVICE') {
+    const hoursPerWeek =
+      (extractedFields.hoursPerWeek as number | undefined) ||
+      (extractedFields.volunteerHoursPerWeek as number | undefined);
+    const docContent = String(extractedFields.rawContent ?? '').toLowerCase();
+
+    if (
+      (hoursPerWeek && hoursPerWeek >= 20) ||
+      (docContent.includes('volunteer') &&
+        (docContent.includes('20 hours') ||
+          docContent.includes('hours per week')))
+    ) {
+      return {
+        isExempt: true,
+        exemptionType: 'VOL',
+        exemptionReason: ABAWD_TYPES.VOL.reason,
+      };
+    }
+  }
+
+  return { isExempt: false };
+}
+
+export function evaluateVolunteerHours(
+  classification: DocumentClassification,
+  extractedFields: Record<string, unknown>,
+): { meetsRequirement: boolean; hoursPerWeek?: number } {
+  if (classification.category !== 'VOLUNTEER_SERVICE') {
+    return { meetsRequirement: false };
+  }
+
+  const hoursPerWeek =
+    (extractedFields.hoursPerWeek as number | undefined) ||
+    (extractedFields.volunteerHoursPerWeek as number | undefined);
+
+  if (hoursPerWeek && hoursPerWeek >= ABAWD_REQUIRED_WEEKLY_HOURS) {
+    return { meetsRequirement: true, hoursPerWeek };
+  }
+
+  return { meetsRequirement: false, hoursPerWeek: hoursPerWeek ?? undefined };
+}
+
+export function evaluateTrainingEnrollment(
+  classification: DocumentClassification,
+  extractedFields: Record<string, unknown>,
+): { meetsRequirement: boolean; programName?: string } {
+  if (classification.category !== 'TRAINING_PROGRAM') {
+    return { meetsRequirement: false };
+  }
+
+  const enrollmentStatus = String(
+    extractedFields.enrollmentStatus ?? '',
+  ).toLowerCase();
+  const hoursPerWeek =
+    (extractedFields.hoursPerWeek as number | undefined) ||
+    (extractedFields.trainingHoursPerWeek as number | undefined);
+
+  const isEnrolled =
+    enrollmentStatus.includes('enrolled') ||
+    enrollmentStatus.includes('active') ||
+    enrollmentStatus.includes('participating');
+
+  if (
+    isEnrolled &&
+    hoursPerWeek &&
+    hoursPerWeek >= ABAWD_REQUIRED_WEEKLY_HOURS
+  ) {
+    return {
+      meetsRequirement: true,
+      programName: String(
+        extractedFields.programName || extractedFields.institution || '',
+      ),
+    };
+  }
+
+  return { meetsRequirement: false };
+}
+
+export function evaluateZ3Assertion(
+  z3Logic: string,
+  extractedData: Record<string, unknown>,
+): boolean {
+  if (!z3Logic) return false;
+
+  try {
+    const workHoursPerWeek = (extractedData.hoursPerWeek as number) || 0;
+    const isABAWD = (extractedData.isABAWD as boolean) ?? true;
+    const isInWorkProgram = !!(
+      (extractedData.isInTrainingProgram as boolean) ||
+      (extractedData.isInWorkProgram as boolean) ||
+      false
+    );
+    const hasABAWDExemption = !!(
+      (extractedData.hasABAWDExemption as boolean) || false
+    );
+
+    if (z3Logic.includes('workHoursPerWeek >= 20')) {
+      if (workHoursPerWeek >= 20) return true;
+    }
+    if (
+      z3Logic.includes('isInWorkProgram true') ||
+      z3Logic.includes('isInWorkProgram)')
+    ) {
+      if (isInWorkProgram) return true;
+    }
+    if (
+      z3Logic.includes('hasABAWDExemption true') ||
+      z3Logic.includes('hasABAWDExemption)')
+    ) {
+      if (hasABAWDExemption) return true;
+    }
+
+    if (!isABAWD) return true;
+
+    return workHoursPerWeek >= 20 || isInWorkProgram || hasABAWDExemption;
+  } catch (error) {
+    logger.warn('Z3 assertion evaluation failed, using fallback', { error });
+    return false;
+  }
+}
+
+export function buildVerificationNotes(
+  classification: DocumentClassification,
+  extractedFields: Record<string, unknown>,
+  hoursPerWeek: number | null,
+  meetsABAWD: boolean,
+  abawdExemption?: {
+    isExempt: boolean;
+    exemptionType?: keyof typeof ABAWD_TYPES;
+    exemptionReason?: string;
+  },
+  volunteerResult?: { meetsRequirement: boolean; hoursPerWeek?: number },
+  trainingResult?: { meetsRequirement: boolean; programName?: string },
+): string {
+  const notes: string[] = [];
+
+  if (classification.category === 'INCOME_VERIFICATION') {
+    if (hoursPerWeek !== null) {
+      notes.push(`Hours: ${hoursPerWeek}/week`);
+      if (meetsABAWD) {
+        notes.push(
+          'Meets ABAWD 20 hr/week requirement per 7 CFR § 273.24(a)(1)',
+        );
+      } else {
+        notes.push(
+          `Does NOT meet ABAWD requirement (needs 20 hrs/week, has ${hoursPerWeek})`,
+        );
+      }
+    }
+    if (extractedFields.employerName) {
+      notes.push(`Employer: ${extractedFields.employerName}`);
+    }
+  }
+
+  if (abawdExemption?.isExempt) {
+    notes.push(
+      `ABAWD EXEMPT: ${abawdExemption.exemptionReason} (Code: ${abawdExemption.exemptionType}) per 7 CFR § 273.24(c)`,
+    );
+  }
+
+  if (volunteerResult?.meetsRequirement) {
+    notes.push(
+      `Volunteer hours: ${volunteerResult.hoursPerWeek}/week - Satisfies ABAWD work requirement per 7 CFR § 273.24(a)(3)(ii)`,
+    );
+  }
+
+  if (trainingResult?.meetsRequirement) {
+    notes.push(
+      `Training program: ${trainingResult.programName || 'Approved'} - Satisfies ABAWD work requirement per 7 CFR § 273.24(a)(3)(i)`,
+    );
+  }
+
+  if (
+    classification.category === 'DISABILITY_DOCUMENTATION' ||
+    classification.category === 'WORK_EXEMPTION'
+  ) {
+    const docSource =
+      extractedFields.doctorName ||
+      extractedFields.medicalFacility ||
+      extractedFields.issuingAuthority ||
+      'Medical provider';
+    notes.push(`Medical documentation from: ${docSource}`);
+    if (extractedFields.diagnosisOrCondition) {
+      notes.push(`Condition: ${extractedFields.diagnosisOrCondition}`);
+    }
+  }
+
+  if (classification.category === 'IDENTITY') {
+    notes.push(`ID type: ${classification.subType}`);
+    if (extractedFields.expirationDate) {
+      const expDate = new Date(extractedFields.expirationDate as string);
+      const isExpired = expDate < new Date();
+      if (isExpired) {
+        notes.push(
+          `INFO: ID expired on ${extractedFields.expirationDate}. Per 7 CFR 273.2(f)(1)(iii), the agency must accept any documents that reasonably establish identity. An expired ID with matching photo and name still satisfies identity verification. Expiration alone is not grounds for denial.`,
+        );
+      } else {
+        notes.push('ID is current');
+      }
+    } else {
+      notes.push(
+        'No expiration date found — per 7 CFR 273.2(f)(1)(iii), identity may still be established through any reasonable documentary evidence including collateral contacts per 7 CFR 273.2(f)(4)',
+      );
+    }
+  }
+
+  if (classification.isHandwritten) {
+    notes.push('Contains handwritten content - manual review recommended');
+  }
+
+  if (classification.qualityScore < 50) {
+    notes.push('Low quality document - may need clearer copy');
+  }
+
+  return notes.join('. ') || 'Document processed successfully';
+}
+
+export async function queryFormalRule(
+  ruleType: string,
+  jurisdiction: string,
+): Promise<FormalRuleMatch | null> {
+  try {
+    const result = await db.execute(sql`
+      SELECT id::text, rule_id, content, citation, status
+      FROM jawn_iee.rac_rules
+      WHERE (
+        LOWER(rule_id) LIKE LOWER(${'%' + ruleType + '%'})
+        OR LOWER(COALESCE(content->>'description', '')) LIKE LOWER(${'%' + ruleType + '%'})
+      )
+      AND representation = 'z3'
+      AND status = 'approved'
+      AND effective_date <= now()
+      AND (expiration_date IS NULL OR expiration_date > now())
+      ORDER BY effective_date DESC, version DESC, id
+      LIMIT 1
+    `);
+
+    if (result.rows && result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const content =
+        typeof row.content === 'object' && row.content !== null
+          ? (row.content as Record<string, unknown>)
+          : {};
+      const rule: FormalRuleMatch = {
+        id: row.id as string,
+        ruleName: String(row.rule_id || ''),
+        z3Logic: String(
+          content.z3Logic || content.z3_logic || content.z3_smt || '',
+        ),
+        statutoryCitation: String(row.citation || ''),
+        status: String(row.status || 'unknown'),
+      };
+      return rule;
+    }
+    return null;
+  } catch (error) {
+    logger.warn('Failed to query approved RAC rules', {
+      ruleType,
+      jurisdiction,
+      error,
+    });
+    return null;
+  }
+}
+
+export async function getABAWDWorkRequirementRule(
+  jurisdiction: string,
+): Promise<FormalRuleMatch | null> {
+  return queryFormalRule(
+    'ABAWD Work Requirement',
+    jurisdiction,
+  );
+}
+
+export async function getABAWDExemptionRule(
+  exemptionCode: string,
+  jurisdiction: string,
+): Promise<FormalRuleMatch | null> {
+  const exemptionTypeMap: Record<string, string> = {
+    DIS: 'disability exempt',
+    PRE: 'pregnant exempt',
+    CAR: 'caretaker exempt',
+    CHI: 'child under 6',
+    STU: 'student exempt',
+    WRK: 'work requirement',
+    TRN: 'training program',
+    VOL: 'volunteer',
+  };
+
+  const searchTerm = exemptionTypeMap[exemptionCode] || 'ABAWD exemption';
+  const rule = await queryFormalRule(searchTerm, jurisdiction);
+  if (rule) return rule;
+
+  return queryFormalRule('ABAWD exemption', jurisdiction);
+}
+
+export async function getExemptionCitation(
+  exemptionCode: string,
+  jurisdiction: string,
+): Promise<{ citation: string; ruleId?: string }> {
+  const rule = await getABAWDExemptionRule(
+    exemptionCode,
+    jurisdiction,
+  );
+  if (rule) {
+    return { citation: rule.statutoryCitation, ruleId: rule.id };
+  }
+
+  const exemptionCitations: Record<string, string> = {
+    DIS: '7 CFR § 273.24(b)(2) - Physically or Mentally Unfit',
+    PRE: '7 CFR § 273.24(b)(6) - Pregnancy Exemption',
+    CAR: '7 CFR § 273.24(c) - Caretaker of Incapacitated Person',
+    CHI: '7 CFR § 273.24(b)(3) - Caring for Child Under 18',
+    STU: '7 CFR § 273.24(b)(5) - Student/Training Exemption',
+    WRK: '7 CFR § 273.24(a)(1) - Working 20+ Hours',
+    TRN: '7 CFR § 273.24(a)(3)(i) - Training Program',
+    VOL: '7 CFR § 273.24(a)(3)(ii) - Volunteer Service',
+  };
+
+  return {
+    citation:
+      exemptionCitations[exemptionCode] ||
+      '7 CFR § 273.24(c) - ABAWD Exemptions',
+  };
+}

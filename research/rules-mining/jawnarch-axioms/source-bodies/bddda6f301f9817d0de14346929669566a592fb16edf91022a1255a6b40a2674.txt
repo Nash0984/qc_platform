@@ -1,0 +1,91 @@
+import { computeRiskBand } from './prediction/qcPredictionBase';
+import { proportionZTest } from './prediction/fairnessAnalysis.service';
+import {
+  computeSignalRiskScore,
+  type CaseFeatureVector,
+} from './prediction/featureEngineering.service';
+
+export const coveredQcCapabilityIdentities = [
+  'error_prediction',
+  'fairness_evaluation',
+  'feature_engineering',
+] as const;
+
+export const omittedQcCapabilityIdentities = [
+  'model_governance',
+  'model_drift_monitoring',
+  'outcome_validation',
+  'model_lifecycle_management',
+  'churn_prediction',
+  'forecasting',
+  'threshold_calibration',
+  'prediction_history',
+  'accuracy_reporting',
+  'corrective_action_management',
+  'role_program_access',
+  'risk_scoring',
+] as const;
+
+const fixtureFeatures: CaseFeatureVector = {
+  caseId: 'qc-parity-case-001',
+  programType: 'SNAP',
+  householdSize: 3,
+  incomeFplRatio: 0.8,
+  hasElderly: false,
+  hasDisabled: false,
+  hasChildren: true,
+  county: '001',
+  daysSinceSubmission: 14,
+  priorDenialsCount: 0,
+  timesRenewed: 1,
+  benefitVariancePct: 0.1,
+  eligibilityWorkerCaseload: 40,
+  eligibilityWorkerErrorRate: 0.03,
+  monthOfYear: 6,
+  fiscalQuarter: 2,
+  daysToCertExpiry: 90,
+  abawdMonthsUsed: 0,
+  priorFns310Flags: [],
+  qcReviewCount: 1,
+  riskScore: 0.2,
+  riskAvailable: true,
+  status: 'active',
+  shelterToIncomeRatio: 0.3,
+  evidenceActivationLatencyDays: 2,
+  missedAppointmentsCount: 0,
+  dependentAgingCliff: false,
+  eligibilityWorkerShelterErrorRate: 0.02,
+  incomeChangesLast60Days: 0,
+  addressChangesLast90Days: 0,
+  householdInstabilityScore: 0.1,
+  aptViolationFlag: false,
+  eligibilityWorkerWagesErrorRate: 0.02,
+  eligibilityWorkerHhCompErrorRate: 0.01,
+  daysSinceLastMbr: 20,
+  isHighFrictionJurisdiction: false,
+  hasLotteryOrGamblingIncome: false,
+  isHomelessShelterWithDeduction: false,
+  reportOverdueDays: null,
+  recipientDisqualified: false,
+  hasUndeclaredRealProperty: false,
+  hasSelfEmploymentIncome: false,
+  hasUnearnedIncome: false,
+  identityVerificationPending: false,
+  citizenshipDocsPending: false,
+  ssnNotOnFile: false,
+};
+
+export function runQcCapabilityParityOutcomes() {
+  const composite = 0.8;
+  const threshold = 0.7;
+  const fairnessZ = proportionZTest(0.2, 20, 0.1, 20);
+  const featureRisk = computeSignalRiskScore(fixtureFeatures);
+  if (![composite, threshold, fairnessZ, featureRisk].every(Number.isFinite)) {
+    throw new Error('QC capability parity fixture produced a non-finite value');
+  }
+  return {
+    error_prediction: { band: computeRiskBand(composite, threshold), composite, threshold },
+    fairness_evaluation: { zScore: fairnessZ, statisticallyComparable: fairnessZ > 0 },
+    feature_engineering: { riskScore: featureRisk },
+  } as const;
+}

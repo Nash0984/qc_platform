@@ -1,0 +1,176 @@
+import {
+  pgTable,
+  varchar,
+  integer,
+  timestamp,
+  jsonb,
+  serial,
+  real,
+  index,
+  boolean,
+  uniqueIndex,
+  text,
+} from 'drizzle-orm/pg-core';
+
+/**
+ * community_navigator_kpis — per-worker productivity metrics (retained for KPI dashboard).
+ * The gamification tables (achievements, navigator_achievements, leaderboards)
+ * were removed in Task #224 (de-gamify). These tables are no longer in the live DB.
+ */
+export const communityNavigatorKpis = pgTable(
+  'community_navigator_kpis',
+  {
+    id: serial('id').primaryKey(),
+    communityNavigatorId: varchar('community_navigator_id', {
+      length: 255,
+    }).notNull(),
+    periodType: varchar('period_type', { length: 20 }).notNull(),
+    periodStart: timestamp('period_start').notNull(),
+    periodEnd: timestamp('period_end').notNull(),
+    casesClosed: integer('cases_closed').default(0),
+    casesOpened: integer('cases_opened').default(0),
+    casesApproved: integer('cases_approved').default(0),
+    casesDenied: integer('cases_denied').default(0),
+    totalBenefitsSecured: integer('total_benefits_secured').default(0),
+    avgBenefitPerCase: real('avg_benefit_per_case').default(0),
+    highValueCases: integer('high_value_cases').default(0),
+    successRate: real('success_rate').default(0),
+    avgResponseTime: real('avg_response_time').default(0),
+    avgCaseCompletionTime: real('avg_case_completion_time').default(0),
+    documentsProcessed: integer('documents_processed').default(0),
+    documentsVerified: integer('documents_verified').default(0),
+    avgDocumentQuality: real('avg_document_quality').default(0),
+    crossEnrollmentsIdentified: integer('cross_enrollments_identified').default(
+      0,
+    ),
+    aiRecommendationsAccepted: integer('ai_recommendations_accepted').default(
+      0,
+    ),
+    clientSatisfactionScore: real('client_satisfaction_score'),
+    performanceScore: real('performance_score').default(0),
+    warmHandoffsSent: integer('warm_handoffs_sent').default(0),
+    handoffsAccepted: integer('handoffs_accepted').default(0),
+    enrollmentsResulting: integer('enrollments_resulting').default(0),
+    mobileSessionsCompleted: integer('mobile_sessions_completed').default(0),
+    countyId: varchar('county_id', { length: 255 }),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_community_navigator_kpis_navigator').on(
+      table.communityNavigatorId,
+    ),
+    index('idx_community_navigator_kpis_period').on(table.periodType),
+  ],
+);
+
+export type CommunityNavigatorKpi = typeof communityNavigatorKpis.$inferSelect;
+
+export type InsertCommunityNavigatorKpi =
+  typeof communityNavigatorKpis.$inferInsert;
+
+/**
+ * community_navigator_badge_definitions — professional milestone reference table.
+ *
+ * Distinct from the removed gamification tables (Task #224).
+ * These are CQI-style professional development milestones, not game mechanics.
+ * No leaderboard, no points, no social comparison.
+ */
+export const communityNavigatorBadgeDefinitions = pgTable(
+  'community_navigator_badge_definitions',
+  {
+    id: serial('id').primaryKey(),
+    badgeCode: varchar('badge_code', { length: 100 }).notNull().unique(),
+    name: varchar('name', { length: 255 }).notNull(),
+    description: text('description').notNull(),
+    category: varchar('category', { length: 100 }).notNull(),
+    thresholdDescription: varchar('threshold_description', { length: 500 }),
+    isManualOnly: boolean('is_manual_only').default(false).notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+);
+
+export type CommunityNavigatorBadgeDefinition =
+  typeof communityNavigatorBadgeDefinitions.$inferSelect;
+export type InsertCommunityNavigatorBadgeDefinition =
+  typeof communityNavigatorBadgeDefinitions.$inferInsert;
+
+/**
+ * community_navigator_badge_awards — records of earned professional milestones.
+ *
+ * Unique constraint on (communityNavigatorId, badgeCode) enforces idempotency —
+ * a navigator can earn each badge only once.
+ */
+export const communityNavigatorBadgeAwards = pgTable(
+  'community_navigator_badge_awards',
+  {
+    id: serial('id').primaryKey(),
+    communityNavigatorId: varchar('community_navigator_id', {
+      length: 255,
+    }).notNull(),
+    badgeCode: varchar('badge_code', { length: 100 }).notNull(),
+    awardedAt: timestamp('awarded_at').defaultNow().notNull(),
+    awardedByCommunityNavigatorId: varchar(
+      'awarded_by_community_navigator_id',
+      { length: 255 },
+    ),
+    note: text('note'),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_community_navigator_badge_awards_nav_code').on(
+      table.communityNavigatorId,
+      table.badgeCode,
+    ),
+    index('idx_community_navigator_badge_awards_navigator').on(
+      table.communityNavigatorId,
+    ),
+    index('idx_community_navigator_badge_awards_awarded_at').on(
+      table.awardedAt,
+    ),
+  ],
+);
+
+export type CommunityNavigatorBadgeAward =
+  typeof communityNavigatorBadgeAwards.$inferSelect;
+export type InsertCommunityNavigatorBadgeAward =
+  typeof communityNavigatorBadgeAwards.$inferInsert;
+
+/**
+ * outreach_contacts — navigator-initiated contact log per household.
+ *
+ * Tracks outreach attempts by community navigators to specific households,
+ * supporting the KPI surfaces (warm_handoffs_sent, enrollments_resulting).
+ *
+ * Statutory basis: 7 CFR 272.5 — SNAP outreach program documentation.
+ */
+export const outreachContacts = pgTable(
+  'outreach_contacts',
+  {
+    id: serial('id').primaryKey(),
+    navigatorId: varchar('navigator_id', { length: 255 }).notNull(),
+    householdId: integer('household_id').notNull(),
+    tenantId: varchar('tenant_id', { length: 64 }),
+    contactType: varchar('contact_type', { length: 50 }).notNull(),
+    contactDate: timestamp('contact_date').notNull(),
+    outcome: varchar('outcome', { length: 100 }).notNull(),
+    programsDiscussed: jsonb('programs_discussed').default([]),
+    followUpRequired: boolean('follow_up_required').default(false),
+    followUpDate: timestamp('follow_up_date'),
+    notes: text('notes'),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_outreach_contacts_navigator').on(table.navigatorId),
+    index('idx_outreach_contacts_household').on(table.householdId),
+    index('idx_outreach_contacts_date').on(table.contactDate),
+  ],
+);
+
+export type OutreachContact = typeof outreachContacts.$inferSelect;
+export type InsertOutreachContact = typeof outreachContacts.$inferInsert;

@@ -1,0 +1,232 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { primarySourceMonitor } from '../../engine/policy/dataScrapers/primarySourceMonitor.service';
+import {
+  requireAuth,
+  requireStaff,
+  requirePermission,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const routeLogger = createLogger('policyMonitor');
+
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+
+const PolicyMonitorPostSchema = z.object({
+  approved: z.boolean().optional(),
+  notes: z.string().optional(),
+});
+
+const router = Router();
+
+router.use(requireMinimumRole('program_admin'));
+
+/** @apiDoc {"title":"List Status","auth":"staff","description":"Returns a list of status records in the Policy domain. Requires staff-level access."} */
+router.get(
+  '/status',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const status = await primarySourceMonitor.getMonitoringStatus();
+      res.json({ success: true, data: status });
+    } catch (error) {
+      routeLogger.error('Failed to get monitoring status', {
+        action: 'getMonitoringStatus',
+        route: '/api/policy-monitor/status',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: safeError(error, 'Internal server error'),
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Stats","auth":"staff","description":"Returns a list of stats records in the Policy domain. Requires staff-level access."} */
+router.get(
+  '/stats',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const stats = await primarySourceMonitor.getStats();
+      res.json({ success: true, data: stats });
+    } catch (error) {
+      routeLogger.error('Failed to get policy monitor stats', {
+        action: 'getStats',
+        route: '/api/policy-monitor/stats',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: safeError(error, 'Internal server error'),
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Transmittals","auth":"staff","description":"Returns a list of transmittals records in the Policy domain. Requires staff-level access."} */
+router.get(
+  '/transmittals',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const { year, status, program, limit } = req.query;
+      const transmittals = await primarySourceMonitor.getActionTransmittals({
+        year: year ? parseInt(year as string) : undefined,
+        status: status as string | undefined,
+        program: program as string | undefined,
+        limit: limit ? parseInt(limit as string) : undefined,
+      });
+      res.json({ success: true, data: transmittals });
+    } catch (error) {
+      routeLogger.error('Failed to get action transmittals', {
+        action: 'getTransmittals',
+        route: '/api/policy-monitor/transmittals',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: safeError(error, 'Internal server error'),
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Memos","auth":"staff","description":"Returns a list of memos records in the Policy domain. Requires staff-level access."} */
+router.get(
+  '/memos',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const { year, status, program, limit } = req.query;
+      const memos = await primarySourceMonitor.getInformationMemos({
+        year: year ? parseInt(year as string) : undefined,
+        status: status as string | undefined,
+        program: program as string | undefined,
+        limit: limit ? parseInt(limit as string) : undefined,
+      });
+      res.json({ success: true, data: memos });
+    } catch (error) {
+      routeLogger.error('Failed to get information memos', {
+        action: 'getMemos',
+        route: '/api/policy-monitor/memos',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: safeError(error, 'Internal server error'),
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Sections","auth":"staff","description":"Returns a list of sections records in the Policy domain. Requires staff-level access."} */
+router.get(
+  '/manual/sections',
+  requireAuth,
+  requireStaff,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const sections = await primarySourceMonitor.getSNAPManualSections();
+      res.json({ success: true, data: sections });
+    } catch (error) {
+      routeLogger.error('Failed to get SNAP manual sections', {
+        action: 'getManualSections',
+        route: '/api/policy-monitor/manual/sections',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: safeError(error, 'Internal server error'),
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create Review","auth":"permission:qc:review","description":"Creates a new review record. Requires qc:review permission.","requestShape":{"approved":"required","notes":"required"}} */
+router.post(
+  '/transmittals/:id/review',
+  requireAuth,
+  requirePermission('qc:review'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const _parsed0 = PolicyMonitorPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const { approved, notes } = req.body;
+      const userId = String(req.user?.id || 'system');
+
+      const success = await primarySourceMonitor.reviewTransmittal(
+        String(id),
+        userId,
+        approved,
+        notes,
+      );
+
+      if (success) {
+        try {
+          await auditLogService.log({
+            userId: req.user?.id || 'system',
+            action: 'POLICY_MONITOR_REVIEW',
+            resource: 'policy_transmittal',
+            resourceId: String(id),
+            details: { approved, notes },
+            req,
+          });
+        } catch (auditErr) {
+          routeLogger.warn('audit log write failed (non-fatal)', {
+            err: String(auditErr),
+          });
+        }
+        res.json({
+          success: true,
+          message: 'Transmittal reviewed successfully',
+        });
+      } else {
+        res
+          .status(400)
+          .json({ success: false, error: 'Failed to review transmittal' });
+      }
+    } catch (error) {
+      routeLogger.error('Failed to review transmittal', {
+        action: 'reviewTransmittal',
+        route: '/api/policy-monitor/transmittals/:id/review',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: safeError(error, 'Internal server error'),
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Sync Source","auth":"permission:admin:settings","description":"Returns 501 until a source-specific ingestion adapter is implemented; does not change source records."} */
+router.post(
+  '/sources/:id/sync',
+  requireAuth,
+  requirePermission('admin:settings'),
+  asyncHandler(async (_req: Request, res: Response) => {
+    return res.status(501).json({
+      success: false,
+      error: 'SOURCE_INGESTION_UNAVAILABLE',
+      message:
+        'No source-specific ingestion adapter is registered. No source status or timestamps were changed.',
+    });
+  }),
+);
+
+export default router;

@@ -1,0 +1,170 @@
+-- Complete the dedicated jawn_iee ownership boundary. The retired
+-- jawn_api_migrations role must not remain the owner of product objects:
+-- PostgreSQL executes referential-integrity checks with object-owner access,
+-- and a retired owner cannot safely operate inside the dedicated schema.
+--
+-- This migration deliberately enumerates only objects in schema jawn_iee.
+-- Do not use REASSIGN OWNED: that command can also mutate shared or unrelated
+-- objects owned by the role.
+SET search_path TO jawn_iee, pg_catalog;
+
+DO $$
+DECLARE
+  relation record;
+  routine record;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_roles WHERE rolname = 'jawn_iee_migrations'
+  ) THEN
+    RAISE EXCEPTION 'Required migration role jawn_iee_migrations is missing';
+  END IF;
+
+  -- A greenfield baseline renames the former owner instead of retaining it.
+  -- Existing-ledger upgrades may still have the retired role and therefore
+  -- require the ownership transfer below.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_roles WHERE rolname = 'jawn_api_migrations'
+  ) THEN
+    RETURN;
+  END IF;
+
+  FOR relation IN
+    SELECT class.relkind,
+           format('%I.%I', namespace.nspname, class.relname) AS qualified_name
+      FROM pg_class AS class
+      JOIN pg_namespace AS namespace
+        ON namespace.oid = class.relnamespace
+      JOIN pg_roles AS owner_role
+        ON owner_role.oid = class.relowner
+     WHERE namespace.nspname = 'jawn_iee'
+       AND owner_role.rolname = 'jawn_api_migrations'
+       AND class.relkind IN ('r', 'p', 'S', 'v', 'm', 'f')
+     ORDER BY
+       CASE class.relkind
+         WHEN 'r' THEN 1
+         WHEN 'p' THEN 1
+         WHEN 'v' THEN 2
+         WHEN 'm' THEN 2
+         WHEN 'f' THEN 2
+         WHEN 'S' THEN 3
+       END,
+       class.relname
+  LOOP
+    EXECUTE CASE relation.relkind
+      WHEN 'S' THEN format(
+        'ALTER SEQUENCE %s OWNER TO jawn_iee_migrations',
+        relation.qualified_name
+      )
+      WHEN 'v' THEN format(
+        'ALTER VIEW %s OWNER TO jawn_iee_migrations',
+        relation.qualified_name
+      )
+      WHEN 'm' THEN format(
+        'ALTER MATERIALIZED VIEW %s OWNER TO jawn_iee_migrations',
+        relation.qualified_name
+      )
+      WHEN 'f' THEN format(
+        'ALTER FOREIGN TABLE %s OWNER TO jawn_iee_migrations',
+        relation.qualified_name
+      )
+      ELSE format(
+        'ALTER TABLE %s OWNER TO jawn_iee_migrations',
+        relation.qualified_name
+      )
+    END;
+  END LOOP;
+
+  FOR routine IN
+    SELECT procedure.oid,
+           procedure.prokind,
+           procedure.oid::regprocedure::text AS signature
+      FROM pg_proc AS procedure
+      JOIN pg_namespace AS namespace
+        ON namespace.oid = procedure.pronamespace
+      JOIN pg_roles AS owner_role
+        ON owner_role.oid = procedure.proowner
+     WHERE namespace.nspname = 'jawn_iee'
+       AND owner_role.rolname = 'jawn_api_migrations'
+     ORDER BY procedure.oid
+  LOOP
+    EXECUTE format(
+      'ALTER %s %s OWNER TO jawn_iee_migrations',
+      CASE routine.prokind
+        WHEN 'p' THEN 'PROCEDURE'
+        WHEN 'a' THEN 'AGGREGATE'
+        ELSE 'FUNCTION'
+      END,
+      routine.signature
+    );
+  END LOOP;
+END
+$$;
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_roles WHERE rolname = 'jawn_api_migrations'
+  ) THEN
+    REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA jawn_iee
+      FROM jawn_api_migrations;
+    REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA jawn_iee
+      FROM jawn_api_migrations;
+    REVOKE ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA jawn_iee
+      FROM jawn_api_migrations;
+    REVOKE ALL PRIVILEGES ON SCHEMA jawn_iee
+      FROM jawn_api_migrations;
+    REVOKE CONNECT, CREATE, TEMPORARY ON DATABASE jawn_iee
+      FROM jawn_api_migrations;
+    -- db:authority:provision keeps jawn_api_migrations NOLOGIN NOINHERIT
+    -- NOBYPASSRLS; role attributes are not a schema change.
+  END IF;
+END
+$$;
+
+DO $$
+DECLARE
+  legacy_relations integer;
+  legacy_routines integer;
+  legacy_types integer;
+BEGIN
+  SELECT count(*)
+    INTO legacy_relations
+    FROM pg_class AS class
+    JOIN pg_namespace AS namespace
+      ON namespace.oid = class.relnamespace
+    JOIN pg_roles AS owner_role
+      ON owner_role.oid = class.relowner
+   WHERE namespace.nspname = 'jawn_iee'
+     AND owner_role.rolname = 'jawn_api_migrations';
+
+  SELECT count(*)
+    INTO legacy_routines
+    FROM pg_proc AS procedure
+    JOIN pg_namespace AS namespace
+      ON namespace.oid = procedure.pronamespace
+    JOIN pg_roles AS owner_role
+      ON owner_role.oid = procedure.proowner
+   WHERE namespace.nspname = 'jawn_iee'
+     AND owner_role.rolname = 'jawn_api_migrations';
+
+  SELECT count(*)
+    INTO legacy_types
+    FROM pg_type AS type
+    JOIN pg_namespace AS namespace
+      ON namespace.oid = type.typnamespace
+    JOIN pg_roles AS owner_role
+      ON owner_role.oid = type.typowner
+   WHERE namespace.nspname = 'jawn_iee'
+     AND owner_role.rolname = 'jawn_api_migrations';
+
+  IF legacy_relations <> 0
+     OR legacy_routines <> 0
+     OR legacy_types <> 0 THEN
+    RAISE EXCEPTION
+      'Legacy jawn_iee ownership remains (relations %, routines %, types %)',
+      legacy_relations,
+      legacy_routines,
+      legacy_types;
+  END IF;
+END
+$$;

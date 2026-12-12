@@ -1,0 +1,96 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+/**
+ * Change Reporting Schema — BC-01 Gap #7
+ * ========================================
+ * Drizzle schema for the Change Reporting Engine per 7 CFR § 273.12.
+ *
+ * Governing authority:
+ *   - 7 CFR § 273.12        — SNAP change reporting requirements
+ *   - 7 CFR § 273.12(c)(1)  — 10-day adverse action notice timeline
+ */
+import {
+  pgTable,
+  serial,
+  integer,
+  varchar,
+  boolean,
+  timestamp,
+  jsonb,
+  index,
+} from 'drizzle-orm/pg-core';
+import { jawnIeeSchema } from '../../../shared/schema/jawnIeeSchema';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import { cases } from './eligibility.schema';
+
+export const changeTypeEnum = jawnIeeSchema.enum('change_type_enum', [
+  'income_change',
+  'household_size_change',
+  'address_change',
+  'employment_change',
+  'asset_change',
+]);
+
+export const changeReportStatusEnum = jawnIeeSchema.enum('change_report_status_enum', [
+  'pending',
+  'processed',
+  'overdue',
+]);
+
+export const changeReports = pgTable(
+  'change_reports',
+  {
+    id: serial('id').primaryKey(),
+    caseId: integer('case_id')
+      .references(() => cases.id)
+      .notNull(),
+    changeType: changeTypeEnum('change_type').notNull(),
+    status: changeReportStatusEnum('status').notNull().default('pending'),
+    reportedBy: varchar('reported_by', { length: 64 }).notNull(),
+    reportedAt: timestamp('reported_at').notNull().defaultNow(),
+    /**
+     * Unix epoch seconds (integer).
+     * Computed as Math.floor((Date.now() + 10 * 86_400_000) / 1000).
+     * Overdue when status = 'pending' AND processing_deadline < FLOOR(EXTRACT(EPOCH FROM NOW())).
+     * @see 7 CFR § 273.12(c)(1)
+     */
+    processingDeadline: integer('processing_deadline').notNull(),
+    /**
+     * Full household state before the change was applied.
+     * Shape: { members: MAGIHouseholdMember[]; benefitAmountCents: number }
+     * Self-contained — enough to reproduce the pre-change MAGI determination.
+     */
+    preChangeSnapshot: jsonb('pre_change_snapshot').notNull(),
+    /**
+     * Full household state after the change was applied.
+     * Shape: same as preChangeSnapshot, with member/income deltas applied.
+     * This is the input to processChangeReport() recalculation pipeline.
+     */
+    postChangeSnapshot: jsonb('post_change_snapshot').notNull(),
+    /**
+     * JSONB output of the full recalculation pipeline.
+     * Shape: { magi: MAGIResult; incomeVerification: IncomeVerificationResult }
+     * Written by processChangeReport(); null until processing is complete.
+     */
+    recalculationResult: jsonb('recalculation_result'),
+    adverseActionTriggered: boolean('adverse_action_triggered')
+      .notNull()
+      .default(false),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_change_reports_case').on(table.caseId),
+    index('idx_change_reports_status').on(table.status),
+    index('idx_change_reports_deadline').on(table.processingDeadline),
+    index('idx_change_reports_type').on(table.changeType),
+  ],
+);
+
+export type ChangeReport = typeof changeReports.$inferSelect;
+export type InsertChangeReport = typeof changeReports.$inferInsert;
+export type ChangeType = (typeof changeTypeEnum.enumValues)[number];
+export type ChangeReportStatus =
+  (typeof changeReportStatusEnum.enumValues)[number];
+
+export const insertChangeReportSchema = createInsertSchema(changeReports);
+export const selectChangeReportSchema = createSelectSchema(changeReports);

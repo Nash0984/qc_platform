@@ -1,0 +1,313 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { snapErrorPredictionService } from '../../quality-control/prediction/snapErrorPrediction.service';
+import {
+  requireAuth,
+  requireStaff,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { enforceTenantIsolation } from '../middleware/tenantMiddleware';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { logger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+
+const router = Router();
+
+router.use(
+  requireAuth,
+  requireStaff,
+  enforceTenantIsolation,
+  attachExecutionContext,
+);
+router.use(requireMinimumRole('eligibility_worker'));
+
+async function handlePaymentErrorPrediction(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<unknown> {
+  try {
+    const caseId = req.params.caseId as string;
+    const programCode = req.query.programCode as string | undefined;
+    const jurisdictionCode = req.query.jurisdictionCode as string | undefined;
+
+    if (!caseId) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'caseId is required' });
+    }
+
+    if (!programCode || !jurisdictionCode) {
+      return res.status(400).json({
+        success: false,
+        prediction: {
+          available: false,
+          predictionStatus: 'unavailable',
+          unavailableReason: !programCode ? 'PROGRAM_REQUIRED' : 'JURISDICTION_REQUIRED',
+        },
+      });
+    }
+    const prediction =
+      await snapErrorPredictionService.predictProgramPaymentError(
+        caseId,
+        jurisdictionCode,
+        programCode,
+      );
+
+    res.status(prediction.available ? 200 : 422).json({ success: prediction.available, prediction });
+  } catch (error) {
+    logger.error('[ML-PaymentError] Prediction endpoint failed', {
+      caseId: req.params.caseId,
+      error: safeError(error, 'Internal server error'),
+    });
+    next(error);
+  }
+}
+
+/** @apiDoc {"title":"Get Payment Error Prediction","auth":"none","description":"Returns a single payment error prediction record by the provided identifier. No authentication required."} */
+router.get(
+  '/payment-error-prediction/:caseId',
+  asyncHandler(handlePaymentErrorPrediction),
+);
+/** @apiDoc {"title":"Get Snap Error Prediction","auth":"none","description":"Returns a single snap error prediction record by the provided identifier. No authentication required."} */
+router.get(
+  '/snap-error-prediction/:caseId',
+  asyncHandler(handlePaymentErrorPrediction),
+);
+
+/**
+ * GET /api/ml/models/:modelId/performance
+ *
+ * Returns the most recent empirical performance metrics for the given model.
+ * Metrics are computed on a held-out 20% split each time the model is retrained
+ * (minimum 100 labeled outcomes required before retraining fires).
+ *
+ * Before 100 labeled outcomes accumulate, the response includes a clear
+ * disclosure that the model uses calibrated literature priors and no
+ * empirical metrics are available yet.
+ *
+ * Access: program_admin and above.
+ */
+/** @apiDoc {"title":"Get Performance","auth":"min_role:program_admin","description":"Returns a single performance record by the provided identifier. Requires minimum program_admin role."} */
+router.get(
+  '/models/:modelId/performance',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const modelId = req.params.modelId as string;
+
+      const CHURN_MODELS = ['churn_disenrollment_v1', 'churn_recidivism_v1'];
+      if (!CHURN_MODELS.includes(modelId)) {
+        return res.status(404).json({
+          success: false,
+          error: `Model '${modelId}' not found. Supported models: ${CHURN_MODELS.join(', ')}`,
+        });
+      }
+
+      const [metricsResult, labeledCountResult] = await Promise.all([
+        db.execute(sql`
+          SELECT
+            id,
+            model_name,
+            model_version,
+            retraining_history_id,
+            labeled_count,
+            train_size,
+            holdout_size,
+            train_accuracy,
+            holdout_accuracy,
+            auc_roc,
+            precision,
+            recall,
+            f1_score,
+            log_loss,
+            computed_at
+          FROM model_performance_metrics
+          WHERE model_name = ${modelId}
+          ORDER BY computed_at DESC
+          LIMIT 1
+        `),
+        db.execute(sql`
+          SELECT COUNT(*)::int AS cnt
+          FROM prediction_history
+          WHERE prediction_type = ${modelId === 'churn_disenrollment_v1' ? 'disenrollment_risk' : 'recidivism_risk'}
+            AND actual_outcome IS NOT NULL
+        `),
+      ]);
+
+      const labeledCount = Number(
+        (labeledCountResult.rows[0] as { cnt?: number | string } | undefined)
+          ?.cnt ?? 0,
+      );
+
+      const MIN_LABELED_OUTCOMES = 100;
+      const hasSufficientData = labeledCount >= MIN_LABELED_OUTCOMES;
+
+      const METRIC_THRESHOLDS = {
+        aucRoc: { pass: 0.75, warn: 0.65 },
+        precision: { pass: 0.7, warn: 0.6 },
+        recall: { pass: 0.6, warn: 0.5 },
+        f1Score: { pass: 0.65, warn: 0.55 },
+        holdoutAccuracy: { pass: 0.75, warn: 0.65 },
+      };
+
+      if (metricsResult.rows.length === 0) {
+        return res.json({
+          success: true,
+          modelId,
+          metricsAvailable: false,
+          disclosure:
+            labeledCount < MIN_LABELED_OUTCOMES
+              ? `Pre-${MIN_LABELED_OUTCOMES}-outcomes: model uses calibrated literature priors only. ` +
+                `Empirical metrics pending. ${labeledCount} of ${MIN_LABELED_OUTCOMES} required labeled outcomes collected.`
+              : 'Labeled outcomes threshold met but no retraining run has completed yet. ' +
+                'Metrics will be available after the next scheduled retraining.',
+          labeledCount,
+          minLabeledOutcomesRequired: MIN_LABELED_OUTCOMES,
+          hasSufficientData,
+          thresholds: METRIC_THRESHOLDS,
+        });
+      }
+
+      const row = metricsResult.rows[0] as Record<string, unknown>;
+
+      return res.json({
+        success: true,
+        modelId,
+        metricsAvailable: true,
+        metrics: {
+          id: row.id,
+          modelName: row.model_name,
+          modelVersion: row.model_version,
+          retrainingHistoryId: row.retraining_history_id,
+          labeledCount: row.labeled_count,
+          trainSize: row.train_size,
+          holdoutSize: row.holdout_size,
+          trainAccuracy: row.train_accuracy,
+          holdoutAccuracy: row.holdout_accuracy,
+          aucRoc: row.auc_roc,
+          precision: row.precision,
+          recall: row.recall,
+          f1Score: row.f1_score,
+          logLoss: row.log_loss,
+          computedAt: row.computed_at,
+        },
+        disclosure: hasSufficientData
+          ? null
+          : `Pre-${MIN_LABELED_OUTCOMES}-outcomes: model uses calibrated literature priors only. ` +
+            `Empirical metrics pending. ${labeledCount} of ${MIN_LABELED_OUTCOMES} required labeled outcomes collected.`,
+        labeledCount,
+        minLabeledOutcomesRequired: MIN_LABELED_OUTCOMES,
+        hasSufficientData,
+        thresholds: METRIC_THRESHOLDS,
+      });
+    } catch (error) {
+      logger.error('[ML-Performance] Model performance endpoint failed', {
+        modelId: req.params.modelId,
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * GET /api/ml/models/:modelId/performance/history
+ *
+ * Returns the last N empirical performance metric rows for the given model,
+ * ordered oldest-first so clients can plot trends over time.
+ *
+ * Query params:
+ *   limit  – number of rows to return (default 20, max 100)
+ *
+ * Access: program_admin and above.
+ */
+/** @apiDoc {"title":"Get History","auth":"min_role:program_admin","description":"Returns a single history record by the provided identifier. Requires minimum program_admin role."} */
+router.get(
+  '/models/:modelId/performance/history',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const modelId = req.params.modelId as string;
+      const CHURN_MODELS = ['churn_disenrollment_v1', 'churn_recidivism_v1'];
+      if (!CHURN_MODELS.includes(modelId)) {
+        return res.status(404).json({
+          success: false,
+          error: `Model '${modelId}' not found. Supported models: ${CHURN_MODELS.join(', ')}`,
+        });
+      }
+
+      const rawLimit = parseInt(
+        (req.query.limit as string | undefined) ?? '20',
+        10,
+      );
+      const limit = Number.isFinite(rawLimit)
+        ? Math.min(Math.max(rawLimit, 1), 100)
+        : 20;
+
+      const result = await db.execute(sql`
+        SELECT
+          id,
+          model_name,
+          model_version,
+          retraining_history_id,
+          labeled_count,
+          train_size,
+          holdout_size,
+          train_accuracy,
+          holdout_accuracy,
+          auc_roc,
+          precision,
+          recall,
+          f1_score,
+          log_loss,
+          computed_at
+        FROM (
+          SELECT * FROM model_performance_metrics
+          WHERE model_name = ${modelId}
+          ORDER BY computed_at DESC
+          LIMIT ${limit}
+        ) sub
+        ORDER BY computed_at ASC
+      `);
+
+      const rows = result.rows as Record<string, unknown>[];
+
+      return res.json({
+        success: true,
+        modelId,
+        count: rows.length,
+        history: rows.map((row) => ({
+          id: row.id,
+          modelName: row.model_name,
+          modelVersion: row.model_version,
+          retrainingHistoryId: row.retraining_history_id,
+          labeledCount: row.labeled_count,
+          trainSize: row.train_size,
+          holdoutSize: row.holdout_size,
+          trainAccuracy: row.train_accuracy,
+          holdoutAccuracy: row.holdout_accuracy,
+          aucRoc: row.auc_roc,
+          precision: row.precision,
+          recall: row.recall,
+          f1Score: row.f1_score,
+          logLoss: row.log_loss,
+          computedAt: row.computed_at,
+        })),
+      });
+    } catch (error) {
+      logger.error(
+        '[ML-Performance] Model performance history endpoint failed',
+        {
+          modelId: req.params.modelId,
+          error: safeError(error, 'Internal server error'),
+        },
+      );
+      next(error);
+    }
+  }),
+);
+
+export default router;

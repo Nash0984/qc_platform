@@ -1,0 +1,25 @@
+import type { StateAxiomSeed } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const GA_WA_CO_NJ_DE_MA_NC_TN_AZ_MA_TANF_RULES: StateAxiomSeed[] = [
+  {
+    id: 'fr_ma_tanf_24_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'ma',
+    programCode: 'ma_tanf',
+    ruleName:
+      'Massachusetts TAFDC — 24-Month State Time Limit (M.G.L. c. 18 § 2)',
+    description:
+      'Massachusetts Transitional Aid to Families with Dependent Children (TAFDC) imposes a ' +
+      '24-month cumulative time limit within any 60-month period — significantly shorter than ' +
+      'the federal 60-month lifetime limit (42 USC 608(a)(7)). ' +
+      'Countable months are tracked by MA DTA. After 24 months, adults may be eligible for ' +
+      'Extended TAFDC under certain hardship exemptions.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tafdcCountableMonths 24))',
+    statutoryCitation:
+      'M.G.L. c. 18 § 2; 106 CMR 704.410; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+];

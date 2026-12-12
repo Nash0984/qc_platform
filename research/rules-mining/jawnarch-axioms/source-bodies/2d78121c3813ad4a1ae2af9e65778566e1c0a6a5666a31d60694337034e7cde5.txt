@@ -1,0 +1,401 @@
+/**
+ * MCO Encounter Parser — 42 CFR § 438.818
+ *
+ * Parses HIPAA ASC X12 837P (professional) and 837I (institutional)
+ * transaction sets using the x12-parser npm package (stream-based, no
+ * bespoke binary parser).  Extracts ISA/GS envelope metadata plus one
+ * EncounterRecord per CLM segment with all § 438.818-required fields.
+ *
+ * Transaction type (837P vs 837I) is determined from GS08 (implementation
+ * guide version identifier), the authoritative discriminator per the ASC X12
+ * implementation guides:
+ *   005010X222A2 (or 004010X098A1) → 837P Professional
+ *   005010X223A3 (or 004010X096A1) → 837I Institutional
+ * BHT06 is retained as a secondary fallback when GS08 is absent.
+ *
+ * All monetary amounts are returned as integer cents (ADR-006).
+ */
+
+import { X12parser } from 'x12-parser';
+import { Readable } from 'stream';
+import { logger } from '../../api/shared/logger.service';
+
+const log = logger.child({
+  domain: 'externalIntegration',
+  service: 'McoEncounterParser',
+});
+
+// ── Public types ───────────────────────────────────────────────────────────
+
+export interface EncounterEnvelope {
+  isaControlNumber: string;
+  gsControlNumber: string;
+  /** GS08 implementation guide version — the authoritative 837P/837I classifier */
+  gsImplementationGuide: string;
+  senderId: string;
+  receiverId: string;
+  transactionType: '837P' | '837I' | 'unknown';
+}
+
+export interface EncounterRecord {
+  memberId: string;
+  patientControlNumber: string;
+  serviceDate: string;
+  procedureCode: string;
+  diagnosisCode: string;
+  /** Billed amount in integer cents — ADR-006 */
+  billedAmountCents: number;
+  /**
+   * True iff CLM02 was explicitly present in the X12 segment.
+   * The parser normalises a missing CLM02 to `billedAmountCents = 0`, so
+   * this flag is the only way to distinguish "explicitly zero billed" from
+   * "CLM02 was absent".  The validator uses it to reject missing CLM02
+   * (REQUIRED_ELEMENT_MISSING) without incorrectly rejecting genuine $0 claims.
+   */
+  hasBilledAmount: boolean;
+  /** Paid/allowed amount in integer cents — ADR-006 */
+  paidAmountCents: number;
+  encounterType: 'professional' | 'institutional';
+  facilityTypeCode: string;
+  claimFrequencyCode: string;
+}
+
+export interface ParseResult {
+  success: boolean;
+  envelope: EncounterEnvelope | null;
+  records: EncounterRecord[];
+  errors: string[];
+  rawSegmentCount: number;
+}
+
+// ── Internal segment shape emitted by x12-parser ──────────────────────────
+
+interface X12Segment {
+  name: string;
+  [key: string]: string;
+}
+
+// ── Dollar string → integer cents (ADR-006) ───────────────────────────────
+
+function dollarsToCents(raw: string | undefined): number {
+  if (!raw) return 0;
+  const n = parseFloat(raw);
+  if (isNaN(n)) return 0;
+  return Math.round(n * 100);
+}
+
+// ── X12 service date CCYYMMDD → ISO YYYY-MM-DD ───────────────────────────
+
+function parseServiceDate(raw: string | undefined): string {
+  if (!raw || raw.length !== 8) return '';
+  return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+}
+
+// ── Derive transaction type from GS08 implementation guide version ─────────
+// Per ASC X12 implementation guides:
+//   005010X222A2 / 004010X098A1 → 837P Professional Health Care Claim
+//   005010X223A3 / 004010X096A1 → 837I Institutional Health Care Claim
+
+function transactionTypeFromGs08(gs08: string): '837P' | '837I' | 'unknown' {
+  const v = gs08.trim();
+  if (v.startsWith('005010X223') || v.startsWith('004010X096')) return '837I';
+  if (v.startsWith('005010X222') || v.startsWith('004010X098')) return '837P';
+  return 'unknown';
+}
+
+// ── Collect X12 segments from buffer via x12-parser stream ────────────────
+
+function collectSegments(buffer: Buffer): Promise<X12Segment[]> {
+  return new Promise((resolve, reject) => {
+    const segments: X12Segment[] = [];
+    const parser = new X12parser();
+
+    parser.on('data', (seg: X12Segment) => segments.push(seg));
+    parser.on('error', (err: Error) => reject(err));
+    parser.on('end', () => resolve(segments));
+
+    const readable = new Readable({ read() {} });
+    readable.push(buffer);
+    readable.push(null);
+    readable.pipe(parser);
+  });
+}
+
+// ── Main parse function ────────────────────────────────────────────────────
+
+export async function parseMcoEncounterFile(
+  buffer: Buffer,
+): Promise<ParseResult> {
+  const errors: string[] = [];
+  let segments: X12Segment[];
+
+  try {
+    segments = await collectSegments(buffer);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    log.warn('X12 parse error — malformed interchange', { msg });
+    return {
+      success: false,
+      envelope: null,
+      records: [],
+      errors: [`X12 parse error: ${msg}`],
+      rawSegmentCount: 0,
+    };
+  }
+
+  const envelope: EncounterEnvelope = {
+    isaControlNumber: '',
+    gsControlNumber: '',
+    gsImplementationGuide: '',
+    senderId: '',
+    receiverId: '',
+    transactionType: 'unknown',
+  };
+
+  const records: EncounterRecord[] = [];
+
+  // State machine vars
+  let currentMemberId = '';
+  let currentDiagnosisCode = '';
+  let currentProcedureCode = '';
+  let currentBilledCents = 0;
+  let currentHasBilledAmount = false;
+  let currentPaidCents = 0;
+  let currentServiceDate = '';
+  let currentFacilityType = '';
+  let currentFrequencyCode = '';
+  let currentEncounterType: 'professional' | 'institutional' = 'professional';
+  let inSubscriberLoop = false;
+
+  for (const seg of segments) {
+    switch (seg.name) {
+      case 'ISA':
+        envelope.isaControlNumber = seg['13'] ?? '';
+        envelope.senderId = (seg['6'] ?? '').trim();
+        envelope.receiverId = (seg['8'] ?? '').trim();
+        break;
+
+      case 'GS':
+        envelope.gsControlNumber = seg['6'] ?? '';
+        // GS08: version/release/industry identifier — authoritative 837P vs 837I discriminator.
+        // Must be captured here before any BHT segment is processed.
+        {
+          const gs08 = (seg['8'] ?? '').trim();
+          envelope.gsImplementationGuide = gs08;
+          const txType = transactionTypeFromGs08(gs08);
+          if (txType !== 'unknown') {
+            envelope.transactionType = txType;
+            currentEncounterType =
+              txType === '837I' ? 'institutional' : 'professional';
+          }
+        }
+        break;
+
+      case 'ST':
+        // ST01: transaction set ID (837), ST03: implementation guide (when present)
+        // ST03 is present in 005010 sets and mirrors GS08 — use it to confirm/set type
+        // if GS08 was missing or unrecognised.
+        {
+          const st03 = (seg['3'] ?? '').trim();
+          if (st03 && envelope.transactionType === 'unknown') {
+            const txType = transactionTypeFromGs08(st03);
+            if (txType !== 'unknown') {
+              envelope.transactionType = txType;
+              currentEncounterType =
+                txType === '837I' ? 'institutional' : 'professional';
+            }
+          }
+        }
+        break;
+
+      case 'BHT':
+        // BHT06: transaction type code — RP = reporting (often 837I), CH/31 = chargeable (837P).
+        // Used as tertiary fallback only when GS08 and ST03 did not resolve the type.
+        if (envelope.transactionType === 'unknown') {
+          if (seg['6'] === 'RP') {
+            envelope.transactionType = '837I';
+            currentEncounterType = 'institutional';
+          } else if (seg['6'] === 'CH' || seg['6'] === '31') {
+            envelope.transactionType = '837P';
+            currentEncounterType = 'professional';
+          }
+        } else {
+          // Even if transactionType is already set from GS08, sync encounterType from BHT06
+          // so institutional claims picked up via GS08 also set the per-record encounterType.
+          if (seg['6'] === 'RP') {
+            currentEncounterType = 'institutional';
+          }
+        }
+        break;
+
+      case 'HL':
+        // HL03: hierarchical level code — 22 = subscriber
+        if (seg['3'] === '22') {
+          inSubscriberLoop = true;
+          // Reset per-claim state for this subscriber
+          currentMemberId = '';
+        }
+        break;
+
+      case 'NM1':
+        // NM1*IL = insured/subscriber — member ID in element 9 (when NM108=MI)
+        if (seg['1'] === 'IL' && inSubscriberLoop) {
+          // NM108: ID code qualifier; NM109: member ID
+          const idValue = seg['9'] ?? '';
+          if (idValue) {
+            currentMemberId = idValue;
+          }
+        }
+        break;
+
+      case 'CLM':
+        // CLM01: patient control number, CLM02: total claim charge amount
+        // CLM05: facility/professional info (composite: typeCode:qualifier:freqCode)
+        {
+          const ptCtl = seg['1'] ?? '';
+          // Track CLM02 presence separately from value: a missing CLM02 and an
+          // explicit "0.00" are both normalised to 0 by dollarsToCents, so we
+          // need a boolean flag to let the validator distinguish the two cases.
+          const chargeRaw = seg['2'];
+          currentHasBilledAmount =
+            chargeRaw !== undefined && chargeRaw.trim() !== '';
+          currentBilledCents = dollarsToCents(chargeRaw);
+          const composite = seg['5'] ?? '';
+          const parts = composite.split(':');
+          currentFacilityType = parts[0] ?? '';
+          currentFrequencyCode = parts[2] ?? '';
+          currentPaidCents = 0;
+          currentServiceDate = '';
+          currentProcedureCode = '';
+          currentDiagnosisCode = '';
+
+          records.push({
+            memberId: currentMemberId,
+            patientControlNumber: ptCtl,
+            serviceDate: '',
+            procedureCode: '',
+            diagnosisCode: '',
+            billedAmountCents: currentBilledCents,
+            hasBilledAmount: currentHasBilledAmount,
+            paidAmountCents: 0,
+            encounterType: currentEncounterType,
+            facilityTypeCode: currentFacilityType,
+            claimFrequencyCode: currentFrequencyCode,
+          });
+        }
+        break;
+
+      case 'DTP':
+        // DTP01: qualifier — 472 = service date (837P), 435 = admission date (837I)
+        if (seg['1'] === '472' || seg['1'] === '435') {
+          currentServiceDate = parseServiceDate(seg['3']);
+          if (records.length > 0) {
+            const last = records[records.length - 1];
+            if (!last.serviceDate) {
+              last.serviceDate = currentServiceDate;
+            }
+          }
+        }
+        break;
+
+      case 'HI':
+        // HI01: composite (qualifier:code) — ABK/BK = ICD-10-CM principal diagnosis
+        {
+          const composite = seg['1'] ?? '';
+          const colonIdx = composite.indexOf(':');
+          currentDiagnosisCode =
+            colonIdx >= 0 ? composite.slice(colonIdx + 1) : composite;
+          if (records.length > 0) {
+            records[records.length - 1].diagnosisCode = currentDiagnosisCode;
+          }
+        }
+        break;
+
+      case 'SV1':
+        // SV1: professional service line (837P)
+        // SV101: composite (qualifier:procedure_code), SV102: charge amount
+        {
+          const composite = seg['1'] ?? '';
+          const colonIdx = composite.indexOf(':');
+          currentProcedureCode =
+            colonIdx >= 0 ? composite.slice(colonIdx + 1) : composite;
+          const lineCharge = dollarsToCents(seg['2']);
+          if (records.length > 0) {
+            const last = records[records.length - 1];
+            if (!last.procedureCode) last.procedureCode = currentProcedureCode;
+            if (last.billedAmountCents === 0)
+              last.billedAmountCents = lineCharge;
+          }
+        }
+        break;
+
+      case 'SV2':
+        // SV2: institutional service line (837I)
+        // SV201: revenue code, SV202: composite procedure, SV203: charge amount
+        {
+          const composite = seg['2'] ?? '';
+          const colonIdx = composite.indexOf(':');
+          currentProcedureCode =
+            colonIdx >= 0 ? composite.slice(colonIdx + 1) : (seg['1'] ?? '');
+          const lineCharge = dollarsToCents(seg['3']);
+          if (records.length > 0) {
+            const last = records[records.length - 1];
+            if (!last.procedureCode) last.procedureCode = currentProcedureCode;
+            if (last.billedAmountCents === 0)
+              last.billedAmountCents = lineCharge;
+          }
+        }
+        break;
+
+      case 'AMT':
+        // AMT01: qualifier — B6 = allowed amount, 54 = service amount
+        if (seg['1'] === 'B6' || seg['1'] === '54') {
+          currentPaidCents = dollarsToCents(seg['2']);
+          if (records.length > 0) {
+            records[records.length - 1].paidAmountCents = currentPaidCents;
+          }
+        }
+        break;
+
+      default:
+        break;
+    }
+  }
+
+  // Validate envelope was populated
+  if (!envelope.isaControlNumber) {
+    errors.push('Missing ISA envelope — not a valid X12 interchange');
+  }
+
+  // Every parsed CLM is returned — records with a missing NM1*IL member ID are
+  // NOT filtered here.  They are passed to validateEncounterBatch which flags
+  // them as REQUIRED_ELEMENT_MISSING (HIPAA 999 reject code '3') and the
+  // ingestion pipeline persists them as individual rejected rows with a
+  // discrepancy record.  This preserves one-row-per-CLM traceability required
+  // for HIPAA 45 CFR 164.312 audit completeness.
+  const orphanCount = records.filter((r) => !r.memberId).length;
+  if (orphanCount > 0) {
+    errors.push(
+      `${orphanCount} CLM segment(s) have no NM1*IL subscriber member ID — ` +
+        `will be persisted as rejected records with REQUIRED_ELEMENT_MISSING`,
+    );
+  }
+
+  log.info('parseMcoEncounterFile complete', {
+    isaControlNumber: envelope.isaControlNumber,
+    gsImplementationGuide: envelope.gsImplementationGuide,
+    transactionType: envelope.transactionType,
+    totalSegments: segments.length,
+    claimCount: records.length,
+    orphanCount,
+    errorCount: errors.length,
+  });
+
+  return {
+    success: errors.length === 0 || records.length > 0,
+    envelope,
+    records,
+    errors,
+    rawSegmentCount: segments.length,
+  };
+}

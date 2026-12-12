@@ -1,0 +1,30 @@
+/**
+ * Production-safe error message helper.
+ *
+ * ASVS §14.2.2 / MARS-E SI-11 / IRS Pub 1075 §3.4:
+ * Never expose internal error messages, stack traces, or DB error strings
+ * to clients in production.  In development/test, the raw message is
+ * returned so engineers can iterate without stripping context.
+ *
+ * Usage:
+ *   res.status(500).json({ error: safeError(err, "Failed to fetch records") });
+ */
+export function safeError(
+  err: unknown,
+  fallback = 'An unexpected error occurred',
+): string {
+  void err;
+  return fallback;
+}
+
+/**
+ * Preserve diagnostic Error details for private structured logs without
+ * allowing arbitrary thrown values to become unredacted log messages.
+ *
+ * Client responses must continue to use safeError(). Server-side log calls
+ * should pass this Error object through the logger's `err` serializer.
+ */
+export function asLogError(err: unknown): Error {
+  if (err instanceof Error) return err;
+  return new Error(`Non-Error value thrown (${typeof err})`);
+}

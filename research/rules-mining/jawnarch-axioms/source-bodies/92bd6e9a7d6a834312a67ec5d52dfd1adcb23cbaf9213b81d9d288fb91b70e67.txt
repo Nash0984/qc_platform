@@ -1,0 +1,122 @@
+/**
+ * ky.rules.ts — Z3 SMT-LIB formal rules for Kentucky (KY) benefit programs.
+ * Layer 2 rules for Task #6269 (closes GAP-JUR-014).
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP: Kentucky conforms to the federal 130% FPL gross income standard.
+ *   KY does NOT operate broad-based categorical eligibility (BBCE); the resource
+ *   test applies. Authority: KRS § 205.177; 7 CFR 273.10(e)(1)(i).
+ *
+ * TANF (KTAP — Kentucky Transitional Assistance Program): income ceiling
+ *   approximately 56% FPL. 60-month federal lifetime limit; no shorter KY limit.
+ *   Authority: KRS § 205.2005; 921 KAR 2:016.
+ *
+ * MEDICAID (Kentucky Medicaid): Kentucky adopted full ACA Medicaid expansion.
+ *   Adults 19-64 covered at 138% FPL MAGI.
+ *   Authority: KRS § 205.520; 907 KAR 17:015; 42 CFR 435.603.
+ *
+ * @see server/db/seeds/seedMnWiOrWvKyMoLaScAlArZ3Axioms.ts
+ * @see server/domain/policyAndRules/adapters/jurisdictionRulesEngines.service.ts (KentuckyRulesEngine)
+ */
+
+import type {StateAxiomSeed} from './ga.rules';
+import {FY2026} from './ga.rules';
+
+/**
+ * Kentucky Z3 SMT-LIB axioms.
+ * Covers: ky_snap (2), ky_tanf (2), ky_medicaid (1).
+ */
+export const KY_AXIOMS: StateAxiomSeed[] = [
+  // ── KENTUCKY SNAP (ky_snap) ───────────────────────────────────────────────
+  {
+    id: 'fr_ky_snap_gross_income_130fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'KY',
+    programCode: 'ky_snap',
+    ruleName: 'Kentucky SNAP — Gross Income Test (130% FPL; KRS § 205.177)',
+    description:
+      'Kentucky SNAP gross monthly income must not exceed 130% of the Federal Poverty Level. ' +
+      'Kentucky conforms to the federal gross income standard (7 CFR 273.10(e)(1)(i)) without ' +
+      'broad-based categorical eligibility. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 130 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel)))',
+    statutoryCitation: 'KRS § 205.177; 7 CFR 273.10(e)(1)(i)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_ky_snap_resource_limit',
+    tenantId: 'US',
+    jurisdictionCode: 'KY',
+    programCode: 'ky_snap',
+    ruleName: 'Kentucky SNAP — Resource Limit ($2,750)',
+    description:
+      'Kentucky SNAP liquid and countable resources must not exceed $2,750 for standard ' +
+      'households (integer cents: 275000). Households with an elderly (≥60) or disabled member ' +
+      'qualify for the $4,250 limit. KY does not operate BBCE, so the resource test applies. ' +
+      'Value encoded as integer cents per ADR-006.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= resourceCents snapApplicableResourceLimitCents))',
+    statutoryCitation: 'KRS § 205.177; 7 CFR 273.8(b)',
+    effectiveDate: FY2026,
+  },
+
+  // ── KENTUCKY TANF / KTAP (ky_tanf) ────────────────────────────────────────
+  {
+    id: 'fr_ky_tanf_lifetime_limit',
+    tenantId: 'US',
+    jurisdictionCode: 'KY',
+    programCode: 'ky_tanf',
+    ruleName:
+      'Kentucky KTAP — 60-Month Federal Lifetime Limit (KRS § 205.2005)',
+    description:
+      'Kentucky KTAP (Transitional Assistance Program) countable months must not exceed ' +
+      '60 months over a lifetime, conforming to the federal ceiling (45 CFR 264.0(b)(1)). ' +
+      'Kentucky does not impose a shorter state-funded time limit.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation: 'KRS § 205.2005; 921 KAR 2:016; 45 CFR 264.0(b)(1)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_ky_tanf_income_56fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'KY',
+    programCode: 'ky_tanf',
+    ruleName: 'Kentucky KTAP — Income Screen (~56% FPL; 921 KAR 2:016)',
+    description:
+      'Kentucky KTAP income ceiling: gross monthly income must not exceed approximately 56% ' +
+      'of the Federal Poverty Level per the KTAP benefit standard (921 KAR 2:016). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 56 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 56 federalPovertyLevel)))',
+    statutoryCitation: 'KRS § 205.2005; 921 KAR 2:016; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── KENTUCKY MEDICAID (ky_medicaid) ───────────────────────────────────────
+  {
+    id: 'fr_ky_medicaid_magi_138fpl',
+    tenantId: 'US',
+    jurisdictionCode: 'KY',
+    programCode: 'ky_medicaid',
+    ruleName: 'Kentucky Medicaid — MAGI Income Test (138% FPL; KRS § 205.520)',
+    description:
+      'Kentucky Medicaid ACA expansion: MAGI must not exceed 138% of the Federal Poverty Level ' +
+      'for adults 19-64. Kentucky adopted full ACA Medicaid expansion in 2014. ' +
+      'The 5% income disregard is folded into the 138% threshold per CMS guidance. ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 138 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation: 'KRS § 205.520; 907 KAR 17:015; 42 CFR 435.603(d)(3)',
+    effectiveDate: FY2026,
+  },
+];

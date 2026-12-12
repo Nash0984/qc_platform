@@ -1,0 +1,102 @@
+/**
+ * VITA ERO Attestation Schema — IRS Form 8879 E-Signature Authorization
+ *
+ * IRS Publication 1345 — Handbook for Authorized IRS e-file Providers:
+ *   §4.2.2 Form 8879 — IRS e-file Signature Authorization
+ *   The Electronic Return Originator (ERO) must:
+ *     (1) Obtain taxpayer's signature on Form 8879 (or equivalent) before e-filing.
+ *     (2) Enter a self-selected 5-digit ERO PIN (10000–99999) as the ERO's electronic
+ *         signature on the IRS MeF AuthorizationRecord element.
+ *     (3) Retain a copy of the signed Form 8879 for three years.
+ *
+ * IRC § 6695(b) — Failure to sign return: civil monetary penalty applies to any
+ *   tax return preparer who fails to sign a return when required.
+ *
+ * IRC § 6695(b) makes transmitting without a properly signed 8879 a preparer penalty
+ * offense. This table enforces the two-party ceremony: (1) taxpayer typed-name
+ * signature and (2) ERO PIN attestation by the eligibility-worker/preparer.
+ *
+ * NIST 800-53 Rev 5:
+ *   SC-28 — ERO PIN stored encrypted (AES-256-GCM via encryptionService)
+ *   AU-2  — All 8879 ceremony events logged to signatureAuditLogs
+ *   AC-2  — preparerUserId binds attestation to authenticated eligibility worker
+ */
+
+import { sql } from 'drizzle-orm';
+import {
+  pgTable,
+  varchar,
+  boolean,
+  timestamp,
+  jsonb,
+  text,
+  index,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import { z } from 'zod';
+
+/**
+ * vita_ero_attestations — Records the two-party Form 8879 signing ceremony:
+ *   Step 1: Taxpayer signs (references a signature_request with IRS consent language).
+ *   Step 2: ERO enters self-selected 5-digit PIN and attests preparer declaration.
+ *
+ * Status lifecycle:
+ *   pending_taxpayer → pending_ero → complete
+ */
+export const vitaEroAttestations = pgTable(
+  'vita_ero_attestations',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    federalReturnId: varchar('federal_return_id', { length: 64 }).notNull(),
+    tenantId: varchar('tenant_id', { length: 64 }),
+
+    status: varchar('status', { length: 30 })
+      .notNull()
+      .default('pending_taxpayer'),
+
+    taxpayerSignatureRequestId: varchar('taxpayer_signature_request_id', {
+      length: 64,
+    }),
+    taxpayerSignedAt: timestamp('taxpayer_signed_at'),
+    taxpayerTypedName: varchar('taxpayer_typed_name', { length: 255 }),
+
+    eroPinEncrypted: jsonb('ero_pin_encrypted'),
+    preparerAttestation: boolean('preparer_attestation')
+      .notNull()
+      .default(false),
+    preparerUserId: varchar('preparer_user_id', { length: 255 }),
+    preparerName: varchar('preparer_name', { length: 255 }),
+    attestedAt: timestamp('attested_at'),
+
+    notes: text('notes'),
+
+    retentionExpiresAt: timestamp('retention_expires_at').default(
+      sql`NOW() + INTERVAL '3 years'`,
+    ),
+
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('vita_ero_federal_return_idx').on(table.federalReturnId),
+    index('vita_ero_status_idx').on(table.status),
+    index('vita_ero_preparer_idx').on(table.preparerUserId),
+    index('vita_ero_tenant_idx').on(table.tenantId),
+  ],
+);
+
+export const insertVitaEroAttestationSchema = createInsertSchema(
+  vitaEroAttestations,
+  {
+    federalReturnId: z.string().min(1),
+    status: z.enum(['pending_taxpayer', 'pending_ero', 'complete']),
+  },
+);
+export const selectVitaEroAttestationSchema =
+  createSelectSchema(vitaEroAttestations);
+
+export type VitaEroAttestation = typeof vitaEroAttestations.$inferSelect;
+export type InsertVitaEroAttestation = typeof vitaEroAttestations.$inferInsert;

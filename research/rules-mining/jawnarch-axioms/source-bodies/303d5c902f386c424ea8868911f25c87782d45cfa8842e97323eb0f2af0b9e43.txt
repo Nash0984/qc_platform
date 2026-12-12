@@ -1,0 +1,787 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, type Request, type Response } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { enforceTenantIsolation } from '../middleware/tenantMiddleware';
+import { canAccessProgram } from '../middleware/programAccess';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { db } from '../db';
+import { wizardFlowConfigs } from '../../cases/determinations/schema/workflowPatterns.schema';
+import { userProgramScopes } from '../../users/auth/schema/tenancy.schema';
+import { roleProgramAccessService } from '../../quality-control/review/roleProgramAccess.service';
+import {
+  eq,
+  and,
+  inArray,
+  isNull,
+  lte,
+  gte,
+  or,
+  ilike,
+  count,
+  type SQL,
+} from 'drizzle-orm';
+import { z } from 'zod';
+
+const log = createLogger('workflowConfigs');
+const router = Router();
+
+router.use(requireAuth, enforceTenantIsolation);
+router.use(requireMinimumRole('program_admin'));
+
+router.use((req: Request, res: Response, next: () => void) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    res.on('finish', () => {
+      try {
+        auditLogService
+          .log({
+            action: 'WORKFLOW_CONFIG_MUTATION',
+            resource: 'workflow_config',
+            resourceId: String(
+              (req.params as Record<string, string>)['id'] ?? req.path,
+            ),
+            userId: (req as Request & { user?: { id?: string } }).user?.id,
+            details: { method: req.method, path: req.path },
+          })
+          .catch((err) => {
+            log.warn('[workflowConfigs] operation failed', {
+              error: err instanceof Error ? err.message : String(err),
+            });
+          });
+      } catch {
+        log.error('[workflowConfigs] Audit log failed (non-blocking)');
+      }
+    });
+  }
+  next();
+});
+
+const PLATFORM_BYPASS_ROLES = new Set(['platform_admin']);
+
+const createBodySchema = z.object({
+  name: z.string().min(1).max(100),
+  programType: z.string().min(1),
+  flowType: z
+    .enum([
+      'full',
+      'expedited',
+      'minimum',
+      'renewal',
+      'recertification',
+      'later_docs',
+      'amendment',
+    ])
+    .default('full'),
+  jurisdictionCode: z.string().length(2).optional(),
+  description: z.string().optional(),
+});
+
+const landmarksSchema = z.object({
+  firstScreen: z.string(),
+  afterSubmitPages: z.array(z.string()),
+});
+
+const updateFlowBodySchema = z.object({
+  flowGraph: z.record(z.unknown()),
+  landmarks: landmarksSchema,
+});
+
+const toggleStatusBodySchema = z.object({ isActive: z.boolean() });
+
+type CallerContext = {
+  userId: string;
+  role: string;
+  tenantId: string | null;
+  jurisdictionId: string | null;
+};
+
+function extractCaller(req: Request): CallerContext {
+  const user = req.user as
+    | {
+        id?: string | number;
+        role?: string;
+        tenantId?: string | null;
+        jurisdictionId?: string | null;
+      }
+    | undefined;
+  return {
+    userId: String(user?.id ?? 'unknown'),
+    role: user?.role ?? '',
+    tenantId: user?.tenantId ?? null,
+    jurisdictionId: user?.jurisdictionId ?? null,
+  };
+}
+
+/**
+ * Returns the set of lowercase program type codes this caller is allowed to access.
+ * null means "all programs" (platform_admin bypass).
+ * Uses user_program_scopes (authoritative whitelist) → role defaults (fallback).
+ */
+async function getAccessibleProgramTypes(
+  caller: CallerContext,
+): Promise<string[] | null> {
+  if (PLATFORM_BYPASS_ROLES.has(caller.role)) return null;
+
+  const now = new Date();
+
+  const scopeRows = await db
+    .select({ program: userProgramScopes.program })
+    .from(userProgramScopes)
+    .where(
+      and(
+        eq(userProgramScopes.userId, caller.userId),
+        caller.tenantId !== null
+          ? eq(userProgramScopes.tenantId, caller.tenantId)
+          : isNull(userProgramScopes.tenantId),
+        eq(userProgramScopes.isActive, true),
+        lte(userProgramScopes.effectiveDate, now),
+        or(
+          isNull(userProgramScopes.expirationDate),
+          gte(userProgramScopes.expirationDate, now),
+        ),
+      ),
+    );
+
+  if (scopeRows.length > 0) {
+    return scopeRows.map((r) => r.program.toLowerCase());
+  }
+
+  const roleMapping = roleProgramAccessService.getProgramAccessForRole(
+    caller.role,
+  );
+  if (!roleMapping) return [];
+  return roleMapping.programAccess.map((p) => p.programCode.toLowerCase());
+}
+
+/**
+ * Builds the tenant/jurisdiction WHERE conditions for scoping queries.
+ * Returns an empty array for platform_admin (no restriction).
+ */
+function buildTenantConditions(caller: CallerContext): SQL[] {
+  if (PLATFORM_BYPASS_ROLES.has(caller.role)) return [];
+  const conditions: SQL[] = [];
+  if (caller.tenantId) {
+    conditions.push(eq(wizardFlowConfigs.tenantId, caller.tenantId));
+  }
+  if (caller.role === 'jurisdiction_admin' && caller.jurisdictionId) {
+    conditions.push(
+      eq(wizardFlowConfigs.jurisdictionId, caller.jurisdictionId),
+    );
+  }
+  return conditions;
+}
+
+/**
+ * GET /api/admin/workflow-configs/programs
+ * Returns the program types this caller is allowed to administer.
+ * platform_admin gets all programs; others get their scoped list.
+ */
+router.get(
+  '/programs',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const caller = extractCaller(req);
+    try {
+      const allowed = await getAccessibleProgramTypes(caller);
+      const programs =
+        allowed === null
+          ? [
+              'snap',
+              'tanf',
+              'medicaid',
+              'ohep',
+              'ssi',
+              'vita',
+              'wic',
+              'liheap',
+              'section8',
+              'eitc',
+              'ctc',
+              'ccdf',
+            ]
+          : allowed;
+      return void res.json({ ok: true, programs });
+    } catch (err) {
+      log.error('Failed to resolve accessible program types', { err });
+      return void res.status(500).json({
+        ok: false,
+        error: safeError(err, 'Failed to resolve programs'),
+      });
+    }
+  }),
+);
+
+/**
+ * GET /api/admin/workflow-configs
+ * List workflow configs scoped by role tier AND program assignments.
+ * - platform_admin: all configs across all tenants/programs
+ * - jurisdiction_admin: configs for their jurisdiction, restricted to accessible programs
+ * - program_admin: configs for their tenant, restricted to assigned programs
+ * Supports ?page (1-indexed, default 1), ?limit (default 50, max 200),
+ *           ?search (name substring, case-insensitive),
+ *           ?programType (comma-separated program codes),
+ *           ?isActive ('true' | 'false').
+ */
+/** @apiDoc {"title":"List Workflow Configs","auth":"program_admin+","description":"Returns paginated wizard_flow_configs scoped by caller role. Params: page (default 1), limit (default 50, max 200), search (name ilike), programType (comma-separated), isActive (true|false). Response includes total count."} */
+router.get(
+  '/',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const caller = extractCaller(req);
+    const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
+    const limit = Math.min(
+      200,
+      Math.max(1, parseInt(String(req.query.limit ?? '50'), 10) || 50),
+    );
+    const offset = (page - 1) * limit;
+    const searchRaw = String(req.query.search ?? '').trim();
+    const programTypeRaw = String(req.query.programType ?? '').trim();
+    const isActiveRaw = req.query.isActive;
+
+    try {
+      const [tenantConditions, accessiblePrograms] = await Promise.all([
+        Promise.resolve(buildTenantConditions(caller)),
+        getAccessibleProgramTypes(caller),
+      ]);
+
+      const conditions: SQL[] = [...tenantConditions];
+
+      if (accessiblePrograms !== null && accessiblePrograms.length > 0) {
+        conditions.push(
+          inArray(
+            wizardFlowConfigs.programType,
+            accessiblePrograms as (typeof wizardFlowConfigs.$inferSelect)['programType'][],
+          ),
+        );
+      }
+
+      if (searchRaw) {
+        conditions.push(ilike(wizardFlowConfigs.name, `%${searchRaw}%`));
+      }
+
+      if (programTypeRaw) {
+        const requestedTypes = programTypeRaw
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean);
+        if (requestedTypes.length === 1) {
+          const [singleType] = requestedTypes;
+          conditions.push(
+            eq(
+              wizardFlowConfigs.programType,
+              singleType as (typeof wizardFlowConfigs.$inferSelect)['programType'],
+            ),
+          );
+        } else if (requestedTypes.length > 1) {
+          const effectiveTypes =
+            accessiblePrograms !== null
+              ? requestedTypes.filter((t) => accessiblePrograms.includes(t))
+              : requestedTypes;
+          if (effectiveTypes.length > 0) {
+            conditions.push(
+              inArray(
+                wizardFlowConfigs.programType,
+                effectiveTypes as (typeof wizardFlowConfigs.$inferSelect)['programType'][],
+              ),
+            );
+          }
+        }
+      }
+
+      if (isActiveRaw === 'true') {
+        conditions.push(eq(wizardFlowConfigs.isActive, true));
+      } else if (isActiveRaw === 'false') {
+        conditions.push(eq(wizardFlowConfigs.isActive, false));
+      }
+
+      const buildWhere = (conds: SQL[]) =>
+        conds.length === 0
+          ? undefined
+          : conds.length === 1
+            ? conds[0]
+            : and(...(conds as [SQL, SQL, ...SQL[]]));
+
+      const whereExpr = buildWhere(conditions);
+
+      const [rows, totalRows] = await Promise.all([
+        whereExpr
+          ? db
+              .select()
+              .from(wizardFlowConfigs)
+              .where(whereExpr)
+              .limit(limit)
+              .offset(offset)
+          : db.select().from(wizardFlowConfigs).limit(limit).offset(offset),
+        whereExpr
+          ? db
+              .select({ total: count() })
+              .from(wizardFlowConfigs)
+              .where(whereExpr)
+          : db.select({ total: count() }).from(wizardFlowConfigs),
+      ]);
+
+      const total = totalRows[0]?.total ?? 0;
+
+      return void res.json({ ok: true, configs: rows, page, limit, total });
+    } catch (err) {
+      log.error('Failed to list workflow configs', { err });
+      return void res.status(500).json({
+        ok: false,
+        error: safeError(err, 'Failed to list workflow configs'),
+      });
+    }
+  }),
+);
+
+/**
+ * POST /api/admin/workflow-configs
+ * Create a new blank workflow config.
+ * New configs always start as drafts (isDraft=true, no publishedAt).
+ * They are invisible to live intake flows until explicitly published.
+ */
+/** @apiDoc {"title":"Create Workflow Config","auth":"program_admin+","description":"Creates a new wizard_flow_configs record in draft state (isDraft=true, no publishedAt). Not visible to live intake flows until published. Body: { name, programType, flowType?, jurisdictionCode?, description? }."} */
+router.post(
+  '/',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = createBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return void res
+        .status(400)
+        .json({ ok: false, error: parsed.error.flatten() });
+    }
+
+    const caller = extractCaller(req);
+
+    if (!PLATFORM_BYPASS_ROLES.has(caller.role)) {
+      const canCreate = await canAccessProgram(
+        caller.userId,
+        caller.tenantId,
+        caller.role,
+        parsed.data.programType,
+        'admin',
+      );
+      if (!canCreate) {
+        return void res.status(403).json({
+          ok: false,
+          error: 'program_access_denied',
+          detail: `Your account does not have 'admin' access to program '${parsed.data.programType}'.`,
+        });
+      }
+    }
+
+    try {
+      const emptyGraph = {} as Record<string, unknown>;
+      const emptyLandmarks = {
+        firstScreen: '',
+        afterSubmitPages: [] as string[],
+      };
+      const [created] = await db
+        .insert(wizardFlowConfigs)
+        .values({
+          name: parsed.data.name,
+          programType: parsed.data
+            .programType as (typeof wizardFlowConfigs.$inferInsert)['programType'],
+          flowType: parsed.data.flowType,
+          jurisdictionCode: parsed.data.jurisdictionCode ?? null,
+          description: parsed.data.description ?? null,
+          tenantId: caller.tenantId,
+          jurisdictionId: caller.jurisdictionId,
+          flowGraph: emptyGraph,
+          landmarks: emptyLandmarks,
+          draftFlowGraph: emptyGraph,
+          draftLandmarks: emptyLandmarks,
+          version: 1,
+          isActive: true,
+          isDraft: true,
+          createdBy: caller.userId,
+        })
+        .returning();
+
+      log.info('Workflow config created (draft)', {
+        id: created.id,
+        name: created.name,
+      });
+      return void res.status(201).json({ ok: true, config: created });
+    } catch (err) {
+      log.error('Failed to create workflow config', { err });
+      return void res.status(500).json({
+        ok: false,
+        error: safeError(err, 'Failed to create workflow config'),
+      });
+    }
+  }),
+);
+
+/**
+ * PUT /api/admin/workflow-configs/:id
+ * Save Composer edits as a draft. Writes to draft_flow_graph / draft_landmarks
+ * and marks is_draft=true. The live flow_graph (read by intake flows) is NOT
+ * changed until POST /:id/publish is called.
+ */
+/** @apiDoc {"title":"Save Workflow Config Draft","auth":"program_admin+","description":"Saves Composer edits to draft_flow_graph and draft_landmarks; sets is_draft=true. The published flow_graph is unchanged until POST /:id/publish. Body: { flowGraph: Record<string, FlowStep>, landmarks: { firstScreen: string, afterSubmitPages: string[] } }."} */
+router.put(
+  '/:id',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id))
+      return void res.status(400).json({ ok: false, error: 'Invalid id' });
+
+    const parsed = updateFlowBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return void res
+        .status(400)
+        .json({ ok: false, error: parsed.error.flatten() });
+    }
+
+    const caller = extractCaller(req);
+
+    try {
+      const tenantConditions = buildTenantConditions(caller);
+      const idCondition = eq(wizardFlowConfigs.id, id);
+      const whereClause =
+        tenantConditions.length === 0
+          ? idCondition
+          : and(idCondition, ...(tenantConditions as [SQL, ...SQL[]]));
+
+      const existing = await db
+        .select({ programType: wizardFlowConfigs.programType })
+        .from(wizardFlowConfigs)
+        .where(whereClause)
+        .limit(1);
+
+      if (!existing[0]) {
+        return void res.status(404).json({
+          ok: false,
+          error: 'Workflow config not found or access denied',
+        });
+      }
+
+      if (!PLATFORM_BYPASS_ROLES.has(caller.role)) {
+        const canEdit = await canAccessProgram(
+          caller.userId,
+          caller.tenantId,
+          caller.role,
+          existing[0].programType,
+          'admin',
+        );
+        if (!canEdit) {
+          return void res.status(403).json({
+            ok: false,
+            error: 'program_access_denied',
+            detail: `Your account does not have 'admin' access to program '${existing[0].programType}'.`,
+          });
+        }
+      }
+
+      const [updated] = await db
+        .update(wizardFlowConfigs)
+        .set({
+          draftFlowGraph: parsed.data.flowGraph,
+          draftLandmarks: parsed.data.landmarks,
+          isDraft: true,
+          updatedAt: new Date(),
+        })
+        .where(eq(wizardFlowConfigs.id, id))
+        .returning();
+
+      log.info('Workflow config draft saved', { id: updated.id });
+      return void res.json({ ok: true, config: updated });
+    } catch (err) {
+      log.error('Failed to save workflow config draft', { err, id });
+      return void res
+        .status(500)
+        .json({ ok: false, error: safeError(err, 'Failed to save draft') });
+    }
+  }),
+);
+
+/**
+ * GET /api/admin/workflow-configs/:id/diff
+ * Returns a structured diff between the current draft and the published flow_graph.
+ * Used by the Composer pre-publish review dialog.
+ */
+/** @apiDoc {"title":"Diff Workflow Config Draft vs Published","auth":"program_admin+","description":"Compares draft_flow_graph against the published flow_graph. Returns { hasDiff, addedSteps, removedSteps, modifiedSteps, landmarksChanged, isDraft, publishedAt }."} */
+router.get(
+  '/:id/diff',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id))
+      return void res.status(400).json({ ok: false, error: 'Invalid id' });
+
+    const caller = extractCaller(req);
+
+    try {
+      const tenantConditions = buildTenantConditions(caller);
+      const idCondition = eq(wizardFlowConfigs.id, id);
+      const whereClause =
+        tenantConditions.length === 0
+          ? idCondition
+          : and(idCondition, ...(tenantConditions as [SQL, ...SQL[]]));
+
+      const rows = await db
+        .select({
+          programType: wizardFlowConfigs.programType,
+          flowGraph: wizardFlowConfigs.flowGraph,
+          landmarks: wizardFlowConfigs.landmarks,
+          draftFlowGraph: wizardFlowConfigs.draftFlowGraph,
+          draftLandmarks: wizardFlowConfigs.draftLandmarks,
+          isDraft: wizardFlowConfigs.isDraft,
+          publishedAt: wizardFlowConfigs.publishedAt,
+        })
+        .from(wizardFlowConfigs)
+        .where(whereClause)
+        .limit(1);
+
+      if (!rows[0]) {
+        return void res.status(404).json({
+          ok: false,
+          error: 'Workflow config not found or access denied',
+        });
+      }
+
+      const row = rows[0];
+      const publishedGraph = (row.flowGraph ?? {}) as Record<string, unknown>;
+      const draftGraph = (row.draftFlowGraph ?? row.flowGraph ?? {}) as Record<
+        string,
+        unknown
+      >;
+      const publishedSteps = new Set(Object.keys(publishedGraph));
+      const draftSteps = new Set(Object.keys(draftGraph));
+
+      const addedSteps = [...draftSteps].filter((s) => !publishedSteps.has(s));
+      const removedSteps = [...publishedSteps].filter(
+        (s) => !draftSteps.has(s),
+      );
+      const modifiedSteps = [...draftSteps]
+        .filter((s) => publishedSteps.has(s))
+        .filter(
+          (s) =>
+            JSON.stringify(draftGraph[s]) !== JSON.stringify(publishedGraph[s]),
+        );
+      const landmarksChanged =
+        JSON.stringify(row.draftLandmarks ?? row.landmarks) !==
+        JSON.stringify(row.landmarks);
+
+      return void res.json({
+        ok: true,
+        hasDiff:
+          addedSteps.length > 0 ||
+          removedSteps.length > 0 ||
+          modifiedSteps.length > 0 ||
+          landmarksChanged,
+        addedSteps,
+        removedSteps,
+        modifiedSteps,
+        landmarksChanged,
+        isDraft: row.isDraft,
+        publishedAt: row.publishedAt,
+      });
+    } catch (err) {
+      log.error('Failed to compute workflow config diff', { err, id });
+      return void res
+        .status(500)
+        .json({ ok: false, error: safeError(err, 'Failed to compute diff') });
+    }
+  }),
+);
+
+/**
+ * POST /api/admin/workflow-configs/:id/publish
+ * Promote the current draft to the live published version.
+ * Copies draft_flow_graph → flow_graph, draft_landmarks → landmarks,
+ * sets is_draft=false, published_at=now().
+ * After this, runtime intake flows will pick up the new graph.
+ */
+/** @apiDoc {"title":"Publish Workflow Config","auth":"program_admin+","description":"Promotes the draft to live: copies draft_flow_graph→flow_graph, draft_landmarks→landmarks, sets is_draft=false, published_at=now(). Runtime intake flows only read configs where is_draft=false. Returns the updated config record."} */
+router.post(
+  '/:id/publish',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id))
+      return void res.status(400).json({ ok: false, error: 'Invalid id' });
+
+    const caller = extractCaller(req);
+
+    try {
+      const tenantConditions = buildTenantConditions(caller);
+      const idCondition = eq(wizardFlowConfigs.id, id);
+      const whereClause =
+        tenantConditions.length === 0
+          ? idCondition
+          : and(idCondition, ...(tenantConditions as [SQL, ...SQL[]]));
+
+      const rows = await db
+        .select({
+          programType: wizardFlowConfigs.programType,
+          draftFlowGraph: wizardFlowConfigs.draftFlowGraph,
+          draftLandmarks: wizardFlowConfigs.draftLandmarks,
+          flowGraph: wizardFlowConfigs.flowGraph,
+          landmarks: wizardFlowConfigs.landmarks,
+        })
+        .from(wizardFlowConfigs)
+        .where(whereClause)
+        .limit(1);
+
+      if (!rows[0]) {
+        return void res.status(404).json({
+          ok: false,
+          error: 'Workflow config not found or access denied',
+        });
+      }
+
+      const existing = rows[0];
+
+      if (!PLATFORM_BYPASS_ROLES.has(caller.role)) {
+        const canPublish = await canAccessProgram(
+          caller.userId,
+          caller.tenantId,
+          caller.role,
+          existing.programType,
+          'admin',
+        );
+        if (!canPublish) {
+          return void res.status(403).json({
+            ok: false,
+            error: 'program_access_denied',
+            detail: `Your account does not have 'admin' access to program '${existing.programType}'.`,
+          });
+        }
+      }
+
+      const liveGraph = existing.draftFlowGraph ?? existing.flowGraph;
+      const liveLandmarks = existing.draftLandmarks ?? existing.landmarks;
+
+      if (
+        !liveGraph ||
+        Object.keys(liveGraph as Record<string, unknown>).length === 0
+      ) {
+        return void res.status(422).json({
+          ok: false,
+          error: 'cannot_publish_empty_draft',
+          detail:
+            'The draft workflow has no steps. Add at least one step before publishing.',
+        });
+      }
+
+      const firstScreen = (liveLandmarks as { firstScreen?: string })
+        ?.firstScreen;
+      if (!firstScreen || firstScreen.trim() === '') {
+        return void res.status(422).json({
+          ok: false,
+          error: 'cannot_publish_no_entry_point',
+          detail:
+            'The draft workflow has no entry point set. Set a starting step before publishing.',
+        });
+      }
+
+      const now = new Date();
+      const [published] = await db
+        .update(wizardFlowConfigs)
+        .set({
+          flowGraph: liveGraph,
+          landmarks: liveLandmarks,
+          isDraft: false,
+          publishedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(wizardFlowConfigs.id, id))
+        .returning();
+
+      log.info('Workflow config published', {
+        id: published.id,
+        publishedBy: caller.userId,
+        publishedAt: now.toISOString(),
+      });
+
+      return void res.json({ ok: true, config: published });
+    } catch (err) {
+      log.error('Failed to publish workflow config', { err, id });
+      return void res.status(500).json({
+        ok: false,
+        error: safeError(err, 'Failed to publish workflow config'),
+      });
+    }
+  }),
+);
+
+/**
+ * PATCH /api/admin/workflow-configs/:id/status
+ * Toggle is_active for a workflow config.
+ * Validates program access before toggling.
+ */
+/** @apiDoc {"title":"Toggle Workflow Config Status","auth":"program_admin+","description":"Sets is_active to true or false. Validates program access before toggling.","requestShape":{"isActive":"required boolean"}} */
+router.patch(
+  '/:id/status',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id))
+      return void res.status(400).json({ ok: false, error: 'Invalid id' });
+
+    const parsed = toggleStatusBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return void res
+        .status(400)
+        .json({ ok: false, error: parsed.error.flatten() });
+    }
+
+    const caller = extractCaller(req);
+
+    try {
+      const tenantConditions = buildTenantConditions(caller);
+      const idCondition = eq(wizardFlowConfigs.id, id);
+      const whereClause =
+        tenantConditions.length === 0
+          ? idCondition
+          : and(idCondition, ...(tenantConditions as [SQL, ...SQL[]]));
+
+      const existing = await db
+        .select({ programType: wizardFlowConfigs.programType })
+        .from(wizardFlowConfigs)
+        .where(whereClause)
+        .limit(1);
+
+      if (!existing[0]) {
+        return void res.status(404).json({
+          ok: false,
+          error: 'Workflow config not found or access denied',
+        });
+      }
+
+      if (!PLATFORM_BYPASS_ROLES.has(caller.role)) {
+        const canToggle = await canAccessProgram(
+          caller.userId,
+          caller.tenantId,
+          caller.role,
+          existing[0].programType,
+          'admin',
+        );
+        if (!canToggle) {
+          return void res.status(403).json({
+            ok: false,
+            error: 'program_access_denied',
+            detail: `Your account does not have 'admin' access to program '${existing[0].programType}'.`,
+          });
+        }
+      }
+
+      const [updated] = await db
+        .update(wizardFlowConfigs)
+        .set({ isActive: parsed.data.isActive, updatedAt: new Date() })
+        .where(eq(wizardFlowConfigs.id, id))
+        .returning();
+
+      log.info('Workflow config status toggled', {
+        id: updated.id,
+        isActive: updated.isActive,
+      });
+      return void res.json({ ok: true, config: updated });
+    } catch (err) {
+      log.error('Failed to toggle workflow config status', { err, id });
+      return void res.status(500).json({
+        ok: false,
+        error: safeError(err, 'Failed to toggle workflow config status'),
+      });
+    }
+  }),
+);
+
+export default router;

@@ -1,0 +1,43 @@
+// @adr ADR-052-pino
+/**
+ * Declarative PII redact path list for pino's `redact` option.
+ *
+ * Paths use dot-notation relative to the top-level log object.
+ * Context passed to logger methods is nested under the `context` key,
+ * so all paths start with `context.`.
+ *
+ * This file is the single source of truth for log-layer PII redaction.
+ * Import it into any pino instance that serialises user-supplied data.
+ *
+ * Compliance references:
+ *   - IRS Pub 1075 §4.2 — FTI (income/wage amounts) must not appear in logs
+ *   - NIST SP 800-53 AU-9 — audit record protection
+ *   - HIPAA 45 CFR 164.312(b) — audit controls for ePHI
+ */
+
+export const piiRedactPaths: string[] = [
+  // Identity
+  'context.ssn',
+  'context.socialSecurityNumber',
+  // Financial — IRS Pub 1075 §4.2
+  'context.income',
+  'context.wage',
+  'context.magi',
+  'context.reportedIncome',
+  'context.monthlyIncome',
+  'context.annualIncome',
+  'context.incomeCents',
+  'context.wageCents',
+  'context.grossIncome',
+  'context.netIncome',
+  'context.earnedincome',
+  // Payment
+  'context.creditCard',
+  'context.cardNumber',
+  // Credentials / secrets
+  'context.password',
+  'context.token',
+  'context.apiKey',
+  'context.secret',
+  'context.authorization',
+];

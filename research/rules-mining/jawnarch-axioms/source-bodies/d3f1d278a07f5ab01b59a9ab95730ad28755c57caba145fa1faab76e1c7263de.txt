@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { evaluateSsiParity } from './ssiErrorPrediction.service';
+import { evaluateCcdfParity } from './ccdfErrorPrediction.service';
+import { evaluateSection8Parity } from './section8ErrorPrediction.service';
+import { evaluateEitcParity } from './eitcErrorPrediction.service';
+import { evaluatePhlCityParity } from './phlCityErrorPrediction.service';
+import { evaluateSebtParity } from './sebtErrorPrediction.service';
+
+const input = {
+  elements: [
+    { code: 'S01', probability: 0.8 }, { code: 'S02', probability: 0.8 },
+    { code: 'C01', probability: 0.8 }, { code: 'C03', probability: 0.8 },
+    { code: 'H01', probability: 0.8 }, { code: 'H05', probability: 0.8 },
+    { code: 'H03', probability: 0.8 }, { code: 'X01', probability: 0.8 },
+    { code: 'X03', probability: 0.8 }, { code: 'P01', probability: 0.8 },
+    { code: 'B01', probability: 0.8 },
+  ],
+  benefitAmountCents: 100_000,
+};
+
+const evaluators = [
+  [evaluateSsiParity, ['S01', 'S02']],
+  [evaluateCcdfParity, ['C01', 'C03']],
+  [evaluateSection8Parity, ['H01', 'H05', 'H03']],
+  [evaluateEitcParity, ['X01', 'X03']],
+  [evaluatePhlCityParity, ['P01']],
+  [evaluateSebtParity, ['B01']],
+] as const;
+const forCodes = (codes: readonly string[]) => ({
+  ...input,
+  elements: input.elements.filter(({ code }) => codes.includes(code)),
+});
+
+test('IEE thin-wrapper parity evaluators execute finite model outputs', () => {
+  for (const [evaluate, codes] of evaluators) {
+    const output = evaluate(forCodes(codes));
+    assert.ok(Number.isFinite(output.compositeErrorProbability));
+    assert.ok(Number.isFinite(output.predictedErrorAmountCents));
+    assert.ok(Number.isFinite(output.confidence));
+    assert.ok(['low', 'medium', 'high'].includes(output.errorRiskBand));
+  }
+});
+
+test('IEE model-specific pure interactions are applied', () => {
+  const base = evaluateSsiParity(forCodes(['S01']));
+  const compound = evaluateSsiParity(forCodes(['S01', 'S02']));
+  assert.ok(compound.compositeErrorProbability > base.compositeErrorProbability);
+  assert.equal(evaluateCcdfParity(forCodes(['C01', 'C03'])).errorRiskBand, 'medium');
+  assert.equal(evaluateSection8Parity(forCodes(['H01', 'H05', 'H03'])).errorRiskBand, 'high');
+  assert.equal(evaluateEitcParity(forCodes(['X01', 'X03'])).errorRiskBand, 'high');
+});

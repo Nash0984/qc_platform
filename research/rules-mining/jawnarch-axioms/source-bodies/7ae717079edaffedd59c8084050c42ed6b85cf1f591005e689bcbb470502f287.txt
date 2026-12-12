@@ -1,0 +1,5 @@
+-- The legacy formal-rule table retains a tenant-isolation policy whose
+-- existing expression calls this helper. Grant only the helper execution
+-- needed for the embedding writer's declared maintenance policy.
+GRANT EXECUTE ON FUNCTION jawn_iee.jawn_api_current_tenant_matches_text(text)
+  TO jawn_iee_embedding_writer;

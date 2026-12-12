@@ -1,0 +1,21 @@
+/**
+ * Shared "is this household member 60+ (elderly, per 7 CFR § 273.1)" check,
+ * computed from a date-of-birth string. Used anywhere the RMP eligibility
+ * signal needs an elderly flag derived from age rather than a stored
+ * boolean. Task #10451 / ADR-078.
+ */
+export function isMemberElderly(
+  dateOfBirth: string | undefined | null,
+): boolean {
+  if (!dateOfBirth) return false;
+  const dob = new Date(dateOfBirth);
+  if (Number.isNaN(dob.getTime())) return false;
+
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    age -= 1;
+  }
+  return age >= 60;
+}

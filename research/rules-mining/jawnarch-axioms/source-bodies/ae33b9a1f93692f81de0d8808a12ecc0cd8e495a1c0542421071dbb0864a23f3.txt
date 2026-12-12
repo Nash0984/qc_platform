@@ -1,0 +1,48 @@
+{
+  "contractId": "jawn.vita-iee-benefit-screening.v1",
+  "version": "1.0.0",
+  "status": "active",
+  "purpose": "Transmit a taxpayer-consented, minimum-necessary screening input from VITA to IEE for benefit opportunity and cliff analysis.",
+  "sourceProduct": "jawn_vita_efile_diy",
+  "targetProduct": "jawn_iee",
+  "allowedPayload": [
+    "contractVersion",
+    "referralId",
+    "consentId",
+    "consentCapturedAt",
+    "expiresAt",
+    "purpose",
+    "sourceProduct",
+    "targetProduct",
+    "taxpayerSubjectReference",
+    "tenantId",
+    "jurisdictionCode",
+    "taxYear",
+    "annualIncome",
+    "householdSize",
+    "children",
+    "adults",
+    "hasElderlyMember"
+  ],
+  "prohibitedPayload": [
+    "taxReturn",
+    "taxDocument",
+    "taxCalculation",
+    "federalEitcAmount",
+    "stateEitcAmount",
+    "taxpayerSsn",
+    "efileXml",
+    "mefSubmission",
+    "preparerCredential",
+    "siteCredential"
+  ],
+  "requirements": [
+    "purpose must be VITA_FTI_TO_BENEFITS_CROSS_ENROLLMENT and must match the consent record.",
+    "VITA captures explicit consent naming benefit screening, jawn_iee, scope, and expiry.",
+    "IEE validates the authenticated product identity, consent scope, expiry, and local tenant authorization.",
+    "Annual income and household composition are minimum-necessary screening inputs, not authoritative tax calculations.",
+    "IEE uses only approved benefit authority and returns unknown or unavailable when evidence is missing.",
+    "Exact referral idempotency and conflicting-payload rejection, signature verification, and transport authentication are enforced by the IEE product-to-product boundary endpoint; timestamp and nonce are signed transport fields, not a separately persisted replay ledger.",
+    "No shared browser session, database connection, or product-local role is inherited across the boundary."
+  ]
+}

@@ -1,0 +1,720 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getFPL,
+  loadTANFMaxBenefitFromDB,
+} from '../jurisdictionRulesEngines.shared';
+import {
+  getFederalPovertyLevel,
+  getFederalSnapMaximumAllotment,
+  getFederalSnapMonthlyIncomeLimits,
+  getFederalSnapScalarAmount,
+  getFederalSnapStandardDeduction,
+} from '@workspace/policy-parameters';
+import { NYRulesEngine } from './ny.rulesEngine';
+import {resolveNewYorkSnapPolicy} from './newYorkSnapPolicy';
+
+// ============================================================================
+// NYC Rules Engine (NycRulesEngine)
+//
+// NYC operates at near-state level — it is not analogous to a typical
+// county or municipal jurisdiction.  NYC HRA (Human Resources Administration)
+// is the local social services district for all five boroughs and exercises
+// authority that in most states would be held at the state level:
+//
+//   1. NYC has its own personal income tax (NYC Admin Code § 11-1701 et seq.),
+//      which IRC-conforms with city-specific modifications.  NYC residents file
+//      city tax on their NYS return (IT-201); collection is administered by
+//      NYS DTF, not independently by NYC DOF (which handles property taxes
+//      and business taxes).
+//
+//   2. NYC SNAP uses a separate NYC-scoped, effective-dated BBCE parameter
+//      resolved for the household category. NY State has its own parameter
+//      record and engine instance.
+//      Authority: 7 CFR 273.2(j); NY SSL § 95; 18 NYCRR § 387.14.
+//
+//   3. Safety Net Assistance (SNA) — NY SSL §§ 157–165 — is the primary NYC
+//      cash safety net for adults without dependent children and families who
+//      have exhausted the 60-month TANF lifetime limit.  Note:
+//        - SNA is NOT subject to the 60-month federal TANF time limit.
+//        - SNA cash benefits are limited to 24 months (18 NYCRR § 352.2);
+//          after 24 months recipients receive non-cash SNA (direct vendor
+//          payments for rent/utilities) with no further time limit.
+//      HRA administers SNA locally; OTDA sets statewide policy and hears
+//      fair hearings.  (OTDA 09-ADM-14; 18 NYCRR Part 352.)
+//
+//   4. NYC Medicaid is administered locally by NYC HRA under the NY state
+//      Medicaid plan (42 U.S.C. § 1396a). MAGI thresholds are the same as
+//      NY state (138% FPL for adults, 154% children, 223% pregnant women —
+//      NYS DOH GIS 24 MA/01), but NYC HRA handles enrollment, renewals, and
+//      case management for NYC residents.
+//
+// NycRulesEngine extends NYRulesEngine, overriding only the three programs
+// where NYC HRA-specific administration produces different rules:
+//   SNAP:     NYC-scoped household-category BBCE parameter and rule instance
+//   TANF:     SNA replaces TANF for NYC residents (24-month cash; non-cash SNA thereafter)
+//   Medicaid: HRA-administered (same thresholds; different program name/jurisdictionCode)
+// WIC / CCDF / Section 8 / SSI / LIHEAP inherit from NYRulesEngine unchanged.
+// ============================================================================
+
+class NycRulesEngine extends NYRulesEngine {
+  /**
+   * Resolve NYC SNAP using its own effective-dated household-category parameter.
+   * The federal net-income limit resolves separately from federal policy data.
+   */
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const asOfDate = input.asOfDate ?? new Date().toISOString().slice(0, 10);
+    const annualFPL = getFederalPovertyLevel(
+      input.householdSize,
+      'US',
+      asOfDate,
+    );
+    const monthlyLimits = getFederalSnapMonthlyIncomeLimits(
+      input.householdSize,
+      'US',
+      asOfDate,
+    );
+    const snapPolicy = resolveNewYorkSnapPolicy(
+      'NYC',
+      {
+        hasElderly: input.hasElderly,
+        hasDisabled: input.hasDisabled,
+        dependentCareExpenses: input.dependentCareExpenses,
+        earnedIncome: input.earnedIncome,
+      },
+      asOfDate,
+    );
+    const grossLimitPct = snapPolicy.grossIncomeLimitPercent;
+    const grossLimit = Math.ceil((annualFPL * grossLimitPct) / 1200);
+    const netLimit = monthlyLimits.netMonthlyDollars;
+    const grossIncome = input.grossMonthlyIncome;
+
+    if (grossIncome > grossLimit) {
+      return {
+        isEligible: false,
+        program: 'SNAP',
+        jurisdictionCode: 'NYC',
+        stateProgramName: `NYC SNAP (HRA — BBCE ${grossLimitPct}% FPL)`,
+        reason: `Gross income $${grossIncome}/mo exceeds NYC BBCE limit $${grossLimit}/mo (${grossLimitPct}% FPL)`,
+        ineligibilityReasons: [
+          `Gross monthly income exceeds ${grossLimitPct}% FPL (New York Broad-Based Categorical Eligibility threshold)`,
+        ],
+        incomeTest: {
+          passed: false,
+          grossLimit,
+          netLimit,
+          actualGross: grossIncome,
+        },
+        calculationBreakdown: [
+          `NYC SNAP uses the effective household-category BBCE threshold at ${grossLimitPct}% FPL`,
+          `FPL for household of ${input.householdSize}: $${netLimit}/mo (annual: $${annualFPL})`,
+          `${grossLimitPct}% FPL limit: $${grossLimit}/mo`,
+          `Gross income $${grossIncome}/mo — EXCEEDS limit`,
+        ],
+        policyCitations: [
+          {
+            code: '7 CFR 273.9',
+            title: 'SNAP Income Standards',
+            description: 'Federal SNAP income eligibility rules',
+          },
+          {
+            code: 'NY SSL § 95',
+            title: 'NY SNAP BBCE',
+            description: `New York BBCE at ${grossLimitPct}% FPL`,
+          },
+          {
+            code: '18 NYCRR § 387.14',
+            title: 'NY SNAP Income Limits',
+            description: 'NY SNAP income eligibility regulations',
+          },
+        ],
+      };
+    }
+
+    // Standard SNAP deductions: 7 CFR 273.9(b)
+    const standardDeduction = getFederalSnapStandardDeduction(
+      input.householdSize,
+      'US',
+      asOfDate,
+    );
+    const earnedIncomeDeductionPercent =
+      getFederalSnapScalarAmount(
+        'snap.earned_income_deduction_percent',
+        'US',
+        asOfDate,
+      ) / 100;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * earnedIncomeDeductionPercent,
+    );
+    const preShelterNet = Math.max(
+      0,
+      grossIncome - standardDeduction - earnedIncomeDeduction,
+    );
+
+    // Excess shelter deduction: 7 CFR 273.9(c)(3)
+    // Costs exceeding 50% of pre-shelter net income are deductible.
+    // Non-elderly/non-disabled cap is effective-dated federal policy data.
+    // Elderly/disabled households: no cap (full excess deductible).
+    const shelterCosts = input.shelterCosts ?? 0;
+    const shelterDeductionIncomePercent =
+      getFederalSnapScalarAmount(
+        'snap.excess_shelter_deduction_income_percent',
+        'US',
+        asOfDate,
+      ) / 100;
+    const shelterThreshold = Math.floor(
+      preShelterNet * shelterDeductionIncomePercent,
+    );
+    const excessShelter = Math.max(0, shelterCosts - shelterThreshold);
+    const shelterCap =
+      input.hasElderly || input.hasDisabled
+        ? Infinity
+        : getFederalSnapScalarAmount(
+            'snap.maximum_excess_shelter_deduction',
+            'US',
+            asOfDate,
+          );
+    const shelterDeduction = Math.min(excessShelter, shelterCap);
+
+    const netIncome = Math.max(0, preShelterNet - shelterDeduction);
+
+    if (netIncome > netLimit) {
+      return {
+        isEligible: false,
+        program: 'SNAP',
+        jurisdictionCode: 'NYC',
+        stateProgramName: `NYC SNAP (HRA — BBCE ${grossLimitPct}% FPL)`,
+        reason: `Net income $${netIncome}/mo exceeds net limit $${netLimit}/mo (100% FPL)`,
+        ineligibilityReasons: [
+          'Net income after deductions exceeds 100% FPL net income test',
+        ],
+        incomeTest: {
+          passed: false,
+          grossLimit,
+          netLimit,
+          actualGross: grossIncome,
+          actualNet: netIncome,
+        },
+        deductions: {
+          standard: standardDeduction,
+          earnedIncome: earnedIncomeDeduction,
+          dependentCare: 0,
+          shelter: shelterDeduction,
+          medical: 0,
+          total: standardDeduction + earnedIncomeDeduction + shelterDeduction,
+        },
+        calculationBreakdown: [
+          `BBCE gross test (${grossLimitPct}% FPL $${grossLimit}/mo): PASSED`,
+          `No asset test under BBCE (NY state waiver)`,
+          `Standard deduction: $${standardDeduction}`,
+          `Earned income deduction (${earnedIncomeDeductionPercent * 100}%): $${earnedIncomeDeduction}`,
+          ...(shelterDeduction > 0
+            ? [
+                `Shelter costs: $${shelterCosts}/mo; threshold (${shelterDeductionIncomePercent * 100}% of $${preShelterNet}): $${shelterThreshold}`,
+                `Excess shelter deduction: $${shelterDeduction}/mo (cap: ${shelterCap === Infinity ? 'none' : '$' + shelterCap})`,
+              ]
+            : []),
+          `Net income: $${netIncome}/mo — EXCEEDS net limit $${netLimit}/mo (100% FPL)`,
+        ],
+        policyCitations: [
+          {
+            code: '7 CFR 273.9(a)(2)',
+            title: 'SNAP Net Income Test',
+            description: 'Federal SNAP net income standard at 100% FPL',
+          },
+          {
+            code: '7 CFR 273.9(b)',
+            title: 'SNAP Deductions',
+            description: 'Standard and earned income deductions',
+          },
+          {
+            code: '7 CFR 273.9(c)(3)',
+            title: 'Excess Shelter Deduction',
+            description:
+              'Shelter costs exceeding 50% of net income are deductible; cap applies to non-elderly/non-disabled',
+          },
+        ],
+      };
+    }
+
+    const maxAllotment = getFederalSnapMaximumAllotment(
+      input.householdSize,
+      'US',
+      asOfDate,
+    );
+    const netIncomeAllotmentPercent =
+      getFederalSnapScalarAmount(
+        'snap.net_income_allotment_percent',
+        'US',
+        asOfDate,
+      ) / 100;
+    const monthlyBenefit = Math.max(
+      0,
+      maxAllotment - Math.floor(netIncome * netIncomeAllotmentPercent),
+    );
+
+    return {
+      isEligible: true,
+      program: 'SNAP',
+      jurisdictionCode: 'NYC',
+      stateProgramName: `NYC SNAP (HRA — BBCE ${grossLimitPct}% FPL)`,
+      monthlyBenefit,
+      reason:
+        `Meets NYC SNAP eligibility (${grossLimitPct}% FPL BBCE gross test; 100% FPL net test; no asset test)`,
+      incomeTest: {
+        passed: true,
+        grossLimit,
+        netLimit,
+        actualGross: grossIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: 0,
+        shelter: shelterDeduction,
+        medical: 0,
+        total: standardDeduction + earnedIncomeDeduction + shelterDeduction,
+      },
+      calculationBreakdown: [
+        `BBCE gross test (200% FPL $${grossLimit}/mo): PASSED — $${grossIncome} ≤ $${grossLimit}`,
+        `No asset test under BBCE (NY state waiver eliminates asset test)`,
+        `Standard deduction: $${standardDeduction} | Earned income deduction: $${earnedIncomeDeduction}`,
+        ...(shelterDeduction > 0
+          ? [
+              `Shelter costs: $${shelterCosts}/mo; threshold (50% of $${preShelterNet}): $${shelterThreshold}`,
+              `Excess shelter deduction: $${shelterDeduction}/mo (cap: ${shelterCap === Infinity ? 'none' : '$' + shelterCap}) — 7 CFR 273.9(c)(3)`,
+            ]
+          : []),
+        `Net income: $${netIncome}/mo ≤ $${netLimit}/mo (100% FPL): PASSED`,
+        `Max allotment for household of ${input.householdSize}: $${maxAllotment}`,
+        `Estimated monthly benefit: $${maxAllotment} − ${netIncomeAllotmentPercent * 100}% × $${netIncome} = $${monthlyBenefit}/mo`,
+      ],
+      policyCitations: [
+        {
+          code: '7 CFR 273.9',
+          title: 'SNAP Income Standards',
+          description: 'Federal SNAP income and deduction rules',
+        },
+        {
+          code: 'NY SSL § 95',
+          title: 'NY SNAP BBCE',
+            description: `New York BBCE at ${grossLimitPct}% FPL`,
+        },
+        {
+          code: '18 NYCRR § 387.14',
+          title: 'NY SNAP Regulations',
+          description: 'NY SNAP income eligibility regulations',
+        },
+      ],
+    };
+  }
+
+  /**
+   * NYC Safety Net Assistance (SNA) — the NYC equivalent of TANF for:
+   *   (a) Adults without dependent children (childless adults)
+   *   (b) Families who have exhausted the 60-month TANF federal lifetime limit
+   *   (c) Households ineligible for TANF due to immigration status or other bars
+   *
+   * SNA has NO 60-month time limit for recipients who cannot receive TANF.
+   * Administered by NYC HRA independently from NY state OTDA's TANF program.
+   * Need standards are set by NY state (18 NYCRR § 352.3) but applied locally.
+   *
+   * Legal basis:
+   *   NY SSL §§ 157–165  — Safety Net Assistance statutory authority
+   *   18 NYCRR § 352.3  — SNA need standards
+   *   45 CFR §§ 260–265 — Federal TANF framework (SNA supplements for non-TANF households)
+   */
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const householdSize = input.householdSize;
+    const grossIncome = input.grossMonthlyIncome;
+    const dbCents = await loadTANFMaxBenefitFromDB('NYC', householdSize);
+    const snaStandard = Math.round(dbCents / 100);
+
+    if (grossIncome >= snaStandard) {
+      return {
+        isEligible: false,
+        program: 'TANF',
+        jurisdictionCode: 'NYC',
+        stateProgramName: 'NYC Safety Net Assistance (SNA — HRA)',
+        reason: `Income $${grossIncome}/mo meets or exceeds SNA need standard $${snaStandard}/mo`,
+        ineligibilityReasons: [
+          'Gross income at or above Safety Net Assistance need standard (18 NYCRR § 352.3)',
+        ],
+        incomeTest: {
+          passed: false,
+          grossLimit: snaStandard,
+          actualGross: grossIncome,
+        },
+        calculationBreakdown: [
+          'NYC Safety Net Assistance (SNA) — administered by NYC HRA; OTDA sets statewide policy',
+          'Serves childless adults and post-TANF families; no federal 60-month TANF limit applies',
+          'SNA cash is limited to 24 months (18 NYCRR § 352.2); non-cash SNA continues thereafter',
+          `SNA need standard for household of ${householdSize}: $${snaStandard}/mo (18 NYCRR § 352.3)`,
+          `Gross income $${grossIncome}/mo — does not meet income test`,
+        ],
+        policyCitations: [
+          {
+            code: 'NY SSL §§ 157–165',
+            title: 'Safety Net Assistance',
+            description:
+              'NYC/NY Safety Net Assistance program — NYC HRA administering agency',
+          },
+          {
+            code: '18 NYCRR § 352.3',
+            title: 'SNA Need Standards',
+            description: 'NY Safety Net Assistance monthly need standards',
+          },
+        ],
+        dataSource: 'database',
+      };
+    }
+
+    const monthlyBenefit = snaStandard - grossIncome;
+
+    return {
+      isEligible: true,
+      program: 'TANF',
+      jurisdictionCode: 'NYC',
+      stateProgramName: 'NYC Safety Net Assistance (SNA — HRA)',
+      monthlyBenefit,
+      reason:
+        'Meets SNA income test; NYC HRA is the administering agency (no federal 60-month TANF limit; 24-month cash limit applies)',
+      incomeTest: {
+        passed: true,
+        grossLimit: snaStandard,
+        actualGross: grossIncome,
+      },
+      calculationBreakdown: [
+        'NYC Safety Net Assistance — administered by NYC HRA; OTDA sets statewide policy',
+        'Serves childless adults and families post-TANF 60-month limit; SNA cash limited to 24 months (18 NYCRR § 352.2)',
+        `SNA need standard for household of ${householdSize}: $${snaStandard}/mo`,
+        `Income shortfall (estimated SNA benefit): $${snaStandard} − $${grossIncome} = $${monthlyBenefit}/mo`,
+        'Note: TANF (45-day determination) and SNA (30-day) have separate timelines under NY law',
+      ],
+      policyCitations: [
+        {
+          code: 'NY SSL §§ 157–165',
+          title: 'Safety Net Assistance',
+          description:
+            'NYC Safety Net Assistance statutory basis — NYC HRA administration',
+        },
+        {
+          code: '18 NYCRR § 352.3',
+          title: 'SNA Need Standard',
+          description: 'NY SNA need standard (applied locally by NYC HRA)',
+        },
+        {
+          code: '45 CFR §§ 260–265',
+          title: 'Federal TANF',
+          description:
+            'Federal TANF framework (SNA supplements for non-TANF-eligible NYC households)',
+        },
+      ],
+      dataSource: 'database',
+    };
+  }
+
+  /**
+   * NYC Medicaid — administered by NYC HRA under the NY state Medicaid plan.
+   *
+   * MAGI thresholds (same as NY state — set by federal ACA / NY state plan):
+   *   Adults (19–64): 138% FPL
+   *   Children (0–18): 154% FPL (Medicaid); higher under NY CHIP (MCHP)
+   *   Pregnant women: 223% FPL (NYS DOH GIS 24 MA/01)
+   *
+   * NYC HRA processes applications and renewals locally.  The NY state DOH
+   * oversees the Medicaid plan and sets thresholds.  This engine reports the
+   * adult MAGI threshold; callers should pass the relevant category for
+   * children and pregnant women to get the correct limit.
+   *
+   * Legal basis:
+   *   42 U.S.C. § 1396a — Medicaid state plan requirement
+   *   42 CFR § 435.119  — ACA MAGI-based adult threshold (138% FPL)
+   *   NY SSL § 366       — NY Medicaid eligibility statute
+   */
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const year = new Date().getFullYear();
+    const annualFPL = await getFPL(
+      input.householdSize,
+      input.jurisdictionCode,
+      year,
+    );
+    const monthlyFPL = Math.floor(annualFPL / 12);
+
+    // Default: adult MAGI threshold (138% FPL — ACA Medicaid expansion)
+    const adultLimit = Math.floor((monthlyFPL * 138) / 100);
+    const grossIncome = input.grossMonthlyIncome;
+
+    if (grossIncome > adultLimit) {
+      return {
+        isEligible: false,
+        program: 'MEDICAID',
+        jurisdictionCode: 'NYC',
+        stateProgramName: 'NYC Medicaid (HRA)',
+        reason: `MAGI income $${grossIncome}/mo exceeds adult Medicaid limit $${adultLimit}/mo (138% FPL)`,
+        ineligibilityReasons: [
+          'MAGI-based income exceeds 138% FPL adult Medicaid threshold',
+        ],
+        incomeTest: {
+          passed: false,
+          grossLimit: adultLimit,
+          actualGross: grossIncome,
+        },
+        calculationBreakdown: [
+          'NYC Medicaid administered by NYC HRA under NY state plan (42 U.S.C. § 1396a)',
+          `138% FPL for household of ${input.householdSize}: $${adultLimit}/mo`,
+          `MAGI income $${grossIncome}/mo — EXCEEDS adult threshold`,
+          'Higher thresholds: children 154% FPL; pregnant women 223% FPL (NYS DOH GIS 24 MA/01)',
+          'NYC HRA processes enrollment; NY state DOH sets income thresholds',
+        ],
+        policyCitations: [
+          {
+            code: '42 U.S.C. § 1396a',
+            title: 'Medicaid State Plan',
+            description:
+              'NY state Medicaid plan — NYC HRA is local administering district',
+          },
+          {
+            code: '42 CFR § 435.119',
+            title: 'ACA Medicaid Expansion',
+            description:
+              'MAGI 138% FPL adult threshold (ACA Medicaid expansion)',
+          },
+          {
+            code: 'NY SSL § 366',
+            title: 'NY Medicaid',
+            description: 'New York Medicaid eligibility statute',
+          },
+        ],
+      };
+    }
+
+    return {
+      isEligible: true,
+      program: 'MEDICAID',
+      jurisdictionCode: 'NYC',
+      stateProgramName: 'NYC Medicaid (HRA)',
+      reason:
+        'Meets NYC Medicaid MAGI income test — NYC HRA is the local administering district',
+      incomeTest: {
+        passed: true,
+        grossLimit: adultLimit,
+        actualGross: grossIncome,
+      },
+      calculationBreakdown: [
+        'NYC Medicaid administered by NYC HRA under NY state Medicaid plan',
+        `138% FPL for household of ${input.householdSize}: $${adultLimit}/mo (adult MAGI threshold)`,
+        `MAGI income $${grossIncome}/mo — within threshold`,
+        'NYC HRA processes enrollment and renewals; NY DOH oversees state plan and sets thresholds',
+        'NYC city income tax is administered separately by NYC Finance — not part of Medicaid determination',
+      ],
+      policyCitations: [
+        {
+          code: '42 U.S.C. § 1396a',
+          title: 'Medicaid State Plan',
+          description: 'NY state Medicaid plan — NYC HRA local administration',
+        },
+        {
+          code: '42 CFR § 435.119',
+          title: 'ACA Medicaid Expansion',
+          description: '138% FPL MAGI adult threshold',
+        },
+        {
+          code: 'NY SSL § 366',
+          title: 'NY Medicaid',
+          description: 'New York Medicaid eligibility statute',
+        },
+      ],
+    };
+  }
+
+  /**
+   * NYC Safety Net Assistance (SNA) — direct program-code entry point.
+   *
+   * Delegates to calculateTANFEligibility() which encodes the full SNA logic
+   * (need standard income test, 24-month cash limit, HRA administration) and
+   * patches the result's program field to 'NYC_SNA' so callers that dispatch
+   * via program code receive a correctly labeled result.
+   *
+   * This method exists as a named entry point for calculateStateEligibility()
+   * when program === 'NYC_SNA', keeping the core routing table clean without
+   * duplicating SNA logic.
+   *
+   * Legal basis: NY SSL §§ 157–165; 18 NYCRR Part 352; OTDA 09-ADM-14.
+   */
+  async calculateSNAEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const result = await this.calculateTANFEligibility(input);
+    return { ...result, program: 'NYC_SNA' };
+  }
+
+  /**
+   * NYC HRA Emergency Assistance — One-Shot Deal.
+   *
+   * One-time payment to prevent eviction or utility shutoff for eligible NYC
+   * households. Qualifying criteria per NYC HRA FIA administrative policy:
+   *   (a) Household faces imminent eviction or utility shutoff (documented by
+   *       eviction notice, court summons, or utility shutoff notice).
+   *   (b) Gross monthly income does not exceed 200% FPL (approximation — see
+   *       stubSources; HRA applies a need-standard-based threshold in practice).
+   *
+   * This is a STUB engine path. Actual benefit amounts and the precise income
+   * threshold are determined by an HRA Job Center case worker at PATH or a
+   * local Job Center; this engine returns a preliminary eligibility indicator
+   * only (the One-Shot Deal is a one-time payment covering documented arrears,
+   * not a monthly allotment formula, and HRA verifies all claims individually).
+   *
+   * CITATION STATUS:
+   *   NY SSL §§ 157–165       — CONFIRMED (pre-existing codebase authority; SNA statutory basis)
+   *   18 NYCRR Part 352       — CONFIRMED (pre-existing codebase authority; SNA regulations)
+   *   NY SSL § 350-j          — PENDING LEGAL REVIEW (subsection not verified against enrolled bill)
+   *   18 NYCRR § 352.7        — PENDING LEGAL REVIEW (subsection within confirmed Part 352; specific
+   *                             section number not verified)
+   *   HRA FIA Policy Directive #23-01-OPS — PENDING LEGAL REVIEW (directive number not verified)
+   *   200% FPL income threshold — PENDING POLICY REVIEW (proxy; actual threshold is need-standard-based
+   *                               per HRA FIA Ops; requires policy team sign-off before production)
+   *
+   * A policy/legal reviewer must verify the three PENDING items and update this
+   * implementation before NYC_EMERGENCY_AID determinations are used in production
+   * adjudication. Until then this path must be treated as a screening indicator only.
+   */
+  async calculateEmergencyAidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const year = new Date().getFullYear();
+    const annualFPL = await getFPL(
+      input.householdSize,
+      input.jurisdictionCode,
+      year,
+    );
+    const monthlyFPL = Math.floor(annualFPL / 12);
+    // Income threshold: 200% FPL (NYC HRA emergency assistance income standard)
+    const incomeLimit = Math.floor((monthlyFPL * 200) / 100);
+    const grossIncome = input.grossMonthlyIncome;
+    const facesEviction = input.imminentEviction === true;
+
+    const baseCitations = [
+      {
+        code: 'NY SSL § 350-j',
+        title: 'Emergency Assistance to Adults',
+        description:
+          'NYC HRA statutory authority for one-time emergency payment',
+      },
+      {
+        code: '18 NYCRR § 352.7',
+        title: 'Emergency Assistance Regulations',
+        description:
+          'NY OTDA regulations governing emergency assistance payments',
+      },
+      {
+        code: 'HRA FIA Policy Directive #23-01-OPS',
+        title: 'One-Shot Deal Operations',
+        description:
+          'NYC HRA FIA operational requirements for One-Shot Deal emergency aid',
+      },
+    ];
+
+    if (!facesEviction) {
+      return {
+        isEligible: false,
+        program: 'NYC_EMERGENCY_AID',
+        jurisdictionCode: 'NYC',
+        stateProgramName: 'NYC HRA Emergency Assistance (One-Shot Deal)',
+        reason:
+          'No documented imminent eviction or housing emergency (NY SSL § 350-j requires housing emergency)',
+        ineligibilityReasons: [
+          'Household must face imminent eviction or utility shutoff to qualify for One-Shot Deal (NY SSL § 350-j)',
+          'Documentation required: eviction notice, court summons, or utility shutoff notice',
+        ],
+        incomeTest: {
+          passed: grossIncome <= incomeLimit,
+          grossLimit: incomeLimit,
+          actualGross: grossIncome,
+        },
+        calculationBreakdown: [
+          'NYC HRA One-Shot Deal (NY SSL § 350-j): one-time payment to prevent eviction or utility shutoff',
+          'Criterion 1 — Imminent eviction: NOT documented → FAILED',
+          'Eligibility determination: INELIGIBLE (housing emergency criterion not met)',
+        ],
+        policyCitations: baseCitations,
+        stubSources: [
+          'Emergency aid eligibility is subject to HRA Job Center or PATH verification of housing emergency documentation',
+          'LEGAL REVIEW REQUIRED: NY SSL § 350-j subsection, 18 NYCRR § 352.7, and HRA FIA Policy Directive #23-01-OPS are pending verification — this determination is a screening indicator only and must not be used for production adjudication until citations are confirmed by policy/legal team',
+        ],
+      };
+    }
+
+    if (grossIncome > incomeLimit) {
+      return {
+        isEligible: false,
+        program: 'NYC_EMERGENCY_AID',
+        jurisdictionCode: 'NYC',
+        stateProgramName: 'NYC HRA Emergency Assistance (One-Shot Deal)',
+        reason: `Income $${grossIncome}/mo exceeds One-Shot Deal income limit $${incomeLimit}/mo (200% FPL)`,
+        ineligibilityReasons: [
+          'Gross monthly income exceeds the 200% FPL income threshold for NYC emergency assistance',
+        ],
+        incomeTest: {
+          passed: false,
+          grossLimit: incomeLimit,
+          actualGross: grossIncome,
+        },
+        calculationBreakdown: [
+          'NYC HRA One-Shot Deal (NY SSL § 350-j): one-time payment to prevent eviction or utility shutoff',
+          'Criterion 1 — Imminent eviction: documented → PASSED',
+          `Criterion 2 — Income test: limit 200% FPL = $${incomeLimit}/mo for household of ${input.householdSize}`,
+          `Gross income $${grossIncome}/mo — EXCEEDS limit → FAILED`,
+          'Eligibility determination: INELIGIBLE (income test failed)',
+        ],
+        policyCitations: baseCitations,
+        stubSources: [
+          'Emergency aid income threshold is an approximation (200% FPL proxy); actual threshold is need-standard-based per HRA FIA Ops — subject to HRA case worker determination',
+          'LEGAL REVIEW REQUIRED: NY SSL § 350-j subsection, 18 NYCRR § 352.7, and HRA FIA Policy Directive #23-01-OPS are pending verification — screening indicator only',
+        ],
+      };
+    }
+
+    return {
+      isEligible: true,
+      program: 'NYC_EMERGENCY_AID',
+      jurisdictionCode: 'NYC',
+      stateProgramName: 'NYC HRA Emergency Assistance (One-Shot Deal)',
+      reason:
+        'Meets One-Shot Deal criteria: imminent eviction documented and income within 200% FPL',
+      incomeTest: {
+        passed: true,
+        grossLimit: incomeLimit,
+        actualGross: grossIncome,
+      },
+      calculationBreakdown: [
+        'NYC HRA One-Shot Deal (NY SSL § 350-j): one-time payment to prevent eviction or utility shutoff',
+        'Criterion 1 — Imminent eviction: documented → PASSED',
+        `Criterion 2 — Income test: limit 200% FPL = $${incomeLimit}/mo for household of ${input.householdSize}`,
+        `Gross income $${grossIncome}/mo — within limit → PASSED`,
+        'Eligibility determination: ELIGIBLE for One-Shot Deal',
+        'Benefit amount: determined by HRA Job Center or PATH case worker based on documented arrears',
+        'Note: SNA cash 24-month limit (18 NYCRR § 352.2) does NOT apply to One-Shot Deal payments',
+      ],
+      policyCitations: baseCitations,
+      stubSources: [
+        'Emergency aid benefit amount requires HRA Job Center or PATH intake; this engine determines preliminary eligibility only',
+        'LEGAL REVIEW REQUIRED: NY SSL § 350-j subsection, 18 NYCRR § 352.7, HRA FIA Policy Directive #23-01-OPS, and the 200% FPL income threshold are pending policy/legal team verification — must not be used for production adjudication until confirmed',
+      ],
+    };
+  }
+
+  // WIC, CCDF, Section 8, SSI, LIHEAP — inherited from NYRulesEngine unchanged.
+  // Federal eligibility rules apply at the NYC level for these programs.
+  // NYCHA administers Section 8 locally; NYC ACS administers CCDF; NYC HRA
+  // administers LIHEAP — all under federal-floor rules with no NYC override.
+}
+
+export const nycRulesEngine = new NycRulesEngine();

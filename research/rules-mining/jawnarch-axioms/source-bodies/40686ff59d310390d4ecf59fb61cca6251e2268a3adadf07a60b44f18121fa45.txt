@@ -1,0 +1,69 @@
+/**
+ * Admin DB Health Service
+ * Extracted from adminDbHealth.routes.ts to satisfy ADR-043 domain service separation.
+ */
+
+import { db } from '../db';
+import { supervisorAlerts } from '../../cases/determinations/schema/eligibility.schema';
+import { eq, and, desc } from 'drizzle-orm';
+
+export async function listOpenDbIncidents() {
+  return db
+    .select()
+    .from(supervisorAlerts)
+    .where(
+      and(
+        eq(supervisorAlerts.alertType, 'database_unavailable'),
+        eq(supervisorAlerts.status, 'open'),
+      ),
+    )
+    .orderBy(desc(supervisorAlerts.createdAt));
+}
+
+export async function getIncidentById(id: number) {
+  const [existing] = await db
+    .select({ id: supervisorAlerts.id, status: supervisorAlerts.status })
+    .from(supervisorAlerts)
+    .where(
+      and(
+        eq(supervisorAlerts.id, id),
+        eq(supervisorAlerts.alertType, 'database_unavailable'),
+      ),
+    );
+  return existing ?? null;
+}
+
+export async function acknowledgeIncident(
+  id: number,
+  resolutionNote: string | null,
+  assignedTo: string,
+) {
+  const [updated] = await db
+    .update(supervisorAlerts)
+    .set({
+      status: 'acknowledged',
+      resolutionNote: resolutionNote ?? null,
+      assignedTo,
+    })
+    .where(eq(supervisorAlerts.id, id))
+    .returning();
+  return updated;
+}
+
+export async function resolveIncident(
+  id: number,
+  resolvedBy: string,
+  resolutionNote: string | null,
+) {
+  const [updated] = await db
+    .update(supervisorAlerts)
+    .set({
+      status: 'resolved',
+      resolvedAt: new Date(),
+      resolvedBy,
+      resolutionNote: resolutionNote ?? null,
+    })
+    .where(eq(supervisorAlerts.id, id))
+    .returning();
+  return updated;
+}

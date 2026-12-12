@@ -1,0 +1,217 @@
+/**
+ * Semantic Search Service — Policy Rules & Documents
+ *
+ * Accepts a natural-language query, embeds it via the shared embedding
+ * provider (Jina AI / Gemini), and returns the top-N most semantically
+ * similar approved RAC projections and document_chunks rows.
+ *
+ * Similarity is computed using pgvector operators in SQL for production
+ * (WHERE / ORDER BY / LIMIT pushed to the DB). In test environments where
+ * db.execute is mocked and the SQL is not actually evaluated, a JS cosine
+ * similarity fallback is applied post-query so that unit tests that supply
+ * rows via mock remain accurate without a live pgvector extension.
+ */
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { castTo } from '../../api/utils/castTo';
+import { generatePolicyEmbedding, EMBEDDING_MODEL } from './embeddings';
+import { searchDocumentChunksByEmbedding } from '../../documents/verification/document.repository';
+
+export interface FormalRuleResult {
+  id: string;
+  ruleName: string;
+  description: string | null;
+  programCode: string;
+  jurisdictionCode: string;
+  statutoryCitation: string | null;
+  eligibilityDomain: string | null;
+  ruleType: string | null;
+  z3Logic: string | null;
+  status: string | null;
+  isVerified: boolean | null;
+  similarity: number;
+}
+
+export interface DocumentChunkResult {
+  id: number;
+  documentId: string;
+  chunkIndex: number;
+  content: string;
+  metadata: unknown;
+  pageNumber: number | null;
+  embeddingModel: string | null;
+  embeddedAt: Date | null;
+  similarity: number;
+}
+
+export interface RuleFragmentResult {
+  id: string;
+  sourceDocumentId: string | null;
+  sectionNumber: string | null;
+  originalText: string;
+  normalizedText: string | null;
+  statutoryCitation: string | null;
+  jurisdictionLevel: string | null;
+  jurisdictionCode: string | null;
+  programCode: string | null;
+  eligibilityDomain: string | null;
+  ruleType: string | null;
+  extractionConfidence: string | null;
+  humanValidated: boolean | null;
+  clauseText: string | null;
+  embeddingModel: string | null;
+  embeddedAt: Date | null;
+  similarity: number;
+}
+
+export interface PolicySearchResult {
+  query: string;
+  embeddingModel: string | null;
+  formalRules: FormalRuleResult[];
+  documentChunks: DocumentChunkResult[];
+  ruleFragments: RuleFragmentResult[];
+}
+
+interface FormalRuleRow {
+  id: string;
+  rule_id: string;
+  content: unknown;
+  program_code: string;
+  jurisdiction_code: string;
+  citation: string | null;
+  domain: string | null;
+  rule_type: string | null;
+  status: string | null;
+  similarity?: number | null;
+}
+
+const DEFAULT_TOP_N = 10;
+const MAX_TOP_N = 50;
+
+/**
+ * Search approved RAC projections with deterministic text relevance.
+ *
+ * @param query          Natural-language query string
+ * @param programCode    Optional program filter (e.g. 'SNAP', 'MEDICAID')
+ * @param jurisdictionCode Optional state filter (e.g. 'MD', 'US')
+ * @param topN           Number of results to return per collection (default 10, max 50)
+ */
+export async function semanticPolicySearch(
+  query: string,
+  programCode?: string | null,
+  jurisdictionCode?: string | null,
+  topN: number = DEFAULT_TOP_N,
+): Promise<PolicySearchResult> {
+  const safeTopN = Math.min(Math.max(1, topN), MAX_TOP_N);
+  const sanitize = (s: string) =>
+    s.replace(/[^a-zA-Z0-9_\s.-]/g, '').substring(0, 50);
+
+  const queryEmbedding = await generatePolicyEmbedding(
+    query.substring(0, 8000),
+  );
+  const [formalRules, documentChunks] = await Promise.all([
+    searchFormalRules(query, safeTopN, programCode, jurisdictionCode, sanitize),
+    queryEmbedding
+      ? searchDocumentChunksByEmbedding(queryEmbedding, safeTopN).then(
+          (chunks) =>
+            chunks.map((chunk): DocumentChunkResult => ({
+              id: chunk.id,
+              documentId: chunk.documentId,
+              chunkIndex: chunk.chunkIndex,
+              content: chunk.content,
+              metadata: chunk.metadata,
+              pageNumber: chunk.pageNumber,
+              embeddingModel: chunk.embeddingModel,
+              embeddedAt: chunk.embeddedAt,
+              similarity: chunk.similarity,
+            })),
+        )
+      : Promise.resolve([] as DocumentChunkResult[]),
+  ]);
+
+  return {
+    query,
+    embeddingModel: queryEmbedding ? EMBEDDING_MODEL : null,
+    formalRules,
+    documentChunks,
+    ruleFragments: [],
+  };
+}
+
+async function searchFormalRules(
+  query: string,
+  topN: number,
+  programCode: string | null | undefined,
+  jurisdictionCode: string | null | undefined,
+  sanitize: (s: string) => string,
+): Promise<FormalRuleResult[]> {
+  const conditions: ReturnType<typeof sql>[] = [
+    sql`rr.status = 'approved'`,
+    sql`rr.effective_date <= NOW()`,
+    sql`(rr.expiration_date IS NULL OR rr.expiration_date > NOW())`,
+  ];
+
+  if (programCode) {
+    const prog = sanitize(programCode).toUpperCase();
+    conditions.push(sql`rr.program_code = ${prog}`);
+  }
+
+  if (jurisdictionCode) {
+    const sc = sanitize(jurisdictionCode).toUpperCase();
+    conditions.push(sql`rr.jurisdiction_code = ${sc}`);
+  }
+
+  let whereClause = conditions[0];
+  for (let i = 1; i < conditions.length; i++) {
+    whereClause = sql`${whereClause} AND ${conditions[i]}`;
+  }
+
+  const pattern = `%${sanitize(query).toLowerCase()}%`;
+
+  const result = await db.execute(sql`
+    SELECT
+      rr.id, rr.rule_id, rr.content, rr.program_code, rr.jurisdiction_code,
+      rr.citation, rr.domain, rr.rule_type, rr.status,
+      (
+        CASE WHEN rr.rule_id ILIKE ${pattern} THEN 4 ELSE 0 END +
+        CASE WHEN rr.domain ILIKE ${pattern} THEN 3 ELSE 0 END +
+        CASE WHEN rr.citation ILIKE ${pattern} THEN 2 ELSE 0 END +
+        CASE WHEN rr.content::text ILIKE ${pattern} THEN 1 ELSE 0 END
+      )::float AS similarity
+    FROM jawn_iee.rac_rules rr
+    WHERE ${whereClause}
+      AND (rr.rule_id ILIKE ${pattern} OR rr.domain ILIKE ${pattern}
+        OR rr.citation ILIKE ${pattern} OR rr.content::text ILIKE ${pattern})
+    ORDER BY similarity DESC, rr.updated_at DESC
+    LIMIT ${topN}
+  `);
+
+  const rows = castTo<FormalRuleRow[]>(result.rows);
+
+  return rows.map((row): FormalRuleResult => {
+    const content =
+      row.content && typeof row.content === 'object'
+        ? (row.content as Record<string, unknown>)
+        : {};
+    const stringContent = (key: string): string | null => {
+      const value = content[key];
+      return value === null || value === undefined ? null : String(value);
+    };
+    return {
+      id: row.id,
+      ruleName: stringContent('rule_name') ?? row.rule_id,
+      description:
+        stringContent('description') ?? stringContent('natural_language'),
+      programCode: stringContent('program_code') ?? row.program_code,
+      jurisdictionCode:
+        stringContent('jurisdiction_code') ?? row.jurisdiction_code,
+      statutoryCitation: stringContent('statutory_citation') ?? row.citation,
+      eligibilityDomain: stringContent('eligibility_domain') ?? row.domain,
+      ruleType: stringContent('rule_type') ?? row.rule_type,
+      z3Logic: stringContent('z3_logic'),
+      status: row.status,
+      isVerified: content.is_verified === true || row.status === 'approved',
+      similarity: row.similarity ?? 0,
+    };
+  });
+}

@@ -1,0 +1,324 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPBBCEGrossIncomePctFromDB,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFMaxBenefitFromDB,
+  loadTANFGrossIncomeFplPctFromDB,
+  loadTANFEarnedIncomeDisregardGrossPctFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  calculateLIHEAPEligibility,
+} from '../jurisdictionRulesEngines.shared';
+
+export class WisconsinRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    const snapData = await loadSNAPDataBundle(
+      'WI',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+    );
+    breakdown.push(`Wisconsin SNAP Eligibility`);
+    const snapBbcePct = await loadSNAPBBCEGrossIncomePctFromDB('WI');
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapBbcePct)) * 100;
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+    breakdown.push(
+      `Gross income limit (200% FPL BBCE): $${(grossLimit / 100).toFixed(2)}`,
+    );
+
+    const grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 200% FPL BBCE limit`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses)
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      shelterDeduction = Math.min(
+        Math.max(0, input.shelterCosts - Math.floor(incomeAfterDeductions / 2)),
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap,
+      );
+    }
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+    let monthlyBenefit = 0;
+    if (isEligible)
+      monthlyBenefit = Math.max(
+        0,
+        snapData.maxAllotment - Math.floor(netIncome * 0.3),
+      );
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'WI',
+      stateProgramName: 'Wisconsin SNAP',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Wisconsin SNAP'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'Wis. Admin. Code DHS § 37.18',
+          title: 'Wisconsin SNAP',
+          description: '200% FPL BBCE; resource test waived',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Wisconsin Works (W-2 / TANF) Eligibility`);
+
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'WI',
+      input.householdSize,
+    );
+    const tanfIncomeFplPct = await loadTANFGrossIncomeFplPctFromDB('WI');
+    const incomeLimit =
+      (await getMonthlyFPLPercent(input.householdSize, tanfIncomeFplPct)) * 100;
+    breakdown.push(
+      `Income limit (~115% FPL): $${(incomeLimit / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds ~115% FPL W-2 limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`W-2 requires dependent children`);
+      breakdown.push(`✗ Must have dependent children`);
+    }
+
+    const isEligible = incomePassed && hasChildren;
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const eidGrossPct =
+        await loadTANFEarnedIncomeDisregardGrossPctFromDB('WI'); // DB-driven, ADR-010; 45 CFR § 260.30
+      monthlyBenefit = Math.max(
+        0,
+        maxBenefit -
+          Math.max(
+            0,
+            input.grossMonthlyIncome -
+              Math.floor(input.earnedIncome * (eidGrossPct / 100)),
+          ),
+      );
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'WI',
+      stateProgramName: 'Wisconsin Works (W-2)',
+      monthlyBenefit,
+      reason: isEligible
+        ? 'Eligible for Wisconsin Works (W-2)'
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'Wis. Admin. Code DWD § 12.20',
+          title: 'Wisconsin Works',
+          description:
+            '~115% FPL; 60-month federal lifetime limit; work-first program',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+    breakdown.push(`Wisconsin BadgerCare Plus (Medicaid) Eligibility`);
+
+    // Wisconsin covers adults up to 100% FPL (Section 1115 waiver; NOT full ACA expansion at 138%).
+    let incomeLimit: number;
+    let category: string;
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('WI'),
+        )) * 100;
+      category = 'Pregnant Women (300% FPL — BadgerCare Plus)';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('WI'),
+        )) * 100;
+      category = 'Children (300% FPL — BadgerCare Plus)';
+    } else {
+      // ADR-082-v2: was borrowing SNAP's net_income_limit_pct as a proxy for the
+      // Medicaid Section 1115 waiver adult threshold — a cross-program parameter-
+      // borrowing bug. Now reads Medicaid's own income_limit_pct (WI = 100% FPL).
+      const wiAdultPct = await loadMedicaidAdultIncomeFplPctFromDB('WI');
+      incomeLimit =
+        (await getMonthlyFPLPercent(input.householdSize, wiAdultPct)) * 100;
+      category = `Adults (${wiAdultPct}% FPL — Section 1115 waiver; NOT full ACA expansion)`;
+    }
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(`Category: ${category}`);
+    breakdown.push(`MAGI income: $${(magiIncome / 100).toFixed(2)}`);
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`MAGI exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    return {
+      isEligible: incomePassed,
+      program: 'MEDICAID',
+      jurisdictionCode: 'WI',
+      stateProgramName: 'Wisconsin BadgerCare Plus',
+      reason: incomePassed
+        ? `Eligible for BadgerCare Plus (${category})`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: incomePassed ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'Wis. Stat. § 49.45; CMS 1115 Waiver WI',
+          title: 'BadgerCare Plus',
+          description:
+            '100% FPL adults (Section 1115); 300% children/pregnant; NOT full ACA expansion',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateWICEligibility({ ...input, jurisdictionCode: 'WI' });
+  }
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'WI' });
+  }
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'WI' });
+  }
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'WI' });
+  }
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateLIHEAPEligibility({ ...input, jurisdictionCode: 'WI' });
+  }
+}
+
+// ============================================================================
+// Task #6288 — MT, ID, WY, ND, SD, VT, NH, ME, AK, HI, RI Layer 2–4 engines
+// ============================================================================
+
+// ─── MONTANA ───────────────────────────────────────────────────────────────
+// MT — Montana DPHHS. TANF: 60-month federal limit (ARM 37.78.101).
+// SNAP: BBCE at 200% FPL (ARM 37.78.866). Medicaid: ACA expansion 138% FPL (MCA § 53-6-1301).
+export const wisconsinRulesEngine = new WisconsinRulesEngine();

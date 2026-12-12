@@ -1,0 +1,19 @@
+import type { StateAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const STATE_ENERGY_IN_MEDICAID_RULES: StateAxiom[] = [
+  {
+    id: 'fr_in_medicaid_magi_138fpl',
+    jurisdictionCode: 'in',
+    programCode: 'in_medicaid',
+    ruleName: 'Indiana Medicaid — MAGI Income Test (138% FPL; 405 IAC 5-38-2)',
+    description:
+      'Indiana Medicaid ACA expansion MAGI must not exceed 138% of the Federal Poverty Level. ' +
+      'The cross-multiply form avoids floating-point arithmetic: 100 * magiIncome ≤ 138 * federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation:
+      '405 IAC 5-38-2; 42 CFR 435.603(d)(3); 45 CFR 155.305(b)(1)',
+  },
+];

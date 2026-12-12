@@ -1,0 +1,995 @@
+// @control(NIST-800-53/AC-2): Manages community-partner portal access grants; enforces certification before case access
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { dbRows } from './../../api/utils/typeUtils.ts';
+import { requireExecutionContext } from './../../api/middleware/executionContext.ts';
+import crypto from 'crypto';
+
+interface PartnerOrgRow {
+  id: string;
+  org_name: string;
+  org_type: string;
+  ein: string | null;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string | null;
+  address: string | null;
+  city: string | null;
+  state_code: string;
+  zip_code: string | null;
+  api_key_hash: string;
+  api_key_prefix: string;
+  is_verified: boolean;
+  verification_date: string | null;
+  verified_by: string | null;
+  max_monthly_certifications: number;
+  certifications_this_month: number;
+  allowed_activity_types: string[];
+  status: string;
+  tenant_id: string;
+  suspension_reason: string | null;
+  last_audit_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface SubmissionRow {
+  id: string;
+  partner_org_id: string;
+  batch_id: string | null;
+  client_case_id: string;
+  activity_type_code: string;
+  hours_certified: string;
+  activity_start_date: string;
+  activity_end_date: string;
+  certifying_official_name: string;
+  certifying_official_title: string;
+  certification_statement: string | null;
+  supporting_evidence: unknown;
+  submission_status: string;
+  review_status: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_notes: string | null;
+  fraud_score: string;
+  fraud_flags: unknown;
+  duplicate_check_result: unknown;
+  cross_validation_result: unknown;
+  activity_log_id: string | null;
+  state_code: string;
+  tenant_id: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  trace_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface CountRow {
+  count: string;
+}
+
+interface _IdRow {
+  id: string;
+}
+
+interface TrackingRow {
+  id: number;
+  client_case_id: string;
+}
+
+interface RecentSubmissionRow {
+  created_at: string;
+}
+
+class CommunityPartnerCertificationService {
+  async registerPartnerOrg(params: {
+    orgName: string;
+    orgType: string;
+    ein?: string;
+    contactName: string;
+    contactEmail: string;
+    contactPhone?: string;
+    address?: string;
+    city?: string;
+    jurisdictionCode: string;
+    zipCode?: string;
+    tenantId: string;
+    allowedActivityTypes: string[];
+  }): Promise<{
+    success: boolean;
+    orgId: string | null;
+    apiKeyPlaintext: string | null;
+    apiKeyPrefix: string | null;
+    message: string;
+  }> {
+    // #222 — EIN format validation (XX-XXXXXXX)
+    if (params.ein) {
+      const einRegex = /^\d{2}-\d{7}$/;
+      if (!einRegex.test(params.ein)) {
+        return {
+          success: false,
+          orgId: null,
+          apiKeyPlaintext: null,
+          apiKeyPrefix: null,
+          message: 'Invalid EIN format. Expected: XX-XXXXXXX',
+        };
+      }
+    }
+
+    try {
+      const apiKey = crypto.randomBytes(32).toString('hex');
+      const apiKeyHash = crypto
+        .createHash('sha256')
+        .update(apiKey)
+        .digest('hex');
+      const apiKeyPrefix = apiKey.substring(0, 8);
+      const orgId = crypto.randomUUID();
+
+      await db.execute(sql`
+        INSERT INTO community_partner_orgs (
+          id, org_name, org_type, ein, contact_name, contact_email, contact_phone,
+          address, city, state_code, zip_code, api_key_hash, api_key_prefix,
+          is_verified, max_monthly_certifications, certifications_this_month,
+          allowed_activity_types, status, tenant_id, created_at, updated_at
+        ) VALUES (
+          ${orgId}, ${params.orgName}, ${params.orgType}, ${params.ein || null},
+          ${params.contactName}, ${params.contactEmail}, ${params.contactPhone || null},
+          ${params.address || null}, ${params.city || null}, ${params.jurisdictionCode},
+          ${params.zipCode || null}, ${apiKeyHash}, ${apiKeyPrefix},
+          false, 500, 0,
+          ${JSON.stringify(params.allowedActivityTypes)}::jsonb, 'pending', ${params.tenantId},
+          NOW(), NOW()
+        )
+      `);
+
+      logger.info('[CommunityPartnerCertification] Partner org registered', {
+        orgId,
+        orgName: params.orgName,
+        orgType: params.orgType,
+        apiKeyPrefix,
+      });
+
+      return {
+        success: true,
+        orgId,
+        apiKeyPlaintext: apiKey,
+        apiKeyPrefix,
+        message:
+          'Partner organization registered successfully. Save the API key - it will not be shown again. Organization requires admin verification before it can submit certifications.',
+      };
+    } catch (error) {
+      logger.error(
+        '[CommunityPartnerCertification] Failed to register partner org',
+        {
+          error,
+          orgName: params.orgName,
+        },
+      );
+      return {
+        success: false,
+        orgId: null,
+        apiKeyPlaintext: null,
+        apiKeyPrefix: null,
+        message: 'Failed to register partner organization',
+      };
+    }
+  }
+
+  async verifyPartnerOrg(
+    orgId: string,
+    verifiedBy: string,
+  ): Promise<{ success: boolean; message: string }> {
+    try {
+      const result = await db.execute(sql`
+        UPDATE community_partner_orgs
+        SET is_verified = true, status = 'active', verification_date = NOW(), verified_by = ${verifiedBy}, updated_at = NOW()
+        WHERE id = ${orgId} AND status = 'pending'
+      `);
+
+      const rowCount = (result as { rowCount: number | null }).rowCount ?? 0;
+
+      if (rowCount === 0) {
+        return {
+          success: false,
+          message: 'Organization not found or not in pending status',
+        };
+      }
+
+      logger.info('[CommunityPartnerCertification] Partner org verified', {
+        orgId,
+        verifiedBy,
+      });
+
+      return {
+        success: true,
+        message: 'Partner organization verified and activated successfully',
+      };
+    } catch (error) {
+      logger.error(
+        '[CommunityPartnerCertification] Failed to verify partner org',
+        {
+          error,
+          orgId,
+        },
+      );
+      return {
+        success: false,
+        message: 'Failed to verify partner organization',
+      };
+    }
+  }
+
+  async submitActivityCertification(params: {
+    apiKey: string;
+    clientCaseId: string;
+    activityTypeCode: string;
+    hoursCertified: number;
+    activityStartDate: string;
+    activityEndDate: string;
+    certifyingOfficialName: string;
+    certifyingOfficialTitle: string;
+    certificationStatement?: string;
+    supportingEvidence?: unknown;
+    jurisdictionCode: string;
+    tenantId: string;
+    ipAddress?: string;
+    userAgent?: string;
+    batchId?: string;
+  }): Promise<{
+    success: boolean;
+    submissionId: string | null;
+    message: string;
+    fraudScore: number;
+  }> {
+    try {
+      const apiKeyHash = crypto
+        .createHash('sha256')
+        .update(params.apiKey)
+        .digest('hex');
+
+      const orgResult = await db.execute(sql`
+        SELECT id, org_name, org_type, is_verified, status, allowed_activity_types,
+          max_monthly_certifications, certifications_this_month, tenant_id,
+          api_key_hash, api_key_prefix, contact_name, contact_email, contact_phone,
+          ein, address, city, state_code, zip_code, verification_date, verified_by,
+          suspension_reason, last_audit_date, created_at, updated_at
+        FROM community_partner_orgs
+        WHERE api_key_hash = ${apiKeyHash}
+        LIMIT 1
+      `);
+
+      const org = dbRows<PartnerOrgRow>(orgResult.rows)?.[0];
+
+      if (!org) {
+        return {
+          success: false,
+          submissionId: null,
+          message: 'Invalid API key',
+          fraudScore: 0,
+        };
+      }
+
+      if (org.status !== 'active' || !org.is_verified) {
+        return {
+          success: false,
+          submissionId: null,
+          message: 'Organization is not active or verified',
+          fraudScore: 0,
+        };
+      }
+
+      if (org.state_code && org.state_code !== params.jurisdictionCode) {
+        logger.warn(
+          '[CommunityPartnerCertification] Tenant isolation violation: state_code mismatch',
+          {
+            orgId: org.id,
+            orgState: org.state_code,
+            requestState: params.jurisdictionCode,
+          },
+        );
+        return {
+          success: false,
+          submissionId: null,
+          message: 'Organization is not authorized for the specified state',
+          fraudScore: 0,
+        };
+      }
+
+      if (org.tenant_id && org.tenant_id !== params.tenantId) {
+        logger.warn(
+          '[CommunityPartnerCertification] Tenant isolation violation: tenant_id mismatch',
+          {
+            orgId: org.id,
+            orgTenant: org.tenant_id,
+            requestTenant: params.tenantId,
+          },
+        );
+        return {
+          success: false,
+          submissionId: null,
+          message: 'Organization is not authorized for the specified tenant',
+          fraudScore: 0,
+        };
+      }
+
+      const allowedTypes = Array.isArray(org.allowed_activity_types)
+        ? org.allowed_activity_types
+        : [];
+      if (
+        allowedTypes.length > 0 &&
+        !allowedTypes.includes(params.activityTypeCode)
+      ) {
+        return {
+          success: false,
+          submissionId: null,
+          message: `Activity type '${params.activityTypeCode}' is not in the allowed list for this organization`,
+          fraudScore: 0,
+        };
+      }
+
+      if (org.certifications_this_month >= org.max_monthly_certifications) {
+        return {
+          success: false,
+          submissionId: null,
+          message: 'Monthly certification limit exceeded',
+          fraudScore: 0,
+        };
+      }
+
+      const duplicateResult = await db.execute(sql`
+        SELECT count(*) as count
+        FROM partner_certification_submissions
+        WHERE partner_org_id = ${org.id}
+          AND client_case_id = ${params.clientCaseId}
+          AND activity_start_date = ${params.activityStartDate}
+          AND activity_end_date = ${params.activityEndDate}
+      `);
+
+      const duplicateCount = parseInt(
+        dbRows<CountRow>(duplicateResult.rows)?.[0]?.count || '0',
+        10,
+      );
+
+      if (duplicateCount > 0) {
+        return {
+          success: false,
+          submissionId: null,
+          message:
+            'Duplicate submission: certification already exists for this client and date range',
+          fraudScore: 50,
+        };
+      }
+
+      const fraudScore = await this.calculateFraudScore(
+        org.id,
+        params.clientCaseId,
+        params.hoursCertified,
+        params.jurisdictionCode,
+        params.tenantId,
+      );
+
+      const submissionId = crypto.randomUUID();
+      const traceId = crypto.randomUUID();
+
+      const duplicateCheckResult = { checked: true, isDuplicate: false };
+
+      const crossValidationResult = await this.crossValidateClient(
+        params.clientCaseId,
+        params.jurisdictionCode,
+        params.tenantId,
+      );
+
+      await db.execute(sql`
+        INSERT INTO partner_certification_submissions (
+          id, partner_org_id, batch_id, client_case_id, activity_type_code,
+          hours_certified, activity_start_date, activity_end_date,
+          certifying_official_name, certifying_official_title, certification_statement,
+          supporting_evidence, submission_status, review_status, fraud_score,
+          fraud_flags, duplicate_check_result, cross_validation_result,
+          state_code, tenant_id, ip_address, user_agent, trace_id,
+          created_at, updated_at
+        ) VALUES (
+          ${submissionId}, ${org.id}, ${params.batchId || null}, ${params.clientCaseId},
+          ${params.activityTypeCode}, ${params.hoursCertified}, ${params.activityStartDate},
+          ${params.activityEndDate}, ${params.certifyingOfficialName}, ${params.certifyingOfficialTitle},
+          ${params.certificationStatement || null}, ${params.supportingEvidence ? JSON.stringify(params.supportingEvidence) : null}::jsonb,
+          'received', 'pending', ${fraudScore},
+          ${JSON.stringify([])}::jsonb, ${JSON.stringify(duplicateCheckResult)}::jsonb,
+          ${JSON.stringify(crossValidationResult)}::jsonb,
+          ${params.jurisdictionCode}, ${params.tenantId}, ${params.ipAddress || null},
+          ${params.userAgent || null}, ${traceId}, NOW(), NOW()
+        )
+      `);
+
+      await db.execute(sql`
+        UPDATE community_partner_orgs
+        SET certifications_this_month = certifications_this_month + 1, updated_at = NOW()
+        WHERE id = ${org.id}
+      `);
+
+      logger.info('[CommunityPartnerCertification] Certification submitted', {
+        submissionId,
+        orgId: org.id,
+        clientCaseId: params.clientCaseId,
+        activityTypeCode: params.activityTypeCode,
+        hoursCertified: params.hoursCertified,
+        fraudScore,
+      });
+
+      return {
+        success: true,
+        submissionId,
+        message: 'Certification submitted successfully and pending review',
+        fraudScore,
+      };
+    } catch (error) {
+      logger.error(
+        '[CommunityPartnerCertification] Failed to submit certification',
+        {
+          error,
+          clientCaseId: params.clientCaseId,
+        },
+      );
+      return {
+        success: false,
+        submissionId: null,
+        message: 'Failed to submit activity certification',
+        fraudScore: 0,
+      };
+    }
+  }
+
+  async submitBatchCertification(
+    apiKey: string,
+    certifications: Array<{
+      clientCaseId: string;
+      activityTypeCode: string;
+      hoursCertified: number;
+      activityStartDate: string;
+      activityEndDate: string;
+      certifyingOfficialName: string;
+      certifyingOfficialTitle: string;
+      certificationStatement?: string;
+      supportingEvidence?: unknown;
+    }>,
+    jurisdictionCode: string,
+    tenantId: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ): Promise<{
+    success: boolean;
+    batchId: string | null;
+    totalSubmitted: number;
+    totalAccepted: number;
+    totalRejected: number;
+    results: Array<{
+      index: number;
+      success: boolean;
+      submissionId: string | null;
+      message: string;
+      fraudScore: number;
+    }>;
+  }> {
+    if (certifications.length > 100) {
+      return {
+        success: false,
+        batchId: null,
+        totalSubmitted: certifications.length,
+        totalAccepted: 0,
+        totalRejected: certifications.length,
+        results: [
+          {
+            index: 0,
+            success: false,
+            submissionId: null,
+            message: 'Batch size exceeds maximum of 100 certifications',
+            fraudScore: 0,
+          },
+        ],
+      };
+    }
+
+    const batchId = crypto.randomUUID();
+    const results: Array<{
+      index: number;
+      success: boolean;
+      submissionId: string | null;
+      message: string;
+      fraudScore: number;
+    }> = [];
+    let totalAccepted = 0;
+    let totalRejected = 0;
+
+    for (let i = 0; i < certifications.length; i++) {
+      const cert = certifications[i];
+      const result = await this.submitActivityCertification({
+        apiKey,
+        clientCaseId: cert.clientCaseId,
+        activityTypeCode: cert.activityTypeCode,
+        hoursCertified: cert.hoursCertified,
+        activityStartDate: cert.activityStartDate,
+        activityEndDate: cert.activityEndDate,
+        certifyingOfficialName: cert.certifyingOfficialName,
+        certifyingOfficialTitle: cert.certifyingOfficialTitle,
+        certificationStatement: cert.certificationStatement,
+        supportingEvidence: cert.supportingEvidence,
+        jurisdictionCode,
+        tenantId,
+        ipAddress,
+        userAgent,
+        batchId,
+      });
+
+      results.push({ index: i, ...result });
+
+      if (result.success) {
+        totalAccepted++;
+      } else {
+        totalRejected++;
+      }
+    }
+
+    logger.info(
+      '[CommunityPartnerCertification] Batch certification completed',
+      {
+        batchId,
+        totalSubmitted: certifications.length,
+        totalAccepted,
+        totalRejected,
+      },
+    );
+
+    return {
+      success: totalAccepted > 0,
+      batchId,
+      totalSubmitted: certifications.length,
+      totalAccepted,
+      totalRejected,
+      results,
+    };
+  }
+
+  async reviewSubmission(
+    submissionId: string,
+    approved: boolean,
+    reviewedBy: string,
+    reviewNotes?: string,
+    jurisdictionCode?: string,
+    tenantId?: string,
+  ): Promise<{ success: boolean; message: string; activityLogId?: string }> {
+    try {
+      const subResult = await db.execute(sql`
+        SELECT id, partner_org_id, client_case_id, activity_type_code, hours_certified,
+          activity_start_date, activity_end_date, certifying_official_name,
+          certifying_official_title, review_status, state_code, tenant_id,
+          batch_id, certification_statement, supporting_evidence, submission_status,
+          reviewed_by, reviewed_at, review_notes, fraud_score, fraud_flags,
+          duplicate_check_result, cross_validation_result, activity_log_id,
+          ip_address, user_agent, trace_id, created_at, updated_at
+        FROM partner_certification_submissions
+        WHERE id = ${submissionId}
+        LIMIT 1
+      `);
+
+      const submission = dbRows<SubmissionRow>(subResult.rows)?.[0];
+
+      if (!submission) {
+        return { success: false, message: 'Submission not found' };
+      }
+
+      if (submission.review_status !== 'pending') {
+        return {
+          success: false,
+          message: `Submission already reviewed with status: ${submission.review_status}`,
+        };
+      }
+
+      if (approved) {
+        const activityLogId = crypto.randomUUID();
+        const _now = new Date();
+        const startDate = new Date(submission.activity_start_date);
+        const periodMonth = startDate.getMonth() + 1;
+        const periodYear = startDate.getFullYear();
+        const effectiveStateCode = jurisdictionCode || submission.state_code;
+        const effectiveTenantId = tenantId || submission.tenant_id;
+
+        const ABAWD_ACTIVITY_CITATION = '7 CFR § 273.7(e)(1)';
+
+        await db.execute(sql`
+          INSERT INTO qualifying_activity_logs (
+            id, client_case_id, activity_type_code, hours_reported, activity_date,
+            period_month, period_year, verification_method, verification_status,
+            certifying_org_id, certifying_official_name, certifying_official_title,
+            notes, state_code, tenant_id, reported_by, verified_by, verified_at,
+            created_at, updated_at
+          ) VALUES (
+            ${activityLogId}, ${submission.client_case_id}, ${submission.activity_type_code},
+            ${parseFloat(submission.hours_certified)}, ${submission.activity_start_date},
+            ${periodMonth}, ${periodYear}, 'partner_certified', 'verified',
+            ${submission.partner_org_id}, ${submission.certifying_official_name},
+            ${submission.certifying_official_title},
+            ${`Partner certified: ${submission.activity_start_date} to ${submission.activity_end_date}. Statutory basis: ${ABAWD_ACTIVITY_CITATION}.`},
+            ${effectiveStateCode}, ${effectiveTenantId}, ${`partner:${submission.partner_org_id}`},
+            ${reviewedBy}, NOW(), NOW(), NOW()
+          )
+        `);
+
+        await db.execute(sql`
+          UPDATE partner_certification_submissions
+          SET review_status = 'approved', submission_status = 'accepted',
+            reviewed_by = ${reviewedBy}, reviewed_at = NOW(),
+            review_notes = ${reviewNotes || null}, activity_log_id = ${activityLogId},
+            updated_at = NOW()
+          WHERE id = ${submissionId}
+        `);
+
+        logger.info('[CommunityPartnerCertification] Submission approved', {
+          submissionId,
+          activityLogId,
+          reviewedBy,
+          statutoryCitation: ABAWD_ACTIVITY_CITATION,
+        });
+
+        return {
+          success: true,
+          message: 'Submission approved and activity log entry created',
+          activityLogId,
+        };
+      } else {
+        await db.execute(sql`
+          UPDATE partner_certification_submissions
+          SET review_status = 'rejected', submission_status = 'rejected',
+            reviewed_by = ${reviewedBy}, reviewed_at = NOW(),
+            review_notes = ${reviewNotes || null}, updated_at = NOW()
+          WHERE id = ${submissionId}
+        `);
+
+        logger.info('[CommunityPartnerCertification] Submission rejected', {
+          submissionId,
+          reviewedBy,
+          reviewNotes,
+          statutoryCitation: '7 CFR § 273.7(e)(1)',
+        });
+
+        return { success: true, message: 'Submission rejected' };
+      }
+    } catch (error) {
+      logger.error(
+        '[CommunityPartnerCertification] Failed to review submission',
+        {
+          error,
+          submissionId,
+        },
+      );
+      return { success: false, message: 'Failed to review submission' };
+    }
+  }
+
+  async getPartnerOrgStatus(
+    orgId: string,
+    tenantId?: string,
+  ): Promise<{
+    success: boolean;
+    org: Partial<PartnerOrgRow> | null;
+    stats: {
+      totalSubmissions: number;
+      pendingReviews: number;
+      approved: number;
+      rejected: number;
+    } | null;
+    recentSubmissions: Array<Partial<SubmissionRow>>;
+    message?: string;
+  }> {
+    const effectiveTenantId = tenantId ?? requireExecutionContext().tenantId;
+    try {
+      const orgResult = await db.execute(sql`
+        SELECT id, org_name, org_type, ein, contact_name, contact_email, contact_phone,
+          address, city, state_code, zip_code, api_key_prefix, is_verified,
+          verification_date, verified_by, max_monthly_certifications,
+          certifications_this_month, allowed_activity_types, status, tenant_id,
+          suspension_reason, last_audit_date, created_at, updated_at,
+          api_key_hash
+        FROM community_partner_orgs
+        WHERE id = ${orgId} AND tenant_id = ${effectiveTenantId}
+        LIMIT 1
+      `);
+
+      const org = dbRows<PartnerOrgRow>(orgResult.rows)?.[0];
+
+      if (!org) {
+        return {
+          success: false,
+          org: null,
+          stats: null,
+          recentSubmissions: [],
+          message: 'Organization not found',
+        };
+      }
+
+      const statsResult = await db.execute(sql`
+        SELECT
+          count(*) as total,
+          count(*) FILTER (WHERE review_status = 'pending') as pending,
+          count(*) FILTER (WHERE review_status = 'approved') as approved,
+          count(*) FILTER (WHERE review_status = 'rejected') as rejected
+        FROM partner_certification_submissions
+        WHERE partner_org_id = ${orgId}
+      `);
+
+      const statsRow = (
+        statsResult.rows as {
+          total: string;
+          pending: string;
+          approved: string;
+          rejected: string;
+        }[]
+      )?.[0];
+
+      const recentResult = await db.execute(sql`
+        SELECT id, client_case_id, activity_type_code, hours_certified,
+          activity_start_date, activity_end_date, submission_status,
+          review_status, fraud_score, created_at, partner_org_id,
+          batch_id, certifying_official_name, certifying_official_title,
+          certification_statement, supporting_evidence, reviewed_by,
+          reviewed_at, review_notes, fraud_flags, duplicate_check_result,
+          cross_validation_result, activity_log_id, state_code, tenant_id,
+          ip_address, user_agent, trace_id, updated_at
+        FROM partner_certification_submissions
+        WHERE partner_org_id = ${orgId}
+        ORDER BY created_at DESC
+        LIMIT 20
+      `);
+
+      const recentSubmissions = dbRows<SubmissionRow>(recentResult.rows);
+
+      const { api_key_hash: _api_key_hash, ...orgWithoutHash } = org;
+
+      return {
+        success: true,
+        org: orgWithoutHash,
+        stats: {
+          totalSubmissions: parseInt(statsRow?.total || '0', 10),
+          pendingReviews: parseInt(statsRow?.pending || '0', 10),
+          approved: parseInt(statsRow?.approved || '0', 10),
+          rejected: parseInt(statsRow?.rejected || '0', 10),
+        },
+        recentSubmissions,
+      };
+    } catch (error) {
+      logger.error('[CommunityPartnerCertification] Failed to get org status', {
+        error,
+        orgId,
+      });
+      return {
+        success: false,
+        org: null,
+        stats: null,
+        recentSubmissions: [],
+        message: 'Failed to get organization status',
+      };
+    }
+  }
+
+  async getSubmissionsForReview(
+    status: string = 'pending',
+    limit: number = 50,
+    jurisdictionCode?: string,
+    tenantId?: string,
+  ): Promise<{
+    success: boolean;
+    submissions: Array<SubmissionRow & { org_name?: string }>;
+    total: number;
+  }> {
+    const ctx = requireExecutionContext();
+    const effectiveStateCode =
+      jurisdictionCode ?? ctx.jurisdictionCode ?? ctx.jurisdictionId;
+    const effectiveTenantId = tenantId ?? ctx.tenantId;
+    try {
+      const countResult = await db.execute(sql`
+        SELECT count(*) as count
+        FROM partner_certification_submissions
+        WHERE jurisdiction_code = ${effectiveStateCode} AND tenant_id = ${effectiveTenantId} AND review_status = ${status}
+      `);
+
+      const total = parseInt(
+        dbRows<CountRow>(countResult.rows)?.[0]?.count || '0',
+        10,
+      );
+
+      const result = await db.execute(sql`
+        SELECT s.id, s.partner_org_id, s.batch_id, s.client_case_id, s.activity_type_code,
+          s.hours_certified, s.activity_start_date, s.activity_end_date,
+          s.certifying_official_name, s.certifying_official_title, s.certification_statement,
+          s.supporting_evidence, s.submission_status, s.review_status,
+          s.reviewed_by, s.reviewed_at, s.review_notes, s.fraud_score,
+          s.fraud_flags, s.duplicate_check_result, s.cross_validation_result,
+          s.activity_log_id, s.state_code, s.tenant_id, s.ip_address, s.user_agent,
+          s.trace_id, s.created_at, s.updated_at,
+          o.org_name
+        FROM partner_certification_submissions s
+        LEFT JOIN community_partner_orgs o ON s.partner_org_id = o.id
+        WHERE s.state_code = ${effectiveStateCode} AND s.tenant_id = ${effectiveTenantId} AND s.review_status = ${status}
+        ORDER BY s.fraud_score DESC, s.created_at ASC
+        LIMIT ${limit}
+      `);
+
+      const submissions = dbRows<SubmissionRow & { org_name?: string }>(
+        result.rows,
+      );
+
+      logger.info(
+        '[CommunityPartnerCertification] Submissions retrieved for review',
+        {
+          jurisdictionCode: effectiveStateCode,
+          tenantId: effectiveTenantId,
+          status,
+          count: submissions.length,
+          total,
+        },
+      );
+
+      return { success: true, submissions, total };
+    } catch (error) {
+      logger.error(
+        '[CommunityPartnerCertification] Failed to get submissions for review',
+        {
+          error,
+          jurisdictionCode: effectiveStateCode,
+          tenantId: effectiveTenantId,
+        },
+      );
+      return { success: true, submissions: [], total: 0 };
+    }
+  }
+
+  async suspendPartnerOrg(
+    orgId: string,
+    reason: string,
+    suspendedBy: string,
+  ): Promise<{ success: boolean; message: string }> {
+    try {
+      const result = await db.execute(sql`
+        UPDATE community_partner_orgs
+        SET status = 'suspended', suspension_reason = ${reason}, updated_at = NOW()
+        WHERE id = ${orgId} AND status = 'active'
+      `);
+
+      const rowCount = (result as { rowCount: number | null }).rowCount ?? 0;
+
+      if (rowCount === 0) {
+        return {
+          success: false,
+          message: 'Organization not found or not in active status',
+        };
+      }
+
+      logger.info('[CommunityPartnerCertification] Partner org suspended', {
+        orgId,
+        reason,
+        suspendedBy,
+      });
+
+      return {
+        success: true,
+        message: 'Partner organization suspended successfully',
+      };
+    } catch (error) {
+      logger.error(
+        '[CommunityPartnerCertification] Failed to suspend partner org',
+        {
+          error,
+          orgId,
+        },
+      );
+      return {
+        success: false,
+        message: 'Failed to suspend partner organization',
+      };
+    }
+  }
+
+  private async calculateFraudScore(
+    orgId: string,
+    clientCaseId: string,
+    hoursCertified: number,
+    _stateCode: string,
+    _tenantId: string,
+  ): Promise<number> {
+    let score = 0;
+
+    try {
+      const recentResult = await db.execute(sql`
+        SELECT created_at
+        FROM partner_certification_submissions
+        WHERE partner_org_id = ${orgId}
+          AND created_at > NOW() - INTERVAL '1 hour'
+      `);
+
+      const recentCount =
+        dbRows<RecentSubmissionRow>(recentResult.rows)?.length || 0;
+      if (recentCount > 20) {
+        score += 30;
+      } else if (recentCount > 10) {
+        score += 15;
+      }
+
+      if (hoursCertified > 160) {
+        score += 25;
+      } else if (hoursCertified > 80) {
+        score += 10;
+      }
+
+      const clientResult = await db.execute(sql`
+        SELECT id, client_case_id
+        FROM abawd_work_requirement_tracking
+        WHERE client_case_id = ${clientCaseId}
+        LIMIT 1
+      `);
+
+      const clientExists = dbRows<TrackingRow>(clientResult.rows)?.length > 0;
+      if (!clientExists) {
+        score += 20;
+      }
+
+      const multiOrgResult = await db.execute(sql`
+        SELECT count(DISTINCT partner_org_id) as count
+        FROM partner_certification_submissions
+        WHERE client_case_id = ${clientCaseId}
+          AND created_at > NOW() - INTERVAL '30 days'
+      `);
+
+      const orgCount = parseInt(
+        dbRows<CountRow>(multiOrgResult.rows)?.[0]?.count || '0',
+        10,
+      );
+      if (orgCount > 3) {
+        score += 15;
+      }
+    } catch (error) {
+      logger.error(
+        '[CommunityPartnerCertification] Error calculating fraud score',
+        {
+          error,
+          orgId,
+          clientCaseId,
+        },
+      );
+    }
+
+    return Math.min(score, 100);
+  }
+
+  private async crossValidateClient(
+    clientCaseId: string,
+    jurisdictionCode: string,
+    tenantId: string,
+  ): Promise<{ clientFound: boolean; hasActiveTracking: boolean }> {
+    try {
+      const result = await db.execute(sql`
+        SELECT id, client_case_id
+        FROM abawd_work_requirement_tracking
+        WHERE client_case_id = ${clientCaseId}
+          AND jurisdiction_code = ${jurisdictionCode}
+          AND tenant_id = ${tenantId}
+        LIMIT 1
+      `);
+
+      const rows = dbRows<TrackingRow>(result.rows);
+      return {
+        clientFound: rows.length > 0,
+        hasActiveTracking: rows.length > 0,
+      };
+    } catch (error) {
+      logger.error('[CommunityPartnerCertification] Cross-validation error', {
+        error,
+        clientCaseId,
+      });
+      return { clientFound: false, hasActiveTracking: false };
+    }
+  }
+}
+
+export const communityPartnerCertificationService =
+  new CommunityPartnerCertificationService();

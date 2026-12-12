@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "bold-field-12921212",
+    "branchId": "br-shiny-darkness-b8agymhc",
+    "database": "jawn_vita_efile_diy"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/bold-field-12921212/jawn_vita_efile_diy-0.json",
+  "rawCaptureSha256": "e0c5c7be0c4e01b5db6285cd777d460e62ab82d5d3dc5ed54c74225bf7d34b73",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": []
+}

@@ -1,0 +1,11 @@
+-- The test-data command has one explicit synthetic-data surface.  Keep its
+-- writer role limited to the existing multi-program evaluation table; this
+-- does not grant access to reference data or operational case tables.
+SET search_path TO jawn_iee, pg_catalog;
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON TABLE jawn_iee.multi_program_test_cases
+  TO jawn_iee_fixture;
+GRANT USAGE, SELECT
+  ON SEQUENCE jawn_iee.multi_program_test_cases_id_seq
+  TO jawn_iee_fixture;

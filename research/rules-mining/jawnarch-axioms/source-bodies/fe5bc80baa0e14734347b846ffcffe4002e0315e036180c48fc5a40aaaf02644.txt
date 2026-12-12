@@ -1,0 +1,169 @@
+// md-programs.rules.ts — Z3 axioms for Maryland-specific supplemental programs.
+// Extracted from seedZ3FormalRules.ts (ADR-066).
+
+import type { StateAxiom } from './ga.rules';
+
+export const MD_STATE_PROGRAM_AXIOMS: StateAxiom[] = [
+  // ── MD_SNAP — Supplemental Nutrition Assistance (COMAR 07.03.17) ─────────────
+  // Maryland has elected BBCE at 200% FPL statewide (COMAR 07.03.17.04; 7 CFR 273.2(j)).
+  // Resource test is waived for all BBCE-eligible households — no asset cap axiom needed.
+  {
+    id: 'fr_md_snap_gross_income_200fpl',
+    jurisdictionCode: 'md',
+    programCode: 'MD_SNAP',
+    ruleName: 'MD SNAP Gross Income Test — 200% FPL (BBCE, COMAR 07.03.17.04)',
+    description:
+      'Maryland SNAP: under Broad-Based Categorical Eligibility (BBCE), gross monthly income ' +
+      'must not exceed 200% of the Federal Poverty Level for the household size. Maryland has ' +
+      'elected BBCE per 7 CFR 273.2(j), raising the federal 130% FPL gross income limit to ' +
+      '200% FPL. Cross-multiplication: 100 * monthlyGrossIncome ≤ 200 * federalPovertyLevel. ' +
+      'Both variables are in integer dollars/month (ADR-006). Resource test is waived for all ' +
+      'BBCE-eligible households — no unconditional asset cap is encoded. ' +
+      'Authority: COMAR 07.03.17.04; 7 CFR 273.2(j); 7 U.S.C. § 2014(c).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: 'COMAR 07.03.17.04; 7 CFR 273.2(j); 7 U.S.C. § 2014(c)',
+  },
+  // ── MD_TANF — Temporary Cash Assistance (COMAR 07.02.11) ─────────────────────
+  {
+    id: 'fr_md_tanf_income_200fpl',
+    jurisdictionCode: 'md',
+    programCode: 'MD_TANF',
+    ruleName: 'MD TCA Income Test — 200% FPL (COMAR 07.02.11.14)',
+    description:
+      'Maryland Temporary Cash Assistance (TCA/TANF): gross monthly income must not exceed ' +
+      '200% of the Federal Poverty Level for initial eligibility screening. The financial need ' +
+      'determination proceeds to a payment standard test, but the gross income screen uses 200% FPL. ' +
+      'Cross-multiplication: 100 * monthlyGrossIncome ≤ 200 * federalPovertyLevel. ' +
+      'Both variables are in integer dollars/month (ADR-006). ' +
+      'Authority: COMAR 07.02.11.14; 42 U.S.C. § 601; 45 CFR § 261.2.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: 'COMAR 07.02.11.14; 42 U.S.C. § 601; 45 CFR § 261.2',
+  },
+  // ── MD_MEDASSIST — Medical Assistance / Medicaid (COMAR 07.09.64) ─────────────
+  // Maryland expanded Medicaid under the ACA (42 U.S.C. § 1396a(a)(10)(A)(i)(VIII)).
+  // MAGI-based eligibility at 138% FPL for non-elderly adults 19-64.
+  {
+    id: 'fr_md_medassist_magi_138fpl',
+    jurisdictionCode: 'md',
+    programCode: 'MD_MEDASSIST',
+    ruleName:
+      'MD Medical Assistance MAGI Income Test — 138% FPL (COMAR 07.09.64)',
+    description:
+      'Maryland Medical Assistance (Medicaid expansion): Modified Adjusted Gross Income (MAGI) ' +
+      'must not exceed 138% of the Federal Poverty Level for non-elderly, non-pregnant adults ' +
+      'ages 19–64. Maryland implemented ACA Medicaid expansion effective January 1, 2014. ' +
+      'Cross-multiplication: 100 * magiIncome ≤ 138 * federalPovertyLevel. ' +
+      'Both variables are in integer dollars/month (ADR-006). ' +
+      'Authority: COMAR 07.09.64.05; 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR § 435.119.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation:
+      'COMAR 07.09.64.05; 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII); 42 CFR § 435.119',
+  },
+  // ── MD_OHEP — Office of Home Energy Programs / LIHEAP (COMAR 07.01.10.07) ─────
+  // Same 60% SMI rule as fr_md_ohep_60smi (programCode: 'LIHEAP'), but keyed on
+  // programCode 'MD_OHEP' for the Z3 gateway routing path.
+  {
+    id: 'fr_md_ohep_60smi_md_program',
+    jurisdictionCode: 'md',
+    programCode: 'MD_OHEP',
+    ruleName:
+      'MD OHEP Income Test — 60% SMI (COMAR 07.01.10.07) [Z3 gateway path]',
+    description:
+      'Maryland Office of Home Energy Programs (OHEP/LIHEAP): household gross income must not ' +
+      'exceed 60% of the CY2025 State Median Income (SMI) for the household size. This axiom is ' +
+      'keyed on programCode=MD_OHEP for the NeuroSymbolicHybridGateway Z3 routing path (ADR-010). ' +
+      'Identical policy rule to fr_md_ohep_60smi (programCode=LIHEAP); the programCode differs ' +
+      'only by routing convention. Cross-multiplication: ' +
+      '100 * grossIncomeCents ≤ 60 * smiMonthlyCents. Both variables are in integer cents (ADR-006). ' +
+      'Authority: COMAR 07.01.10.07; PA DHS LIHEAP State Plan CY2025; 42 U.S.C. § 8624.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 grossIncomeCents) (* 60 smiMonthlyCents)))',
+    statutoryCitation: 'COMAR 07.01.10.07; 42 U.S.C. § 8624',
+  },
+  // ── MD_CCAP — Child Care Assistance Program (COMAR 07.02.25) ─────────────────
+  // Maryland CCAP covers families with children under 13 (or under 19 if special needs).
+  // Initial eligibility income limit: 300% FPL (COMAR 07.02.25.04).
+  {
+    id: 'fr_md_ccap_income_300fpl',
+    jurisdictionCode: 'md',
+    programCode: 'MD_CCAP',
+    ruleName: 'MD CCAP Initial Eligibility — 300% FPL (COMAR 07.02.25.04)',
+    description:
+      'Maryland Child Care Assistance Program (CCAP/CCDF): gross monthly income must not exceed ' +
+      '300% of the Federal Poverty Level for initial application. Continued eligibility extends ' +
+      'to 400% FPL (COMAR 07.02.25.04(B)), but this axiom encodes the initial eligibility gate. ' +
+      'Cross-multiplication: 100 * monthlyGrossIncome ≤ 300 * federalPovertyLevel. ' +
+      'Both variables are in integer dollars/month (ADR-006). ' +
+      'Authority: COMAR 07.02.25.04; 42 U.S.C. § 9858; 45 CFR § 98.20.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 300 federalPovertyLevel)))',
+    statutoryCitation: 'COMAR 07.02.25.04; 42 U.S.C. § 9858; 45 CFR § 98.20',
+  },
+];
+
+// ── Pennsylvania state programs — Z3 eligibility axioms (Task #7225) ─────────
+// These axioms route PA_SNAP, PA_TANF, PA_MEDICAID, PA_LIHEAP, and PA_CHIP
+// through NeuroSymbolicHybridGateway + Z3 solver (ADR-010 single-engine compliance).
+// The programCode field matches the exact code passed to verifyEligibility().
+//
+// Variable namespaces match derivedAssertions.ts DerivedFactFn registrations:
+//   PA_SNAP / PA_TANF / PA_CHIP:  monthlyGrossIncome ($/mo), federalPovertyLevel ($/mo)
+//   PA_MEDICAID:                   magiIncome ($/mo), federalPovertyLevel ($/mo)
+//   PA_LIHEAP:                     grossIncomeCents (¢/mo), smiMonthlyCents (¢/mo)
+//   PA_SNAP (resource):            resourceCents (¢)
+//   PA_TANF (lifetime):            tanfCountableMonths (dimensionless)
+//
+// All cent-denominated comparisons use cross-multiplication to avoid floating-point
+// (ADR-006 integer-only monetary arithmetic).
+// JURISDICTION CODE CASING — DO NOT CHANGE TO LOWERCASE
+// `jurisdictionCode: 'CHI'` (uppercase) is intentional and correct.
+// `formal_rules.jurisdiction_code` is a plain varchar with NO FK constraint
+// to `jurisdictions.code`; it is queried by the Z3 solver using uppercase
+// codes from SUPPORTED_JURISDICTION_CODES (SolverJurisdictionCode type).
+// Changing to lowercase 'chi' would cause the solver to miss these axioms.
+// Contrast: `program_parameters.jurisdiction_code` uses lowercase 'chi' because
+// that column has a FK to `jurisdictions.code`. Different table, different constraint.
+//
+// RELATIONSHIP TO api/db/authority/sources/axiomData/chi.rules.ts (seeded by seedChiZ3Axioms)
+// ─────────────────────────────────────────────────────────────────────────────────
+// Two seed files insert CHI-jurisdiction rows into formal_rules:
+//   1. THIS array (CHI_CITY_AXIOMS) — seeded by seedStateZ3TaxCreditRules() [step 2 in seedAllAxioms]
+//   2. axiomData/chi.rules.ts (CHI_AXIOMS) — seeded by seedChiZ3Axioms() [step 15 in seedAllAxioms]
+//
+// Per ADR-066, axiomData/ is the canonical source. Because seedChiZ3Axioms runs AFTER
+// seedStateZ3TaxCreditRules and both use onConflictDoUpdate, axiomData/chi.rules.ts is the
+// authoritative last writer for any rule ID it defines.
+//
+// ID SPLIT — no overlapping IDs remain in this array:
+//   axiomData/chi.rules.ts owns (9 axioms, 7 programs — core income/categorical thresholds):
+//     fr_chi_ubr_income_400fpl, fr_chi_citykey_universal_eligibility,
+//     fr_chi_emergency_aid_income_200fpl, fr_chi_emergency_aid_documented_emergency,
+//     fr_cook_homeowner_exemption_eligibility, fr_cook_senior_exemption_eligibility,
+//     fr_cook_senior_freeze_age_65, fr_cook_senior_freeze_income_cap,
+//     fr_cook_disability_exemption_eligibility
+//
+//   THIS array owns (16 axioms — procedural/structural conditions not in axiomData/chi.rules.ts):
+//     residency tests (isChicagoResident), account-holder test (hasWaterSewerAccount),
+//     guardian-consent rule for CityKey, owner-occupied split axioms, primary-residence
+//     split axioms, residency-duration test (yearsAtResidence ≥ 1)
+//
+// VARIABLE NAMING CONVENTION in this array (differs from axiomData/chi.rules.ts):
+//   Income:   grossAnnualIncomeCents (¢/yr), fplAnnualCents (¢/yr)   [annual cents]
+//   Age:      age  (vs. applicantAge in axiomData/chi.rules.ts)
+//   Ownership: isOwnerOccupied  (vs. isHomeowner in axiomData/chi.rules.ts)
+//
+// NOTE: fr_chi_ubr_income_400fpl and fr_chi_emergency_aid_income_200fpl were previously
+// duplicated here with a different annual-cent encoding. Those entries have been removed
+// because axiomData/chi.rules.ts is the canonical owner of those IDs per ADR-066, and the
+// duplicate entries were silently overwritten on every seed run anyway.

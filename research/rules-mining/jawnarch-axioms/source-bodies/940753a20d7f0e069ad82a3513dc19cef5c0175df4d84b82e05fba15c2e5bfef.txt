@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createServer } from 'node:http';
+import express from 'express';
+import { applicationProgressRouter } from './applicationProgress.routes';
+
+test('saved application progress rejects anonymous reads, writes and deletes without touching stored drafts', async () => {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/application-progress', applicationProgressRouter);
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const baseUrl = `http://127.0.0.1:${address.port}/api/application-progress`;
+  try {
+    const requests = [
+      { method: 'POST', path: '/', body: JSON.stringify({
+        applicationId: 'other-app',
+        programCode: 'SNAP',
+        formData: { privateMarker: 'must not be saved' },
+      }) },
+      { method: 'GET', path: '/other-app?programCode=SNAP' },
+      { method: 'DELETE', path: '/other-app?programCode=SNAP' },
+    ];
+    for (const { method, path, body } of requests) {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : {},
+        body,
+      });
+      assert.equal(response.status, 403, `${method} ${path}`);
+      assert.deepEqual(await response.json(), {
+        error: 'Saved-session access is unavailable pending authorization review',
+        code: 'SAVED_SESSION_ACCESS_PAUSED',
+      });
+    }
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()),
+    );
+  }
+});

@@ -1,0 +1,230 @@
+/**
+ * Workforce Intelligence Routes — Task #757
+ *
+ * Supervisor-facing equity and workforce risk analytics.
+ *
+ * GET  /api/workforce-intelligence/metrics          — per-worker caseload + burnout
+ * GET  /api/workforce-intelligence/equity           — equity snapshot by demographic
+ * GET  /api/workforce-intelligence/workers          — list of eligibility workers (for reassignment)
+ * GET  /api/workforce-intelligence/cases/:workerId  — active cases for a specific worker
+ * GET  /api/workforce-intelligence/time-on-task     — time-on-task breakdown for all workers
+ * POST /api/workforce-intelligence/reassign         — one-click case reassignment (audit logged)
+ * POST /api/workforce-intelligence/activity         — log eligibility worker section activity
+ * POST /api/workforce-intelligence/equity/alerts    — trigger equity alert sweep (supervisor+)
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { workforceIntelligenceService } from '../../users/management/workforceIntelligence.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../shared/logger.service';
+
+const router = Router();
+router.use(requireAuth);
+
+const ReassignSchema = z.object({
+  caseId: z.number().int().positive(),
+  toWorkerId: z.string().min(1),
+  reason: z.string().min(1).max(500),
+});
+
+const ActivitySchema = z.object({
+  section: z.enum([
+    'queue',
+    'cases',
+    'pending',
+    'expiring',
+    'appeals',
+    'opportunities',
+    'intake',
+    'documents',
+    'review',
+    'communication',
+    'other',
+  ]),
+  action: z.string().max(64).optional(),
+  durationSeconds: z.number().int().min(0).max(86400),
+  caseId: z.number().int().positive().optional(),
+});
+
+/** @apiDoc {"title":"List Metrics","auth":"min_role:supervisor","description":"Returns a list of metrics records in the Other domain. Requires minimum supervisor role."} */
+router.get(
+  '/metrics',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.user?.tenantId ?? null;
+    const supervisorId = req.user?.id ?? null;
+    const metrics = await workforceIntelligenceService.getWorkerMetrics(
+      tenantId,
+      supervisorId,
+    );
+    res.json({ success: true, data: metrics, count: metrics.length });
+  }),
+);
+
+/** @apiDoc {"title":"List Equity","auth":"min_role:supervisor","description":"Returns a list of equity records in the Other domain. Requires minimum supervisor role."} */
+router.get(
+  '/equity',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.user?.tenantId ?? null;
+    const segments =
+      await workforceIntelligenceService.getEquitySnapshot(tenantId);
+    if (!Array.isArray(segments)) {
+      return res.json({
+        success: true,
+        status: segments.status,
+        data: [],
+        alertCount: 0,
+        unavailableReason: segments.reason,
+        minimumObservationsPerSegment: segments.minimumObservationsPerSegment,
+        source: segments.source,
+      });
+    }
+    const alertCount = segments.filter((s) => s.alertTriggered).length;
+    res.json({ success: true, data: segments, alertCount });
+  }),
+);
+
+/** @apiDoc {"title":"List Workers","auth":"min_role:supervisor","description":"Returns a list of workers records in the Other domain. Requires minimum supervisor role."} */
+router.get(
+  '/workers',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.user?.tenantId ?? null;
+    const supervisorId = req.user?.id ?? null;
+    const workers = await workforceIntelligenceService.getWorkerList(
+      tenantId,
+      supervisorId,
+    );
+    res.json({ success: true, data: workers });
+  }),
+);
+
+/** @apiDoc {"title":"Get Case","auth":"min_role:supervisor","description":"Returns a single cases record by the provided identifier. Requires minimum supervisor role."} */
+router.get(
+  '/cases/:workerId',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const workerId = String(req.params['workerId'] ?? '');
+    const tenantId = req.user?.tenantId ?? null;
+    const supervisorId = req.user?.id ?? null;
+    const activeCases = await workforceIntelligenceService.getCasesForWorker(
+      workerId,
+      tenantId,
+      supervisorId,
+    );
+    res.json({ success: true, data: activeCases, count: activeCases.length });
+  }),
+);
+
+/** @apiDoc {"title":"List Time On Task","auth":"min_role:supervisor","description":"Returns a list of time on task records in the Other domain. Requires minimum supervisor role."} */
+router.get(
+  '/time-on-task',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.user?.tenantId ?? null;
+    const supervisorId = req.user?.id ?? null;
+    const breakdowns = await workforceIntelligenceService.getAllTimeOnTask(
+      tenantId,
+      supervisorId,
+    );
+    res.json({ success: true, data: breakdowns });
+  }),
+);
+
+/** @apiDoc {"title":"Create Reassign","auth":"min_role:supervisor","description":"Creates a new reassign record. Requires minimum supervisor role.","requestShape":{"caseId":"required","toWorkerId":"required","reason":"required"}} */
+router.post(
+  '/reassign',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = ReassignSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: 'caseId (integer), toWorkerId, and reason are required',
+      });
+    }
+    const supervisorId = req.user?.id ?? 'unknown';
+    const tenantId = req.user?.tenantId ?? null;
+    await workforceIntelligenceService.reassignCase(
+      parsed.data.caseId,
+      parsed.data.toWorkerId,
+      parsed.data.reason,
+      supervisorId,
+      tenantId,
+    );
+    auditLogService
+      .log({
+        userId: supervisorId,
+        action: 'UPDATE',
+        resource: 'CaseReassignment',
+        resourceId: String(parsed.data.caseId),
+        details: {
+          toWorkerId: parsed.data.toWorkerId,
+          reason: parsed.data.reason,
+        },
+        req,
+      })
+      .catch((err) => {
+        logger.warn('[workforceIntelligence] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+    res.json({
+      success: true,
+      message: 'Case reassigned and audit log updated',
+    });
+  }),
+);
+
+/** @apiDoc {"title":"Create Activity","auth":"min_role:eligibility_worker","description":"Creates a new activity record. Requires minimum eligibility_worker role.","requestShape":{"section":"required","action":"required","durationSeconds":"required","caseId":"required"}} */
+router.post(
+  '/activity',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = ActivitySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: 'section and durationSeconds are required',
+      });
+    }
+    const workerId = req.user?.id;
+    if (!workerId)
+      return res
+        .status(401)
+        .json({ success: false, error: 'Not authenticated' });
+    await workforceIntelligenceService.logActivity({
+      workerId,
+      caseId: parsed.data.caseId,
+      section: parsed.data.section,
+      action: parsed.data.action,
+      durationSeconds: parsed.data.durationSeconds,
+      tenantId: req.user?.tenantId ?? null,
+    });
+    res.json({ success: true });
+  }),
+);
+
+/** @apiDoc {"title":"Create Alert","auth":"min_role:supervisor","description":"Creates a new alerts record. Requires minimum supervisor role."} */
+router.post(
+  '/equity/alerts',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const supervisorId = req.user?.id ?? 'unknown';
+    const tenantId = req.user?.tenantId ?? null;
+    await workforceIntelligenceService.checkAndFireEquityAlerts(
+      tenantId,
+      supervisorId,
+    );
+    res.json({
+      success: true,
+      message: 'Equity alert sweep complete — audit log updated',
+    });
+  }),
+);
+
+export default router;

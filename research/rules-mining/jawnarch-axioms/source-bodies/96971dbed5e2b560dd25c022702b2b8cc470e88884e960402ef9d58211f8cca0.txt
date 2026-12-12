@@ -1,0 +1,79 @@
+/**
+ * adminZ3ProofExport.routes — Z3 proof-export and axiom-review API.
+ *
+ * Mounts four endpoints under `/api/admin`:
+ *
+ *   GET  /api/admin/z3-proof-export/:runId
+ *     Download a .smt2 proof bundle for a completed solver run.
+ *
+ *   GET  /api/admin/axiom-review/pending
+ *     Paginated list of formal_rules rows in `pending_review` status.
+ *     Query params: page, limit, programCode, jurisdictionCode.
+ *
+ *   PATCH /api/admin/axiom-review/:id/approve
+ *     Approve a pending axiom (sets status → approved, generates z3_smt).
+ *
+ *   PATCH /api/admin/axiom-review/:id/reject
+ *     Reject (deprecate) a pending axiom.
+ *
+ * Auth guard: platform_admin for all four endpoints.
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { asyncHandler } from '../middleware/errorHandler';
+import {
+  handleProofExport,
+  handleListPending,
+  handleApproveAxiom,
+  handleRejectAxiom,
+} from '../admin/z3ProofExport.handler';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../shared/logger.service';
+
+const logger = createLogger('adminZ3ProofExport');
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('platform_admin'));
+
+router.use((req: Request, res: Response, next: () => void) => {
+  if (['PATCH', 'POST', 'PUT', 'DELETE'].includes(req.method)) {
+    res.on('finish', () => {
+      try {
+        auditLogService
+          .log({
+            action: 'Z3_AXIOM_MUTATION',
+            resource: 'z3_axiom',
+            resourceId: String(
+              (req.params as Record<string, string>)['id'] ?? req.path,
+            ),
+            userId: (req as Request & { user?: { id?: string } }).user?.id,
+            details: { method: req.method, path: req.path },
+          })
+          .catch((err) => {
+            logger.warn('[adminZ3ProofExport] operation failed', {
+              error: err instanceof Error ? err.message : String(err),
+            });
+          });
+      } catch {
+        logger.error('[adminZ3ProofExport] Audit log failed (non-blocking)');
+      }
+    });
+  }
+  next();
+});
+
+/** @apiDoc {"title":"Z3 Proof Export","auth":"platform_admin","description":"Download a standalone SMT-LIB 2.6 proof file for a completed solver run."} */
+router.get('/z3-proof-export/:runId', asyncHandler(handleProofExport));
+
+/** @apiDoc {"title":"List Pending Axioms","auth":"platform_admin","description":"Returns a paginated list of formal_rules rows with status pending_review."} */
+router.get('/axiom-review/pending', asyncHandler(handleListPending));
+
+/** @apiDoc {"title":"Approve Axiom","auth":"platform_admin","description":"Approves a pending_review formal rule, sets status to approved and generates z3_smt if missing."} */
+router.patch('/axiom-review/:id/approve', asyncHandler(handleApproveAxiom));
+
+/** @apiDoc {"title":"Reject Axiom","auth":"platform_admin","description":"Rejects (deprecates) a pending_review formal rule."} */
+router.patch('/axiom-review/:id/reject', asyncHandler(handleRejectAxiom));
+
+export default router;

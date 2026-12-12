@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  assertLifecycleCommandAuthorized,
+  InvalidLifecycleAuthorizationError,
+} from './lifecycleAuthorization';
+
+test('lifecycle authorization accepts tenant-scoped actor commands', () => {
+  assert.doesNotThrow(() =>
+    assertLifecycleCommandAuthorized({
+      actorId: 'worker-123',
+      tenantId: 'tenant-a',
+    }),
+  );
+});
+
+test('lifecycle authorization accepts explicitly identified system jobs', () => {
+  assert.doesNotThrow(() =>
+    assertLifecycleCommandAuthorized({
+      actorId: 'system:renewal-sweep',
+      tenantId: null,
+    }),
+  );
+});
+
+test('lifecycle authorization rejects anonymous and malformed tenantless commands', () => {
+  assert.throws(
+    () =>
+      assertLifecycleCommandAuthorized({
+        actorId: '',
+        tenantId: 'tenant-a',
+      }),
+    InvalidLifecycleAuthorizationError,
+  );
+  assert.throws(
+    () =>
+      assertLifecycleCommandAuthorized({
+        actorId: 'worker-123',
+        tenantId: null,
+      }),
+    /tenantless.*system jobs/i,
+  );
+});

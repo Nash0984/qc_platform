@@ -1,0 +1,1381 @@
+{
+  "schemaVersion": 1,
+  "origin": {
+    "connector": "Google Sheets",
+    "spreadsheetId": "1vwJGHZ2mDenqBsfPjP2KmpZsDLW4hwTqfRrhbqcPKmQ",
+    "versionFromDriveCensus": "10",
+    "rawCaptureSha256": "3be68864ade7ac847584303a2f847774f809752025c591ac1f5455869f131f1d"
+  },
+  "inspection": "content_read_partial",
+  "note": "Captured all returned grids including user-entered values, displayed values, notes and validation. Original authority claims remain unverified; no rule activated. Full formatted raw response retained locally.",
+  "rows": [
+    {
+      "sheetId": 178396621,
+      "row": 0,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "id"
+          },
+          "display": "id",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "title"
+          },
+          "display": "title",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "type"
+          },
+          "display": "type",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "citation"
+          },
+          "display": "citation",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "link_or_locator"
+          },
+          "display": "link_or_locator",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "authority_level"
+          },
+          "display": "authority_level",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "stringValue": "effective_or_pub_date"
+          },
+          "display": "effective_or_pub_date",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "stringValue": "last_verified_date"
+          },
+          "display": "last_verified_date",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "fact_ids"
+          },
+          "display": "fact_ids",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "task_ids"
+          },
+          "display": "task_ids",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "artifact_ids"
+          },
+          "display": "artifact_ids",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "notes"
+          },
+          "display": "notes",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 1,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-001"
+          },
+          "display": "S-001",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "FNS Handbook 310"
+          },
+          "display": "FNS Handbook 310",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "federal handbook"
+          },
+          "display": "federal handbook",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:4]"
+          },
+          "display": "[web:4]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "SNAP QC Review Handbook / FNS Handbook 310"
+          },
+          "display": "SNAP QC Review Handbook / FNS Handbook 310",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "binding federal operational guidance"
+          },
+          "display": "binding federal operational guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 45962
+          },
+          "display": "2025-11-01",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-001"
+          },
+          "display": "F-001",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-001;T-004;T-012"
+          },
+          "display": "T-001;T-004;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-002;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-002;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Federal QC backbone; supports QC framing; replay requirements; and snapshot regeneration."
+          },
+          "display": "Federal QC backbone; supports QC framing; replay requirements; and snapshot regeneration.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 2,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-002"
+          },
+          "display": "S-002",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "SNAP State Options Report; 16th Edition"
+          },
+          "display": "SNAP State Options Report; 16th Edition",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "federal report"
+          },
+          "display": "federal report",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:189]"
+          },
+          "display": "[web:189]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "USDA FNS State Options Report 16th Edition"
+          },
+          "display": "USDA FNS State Options Report 16th Edition",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "federal informational / policy crosswalk"
+          },
+          "display": "federal informational / policy crosswalk",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 45444
+          },
+          "display": "2024-06-01",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-009"
+          },
+          "display": "F-009",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-001;T-006;T-007;T-008;T-012"
+          },
+          "display": "T-001;T-006;T-007;T-008;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-002;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-002;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Useful jurisdiction crosswalk anchor; supports broad jurisdiction taxonomy."
+          },
+          "display": "Useful jurisdiction crosswalk anchor; supports broad jurisdiction taxonomy.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 3,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-003"
+          },
+          "display": "S-003",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "New York Social Services Law \u00a7 95 and OTDA SNAP Source Book"
+          },
+          "display": "New York Social Services Law \u00a7 95 and OTDA SNAP Source Book",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "state law + state manual"
+          },
+          "display": "state law + state manual",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:220][web:218][web:243]"
+          },
+          "display": "[web:220][web:218][web:243]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "NY Social Services Law \u00a7 95; NYS OTDA SNAP Source Book"
+          },
+          "display": "NY Social Services Law \u00a7 95; NYS OTDA SNAP Source Book",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "binding state law + operational policy manual"
+          },
+          "display": "binding state law + operational policy manual",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 45890
+          },
+          "display": "2025-08-21",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-006"
+          },
+          "display": "F-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-006;T-009;T-010;T-011;T-012"
+          },
+          "display": "T-006;T-009;T-010;T-011;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Primary citation set for the NYC delegation row and NYC policy matrix."
+          },
+          "display": "Primary citation set for the NYC delegation row and NYC policy matrix.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 4,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-004"
+          },
+          "display": "S-004",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "NYC HRA SNAP FAQ and recertification guidance"
+          },
+          "display": "NYC HRA SNAP FAQ and recertification guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "local agency guidance"
+          },
+          "display": "local agency guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:255][web:261][web:260]"
+          },
+          "display": "[web:255][web:261][web:260]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "HRA SNAP FAQ; recertification guide; NYC benefit schedule"
+          },
+          "display": "HRA SNAP FAQ; recertification guide; NYC benefit schedule",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "local operational guidance"
+          },
+          "display": "local operational guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 46099
+          },
+          "display": "2026-03-18",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-006"
+          },
+          "display": "F-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-009;T-010;T-011;T-012"
+          },
+          "display": "T-009;T-010;T-011;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Supports NYC operational rows for timing; notices; and workflow lanes."
+          },
+          "display": "Supports NYC operational rows for timing; notices; and workflow lanes.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 5,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-005"
+          },
+          "display": "S-005",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "Tribal consultation materials for SNAP E&T and FNS tribal policy"
+          },
+          "display": "Tribal consultation materials for SNAP E&T and FNS tribal policy",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "federal guidance / tribal consultation"
+          },
+          "display": "federal guidance / tribal consultation",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:217][web:221][web:227][web:238]"
+          },
+          "display": "[web:217][web:221][web:227][web:238]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "USDA/FNS tribal consultation plan and related materials"
+          },
+          "display": "USDA/FNS tribal consultation plan and related materials",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "binding consultation requirement / federal guidance"
+          },
+          "display": "binding consultation requirement / federal guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 44817
+          },
+          "display": "2022-09-13",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-007"
+          },
+          "display": "F-007",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-007;T-012"
+          },
+          "display": "T-007;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-002;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-002;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Supports tribal jurisdiction row and consultation/authority mapping."
+          },
+          "display": "Supports tribal jurisdiction row and consultation/authority mapping.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 6,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-006"
+          },
+          "display": "S-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "Puerto Rico NAP / Food and Nutrition Act Section 19 sources"
+          },
+          "display": "Puerto Rico NAP / Food and Nutrition Act Section 19 sources",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "federal statute / territory guidance"
+          },
+          "display": "federal statute / territory guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:233][web:231][web:237][web:240]"
+          },
+          "display": "[web:233][web:231][web:237][web:240]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "Section 19; Puerto Rico NAP explanatory sources"
+          },
+          "display": "Section 19; Puerto Rico NAP explanatory sources",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "binding federal territory framework + explanatory guidance"
+          },
+          "display": "binding federal territory framework + explanatory guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 46174
+          },
+          "display": "2026-06-01",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-008"
+          },
+          "display": "F-008",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-008;T-012"
+          },
+          "display": "T-008;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-002;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-002;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Needed for territory coverage and jurisdiction taxonomy."
+          },
+          "display": "Needed for territory coverage and jurisdiction taxonomy.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 7,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-007"
+          },
+          "display": "S-007",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "DC SNAP policy and program guidance"
+          },
+          "display": "DC SNAP policy and program guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "local agency guidance / policy manual"
+          },
+          "display": "local agency guidance / policy manual",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:203][web:209][web:210][web:215]"
+          },
+          "display": "[web:203][web:209][web:210][web:215]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "DC DHS SNAP program pages and application guidance"
+          },
+          "display": "DC DHS SNAP program pages and application guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "local operational guidance"
+          },
+          "display": "local operational guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 44228
+          },
+          "display": "2021-02-01",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-009"
+          },
+          "display": "F-009",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-001;T-012"
+          },
+          "display": "T-001;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Supports jurisdiction completeness and DC-specific rows."
+          },
+          "display": "Supports jurisdiction completeness and DC-specific rows.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 8,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-008"
+          },
+          "display": "S-008",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "New Jersey SNAP / state administrative sources"
+          },
+          "display": "New Jersey SNAP / state administrative sources",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "state administrative guidance / regulation"
+          },
+          "display": "state administrative guidance / regulation",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:24][web:25]"
+          },
+          "display": "[web:24][web:25]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "NJ IEVS and SNAP QC references"
+          },
+          "display": "NJ IEVS and SNAP QC references",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "state regulatory / informational"
+          },
+          "display": "state regulatory / informational",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 37986
+          },
+          "display": "2003-12-31",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-009"
+          },
+          "display": "F-009",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-001;T-002;T-012"
+          },
+          "display": "T-001;T-002;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-002;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-002;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Supports comparative jurisdiction rows; helps with source precedence examples."
+          },
+          "display": "Supports comparative jurisdiction rows; helps with source precedence examples.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 9,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-009"
+          },
+          "display": "S-009",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "Pennsylvania SNAP QC guidance"
+          },
+          "display": "Pennsylvania SNAP QC guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "state agency guidance"
+          },
+          "display": "state agency guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:25]"
+          },
+          "display": "[web:25]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "PA DHS SNAP QC page"
+          },
+          "display": "PA DHS SNAP QC page",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "state operational guidance"
+          },
+          "display": "state operational guidance",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 45781
+          },
+          "display": "2025-05-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-009"
+          },
+          "display": "F-009",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-001;T-002;T-012"
+          },
+          "display": "T-001;T-002;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-002;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-002;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Comparator state source for QC and administration structure."
+          },
+          "display": "Comparator state source for QC and administration structure.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 10,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-010"
+          },
+          "display": "S-010",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "Virginia SNAP manual / policy and procedures"
+          },
+          "display": "Virginia SNAP manual / policy and procedures",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "state manual"
+          },
+          "display": "state manual",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:13]"
+          },
+          "display": "[web:13]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "Virginia SNAP Manual"
+          },
+          "display": "Virginia SNAP Manual",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "state operational policy manual"
+          },
+          "display": "state operational policy manual",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 45808
+          },
+          "display": "2025-05-31",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-009"
+          },
+          "display": "F-009",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-001;T-002;T-012"
+          },
+          "display": "T-001;T-002;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-002;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-002;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Comparator jurisdiction source; useful for source-precedence column design."
+          },
+          "display": "Comparator jurisdiction source; useful for source-precedence column design.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    },
+    {
+      "sheetId": 178396621,
+      "row": 11,
+      "cells": [
+        {
+          "column": 0,
+          "entered": {
+            "stringValue": "S-011"
+          },
+          "display": "S-011",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 1,
+          "entered": {
+            "stringValue": "FNS Office / general SNAP verification and QC materials used in conversation"
+          },
+          "display": "FNS Office / general SNAP verification and QC materials used in conversation",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 2,
+          "entered": {
+            "stringValue": "federal guidance / support materials"
+          },
+          "display": "federal guidance / support materials",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 3,
+          "entered": {
+            "stringValue": "[web:171][web:172][web:174][web:176][web:178][web:180][web:183]"
+          },
+          "display": "[web:171][web:172][web:174][web:176][web:178][web:180][web:183]",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 4,
+          "entered": {
+            "stringValue": "CFR; requirements management; metadata and validation references used in discussion"
+          },
+          "display": "CFR; requirements management; metadata and validation references used in discussion",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 5,
+          "entered": {
+            "stringValue": "mixed; mostly explanatory/supporting"
+          },
+          "display": "mixed; mostly explanatory/supporting",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 6,
+          "entered": {
+            "numberValue": 45628
+          },
+          "display": "2024-12-02",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 7,
+          "entered": {
+            "numberValue": 46238
+          },
+          "display": "2026-08-04",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 8,
+          "entered": {
+            "stringValue": "F-004;F-010;F-011"
+          },
+          "display": "F-004;F-010;F-011",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 9,
+          "entered": {
+            "stringValue": "T-002;T-004;T-012"
+          },
+          "display": "T-002;T-004;T-012",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 10,
+          "entered": {
+            "stringValue": "A-001;A-002;A-003;A-004;A-006"
+          },
+          "display": "A-001;A-002;A-003;A-004;A-006",
+          "note": null,
+          "validation": null
+        },
+        {
+          "column": 11,
+          "entered": {
+            "stringValue": "Mostly supporting methodology sources; not substantive SNAP law sources."
+          },
+          "display": "Mostly supporting methodology sources; not substantive SNAP law sources.",
+          "note": null,
+          "validation": null
+        }
+      ]
+    }
+  ]
+}

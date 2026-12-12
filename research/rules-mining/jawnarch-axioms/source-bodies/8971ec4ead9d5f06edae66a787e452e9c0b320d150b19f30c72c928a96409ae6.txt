@@ -1,0 +1,396 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { adminConfigService } from '../infrastructure/adminConfig.service';
+import { BenefitProgramRepository } from '../../programs/catalog/benefitProgram.repository';
+import { getDb } from '../infrastructure/database';
+import { z } from 'zod';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { jurisdictionEnum } from '../../shared/schema/enums';
+
+const logger = createLogger('benefitPrograms');
+const programCatalog = new BenefitProgramRepository(getDb);
+
+const jurisdictionValues = [...jurisdictionEnum.enumValues] as [
+  string,
+  ...string[],
+];
+
+const JurisdictionQuerySchema = z.object({
+  jurisdiction: z.enum(jurisdictionValues).optional(),
+});
+
+const PublicSearchQuerySchema = z.object({
+  q: z.string().min(1).max(200).optional(),
+  jurisdiction: z.enum(jurisdictionValues).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+/**
+ * True when the request should use tenant-scoped program filtering.
+ *
+ * Scoping applies only when an entry tenant or authenticated product tenant
+ * has actually been resolved.
+ */
+function shouldApplyTenantScoping(req: Request): boolean {
+  return Boolean(req.tenant);
+}
+
+const router = Router();
+
+/**
+ * GET /api/benefit-programs/search?q=&jurisdiction=&limit=
+ *
+ * Public program catalog search — no authentication required.
+ * Returns matching active benefit programs filtered by name or description.
+ *
+ * Tenant-scoping: when the request carries a resolved tenant context (hostname
+ * detection OR authenticated session), programs are automatically filtered to
+ * (tenant_id = resolvedTenantId OR tenant_id = 'us'). The client-
+ * supplied `?jurisdiction=` param is ignored in that case.
+ * Public/unauthenticated calls without an entry tenant continue to accept the
+ * explicit `?jurisdiction=` param unchanged.
+ *
+ * Tenant-scoped results combine the requested tenant's program rows with the
+ * federal tenant's program rows. Catalog membership is not rule coverage.
+ *
+ * Rate-limited by the publicRateLimiter applied at the publicRoutes layer.
+ *
+ * @control(NIST-800-53/AC-3): Returns only non-PII program reference data.
+ * @apiDoc { "title": "Search Benefit Programs", "auth": "none (tenant-scoped when tenant context available)", "description": "Public text search across active benefit programs by name, description, or code. When a tenant context is resolved the results include only that tenant and federal catalog rows — the ?jurisdiction= param is ignored in that case. Returns up to 50 results.", "requestShape": { "q": "string (optional, literal search term)", "jurisdiction": "string (optional — only honoured for requests without a resolved tenant)", "limit": "number (optional, 1–50, default 20)" } }
+ */
+router.get(
+  '/search',
+  asyncHandler(async (req: Request, res: Response) => {
+    const parsed = PublicSearchQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ success: false, error: 'Invalid query parameters' });
+      return;
+    }
+    const { q, jurisdiction, limit } = parsed.data;
+
+    try {
+      const basePrograms = await programCatalog.findActive({
+        ...(req.tenant
+          ? { tenantId: req.tenant.tenant.id }
+          : { jurisdiction }),
+        search: q,
+        limit,
+      });
+
+      const results = basePrograms.map((p) => ({
+        code: p.code,
+        displayName: p.name,
+        description: p.description,
+        category: p.programType || 'benefit',
+        jurisdiction: p.jurisdiction,
+      }));
+
+      res.setHeader('Cache-Control', 'no-store');
+
+      res.json({
+        success: true,
+        results,
+        total: results.length,
+        query: q ?? null,
+        tenantScoped: shouldApplyTenantScoping(req),
+      });
+    } catch (error) {
+      logger.error('[API] Error searching benefit programs:', { error });
+      res.status(500).json({ success: false, error: 'Search failed' });
+    }
+  }),
+);
+
+/**
+ * GET /api/benefit-programs/config?jurisdiction=
+ *
+ * Returns the active benefit program catalog used to populate the multi-benefit
+ * wizard. When a tenant context is resolved, results are auto-scoped to that
+ * tenant plus federal rows (same rules as /search). The `?jurisdiction=` param is
+ * only honoured for anonymous fallback requests.
+ *
+ * @apiDoc { "title": "Get Benefit Programs Config", "auth": "none (tenant-scoped when tenant context available)", "description": "Returns the active benefit program catalog. Includes only the resolved tenant and federal catalog rows when tenant context is present.", "requestShape": { "jurisdiction": "string (optional — only honoured for requests without a resolved tenant)" } }
+ */
+router.get(
+  '/config',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      // A resolved tenant takes precedence over a caller's jurisdiction filter.
+      const parsed = req.tenant
+        ? undefined
+        : JurisdictionQuerySchema.safeParse(req.query);
+      if (parsed && !parsed.success) {
+        res.status(400).json({ success: false, error: 'Invalid query parameters' });
+        return;
+      }
+      const jurisdiction = parsed?.success ? parsed.data.jurisdiction : undefined;
+      const programs = await programCatalog.findActive(req.tenant
+        ? { tenantId: req.tenant.tenant.id }
+        : { jurisdiction });
+      const mappedPrograms = programs.map((p) => ({
+        code: p.code,
+        displayName: p.name,
+        shortName: p.code,
+        description: p.description,
+        category: p.programType || 'benefit',
+        iconKey: p.code.toLowerCase(),
+        colorClass: 'text-primary',
+        regulation: 'See program details',
+        programUrl: p.referenceSourceUrl,
+        jurisdiction: p.jurisdiction,
+      }));
+
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(mappedPrograms);
+    } catch (error) {
+      logger.error('[API] Error fetching benefit programs config:', { error });
+      next(error);
+    }
+  }),
+);
+
+const DisplayConfigSchema = z.object({
+  name: z.string().min(1).max(255).optional(),
+  displayCategory: z
+    .enum([
+      'food',
+      'health',
+      'housing',
+      'energy',
+      'income_support',
+      'childcare',
+      'tax_credits',
+      'business',
+      'other',
+    ])
+    .nullable()
+    .optional(),
+  estBenefitLabel: z.string().max(500).nullable().optional(),
+  governingCitation: z.string().max(500).nullable().optional(),
+  ctaHref: z
+    .string()
+    .max(500)
+    .refine(
+      (v) =>
+        (v.startsWith('/') && !v.startsWith('//')) || v.startsWith('https://'),
+      {
+        message:
+          'ctaHref must be a root-relative path starting with "/" (not "//") or an absolute https:// URL — protocol-relative, javascript:, and http: schemes are not permitted.',
+      },
+    )
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
+  displayOrder: z.number().int().min(0).max(999).optional(),
+  isLandingVisible: z.boolean().optional(),
+});
+
+/**
+ * GET /api/benefit-programs/:code/apply-info
+ *
+ * Public endpoint — returns cta_href and portal_url for a single program.
+ *
+ * @control(NIST-800-53/AC-3): Returns only non-PII program reference data.
+ * @apiDoc { "title": "Get Program Apply Info", "auth": "none",
+ *   "description": "Returns the JAWN cta_href and the external portal_url for a benefit program code. Cached 5 minutes.",
+ *   "responseShape": { "name": "string", "ctaHref": "string|null", "portalUrl": "string|null" } }
+ */
+router.get(
+  '/:code/apply-info',
+  asyncHandler(async (req: Request, res: Response) => {
+    const code = (req.params.code as string)?.toUpperCase();
+    if (!code || !/^[A-Z0-9_-]{1,50}$/.test(code)) {
+      res.status(400).json({ success: false, error: 'Invalid program code' });
+      return;
+    }
+    try {
+      const program = await programCatalog.findByCode(code, true);
+      if (!program) {
+        res.status(404).json({ success: false, error: 'Program not found' });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        success: true,
+        name: program.name,
+        ctaHref: program.ctaHref,
+        portalUrl: program.portalUrl,
+      });
+    } catch (error) {
+      logger.error('[API] Error fetching program apply info:', { error, code });
+      res.status(500).json({ success: false, error: 'Fetch failed' });
+    }
+  }),
+);
+
+/**
+ * GET /api/benefit-programs/:code/display-config
+ *
+ * @control(NIST-800-53/AC-3): Read gated on authenticated role check.
+ * @apiDoc { "title": "Get Program Display Config", "auth": "jurisdiction_admin | platform_admin",
+ *   "description": "Returns the current card display-configuration for a benefit program.",
+ *   "responseShape": {
+ *     "code": "string",
+ *     "displayCategory": "string|null",
+ *     "estBenefitLabel": "string|null",
+ *     "governingCitation": "string|null",
+ *     "ctaHref": "string|null",
+ *     "displayOrder": "number|null",
+ *     "isLandingVisible": "boolean|null"
+ *   }
+ * }
+ */
+router.get(
+  '/:code/display-config',
+  requireAuth,
+  requireRole('jurisdiction_admin', 'platform_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const code = (req.params.code as string)?.toUpperCase();
+    if (!code || !/^[A-Z0-9_]{1,50}$/.test(code)) {
+      res.status(400).json({ success: false, error: 'Invalid program code' });
+      return;
+    }
+
+    try {
+      const program = await programCatalog.findByCode(code);
+
+      if (!program) {
+        res.status(404).json({ success: false, error: 'Program not found' });
+        return;
+      }
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        success: true,
+        config: {
+          code: program.code,
+          displayCategory: program.displayCategory,
+          estBenefitLabel: program.estBenefitLabel,
+          governingCitation: program.governingCitation,
+          ctaHref: program.ctaHref,
+          displayOrder: program.displayOrder,
+          isLandingVisible: program.isLandingVisible,
+        },
+      });
+    } catch (error) {
+      logger.error('[API] Error fetching program display config:', {
+        error,
+        code,
+      });
+      res.status(500).json({ success: false, error: 'Fetch failed' });
+    }
+  }),
+);
+
+/**
+ * PATCH /api/benefit-programs/:code/display-config
+ *
+ * Update the display-configuration columns for a single benefit program.
+ *
+ * @control(NIST-800-53/AC-3): Writes gated on authenticated role check.
+ * @apiDoc { "title": "Update Program Display Config", "auth": "jurisdiction_admin | platform_admin",
+ *   "description": "Updates the card display-configuration for a benefit program.",
+ *   "requestShape": {
+ *     "name": "string (optional)",
+ *     "displayCategory": "food|health|housing|energy|income_support|childcare|tax_credits|business|other|null (optional)",
+ *     "estBenefitLabel": "string|null (optional)",
+ *     "governingCitation": "string|null (optional)",
+ *     "ctaHref": "string|null (optional)",
+ *     "displayOrder": "integer 0–999 (optional)",
+ *     "isLandingVisible": "boolean (optional)"
+ *   }
+ * }
+ */
+router.patch(
+  '/:code/display-config',
+  requireAuth,
+  requireRole('jurisdiction_admin', 'platform_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const code = (req.params.code as string)?.toUpperCase();
+    if (!code || !/^[A-Z0-9_]{1,50}$/.test(code)) {
+      res.status(400).json({ success: false, error: 'Invalid program code' });
+      return;
+    }
+
+    const parsed = DisplayConfigSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid request body',
+        details: parsed.error.errors,
+      });
+      return;
+    }
+
+    if (Object.keys(parsed.data).length === 0) {
+      res.status(400).json({ success: false, error: 'No fields to update' });
+      return;
+    }
+
+    const actorRole = (req as unknown as Record<string, unknown>).user
+      ? ((
+          (req as unknown as Record<string, unknown>).user as Record<
+            string,
+            unknown
+          >
+        ).role as string)
+      : '';
+    const actorJurisdiction = (req as unknown as Record<string, unknown>).user
+      ? ((
+          (req as unknown as Record<string, unknown>).user as Record<
+            string,
+            unknown
+          >
+        ).jurisdictionCode as string | undefined)
+      : undefined;
+
+    try {
+      const updated = await adminConfigService.updateProgramDisplayConfig(
+        code,
+        parsed.data,
+        actorRole,
+        actorJurisdiction,
+      );
+      logger.info('[API] Program display config updated', { code, actorRole });
+
+      try {
+        await auditLogService.log({
+          action: 'BENEFIT_PROGRAM_CONFIG_UPDATED',
+          resource: 'benefit_program',
+          resourceId: code,
+          userId: (req as Request & { user?: { id?: string } }).user?.id,
+          details: {
+            actorRole,
+            actorJurisdiction,
+            fields: Object.keys(parsed.data),
+          },
+        });
+      } catch (auditErr) {
+        logger.error('[benefitPrograms] Audit log failed (non-blocking)', {
+          error: auditErr,
+        });
+      }
+
+      res.json({ success: true, program: updated });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Update failed';
+      if (message.includes('not found')) {
+        res.status(404).json({ success: false, error: message });
+      } else if (message.includes('Access denied')) {
+        res.status(403).json({ success: false, error: message });
+      } else {
+        logger.error('[API] Error updating program display config:', {
+          err,
+          code,
+        });
+        res.status(500).json({ success: false, error: 'Update failed' });
+      }
+    }
+  }),
+);
+
+export default router;

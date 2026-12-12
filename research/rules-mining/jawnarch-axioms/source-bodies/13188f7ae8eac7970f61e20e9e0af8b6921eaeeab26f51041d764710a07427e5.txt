@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+
+const asOf = { asOfDate: '2024-02-29', timeZone: 'UTC' };
+let databaseMode: 'unavailable' | 'missing' = 'unavailable';
+
+const database = {
+  select: () => {
+    if (databaseMode === 'unavailable') {
+      const error = new Error('database connection refused');
+      Object.assign(error, { code: 'ECONNREFUSED' });
+      throw error;
+    }
+    return {
+      from: () => ({
+        where: () => ({
+          orderBy: async () => [],
+        }),
+      }),
+    };
+  },
+};
+
+mock.module('../../api/db', {
+  namedExports: { db: database },
+});
+
+const {
+  getProgramParameter,
+  getProgramParameterCents,
+  resolveEligibilityParameter,
+} = await import('./programParameter.service');
+
+test('preserves database authority failures as DATABASE_UNAVAILABLE', async () => {
+  databaseMode = 'unavailable';
+
+  await assert.rejects(
+    getProgramParameter('SNAP', 'max_allotment', null, asOf),
+    (error: unknown) =>
+      error instanceof Error &&
+      (error as Error & { code?: string }).code === 'DATABASE_UNAVAILABLE' &&
+      error.message.includes('2024-02-29'),
+  );
+  await assert.rejects(
+    resolveEligibilityParameter('SNAP', 'max_allotment', null, undefined, asOf),
+    /DATABASE_UNAVAILABLE/,
+  );
+});
+
+test('does not return a caller fallback when the historical row is missing', async () => {
+  databaseMode = 'missing';
+
+  await assert.rejects(
+    getProgramParameterCents('SNAP', 'max_allotment', 99999, null, asOf),
+    (error: unknown) =>
+      error instanceof Error &&
+      (error as Error & { code?: string }).code === 'DATABASE_CONFIG_ERROR' &&
+      error.message.includes('2024-02-29'),
+  );
+});

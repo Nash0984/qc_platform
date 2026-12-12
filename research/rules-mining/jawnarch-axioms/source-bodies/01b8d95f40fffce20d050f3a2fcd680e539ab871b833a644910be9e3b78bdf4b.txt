@@ -1,0 +1,342 @@
+/**
+ * Read-only candidates assembled from the existing source corpora. These
+ * records are observations to compare, not instructions or approvals to write.
+ */
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { JURISDICTION_PROGRAMS } from './sources/seedAllStatePrograms';
+import { CANONICAL_PROGRAM_PARAMETERS } from './programParameters';
+import type { ReferenceCandidate, ReviewDomain } from './referenceConflictReview';
+
+/**
+ * Historical federal program payloads, retained for read-only comparison.
+ * This module does not seed or publish records. Authority, scope and current
+ * policy values require separate review before any database write.
+ */
+export type LegacyFederalProgram = {
+  code: string;
+  name: string;
+  description: string;
+  programType: string | null;
+  benefitCategory?: string | null;
+};
+
+export const LEGACY_FEDERAL_PROGRAM_CANDIDATES: readonly LegacyFederalProgram[] = [
+  { code: 'CHIP', name: "Children's Health Insurance Program (CHIP)", description: 'Low-cost or free health coverage for children in families that earn too much for Medicaid. Federal floor: income ≤ 200% FPL; states may extend to 300–400% FPL (e.g., PA at 300% FPL). 42 U.S.C. § 1397aa; 42 CFR 457.310.', programType: null },
+  { code: 'NSLP', name: 'National School Lunch Program (NSLP)', description: 'Free or reduced-price meals for school-age children in households at or below 185% FPL. Free meals: ≤ 130% FPL. Reduced-price ($0.40/lunch): 130–185% FPL. Includes School Breakfast Program (SBP). 42 U.S.C. § 1751; 7 CFR 245.6.', programType: null },
+  { code: 'LIFELINE', name: 'Lifeline Broadband & Phone Subsidy', description: 'FCC Lifeline program: $9.25/month phone or broadband discount for qualifying households. Income test: ≤ 135% FPL. Adjunct eligibility via SNAP, Medicaid, SSI, FPHA, Veterans Pension, or Survivors Benefit. ACP ended June 2024; Lifeline continues. 47 CFR 54.409.', programType: null },
+  { code: 'CDCC', name: 'Child and Dependent Care Credit (CDCC)', description: 'Non-refundable federal tax credit for work-related childcare and dependent care expenses. Up to 35% of qualifying expenses ($3,000 for one, $6,000 for two+ qualifying persons). Rate phases down to 20% floor for AGI above $43,000. IRC § 21.', programType: 'tax_credits' },
+  { code: 'AOTC', name: 'American Opportunity Tax Credit (AOTC)', description: 'Federal tax credit for the first 4 years of post-secondary education. Up to $2,500/student (100% of first $2,000 + 25% of next $2,000 in qualified expenses). 40% refundable (max $1,000). Income phase-out: $80,000–$90,000 (single), $160,000–$180,000 (MFJ). IRC § 25A(b).', programType: 'tax_credits' },
+  { code: 'SEBT', name: 'Summer EBT', description: 'Summer electronic benefit transfer for school-age children (ages 6–18) in households at or below 185% FPL. $40/child/month during June–August. Pub. L. 117-328 § 502(c); 42 U.S.C. § 1762.', programType: 'sebt' },
+  { code: 'TAX_AOC', name: 'American Opportunity Credit — Tax Filing Path (AOC)', description: 'VITA/MeF tax filing path for the American Opportunity Credit. Up to $2,500/eligible student for the first 4 years of post-secondary education. MAGI phase-out: $80,000–$90,000 (single), $160,000–$180,000 (MFJ). IRC § 25A(b).', programType: 'tax_credits', benefitCategory: 'tax_path' },
+  { code: 'TAX_LLC', name: 'Lifetime Learning Credit — Tax Filing Path (LLC)', description: 'VITA/MeF tax filing path for the Lifetime Learning Credit. 20% of up to $10,000 in qualified expenses (max $2,000/return); no year limit; any post-secondary education. MAGI phase-out: $80,000–$90,000 (single), $160,000–$180,000 (MFJ). IRC § 25A(c).', programType: 'tax_credits', benefitCategory: 'tax_path' },
+  { code: 'TAX_SAVERS_CREDIT', name: "Retirement Savings Contributions Credit (Saver's Credit)", description: 'Non-refundable tax credit for retirement contributions to 401(k), IRA, or similar plans. Credit rate 10–50% depending on AGI tier. MFJ ceiling: $79,000 AGI (TY2025). Filer must be 18+, not a full-time student, not a dependent. IRC § 25B.', programType: 'tax_credits', benefitCategory: 'tax_path' },
+  { code: 'TAX_DEPENDENT_CARE', name: 'Child and Dependent Care Credit — Tax Filing Path', description: 'VITA/MeF tax filing path for Child and Dependent Care Credit. Non-refundable credit on qualifying employment-related care expenses. Expense cap: $3,000 (one qualifying person) / $6,000 (two or more). Must have earned income. IRC § 21.', programType: 'tax_credits', benefitCategory: 'tax_path' },
+  { code: 'ACA_MARKETPLACE', name: 'ACA Health Insurance Marketplace (APTC)', description: 'Affordable Care Act health insurance marketplace plans with income-based premium tax credits (APTC). Available to individuals and families not eligible for Medicaid who lack affordable employer coverage. 26 U.S.C. § 36B; 42 U.S.C. § 18091.', programType: null },
+  { code: 'MARKETPLACE', name: 'Health Insurance Marketplace (APTC)', description: 'Affordable Care Act health insurance marketplace plans with income-based premium tax credits (APTC). Available to individuals and families not eligible for Medicaid who lack affordable employer coverage. 26 U.S.C. § 36B; 42 U.S.C. § 18091.', programType: null },
+];
+
+export interface ProgramDescriptionCorpusEvidence extends Record<string, unknown> {
+  source: string;
+  integrity: 'verified' | 'unverified';
+  dataPath: string;
+  manifestPath: string;
+  actualDataSha256: string;
+  declaredDataSha256: string;
+  manifestBytesSha256: string;
+  actualCount: number;
+  declaredCount: number;
+  hashMatches: boolean;
+  countMatches: boolean;
+  integrityBlocker: string | null;
+}
+
+export interface ProgramDescriptionEntry {
+  code: string;
+  description: string;
+}
+
+interface ProgramDescriptionManifest {
+  schemaVersion: 1;
+  sha256: string;
+  count: number;
+}
+
+const generatedDirectory = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../data/generated',
+);
+const DEFAULT_DESCRIPTION_DATA_PATH = resolve(
+  generatedDirectory,
+  'program-descriptions.json',
+);
+const DEFAULT_DESCRIPTION_MANIFEST_PATH = resolve(
+  generatedDirectory,
+  'program-descriptions.manifest.json',
+);
+
+function parseJson<T>(bytes: Buffer, path: string): T {
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as T;
+  } catch (error) {
+    throw new Error(`Reference review source file is malformed JSON: ${path}`, {
+      cause: error,
+    });
+  }
+}
+
+/**
+ * Read exact source bytes without importing the normal integrity-enforcing
+ * runtime module. The mismatch is evidence to report, not a reason to bless
+ * or suppress the normal module's integrity failure.
+ */
+export async function loadProgramDescriptionCorpus(
+  dataPath = DEFAULT_DESCRIPTION_DATA_PATH,
+  manifestPath = DEFAULT_DESCRIPTION_MANIFEST_PATH,
+): Promise<{
+  descriptions: ReadonlyMap<string, string>;
+  evidence: ProgramDescriptionCorpusEvidence;
+}> {
+  let dataBytes: Buffer;
+  let manifestBytes: Buffer;
+  try {
+    [dataBytes, manifestBytes] = await Promise.all([
+      readFile(dataPath),
+      readFile(manifestPath),
+    ]);
+  } catch (error) {
+    throw new Error(
+      `Reference review could not read required program-description source bytes (${dataPath}; ${manifestPath}).`,
+      { cause: error },
+    );
+  }
+
+  const manifest = parseJson<ProgramDescriptionManifest>(manifestBytes, manifestPath);
+  if (
+    manifest === null ||
+    typeof manifest !== 'object' ||
+    manifest.schemaVersion !== 1 ||
+    typeof manifest.sha256 !== 'string' ||
+    !/^[a-f0-9]{64}$/u.test(manifest.sha256) ||
+    !Number.isInteger(manifest.count) ||
+    manifest.count < 0
+  ) {
+    throw new Error(`Reference review source manifest has an invalid shape: ${manifestPath}`);
+  }
+  const records = parseJson<unknown>(dataBytes, dataPath);
+  if (
+    !Array.isArray(records) ||
+    records.some(
+      (record) =>
+        record === null ||
+        typeof record !== 'object' ||
+        typeof (record as Record<string, unknown>).code !== 'string' ||
+        typeof (record as Record<string, unknown>).description !== 'string',
+    )
+  ) {
+    throw new Error(
+      `Reference review program-description data must be an array of { code, description } records: ${dataPath}`,
+    );
+  }
+  const descriptions = records as ProgramDescriptionEntry[];
+  const emptyRecords = descriptions
+    .filter(({ code, description }) => !code.trim() || !description.trim())
+    .map(({ code }) => code || '<empty code>');
+  const seenCodes = new Set<string>();
+  const duplicateCodes = new Set<string>();
+  for (const { code } of descriptions) {
+    if (seenCodes.has(code)) duplicateCodes.add(code);
+    seenCodes.add(code);
+  }
+  if (emptyRecords.length || duplicateCodes.size) {
+    throw new Error(
+      `Reference review program-description data failed record integrity checks: ${[
+        emptyRecords.length ? `empty code/description records: ${emptyRecords.join(', ')}` : '',
+        duplicateCodes.size ? `duplicate codes: ${[...duplicateCodes].join(', ')}` : '',
+      ].filter(Boolean).join('; ')}`,
+    );
+  }
+  const actualDataSha256 = createHash('sha256').update(dataBytes).digest('hex');
+  const manifestBytesSha256 = createHash('sha256').update(manifestBytes).digest('hex');
+  const hashMatches = actualDataSha256 === manifest.sha256;
+  const countMatches = descriptions.length === manifest.count;
+  const integrityBlockers = [
+    ...(hashMatches
+      ? []
+      : [`program descriptions data hash mismatch: actual sha256:${actualDataSha256}; manifest declares sha256:${manifest.sha256}`]),
+    ...(countMatches
+      ? []
+      : [`program descriptions count mismatch: actual ${descriptions.length}; manifest declares ${manifest.count}`]),
+  ];
+  const evidence: ProgramDescriptionCorpusEvidence = {
+    source: 'generated program-descriptions JSON',
+    integrity: integrityBlockers.length ? 'unverified' : 'verified',
+    dataPath,
+    manifestPath,
+    actualDataSha256: `sha256:${actualDataSha256}`,
+    declaredDataSha256: `sha256:${manifest.sha256}`,
+    manifestBytesSha256: `sha256:${manifestBytesSha256}`,
+    actualCount: descriptions.length,
+    declaredCount: manifest.count,
+    hashMatches,
+    countMatches,
+    integrityBlocker: integrityBlockers.length
+      ? integrityBlockers.join('; ')
+      : null,
+  };
+  return {
+    descriptions: new Map(descriptions.map(({ code, description }) => [code, description])),
+    evidence,
+  };
+}
+
+const noTenantScope = { kind: 'not-declared' } as const;
+
+async function benefitCandidates(): Promise<ReferenceCandidate[]> {
+  const { descriptions, evidence } = await loadProgramDescriptionCorpus();
+  return JURISDICTION_PROGRAMS.map((record) => {
+    const description = descriptions.get(record.code) ?? null;
+    const authorityId = record.authorityId ?? null;
+    const authorityStatus = record.authorityStatus ?? null;
+    const values: Record<string, unknown> = {
+      code: record.code,
+      name: record.name,
+      jurisdiction: record.jurisdiction,
+      program_type: record.programType,
+      description,
+      portal_url: record.portalUrl ?? null,
+      enrollment_instructions: record.enrollmentInstructions ?? null,
+      jurisdiction_citation: record.jurisdictionCitation ?? null,
+      reference_effective_date: record.effectiveDate ?? null,
+      reference_expiration_date: record.expirationDate ?? null,
+    };
+    if (authorityId !== null) values.reference_authority_id = authorityId;
+    if (authorityStatus !== null) values.reference_status = authorityStatus;
+    const integrityBlocker =
+      evidence.integrity === 'unverified'
+        ? [`Generated description corpus is unverified: ${evidence.integrityBlocker}`]
+        : [];
+    return {
+      source: 'JURISDICTION_PROGRAMS + generated descriptions',
+      key: record.code.toUpperCase(),
+      tenantScope: noTenantScope,
+      values,
+      sourceEvidence: evidence,
+      blockers: [
+        'Source candidate does not declare tenant scope.',
+        'Source candidate does not carry complete captured authority provenance for human verification.',
+        ...(description === null ? ['No description was found for this program in the generated description corpus.'] : []),
+        ...integrityBlocker,
+        ...(authorityStatus !== 'approved' || !authorityId
+          ? ['No complete approved authority record is established by this source candidate.']
+          : []),
+      ],
+    };
+  });
+}
+
+function legacyFederalCandidates(): ReferenceCandidate[] {
+  return LEGACY_FEDERAL_PROGRAM_CANDIDATES.map((record) => ({
+    source: 'legacy seedFederalPrograms.ts',
+    key: record.code.toUpperCase(),
+    tenantScope: { kind: 'declared', tenantId: 'us' },
+    values: {
+      tenant_id: 'us',
+      code: record.code,
+      name: record.name,
+      description: record.description,
+      jurisdiction: 'us',
+      is_active: true,
+      program_type: record.programType,
+      has_policy_engine_validation: true,
+      benefit_category: record.benefitCategory ?? null,
+    },
+    blockers: [
+      'Legacy seed contains no authority approval or source-provenance fields.',
+      'Declared tenant scope is legacy seed data and requires human confirmation.',
+    ],
+  }));
+}
+
+function parameterCandidates(): ReferenceCandidate[] {
+  const actualCount = CANONICAL_PROGRAM_PARAMETERS.length;
+  const sourceEvidence = {
+    source: 'CANONICAL_PROGRAM_PARAMETERS',
+    integrity: 'unverified',
+    actualCount,
+    integrityBlocker: 'Count and source status do not establish an approved source revision or tenant assignment.',
+  };
+  return CANONICAL_PROGRAM_PARAMETERS.map((record) => {
+    const sourceValues: Record<string, string> = {
+      programCode: 'program_code',
+      parameterKey: 'parameter_key',
+      jurisdictionCode: 'jurisdiction_code',
+      jurisdictionLayer: 'jurisdiction_layer',
+      unit: 'unit',
+      valueCents: 'value_cents',
+      valuePercent: 'value_percent',
+      valueText: 'value_text',
+      agiBasis: 'agi_basis',
+      statutoryCitation: 'statutory_citation',
+      sourcePublication: 'source_publication',
+      authorityId: 'authority_id',
+      sourceDigest: 'source_digest',
+      sourceUrl: 'source_url',
+      sourceRetrievedAt: 'source_retrieved_at',
+      sourceQuote: 'source_quote',
+      reviewedBy: 'reviewed_by',
+      reviewedAt: 'reviewed_at',
+      authorityStatus: 'status',
+      approvedByUserId: 'approved_by_user_id',
+      approvedAt: 'approved_at',
+      effectiveDate: 'effective_date',
+      expiresAt: 'expires_at',
+    };
+    const values: Record<string, unknown> = {};
+    for (const [sourceField, databaseField] of Object.entries(sourceValues)) {
+      if (Object.hasOwn(record, sourceField)) {
+        values[databaseField] = (record as unknown as Record<string, unknown>)[sourceField];
+      }
+    }
+    const key = JSON.stringify([
+      record.programCode.toUpperCase(),
+      record.parameterKey,
+      record.jurisdictionCode?.toLowerCase() ?? null,
+      record.effectiveDate,
+    ]);
+    const blockers = [
+      'Source candidate does not declare tenant scope.',
+      ...(record.authorityStatus !== 'approved' || !record.authorityId
+        ? ['No complete approved authority record is established by this source candidate.']
+        : []),
+      ...(!record.sourceUrl ||
+      !record.sourceDigest ||
+      !record.sourceQuote ||
+      !record.sourceRetrievedAt ||
+      !record.reviewedBy ||
+      !record.reviewedAt ||
+      !record.approvedByUserId ||
+      !record.approvedAt
+        ? ['Source candidate has incomplete captured authority/provenance evidence.']
+        : []),
+    ];
+    return {
+      source: 'CANONICAL_PROGRAM_PARAMETERS',
+      key,
+      tenantScope: noTenantScope,
+      values,
+      sourceEvidence,
+      blockers,
+    };
+  });
+}
+
+export async function referenceCandidatesForDomain(
+  domain: ReviewDomain,
+): Promise<ReferenceCandidate[]> {
+  return domain === 'benefit-programs'
+    ? [...(await benefitCandidates()), ...legacyFederalCandidates()]
+    : parameterCandidates();
+}

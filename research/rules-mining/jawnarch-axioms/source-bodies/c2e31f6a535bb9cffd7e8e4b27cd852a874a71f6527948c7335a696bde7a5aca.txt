@@ -1,0 +1,501 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from 'crypto';
+import { db } from '../../api/db';
+import { cmsBbTokens } from '../state/schema/healthDataExchange.schema';
+import { fhirResourceLog } from '../state/schema/healthDataExchange.schema';
+import { eq } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { IntegrationNotConfiguredError } from '../../programs/vita/x12Transaction.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import {
+  withRetry,
+  type CircuitBreakerState,
+  type ResilienceConfig,
+} from '../../api/infrastructure/resilience.primitives';
+import { createResilienceConfigWithMonitoring } from '../employer/integrationResilience.service';
+
+// Circuit-breaker state and resilience config for CMS Blue Button FHIR API.
+// Module-level singletons so circuit state persists across requests within a process.
+const _bbFhirCbState: CircuitBreakerState = {
+  failures: 0,
+  lastFailureTime: 0,
+  isOpen: false,
+  lastSuccessTime: 0,
+};
+
+const _bbFhirResilienceConfig: ResilienceConfig =
+  createResilienceConfigWithMonitoring('cms-blue-button-fhir', {
+    timeoutMs: 15_000,
+    maxRetries: 3,
+    retryBaseDelayMs: 1_000,
+    circuitBreakerThreshold: 5,
+    circuitBreakerResetMs: 60_000,
+  });
+
+const log = logger.child({
+  domain: 'externalIntegration',
+  service: 'CMSBlueButtonService',
+});
+
+const CMS_BB_AUTH_URL =
+  getEnv().CMS_BB_AUTH_URL ??
+  'https://sandbox.bluebutton.cms.gov/v1/o/authorize/';
+const CMS_BB_TOKEN_URL =
+  getEnv().CMS_BB_TOKEN_URL ?? 'https://sandbox.bluebutton.cms.gov/v1/o/token/';
+const CMS_BB_FHIR_BASE =
+  getEnv().CMS_BB_FHIR_BASE ?? 'https://sandbox.bluebutton.cms.gov/v2/fhir';
+
+export interface CMSBBTokenSet {
+  accessToken: string;
+  refreshToken?: string;
+  tokenType: string;
+  expiresIn: number;
+  scope: string;
+  patientFhirId?: string;
+}
+
+export interface CMSBBAuthResult {
+  success: boolean;
+  tokenSet?: CMSBBTokenSet;
+  errorMessage?: string;
+}
+
+export interface CMSBBEOBResult {
+  success: boolean;
+  resources?: Array<Record<string, unknown>>;
+  total?: number;
+  errorMessage?: string;
+}
+
+export interface CMSBBCoverageResult {
+  success: boolean;
+  resources?: Array<Record<string, unknown>>;
+  total?: number;
+  errorMessage?: string;
+}
+
+function requireCMSConfig(): {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+} {
+  const clientId = getEnv().CMS_BB_CLIENT_ID;
+  const clientSecret = getEnv().CMS_BB_CLIENT_SECRET;
+  const redirectUri =
+    getEnv().CMS_BB_REDIRECT_URI ??
+    'https://localhost/api/integrations/cms-bb/callback';
+  if (!clientId || !clientSecret) {
+    throw new IntegrationNotConfiguredError('CMS Blue Button 2.0', [
+      'CMS_BB_CLIENT_ID',
+      'CMS_BB_CLIENT_SECRET',
+    ]);
+  }
+  return { clientId, clientSecret, redirectUri };
+}
+
+function deriveEncryptionKey(): Buffer {
+  const keyMaterial =
+    getEnv().CMS_BB_ENCRYPTION_KEY ?? getEnv().SECRET_KEY_BASE ?? '';
+  if (!keyMaterial) {
+    throw new Error(
+      'No encryption key available for CMS Blue Button token storage. Set CMS_BB_ENCRYPTION_KEY.',
+    );
+  }
+  return createHash('sha256').update(keyMaterial).digest();
+}
+
+function encryptToken(plaintext: string): string {
+  const key = deriveEncryptionKey();
+  const iv = randomBytes(16);
+  const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
+  const encrypted = Buffer.concat([
+    cipher.update(plaintext, 'utf8'),
+    cipher.final(),
+  ]);
+  const authTag = cipher.getAuthTag();
+  return `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+function decryptToken(ciphertext: string): string {
+  const key = deriveEncryptionKey();
+  const parts = ciphertext.split(':');
+  if (parts.length !== 3) throw new Error('Invalid encrypted token format');
+  const [ivHex, authTagHex, encryptedHex] = parts;
+  const iv = Buffer.from(ivHex, 'hex');
+  const authTag = Buffer.from(authTagHex, 'hex');
+  const encrypted = Buffer.from(encryptedHex, 'hex');
+  const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(authTag);
+  return decipher.update(encrypted).toString('utf8') + decipher.final('utf8');
+}
+
+class CMSBlueButtonService {
+  buildAuthorizationUrl(state: string): string {
+    const config = requireCMSConfig();
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: config.clientId,
+      redirect_uri: config.redirectUri,
+      scope:
+        'patient/ExplanationOfBenefit.read patient/Coverage.read patient/Patient.read',
+      state,
+    });
+    return `${CMS_BB_AUTH_URL}?${params.toString()}`;
+  }
+
+  async exchangeCodeForTokens(
+    code: string,
+    userId: string,
+    opts?: { caseId?: string; tenantId?: string },
+  ): Promise<CMSBBAuthResult> {
+    const config = requireCMSConfig();
+
+    try {
+      const body = new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: config.redirectUri,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+      });
+
+      const response = await fetch(CMS_BB_TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        log.error('CMS Blue Button token exchange failed', {
+          status: response.status,
+          body: errText,
+        });
+        return {
+          success: false,
+          errorMessage: `Token exchange failed: HTTP ${response.status}`,
+        };
+      }
+
+      const json = (await response.json()) as {
+        access_token: string;
+        refresh_token?: string;
+        token_type: string;
+        expires_in: number;
+        scope: string;
+        patient?: string;
+      };
+
+      const tokenSet: CMSBBTokenSet = {
+        accessToken: json.access_token,
+        refreshToken: json.refresh_token,
+        tokenType: json.token_type ?? 'Bearer',
+        expiresIn: json.expires_in ?? 3600,
+        scope: json.scope ?? '',
+        patientFhirId: json.patient,
+      };
+
+      await this.storeTokens(userId, tokenSet, opts);
+
+      return { success: true, tokenSet };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      log.error('CMS Blue Button token exchange error', { error: msg });
+      return { success: false, errorMessage: msg };
+    }
+  }
+
+  async refreshAccessToken(userId: string): Promise<CMSBBAuthResult> {
+    const config = requireCMSConfig();
+
+    const stored = await this.loadTokens(userId);
+    if (!stored) {
+      return {
+        success: false,
+        errorMessage: `No stored tokens for user ${userId}`,
+      };
+    }
+    if (!stored.refreshToken) {
+      return { success: false, errorMessage: 'No refresh token available' };
+    }
+
+    try {
+      const body = new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: stored.refreshToken,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+      });
+
+      const response = await fetch(CMS_BB_TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+      });
+
+      if (!response.ok) {
+        return {
+          success: false,
+          errorMessage: `Token refresh failed: HTTP ${response.status}`,
+        };
+      }
+
+      const json = (await response.json()) as {
+        access_token: string;
+        refresh_token?: string;
+        token_type: string;
+        expires_in: number;
+        scope: string;
+        patient?: string;
+      };
+
+      const tokenSet: CMSBBTokenSet = {
+        accessToken: json.access_token,
+        refreshToken: json.refresh_token ?? stored.refreshToken,
+        tokenType: json.token_type ?? 'Bearer',
+        expiresIn: json.expires_in ?? 3600,
+        scope: json.scope ?? stored.scope,
+        patientFhirId: json.patient ?? stored.patientFhirId,
+      };
+
+      await this.storeTokens(userId, tokenSet);
+
+      return { success: true, tokenSet };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { success: false, errorMessage: msg };
+    }
+  }
+
+  async getExplanationOfBenefit(
+    userId: string,
+    opts?: { caseId?: string; tenantId?: string; pageSize?: number },
+  ): Promise<CMSBBEOBResult> {
+    return this.fetchFhirResource(userId, 'ExplanationOfBenefit', opts);
+  }
+
+  async getCoverage(
+    userId: string,
+    opts?: { caseId?: string; tenantId?: string; pageSize?: number },
+  ): Promise<CMSBBCoverageResult> {
+    return this.fetchFhirResource(userId, 'Coverage', opts);
+  }
+
+  async getPatient(userId: string): Promise<CMSBBEOBResult> {
+    return this.fetchFhirResource(userId, 'Patient');
+  }
+
+  private async fetchFhirResource(
+    userId: string,
+    resourceType: string,
+    opts?: { caseId?: string; tenantId?: string; pageSize?: number },
+  ): Promise<{
+    success: boolean;
+    resources?: Array<Record<string, unknown>>;
+    total?: number;
+    errorMessage?: string;
+  }> {
+    requireCMSConfig();
+
+    let tokens = await this.loadTokens(userId);
+    if (!tokens) {
+      return {
+        success: false,
+        errorMessage: `No stored tokens for user ${userId}`,
+      };
+    }
+
+    if (tokens.expiresAt && tokens.expiresAt <= new Date()) {
+      const refreshed = await this.refreshAccessToken(userId);
+      if (!refreshed.success || !refreshed.tokenSet) {
+        return {
+          success: false,
+          errorMessage: 'Access token expired and refresh failed',
+        };
+      }
+      tokens = {
+        ...tokens,
+        ...refreshed.tokenSet,
+        expiresAt: new Date(Date.now() + refreshed.tokenSet.expiresIn * 1000),
+      };
+    }
+
+    const startMs = Date.now();
+    const pageSize = opts?.pageSize ?? 50;
+    const patientId = tokens.patientFhirId ?? '';
+
+    try {
+      const url = new URL(`${CMS_BB_FHIR_BASE}/${resourceType}`);
+      if (patientId) url.searchParams.set('patient', patientId);
+      url.searchParams.set('_count', String(pageSize));
+      const urlStr = url.toString();
+      const authHeader = `Bearer ${tokens.accessToken}`;
+
+      // withRetry handles exponential back-off for transient 5xx / network errors.
+      // 4xx responses throw with .status attached so withRetry skips retry for
+      // permanent failures (expired token, bad request, etc.).
+      const response = await withRetry(
+        async () => {
+          const resp = await fetch(urlStr, {
+            headers: {
+              Authorization: authHeader,
+              Accept: 'application/fhir+json',
+            },
+          });
+          if (!resp.ok) {
+            throw Object.assign(
+              new Error(`CMS Blue Button returned HTTP ${resp.status}`),
+              {
+                status: resp.status,
+              },
+            );
+          }
+          return resp;
+        },
+        _bbFhirResilienceConfig,
+        _bbFhirCbState,
+      );
+
+      const durationMs = Date.now() - startMs;
+      const body = await response.json().catch(() => null);
+
+      await db
+        .insert(fhirResourceLog)
+        .values({
+          resourceType,
+          fhirServerUrl: CMS_BB_FHIR_BASE,
+          operation: 'GET',
+          httpStatus: response.status,
+          responsePayload: body as Record<string, unknown>,
+          durationMs,
+          patientId: patientId || undefined,
+          caseId: opts?.caseId,
+          tenantId: opts?.tenantId,
+          errorMessage: undefined,
+        })
+        .catch((err) => {
+          logger.warn('[cmsBlueButton] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      const bundle = body as {
+        entry?: Array<{ resource: Record<string, unknown> }>;
+        total?: number;
+      };
+      const resources = (bundle.entry ?? []).map((e) => e.resource);
+
+      return {
+        success: true,
+        resources,
+        total: bundle.total ?? resources.length,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      log.error(`CMS Blue Button ${resourceType} fetch failed`, {
+        userId,
+        error: msg,
+      });
+      return { success: false, errorMessage: msg };
+    }
+  }
+
+  private async storeTokens(
+    userId: string,
+    tokenSet: CMSBBTokenSet,
+    opts?: { caseId?: string; tenantId?: string },
+  ): Promise<void> {
+    const encryptedAccessToken = encryptToken(tokenSet.accessToken);
+    const encryptedRefreshToken = tokenSet.refreshToken
+      ? encryptToken(tokenSet.refreshToken)
+      : undefined;
+    const expiresAt = new Date(Date.now() + tokenSet.expiresIn * 1000);
+
+    await db
+      .insert(cmsBbTokens)
+      .values({
+        userId,
+        encryptedAccessToken,
+        encryptedRefreshToken,
+        tokenType: tokenSet.tokenType,
+        expiresAt,
+        scope: tokenSet.scope,
+        patientFhirId: tokenSet.patientFhirId,
+        caseId: opts?.caseId,
+        tenantId: opts?.tenantId,
+        lastRefreshedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: cmsBbTokens.userId,
+        set: {
+          encryptedAccessToken,
+          encryptedRefreshToken,
+          expiresAt,
+          scope: tokenSet.scope,
+          patientFhirId: tokenSet.patientFhirId,
+          lastRefreshedAt: new Date(),
+          updatedAt: new Date(),
+        },
+      });
+
+    log.info('CMS Blue Button tokens stored', {
+      userId,
+      patientFhirId: tokenSet.patientFhirId,
+    });
+  }
+
+  private async loadTokens(
+    userId: string,
+  ): Promise<(CMSBBTokenSet & { expiresAt?: Date }) | null> {
+    const [row] = await db
+      .select()
+      .from(cmsBbTokens)
+      .where(eq(cmsBbTokens.userId, userId))
+      .limit(1);
+    if (!row) return null;
+
+    try {
+      const accessToken = decryptToken(row.encryptedAccessToken);
+      const refreshToken = row.encryptedRefreshToken
+        ? decryptToken(row.encryptedRefreshToken)
+        : undefined;
+
+      return {
+        accessToken,
+        refreshToken,
+        tokenType: row.tokenType ?? 'Bearer',
+        expiresIn: 0,
+        scope: row.scope ?? '',
+        patientFhirId: row.patientFhirId ?? undefined,
+        expiresAt: row.expiresAt ?? undefined,
+      };
+    } catch (err) {
+      log.error('Failed to decrypt stored CMS Blue Button tokens', {
+        userId,
+        error: err,
+      });
+      return null;
+    }
+  }
+
+  async hasStoredTokens(userId: string): Promise<boolean> {
+    const [row] = await db
+      .select({ id: cmsBbTokens.id })
+      .from(cmsBbTokens)
+      .where(eq(cmsBbTokens.userId, userId))
+      .limit(1);
+    return !!row;
+  }
+
+  async revokeTokens(userId: string): Promise<void> {
+    await db.delete(cmsBbTokens).where(eq(cmsBbTokens.userId, userId));
+    log.info('CMS Blue Button tokens revoked', { userId });
+  }
+}
+
+export const cmsBlueButtonService = new CMSBlueButtonService();

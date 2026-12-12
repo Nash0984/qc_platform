@@ -1,0 +1,156 @@
+// @adr ADR-007
+/**
+ * Gateway Anti-Corruption Layer — Currency Normalization Registry
+ * ================================================================
+ *
+ * PROBLEM: The frontend transmits monetary values as human-readable floating-
+ * point decimals with un-suffixed key names (e.g., grossMonthlyIncome: "2450.50").
+ * The Gateway strictly requires integer cents with *Cents-suffixed key names
+ * (e.g., grossMonthlyIncomeCents: 245050). Un-suffixed keys bypass the
+ * assertIntegerCents() guard entirely, allowing float-dollar values to reach
+ * the Z3 solver and corrupt eligibility calculations.
+ *
+ * SOLUTION: normalizePayloadForZ3() is called at the very top of all four
+ * public Gateway entry points (verifyEligibility, verifyIncomeDiscrepancy,
+ * dualVerification, verifyTaxCreditEligibility) before assertIntegerCents()
+ * fires. It deep-clones the payload, then recursively walks every key at every
+ * nesting depth, translating un-suffixed dollar keys to integer-cent keys using
+ * a strict type-first detection hierarchy.
+ *
+ * OUT OF SCOPE:
+ * - validateConsistency: its fieldValues is opaque; no *Cents assertions inside.
+ * - runFullPipeline: training-only pathway; does not call assertIntegerCents.
+ * - Database schema: legacy read-side decimal columns are not Gateway inputs.
+ */
+
+/**
+ * Maps every un-suffixed frontend key name (discovered via Task #34 codebase
+ * audit) to its canonical *Cents backend key across HouseholdFactsInput,
+ * TaxCreditFactsInput, and IncomeVerificationInput.
+ *
+ * Keys already ending in "Cents" are handled by the pass-through branch in
+ * normalizePayloadForZ3 and do not appear here.
+ */
+export const CURRENCY_TRANSLATION_MAP: Record<string, string> = {
+  grossMonthlyIncome: 'grossMonthlyIncomeCents',
+  netMonthlyIncome: 'netMonthlyIncomeCents',
+  monthlyIncome: 'grossMonthlyIncomeCents',
+  earnedIncome: 'earnedIncomeCents',
+  earnedIncomeMonthly: 'earnedIncomeCents',
+  unearnedIncome: 'netMonthlyIncomeCents',
+  unearnedIncomeMonthly: 'netMonthlyIncomeCents',
+  countableResources: 'countableResourcesCents',
+  shelterCosts: 'shelterCostsCents',
+  dependentCareCosts: 'dependentCareCostsCents',
+  medicalCosts: 'medicalCostsCents',
+  childSupportPaid: 'childSupportPaidCents',
+  countableMonthlyIncome: 'countableMonthlyIncomeCents',
+  magiAdjustments: 'magiAdjustmentsCents',
+  countableAssets: 'countableAssetsCents',
+  assets: 'countableAssetsCents',
+  liquidAssets: 'liquidAssetsCents',
+  vehicleValue: 'vehicleValueCents',
+  adjustedGrossIncome: 'adjustedGrossIncomeCents',
+  investmentIncome: 'investmentIncomeCents',
+  areaMedianIncome: 'areaMedianIncomeCents',
+  netCountableIncome: 'netCountableIncomeCents',
+  familyAssets: 'familyAssetsCents',
+  utilityCosts: 'utilityCostsCents',
+  qualifiedEducationExpenses: 'qualifiedEducationExpensesCents',
+  reportedIncome: 'reportedIncomeCents',
+  verifiedIncome: 'verifiedIncomeCents',
+  discrepancyAmount: 'discrepancyAmountCents',
+};
+
+/**
+ * Convert a raw monetary value to integer cents using a strict type-first
+ * detection hierarchy. Returns null if the value is not a recognized monetary
+ * type (e.g., null, boolean, object).
+ *
+ * Detection order (MUST NOT be reordered — threshold is the last resort):
+ *
+ * 1. string  → always parse as float dollars. Frontend form fields are typed as
+ *              `string` (e.g., "2450.50", "2000"). Parse via parseFloat and
+ *              multiply. Handles both decimal and whole-number strings safely.
+ *
+ * 2. non-integer float → always dollars. A float like 2450.5 cannot be integer
+ *              cents by definition; multiply unconditionally.
+ *
+ * 3. integer  → threshold heuristic (last resort only, after type checks fail).
+ *              In the welfare context, realistic monthly monetary values expressed
+ *              as dollars are always below $1,000 (100,000 cents). Any integer
+ *              below 100,000 is almost certainly a dollar amount sent by a bare-
+ *              number component (usePolicyChat, scenario forms). Integers >=
+ *              100,000 are assumed to already be in cents. Document inline because
+ *              this heuristic is intentional, not a magic number.
+ */
+function toDollarCents(value: unknown): number | null {
+  if (typeof value === 'string') {
+    const parsed = parseFloat(value);
+    if (!Number.isFinite(parsed)) return null;
+    return Math.round(parsed * 100);
+  }
+  if (typeof value === 'number' && !Number.isInteger(value)) {
+    return Math.round(value * 100);
+  }
+  if (typeof value === 'number' && Number.isInteger(value)) {
+    // Threshold heuristic — see JSDoc above. 100_000 == $1,000.00 as cents.
+    return value < 100_000 ? Math.round(value * 100) : value;
+  }
+  return null;
+}
+
+/**
+ * Recursively normalize a single node. Works on plain objects and arrays.
+ * Scalars are returned as-is (recursion base case).
+ */
+function normalizeNode(node: unknown): unknown {
+  if (Array.isArray(node)) {
+    return node.map(normalizeNode);
+  }
+  if (node !== null && typeof node === 'object') {
+    const result: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(
+      node as Record<string, unknown>,
+    )) {
+      if (key.endsWith('Cents')) {
+        result[key] = value;
+        continue;
+      }
+      const centsKey = CURRENCY_TRANSLATION_MAP[key];
+      if (centsKey !== undefined) {
+        const cents = toDollarCents(value);
+        if (cents !== null) {
+          result[centsKey] = cents;
+        } else {
+          result[key] = value;
+        }
+      } else {
+        result[key] = normalizeNode(value);
+      }
+    }
+    return result;
+  }
+  return node;
+}
+
+/**
+ * Anti-Corruption Layer entry point.
+ *
+ * Creates a safe deep clone of the incoming payload (preserving the original
+ * request object untouched for middleware logging / audit trail), then
+ * recursively normalizes all currency fields at every nesting depth.
+ *
+ * Guarantees:
+ * - All un-suffixed dollar keys in CURRENCY_TRANSLATION_MAP are converted to
+ *   integer-cent *Cents keys before assertIntegerCents() fires.
+ * - Keys already ending in "Cents" pass through without modification.
+ * - Nested structures (e.g., householdMembers[].earnedIncome) are normalized
+ *   at any depth — no float escapes to the Z3 layer.
+ * - The original payload object is NEVER mutated.
+ */
+export function normalizePayloadForZ3<T>(payload: T): T {
+  if (payload === null || payload === undefined) return payload;
+  const cloned = JSON.parse(JSON.stringify(payload)) as T;
+  return normalizeNode(cloned) as T;
+}

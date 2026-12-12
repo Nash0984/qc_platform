@@ -1,0 +1,1038 @@
+import { asyncHandler } from '../../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { logger } from '../../shared/logger.service';
+import { intelligentDocumentStoreService } from '../../../documents/classification/intelligentDocumentStore.service';
+import {
+  documentProofValidationService,
+  type ProofRequirementType,
+  type PreClassifiedResult,
+} from '../../../documents/verification/documentProofValidation.service';
+import {
+  upload,
+  applyUploadPermissions,
+  cleanupUploadOnFinish,
+} from '../../middleware/upload';
+import { getFileBuffer } from '../../middleware/uploadStorage';
+import { validateFileSignature } from '../../middleware/fileUploadSecurity';
+import { avScanMiddleware } from '../../middleware/avScan';
+import { requireAuth } from '../../middleware/auth';
+import { caseOwnershipService } from '../../../cases/determinations/caseOwnership.service';
+import { uploadRateLimiter } from '../../middleware/enhancedRateLimiting';
+import { nanoid } from 'nanoid';
+import type { ProgramCode } from '../../../shared/schema/programs';
+import type { JurisdictionCode } from '../../../shared/schema/enums';
+
+export const intelligentUploadRouter = Router();
+
+/**
+ * Valid program codes accepted by the intelligent upload endpoint.
+ * Exported for unit testing and for callers that need to validate before sending.
+ */
+export const VALID_INTELLIGENT_UPLOAD_PROGRAM_CODES = new Set([
+  'SNAP',
+  'TANF',
+  'MEDICAID',
+  'SSI',
+  'OHEP',
+  'LIHEAP',
+  'WIC',
+  'VITA',
+  'CHIP',
+  'CCDF',
+  'SEBT',
+  'SECTION_8',
+  'EITC',
+  'CTC',
+]);
+
+/**
+ * The 10 JAWN-configured jurisdictions (see SUPPORTED_JURISDICTIONS in jurisdictionRulesEngines.service.ts).
+ * Any jurisdictionCode outside this set is accepted from the tenant context but may not have a dedicated
+ * state rules adapter — the federal (US) adapter handles the fallback at the policy engine level.
+ * Exported for unit testing.
+ */
+export const CONFIGURED_JURISDICTIONS = new Set([
+  'US',
+  'MD',
+  'UT',
+  'IN',
+  'MI',
+  'PA',
+  'VA',
+  'CA',
+  'DC',
+  'NM',
+]);
+
+/**
+ * Context → proof requirement mapping used when no explicit documentType code is supplied.
+ * Exported for unit testing — keep in sync with intelligent-upload handler logic.
+ */
+export const CONTEXT_REQUIREMENT_MAP: Record<string, ProofRequirementType> = {
+  'multi-benefit': 'INCOME_VERIFICATION',
+  snap: 'INCOME_VERIFICATION',
+  income: 'INCOME_VERIFICATION',
+  verification: 'IDENTITY_VERIFICATION',
+  evidence: 'IDENTITY_VERIFICATION',
+  vita: 'TAX_DOCUMENT',
+  'change-report': 'INCOME_VERIFICATION',
+  navigator: 'INCOME_VERIFICATION',
+  residence: 'RESIDENCE_VERIFICATION',
+  utility: 'UTILITY_EXPENSE',
+  medical: 'MEDICAL_EXPENSE',
+  childcare: 'DEPENDENT_CARE_EXPENSE',
+  'work-requirement': 'ABAWD_WORK_REQUIREMENT',
+  'work-requirement-exemption': 'ABAWD_EXEMPTION',
+  citizenship: 'CITIZENSHIP_STATUS',
+};
+
+/**
+ * Document type code → proof requirement mapping.
+ * Takes precedence over CONTEXT_REQUIREMENT_MAP when the caller supplies an explicit
+ * documentType code. Covers every canonical code from the document category taxonomy
+ * (documentTypeTraining.service.ts / Appendix A of DOCUMENT_INTELLIGENCE_AUDIT.md).
+ *
+ * IMPORTANT: Any selectable document type code not present here is treated as UNROUTABLE
+ * and returned to the client as NEEDS_REVIEW instead of silently defaulting to
+ * INCOME_VERIFICATION. Add new codes here when expanding the taxonomy.
+ *
+ * Exported for unit testing — keep in sync with the KNOWN_DOC_TYPE_CODES list in
+ * tests/unit/intelligentUploadDocTypeRouting.test.ts.
+ */
+export const DOCTYPE_REQUIREMENT_MAP: Readonly<
+  Record<string, ProofRequirementType>
+> = {
+  // Income documents (7 CFR 273.10(c) — earned & unearned income verification)
+  INCOME_PAYSTUB: 'INCOME_VERIFICATION',
+  INCOME_W2: 'INCOME_VERIFICATION',
+  INCOME_1099: 'INCOME_VERIFICATION',
+  INCOME_SSA_LETTER: 'INCOME_VERIFICATION',
+  INCOME_UNEMPLOYMENT: 'INCOME_VERIFICATION',
+  INCOME_PENSION: 'INCOME_VERIFICATION',
+  INCOME_SELF_EMPLOYMENT: 'INCOME_VERIFICATION',
+  // Identity documents (7 CFR 273.2(f)(1)(viii))
+  IDENTITY_DRIVERS_LICENSE: 'IDENTITY_VERIFICATION',
+  IDENTITY_STATE_ID: 'IDENTITY_VERIFICATION',
+  IDENTITY_PASSPORT: 'IDENTITY_VERIFICATION',
+  IDENTITY_BIRTH_CERTIFICATE: 'IDENTITY_VERIFICATION',
+  IDENTITY_SOCIAL_SECURITY_CARD: 'IDENTITY_VERIFICATION',
+  // Residence documents (7 CFR 273.2(f)(1)(x))
+  RESIDENCE_LEASE: 'RESIDENCE_VERIFICATION',
+  RESIDENCE_UTILITY_BILL: 'RESIDENCE_VERIFICATION',
+  RESIDENCE_MORTGAGE_STATEMENT: 'RESIDENCE_VERIFICATION',
+  RESIDENCE_MAIL: 'RESIDENCE_VERIFICATION',
+  // Expense / shelter deduction documents (7 CFR 273.9(d))
+  EXPENSE_RENT_RECEIPT: 'RESIDENCE_VERIFICATION', // rent receipt proves shelter costs + address
+  EXPENSE_UTILITY_BILL: 'UTILITY_EXPENSE',
+  EXPENSE_CHILDCARE_RECEIPT: 'DEPENDENT_CARE_EXPENSE',
+  EXPENSE_MEDICAL_BILL: 'MEDICAL_EXPENSE',
+  // Immigration / citizenship documents (8 CFR 274a.12)
+  IMMIGRATION_I551: 'CITIZENSHIP_STATUS',
+  IMMIGRATION_I94: 'CITIZENSHIP_STATUS',
+  IMMIGRATION_NATURALIZATION: 'CITIZENSHIP_STATUS',
+  IMMIGRATION_WORK_PERMIT: 'CITIZENSHIP_STATUS',
+  // ABAWD work verification documents (7 CFR 273.24)
+  ABAWD_WORK_SCHEDULE: 'ABAWD_WORK_REQUIREMENT',
+  ABAWD_EMPLOYER_LETTER: 'ABAWD_WORK_REQUIREMENT',
+  ABAWD_TRAINING_ENROLLMENT: 'ABAWD_WORK_REQUIREMENT',
+  // Extended expense / shelter deduction documents (7 CFR 273.9(d))
+  EXPENSE_TELEPHONE_BILL: 'UTILITY_EXPENSE', // SNAP telephone SUA — 7 CFR 273.9(d)(6)
+  EXPENSE_HEATING_OIL_INVOICE: 'UTILITY_EXPENSE', // LIHEAP/OHEP energy — 42 U.S.C. § 8621
+  EXPENSE_UTILITY_DISCONNECT_NOTICE: 'UTILITY_EXPENSE', // LIHEAP crisis/SNAP deduction
+  EXPENSE_PROPERTY_TAX: 'RESIDENCE_VERIFICATION', // SNAP shelter deduction — 7 CFR 273.9(d)(7)
+  EXPENSE_HOMEOWNERS_INSURANCE: 'RESIDENCE_VERIFICATION', // SNAP shelter deduction — 7 CFR 273.9(d)(7)
+  EXPENSE_CHILD_SUPPORT_ORDER: 'INCOME_VERIFICATION', // child support income/deduction — 7 CFR 273.9(c)(11)
+  EXPENSE_MORTGAGE_INTEREST: 'RESIDENCE_VERIFICATION', // SNAP elderly/disabled shelter — 7 CFR 273.9(d)(7)
+  // Tax documents (IRS Pub 4012 / 26 CFR 1.6012-1 / 26 U.S.C. § 7526)
+  TAX_W2: 'TAX_DOCUMENT',
+  TAX_1099_MISC_NEC: 'TAX_DOCUMENT',
+  TAX_1099_G: 'TAX_DOCUMENT',
+  TAX_SCHEDULE_C: 'TAX_DOCUMENT',
+  TAX_1099_INT_DIV: 'TAX_DOCUMENT',
+  TAX_1098_T: 'TAX_DOCUMENT',
+};
+
+/**
+ * Document type code → default program code mapping.
+ *
+ * Used to infer the benefit program when the caller does not supply an explicit
+ * programCode. Classification (Gemini OCR) always runs first; this map is a
+ * downstream routing step that consumes the classification output — matching
+ * the industry-standard document-AI pipeline order (Google Document AI,
+ * AWS Textract, Azure Form Recognizer).
+ *
+ * Precedence for program code resolution:
+ *  1. Explicit: programHints[0] or req.body.programCode (caller-supplied)
+ *  2. Inferred from docTypeCode: DOCTYPE_PROGRAM_MAP[docTypeCode]
+ *  3. Inferred from classified subType: CLASSIFIED_SUBTYPE_PROGRAM_MAP[subType]
+ *  4. Fallback: 'SNAP' (broadest safety-net program covering most document types)
+ *
+ * When programCode is known at request time it should still be supplied — this
+ * map is the fallback for contexts where the program is not yet established.
+ *
+ * Exported for unit testing — keep in sync with DOCTYPE_REQUIREMENT_MAP.
+ */
+export const DOCTYPE_PROGRAM_MAP: Readonly<Record<string, string>> = {
+  // Income documents — SNAP is the primary income-verified program
+  INCOME_PAYSTUB: 'SNAP',
+  INCOME_W2: 'SNAP',
+  INCOME_1099: 'SNAP',
+  INCOME_SSA_LETTER: 'SSI',
+  INCOME_UNEMPLOYMENT: 'SNAP',
+  INCOME_PENSION: 'SNAP',
+  INCOME_SELF_EMPLOYMENT: 'SNAP',
+  // Identity documents — SNAP as broadest requiring identity proof
+  IDENTITY_DRIVERS_LICENSE: 'SNAP',
+  IDENTITY_STATE_ID: 'SNAP',
+  IDENTITY_PASSPORT: 'SNAP',
+  IDENTITY_BIRTH_CERTIFICATE: 'SNAP',
+  IDENTITY_SOCIAL_SECURITY_CARD: 'SNAP',
+  // Residence documents — SNAP shelter-deduction rules
+  RESIDENCE_LEASE: 'SNAP',
+  RESIDENCE_UTILITY_BILL: 'SNAP',
+  RESIDENCE_MORTGAGE_STATEMENT: 'SNAP',
+  RESIDENCE_MAIL: 'SNAP',
+  // Expense documents — routed to the program most associated with the expense type
+  EXPENSE_RENT_RECEIPT: 'SNAP',
+  EXPENSE_UTILITY_BILL: 'LIHEAP',
+  EXPENSE_CHILDCARE_RECEIPT: 'TANF',
+  EXPENSE_MEDICAL_BILL: 'MEDICAID',
+  // Immigration / citizenship documents — SNAP covers qualified aliens (7 CFR 273.4)
+  IMMIGRATION_I551: 'SNAP',
+  IMMIGRATION_I94: 'SNAP',
+  IMMIGRATION_NATURALIZATION: 'SNAP',
+  IMMIGRATION_WORK_PERMIT: 'SNAP',
+  // ABAWD work verification — SNAP only (7 CFR 273.24)
+  ABAWD_WORK_SCHEDULE: 'SNAP',
+  ABAWD_EMPLOYER_LETTER: 'SNAP',
+  ABAWD_TRAINING_ENROLLMENT: 'SNAP',
+  // Extended expense / shelter deduction
+  EXPENSE_TELEPHONE_BILL: 'SNAP',
+  EXPENSE_HEATING_OIL_INVOICE: 'LIHEAP',
+  EXPENSE_UTILITY_DISCONNECT_NOTICE: 'LIHEAP',
+  EXPENSE_PROPERTY_TAX: 'SNAP',
+  EXPENSE_HOMEOWNERS_INSURANCE: 'SNAP',
+  EXPENSE_CHILD_SUPPORT_ORDER: 'SNAP',
+  EXPENSE_MORTGAGE_INTEREST: 'SNAP',
+  // Tax documents — VITA is the primary filing-assistance program
+  TAX_W2: 'VITA',
+  TAX_1099_MISC_NEC: 'VITA',
+  TAX_1099_G: 'VITA',
+  TAX_SCHEDULE_C: 'VITA',
+  TAX_1099_INT_DIV: 'VITA',
+  TAX_1098_T: 'VITA',
+};
+
+/**
+ * Document type code → all applicable program codes.
+ *
+ * Many documents are valid proof for multiple benefit programs simultaneously
+ * (e.g. a pay stub satisfies income verification for SNAP, TANF, and Medicaid).
+ * When a household is enrolled in multiple programs, the upload pipeline uses this
+ * map to route verification results to every applicable program, not just the first
+ * match from DOCTYPE_PROGRAM_MAP.
+ *
+ * Statutory basis for multi-program validity:
+ *  - Income docs: 7 CFR 273.2(f)(3) (SNAP), 45 CFR 261.2 (TANF), 42 CFR 435.945 (Medicaid)
+ *  - Identity docs: 7 CFR 273.2(f)(1)(i) (SNAP), 42 CFR 435.910 (Medicaid), 20 CFR 416.200 (SSI)
+ *  - Residence docs: 7 CFR 273.2(f)(1)(vi) (SNAP), 42 CFR 435.956 (Medicaid)
+ *  - Citizenship docs: 7 CFR 273.4(a) (SNAP), 42 CFR 435.406 (Medicaid), 20 CFR 416.1600 (SSI)
+ *
+ * When programHints is supplied by the caller it takes precedence over this map.
+ * Exported for unit testing — keep in sync with DOCTYPE_PROGRAM_MAP.
+ */
+export const DOCTYPE_PROGRAM_SET_MAP: Readonly<
+  Record<string, readonly string[]>
+> = {
+  // Income documents — accepted for income verification by SNAP, TANF, and Medicaid
+  INCOME_PAYSTUB: ['SNAP', 'TANF', 'MEDICAID'],
+  INCOME_W2: ['SNAP', 'TANF', 'MEDICAID'],
+  INCOME_1099: ['SNAP', 'TANF', 'MEDICAID'],
+  INCOME_SSA_LETTER: ['SSI', 'MEDICAID', 'SNAP'],
+  INCOME_UNEMPLOYMENT: ['SNAP', 'TANF', 'MEDICAID'],
+  INCOME_PENSION: ['SNAP', 'MEDICAID'],
+  INCOME_SELF_EMPLOYMENT: ['SNAP', 'TANF', 'MEDICAID'],
+  // Identity documents — accepted by all major safety-net programs requiring identity proof
+  IDENTITY_DRIVERS_LICENSE: ['SNAP', 'TANF', 'MEDICAID', 'SSI'],
+  IDENTITY_STATE_ID: ['SNAP', 'TANF', 'MEDICAID', 'SSI'],
+  IDENTITY_PASSPORT: ['SNAP', 'TANF', 'MEDICAID', 'SSI'],
+  IDENTITY_BIRTH_CERTIFICATE: ['SNAP', 'TANF', 'MEDICAID', 'SSI'],
+  IDENTITY_SOCIAL_SECURITY_CARD: ['SNAP', 'TANF', 'MEDICAID', 'SSI'],
+  // Residence documents — accepted for address verification by SNAP, TANF, Medicaid
+  RESIDENCE_LEASE: ['SNAP', 'TANF', 'MEDICAID'],
+  RESIDENCE_UTILITY_BILL: ['SNAP', 'TANF', 'MEDICAID'],
+  RESIDENCE_MORTGAGE_STATEMENT: ['SNAP', 'TANF', 'MEDICAID'],
+  RESIDENCE_MAIL: ['SNAP', 'TANF', 'MEDICAID'],
+  // Expense documents — multi-program where deduction rules overlap
+  EXPENSE_RENT_RECEIPT: ['SNAP'], // shelter deduction: SNAP only (7 CFR 273.9(d)(6))
+  EXPENSE_UTILITY_BILL: ['SNAP', 'LIHEAP'], // SNAP utility deduction + LIHEAP eligibility
+  EXPENSE_CHILDCARE_RECEIPT: ['TANF', 'SNAP'], // TANF participation + SNAP dependent care deduction
+  EXPENSE_MEDICAL_BILL: ['MEDICAID', 'SNAP'], // Medicaid claim + SNAP elderly/disabled deduction
+  // Citizenship / immigration documents — accepted by SNAP, TANF, Medicaid (qualified alien rules)
+  IMMIGRATION_I551: ['SNAP', 'TANF', 'MEDICAID'],
+  IMMIGRATION_I94: ['SNAP', 'TANF', 'MEDICAID'],
+  IMMIGRATION_NATURALIZATION: ['SNAP', 'TANF', 'MEDICAID'],
+  IMMIGRATION_WORK_PERMIT: ['SNAP', 'TANF', 'MEDICAID'],
+  // ABAWD work verification — SNAP only (7 CFR 273.24)
+  ABAWD_WORK_SCHEDULE: ['SNAP'],
+  ABAWD_EMPLOYER_LETTER: ['SNAP'],
+  ABAWD_TRAINING_ENROLLMENT: ['SNAP'],
+  // Extended expense / shelter deduction documents
+  EXPENSE_TELEPHONE_BILL: ['SNAP'], // SNAP telephone SUA — 7 CFR 273.9(d)(6)
+  EXPENSE_HEATING_OIL_INVOICE: ['SNAP', 'LIHEAP'], // SNAP utility deduction + LIHEAP eligibility
+  EXPENSE_UTILITY_DISCONNECT_NOTICE: ['SNAP', 'LIHEAP'], // SNAP utility deduction + LIHEAP crisis
+  EXPENSE_PROPERTY_TAX: ['SNAP'], // SNAP shelter deduction — 7 CFR 273.9(d)(7)
+  EXPENSE_HOMEOWNERS_INSURANCE: ['SNAP'], // SNAP shelter deduction — 7 CFR 273.9(d)(7)
+  EXPENSE_CHILD_SUPPORT_ORDER: ['SNAP', 'TANF'], // income/deduction for both programs
+  EXPENSE_MORTGAGE_INTEREST: ['SNAP'], // SNAP elderly/disabled shelter deduction
+  // Tax documents — VITA + EITC + CTC where applicable (26 U.S.C. §§ 32, 24, 7526)
+  TAX_W2: ['VITA', 'EITC', 'CTC'],
+  TAX_1099_MISC_NEC: ['VITA', 'EITC'],
+  TAX_1099_G: ['VITA', 'EITC'],
+  TAX_SCHEDULE_C: ['VITA', 'EITC'],
+  TAX_1099_INT_DIV: ['VITA'],
+  TAX_1098_T: ['VITA'],
+};
+
+/**
+ * Gemini-classified document subType → proof requirement type.
+ *
+ * This is the authoritative, classification-driven map applied AFTER validateDocumentProof
+ * returns a classified subType.  It collapses the pre-classification split between
+ * CONTEXT_REQUIREMENT_MAP (coarse upload context string) and DOCTYPE_REQUIREMENT_MAP
+ * (caller-supplied docType code) into a single post-classification source of truth.
+ *
+ * Usage: after validateDocumentProof returns, look up the classified subType here.
+ * If the result differs from the context-derived requirementType and confidence is high
+ * (≥ CONFIDENCE_REFINEMENT_THRESHOLD), re-run Z3 verification against the correct type.
+ * When confidence is below the threshold the mismatch is flagged as inferredRequirementType
+ * in the response for eligibility worker review without re-running the solver.
+ *
+ * SubType values mirror the DocumentSubType union in engine/neural/documentVision/types.ts.
+ * Subtypes with no deterministic proof-requirement mapping (SNAP_NOTICE, MEDICAID_CARD,
+ * SSI_NOTICE, HANDWRITTEN_STATEMENT, UNKNOWN) are intentionally excluded — they fall back
+ * to the pre-classification context/docType-derived requirementType.
+ *
+ * Exported for unit testing.
+ */
+export const SUBTYPE_REQUIREMENT_MAP: Readonly<
+  Record<string, ProofRequirementType>
+> = {
+  // Income documents (7 CFR 273.2(f)(3))
+  PAYSTUB: 'INCOME_VERIFICATION',
+  W2: 'INCOME_VERIFICATION',
+  SSA_AWARD_LETTER: 'INCOME_VERIFICATION',
+  UNEMPLOYMENT_STATEMENT: 'INCOME_VERIFICATION',
+  SELF_EMPLOYMENT_LEDGER: 'INCOME_VERIFICATION',
+  BANK_STATEMENT: 'INCOME_VERIFICATION',
+  VA_AWARD_LETTER: 'INCOME_VERIFICATION',
+  '1099_G': 'INCOME_VERIFICATION',
+  SSA_1099: 'INCOME_VERIFICATION',
+  CHILD_SUPPORT_ORDER: 'INCOME_VERIFICATION',
+  SCHEDULE_C: 'INCOME_VERIFICATION',
+  SCHEDULE_SE: 'INCOME_VERIFICATION',
+  // Tax documents (IRS Pub 4012 / 26 CFR 1.6012-1)
+  TAX_RETURN: 'TAX_DOCUMENT',
+  IRS_TAX_TRANSCRIPT: 'TAX_DOCUMENT',
+  CITY_WAGE_TAX_RETURN: 'TAX_DOCUMENT',
+  // Identity documents (7 CFR 273.2(f)(1)(viii))
+  DRIVERS_LICENSE: 'IDENTITY_VERIFICATION',
+  STATE_ID: 'IDENTITY_VERIFICATION',
+  BIRTH_CERTIFICATE: 'IDENTITY_VERIFICATION',
+  SOCIAL_SECURITY_CARD: 'IDENTITY_VERIFICATION',
+  PASSPORT: 'IDENTITY_VERIFICATION',
+  // Citizenship / immigration documents (7 CFR 273.4(a) / 8 CFR 274a.12)
+  GREEN_CARD: 'CITIZENSHIP_STATUS',
+  EAD: 'CITIZENSHIP_STATUS',
+  I94_ARRIVAL: 'CITIZENSHIP_STATUS',
+  TRIBAL_ENROLLMENT: 'CITIZENSHIP_STATUS',
+  DD214: 'CITIZENSHIP_STATUS',
+  // Residence documents (7 CFR 273.2(f)(1)(x))
+  LEASE_AGREEMENT: 'RESIDENCE_VERIFICATION',
+  RENT_RECEIPT: 'RESIDENCE_VERIFICATION',
+  MORTGAGE_STATEMENT: 'RESIDENCE_VERIFICATION',
+  PROPERTY_TAX: 'RESIDENCE_VERIFICATION',
+  PROPERTY_DEED: 'RESIDENCE_VERIFICATION',
+  SECTION_8_LETTER: 'RESIDENCE_VERIFICATION',
+  HOUSING_AUTHORITY_LETTER: 'RESIDENCE_VERIFICATION',
+  // Expense documents (7 CFR 273.9(d))
+  UTILITY_BILL: 'UTILITY_EXPENSE',
+  WATER_ACCOUNT_STATEMENT: 'UTILITY_EXPENSE',
+  MEDICAL_BILL: 'MEDICAL_EXPENSE',
+  PRESCRIPTION_RECEIPT: 'MEDICAL_EXPENSE',
+  DAYCARE_INVOICE: 'DEPENDENT_CARE_EXPENSE',
+  SCHOOL_TUITION: 'DEPENDENT_CARE_EXPENSE',
+};
+
+/**
+ * Minimum Gemini classification confidence required to automatically re-route
+ * Z3 verification to an inferred requirement type.  Below this threshold the
+ * inferred type is included in the response as `inferredRequirementType` for
+ * eligibility worker review but the original Z3 result is preserved.
+ *
+ * 0.7 aligns with the isValidProof confidence gate in documentProofValidation.service.ts.
+ * Exported for unit testing.
+ */
+export const CONFIDENCE_REFINEMENT_THRESHOLD = 0.7;
+
+/**
+ * Returns the subset of inferredPrograms whose perProgramVerification status
+ * is 'SAT' — i.e. the programs for which a verification-requirement-met record
+ * should be written and a document-completion notification should fire.
+ *
+ * Pure function; exported for unit testing.
+ *
+ * When the top-level Z3 result is SAT and no per-program override exists, all
+ * inferred programs share the same SAT status (fan-out attribution — one Z3 run
+ * covers all applicable programs per shared axiom semantics, per 7 CFR 273.2(f)(3),
+ * 45 CFR 261.2, and 42 CFR 435.945). Per-program overrides from programCodes
+ * validation can produce UNSAT for individual programs even when the aggregate
+ * result is SAT.
+ */
+export function filterSatPrograms(
+  inferredPrograms: string[],
+  perProgramVerification: Record<string, { status: string }>,
+): string[] {
+  return inferredPrograms.filter(
+    (prog) => perProgramVerification[prog]?.status === 'SAT',
+  );
+}
+
+/**
+ * Gemini-classified document subType → default program code (single-valued, backward compat).
+ * Applied when neither the caller nor DOCTYPE_PROGRAM_MAP can supply a program code.
+ * SubType values are the internal DocumentSubType codes returned by documentVision.service.ts.
+ * Exported for unit testing.
+ *
+ * NOTE: For multi-program routing use CLASSIFIED_SUBTYPE_PROGRAM_SET_MAP (below).
+ * This map is retained for backward-compatible single-value resolution only.
+ */
+export const CLASSIFIED_SUBTYPE_PROGRAM_MAP: Readonly<Record<string, string>> =
+  {
+    PAYSTUB: 'SNAP',
+    W2: 'SNAP',
+    TAX_RETURN: 'VITA',
+    SSA_AWARD_LETTER: 'SSI',
+    UNEMPLOYMENT_STATEMENT: 'SNAP',
+    SELF_EMPLOYMENT_LEDGER: 'SNAP',
+    DRIVERS_LICENSE: 'SNAP',
+    STATE_ID: 'SNAP',
+    PASSPORT: 'SNAP',
+    BIRTH_CERTIFICATE: 'SNAP',
+    SOCIAL_SECURITY_CARD: 'SNAP',
+    UTILITY_BILL: 'LIHEAP',
+    LEASE_AGREEMENT: 'SNAP',
+    RENT_RECEIPT: 'SNAP',
+    MORTGAGE_STATEMENT: 'SNAP',
+    MEDICAL_BILL: 'MEDICAID',
+    PRESCRIPTION_RECEIPT: 'MEDICAID',
+    DAYCARE_INVOICE: 'TANF',
+    SCHOOL_TUITION: 'TANF',
+  };
+
+/**
+ * Gemini-classified document subType → ALL applicable program codes (multi-program routing).
+ *
+ * Parallel to DOCTYPE_PROGRAM_SET_MAP but keyed on the Gemini-classified document subType
+ * (returned by documentVision.service.ts). Used for the default upload path where the frontend
+ * does not send an explicit documentType — Gemini classifies the document first, and then this
+ * map determines all programs the proof applies to.
+ *
+ * This ensures a paystub classified as PAYSTUB always returns inferredPrograms=['SNAP','TANF','MEDICAID']
+ * even when neither programHints nor documentType are present in the request.
+ *
+ * Statutory basis mirrors DOCTYPE_PROGRAM_SET_MAP:
+ *  - Income subTypes: 7 CFR 273.2(f)(3) (SNAP), 45 CFR 261.2 (TANF), 42 CFR 435.945 (Medicaid)
+ *  - Identity subTypes: 7 CFR 273.2(f)(1)(i) (SNAP), 42 CFR 435.910 (Medicaid), 20 CFR 416.200 (SSI)
+ *
+ * Exported for unit testing — keep in sync with CLASSIFIED_SUBTYPE_PROGRAM_MAP.
+ */
+export const CLASSIFIED_SUBTYPE_PROGRAM_SET_MAP: Readonly<
+  Record<string, readonly string[]>
+> = {
+  // Income subTypes — accepted by SNAP, TANF, and Medicaid for income verification
+  PAYSTUB: ['SNAP', 'TANF', 'MEDICAID'],
+  W2: ['SNAP', 'TANF', 'MEDICAID'],
+  TAX_RETURN: ['VITA'],
+  SSA_AWARD_LETTER: ['SSI', 'MEDICAID', 'SNAP'],
+  UNEMPLOYMENT_STATEMENT: ['SNAP', 'TANF', 'MEDICAID'],
+  SELF_EMPLOYMENT_LEDGER: ['SNAP', 'TANF', 'MEDICAID'],
+  // Identity subTypes — accepted by all major safety-net programs
+  DRIVERS_LICENSE: ['SNAP', 'TANF', 'MEDICAID', 'SSI'],
+  STATE_ID: ['SNAP', 'TANF', 'MEDICAID', 'SSI'],
+  PASSPORT: ['SNAP', 'TANF', 'MEDICAID', 'SSI'],
+  BIRTH_CERTIFICATE: ['SNAP', 'TANF', 'MEDICAID', 'SSI'],
+  SOCIAL_SECURITY_CARD: ['SNAP', 'TANF', 'MEDICAID', 'SSI'],
+  // Expense/residence subTypes
+  UTILITY_BILL: ['SNAP', 'LIHEAP'],
+  LEASE_AGREEMENT: ['SNAP', 'TANF', 'MEDICAID'],
+  RENT_RECEIPT: ['SNAP'],
+  MORTGAGE_STATEMENT: ['SNAP', 'TANF', 'MEDICAID'],
+  MEDICAL_BILL: ['MEDICAID', 'SNAP'],
+  PRESCRIPTION_RECEIPT: ['MEDICAID', 'SNAP'],
+  DAYCARE_INVOICE: ['TANF', 'SNAP'],
+  SCHOOL_TUITION: ['TANF', 'SNAP'],
+};
+
+/**
+ * POST /api/documents/intelligent-upload
+ * Universal upload endpoint for ALL contexts
+ */
+/** @apiDoc {"title":"Create Intelligent Upload","auth":"user","description":"Creates a new intelligent upload record. Requires authentication."} */
+intelligentUploadRouter.post(
+  '/intelligent-upload',
+  requireAuth,
+  uploadRateLimiter,
+  upload.single('file'),
+  applyUploadPermissions,
+  cleanupUploadOnFinish,
+  validateFileSignature,
+  avScanMiddleware,
+  asyncHandler(
+    async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ): Promise<unknown> => {
+      try {
+        const file = req.file;
+        const {
+          context,
+          caseId,
+          householdId,
+          documentType: docTypeCode,
+        } = req.body;
+
+        // FormData clients (UniversalDocumentUpload) post programHints via repeated
+        // formData.append('programHints[]', hint) calls — multer stores these under
+        // req.body['programHints[]'], not req.body.programHints. Accept both key forms
+        // so JSON-body API callers (programHints as array) also work correctly.
+        const rawHints = req.body['programHints[]'] ?? req.body.programHints;
+        const programHints: string[] = rawHints
+          ? Array.isArray(rawHints)
+            ? rawHints.map(String)
+            : [String(rawHints)]
+          : [];
+        const user = req.user;
+
+        if (!file) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'No file uploaded' });
+        }
+
+        const mimeType = file.mimetype;
+        const fileBuffer = await getFileBuffer(file);
+        const base64Data = fileBuffer.toString('base64');
+
+        // Resolve requirement type — explicit docTypeCode takes priority over context.
+        // If docTypeCode is supplied but unroutable, return NEEDS_REVIEW immediately
+        // rather than silently defaulting to INCOME_VERIFICATION (DOC-003 / DOC-010 fix).
+        let requirementType: ProofRequirementType | undefined;
+
+        if (docTypeCode) {
+          const mapped = DOCTYPE_REQUIREMENT_MAP[docTypeCode as string];
+          if (!mapped) {
+            logger.warn(
+              'Intelligent upload: unroutable document type code — eligibility worker review required',
+              {
+                service: 'intelligentUpload',
+                action: 'unmappedDocTypeNeedsReview',
+                docTypeCode,
+              },
+            );
+            return res.json({
+              documentId: `unrouted-${nanoid(12)}`,
+              documentType: 'UNKNOWN',
+              confidence: 0,
+              extractedFields: [],
+              verifiedRequirements: [],
+              z3TraceId: null,
+              storedToAccount: false,
+              needsReview: true,
+              unresolvedDocType: String(docTypeCode),
+              humanReadableExplanation: `Document type code "${String(docTypeCode)}" is not mapped to a proof requirement type. EligibilityWorker review is required to classify and route this document before automated Z3 validation can run.`,
+            });
+          }
+          requirementType = mapped;
+        } else {
+          const contextMapped = CONTEXT_REQUIREMENT_MAP[context as string];
+          if (!contextMapped) {
+            logger.warn(
+              'Intelligent upload: unrecognised upload context — eligibility worker review required',
+              {
+                service: 'intelligentUpload',
+                action: 'unknownContextNeedsReview',
+              },
+            );
+            return res.json({
+              documentId: `unrouted-${nanoid(12)}`,
+              documentType: 'UNKNOWN',
+              confidence: 0,
+              extractedFields: [],
+              verifiedRequirements: [],
+              z3TraceId: null,
+              storedToAccount: false,
+              needsReview: true,
+              unresolvedContext: String(context),
+              humanReadableExplanation: `Upload context "${String(context)}" is not recognised. EligibilityWorker review is required to determine the correct proof requirement type.`,
+            });
+          }
+          requirementType = contextMapped;
+        }
+
+        // Resolve program code — from programHints or explicit body param (optional).
+        // When not supplied, classification runs first and the program is inferred afterward
+        // from DOCTYPE_PROGRAM_MAP (docTypeCode) or CLASSIFIED_SUBTYPE_PROGRAM_MAP (Gemini result).
+        // Industry-standard document-AI pipelines (Google Document AI, AWS Textract, Azure Form
+        // Recognizer) classify first and route to a program as a downstream step.
+        const rawProgramCode =
+          programHints && Array.isArray(programHints) && programHints.length > 0
+            ? String(programHints[0])
+            : req.body.programCode
+              ? String(req.body.programCode)
+              : null;
+
+        // Normalize and validate ALL caller-supplied program codes up-front.
+        // Multi-hint callers (programHints[]) must have every entry validated — not just the first.
+        // Unknown codes go to NEEDS_REVIEW so no wrong axiom set is applied.
+        const callerSuppliedPrograms: string[] =
+          programHints && programHints.length > 0
+            ? programHints.map((h) => String(h).toUpperCase())
+            : rawProgramCode
+              ? [String(rawProgramCode).toUpperCase()]
+              : [];
+
+        if (callerSuppliedPrograms.length > 0) {
+          const invalidCodes = callerSuppliedPrograms.filter(
+            (p) => !VALID_INTELLIGENT_UPLOAD_PROGRAM_CODES.has(p),
+          );
+          if (invalidCodes.length > 0) {
+            logger.warn(
+              'Intelligent upload: unrecognized program code(s) in hints — eligibility worker review required',
+              {
+                service: 'intelligentUpload',
+                action: 'invalidProgramCodeNeedsReview',
+                invalidCodes,
+              },
+            );
+            return res.json({
+              documentId: `unrouted-${nanoid(12)}`,
+              documentType: 'UNKNOWN',
+              confidence: 0,
+              extractedFields: [],
+              verifiedRequirements: [],
+              z3TraceId: null,
+              storedToAccount: false,
+              needsReview: true,
+              humanReadableExplanation: `Unrecognized benefit program(s): ${invalidCodes.join(', ')}. Accepted values: ${[...VALID_INTELLIGENT_UPLOAD_PROGRAM_CODES].join(', ')}. EligibilityWorker review required.`,
+            });
+          }
+        }
+
+        // Pre-classification program code: primary hint or explicit body param (for neural hint),
+        // inferred from docTypeCode if available, or empty string (no program context).
+        const preclassProgramCode =
+          callerSuppliedPrograms[0] ??
+          (docTypeCode
+            ? DOCTYPE_PROGRAM_MAP[docTypeCode as string]
+            : undefined) ??
+          '';
+
+        // Pre-classification program set: passed to the validator so per-program results are
+        // populated even in the no-hints path. Resolution order:
+        //  1. Caller-supplied hints (already validated above)
+        //  2. DOCTYPE_PROGRAM_SET_MAP lookup when docTypeCode is known (pre-classification)
+        //  3. undefined — will be inferred post-classification from the Gemini subType
+        const preClassProgramCodes: string[] | undefined =
+          callerSuppliedPrograms.length > 0
+            ? callerSuppliedPrograms
+            : docTypeCode && DOCTYPE_PROGRAM_SET_MAP[docTypeCode as string]
+              ? [...DOCTYPE_PROGRAM_SET_MAP[docTypeCode as string]]
+              : undefined;
+
+        // Resolve state code from tenant middleware — no silent 'us' default.
+        // For authenticated uploads the tenant context must supply the jurisdiction.
+        const resolvedStateCode = req.tenant?.tenant?.jurisdictionCode;
+        if (!resolvedStateCode) {
+          logger.warn(
+            'Intelligent upload: no state code in tenant context — eligibility worker review required',
+            {
+              service: 'intelligentUpload',
+              action: 'missingStateCodeNeedsReview',
+            },
+          );
+          return res.json({
+            documentId: `unrouted-${nanoid(12)}`,
+            documentType: 'UNKNOWN',
+            confidence: 0,
+            extractedFields: [],
+            verifiedRequirements: [],
+            z3TraceId: null,
+            storedToAccount: false,
+            needsReview: true,
+            humanReadableExplanation:
+              'Jurisdiction (state) context is not available for this session. EligibilityWorker review required to route this document to the correct state policy engine.',
+          });
+        }
+
+        // Stage 1 & 2: Classification (Gemini OCR) + Z3 symbolic verification.
+        // programCode is passed as a hint to the neural layer — an empty string means
+        // "classify without program context"; the result is still valid.
+        // programCodes is the full pre-classification program set: callerSuppliedPrograms,
+        // DOCTYPE_PROGRAM_SET_MAP lookup, or undefined (Gemini subType inference runs post-call).
+        let validationResult =
+          await documentProofValidationService.validateDocumentProof({
+            documentBase64: base64Data,
+            mimeType,
+            requirementType: requirementType as ProofRequirementType,
+            programCode: preclassProgramCode as ProgramCode,
+            jurisdictionCode: resolvedStateCode as JurisdictionCode | undefined,
+            caseId: caseId?.toString(),
+            programCodes: preClassProgramCodes as ProgramCode[] | undefined,
+          });
+
+        // Post-classification requirementType refinement (SUBTYPE_REQUIREMENT_MAP).
+        //
+        // SUBTYPE_REQUIREMENT_MAP is the authoritative classification-driven source that
+        // collapses the pre-classification CONTEXT_REQUIREMENT_MAP / DOCTYPE_REQUIREMENT_MAP
+        // split into a single post-classification routing decision.
+        //
+        // Example: context="multi-benefit" pre-routes to INCOME_VERIFICATION, but if Gemini
+        // classifies the document as DRIVERS_LICENSE the correct type is IDENTITY_VERIFICATION.
+        //
+        // Decision logic:
+        //   confidence ≥ CONFIDENCE_REFINEMENT_THRESHOLD → re-run Z3 against correct type;
+        //     response includes inferredRequirementType + requirementType is updated.
+        //   confidence <  CONFIDENCE_REFINEMENT_THRESHOLD → flag for eligibility worker review;
+        //     response includes inferredRequirementType; original Z3 result is preserved.
+        const classifiedSubType = validationResult.documentClassification
+          .subType as string;
+        const classifiedConfidence =
+          validationResult.documentClassification.confidence;
+        const subtypeInferredRequirementType = SUBTYPE_REQUIREMENT_MAP[
+          classifiedSubType
+        ] as ProofRequirementType | undefined;
+        let inferredRequirementType: ProofRequirementType | undefined;
+        // Captures the pre-classification routing decision (context/docType-derived requirementType)
+        // before it is potentially overwritten by the high-confidence subtype correction.
+        // Included in the response as `originalRequirementType` so the UI can render
+        // "auto-corrected from <originalRequirementType> to <inferredRequirementType>".
+        let originalRequirementType: ProofRequirementType | undefined;
+
+        if (
+          subtypeInferredRequirementType &&
+          subtypeInferredRequirementType !== requirementType
+        ) {
+          inferredRequirementType = subtypeInferredRequirementType;
+          originalRequirementType = requirementType;
+
+          if (classifiedConfidence >= CONFIDENCE_REFINEMENT_THRESHOLD) {
+            // High confidence: re-run Z3 verification against the corrected requirement type.
+            // Pass the already-classified result so the service skips the Gemini OCR step —
+            // the classification and extracted facts are stable across identical document bytes;
+            // only the Z3 constraint set changes when the requirementType is corrected.
+            logger.info(
+              'Post-classification requirementType refinement: re-running Z3 against corrected type',
+              {
+                service: 'intelligentUpload',
+                action: 'requirementTypeRefined',
+                originalRequirementType: requirementType,
+                inferredRequirementType,
+                classifiedSubType,
+                confidence: classifiedConfidence,
+              },
+            );
+            const refinementPreClassified: PreClassifiedResult = {
+              classification: validationResult.documentClassification,
+              extractedFacts: validationResult.extractedFacts,
+            };
+            validationResult =
+              await documentProofValidationService.validateDocumentProof({
+                documentBase64: base64Data,
+                mimeType,
+                requirementType: inferredRequirementType,
+                programCode: preclassProgramCode as ProgramCode,
+                jurisdictionCode: resolvedStateCode,
+                caseId: caseId?.toString(),
+                preClassifiedResult: refinementPreClassified,
+              });
+            requirementType = inferredRequirementType;
+          } else {
+            // Low confidence: preserve original Z3 result; surface mismatch for eligibility-worker.
+            logger.warn(
+              'Post-classification requirementType mismatch — low confidence, flagging for HITL review',
+              {
+                service: 'intelligentUpload',
+                action: 'requirementTypeMismatchLowConfidence',
+                originalRequirementType: requirementType,
+                inferredRequirementType,
+                classifiedSubType,
+                confidence: classifiedConfidence,
+              },
+            );
+          }
+        }
+
+        // Resolve final program code post-classification.
+        // Priority: (1) explicit caller-supplied → already in preclassProgramCode
+        //           (2) docTypeCode lookup → already in preclassProgramCode
+        //           (3) Gemini-classified subType lookup
+        //           (4) SNAP fallback (broadest safety-net program)
+        const programCode =
+          (preclassProgramCode || undefined) ??
+          CLASSIFIED_SUBTYPE_PROGRAM_MAP[classifiedSubType] ??
+          'SNAP';
+
+        // Resolve the full set of inferred programs — multi-valued in all paths.
+        // Resolution order:
+        //  1. preClassProgramCodes: caller hints OR DOCTYPE_PROGRAM_SET_MAP[docTypeCode]
+        //     (these were passed as programCodes to the validator; perProgramResults is populated)
+        //  2. CLASSIFIED_SUBTYPE_PROGRAM_SET_MAP[classifiedSubType]: multi-program set inferred from
+        //     Gemini classification (default frontend path — no documentType, no programHints).
+        //     A PAYSTUB returns ['SNAP','TANF','MEDICAID']; DRIVERS_LICENSE returns
+        //     ['SNAP','TANF','MEDICAID','SSI']. perProgramVerification is synthesized below from
+        //     the single Z3 result (requirement-type-driven, not program-specific — one Z3 run
+        //     is fan-out attributed to all applicable programs per shared axiom semantics).
+        //  3. Single programCode fallback (unknown subType — should not occur in practice).
+        const inferredPrograms: string[] = preClassProgramCodes ??
+          (CLASSIFIED_SUBTYPE_PROGRAM_SET_MAP[classifiedSubType]
+            ? [...CLASSIFIED_SUBTYPE_PROGRAM_SET_MAP[classifiedSubType]]
+            : null) ?? [programCode];
+
+        // Build per-program verification results.
+        // Z3 runs on the requirement type (not program-specific axioms), so the SAT/UNSAT
+        // result is identical across programs — what differs is which programs claim the
+        // proof. perProgramVerification makes this explicit for callers that need to update
+        // multiple program records after a single upload. When preClassProgramCodes was supplied,
+        // the service populated perProgramResults; for the Gemini-only path, synthesize from
+        // the single validation status (fan-out attribution — one Z3 run covers all programs).
+        const perProgramVerification: Record<string, { status: string }> = {};
+        for (const prog of inferredPrograms) {
+          perProgramVerification[prog] = {
+            status:
+              validationResult.perProgramResults?.[prog]?.status ??
+              validationResult.status,
+          };
+        }
+
+        // Stage 3: Persist to user record
+        let storedToAccount = false;
+        let documentId = validationResult.traceId;
+
+        if (user) {
+          const newDoc = await intelligentDocumentStoreService.storeDocument({
+            uploadedBy: user.id,
+            householdId: householdId ? parseInt(householdId) : undefined,
+            caseId: caseId ? parseInt(caseId) : undefined,
+            documentType: validationResult.documentClassification.subType,
+            fileName: file.originalname,
+            filename: file.originalname,
+            mimeType,
+            fileSize: file.size,
+            extractedData: validationResult.extractedFacts,
+            verificationStatus: 'pending',
+            z3TraceId: validationResult.traceId,
+            benefitProgramId: programCode,
+            metadata: {
+              context,
+              validationResult,
+            },
+          });
+
+          documentId = newDoc.id;
+          storedToAccount = true;
+
+        }
+
+        // Stage 4: Response
+        // inferredRequirementType is included when the classified subType implied a different
+        // proof requirement than the pre-classification context/docType routing produced.
+        // When confidence was high enough the Z3 result has already been re-run against the
+        // correct type (requirementTypeRefined: true); when confidence was low it is surfaced
+        // for eligibility worker review (requirementTypeRefined: false).
+        // originalRequirementType records the pre-classification routing decision so the UI
+        // can show "auto-corrected from X to Y" without a second lookup.
+        const verdictStatus = 'NEEDS_REVIEW' as const;
+
+        res.json({
+          documentId,
+          documentType: validationResult.documentClassification.subType,
+          confidence: validationResult.documentClassification.confidence,
+          extractedFields: validationResult.extractedFacts,
+          verifiedRequirements: [],
+          z3TraceId: validationResult.traceId,
+          storedToAccount,
+          humanReadableExplanation: validationResult.humanReadableExplanation,
+          verdictStatus,
+          reviewStatus: 'PENDING_HUMAN_REVIEW',
+          needsReview: true,
+          automatedAssessmentStatus: validationResult.status,
+          verdictCitations: (validationResult.legalCitations ?? []).map(
+            (c: { citation: string }) => c.citation,
+          ),
+          // Surface the failing requirement type on non-ACCEPTED verdicts so the
+          // applicant UI can show a human-readable label ("Income Verification")
+          // rather than a raw status code.
+          ...(requirementType !== undefined && {
+            failingRequirementType: requirementType,
+          }),
+          // Multi-program routing fields (Task #8708)
+          programCode,
+          inferredPrograms,
+          perProgramVerification,
+          ...(inferredRequirementType !== undefined && {
+            inferredRequirementType,
+            requirementTypeRefined: inferredRequirementType === requirementType,
+            // The pre-classification context/docType-derived requirement type, captured before
+            // any subtype-driven correction. Lets the UI render
+            // "auto-corrected from <originalRequirementType> to <inferredRequirementType>".
+            originalRequirementType,
+          }),
+        });
+      } catch (error) {
+        logger.error('Intelligent upload error', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        next(error);
+      }
+    },
+  ),
+);
+
+/**
+ * GET /api/documents/my-profile
+ * Aggregates all extracted fields from authenticated user's documents
+ */
+/** @apiDoc {"title":"List My Profile","auth":"user","description":"Returns a list of my profile records in the Documents domain. Requires authentication."} */
+intelligentUploadRouter.get(
+  '/my-profile',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = req.user!;
+
+      const userDocs =
+        await intelligentDocumentStoreService.getUserVerifiedDocuments(user.id);
+
+      const profile: Record<string, unknown> = {};
+      const sources: Record<string, unknown> = {};
+
+      const predicateMap: Record<string, string> = {
+        has_full_name: 'fullName',
+        income_amount: 'grossMonthlyIncome',
+        has_address: 'streetAddress',
+        weekly_hours_worked: 'weeklyHours',
+      };
+
+      for (const doc of userDocs) {
+        const extractedFacts = Array.isArray(doc.extractedData)
+          ? doc.extractedData
+          : [];
+        if (Array.isArray(extractedFacts)) {
+          for (const fact of extractedFacts) {
+            const profileField =
+              predicateMap[fact.predicateName] || fact.predicateName;
+            if (!profile[profileField]) {
+              profile[profileField] = fact.value;
+              sources[profileField] = {
+                documentId: doc.id,
+                documentType: doc.documentType,
+                extractedAt: doc.createdAt,
+                confidence: fact.confidence,
+              };
+            }
+          }
+        }
+      }
+
+      res.json({ profile, sources });
+    } catch (error) {
+      logger.error('Error fetching user profile from documents', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * POST /api/documents/link-to-application
+ */
+/** @apiDoc {"title":"Create Link To Application","auth":"user","description":"Creates a new link to application record. Requires authentication."} */
+export async function linkDocumentsToApplication(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+    try {
+      const { caseId } = req.body;
+      const user = req.user!;
+      const targetCaseId = typeof caseId === 'number' || typeof caseId === 'string'
+        ? Number(caseId)
+        : NaN;
+      if (!Number.isSafeInteger(targetCaseId) || targetCaseId <= 0) {
+        res
+          .status(400)
+          .json({ success: false, error: 'A valid caseId is required' });
+        return;
+      }
+
+      const caseAccess = await caseOwnershipService.verifyClientCaseAccess(
+        user.id,
+        targetCaseId,
+      );
+      if (!caseAccess.authorized) {
+        res.status(404).json({ success: false, error: 'Case not found' });
+        return;
+      }
+
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+      const eligibleDocs =
+        await intelligentDocumentStoreService.getEligibleDocumentsForLinking(
+          user.id,
+          thirtyDaysAgo,
+        );
+
+      for (const doc of eligibleDocs) {
+        await intelligentDocumentStoreService.updateDocumentCase(
+          doc.id,
+          targetCaseId,
+        );
+
+        const exists =
+          await intelligentDocumentStoreService.checkVerificationRequirementExists(
+            doc.z3TraceId || '',
+            targetCaseId.toString(),
+          );
+
+        if (!exists && doc.z3TraceId) {
+          await intelligentDocumentStoreService.createVerificationRequirementMet(
+            {
+              id: `vrm-${nanoid(12)}`,
+              verificationId: doc.z3TraceId,
+              requirementId: 'LINKED_EVIDENCE',
+              clientCaseId: targetCaseId.toString(),
+              metAt: new Date(),
+              isActive: true,
+            },
+          );
+        }
+      }
+
+      res.json({ success: true, linkedCount: eligibleDocs.length });
+    } catch (error) {
+      logger.error('Error linking documents to application', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      next(error);
+    }
+}
+
+intelligentUploadRouter.post(
+  '/link-to-application',
+  requireAuth,
+  asyncHandler(linkDocumentsToApplication),
+);

@@ -1,0 +1,78 @@
+ALTER TABLE jawn_iee.local_tax_rates
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.federal_tax_brackets
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.maryland_tax_rates
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.maryland_county_tax_rates
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.maryland_state_credits
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.ctc_rules
+  ADD COLUMN effective_date date,
+  ADD COLUMN expires_at date,
+  ADD COLUMN is_active boolean NOT NULL DEFAULT true,
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN phase_out_increment_cents integer;
+
+ALTER TABLE jawn_iee.eitc_tables
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.federal_standard_deductions
+  ADD COLUMN is_active boolean NOT NULL DEFAULT true,
+  ADD COLUMN effective_date date,
+  ADD COLUMN expires_at date,
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp;
+
+ALTER TABLE jawn_iee.state_tax_brackets
+  ADD COLUMN effective_date date,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.state_tax_credits
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN effective_date date,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.jurisdiction_eitc_rates
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.education_credit_config
+  ADD COLUMN calculation_parameters jsonb,
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN effective_date date,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.standard_deductions
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN effective_date date,
+  ADD COLUMN expires_at date;
+
+ALTER TABLE jawn_iee.self_employment_tax_config
+  ADD COLUMN approved_by varchar(255),
+  ADD COLUMN approved_at timestamp,
+  ADD COLUMN effective_date date,
+  ADD COLUMN expires_at date;

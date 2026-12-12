@@ -1,0 +1,203 @@
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {hasNumericFplPolicyLiteral} from '../../z3/unresolvedFplPolicyGuard';
+import type {PolicySnapshotRule} from './types';
+
+type IncomeProgram = 'SNAP' | 'WIC' | 'TANF' | 'CHIP' | 'MEDICAID' | 'CCDF';
+export type MedicaidIncomeGroup = 'adult' | 'children' | 'pregnant';
+
+interface IncomeRuleBinding {
+  parameterKey: string;
+  name: string;
+  matches: RegExp;
+  leftOperand?: string;
+  excludes?: RegExp;
+}
+
+const SNAP_BINDINGS: IncomeRuleBinding[] = [
+  {
+    parameterKey: 'SNAP.gross_income_limit_pct',
+    name: 'gross',
+    matches:
+      /snap.*(?:gross.*income|income.*gross|bbce_(?:tier|flat|gross|income))/i,
+  },
+  {
+    parameterKey: 'SNAP.net_income_limit_pct',
+    name: 'net',
+    matches: /snap.*(?:net.*income|income.*net)|net.*income.*snap/i,
+    leftOperand: 'netMonthlyIncome',
+  },
+];
+
+const PROGRAM_BINDINGS: Record<
+  Exclude<IncomeProgram, 'SNAP' | 'MEDICAID'>,
+  IncomeRuleBinding
+> = {
+  WIC: {
+    parameterKey: 'WIC.income_limit_fpl_pct',
+    name: 'gross',
+    matches: /wic.*income|income.*wic/i,
+  },
+  TANF: {
+    parameterKey: 'TANF.tanf_gross_income_fpl_pct',
+    name: 'gross',
+    matches: /tanf.*income|income.*tanf/i,
+  },
+  CHIP: {
+    parameterKey: 'CHIP.income_limit_fpl_pct',
+    name: 'gross',
+    matches: /chip.*income|income.*chip/i,
+  },
+  CCDF: {
+    parameterKey: 'CCDF.ccdf_monthly_income_limit_{householdSize}person',
+    name: 'gross',
+    matches: /ccdf.*(?:income|limit)|(?:income|limit).*ccdf/i,
+    leftOperand: 'grossMonthlyIncome',
+  },
+};
+
+const MEDICAID_BINDINGS: Array<
+  IncomeRuleBinding & {name: MedicaidIncomeGroup}
+> = [
+  {
+    parameterKey: 'MEDICAID.income_limit_pct',
+    name: 'adult',
+    matches: /adult|magi|expansion/i,
+    excludes: /child|pregnan/i,
+    leftOperand: 'magiIncome',
+  },
+  {
+    parameterKey: 'MEDICAID.children_income_limit_fpl_pct',
+    name: 'children',
+    matches: /child|pediatric/i,
+    leftOperand: 'magiIncome',
+  },
+  {
+    parameterKey: 'MEDICAID.pregnant_income_limit_fpl_pct',
+    name: 'pregnant',
+    matches: /pregnan/i,
+    leftOperand: 'magiIncome',
+  },
+];
+
+function matchesBinding(
+  binding: IncomeRuleBinding,
+  rule: PolicySnapshotRule,
+): boolean {
+  const identity = `${rule.ruleId} ${rule.fieldName}`;
+  return (
+    binding.matches.test(identity) &&
+    !(binding.excludes?.test(identity) ?? false)
+  );
+}
+
+export function getRequiredMedicaidIncomeGroups(
+  rules: readonly PolicySnapshotRule[],
+): MedicaidIncomeGroup[] {
+  return MEDICAID_BINDINGS.filter(binding =>
+    rules.some(rule => matchesBinding(binding, rule)),
+  ).map(binding => binding.name);
+}
+
+function bindingsFor(
+  program: IncomeProgram,
+  rules: readonly PolicySnapshotRule[],
+): IncomeRuleBinding[] {
+  if (program === 'SNAP') return SNAP_BINDINGS;
+  if (program === 'MEDICAID') {
+    return MEDICAID_BINDINGS.filter(binding =>
+      rules.some(rule => matchesBinding(binding, rule)),
+    );
+  }
+  return [PROGRAM_BINDINGS[program]];
+}
+
+export function resolveProgramIncomeZ3Rules(
+  rules: readonly (PolicySnapshotRule & {z3Logic?: string})[],
+  jurisdictionCode: string,
+  programCode: string,
+  asOfDate: string,
+  resolvedLimits: Readonly<Record<string, number>> = {},
+): Array<PolicySnapshotRule & {z3Logic: string}> {
+  const normalizedProgram = programCode
+    .toUpperCase()
+    .replace(/^(NYC_|NY_)/, '');
+  if (
+    !['SNAP', 'WIC', 'TANF', 'CHIP', 'MEDICAID', 'CCDF'].includes(
+      normalizedProgram,
+    )
+  ) {
+    if (rules.some(hasNumericFplPolicyLiteral)) {
+      throw new ManualReviewRequiredError(
+        {
+          key: `${normalizedProgram.toLowerCase()}.income_limit_fpl_pct`,
+          jurisdictionCode,
+          asOfDate,
+        },
+        'missing',
+      );
+    }
+    return rules.map(rule => ({
+      ...rule,
+      z3Logic:
+        rule.z3Logic ?? (typeof rule.value === 'string' ? rule.value : ''),
+    }));
+  }
+
+  const incomeProgram = normalizedProgram as IncomeProgram;
+  const bindings = bindingsFor(incomeProgram, rules);
+  const matchesAnyBinding = (rule: PolicySnapshotRule): boolean =>
+    bindings.some(binding => matchesBinding(binding, rule));
+  const unmatchedNumericFplRule = rules.find(
+    rule => hasNumericFplPolicyLiteral(rule) && !matchesAnyBinding(rule),
+  );
+  if (unmatchedNumericFplRule) {
+    throw new ManualReviewRequiredError(
+      {
+        key: `${incomeProgram.toLowerCase()}.income_limit_fpl_pct`,
+        jurisdictionCode,
+        asOfDate,
+      },
+      'missing',
+    );
+  }
+  const retainedRules = rules
+    .filter(rule => !matchesAnyBinding(rule))
+    .map(rule => ({
+      ...rule,
+      z3Logic:
+        rule.z3Logic ?? (typeof rule.value === 'string' ? rule.value : ''),
+    }));
+  const parameterizedRules = bindings.map(binding => {
+    const matchingRules = rules.filter(rule => matchesBinding(binding, rule));
+    const sourceRule =
+      matchingRules.find(rule => rule.source !== 'federal') ?? matchingRules[0];
+    if (!sourceRule) {
+      throw new ManualReviewRequiredError(
+        {key: binding.parameterKey, jurisdictionCode, asOfDate},
+        'missing',
+      );
+    }
+    if (!Number.isFinite(resolvedLimits[binding.name])) {
+      throw new ManualReviewRequiredError(
+        {key: binding.parameterKey, jurisdictionCode, asOfDate},
+        'missing',
+      );
+    }
+    const predicateName = `${incomeProgram.toLowerCase()}${binding.name[0].toUpperCase()}${binding.name.slice(1)}IncomeLimitCents`;
+    const z3Logic = `(assert (<= ${binding.leftOperand ?? 'grossMonthlyIncome'} ${predicateName}))`;
+    return {
+      ...sourceRule,
+      ruleId: `${jurisdictionCode.toLowerCase()}_${incomeProgram.toLowerCase()}_${binding.name}_income_parameter`,
+      description:
+        'Household gross monthly income is compared with the effective parameter resolved for this jurisdiction and case.',
+      regulatoryText:
+        'The household-specific income limit is supplied by the approved effective-dated parameter record.',
+      fieldName: `${incomeProgram.toLowerCase()}.${binding.name}_income_limit.parameterized`,
+      operator: 'formal',
+      value: z3Logic,
+      z3Logic,
+    };
+  });
+
+  return [...retainedRules, ...parameterizedRules];
+}

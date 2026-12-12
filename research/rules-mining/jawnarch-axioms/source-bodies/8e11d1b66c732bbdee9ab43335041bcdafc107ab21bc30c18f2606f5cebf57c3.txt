@@ -1,0 +1,896 @@
+import { z } from 'zod';
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { validateBody } from '../../../middleware/validateBody';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { applicationSubmissionService } from '../../../../cases/applications/applicationSubmission.service';
+import { caseDataService } from '../../../../cases/determinations/caseData.service';
+import { householdService } from '../../../../cases/households/household.service';
+import { caseworkWorkflowService } from '../../../../cases/workflow/caseworkWorkflow.service';
+import { normaliseToBcp47 } from '@workspace/domain-contracts/language-options';
+import { getDb } from '../../../infrastructure/database';
+import { eq, and } from 'drizzle-orm';
+import { logger } from '../../../shared/logger.service';
+import { updateBookingLanguageOnCase } from '../../../../communications/interpreter/interpreterBooking.service';
+import { researchPatternsIntegrationService } from '../../../../engine/policy/research/researchPatternsIntegration.service';
+import { tryAdapterSubmit } from '../../../utils/adapterSubmit';
+import { PROGRAM_ADMINISTRATION_LEVEL } from '../../../../shared/schema/programs';
+import type { ProgramCode } from '../../../../shared/schema/programs';
+import { hashSessionToken } from '../../../utils/sessionTokenHash';
+
+const router = Router({ mergeParams: true });
+
+const FEDERAL_DEFAULTS = { jurisdictionCode: 'US' } as const;
+
+const multiBenefitApplicationSchema = z
+  .object({
+    program: z.literal('multi-benefit'),
+    applicant: z.object({}).passthrough(),
+    householdMembers: z.array(z.object({}).passthrough()).optional(),
+    selectedPrograms: z.array(z.string()).min(1),
+    programSupplements: z.object({}).passthrough().optional(),
+    screeningResults: z.array(z.object({}).passthrough()).optional(),
+    signature: z.object({}).passthrough().optional(),
+    submittedAt: z.string().optional(),
+    turnstileToken: z.string().optional(),
+    uploadedDocumentIds: z.array(z.string()).optional(),
+  })
+  .passthrough();
+
+const MULTI_BENEFIT_PROGRAM_MAP: Record<string, string> = {
+  SNAP: 'snap',
+  MEDICAID: 'medicaid',
+  TANF: 'tanf',
+  LIHEAP: 'liheap',
+  // OHEP is NOT in this map — it is jurisdiction-aware and resolved below in
+  // resolveOhepProgramCode() because each jurisdiction that administers LIHEAP
+  // energy assistance has its own program code (MD → 'md_ohep', PA → 'pa_liheap', etc.).
+  WIC: 'wic',
+  SSI: 'ssi',
+  SEBT: 'sebt',
+  // 42 U.S.C. §§ 1397aa–1397mm; 42 CFR § 435.912(c)(3)
+  CHIP: 'chip',
+  // 42 U.S.C. § 1758(b); 7 CFR § 245.6
+  NSLP: 'nslp',
+  // 47 CFR § 54.401 — Lifeline phone/broadband support
+  LIFELINE: 'lifeline',
+  // 42 U.S.C. § 1437f — Section 8 Housing Choice Voucher; 24 CFR § 982.204
+  SECTION_8: 'section_8',
+};
+
+/**
+ * Maps a jurisdiction code to the canonical program_code for LIHEAP-family
+ * energy assistance when submitted under the OHEP key.
+ *
+ * OHEP (Office of Home Energy Programs) is Maryland's administering agency for
+ * LIHEAP. Other jurisdictions use their own program codes.  Federal/unknown
+ * jurisdictions fall back to generic 'liheap'.
+ *
+ * 42 U.S.C. § 8624 — state plan requirements for LIHEAP administration.
+ * shared/schema/enums.ts programEnum contains all valid jurisdiction codes.
+ */
+function resolveOhepProgramCode(jurisdictionCode: string): string {
+  const JURISDICTION_LIHEAP_MAP: Record<string, string> = {
+    MD: 'md_ohep', // 42 U.S.C. § 8624; COMAR 07.01.10 — OHEP administers LIHEAP in MD
+    PA: 'pa_liheap', // 62 Pa. C.S. § 432 — Pennsylvania LIHEAP
+  };
+  return JURISDICTION_LIHEAP_MAP[jurisdictionCode] ?? 'ohep';
+}
+
+/** @apiDoc {"title":"Create Multi Benefit","auth":"none","description":"Creates a new multi benefit record. No authentication required.","requestShape":{"program":"required","applicant":"required","householdMembers":"optional","selectedPrograms":"required","programSupplements":"optional","screeningResults":"optional","signature":"optional","submittedAt":"optional","turnstileToken":"optional","uploadedDocumentIds":"optional"}} */
+router.post(
+  '/multi-benefit',
+  validateBody(multiBenefitApplicationSchema),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const {
+        applicant,
+        householdMembers: members,
+        selectedPrograms,
+        programSupplements,
+        _screeningResults,
+        _signature,
+        uploadedDocumentIds: wizardDocumentIds,
+      } = req.body;
+      const firstName = applicant?.firstName || 'Applicant';
+      const lastName = applicant?.lastName || '';
+      const userId = req.user?.id || 'public_applicant';
+
+      await auditLogService.logSensitiveAccess(
+        userId,
+        'multi_benefit_application',
+        'submit',
+        ['ssnLastFour', 'dateOfBirth', 'monthlyIncome', 'totalAssets'],
+        req,
+        { waitForPersistence: true, throwOnPersistenceFailure: true },
+      );
+
+      const rawPayload = { ...req.body };
+      if (rawPayload.applicant?.ssnLastFour)
+        rawPayload.applicant = { ...rawPayload.applicant, ssnLastFour: '****' };
+      if (rawPayload.householdMembers) {
+        rawPayload.householdMembers = rawPayload.householdMembers.map(
+          (m: Record<string, unknown>) =>
+            m.ssnLastFour ? { ...m, ssnLastFour: '****' } : m,
+        );
+      }
+
+      const { household } =
+        await applicationSubmissionService.createHouseholdForMultiBenefit({
+          primaryUserId: userId,
+          address:
+            applicant?.address || applicant?.streetAddress || 'Not provided',
+          householdSize: (members?.length || 0) + 1,
+          totalMonthlyIncome: String(
+            applicant?.monthlyIncome || applicant?.totalMonthlyIncome || '0',
+          ),
+          totalAssets: String(applicant?.totalAssets || '0'),
+          head: {
+            firstName,
+            lastName,
+            dateOfBirth: applicant?.dateOfBirth || null,
+            ssnLastFour: applicant?.ssnLastFour || null,
+            citizenshipStatus: applicant?.citizenshipStatus || 'citizen',
+            hasDisability: applicant?.hasDisability || false,
+            employmentStatus: applicant?.employmentStatus || null,
+          },
+          additionalMembers: (members || []).map(
+            (m: Record<string, unknown>) => ({
+              firstName: m.firstName,
+              lastName: m.lastName,
+              dateOfBirth: m.dateOfBirth || null,
+              ssnLastFour: m.ssnLastFour || null,
+              relationship: m.relationship || 'other',
+              citizenshipStatus: m.citizenshipStatus || 'citizen',
+              hasDisability: m.hasDisability || false,
+            }),
+          ),
+          primaryLanguageCode: applicant?.preferredLanguage
+            ? normaliseToBcp47(applicant.preferredLanguage)
+            : null,
+        });
+
+      const createdCases: {
+        program: string;
+        caseId: number;
+        confirmationNumber: string;
+      }[] = [];
+      const languageBookingWarnings: number[] = [];
+      const jurisdiction =
+        (req.body.jurisdictionCode as string | undefined)?.toUpperCase() ||
+        req.tenant?.tenant?.jurisdictionCode ||
+        FEDERAL_DEFAULTS.jurisdictionCode;
+
+      for (const selectedProgram of selectedPrograms) {
+        // OHEP is jurisdiction-aware: each state that administers LIHEAP energy
+        // assistance has its own program_code (MD → 'md_ohep', PA → 'pa_liheap',
+        // all others → 'liheap').  All other programs use the static map.
+        const programKey =
+          selectedProgram === 'OHEP'
+            ? resolveOhepProgramCode(jurisdiction)
+            : MULTI_BENEFIT_PROGRAM_MAP[selectedProgram] ||
+              selectedProgram.toLowerCase();
+
+        // Canonical program_code values accepted by the cases.program DB enum.
+        // 'section8' kept alongside 'section_8' for backward-compat with existing rows.
+        const validPrograms = [
+          'snap',
+          'medicaid',
+          'tanf',
+          'liheap',
+          'ohep', // generic OHEP key when jurisdiction is unknown/federal
+          // Jurisdiction-specific LIHEAP equivalents (42 U.S.C. § 8624)
+          'md_ohep', // Maryland — OHEP administers LIHEAP (COMAR 07.01.10)
+          'pa_liheap', // Pennsylvania — 62 Pa. C.S. § 432
+          'wic',
+          'ssi',
+          'sebt',
+          'tax_credits',
+          // 42 U.S.C. § 1437f; 24 CFR § 982.204 — Section 8 Housing Choice Voucher
+          'section8', // backward-compat with pre-existing rows
+          'section_8', // canonical form — HUD writes "Section 8" (two words)
+          'eitc',
+          'ctc',
+          'ccdf',
+          // 42 U.S.C. §§ 1397aa–1397mm; 42 CFR § 435.912(c)(3)
+          'chip',
+          // 42 U.S.C. § 1758(b); 7 CFR § 245.6
+          'nslp',
+          // 47 CFR § 54.401 — Lifeline phone/broadband support
+          'lifeline',
+        ];
+        if (!validPrograms.includes(programKey)) continue;
+
+        const programPayload = {
+          ...rawPayload,
+          programSpecific: programSupplements?.[programKey] || {},
+          parentApplication: 'multi-benefit',
+        };
+
+        const newCase =
+          await applicationSubmissionService.submitMultiBenefitProgram({
+            householdId: household.id,
+            tenantId: req.tenant?.tenant?.id ?? null,
+            programKey,
+            applicationData: programPayload,
+            uploadedBy: req.user?.id,
+            uploadedDocumentIds: Array.isArray(wizardDocumentIds)
+              ? wizardDocumentIds
+              : undefined,
+          });
+
+        const confirmationNumber = `MB-${programKey.toUpperCase()}-${newCase.id}-${Date.now().toString(36).toUpperCase()}`;
+        // Resolve the canonical ProgramCode for the adapter call.
+        // OHEP is not a ProgramCode — it resolves in the DB to 'md_ohep'/'pa_liheap',
+        // but the adapter submission should use the federal program code LIHEAP.
+        const OHEP_LIHEAP_KEYS: ReadonlySet<string> = new Set([
+          'md_ohep',
+          'pa_liheap',
+        ]);
+        const canonicalProgram: ProgramCode | undefined =
+          selectedProgram in PROGRAM_ADMINISTRATION_LEVEL
+            ? (selectedProgram as ProgramCode)
+            : OHEP_LIHEAP_KEYS.has(programKey)
+              ? 'LIHEAP'
+              : undefined;
+        const progDirect = canonicalProgram
+          ? await tryAdapterSubmit(
+              canonicalProgram,
+              jurisdiction,
+              newCase.id,
+              programPayload as Record<string, unknown>,
+            )
+          : {};
+        createdCases.push({
+          program: programKey,
+          caseId: newCase.id,
+          confirmationNumber,
+          ...progDirect,
+        });
+
+        if (applicant?.preferredLanguage) {
+          try {
+            await updateBookingLanguageOnCase(
+              newCase.id,
+              applicant.preferredLanguage,
+            );
+          } catch (err) {
+            languageBookingWarnings.push(newCase.id);
+            logger.warn(
+              'Language booking update failed — case created, language preference not persisted',
+              { err, caseId: newCase.id },
+            );
+          }
+        }
+
+        await auditLogService.log({
+          userId,
+          action: `${programKey.toUpperCase()}_APPLICATION_SUBMITTED`,
+          resource: 'case',
+          resourceId: String(newCase.id),
+          changesAfter: {
+            caseId: newCase.id,
+            householdId: household.id,
+            memberCount: (members?.length || 0) + 1,
+            multiBenefit: true,
+            selectedPrograms,
+          },
+          waitForPersistence: true,
+          throwOnPersistenceFailure: true,
+        });
+
+        researchPatternsIntegrationService
+          .onApplicationSubmitted(
+            String(newCase.id),
+            programKey,
+            jurisdiction,
+            userId,
+            {
+              status: 'submitted',
+              submittedAt: new Date(),
+              multiBenefit: true,
+            },
+            undefined,
+            String(household.id),
+          )
+          .catch((err) =>
+            logger.warn('Research patterns notification failed', { err }),
+          );
+      }
+
+      res.json({
+        success: true,
+        message: `Multi-benefit application submitted for ${createdCases.length} program(s)`,
+        cases: createdCases,
+        confirmationNumber: `MB-${household.id}-${Date.now().toString(36).toUpperCase()}`,
+        ...(languageBookingWarnings.length > 0
+          ? {
+              warnings: ['language_preference_not_persisted'],
+              affectedCaseIds: languageBookingWarnings,
+            }
+          : {}),
+      });
+    } catch (error) {
+      logger.error('Error submitting multi-benefit application', { error });
+      next(error);
+    }
+  }),
+);
+
+const multiBenefitFinalizeSchema = z.object({
+  sessionToken: z
+    .string()
+    .min(16, 'A valid session token is required to finalize submission'),
+  signerName: z.string().min(1, 'Signer name is required'),
+  signerEmail: z.string().email().optional(),
+  consentAccepted: z.boolean(),
+  consentTimestamp: z.string().optional(),
+  selectedPrograms: z
+    .array(z.string())
+    .min(1, 'At least one program must be selected'),
+  turnstileToken: z.string().optional(),
+});
+
+/**
+ * POST /api/applications/multi-benefit/finalize
+ * Records an e-signature via the sovereign signature service, transitions the
+ * unified intake session from draft → submitted, and returns a tracking number
+ * for the applicant's confirmation screen.
+ *
+ * @apiDoc { "title": "Finalize Multi-Benefit Application", "auth": "none",
+ *   "description": "Records the applicant e-signature (ESIGN Act § 7001), transitions the unified intake session to submitted, and triggers audit logging. Returns applicationId, submittedAt, trackingNumber, and next-steps instructions.",
+ *   "requestShape": {
+ *     "sessionToken": "string (optional, 16+ chars — unified intake draft session to advance to submitted)",
+ *     "signerName": "string (required — full legal name as typed by applicant)",
+ *     "signerEmail": "string (optional, email)",
+ *     "consentAccepted": "boolean (required — must be true)",
+ *     "consentTimestamp": "string (optional, ISO timestamp of when consent was given)",
+ *     "selectedPrograms": "string[] (required, at least one program code)"
+ *   }
+ * }
+ */
+router.post(
+  '/multi-benefit/finalize',
+  validateBody(multiBenefitFinalizeSchema),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const {
+        sessionToken,
+        signerName,
+        signerEmail,
+        consentAccepted,
+        selectedPrograms,
+        consentTimestamp,
+      } = req.body as {
+        sessionToken: string;
+        signerName: string;
+        signerEmail?: string;
+        consentAccepted: boolean;
+        consentTimestamp?: string;
+        selectedPrograms: string[];
+      };
+
+      if (!consentAccepted) {
+        return res.status(400).json({
+          error: 'Consent must be accepted to finalize the application',
+          code: 'CONSENT_REQUIRED',
+        });
+      }
+
+      const userId =
+        (req as Request & { user?: { id: string } }).user?.id || 'anonymous';
+
+      await auditLogService.logSensitiveAccess(
+        userId,
+        'multi_benefit_application_finalize',
+        'unified_intake_sessions',
+        ['sessionToken', 'signerName', 'signerEmail', 'selectedPrograms'],
+        req,
+        { waitForPersistence: true, throwOnPersistenceFailure: true },
+      );
+
+      // ── 1. Hard session lookup + state guard ──────────────────────────────
+      const db = getDb();
+      const { unifiedIntakeSessions } =
+        await import('../../../../users/auth/schema/platform.schema');
+
+      const [session] = await db
+        .select()
+        .from(unifiedIntakeSessions)
+        .where(
+          eq(
+            unifiedIntakeSessions.sessionTokenHash,
+            hashSessionToken(sessionToken),
+          ),
+        )
+        .limit(1);
+
+      if (!session) {
+        logger.warn('[multiBenefitFinalize] Session not found', {
+          sessionTokenPrefix: sessionToken.slice(0, 8),
+        });
+        return res.status(404).json({
+          error:
+            'Session not found. Your draft may have expired or the token is invalid.',
+          code: 'SESSION_NOT_FOUND',
+        });
+      }
+
+      if (session.submissionStatus !== 'draft') {
+        logger.warn(
+          '[multiBenefitFinalize] Duplicate submission attempt rejected',
+          {
+            sessionId: session.id,
+            currentStatus: session.submissionStatus,
+          },
+        );
+        return res.status(409).json({
+          error: `This application is already ${session.submissionStatus}. Duplicate submissions are not allowed.`,
+          code: 'ALREADY_SUBMITTED',
+          currentStatus: session.submissionStatus,
+        });
+      }
+
+      const submittedAt = new Date();
+
+      // Generate stable identifiers
+      const randomHex = Math.random().toString(16).slice(2, 8).toUpperCase();
+      const applicationId = `MBA-${submittedAt.getTime().toString(36).toUpperCase()}-${randomHex}`;
+      const trackingNumber = `TRK-${submittedAt.getFullYear()}-${submittedAt.getTime().toString(36).slice(-6).toUpperCase()}`;
+
+      // ── 2. Record e-signature (ESIGN Act § 7001) ─────────────────────────
+      const { signatureService } =
+        await import('../../../../compliance/pii/signature.service');
+      const documentContent = JSON.stringify({
+        applicationId,
+        signerName,
+        selectedPrograms,
+        consentAccepted: true,
+        submittedAt: submittedAt.toISOString(),
+        consentTimestamp: consentTimestamp || submittedAt.toISOString(),
+      });
+
+      const { requestId: signatureRequestId } =
+        await signatureService.createSignatureRequest({
+          documentType: 'benefits_application',
+          documentId: applicationId,
+          documentContent,
+          signerName,
+          signerEmail: signerEmail || 'applicant@portal.gov',
+          signerRole: 'applicant',
+          signerId: userId !== 'anonymous' ? userId : undefined,
+          expirationHours: 720,
+          tenantId:
+            (req as Request & { user?: { tenantId?: string | null } }).user
+              ?.tenantId ?? '',
+        });
+
+      // ── 3. Advance session FSM: draft → submitted + persist signatureRequestId ──
+      // The signatureRequestId, applicationId, and trackingNumber are stored in
+      // caseIds JSONB so they are retrievable for audit queries and status polling.
+      const existingCaseIds = session.caseIds as
+        Record<string, unknown> | string[] | null;
+
+      // Normalise pre-created case IDs: handles both plain-array and object shapes.
+      const preCreatedCaseIds: string[] = (() => {
+        if (Array.isArray(existingCaseIds)) return existingCaseIds as string[];
+        if (existingCaseIds && typeof existingCaseIds === 'object') {
+          const obj = existingCaseIds as Record<string, unknown>;
+          if (Array.isArray(obj.cases)) return obj.cases as string[];
+        }
+        return [];
+      })();
+
+      const mergedCaseIds =
+        existingCaseIds &&
+        typeof existingCaseIds === 'object' &&
+        !Array.isArray(existingCaseIds)
+          ? {
+              ...existingCaseIds,
+              signatureRequestId,
+              applicationId,
+              trackingNumber,
+            }
+          : Array.isArray(existingCaseIds)
+            ? {
+                cases: existingCaseIds,
+                signatureRequestId,
+                applicationId,
+                trackingNumber,
+              }
+            : { signatureRequestId, applicationId, trackingNumber };
+
+      const updateResult = await db
+        .update(unifiedIntakeSessions)
+        .set({
+          submissionStatus: 'submitted',
+          submittedAt,
+          programsApplied: selectedPrograms,
+          caseIds: mergedCaseIds,
+          submissionContactEmail: (() => {
+            const snapshot = session.formDataSnapshot as
+              | Record<string, unknown>
+              | null;
+            const applicant =
+              snapshot?.applicant &&
+              typeof snapshot.applicant === 'object' &&
+              !Array.isArray(snapshot.applicant)
+                ? (snapshot.applicant as Record<string, unknown>)
+                : snapshot;
+            const email = applicant?.email;
+            return typeof email === 'string' &&
+              /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+              ? email.trim().toLowerCase()
+              : null;
+          })(),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(
+              unifiedIntakeSessions.sessionTokenHash,
+              hashSessionToken(sessionToken),
+            ),
+            eq(unifiedIntakeSessions.submissionStatus, 'draft'),
+          ),
+        )
+        .returning({ id: unifiedIntakeSessions.id });
+
+      if (updateResult.length === 0) {
+        // Race-condition guard: another concurrent request beat us to it
+        logger.warn(
+          '[multiBenefitFinalize] Concurrent submission detected — session already transitioned',
+          {
+            sessionId: session.id,
+            applicationId,
+          },
+        );
+        return res.status(409).json({
+          error:
+            'This application was already submitted by a concurrent request.',
+          code: 'CONCURRENT_SUBMISSION',
+        });
+      }
+
+      // ── 4. Transition to processing, then trigger eligibility engine ───────
+      // Immediately mark the session as processing so applicants polling the
+      // status endpoint see forward progress without waiting for engine results.
+      await db
+        .update(unifiedIntakeSessions)
+        .set({ submissionStatus: 'processing', updatedAt: new Date() })
+        .where(
+          eq(
+            unifiedIntakeSessions.sessionTokenHash,
+            hashSessionToken(sessionToken),
+          ),
+        );
+
+      // Fire the 8-stage neuro-symbolic pipeline asynchronously.
+      // For sessions without pre-created cases we create a household record +
+      // one case per selected program, then trigger the workflow.  This covers
+      // the common path where the multi-benefit wizard collects form data but
+      // the backend hasn't yet created explicit case records.
+      //
+      // The session is kept in 'processing' while the pipeline runs.  It is
+      // advanced to 'determined' only when at least one determination is
+      // actually persisted (determination record + HITL review item created).
+      // If the pipeline fails for all cases, the session stays in 'processing'
+      // so eligibility workers can see it in the manual review queue.
+      setImmediate(async () => {
+        try {
+          const caseIdsToProcess = preCreatedCaseIds.slice();
+          const casePrograms: { id: string; program: string }[] = [];
+
+          if (caseIdsToProcess.length === 0) {
+            // No pre-created cases — derive household + cases from session data.
+            const formSnap = (session.formDataSnapshot ?? {}) as Record<
+              string,
+              unknown
+            >;
+            const household = await householdService.create({
+              primaryUserId:
+                userId !== 'anonymous' ? userId : `anon-${session.id}`,
+              address: formSnap.address ?? null,
+              householdSize:
+                typeof formSnap.householdSize === 'number'
+                  ? formSnap.householdSize
+                  : 1,
+              totalMonthlyIncome:
+                typeof formSnap.monthlyIncome === 'number'
+                  ? formSnap.monthlyIncome
+                  : 0,
+              totalAssets:
+                typeof formSnap.assets === 'number' ? formSnap.assets : 0,
+            });
+
+            for (const program of selectedPrograms) {
+              try {
+                const newCase = await caseDataService.create({
+                  householdId: household.id,
+                  program,
+                  status: 'draft',
+                  submittedAt,
+                  applicationData: formSnap,
+                });
+                caseIdsToProcess.push(String(newCase.id));
+                casePrograms.push({ id: String(newCase.id), program });
+                logger.info(
+                  '[multiBenefitFinalize] Created case from session data',
+                  {
+                    caseId: newCase.id,
+                    program,
+                    applicationId,
+                    householdId: household.id,
+                  },
+                );
+              } catch (createErr) {
+                logger.warn(
+                  '[multiBenefitFinalize] Failed to create case for program',
+                  {
+                    program,
+                    applicationId,
+                    createErr,
+                  },
+                );
+              }
+            }
+          } else {
+            // Pre-created cases: map each case ID to its program via DB lookup.
+            for (const rawCaseId of caseIdsToProcess) {
+              const numericId = parseInt(String(rawCaseId), 10);
+              if (!isNaN(numericId)) {
+                const c = await caseDataService.getById(numericId);
+                if (c)
+                  casePrograms.push({
+                    id: String(c.id),
+                    program: c.program ?? 'SNAP',
+                  });
+              }
+            }
+          }
+
+          // Run the actual 8-stage pipeline and persist the determination
+          // for each case.  count successes so we can gate the session FSM.
+          let successCount = 0;
+          const formSnap = (session.formDataSnapshot ?? {}) as Record<
+            string,
+            unknown
+          >;
+
+          for (const { id: rawCaseId, program } of casePrograms) {
+            try {
+              const numericId = parseInt(rawCaseId, 10);
+              if (isNaN(numericId)) continue;
+
+              // Step A: submit the case via the FSM
+              await caseworkWorkflowService.submitCase(numericId, {
+                actorId: userId,
+                actorRole: 'applicant',
+                jurisdiction: undefined,
+              });
+
+              // Step B: run the neuro-symbolic pipeline synchronously and
+              // persist the determination record.  This is the
+              // legal-validated point: 'determined' is only set when the
+              // pipeline has actually produced a persisted result.
+              const result = await caseworkWorkflowService.determineEligibility(
+                numericId,
+                program,
+                formSnap,
+                {
+                  actorId: userId,
+                  actorRole: 'applicant',
+                  jurisdiction: undefined,
+                },
+              );
+
+              if ('determination' in result && result.determination) {
+                successCount++;
+                logger.info('[multiBenefitFinalize] Determination persisted', {
+                  caseId: numericId,
+                  determinationId: result.determination.id,
+                  applicationId,
+                  isEligible: result.determination.isEligible,
+                });
+              } else if (
+                'rulesUnconfigured' in result &&
+                result.rulesUnconfigured
+              ) {
+                // Rules unconfigured for this program/jurisdiction: the
+                // case was already transitioned to pending_verification.
+                // Count as a success so the session is not stuck.
+                successCount++;
+                logger.info(
+                  '[multiBenefitFinalize] Rules unconfigured — routed to manual review',
+                  {
+                    caseId: numericId,
+                    program,
+                    applicationId,
+                    caseStatus: result.caseStatus,
+                  },
+                );
+              }
+            } catch (engErr) {
+              logger.warn(
+                '[multiBenefitFinalize] Engine trigger failed for case',
+                {
+                  rawCaseId,
+                  applicationId,
+                  engErr,
+                },
+              );
+            }
+          }
+
+          // Gate the session FSM on real determination persistence.
+          if (successCount > 0) {
+            await db
+              .update(unifiedIntakeSessions)
+              .set({ submissionStatus: 'determined', updatedAt: new Date() })
+              .where(
+                eq(
+                  unifiedIntakeSessions.sessionTokenHash,
+                  hashSessionToken(sessionToken),
+                ),
+              );
+
+            logger.info(
+              '[multiBenefitFinalize] Session advanced to determined',
+              {
+                sessionId: session.id,
+                applicationId,
+                successCount,
+                totalCases: casePrograms.length,
+              },
+            );
+          } else {
+            // A failed evaluator is not an acceptable terminal state. Route the
+            // cases to a human-review queue so the applicant has a recoverable
+            // path instead of remaining indefinitely in "processing".
+            await db
+              .update(unifiedIntakeSessions)
+              .set({
+                submissionStatus: 'routed',
+                routedAt: new Date(),
+                updatedAt: new Date(),
+              })
+              .where(
+                eq(
+                  unifiedIntakeSessions.sessionTokenHash,
+                  hashSessionToken(sessionToken),
+                ),
+              );
+            logger.warn(
+              '[multiBenefitFinalize] Determination failed; application routed for manual recovery',
+              {
+                sessionId: session.id,
+                applicationId,
+                caseCount: casePrograms.length,
+              },
+            );
+          }
+        } catch (asyncErr) {
+          logger.error(
+            '[multiBenefitFinalize] Async engine pipeline failed; routing application for manual recovery',
+            {
+              sessionId: session.id,
+              applicationId,
+              asyncErr,
+            },
+          );
+          try {
+            await db
+              .update(unifiedIntakeSessions)
+              .set({
+                submissionStatus: 'routed',
+                routedAt: new Date(),
+                updatedAt: new Date(),
+              })
+              .where(
+                eq(
+                  unifiedIntakeSessions.sessionTokenHash,
+                  hashSessionToken(sessionToken),
+                ),
+              );
+          } catch (recoveryErr) {
+            logger.error(
+              '[multiBenefitFinalize] Manual recovery routing failed',
+              {
+                sessionId: session.id,
+                applicationId,
+                recoveryErr,
+              },
+            );
+          }
+        }
+      });
+
+      // ── 5. Audit log ──────────────────────────────────────────────────────
+      await auditLogService.log({
+        userId,
+        action: 'MULTI_BENEFIT_APPLICATION_FINALIZED',
+        resource: 'multi_benefit_application',
+        resourceId: applicationId,
+        req,
+        details: {
+          signatureRequestId,
+          sessionId: session.id,
+          selectedPrograms,
+          trackingNumber,
+          consentAccepted: true,
+        },
+        waitForPersistence: true,
+        throwOnPersistenceFailure: true,
+      });
+
+      // Build program-specific processing timelines per regulatory standards:
+      //   SNAP: 30 days (7 CFR § 273.2(g)(1))
+      //   Medicaid/CHIP: 45 days (42 CFR § 435.912(c)(3)); 90 days for disability
+      //   TANF: 45 days (45 CFR § 206.10(a)(1))
+      //   LIHEAP: 21 days (42 U.S.C. § 8624 standard processing)
+      //   WIC: 10 days from certification appointment (7 CFR § 246.7)
+      //   EITC/CTC/VITA: 21 days (IRS standard)
+      //   NSLP: 10 school days (42 U.S.C. § 1758(b)(3))
+      //   Summer EBT: 30 days (7 CFR § 292 federal default)
+      //   All others: 30 days (federal default)
+      const PROGRAM_TIMELINES: Record<string, { days: number; label: string }> =
+        {
+          SNAP: { days: 30, label: 'SNAP (food assistance)' },
+          MEDICAID: { days: 45, label: 'Medicaid' },
+          CHIP: { days: 45, label: 'CHIP' },
+          TANF: { days: 45, label: 'TANF (cash assistance)' },
+          LIHEAP: { days: 21, label: 'LIHEAP (energy assistance)' },
+          // 42 U.S.C. § 8624 — OHEP is Maryland's LIHEAP implementation; same 21-day window
+          OHEP: { days: 21, label: 'OHEP (energy assistance)' },
+          WIC: { days: 10, label: 'WIC' },
+          EITC: { days: 21, label: 'EITC (tax credit)' },
+          CTC: { days: 21, label: 'CTC (tax credit)' },
+          SSI: { days: 30, label: 'SSI' },
+          SECTION_8: { days: 30, label: 'Section 8 housing' },
+          CCDF: { days: 30, label: 'CCDF (childcare assistance)' },
+          // 42 U.S.C. § 1758(b)(3) — determination within 10 school days
+          NSLP: { days: 10, label: 'NSLP (school meals)' },
+          // 7 CFR § 292 — federal default 30-day processing
+          SUMMER_EBT: { days: 30, label: 'Summer EBT' },
+          SEBT: { days: 30, label: 'Summer EBT' },
+          // 47 CFR § 54.410 — FCC National Verifier initial determination window
+          LIFELINE: { days: 7, label: 'Lifeline (phone/broadband support)' },
+        };
+
+      const programTimelineItems = selectedPrograms.map((prog) => {
+        const tl = PROGRAM_TIMELINES[prog.toUpperCase()] ?? {
+          days: 30,
+          label: prog,
+        };
+        return `${tl.label}: determination within ${tl.days} days`;
+      });
+
+      const statusUrl = `/api/applications/multi-benefit/${applicationId}/status`;
+
+      return res.json({
+        success: true,
+        applicationId,
+        submittedAt: submittedAt.toISOString(),
+        trackingNumber,
+        signatureRequestId,
+        submissionStatus: 'processing',
+        statusUrl,
+        nextSteps: [
+          'Your application is now queued for eligibility determination.',
+          ...programTimelineItems,
+          'You may be contacted to provide additional documentation.',
+          `Check real-time status at ${statusUrl} using your applicationId.`,
+          `Keep your tracking number ${trackingNumber} for your records.`,
+        ],
+      });
+    } catch (error) {
+      logger.error(
+        '[multiBenefitFinalize] Error finalizing multi-benefit application',
+        { error },
+      );
+      next(error);
+    }
+  }),
+);
+
+export default router;

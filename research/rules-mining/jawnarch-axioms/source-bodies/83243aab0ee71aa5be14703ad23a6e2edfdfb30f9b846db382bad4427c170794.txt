@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import type { Server } from 'node:http';
+import { after, before, test } from 'node:test';
+import { clerkMiddleware } from '@clerk/express';
+import express from 'express';
+import { clerkIdentityRouter } from './clerkIdentity.routes';
+
+let server: Server;
+let origin: string;
+
+before(async () => {
+  assert.ok(process.env.CLERK_SECRET_KEY, 'Configured Clerk server key is required');
+  assert.ok(
+    process.env.CLERK_PUBLISHABLE_KEY,
+    'Configured Clerk publishable key is required',
+  );
+  const app = express();
+  app.use(clerkMiddleware());
+  app.use('/api/identity', clerkIdentityRouter);
+  server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  origin = `http://127.0.0.1:${address.port}`;
+});
+
+after(async () => {
+  if (!server) return;
+  server.closeAllConnections();
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+});
+
+test('Clerk identity endpoint rejects anonymous requests without a database session', async () => {
+  const response = await fetch(`${origin}/api/identity/session`);
+  assert.equal(response.status, 401);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { error: 'Sign-in required' });
+});
+
+test('a legacy app session cookie cannot establish a new Clerk identity', async () => {
+  const response = await fetch(`${origin}/api/identity/session`, {
+    headers: { Cookie: 'connect.sid=s:legacy-session.invalid' },
+  });
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: 'Sign-in required' });
+});

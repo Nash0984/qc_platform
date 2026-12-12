@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "patient-feather-39221917",
+    "branchId": "br-fragrant-fog-b7sazagf",
+    "database": "qcplatform"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/patient-feather-39221917/qcplatform-150.json",
+  "rawCaptureSha256": "7fb6b6fbc14edae97e5c7ddee237e67b40a918dda0ae9e748615213a8cc04242",
+  "sourceObjectCount": 2493,
+  "offset": 150,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "manual_links.created_at",
+      "signature": "43670",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "manual_profiles.updated_at",
+      "signature": "43524",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "model_sources.recorded_at",
+      "signature": "44344",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "notice_anchors.created_at",
+      "signature": "42013",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "notice_settings.advance_notice_days",
+      "signature": "41987",
+      "definition": "10",
+      "definitionSha256": "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "notice_settings.aid_pending_days",
+      "signature": "41986",
+      "definition": "10",
+      "definitionSha256": "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "notice_settings.appeal_window_days",
+      "signature": "41985",
+      "definition": "90",
+      "definitionSha256": "69f59c273b6e669ac32a6dd5e1b2cb63333d8b004f9696447aee2d422ce63763",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "notice_settings.compliance_days",
+      "signature": "41989",
+      "definition": "30",
+      "definitionSha256": "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "notice_settings.final_action_days",
+      "signature": "41988",
+      "definition": "60",
+      "definitionSha256": "39fa9ec190eee7b6f4dff1100d6343e10918d044c75eac8f9e9a2596173f80c9",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "notice_settings.max_continuances",
+      "signature": "41990",
+      "definition": "3",
+      "definitionSha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "notice_settings.updated_at",
+      "signature": "41991",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "notification_messages.attempts",
+      "signature": "41615",
+      "definition": "0",
+      "definitionSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "notification_messages.created_at",
+      "signature": "41616",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "ops_evidence.created_at",
+      "signature": "42381",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "ops_incident_updates.created_at",
+      "signature": "42458",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "ops_incidents.created_at",
+      "signature": "42441",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "ops_releases.created_at",
+      "signature": "42404",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "ops_targets.created_at",
+      "signature": "42423",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "person_index.created_at",
+      "signature": "42904",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "person_links.created_at",
+      "signature": "42930",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "person_links.seq",
+      "signature": "42929",
+      "definition": "nextval('person_links_seq_seq'::regclass)",
+      "definitionSha256": "08c3d998bd54d7d6164aa1da9a5e04fc525421609fe5bad5a9cef8f32e907a48",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "plain_language_terms.enabled",
+      "signature": "41949",
+      "definition": "true",
+      "definitionSha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "plain_language_terms.updated_at",
+      "signature": "41950",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "policy_chat_exchanges.created_at",
+      "signature": "42597",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "policy_chat_feedback.created_at",
+      "signature": "42632",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "policy_chat_threads.created_at",
+      "signature": "42578",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "policy_documents.linked_changes",
+      "signature": "41511",
+      "definition": "'[]'::jsonb",
+      "definitionSha256": "3fad7390b7bffb3cf2f50703d5e74be1cd9c8738608b6702cfea68f9d98e02bb",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "policy_documents.registered_at",
+      "signature": "41510",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "policy_documents.status",
+      "signature": "41509",
+      "definition": "'pending_review'::text",
+      "definitionSha256": "0ddb8e6432e9c1aedb1077f4d171eca6a2e4f3d29e93f50747ae770084bf8861",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "preapproval_flags.created_at",
+      "signature": "44283",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "preapproval_responses.responded_at",
+      "signature": "44313",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "preapproval_runs.created_at",
+      "signature": "44248",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_audit_settings.updated_at",
+      "signature": "43929",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_audits.drawn_at",
+      "signature": "43945",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_audits.escalate",
+      "signature": "43944",
+      "definition": "false",
+      "definitionSha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_audits.status",
+      "signature": "43943",
+      "definition": "'drawn'::text",
+      "definitionSha256": "393fe59f68866cb1ece2705e5d839268d510f7304eaf51201de39db54e54b9be",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_causes.active",
+      "signature": "43780",
+      "definition": "true",
+      "definitionSha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_causes.sort",
+      "signature": "43781",
+      "definition": "0",
+      "definitionSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_draws.drawn_at",
+      "signature": "43720",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_errors.amount_cents",
+      "signature": "43797",
+      "definition": "0",
+      "definitionSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_errors.created_at",
+      "signature": "43799",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_errors.status",
+      "signature": "43798",
+      "definition": "'open'::text",
+      "definitionSha256": "9da22162de51a4b8d5f3c7d1020c962580d830df9faac491a083d7a143ff9bec",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_feedback.created_at",
+      "signature": "43979",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_feedback.escalate",
+      "signature": "43978",
+      "definition": "false",
+      "definitionSha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_flag_items.agency_id",
+      "signature": "44594",
+      "definition": "qcp_current_agency()",
+      "definitionSha256": "3354134e5cbc072f6b574c15a6314d62960e5d1a4b911b29789dd860f07e06af",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_flag_lists.generated_at",
+      "signature": "43888",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_flag_lists.n_items",
+      "signature": "43889",
+      "definition": "0",
+      "definitionSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_flag_rules.created_at",
+      "signature": "43861",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_flag_rules.enabled",
+      "signature": "43860",
+      "definition": "true",
+      "definitionSha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "public",
+      "object_name": "qa_pool_rows.loaded_at",
+      "signature": "43703",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:44:47.856Z",
+      "transactionSnapshot": "47105:47105:"
+    }
+  ]
+}

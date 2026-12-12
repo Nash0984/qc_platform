@@ -1,0 +1,227 @@
+/**
+ * Seed: compliance_rules (demo data)
+ *
+ * Inserts representative federal compliance rules so the admin
+ * Compliance Dashboard is not empty out of the box.
+ *
+ * References real CFR citations and SNAP/Medicaid/TANF regulations.
+ * Idempotent: uses ON CONFLICT (id) DO UPDATE SET all non-key columns.
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+const COMPLIANCE_RULES = [
+  {
+    rule_code: 'SNAP-273.2-a',
+    title: 'SNAP Application Processing Timeliness',
+    description:
+      'State agencies must act on SNAP applications within 30 days of receipt. Expedited processing within 7 days for households meeting expedited criteria.',
+    rule_type: 'timeliness',
+    category: 'snap',
+    source_regulation: '7 CFR 273.2',
+    source_section: '§ 273.2(g)',
+    validation_prompt:
+      'Verify that all SNAP applications are processed within 30 calendar days of receipt. Flag any application exceeding the deadline.',
+    severity_level: 'critical',
+    requires_manual_review: false,
+    is_active: true,
+  },
+  {
+    rule_code: 'SNAP-273.2-j',
+    title: 'SNAP Interview Requirement',
+    description:
+      'Households must be provided an opportunity to participate in an interview at initial certification and recertification unless exempt.',
+    rule_type: 'process',
+    category: 'snap',
+    source_regulation: '7 CFR 273.2',
+    source_section: '§ 273.2(e)',
+    validation_prompt:
+      'Check that each initial certification and recertification includes a documented interview or valid waiver/exemption.',
+    severity_level: 'high',
+    requires_manual_review: false,
+    is_active: true,
+  },
+  {
+    rule_code: 'SNAP-273.9-b',
+    title: 'SNAP Gross Income Test',
+    description:
+      'Households must have gross monthly income at or below 130% of the federal poverty level unless categorically eligible.',
+    rule_type: 'eligibility',
+    category: 'snap',
+    source_regulation: '7 CFR 273.9',
+    source_section: '§ 273.9(a)',
+    validation_prompt:
+      'Verify gross income test application for non-categorically-eligible households. Confirm FPL percentage used matches current federal poverty guidelines.',
+    severity_level: 'critical',
+    requires_manual_review: false,
+    is_active: true,
+  },
+  {
+    rule_code: 'SNAP-273.10-c',
+    title: 'SNAP Benefit Calculation Accuracy',
+    description:
+      'SNAP benefit allotments must be calculated using the correct net income, maximum allotment, and 30% net income deduction per household size.',
+    rule_type: 'calculation',
+    category: 'snap',
+    source_regulation: '7 CFR 273.10',
+    source_section: '§ 273.10(e)',
+    validation_prompt:
+      'Validate that benefit allotments use current-year maximum allotments and that the 30% net income deduction is correctly applied.',
+    severity_level: 'critical',
+    requires_manual_review: false,
+    is_active: true,
+  },
+  {
+    rule_code: 'SNAP-273.15-a',
+    title: 'SNAP Fair Hearing Timeliness',
+    description:
+      'Households must be provided the opportunity for a fair hearing on any action taken by the state agency. Hearings must be scheduled within 60 days of request.',
+    rule_type: 'appeals',
+    category: 'snap',
+    source_regulation: '7 CFR 273.15',
+    source_section: '§ 273.15(a)',
+    validation_prompt:
+      'Verify all fair hearing requests are acknowledged within 10 days and scheduled within 60 days per CFR requirements.',
+    severity_level: 'high',
+    requires_manual_review: true,
+    is_active: true,
+  },
+  {
+    rule_code: 'MEDICAID-435.916-a',
+    title: 'Medicaid Ex Parte Renewal',
+    description:
+      'States must attempt to renew Medicaid eligibility using available data sources before sending a renewal form to the beneficiary.',
+    rule_type: 'renewal',
+    category: 'medicaid',
+    source_regulation: '42 CFR 435.916',
+    source_section: '§ 435.916(a)',
+    validation_prompt:
+      'Confirm ex parte renewal process is attempted for all Medicaid renewals. Document which data sources were queried and their results.',
+    severity_level: 'high',
+    requires_manual_review: false,
+    is_active: true,
+  },
+  {
+    rule_code: 'MEDICAID-435.907-a',
+    title: 'Medicaid Application Timeliness',
+    description:
+      'Medicaid eligibility determinations for most applicants must be made within 45 calendar days; 90 days for disability-based determinations.',
+    rule_type: 'timeliness',
+    category: 'medicaid',
+    source_regulation: '42 CFR 435.907',
+    source_section: '§ 435.907(a)',
+    validation_prompt:
+      'Check that Medicaid applications are processed within the applicable timeliness standard (45 or 90 days depending on basis of eligibility).',
+    severity_level: 'critical',
+    requires_manual_review: false,
+    is_active: true,
+  },
+  {
+    rule_code: 'TANF-261.11-a',
+    title: 'TANF Work Participation Rate',
+    description:
+      'States must meet federal work participation rate requirements: 50% overall, 90% for two-parent families. Non-compliance results in financial penalty.',
+    rule_type: 'performance',
+    category: 'tanf',
+    source_regulation: '45 CFR 261.11',
+    source_section: '§ 261.11(b)',
+    validation_prompt:
+      'Calculate monthly work participation rates for all TANF families. Flag if overall rate falls below 50% or two-parent rate falls below 90%.',
+    severity_level: 'high',
+    requires_manual_review: true,
+    is_active: true,
+  },
+  {
+    rule_code: 'VITA-IRS-7526-a',
+    title: 'VITA Preparer Certification Requirement',
+    description:
+      'All VITA/TCE volunteers must complete required IRS certification training before preparing returns. Preparers must be certified at the level appropriate for the return.',
+    rule_type: 'compliance',
+    category: 'vita',
+    source_regulation: 'IRS Publication 1084',
+    source_section: 'Section 2.2',
+    validation_prompt:
+      'Verify that all tax return preparers hold current-year IRS certification at the appropriate level (Basic, Advanced, or Military) for the returns they prepare.',
+    severity_level: 'critical',
+    requires_manual_review: false,
+    is_active: true,
+  },
+  {
+    rule_code: 'ADA-TITLEII-WCAG21',
+    title: 'ADA Title II Web Accessibility — WCAG 2.1 AA',
+    description:
+      'State and local government entities must ensure digital services meet WCAG 2.1 Level AA by the applicable deadline (April 24, 2026 for entities ≥50K).',
+    rule_type: 'accessibility',
+    category: 'ada_compliance',
+    source_regulation: 'ADA Title II, 28 CFR Part 35',
+    source_section: '§ 35.200',
+    validation_prompt:
+      'Run quarterly WCAG 2.1 AA automated and manual audits. Track open issues, verify critical issues are remediated within 30 days.',
+    severity_level: 'high',
+    requires_manual_review: true,
+    is_active: true,
+  },
+];
+
+export async function seedComplianceDemoData(): Promise<void> {
+  const db = getDb();
+
+  const existing = await db.execute<{ count: string }>(
+    sql`SELECT COUNT(*) as count FROM compliance_rules`,
+  );
+  const count = parseInt((existing.rows[0]?.count as string) ?? '0', 10);
+
+  if (count >= COMPLIANCE_RULES.length) {
+    logger.info(
+      `[seedComplianceDemoData] Already seeded (${count} rules) — skipping`,
+    );
+    return;
+  }
+
+  let inserted = 0;
+  for (const rule of COMPLIANCE_RULES) {
+    await db.execute(sql`
+      INSERT INTO compliance_rules (
+        rule_code, title, description, rule_type, category,
+        source_regulation, source_section,
+        validation_prompt,
+        severity_level, requires_manual_review, is_active,
+        created_at, updated_at
+      ) VALUES (
+        ${rule.rule_code},
+        ${rule.title},
+        ${rule.description},
+        ${rule.rule_type},
+        ${rule.category},
+        ${rule.source_regulation},
+        ${rule.source_section},
+        ${rule.validation_prompt},
+        ${rule.severity_level},
+        ${rule.requires_manual_review},
+        ${rule.is_active},
+        NOW(),
+        NOW()
+      )
+      ON CONFLICT (id) DO UPDATE SET
+    rule_code              = EXCLUDED.rule_code,
+    title                  = EXCLUDED.title,
+    description            = EXCLUDED.description,
+    rule_type              = EXCLUDED.rule_type,
+    category               = EXCLUDED.category,
+    source_regulation      = EXCLUDED.source_regulation,
+    source_section         = EXCLUDED.source_section,
+    validation_prompt      = EXCLUDED.validation_prompt,
+    severity_level         = EXCLUDED.severity_level,
+    requires_manual_review = EXCLUDED.requires_manual_review,
+    is_active              = EXCLUDED.is_active,
+    updated_at             = NOW()
+    `);
+    inserted++;
+  }
+
+  logger.info(
+    `[seedComplianceDemoData] Done — inserted up to ${inserted} compliance rule rows`,
+  );
+}

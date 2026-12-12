@@ -1,0 +1,17 @@
+/**
+ * The pinned SNAP QC source tree has no case-level probability. Keep this
+ * boundary explicit until a separately specified and validated probability
+ * model has its own executable identity and approval.
+ */
+export interface SnapQcPredictionSignal {
+  predictionStatus: 'available' | 'unavailable';
+  decisionMode?: 'human_attended_advisory';
+  predictionTarget?: 'source_leaf_mean_error_dollars' | null;
+  compositeProbability?: number | null;
+}
+
+export function getSnapQcEligibilityProbability(
+  _prediction: SnapQcPredictionSignal,
+): null {
+  return null;
+}

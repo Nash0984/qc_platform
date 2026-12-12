@@ -1,0 +1,47 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+import {
+  pgTable,
+  serial,
+  boolean,
+  integer,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
+
+/**
+ * Lightweight audit history for environment-config health checks.
+ *
+ * Each call to GET /api/admin/env-health appends one row here so that
+ * platform admins can see exactly when a misconfiguration first appeared
+ * and how long it persisted.
+ *
+ * `checkType` values:
+ *   - 'manual'          — triggered by an admin via GET /api/admin/env-health
+ *   - 'startup'         — automatic check run after server starts listening
+ *   - 'startup_crash'   — runEnvHealthCheck() threw unexpectedly at startup
+ *
+ * `crashError` is set for 'startup_crash' rows.
+ * For startup_crash: "<ErrorName>: <error.message>" — no stack trace, no credential values.
+ *
+ * `acknowledged` is set to true when a platform_admin dismisses the crash
+ * banner on the Command Center. Unacknowledged startup_crash rows drive the
+ * banner; acknowledged rows are still visible in the drill-down modal.
+ *
+ * No credential values are stored — only field names (which fields failed)
+ * and structured error metadata.
+ */
+export const envHealthChecks = pgTable('env_health_checks', {
+  id: serial('id').primaryKey(),
+  checkedAt: timestamp('checked_at', { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  ok: boolean('ok').notNull(),
+  errorCount: integer('error_count').notNull().default(0),
+  failedFields: text('failed_fields'),
+  checkType: text('check_type').notNull().default('manual'),
+  crashError: text('crash_error'),
+  acknowledged: boolean('acknowledged').notNull().default(false),
+});
+
+export type EnvHealthCheck = typeof envHealthChecks.$inferSelect;
+export type InsertEnvHealthCheck = typeof envHealthChecks.$inferInsert;

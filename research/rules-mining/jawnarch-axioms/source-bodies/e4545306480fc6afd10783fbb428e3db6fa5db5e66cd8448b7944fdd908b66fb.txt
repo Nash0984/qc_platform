@@ -1,0 +1,38 @@
+export interface ProgramParameterBinding {
+  parameterId: number;
+  programCode: string;
+  parameterKey: string;
+  sourceDigest: string | null;
+  source: {
+    publication: string | null;
+    url: string | null;
+    statutoryCitation: string | null;
+    quote: string | null;
+    retrievedAt: string | null;
+    authorityId: string | null;
+  };
+  jurisdiction: {
+    code: string | null;
+    layer: string;
+  };
+  effectiveDate: string;
+  expiresAt: string | null;
+  asOfDate: string;
+  timeZone: string;
+  knowledgeTime: {
+    recordedAt: string;
+    supersededAt: string | null;
+  };
+  value: {
+    unit: string;
+    valueCents: number | null;
+    valuePercent: number | null;
+    valueText: string | null;
+  };
+}
+
+export interface ParameterBindingSnapshot {
+  version: 1 | 2;
+  status: 'bound' | 'not_applicable' | 'legacy_unbound';
+  bindings: ProgramParameterBinding[];
+}

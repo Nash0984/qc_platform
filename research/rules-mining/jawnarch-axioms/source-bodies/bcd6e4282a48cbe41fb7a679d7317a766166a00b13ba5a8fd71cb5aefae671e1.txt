@@ -1,0 +1,367 @@
+import {
+  type StateEligibilityInput,
+  type StateEligibilityResult,
+  getMonthlyFPLPercent,
+  loadSNAPDataBundle,
+  loadSNAPBBCEGrossIncomePctFromDB,
+  loadSNAPFederalIncomeLimitPctFromDB,
+  loadTANFMaxBenefitFromDB,
+  loadTANFGrossIncomeFplPctFromDB,
+  loadTANFEarnedIncomeDisregardGrossPctFromDB,
+  loadMedicaidAdultIncomeFplPctFromDB,
+  loadMedicaidChildrenIncomeFplPctFromDB,
+  loadMedicaidPregnantIncomeFplPctFromDB,
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  calculateLIHEAPEligibility,
+  loadWicAdjunctPrograms,
+} from '../jurisdictionRulesEngines.shared';
+
+export class DCRulesEngine {
+  async calculateSNAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    const snapData = await loadSNAPDataBundle(
+      'DC',
+      input.householdSize,
+      !!(input.hasElderly || input.hasDisabled),
+      input.asOfDate,
+    );
+
+    breakdown.push(`District of Columbia SNAP Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+    breakdown.push(
+      `Gross monthly income: $${(input.grossMonthlyIncome / 100).toFixed(2)}`,
+    );
+    breakdown.push(`Data source: ${snapData.dataSource}`);
+
+    const snapBbcePct = await loadSNAPBBCEGrossIncomePctFromDB('DC');
+    const grossLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapBbcePct)) * 100;
+    const snapFederalNetPct = await loadSNAPFederalIncomeLimitPctFromDB(
+      'net_income_limit_pct',
+    );
+    const netLimit =
+      (await getMonthlyFPLPercent(input.householdSize, snapFederalNetPct)) *
+      100;
+
+    breakdown.push(
+      `Gross income limit (200% FPL - BBCE): $${(grossLimit / 100).toFixed(2)}`,
+    );
+    breakdown.push(
+      `Net income limit (100% FPL): $${(netLimit / 100).toFixed(2)}`,
+    );
+
+    const grossTestPassed = input.grossMonthlyIncome <= grossLimit;
+    if (!grossTestPassed) {
+      ineligibilityReasons.push(`Gross income exceeds 200% FPL`);
+      breakdown.push(`✗ Gross income test failed`);
+    } else {
+      breakdown.push(`✓ Gross income test passed`);
+    }
+
+    const standardDeduction = snapData.standardDeduction;
+    const earnedIncomeDeduction = Math.floor(
+      input.earnedIncome * snapData.earnedIncomeRate,
+    );
+    const dependentCareDeduction = Math.min(
+      input.dependentCareExpenses || 0,
+      snapData.dependentCareCap,
+    );
+
+    let medicalDeduction = 0;
+    if ((input.hasElderly || input.hasDisabled) && input.medicalExpenses) {
+      medicalDeduction = Math.max(
+        0,
+        input.medicalExpenses - snapData.medicalThreshold,
+      );
+    }
+
+    let shelterDeduction = 0;
+    if (input.shelterCosts) {
+      const incomeAfterDeductions =
+        input.grossMonthlyIncome -
+        standardDeduction -
+        earnedIncomeDeduction -
+        dependentCareDeduction -
+        medicalDeduction;
+      const halfIncome = Math.floor(incomeAfterDeductions / 2);
+      const excessShelter = Math.max(0, input.shelterCosts - halfIncome);
+      const shelterCap =
+        input.hasElderly || input.hasDisabled ? Infinity : snapData.shelterCap;
+      shelterDeduction = Math.min(excessShelter, shelterCap);
+    }
+
+    const totalDeductions =
+      standardDeduction +
+      earnedIncomeDeduction +
+      dependentCareDeduction +
+      medicalDeduction +
+      shelterDeduction;
+    const netIncome = Math.max(0, input.grossMonthlyIncome - totalDeductions);
+
+    breakdown.push(`Total deductions: $${(totalDeductions / 100).toFixed(2)}`);
+    breakdown.push(`Net income: $${(netIncome / 100).toFixed(2)}`);
+
+    const netTestPassed = netIncome <= netLimit;
+    if (!netTestPassed) {
+      ineligibilityReasons.push(`Net income exceeds 100% FPL limit`);
+      breakdown.push(`✗ Net income test failed`);
+    } else {
+      breakdown.push(`✓ Net income test passed`);
+    }
+
+    const isEligible = grossTestPassed && netTestPassed;
+
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const maxAllotment = snapData.maxAllotment;
+      monthlyBenefit = Math.max(
+        0,
+        maxAllotment -
+          Math.floor(netIncome * snapData.netIncomeAllotmentRate),
+      );
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'SNAP',
+      jurisdictionCode: 'DC',
+      stateProgramName: 'DC SNAP',
+      monthlyBenefit,
+      reason: isEligible ? 'Eligible for DC SNAP' : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: grossTestPassed && netTestPassed,
+        grossLimit,
+        netLimit,
+        actualGross: input.grossMonthlyIncome,
+        actualNet: netIncome,
+      },
+      deductions: {
+        standard: standardDeduction,
+        earnedIncome: earnedIncomeDeduction,
+        dependentCare: dependentCareDeduction,
+        shelter: shelterDeduction,
+        medical: medicalDeduction,
+        total: totalDeductions,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'DCMR Title 29 Chapter 70',
+          title: 'DC SNAP',
+          description:
+            'DC uses BBCE with 200% FPL gross income limit, asset test eliminated',
+        },
+      ],
+      dataSource: snapData.dataSource,
+    };
+  }
+
+  async calculateTANFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`DC TANF Eligibility Calculation`);
+    breakdown.push(`Household size: ${input.householdSize}`);
+
+    // ADR-010 fail-closed: max benefit loaded from tanf_income_limits DB table.
+    // Throws DATABASE_UNAVAILABLE on connectivity failure — no static fallback.
+    const maxBenefit = await loadTANFMaxBenefitFromDB(
+      'DC',
+      input.householdSize,
+    );
+
+    const tanfIncomeFplPct = await loadTANFGrossIncomeFplPctFromDB('DC');
+    const incomeLimit =
+      (await getMonthlyFPLPercent(input.householdSize, tanfIncomeFplPct)) * 100;
+
+    breakdown.push(`Maximum benefit: $${(maxBenefit / 100).toFixed(2)}`);
+    breakdown.push(
+      `Income limit (200% FPL): $${(incomeLimit / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = input.grossMonthlyIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`Income exceeds 200% FPL limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const hasChildren =
+      (input.childrenUnder18 || 0) > 0 || input.isPregnant === true;
+    if (!hasChildren) {
+      ineligibilityReasons.push(`TANF requires dependent children`);
+      breakdown.push(`✗ Must have dependent children`);
+    }
+
+    const isEligible: boolean = incomePassed && hasChildren;
+
+    let monthlyBenefit = 0;
+    if (isEligible) {
+      const eidGrossPct =
+        await loadTANFEarnedIncomeDisregardGrossPctFromDB('DC'); // DB-driven, ADR-010; 45 CFR § 260.30
+      const countableIncome = Math.max(
+        0,
+        input.grossMonthlyIncome -
+          Math.floor(input.earnedIncome * (eidGrossPct / 100)),
+      );
+      monthlyBenefit = Math.max(0, maxBenefit - countableIncome);
+      breakdown.push(`Monthly benefit: $${(monthlyBenefit / 100).toFixed(2)}`);
+    }
+
+    return {
+      isEligible,
+      program: 'TANF',
+      jurisdictionCode: 'DC',
+      stateProgramName: 'DC TANF',
+      monthlyBenefit,
+      reason: isEligible ? 'Eligible for DC TANF' : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: input.grossMonthlyIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'DCMR Title 29 Chapter 58',
+          title: 'DC TANF',
+          description: '60-month lifetime limit, no asset test',
+        },
+      ],
+    };
+  }
+
+  async calculateMedicaidEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    const breakdown: string[] = [];
+    const ineligibilityReasons: string[] = [];
+
+    breakdown.push(`DC Medicaid Eligibility Calculation`);
+
+    let incomeLimit: number;
+    let category: string;
+
+    if (input.isPregnant) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidPregnantIncomeFplPctFromDB('DC'),
+        )) * 100;
+      category = 'Pregnant Women';
+    } else if (input.childrenUnder18 && input.childrenUnder18 > 0) {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidChildrenIncomeFplPctFromDB('DC'),
+        )) * 100;
+      category = 'Children';
+    } else {
+      incomeLimit =
+        (await getMonthlyFPLPercent(
+          input.householdSize,
+          await loadMedicaidAdultIncomeFplPctFromDB('DC'),
+        )) * 100;
+      category = 'Adult Expansion (DC Healthcare Alliance)';
+    }
+
+    breakdown.push(`Category: ${category}`);
+    breakdown.push(`Income limit: $${(incomeLimit / 100).toFixed(2)}/month`);
+
+    const magiIncome =
+      input.grossMonthlyIncome - Math.floor(input.grossMonthlyIncome * 0.05);
+    breakdown.push(
+      `MAGI income (after 5% disregard): $${(magiIncome / 100).toFixed(2)}`,
+    );
+
+    const incomePassed = magiIncome <= incomeLimit;
+    if (!incomePassed) {
+      ineligibilityReasons.push(`MAGI income exceeds ${category} limit`);
+      breakdown.push(`✗ Income test failed`);
+    } else {
+      breakdown.push(`✓ Income test passed`);
+    }
+
+    const isEligible = incomePassed;
+
+    return {
+      isEligible,
+      program: 'MEDICAID',
+      jurisdictionCode: 'DC',
+      stateProgramName: 'DC Medicaid',
+      reason: isEligible
+        ? `Eligible for DC Medicaid (${category})`
+        : ineligibilityReasons[0],
+      ineligibilityReasons: isEligible ? undefined : ineligibilityReasons,
+      incomeTest: {
+        passed: incomePassed,
+        grossLimit: incomeLimit,
+        actualGross: magiIncome,
+      },
+      calculationBreakdown: breakdown,
+      policyCitations: [
+        {
+          code: 'DCMR Title 29 Chapter 62',
+          title: 'DC Medicaid',
+          description: 'DC has very generous Medicaid with 215% FPL for adults',
+        },
+      ],
+    };
+  }
+
+  async calculateWICEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    // DC WIC — FULL determination: income test (≤185% FPL per 7 CFR 246.7(d)(1)) +
+    // adjunct eligibility extended to DC Healthy Families CHIP via loadWicAdjunctPrograms('DC')
+    // (DCMR Title 29 § 6200; DC WIC State Plan) + categorical requirement (7 CFR 246.7(b)) +
+    // food package assignment (7 CFR 246.10) + monthly benefit estimate.
+    // Z3 axioms: fr_fed_wic_income_185 + fr_wic_chip_adjunct_dc.
+    // FULL determination — Defect #157 CLOSED for WIC (Task #5704, May 2026).
+    const wicAdjunctPrograms = await loadWicAdjunctPrograms('DC');
+    return calculateWICEligibility({
+      ...input,
+      jurisdictionCode: 'DC',
+      wicAdjunctPrograms,
+    });
+  }
+
+  async calculateCCDFEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateCCDFEligibility({ ...input, jurisdictionCode: 'DC' });
+  }
+
+  async calculateSection8Eligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSection8Eligibility({ ...input, jurisdictionCode: 'DC' });
+  }
+
+  async calculateSSIEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateSSIEligibility({ ...input, jurisdictionCode: 'DC' });
+  }
+
+  async calculateLIHEAPEligibility(
+    input: StateEligibilityInput,
+  ): Promise<StateEligibilityResult> {
+    return calculateLIHEAPEligibility({ ...input, jurisdictionCode: 'DC' });
+  }
+}
+
+export const dcRulesEngine = new DCRulesEngine();

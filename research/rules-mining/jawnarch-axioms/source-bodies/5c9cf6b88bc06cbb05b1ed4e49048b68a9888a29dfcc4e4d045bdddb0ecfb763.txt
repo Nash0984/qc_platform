@@ -1,0 +1,939 @@
+// @adr ADR-015 — ICP is an uncertainty signal; the human-review gate remains mandatory.
+/**
+ * Conformal Prediction Service — Statistically Valid HITL Confidence Gating
+ *
+ * Implements Inductive Conformal Prediction (ICP) for the RPA no-touch HITL gate.
+ * Replaces the ad-hoc scalar mean-confidence threshold with a coverage-guaranteed
+ * prediction set approach.
+ *
+ * Statistical basis:
+ *   Shafer, G. & Vovk, V. (2008). "A tutorial on conformal prediction."
+ *     Journal of Machine Learning Research, 9, 371-421.
+ *   Angelopoulos, A. N. & Bates, S. (2021). "A gentle introduction to conformal
+ *     prediction and distribution-free uncertainty quantification." arXiv:2107.07511.
+ *
+ * Coverage guarantee:
+ *   With probability ≥ 1−α, the true label (VERIFIED or NOT_VERIFIED) is contained
+ *   in the conformal prediction set. This is a marginal coverage guarantee that holds
+ *   without distributional assumptions, as long as calibration and test data are
+ *   exchangeable.
+ *
+ * Alpha bounds are product safety controls, not statistical or legal conclusions.
+ * Conformal coverage is an empirical/statistical property and does not establish
+ * eligibility correctness, fairness, or legal compliance.
+ *
+ */
+
+import { db } from '../../api/db';
+import { verificationRecords, cases } from './schema/eligibility.schema';
+import { programParameters } from '../../engine/policy/schema/policy.schema';
+import {
+  and,
+  eq,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  gt,
+  asc,
+  like,
+  lt,
+} from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import scopeConformance from './conformalScopeConformance.registry.json';
+import {
+  CONFORMAL_ALPHA_MAX,
+  CONFORMAL_ALPHA_MIN,
+  computeConformalPredictionSet,
+  computeIcpPValue,
+  conformalEvidenceCutoffExclusive,
+} from './conformalPrediction.calculations';
+import type { ConformalCalibrationData } from './conformalPrediction.calculations';
+
+export {
+  CONFORMAL_ALPHA_MAX,
+  CONFORMAL_ALPHA_MIN,
+  computeConformalPredictionSet,
+  computeIcpPValue,
+  conformalEvidenceCutoffExclusive,
+} from './conformalPrediction.calculations';
+export type { ConformalCalibrationData } from './conformalPrediction.calculations';
+
+/** Minimum calibration set size before ICP is used; falls back to scalar check otherwise */
+export const CONFORMAL_MIN_CALIBRATION_SIZE = 10;
+
+/** Approved program_parameters key prefix for conformal alpha config. */
+export const CONFORMAL_OPTION_PREFIX = 'conformal_alpha_';
+
+/** Feature flag option code */
+export const CONFORMAL_ENABLED_OPTION_CODE = 'conformal_enabled';
+export const CONFORMAL_CALIBRATION_FRACTION_OPTION_CODE =
+  'conformal_calibration_fraction';
+
+export interface ConformalScope {
+  productId: 'jawn_iee';
+  tenantId: string;
+  jurisdictionCode: string;
+  programCode: string;
+  asOf: Date;
+  verificationType?: string;
+}
+
+export interface ConformalConfiguration {
+  scope: ConformalScope;
+  enabled: boolean;
+  alpha?: number;
+  calibrationFraction?: number;
+  provenance: Record<string, unknown>;
+}
+
+/** Labels in the binary classification. */
+type VerificationLabel = 'VERIFIED' | 'NOT_VERIFIED';
+
+export interface ConformalPredictionSet {
+  verificationType: string;
+  confidenceScore: number;
+  predictionSet: VerificationLabel[];
+  isAmbiguous: boolean;
+  pValueVerified: number;
+  pValueNotVerified: number;
+  alpha: number;
+  calibrationSizeVerified: number;
+  calibrationSizeNotVerified: number;
+  method: 'ICP' | 'SCALAR_FALLBACK';
+  fallbackReason?: string;
+  configurationProvenance?: Record<string, unknown>;
+  calibrationProvenance?: Record<string, unknown>;
+}
+
+export interface ConformalGateResult {
+  passesGate: boolean;
+  fieldResults: ConformalPredictionSet[];
+  reason: string;
+  avgConfidence: number;
+  featureFlag: boolean;
+  method: 'ICP' | 'SCALAR_FALLBACK';
+  scope?: ConformalScope;
+  configuration?: ConformalConfiguration;
+}
+
+interface SupportedConformalScope {
+  productId: 'jawn_iee';
+  tenantId: string;
+  jurisdictionCode: string;
+  programCode: string;
+  verificationType: string;
+  effectiveFrom: string;
+  effectiveThrough: string | null;
+}
+
+function supportedVerificationTypes(scope: ConformalScope): string[] {
+  const asOf = scope.asOf.toISOString().slice(0, 10);
+  return (scopeConformance.supportedScopes as SupportedConformalScope[])
+    .filter(
+      (candidate) =>
+        candidate.productId === scope.productId &&
+        candidate.tenantId === scope.tenantId &&
+        candidate.jurisdictionCode === scope.jurisdictionCode &&
+        candidate.programCode === scope.programCode &&
+        candidate.effectiveFrom <= asOf &&
+        (candidate.effectiveThrough == null ||
+          candidate.effectiveThrough >= asOf),
+    )
+    .map((candidate) => candidate.verificationType);
+}
+
+export function assertConformalScopeSupported(scope: ConformalScope): void {
+  if (
+    !scope.verificationType ||
+    !supportedVerificationTypes(scope).includes(scope.verificationType)
+  ) {
+    throw new Error(
+      'CONFORMAL_SCOPE_UNSUPPORTED: no approved scope-conformance acceptance record applies',
+    );
+  }
+}
+
+async function resolveParameter(scope: ConformalScope, key: string) {
+  if (
+    !scope.tenantId ||
+    !scope.jurisdictionCode ||
+    !scope.programCode ||
+    !Number.isFinite(scope.asOf.getTime())
+  ) {
+    throw new Error(
+      'CONFORMAL_SCOPE_INVALID: tenant, jurisdiction, program, and effective date are required',
+    );
+  }
+  const effectiveDate = scope.asOf.toISOString().slice(0, 10);
+  const rows = await db
+    .select()
+    .from(programParameters)
+    .where(
+      and(
+        eq(programParameters.programCode, scope.programCode),
+        eq(programParameters.parameterKey, key),
+        eq(programParameters.tenantId, scope.tenantId),
+        eq(programParameters.jurisdictionCode, scope.jurisdictionCode),
+        eq(programParameters.status, 'approved'),
+        isNotNull(programParameters.approvedAt),
+        lte(programParameters.effectiveDate, effectiveDate),
+        or(
+          isNull(programParameters.expiresAt),
+          gt(programParameters.expiresAt, effectiveDate),
+        ),
+        isNull(programParameters.supersededAt),
+      ),
+    )
+    .limit(2);
+  if (rows.length !== 1) {
+    throw new Error(
+      `CONFORMAL_CONFIG_UNAVAILABLE: ${key} has no unique approved in-period value`,
+    );
+  }
+  const row = rows[0];
+  if (
+    !row.approvedAt ||
+    !row.approvedByUserId ||
+    !row.authorityId ||
+    !row.sourceDigest
+  ) {
+    throw new Error(
+      `CONFORMAL_CONFIG_UNAVAILABLE: ${key} is missing approval or source provenance`,
+    );
+  }
+  return {
+    row,
+    provenance: {
+      parameterId: row.id,
+      authorityId: row.authorityId,
+      sourceDigest: row.sourceDigest,
+      sourcePublication: row.sourcePublication,
+      sourceUrl: row.sourceUrl,
+      effectiveDate: row.effectiveDate,
+      expiresAt: row.expiresAt,
+      approvedAt: row.approvedAt,
+      approvedByUserId: row.approvedByUserId,
+    },
+  };
+}
+
+export async function resolveConformalConfiguration(
+  scope: ConformalScope,
+): Promise<ConformalConfiguration> {
+  const enabled = await resolveParameter(scope, CONFORMAL_ENABLED_OPTION_CODE);
+  const enabledValue = enabled.row.valueText?.trim().toLowerCase();
+  if (
+    enabledValue !== 'true' &&
+    enabledValue !== 'false' &&
+    enabledValue !== '1' &&
+    enabledValue !== '0'
+  ) {
+    throw new Error(
+      'CONFORMAL_CONFIG_INVALID: conformal_enabled must be true or false',
+    );
+  }
+  const isEnabled = enabledValue === 'true' || enabledValue === '1';
+  if (!isEnabled) {
+    return { scope, enabled: isEnabled, provenance: enabled.provenance };
+  }
+  const partition = await resolveParameter(
+    scope,
+    CONFORMAL_CALIBRATION_FRACTION_OPTION_CODE,
+  );
+  const calibrationFraction = partition.row.valuePercent;
+  if (
+    calibrationFraction == null ||
+    !Number.isFinite(calibrationFraction) ||
+    calibrationFraction <= 0 ||
+    calibrationFraction >= 1
+  ) {
+    throw new Error(
+      'CONFORMAL_CONFIG_INVALID: calibration fraction must be an approved value between 0 and 1',
+    );
+  }
+  if (!scope.verificationType) {
+    return {
+      scope,
+      enabled: isEnabled,
+      calibrationFraction,
+      provenance: {
+        enabled: enabled.provenance,
+        partition: partition.provenance,
+      },
+    };
+  }
+  const alpha = await resolveParameter(
+    scope,
+    `${CONFORMAL_OPTION_PREFIX}${scope.verificationType.toLowerCase()}`,
+  );
+  const raw = alpha.row.valuePercent;
+  if (
+    raw == null ||
+    !Number.isFinite(raw) ||
+    raw < CONFORMAL_ALPHA_MIN ||
+    raw > CONFORMAL_ALPHA_MAX
+  ) {
+    throw new Error(
+      'CONFORMAL_CONFIG_INVALID: alpha must be an approved value in [0.001, 0.10]',
+    );
+  }
+  return {
+    scope,
+    enabled: isEnabled,
+    alpha: raw,
+    calibrationFraction,
+    provenance: {
+      enabled: enabled.provenance,
+      partition: partition.provenance,
+      alpha: alpha.provenance,
+    },
+  };
+}
+
+export async function listConformalVerificationTypes(
+  scope: ConformalScope,
+): Promise<string[]> {
+  if (
+    !scope.tenantId ||
+    !scope.jurisdictionCode ||
+    !scope.programCode ||
+    !Number.isFinite(scope.asOf.getTime())
+  ) {
+    throw new Error(
+      'CONFORMAL_SCOPE_INVALID: tenant, jurisdiction, program, and effective date are required',
+    );
+  }
+  const acceptedTypes = supportedVerificationTypes(scope);
+  if (acceptedTypes.length === 0) {
+    throw new Error(
+      'CONFORMAL_SCOPE_UNSUPPORTED: no approved scope-conformance acceptance record applies',
+    );
+  }
+  const effectiveDate = scope.asOf.toISOString().slice(0, 10);
+  const rows = await db
+    .select({
+      parameterKey: programParameters.parameterKey,
+      approvedAt: programParameters.approvedAt,
+      approvedByUserId: programParameters.approvedByUserId,
+      authorityId: programParameters.authorityId,
+      sourceDigest: programParameters.sourceDigest,
+    })
+    .from(programParameters)
+    .where(
+      and(
+        eq(programParameters.programCode, scope.programCode),
+        eq(programParameters.tenantId, scope.tenantId),
+        eq(programParameters.jurisdictionCode, scope.jurisdictionCode),
+        like(programParameters.parameterKey, `${CONFORMAL_OPTION_PREFIX}%`),
+        eq(programParameters.status, 'approved'),
+        isNotNull(programParameters.approvedAt),
+        lte(programParameters.effectiveDate, effectiveDate),
+        or(
+          isNull(programParameters.expiresAt),
+          gt(programParameters.expiresAt, effectiveDate),
+        ),
+        isNull(programParameters.supersededAt),
+      ),
+    )
+    .orderBy(asc(programParameters.parameterKey));
+
+  const grouped = new Map<string, number>();
+  for (const row of rows) {
+    if (
+      !row.approvedAt ||
+      !row.approvedByUserId ||
+      !row.authorityId ||
+      !row.sourceDigest
+    ) {
+      throw new Error(
+        `CONFORMAL_CONFIG_UNAVAILABLE: ${row.parameterKey} is missing approval or source provenance`,
+      );
+    }
+    grouped.set(row.parameterKey, (grouped.get(row.parameterKey) ?? 0) + 1);
+  }
+  const conflicts = [...grouped.entries()].filter(([, count]) => count !== 1);
+  if (conflicts.length > 0) {
+    throw new Error(
+      'CONFORMAL_CONFIG_UNAVAILABLE: verification-type configuration is conflicting',
+    );
+  }
+  const verificationTypes = [...grouped.keys()].map((key) =>
+    key.slice(CONFORMAL_OPTION_PREFIX.length),
+  );
+  if (
+    verificationTypes.some(
+      (verificationType) => !acceptedTypes.includes(verificationType),
+    )
+  ) {
+    throw new Error(
+      'CONFORMAL_SCOPE_UNSUPPORTED: configured verification type lacks accepted conformance evidence',
+    );
+  }
+  if (verificationTypes.length === 0) {
+    throw new Error(
+      'CONFORMAL_CONFIG_UNAVAILABLE: no approved verification types are configured for this scope',
+    );
+  }
+  return verificationTypes;
+}
+
+/**
+ * Load calibration data for a given verification type from verificationRecords history.
+ *
+ * VERIFIED calibration set: records where result IN ('VERIFIED', 'SAT') and confidenceScore IS NOT NULL
+ * NOT_VERIFIED calibration set: records where result NOT IN ('VERIFIED', 'SAT') and confidenceScore IS NOT NULL
+ *
+ * The calibration data is used to estimate the distribution of nonconformity scores
+ * per verification type, enabling finite-sample coverage guarantees.
+ */
+export async function loadCalibrationData(
+  scope: ConformalScope,
+  calibrationFraction: number,
+): Promise<ConformalCalibrationData> {
+  if (!scope.verificationType) {
+    throw new Error(
+      'CONFORMAL_SCOPE_INVALID: verification type is required for calibration',
+    );
+  }
+  if (
+    !Number.isFinite(calibrationFraction) ||
+    calibrationFraction <= 0 ||
+    calibrationFraction >= 1
+  ) {
+    throw new Error(
+      'CONFORMAL_PARTITION_INVALID: calibration fraction must be between 0 and 1',
+    );
+  }
+  const labeled = await db
+    .select({
+      id: verificationRecords.id,
+      createdAt: verificationRecords.createdAt,
+      confidenceScore: verificationRecords.confidenceScore,
+      result: verificationRecords.result,
+    })
+    .from(verificationRecords)
+    .innerJoin(cases, eq(cases.id, verificationRecords.caseId))
+    .where(
+      and(
+        eq(verificationRecords.verificationType, scope.verificationType),
+        isNotNull(verificationRecords.confidenceScore),
+        isNotNull(verificationRecords.result),
+        eq(cases.tenantId, scope.tenantId),
+        eq(cases.jurisdictionCode, scope.jurisdictionCode),
+        eq(
+          cases.program,
+          scope.programCode as (typeof cases.program._)['data'],
+        ),
+        lt(
+          verificationRecords.createdAt,
+          conformalEvidenceCutoffExclusive(scope.asOf),
+        ),
+        lte(cases.effectiveDate, scope.asOf),
+        or(isNull(cases.expirationDate), gt(cases.expirationDate, scope.asOf)),
+      ),
+    )
+    .orderBy(asc(verificationRecords.createdAt), asc(verificationRecords.id));
+  const scores = (rows: typeof labeled) =>
+    rows
+      .map((r) => parseFloat(r.confidenceScore?.toString() ?? ''))
+      .filter((n) => Number.isFinite(n) && n >= 0 && n <= 1);
+  const calibrationRows: typeof labeled = [];
+  const splitIndex = Math.floor(labeled.length * calibrationFraction);
+  for (const [index, row] of labeled.entries()) {
+    if (index < splitIndex) calibrationRows.push(row);
+  }
+  const testSize = labeled.length - calibrationRows.length;
+  const v = scores(
+    calibrationRows.filter(
+      (r) => r.result === 'VERIFIED' || r.result === 'SAT',
+    ),
+  );
+  const nv = scores(
+    calibrationRows.filter(
+      (r) => r.result !== 'VERIFIED' && r.result !== 'SAT',
+    ),
+  );
+
+  return {
+    verificationType: scope.verificationType,
+    verifiedScores: v,
+    notVerifiedScores: nv,
+    loadedAt: new Date(),
+    calibrationSize: calibrationRows.length,
+    testSize,
+    provenance: {
+      scope,
+      split: 'governed-temporal-first',
+      calibrationFraction,
+      rowCount: labeled.length,
+    },
+  };
+}
+
+/**
+ * Load per-verification-type α from approved program_parameters.
+ *
+ * Parameter key format: conformal_alpha_{type}
+ * Example: RPA_CONFORMAL_ALPHA_INCOME, RPA_CONFORMAL_ALPHA_IDENTITY, RPA_CONFORMAL_ALPHA_RESIDENCY
+ *
+ * Matching is exact to the requested program and jurisdiction; no inheritance is used.
+ *
+ * Configuration is mandatory. Missing or invalid values fail closed.
+ */
+export async function loadAlphaConfig(
+  verificationType: string,
+  scope: ConformalScope,
+): Promise<number> {
+  const configuration = await resolveConformalConfiguration({
+    ...scope,
+    verificationType,
+  });
+  if (configuration.alpha == null) {
+    throw new Error('CONFORMAL_CONFIG_UNAVAILABLE: approved alpha is required');
+  }
+  return configuration.alpha;
+}
+
+/**
+ * Legacy unscoped feature-flag accessor.
+ *
+ * Configuration is now resolved from approved program_parameters.
+ * Configuration is mandatory; absence and malformed values fail closed.
+ */
+export async function isConformalPredictionEnabled(): Promise<boolean> {
+  throw new Error(
+    'CONFORMAL_SCOPE_REQUIRED: use resolveConformalConfiguration(scope)',
+  );
+}
+
+/**
+ * Evaluate the conformal gate for all verifications of a case.
+ *
+ * For each verification type present in the case, this function:
+ *   1. Loads calibration data from verificationRecords history
+ *   2. Loads the α configuration for this verification type and state
+ *   3. Computes the ICP prediction set for the current confidence score
+ *   4. Returns ambiguous if prediction set contains more than one label
+ *
+ * The gate passes only if ALL verification fields have unambiguous VERIFIED prediction sets.
+ *
+ * Falls back to avgConfidence >= minConfidenceFloor if:
+ *   - The conformal feature flag is disabled
+ *   - Calibration data is insufficient (< CONFORMAL_MIN_CALIBRATION_SIZE for either class)
+ *
+ * @param verifications - Array of {verificationType, confidenceScore, result} from verificationRecords
+ * @param jurisdictionCode - The state code for α configuration lookup
+ * @param minConfidenceFloor - product scalar safety floor used only when explicitly disabled
+ */
+export async function evaluateConformalGate(
+  verifications: Array<{
+    verificationType: string | null;
+    confidenceScore: unknown;
+    result: string | null;
+  }>,
+  scope: ConformalScope,
+  minConfidenceFloor: number,
+): Promise<ConformalGateResult> {
+  const verifiedVerifications = verifications.filter(
+    (v) => v.result === 'VERIFIED' || v.result === 'SAT',
+  );
+
+  const confidenceScores = verifications.map((v) =>
+    parseFloat(v.confidenceScore?.toString() || '0'),
+  );
+  const avgConfidence =
+    confidenceScores.length > 0
+      ? confidenceScores.reduce((a, b) => a + b, 0) / confidenceScores.length
+      : 0;
+  const uniqueTypes = [
+    ...new Set(verifications.map((v) => v.verificationType ?? '')),
+  ].filter(Boolean);
+
+  let configuration: ConformalConfiguration;
+  try {
+    for (const verificationType of uniqueTypes) {
+      assertConformalScopeSupported({ ...scope, verificationType });
+    }
+    configuration = await resolveConformalConfiguration(scope);
+  } catch (err) {
+    return {
+      passesGate: false,
+      fieldResults: [],
+      reason: `Conformal configuration unavailable: ${err instanceof Error ? err.message : String(err)}`,
+      avgConfidence,
+      featureFlag: false,
+      method: 'ICP',
+      scope,
+    };
+  }
+
+  if (!configuration.enabled) {
+    const passes = avgConfidence >= minConfidenceFloor;
+    return {
+      passesGate: passes,
+      fieldResults: [],
+      reason: passes
+        ? `Scalar fallback: avgConfidence ${avgConfidence.toFixed(4)} ≥ floor ${minConfidenceFloor}`
+        : `Scalar fallback: avgConfidence ${avgConfidence.toFixed(4)} < floor ${minConfidenceFloor}`,
+      avgConfidence,
+      featureFlag: false,
+      method: 'SCALAR_FALLBACK',
+      scope,
+      configuration,
+    };
+  }
+
+  if (verifiedVerifications.length === 0) {
+    return {
+      passesGate: false,
+      fieldResults: [],
+      reason:
+        'No verified verification records to evaluate with conformal prediction',
+      avgConfidence,
+      featureFlag: true,
+      method: 'ICP',
+    };
+  }
+
+  const fieldResults: ConformalPredictionSet[] = [];
+
+  for (const vType of uniqueTypes) {
+    const typeVerifications = verifiedVerifications.filter(
+      (v) => v.verificationType === vType,
+    );
+    if (typeVerifications.length === 0) continue;
+
+    const latestVerification = typeVerifications[typeVerifications.length - 1];
+    const score = parseFloat(
+      latestVerification.confidenceScore?.toString() ?? '0',
+    );
+
+    let calibration: ConformalCalibrationData;
+    let typeConfiguration: ConformalConfiguration;
+
+    try {
+      assertConformalScopeSupported({
+        ...scope,
+        verificationType: vType,
+      });
+      typeConfiguration = await resolveConformalConfiguration({
+        ...scope,
+        verificationType: vType,
+      });
+      if (typeConfiguration.calibrationFraction == null) {
+        throw new Error(
+          'CONFORMAL_CONFIG_UNAVAILABLE: approved calibration fraction is required',
+        );
+      }
+      calibration = await loadCalibrationData(
+        { ...scope, verificationType: vType },
+        typeConfiguration.calibrationFraction,
+      );
+    } catch (err) {
+      logger.warn('[ConformalPrediction] Configuration unavailable for type', {
+        verificationType: vType,
+        jurisdictionCode: scope.jurisdictionCode,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      fieldResults.push({
+        verificationType: vType,
+        confidenceScore: score,
+        predictionSet: ['VERIFIED', 'NOT_VERIFIED'],
+        isAmbiguous: true,
+        pValueVerified: 1.0,
+        pValueNotVerified: 1.0,
+        alpha: Number.NaN,
+        calibrationSizeVerified: 0,
+        calibrationSizeNotVerified: 0,
+        method: 'ICP',
+        fallbackReason: `Configuration error: ${err instanceof Error ? err.message : String(err)}`,
+      });
+      continue;
+    }
+    if (typeConfiguration.alpha == null) {
+      fieldResults.push({
+        verificationType: vType,
+        confidenceScore: score,
+        predictionSet: ['VERIFIED', 'NOT_VERIFIED'],
+        isAmbiguous: true,
+        pValueVerified: 1,
+        pValueNotVerified: 1,
+        alpha: Number.NaN,
+        calibrationSizeVerified: calibration.verifiedScores.length,
+        calibrationSizeNotVerified: calibration.notVerifiedScores.length,
+        method: 'ICP',
+        fallbackReason: 'Approved alpha is unavailable',
+        configurationProvenance: typeConfiguration.provenance,
+        calibrationProvenance: calibration.provenance,
+      });
+      continue;
+    }
+    const alpha = typeConfiguration.alpha;
+
+    const hasSufficientCalibration =
+      calibration.verifiedScores.length >= CONFORMAL_MIN_CALIBRATION_SIZE &&
+      calibration.notVerifiedScores.length >= CONFORMAL_MIN_CALIBRATION_SIZE &&
+      (calibration.testSize ?? 0) >= 2;
+
+    if (!hasSufficientCalibration) {
+      fieldResults.push({
+        verificationType: vType,
+        confidenceScore: score,
+        predictionSet: ['VERIFIED', 'NOT_VERIFIED'],
+        isAmbiguous: true,
+        pValueVerified: 1.0,
+        pValueNotVerified: 1.0,
+        alpha,
+        calibrationSizeVerified: calibration.verifiedScores.length,
+        calibrationSizeNotVerified: calibration.notVerifiedScores.length,
+        method: 'ICP',
+        fallbackReason: `Insufficient scoped calibration/test evidence`,
+        configurationProvenance: typeConfiguration.provenance,
+        calibrationProvenance: calibration.provenance,
+      });
+      continue;
+    }
+
+    const icpResult = computeConformalPredictionSet(score, calibration, alpha);
+    fieldResults.push({
+      verificationType: vType,
+      ...icpResult,
+      method: 'ICP',
+      configurationProvenance: typeConfiguration.provenance,
+      calibrationProvenance: calibration.provenance,
+    });
+  }
+
+  const ambiguousFields = fieldResults.filter((r) => r.isAmbiguous);
+  const notVerifiedOnlyFields = fieldResults.filter(
+    (r) =>
+      !r.isAmbiguous &&
+      r.predictionSet.length === 1 &&
+      r.predictionSet[0] === 'NOT_VERIFIED',
+  );
+  const emptySetFields = fieldResults.filter(
+    (r) => r.predictionSet.length === 0,
+  );
+
+  const failingFields = [
+    ...ambiguousFields,
+    ...notVerifiedOnlyFields,
+    ...emptySetFields,
+  ];
+  const passesGate = failingFields.length === 0 && fieldResults.length > 0;
+
+  const allUsedIcp = fieldResults.every((r) => r.method === 'ICP');
+
+  let reason: string;
+  if (passesGate) {
+    reason = `Conformal gate passed: all ${fieldResults.length} verification field(s) have unambiguous VERIFIED prediction sets`;
+  } else if (ambiguousFields.length > 0) {
+    reason = `Conformal gate failed: ambiguous prediction sets in [${ambiguousFields.map((r) => r.verificationType).join(', ')}] — HITL required`;
+  } else if (notVerifiedOnlyFields.length > 0) {
+    reason = `Conformal gate failed: NOT_VERIFIED prediction for [${notVerifiedOnlyFields.map((r) => r.verificationType).join(', ')}]`;
+  } else if (emptySetFields.length > 0) {
+    reason = `Conformal gate failed: empty prediction set for [${emptySetFields.map((r) => r.verificationType).join(', ')}]`;
+  } else {
+    reason = 'Conformal gate failed: no field results computed';
+  }
+
+  logger.info('[ConformalPrediction] Gate evaluation complete', {
+    passesGate,
+    fieldCount: fieldResults.length,
+    ambiguousCount: ambiguousFields.length,
+    allUsedIcp,
+    jurisdictionCode: scope.jurisdictionCode,
+    method: allUsedIcp ? 'ICP' : 'SCALAR_FALLBACK',
+    scope,
+    configuration,
+  });
+
+  return {
+    passesGate,
+    fieldResults,
+    reason,
+    avgConfidence,
+    featureFlag: true,
+    method: allUsedIcp ? 'ICP' : 'SCALAR_FALLBACK',
+    scope,
+    configuration,
+  };
+}
+
+/**
+ * Compute the empirical coverage rate on a held-out test split.
+ *
+ * Partitions verificationRecords by verificationType into a calibration set (80%)
+ * and test set (20%), then measures: for how many test examples is the true label
+ * contained in the conformal prediction set?
+ *
+ * Expected: empirical coverage ≥ 1 − alpha.
+ *
+ * This function is exported for use in automated tests and operational monitoring.
+ */
+export async function computeEmpiricalCoverage(scope: ConformalScope): Promise<{
+  verificationType: string;
+  alpha: number;
+  empiricalCoverage: number;
+  meetsGuarantee: boolean;
+  testSetSize: number;
+  calibrationSize: number;
+  coveredCount: number;
+  scope: ConformalScope;
+  configurationProvenance: Record<string, unknown>;
+  calibrationProvenance: {
+    partition: 'temporal-first';
+    calibrationFraction: number;
+    orderedBy: ['verification_records.created_at', 'verification_records.id'];
+    populationSize: number;
+  };
+}> {
+  if (!scope.verificationType) {
+    throw new Error(
+      'CONFORMAL_SCOPE_INVALID: verification type is required for monitoring',
+    );
+  }
+  assertConformalScopeSupported(scope);
+  const configuration = await resolveConformalConfiguration(scope);
+  if (
+    !configuration.enabled ||
+    configuration.alpha == null ||
+    configuration.calibrationFraction == null
+  ) {
+    throw new Error('CONFORMAL_CONFIG_UNAVAILABLE: coverage is disabled');
+  }
+  const calibrationFraction = configuration.calibrationFraction;
+  const allRows = await db
+    .select({
+      confidenceScore: verificationRecords.confidenceScore,
+      result: verificationRecords.result,
+    })
+    .from(verificationRecords)
+    .innerJoin(cases, eq(cases.id, verificationRecords.caseId))
+    .where(
+      and(
+        eq(verificationRecords.verificationType, scope.verificationType),
+        isNotNull(verificationRecords.confidenceScore),
+        isNotNull(verificationRecords.result),
+        eq(cases.tenantId, scope.tenantId),
+        eq(cases.jurisdictionCode, scope.jurisdictionCode),
+        eq(
+          cases.program,
+          scope.programCode as (typeof cases.program._)['data'],
+        ),
+        lt(
+          verificationRecords.createdAt,
+          conformalEvidenceCutoffExclusive(scope.asOf),
+        ),
+        lte(cases.effectiveDate, scope.asOf),
+        or(isNull(cases.expirationDate), gt(cases.expirationDate, scope.asOf)),
+      ),
+    )
+    .orderBy(asc(verificationRecords.createdAt), asc(verificationRecords.id));
+
+  const splitIndex = Math.floor(allRows.length * calibrationFraction);
+  const calibrationRows: typeof allRows = [];
+  const testRows: typeof allRows = [];
+  for (const [index, row] of allRows.entries()) {
+    (index < splitIndex ? calibrationRows : testRows).push(row);
+  }
+  const allVerified = calibrationRows
+    .filter((r) => r.result === 'VERIFIED' || r.result === 'SAT')
+    .map((r) => parseFloat(r.confidenceScore?.toString() ?? ''))
+    .filter((n) => !isNaN(n) && n >= 0 && n <= 1);
+
+  const allNotVerified = calibrationRows
+    .filter(
+      (r) => r.result !== 'VERIFIED' && r.result !== 'SAT' && r.result !== null,
+    )
+    .map((r) => parseFloat(r.confidenceScore?.toString() ?? ''))
+    .filter((n) => !isNaN(n) && n >= 0 && n <= 1);
+
+  const testVerified = testRows
+    .filter((r) => r.result === 'VERIFIED' || r.result === 'SAT')
+    .map((r) => parseFloat(r.confidenceScore?.toString() ?? ''))
+    .filter((n) => !isNaN(n) && n >= 0 && n <= 1);
+  const testNotVerified = testRows
+    .filter(
+      (r) => r.result !== 'VERIFIED' && r.result !== 'SAT' && r.result !== null,
+    )
+    .map((r) => parseFloat(r.confidenceScore?.toString() ?? ''))
+    .filter((n) => !isNaN(n) && n >= 0 && n <= 1);
+  const calSizeV = allVerified.length;
+  const calSizeNV = allNotVerified.length;
+  if (
+    calSizeV < CONFORMAL_MIN_CALIBRATION_SIZE ||
+    calSizeNV < CONFORMAL_MIN_CALIBRATION_SIZE ||
+    testVerified.length === 0 ||
+    testNotVerified.length === 0
+  ) {
+    throw new Error(
+      'CONFORMAL_EVIDENCE_UNAVAILABLE: deterministic partition lacks both calibration and test classes',
+    );
+  }
+  const calibrationVerified = allVerified;
+  const calibrationNotVerified = allNotVerified;
+  if (
+    calSizeV < CONFORMAL_MIN_CALIBRATION_SIZE ||
+    calSizeNV < CONFORMAL_MIN_CALIBRATION_SIZE ||
+    testVerified.length === 0 ||
+    testNotVerified.length === 0
+  ) {
+    throw new Error(
+      'CONFORMAL_EVIDENCE_UNAVAILABLE: calibration requires both classes and a held-out example for each class',
+    );
+  }
+
+  const calibration: ConformalCalibrationData = {
+    verificationType: scope.verificationType,
+    verifiedScores: calibrationVerified,
+    notVerifiedScores: calibrationNotVerified,
+    loadedAt: new Date(),
+    calibrationSize: calSizeV + calSizeNV,
+    testSize: testVerified.length + testNotVerified.length,
+  };
+
+  let coveredCount = 0;
+  let testSetSize = 0;
+
+  for (const score of testVerified) {
+    const { predictionSet } = computeConformalPredictionSet(
+      score,
+      calibration,
+      configuration.alpha,
+    );
+    if (predictionSet.includes('VERIFIED')) coveredCount++;
+    testSetSize++;
+  }
+
+  for (const score of testNotVerified) {
+    const { predictionSet } = computeConformalPredictionSet(
+      score,
+      calibration,
+      configuration.alpha,
+    );
+    if (predictionSet.includes('NOT_VERIFIED')) coveredCount++;
+    testSetSize++;
+  }
+
+  const empiricalCoverage = testSetSize > 0 ? coveredCount / testSetSize : 0;
+
+  return {
+    verificationType: scope.verificationType,
+    alpha: configuration.alpha,
+    empiricalCoverage,
+    meetsGuarantee: empiricalCoverage >= 1 - configuration.alpha,
+    testSetSize,
+    calibrationSize: calSizeV + calSizeNV,
+    coveredCount,
+    scope,
+    configurationProvenance: configuration.provenance,
+    calibrationProvenance: {
+      partition: 'temporal-first',
+      calibrationFraction,
+      orderedBy: ['verification_records.created_at', 'verification_records.id'],
+      populationSize: allRows.length,
+    },
+  };
+}

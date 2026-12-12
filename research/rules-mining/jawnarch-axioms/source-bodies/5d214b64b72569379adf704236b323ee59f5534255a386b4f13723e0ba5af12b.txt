@@ -1,0 +1,1096 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * Cross-Enrollment Trigger Routes — BC-01 Gap #5
+ * ================================================
+ * 42 CFR § 435.1200 (no wrong door); 45 CFR § 155.302(b); 42 U.S.C. § 18083
+ *
+ * Mounted via crossEnrollmentTriggerRouter (cases):
+ *   POST /api/cases/:caseId/cross-enrollment-trigger
+ *   GET  /api/cases/:caseId/cross-enrollment-triggers
+ *
+ * Mounted via acaConsentRouter (/api/cross-enrollment):
+ *   POST /aca-consent/:referralId          — Submit consent decision (42 CFR § 435.1200(e))
+ *   GET  /aca-referral/my-status           — Current user's pending ACA referral (applicant)
+ *   GET  /aca-referral/case/:caseId        — ACA referral for a specific case (eligibility worker+)
+ *   GET  /aca-referrals/pipeline           — Admin pipeline summary (volume + stale)
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { requireMinimumRole } from '../middleware/auth';
+import { crossEnrollmentTriggerService } from '../../cases/applications/crossEnrollmentTrigger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { db } from '../db';
+import { acaMarketplaceReferrals } from '../../cases/determinations/schema/acaMarketplaceReferral.schema';
+import {
+  crossEnrollmentTriggers,
+  crossEnrollmentOutcomes,
+} from '../../cases/determinations/schema/crossEnrollmentTrigger.schema';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { households } from '../../cases/determinations/schema/household.schema';
+import { eq, and, lt, count, desc, inArray } from 'drizzle-orm';
+import { transferToMarketplace } from '../../integrations/federal/adapters/marketplaceTransfer.adapter';
+import { generateAcaReferralNotice } from '../../communications/notices/acaReferralNotices.service';
+import { logger } from '../shared/logger.service';
+
+const LOG_TAG = '[AcaConsentRoute]';
+
+// ── Existing router (mounted at /api/cases) ────────────────────────────────────
+
+export const crossEnrollmentTriggerRouter = Router();
+
+/** @apiDoc {"title":"Create Cross Enrollment Trigger","auth":"min_role:eligibility_worker","description":"Creates a new cross enrollment trigger record. Requires minimum eligibility_worker role."} */
+crossEnrollmentTriggerRouter.post(
+  '/:caseId/cross-enrollment-trigger',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (isNaN(caseId)) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid caseId — must be an integer.' });
+    }
+
+    const actorId: string =
+      (req.user as { id?: string } | undefined)?.id ?? 'unknown';
+    const actorRole: string =
+      (req.user as { role?: string } | undefined)?.role ?? 'eligibility_worker';
+
+    const triggerSource = req.body?.triggerSource ?? 'manual';
+    const validSources = [
+      'snap_denial',
+      'change_report',
+      'recertification',
+      'manual',
+    ] as const;
+    if (!validSources.includes(triggerSource)) {
+      return res.status(400).json({
+        error: `Invalid triggerSource. Must be one of: ${validSources.join(', ')}.`,
+      });
+    }
+
+    try {
+      const result =
+        await crossEnrollmentTriggerService.triggerCrossEnrollmentEvaluation(
+          caseId,
+          actorId,
+          actorRole,
+          triggerSource,
+        );
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'CROSS_ENROLLMENT_TRIGGERED',
+          resource: 'cross_enrollment_trigger',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[crossEnrollmentTrigger] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      return res.status(201).json(result);
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+      if (msg.startsWith('CASE_NOT_FOUND')) {
+        return res.status(404).json({ error: msg });
+      }
+      return res
+        .status(500)
+        .json({ error: 'Cross-enrollment evaluation failed.', detail: msg });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Cross Enrollment Trigger","auth":"min_role:eligibility_worker","description":"Returns a single cross enrollment triggers record by the provided identifier. Requires minimum eligibility_worker role."} */
+crossEnrollmentTriggerRouter.get(
+  '/:caseId/cross-enrollment-triggers',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (isNaN(caseId)) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid caseId — must be an integer.' });
+    }
+
+    try {
+      const records =
+        await crossEnrollmentTriggerService.getTriggerRecordsForCase(caseId);
+      return res.status(200).json({ caseId, records });
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+      return res
+        .status(500)
+        .json({ error: 'Failed to retrieve trigger records.', detail: msg });
+    }
+  }),
+);
+
+/**
+ * GET /api/cases/:caseId/cross-enrollment-outcomes
+ *
+ * Returns all cross-enrollment outcome rows for a case, joined with their
+ * parent trigger record so the UI can group by trigger event.
+ *
+ * Per 42 U.S.C. § 18083: full audit trail of all cross-program screenings.
+ * RBAC: eligibility_worker, supervisor, program_admin (roleLevel >= 2)
+ */
+/** @apiDoc {"title":"Get Cross Enrollment Outcome","auth":"min_role:eligibility_worker","description":"Returns a single cross enrollment outcomes record by the provided identifier. Requires minimum eligibility_worker role."} */
+crossEnrollmentTriggerRouter.get(
+  '/:caseId/cross-enrollment-outcomes',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (isNaN(caseId)) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid caseId — must be an integer.' });
+    }
+
+    try {
+      const rows = await db
+        .select({
+          outcomeId: crossEnrollmentOutcomes.id,
+          triggerId: crossEnrollmentOutcomes.triggerId,
+          program: crossEnrollmentOutcomes.program,
+          screeningCompletedAt: crossEnrollmentOutcomes.screeningCompletedAt,
+          isCategoricallyEligible:
+            crossEnrollmentOutcomes.isCategoricallyEligible,
+          isIncomeEligible: crossEnrollmentOutcomes.isIncomeEligible,
+          nextAction: crossEnrollmentOutcomes.nextAction,
+          cfrCitation: crossEnrollmentOutcomes.cfrCitation,
+          referredCaseId: crossEnrollmentOutcomes.referredCaseId,
+          outcomeCreatedAt: crossEnrollmentOutcomes.createdAt,
+          triggerSource: crossEnrollmentTriggers.triggerSource,
+          triggerStatus: crossEnrollmentTriggers.triggerStatus,
+          triggerCreatedAt: crossEnrollmentTriggers.createdAt,
+          legalBasis: crossEnrollmentTriggers.legalBasis,
+          percentOfFpl: crossEnrollmentTriggers.percentOfFpl,
+        })
+        .from(crossEnrollmentOutcomes)
+        .innerJoin(
+          crossEnrollmentTriggers,
+          eq(crossEnrollmentOutcomes.triggerId, crossEnrollmentTriggers.id),
+        )
+        .where(eq(crossEnrollmentTriggers.caseId, caseId))
+        .orderBy(
+          desc(crossEnrollmentTriggers.createdAt),
+          desc(crossEnrollmentOutcomes.createdAt),
+        );
+
+      return res.status(200).json({ caseId, outcomes: rows });
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+      return res.status(500).json({
+        error: 'Failed to retrieve cross-enrollment outcomes.',
+        detail: msg,
+      });
+    }
+  }),
+);
+
+// ── Foster Care CHIP Auto-Trigger — GAP-CW-001 ────────────────────────────────
+// POST /api/cases/:caseId/foster-placement
+// Fires CHIP categorical eligibility determination when a foster care placement
+// is confirmed. Income test waived per 42 CFR § 435.145.
+// Legal: Fostering Connections Act § 501, P.L. 110-351 (2008)
+
+/** @apiDoc {"title":"Create Foster Placement","auth":"min_role:eligibility_worker","description":"Creates a new foster placement record. Requires minimum eligibility_worker role."} */
+crossEnrollmentTriggerRouter.post(
+  '/:caseId/foster-placement',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (isNaN(caseId)) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid caseId — must be an integer.' });
+    }
+
+    const actorId = req.user?.id ?? 'system';
+    const tenantId = req.user?.tenantId ?? null;
+
+    try {
+      const { triggerFosterCareChip } =
+        await import('../../programs/medicaid/fosterCareChipTrigger.service');
+      const result = await triggerFosterCareChip(caseId, actorId, tenantId);
+
+      auditLogService
+        .log({
+          userId: actorId,
+          action: 'FOSTER_PLACEMENT_CONFIRMED',
+          resource: 'cases',
+          resourceId: String(caseId),
+          details: {
+            caseId,
+            chipTriggered: result.triggered,
+            childrenUnder19: result.childrenUnder19,
+            citation: result.citation,
+          },
+          req,
+          success: result.triggered,
+        })
+        .catch((err) => {
+          logger.warn('[crossEnrollmentTrigger] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      if (result.notFound) {
+        return res.status(404).json({ error: `Case id=${caseId} not found.` });
+      }
+      const statusCode = result.triggered
+        ? 200
+        : result.alertInserted
+          ? 202
+          : 200;
+      return res.status(statusCode).json(result);
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+      logger.error(`[FosterPlacement] Unhandled error for case ${caseId}`, {
+        error: msg,
+      });
+      return res.status(500).json({
+        error: 'Failed to process foster placement CHIP trigger.',
+        detail: msg,
+      });
+    }
+  }),
+);
+
+// ── ACA Consent Router (mounted at /api/cross-enrollment) ─────────────────────
+
+export const acaConsentRouter = Router();
+
+const consentDecisionSchema = z.object({
+  decision: z.enum(['transferred', 'declined']),
+});
+
+/**
+ * POST /api/cross-enrollment/aca-consent/:referralId
+ *
+ * Submit the applicant's ACA marketplace consent decision.
+ * Per 42 CFR § 435.1200(e): the agency must obtain electronic consent before
+ * transmitting an account to the marketplace.
+ *
+ * Body: { decision: 'transferred' | 'declined' }
+ * - 'transferred': applicant consents; account is transmitted to the marketplace
+ * - 'declined': applicant declines; record is updated; no transfer is made
+ *
+ * Roles: applicant (own referral) or eligibility_worker+ (any referral)
+ */
+/** @apiDoc {"title":"Create Aca Consent","auth":"none","description":"Creates a new aca consent record. No authentication required.","requestShape":{"decision":"required"}} */
+acaConsentRouter.post(
+  '/aca-consent/:referralId',
+  asyncHandler(async (req: Request, res: Response) => {
+    const referralId = parseInt(String(req.params.referralId), 10);
+    if (isNaN(referralId)) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid referralId — must be an integer.' });
+    }
+
+    const parsed = consentDecisionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Validation failed.',
+        issues: parsed.error.issues.map((i) => ({
+          path: i.path,
+          message: i.message,
+        })),
+      });
+    }
+    const { decision } = parsed.data;
+
+    const actorId: string =
+      (req.user as { id?: string } | undefined)?.id ?? 'unknown';
+    const actorRole: string =
+      (req.user as { role?: string } | undefined)?.role ?? 'applicant';
+    const userLevel =
+      (req.user as { roleLevel?: number } | undefined)?.roleLevel ?? 0;
+
+    // ── Load referral ─────────────────────────────────────────────────────────
+    const [referral] = await db
+      .select()
+      .from(acaMarketplaceReferrals)
+      .where(eq(acaMarketplaceReferrals.id, referralId))
+      .limit(1);
+
+    if (!referral) {
+      return res
+        .status(404)
+        .json({ error: `ACA referral id=${referralId} not found.` });
+    }
+
+    if (referral.status !== 'pending_consent') {
+      return res.status(409).json({
+        error: `Referral id=${referralId} is already in status '${referral.status}'. Only PENDING_CONSENT referrals can be acted on.`,
+      });
+    }
+
+    // ── Ownership guard ─────────────────────────────────────────────────────
+    // Applicants may only act on referrals tied to their own household.
+    if (actorRole === 'applicant' || userLevel < 2) {
+      const userId = String(req.user?.id ?? '');
+      const [ownedCase] = await db
+        .select({ id: cases.id })
+        .from(acaMarketplaceReferrals)
+        .innerJoin(cases, eq(acaMarketplaceReferrals.caseId, cases.id))
+        .innerJoin(households, eq(cases.householdId, households.id))
+        .where(
+          and(
+            eq(acaMarketplaceReferrals.id, referralId),
+            eq(households.primaryUserId, userId),
+          ),
+        )
+        .limit(1);
+      if (!ownedCase) {
+        return res.status(403).json({ error: 'Forbidden.' });
+      }
+    } else if (userLevel < 3) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+
+    // ── Transition referral status ────────────────────────────────────────────
+    const now = new Date();
+    const updateValues =
+      decision === 'transferred'
+        ? { status: 'transferred' as const, consentedAt: now, updatedAt: now }
+        : { status: 'declined' as const, updatedAt: now };
+
+    const [updatedReferral] = await db
+      .update(acaMarketplaceReferrals)
+      .set(updateValues)
+      .where(eq(acaMarketplaceReferrals.id, referralId))
+      .returning();
+
+    logger.info(`${LOG_TAG} Referral status updated`, {
+      referralId,
+      caseId: referral.caseId,
+      decision,
+      actorId,
+      citation: '42 CFR § 435.1200(e) — electronic consent gate',
+    });
+
+    // ── Audit: consent decision ───────────────────────────────────────────────
+    auditLogService
+      .log({
+        userId: actorId,
+        action: `ACA_REFERRAL_${decision.toUpperCase()}`,
+        resource: 'aca_marketplace_referral',
+        resourceId: String(referralId),
+        caseId: String(referral.caseId),
+        details: {
+          referralId,
+          decision,
+          crossEnrollmentTriggerId: referral.crossEnrollmentTriggerId,
+          citation: '42 CFR § 435.1200(e)',
+        },
+        req,
+      })
+      .catch((err) => {
+        logger.warn('[crossEnrollmentTrigger] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    if (decision === 'declined') {
+      return res.status(200).json({
+        referralId,
+        status: 'declined',
+        message:
+          'Referral declined. No information has been shared with the marketplace.',
+        updatedAt: updatedReferral.updatedAt,
+      });
+    }
+
+    // ── On TRANSFERRED: call adapter + generate notice ────────────────────────
+
+    // Load the trigger record for payload data
+    const [trigger] = await db
+      .select()
+      .from(crossEnrollmentTriggers)
+      .where(eq(crossEnrollmentTriggers.id, referral.crossEnrollmentTriggerId))
+      .limit(1);
+
+    // Record transfer attempt timestamp BEFORE the call so it is always persisted.
+    await db
+      .update(acaMarketplaceReferrals)
+      .set({ transferAttemptedAt: new Date(), updatedAt: new Date() })
+      .where(eq(acaMarketplaceReferrals.id, referralId));
+
+    // Call marketplace adapter with exponential-backoff retry on 5xx.
+    const transferResult = await transferToMarketplace({
+      referralId,
+      caseId: referral.caseId,
+      magiAnnualCents: trigger?.magiAnnualCents ?? 0,
+      percentOfFpl: trigger?.percentOfFpl ?? 0,
+    });
+
+    logger.info(`${LOG_TAG} Marketplace transfer result`, {
+      referralId,
+      caseId: referral.caseId,
+      success: transferResult.success,
+      stubMode: transferResult.stubMode,
+      permanentFailure: transferResult.permanentFailure,
+      httpStatus: transferResult.httpStatus,
+      confirmationId: transferResult.confirmationId,
+    });
+
+    // ── Permanent failure: set status to TRANSFER_FAILED + HITL alert ─────────
+    if (!transferResult.success && transferResult.permanentFailure) {
+      await db
+        .update(acaMarketplaceReferrals)
+        .set({ status: 'transfer_failed', updatedAt: new Date() })
+        .where(eq(acaMarketplaceReferrals.id, referralId));
+
+      auditLogService
+        .log({
+          userId: actorId,
+          action: 'ACA_MARKETPLACE_TRANSFER_FAILED_HITL',
+          resource: 'aca_marketplace_referral',
+          resourceId: String(referralId),
+          caseId: String(referral.caseId),
+          details: {
+            referralId,
+            httpStatus: transferResult.httpStatus,
+            message: transferResult.message,
+            permanentFailure: true,
+            hitlRequired: true,
+            resolution:
+              'EligibilityWorker must manually re-attempt the account transfer or notify the applicant. ' +
+              '42 CFR § 435.1200(f) requires the account transfer to succeed before referral is complete.',
+            citation:
+              '42 CFR § 435.1200(f) — marketplace account transfer mandate',
+          },
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[crossEnrollmentTrigger] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      logger.error(
+        `${LOG_TAG} ACA transfer permanently failed — HITL intervention required`,
+        {
+          referralId,
+          caseId: referral.caseId,
+          httpStatus: transferResult.httpStatus,
+          message: transferResult.message,
+          action: 'ACA_MARKETPLACE_TRANSFER_FAILED_HITL',
+          citation: '42 CFR § 435.1200(f)',
+        },
+      );
+
+      // Consent was given before the transfer attempt, so the applicant is
+      // always owed a "transfer initiated" notice even if the attempt failed.
+      generateAcaReferralNotice(referral.caseId, 'TRANSFERRED').catch((err) => {
+        logger.error(
+          `${LOG_TAG} ACA_TRANSFER TRANSFERRED notice failed (non-fatal, permanent-failure path)`,
+          {
+            referralId,
+            error: err instanceof Error ? err.message : String(err),
+          },
+        );
+      });
+
+      // Notify applicant via inbox notice (non-blocking)
+      generateAcaReferralNotice(referral.caseId, 'TRANSFER_FAILED').catch(
+        (err) => {
+          logger.error(
+            `${LOG_TAG} ACA_TRANSFER TRANSFER_FAILED notice failed (non-fatal)`,
+            {
+              referralId,
+              error: err instanceof Error ? err.message : String(err),
+            },
+          );
+        },
+      );
+
+      return res.status(502).json({
+        referralId,
+        status: 'transfer_failed',
+        message:
+          'Account transfer to the Health Insurance Marketplace failed. ' +
+          'Your consent has been recorded. A eligibility worker will follow up to complete your referral.',
+        detail: transferResult.message,
+      });
+    }
+
+    // Audit: successful transfer attempt
+    auditLogService
+      .log({
+        userId: actorId,
+        action: 'ACA_MARKETPLACE_TRANSFER_ATTEMPTED',
+        resource: 'aca_marketplace_referral',
+        resourceId: String(referralId),
+        caseId: String(referral.caseId),
+        details: {
+          referralId,
+          transferSuccess: transferResult.success,
+          confirmationId: transferResult.confirmationId,
+          stubMode: transferResult.stubMode,
+          message: transferResult.message,
+          citation: '42 CFR § 435.1200(f) — account transfer to Exchange',
+        },
+        req,
+      })
+      .catch((err) => {
+        logger.warn('[crossEnrollmentTrigger] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    // Generate ACA_TRANSFER notice — "transfer initiated" (non-blocking).
+    // Per 45 CFR § 155.350, the APTC estimate must appear in the eligibility notice.
+    // Extract estimate from referralPayload if previously computed by the sweep service.
+    const storedAptc = (
+      referral.referralPayload as Record<string, unknown> | null
+    )?.aptcEstimate as
+      { estimatedMonthlyAptcCents?: number; isStubBased?: boolean } | undefined;
+    generateAcaReferralNotice(referral.caseId, 'TRANSFERRED', {
+      aptcMonthlyCents: storedAptc?.estimatedMonthlyAptcCents,
+      aptcIsStubBased: storedAptc?.isStubBased,
+    })
+      .then(() => {
+        logger.info(`${LOG_TAG} ACA_TRANSFER notice generated (TRANSFERRED)`, {
+          referralId,
+          caseId: referral.caseId,
+        });
+      })
+      .catch((err) => {
+        logger.error(`${LOG_TAG} ACA_TRANSFER notice failed (non-fatal)`, {
+          referralId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    // If transfer was fully confirmed (not stub mode), also generate a TRANSFER_COMPLETE notice.
+    if (transferResult.success && !transferResult.stubMode) {
+      generateAcaReferralNotice(referral.caseId, 'TRANSFER_COMPLETE').catch(
+        (err) => {
+          logger.error(
+            `${LOG_TAG} ACA_TRANSFER TRANSFER_COMPLETE notice failed (non-fatal)`,
+            {
+              referralId,
+              error: err instanceof Error ? err.message : String(err),
+            },
+          );
+        },
+      );
+    }
+
+    return res.status(200).json({
+      referralId,
+      status: 'transferred',
+      confirmationId: transferResult.confirmationId,
+      message:
+        'Your information has been sent to the Marketplace. You will receive a follow-up within 5–10 business days.',
+      transferAttemptedAt: now,
+    });
+  }),
+);
+
+/**
+ * GET /api/cross-enrollment/aca-referral/my-status
+ *
+ * Returns the current user's pending ACA marketplace referral (applicant self-service).
+ * Per 42 CFR § 435.1200(e): applicants must be notified of referral eligibility.
+ */
+/** @apiDoc {"title":"List My Status","auth":"none","description":"Returns a list of my status records in the Eligibility domain. No authentication required."} */
+acaConsentRouter.get(
+  '/aca-referral/my-status',
+  asyncHandler(async (req: Request, res: Response) => {
+    const userId: string = (req.user as { id?: string } | undefined)?.id ?? '';
+
+    // Find cases associated with this user's household
+    // Locate case via households.primaryUserId (the authoritative user→household link)
+    const [caseRow] = await db
+      .select({ id: cases.id, householdId: cases.householdId })
+      .from(cases)
+      .innerJoin(households, eq(cases.householdId, households.id))
+      .where(eq(households.primaryUserId, userId))
+      .limit(1);
+
+    if (!caseRow) {
+      return res.status(200).json({ referral: null });
+    }
+
+    const [referral] = await db
+      .select({
+        id: acaMarketplaceReferrals.id,
+        status: acaMarketplaceReferrals.status,
+        createdAt: acaMarketplaceReferrals.createdAt,
+        consentedAt: acaMarketplaceReferrals.consentedAt,
+        caseId: acaMarketplaceReferrals.caseId,
+        referralPayload: acaMarketplaceReferrals.referralPayload,
+      })
+      .from(acaMarketplaceReferrals)
+      .where(eq(acaMarketplaceReferrals.caseId, caseRow.id))
+      .orderBy(desc(acaMarketplaceReferrals.createdAt))
+      .limit(1);
+
+    return res.status(200).json({ referral: referral ?? null });
+  }),
+);
+
+/**
+ * GET /api/cross-enrollment/aca-referrals/batch?caseIds=1,2,3
+ *
+ * Batch lookup of ACA referrals for a list of case IDs (eligibility worker+).
+ * Returns a map of caseId (string) → { id, status, createdAt } | null.
+ * Used by the eligibility worker UI to render per-case ACA Referral chips without N+1 queries.
+ */
+/** @apiDoc {"title":"List Batch","auth":"min_role:eligibility_worker","description":"Returns a list of batch records in the Eligibility domain. Requires minimum eligibility_worker role."} */
+acaConsentRouter.get(
+  '/aca-referrals/batch',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const raw = String(req.query.caseIds ?? '');
+    if (!raw) {
+      return res.status(400).json({
+        error: 'caseIds query param is required (comma-separated integers).',
+      });
+    }
+
+    const caseIds = raw
+      .split(',')
+      .map((s) => parseInt(s.trim(), 10))
+      .filter((n) => !isNaN(n));
+
+    if (caseIds.length === 0) {
+      return res.status(400).json({ error: 'No valid caseIds provided.' });
+    }
+    if (caseIds.length > 200) {
+      return res
+        .status(400)
+        .json({ error: 'Maximum 200 caseIds per batch request.' });
+    }
+
+    const rows = await db
+      .select({
+        id: acaMarketplaceReferrals.id,
+        caseId: acaMarketplaceReferrals.caseId,
+        status: acaMarketplaceReferrals.status,
+        createdAt: acaMarketplaceReferrals.createdAt,
+        consentedAt: acaMarketplaceReferrals.consentedAt,
+      })
+      .from(acaMarketplaceReferrals)
+      .where(inArray(acaMarketplaceReferrals.caseId, caseIds))
+      .orderBy(desc(acaMarketplaceReferrals.createdAt));
+
+    // Return map keyed by caseId (string) — most recent referral per case
+    const referralByCaseId: Record<string, (typeof rows)[number] | null> = {};
+    for (const cid of caseIds) {
+      referralByCaseId[String(cid)] = null;
+    }
+    for (const row of rows) {
+      const key = String(row.caseId);
+      if (!referralByCaseId[key]) {
+        referralByCaseId[key] = row;
+      }
+    }
+
+    return res.status(200).json({ referrals: referralByCaseId });
+  }),
+);
+
+/**
+ * GET /api/cross-enrollment/aca-referral/case/:caseId
+ *
+ * Returns the ACA marketplace referral for a specific case (eligibility worker+).
+ */
+/** @apiDoc {"title":"Get Case","auth":"min_role:eligibility_worker","description":"Returns a single case record by the provided identifier. Requires minimum eligibility_worker role."} */
+acaConsentRouter.get(
+  '/aca-referral/case/:caseId',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (isNaN(caseId)) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid caseId — must be an integer.' });
+    }
+
+    const [referral] = await db
+      .select({
+        id: acaMarketplaceReferrals.id,
+        status: acaMarketplaceReferrals.status,
+        createdAt: acaMarketplaceReferrals.createdAt,
+        consentedAt: acaMarketplaceReferrals.consentedAt,
+        transferAttemptedAt: acaMarketplaceReferrals.transferAttemptedAt,
+        referralPayload: acaMarketplaceReferrals.referralPayload,
+        crossEnrollmentTriggerId:
+          acaMarketplaceReferrals.crossEnrollmentTriggerId,
+        caseId: acaMarketplaceReferrals.caseId,
+      })
+      .from(acaMarketplaceReferrals)
+      .where(eq(acaMarketplaceReferrals.caseId, caseId))
+      .orderBy(desc(acaMarketplaceReferrals.createdAt))
+      .limit(1);
+
+    return res.status(200).json({ caseId, referral: referral ?? null });
+  }),
+);
+
+/**
+ * POST /api/cross-enrollment/aca-consent/:referralId/retry-transfer
+ *
+ * EligibilityWorker-initiated retry of a failed ACA marketplace transfer.
+ * Per 42 CFR § 435.1200(f): when a transfer fails, the agency must still
+ * transmit account information. This endpoint allows eligibility workers to retry
+ * without requiring the applicant to re-submit consent.
+ *
+ * Roles: eligibility_worker+ only.
+ * Precondition: referral must be in 'transfer_failed' status.
+ */
+/** @apiDoc {"title":"Retry ACA Consent","auth":"min_role:eligibility_worker","description":"Retries a previously failed retry transfer operation. Requires minimum eligibility_worker role."} */
+acaConsentRouter.post(
+  '/aca-consent/:referralId/retry-transfer',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const referralId = parseInt(String(req.params.referralId), 10);
+    if (isNaN(referralId)) {
+      return res
+        .status(400)
+        .json({ error: 'Invalid referralId — must be an integer.' });
+    }
+
+    const actorId: string =
+      (req.user as { id?: string } | undefined)?.id ?? 'unknown';
+
+    // ── Load referral ─────────────────────────────────────────────────────────
+    const [referral] = await db
+      .select()
+      .from(acaMarketplaceReferrals)
+      .where(eq(acaMarketplaceReferrals.id, referralId))
+      .limit(1);
+
+    if (!referral) {
+      return res
+        .status(404)
+        .json({ error: `ACA referral id=${referralId} not found.` });
+    }
+
+    if (referral.status !== 'transfer_failed') {
+      return res.status(409).json({
+        error: `Referral id=${referralId} is in status '${referral.status}'. Only TRANSFER_FAILED referrals can be retried.`,
+      });
+    }
+
+    // ── Load trigger for payload data ─────────────────────────────────────────
+    const [trigger] = await db
+      .select()
+      .from(crossEnrollmentTriggers)
+      .where(eq(crossEnrollmentTriggers.id, referral.crossEnrollmentTriggerId))
+      .limit(1);
+
+    // Record retry attempt timestamp.
+    await db
+      .update(acaMarketplaceReferrals)
+      .set({ transferAttemptedAt: new Date(), updatedAt: new Date() })
+      .where(eq(acaMarketplaceReferrals.id, referralId));
+
+    // ── Call marketplace adapter ───────────────────────────────────────────────
+    const transferResult = await transferToMarketplace({
+      referralId,
+      caseId: referral.caseId,
+      magiAnnualCents: trigger?.magiAnnualCents ?? 0,
+      percentOfFpl: trigger?.percentOfFpl ?? 0,
+    });
+
+    logger.info(`${LOG_TAG} Marketplace retry-transfer result`, {
+      referralId,
+      caseId: referral.caseId,
+      success: transferResult.success,
+      stubMode: transferResult.stubMode,
+      permanentFailure: transferResult.permanentFailure,
+      httpStatus: transferResult.httpStatus,
+      confirmationId: transferResult.confirmationId,
+    });
+
+    // ── Any failure: leave status as TRANSFER_FAILED + re-create HITL alert ─────
+    // Guard on success===false regardless of permanentFailure flag so transient
+    // adapter failures (permanentFailure=undefined) do not fall through to the
+    // success path.
+    if (!transferResult.success) {
+      auditLogService
+        .log({
+          userId: actorId,
+          action: 'ACA_MARKETPLACE_TRANSFER_FAILED_HITL',
+          resource: 'aca_marketplace_referral',
+          resourceId: String(referralId),
+          caseId: String(referral.caseId),
+          details: {
+            referralId,
+            httpStatus: transferResult.httpStatus,
+            message: transferResult.message,
+            permanentFailure: transferResult.permanentFailure ?? false,
+            hitlRequired: true,
+            retryAttempt: true,
+            resolution:
+              'EligibilityWorker retry of ACA marketplace transfer also failed. ' +
+              'Manual intervention required. ' +
+              '42 CFR § 435.1200(f) requires the account transfer to succeed before referral is complete.',
+            citation:
+              '42 CFR § 435.1200(f) — marketplace account transfer mandate',
+          },
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[crossEnrollmentTrigger] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      logger.error(
+        `${LOG_TAG} ACA retry-transfer permanently failed — human review required`,
+        {
+          referralId,
+          caseId: referral.caseId,
+          httpStatus: transferResult.httpStatus,
+          message: transferResult.message,
+          action: 'ACA_MARKETPLACE_TRANSFER_FAILED_HITL',
+          citation: '42 CFR § 435.1200(f)',
+        },
+      );
+
+      return res.status(502).json({
+        referralId,
+        status: 'transfer_failed',
+        message:
+          'Retry of ACA marketplace transfer failed. ' +
+          'The referral remains in TRANSFER_FAILED status. Manual intervention required.',
+        detail: transferResult.message,
+      });
+    }
+
+    // ── Success: update status to 'transferred' + audit log ───────────────────
+    await db
+      .update(acaMarketplaceReferrals)
+      .set({ status: 'transferred', updatedAt: new Date() })
+      .where(eq(acaMarketplaceReferrals.id, referralId));
+
+    auditLogService
+      .log({
+        userId: actorId,
+        action: 'ACA_MARKETPLACE_TRANSFER_RETRIED',
+        resource: 'aca_marketplace_referral',
+        resourceId: String(referralId),
+        caseId: String(referral.caseId),
+        details: {
+          referralId,
+          confirmationId: transferResult.confirmationId,
+          stubMode: transferResult.stubMode,
+          message: transferResult.message,
+          citation:
+            '42 CFR § 435.1200(f) — account transfer to Exchange (eligibility worker retry)',
+        },
+        req,
+      })
+      .catch((err) => {
+        logger.warn('[crossEnrollmentTrigger] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    // Generate TRANSFERRED notice (non-blocking fail-safe).
+    generateAcaReferralNotice(referral.caseId, 'TRANSFERRED').catch((err) => {
+      logger.error(
+        `${LOG_TAG} ACA_TRANSFER TRANSFERRED notice failed on retry path (non-fatal)`,
+        {
+          referralId,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+    });
+
+    if (transferResult.success && !transferResult.stubMode) {
+      generateAcaReferralNotice(referral.caseId, 'TRANSFER_COMPLETE').catch(
+        (err) => {
+          logger.error(
+            `${LOG_TAG} ACA_TRANSFER TRANSFER_COMPLETE notice failed on retry path (non-fatal)`,
+            {
+              referralId,
+              error: err instanceof Error ? err.message : String(err),
+            },
+          );
+        },
+      );
+    }
+
+    return res.status(200).json({
+      referralId,
+      status: 'transferred',
+      confirmationId: transferResult.confirmationId,
+      message:
+        "Transfer retried successfully. The applicant's information has been sent to the Marketplace.",
+    });
+  }),
+);
+
+/**
+ * GET /api/cross-enrollment/aca-referrals/pipeline
+ *
+ * Admin: ACA consent pipeline summary — volume by status + stale PENDING_CONSENT alert.
+ * A referral is "stale" when it has been PENDING_CONSENT for more than 30 days.
+ */
+/** @apiDoc {"title":"List Pipeline","auth":"min_role:program_admin","description":"Returns a list of pipeline records in the Eligibility domain. Requires minimum program_admin role."} */
+acaConsentRouter.get(
+  '/aca-referrals/pipeline',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (_req: Request, res: Response) => {
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    const [
+      pendingCount,
+      transferredCount,
+      declinedCount,
+      staleCount,
+      transferFailedCount,
+      atPendingCount,
+      atTransmittedCount,
+      atPendingTransmissionCount,
+    ] = await Promise.all([
+      db
+        .select({ value: count() })
+        .from(acaMarketplaceReferrals)
+        .where(eq(acaMarketplaceReferrals.status, 'pending_consent'))
+        .then((r) => r[0]?.value ?? 0),
+      db
+        .select({ value: count() })
+        .from(acaMarketplaceReferrals)
+        .where(eq(acaMarketplaceReferrals.status, 'transferred'))
+        .then((r) => r[0]?.value ?? 0),
+      db
+        .select({ value: count() })
+        .from(acaMarketplaceReferrals)
+        .where(eq(acaMarketplaceReferrals.status, 'declined'))
+        .then((r) => r[0]?.value ?? 0),
+      db
+        .select({ value: count() })
+        .from(acaMarketplaceReferrals)
+        .where(
+          and(
+            eq(acaMarketplaceReferrals.status, 'pending_consent'),
+            lt(acaMarketplaceReferrals.createdAt, thirtyDaysAgo),
+          ),
+        )
+        .then((r) => r[0]?.value ?? 0),
+      db
+        .select({ value: count() })
+        .from(acaMarketplaceReferrals)
+        .where(eq(acaMarketplaceReferrals.status, 'transfer_failed'))
+        .then((r) => r[0]?.value ?? 0),
+      db
+        .select({ value: count() })
+        .from(acaMarketplaceReferrals)
+        .where(eq(acaMarketplaceReferrals.status, 'at_pending'))
+        .then((r) => r[0]?.value ?? 0),
+      db
+        .select({ value: count() })
+        .from(acaMarketplaceReferrals)
+        .where(eq(acaMarketplaceReferrals.status, 'at_transmitted'))
+        .then((r) => r[0]?.value ?? 0),
+      db
+        .select({ value: count() })
+        .from(acaMarketplaceReferrals)
+        .where(eq(acaMarketplaceReferrals.status, 'at_stub_transmitted'))
+        .then((r) => r[0]?.value ?? 0),
+    ]);
+
+    // Fetch recent stale referrals for display (up to 20)
+    const staleReferrals = await db
+      .select({
+        id: acaMarketplaceReferrals.id,
+        caseId: acaMarketplaceReferrals.caseId,
+        createdAt: acaMarketplaceReferrals.createdAt,
+        crossEnrollmentTriggerId:
+          acaMarketplaceReferrals.crossEnrollmentTriggerId,
+      })
+      .from(acaMarketplaceReferrals)
+      .where(
+        and(
+          eq(acaMarketplaceReferrals.status, 'pending_consent'),
+          lt(acaMarketplaceReferrals.createdAt, thirtyDaysAgo),
+        ),
+      )
+      .orderBy(acaMarketplaceReferrals.createdAt)
+      .limit(20);
+
+    // Fetch recent TRANSFER_FAILED referrals for display (up to 20)
+    // 42 CFR § 435.1200(f): agency must transmit account information — manual
+    // intervention required when automated transfer has permanently failed.
+    const failedReferrals = await db
+      .select({
+        id: acaMarketplaceReferrals.id,
+        caseId: acaMarketplaceReferrals.caseId,
+        createdAt: acaMarketplaceReferrals.createdAt,
+        crossEnrollmentTriggerId:
+          acaMarketplaceReferrals.crossEnrollmentTriggerId,
+      })
+      .from(acaMarketplaceReferrals)
+      .where(eq(acaMarketplaceReferrals.status, 'transfer_failed'))
+      .orderBy(acaMarketplaceReferrals.createdAt)
+      .limit(20);
+
+    const timelineRows = await db
+      .select({
+        date: acaMarketplaceReferrals.createdAt,
+        status: acaMarketplaceReferrals.status,
+      })
+      .from(acaMarketplaceReferrals)
+      .orderBy(desc(acaMarketplaceReferrals.createdAt));
+    const timelineMap = new Map<
+      string,
+      {
+        date: string;
+        pendingConsent: number;
+        transferred: number;
+        declined: number;
+        transferFailed: number;
+      }
+    >();
+    for (const row of timelineRows) {
+      const key = (
+        row.date instanceof Date ? row.date : new Date(String(row.date))
+      )
+        .toISOString()
+        .slice(0, 10);
+      const current = timelineMap.get(key) ?? {
+        date: key,
+        pendingConsent: 0,
+        transferred: 0,
+        declined: 0,
+        transferFailed: 0,
+      };
+      if (row.status === 'pending_consent') current.pendingConsent += 1;
+      if (row.status === 'transferred') current.transferred += 1;
+      if (row.status === 'declined') current.declined += 1;
+      if (row.status === 'transfer_failed') current.transferFailed += 1;
+      timelineMap.set(key, current);
+    }
+
+    return res.status(200).json({
+      summary: {
+        pendingConsent: pendingCount,
+        transferred: transferredCount,
+        declined: declinedCount,
+        stale: staleCount,
+        transferFailed: transferFailedCount,
+        atPending: atPendingCount,
+        atTransmitted: atTransmittedCount,
+        atPendingTransmission: atPendingTransmissionCount,
+      },
+      timeline: Array.from(timelineMap.values()).sort((a, b) =>
+        a.date.localeCompare(b.date),
+      ),
+      staleReferrals,
+      failedReferrals,
+      citation: '42 CFR § 435.1200 — ACA marketplace referral consent pipeline',
+    });
+  }),
+);

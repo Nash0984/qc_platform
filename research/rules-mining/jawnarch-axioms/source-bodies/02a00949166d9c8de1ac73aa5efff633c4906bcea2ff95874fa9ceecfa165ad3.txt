@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const route = readFileSync(
+  join(process.cwd(), 'source/api/routes/digitalTwin.routes.ts'),
+  'utf8',
+);
+const simulation = readFileSync(
+  join(
+    process.cwd(),
+    'source/cases/households/nonTaxBenefitSimulation.service.ts',
+  ),
+  'utf8',
+);
+const executableSimulation = simulation.replace(
+  /\/\*[\s\S]*?\*\/|\/\/.*$/gm,
+  '',
+);
+
+describe('digital twin non-tax boundary', () => {
+  it('does not execute tax calculators or emit tax amount fields', () => {
+    expect(route).not.toMatch(
+      /taxCalculationService|calculateEITC|childTaxCreditAmount|eitcAmount/,
+    );
+    expect(route).toContain('simulateNonTaxBenefits');
+    expect(executableSimulation).not.toMatch(
+      /taxCalculationService|calculateEITC|taxCredit|filingStatus|returnPreparation/,
+    );
+  });
+
+  it('marks simulations as nonbinding and tax as not evaluated', () => {
+    expect(simulation).toContain('binding: false');
+    expect(simulation).toContain("status: 'not_evaluated'");
+    expect(simulation).toContain("contractVersion: 'jawn.vita.referral.v1'");
+  });
+});

@@ -1,0 +1,61 @@
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+
+export async function findPartnerByApiKey(prefix: string, hash: string) {
+  const result = await db.execute(sql`
+    SELECT * FROM partner_organizations
+    WHERE api_key_prefix = ${prefix}
+      AND api_key_hash = ${hash}
+      AND status = 'active'
+      AND is_verified = true
+      AND (api_key_expires_at IS NULL OR api_key_expires_at > NOW())
+    LIMIT 1
+  `);
+  return (result.rows[0] as Record<string, unknown>) ?? null;
+}
+
+export async function insertPartnerActivitySubmission(data: {
+  id: string;
+  partnerId: string;
+  batchId: string;
+  clientCaseId: string;
+  activityTypeCode: string;
+  hoursCertified: number;
+  activityStartDate: string;
+  activityEndDate: string;
+  certifyingOfficialName: string;
+  certifyingOfficialTitle: string;
+  supportingEvidence: unknown;
+  ipAddress: string;
+  userAgent: string;
+}) {
+  await db.execute(sql`
+    INSERT INTO partner_activity_submissions (
+      id, partner_org_id, batch_id, client_case_id, activity_type_code,
+      hours_certified, activity_start_date, activity_end_date,
+      certifying_official_name, certifying_official_title,
+      supporting_evidence, status, created_at
+    ) VALUES (
+      ${data.id}, ${data.partnerId}, ${data.batchId}, ${data.clientCaseId}, ${data.activityTypeCode},
+      ${data.hoursCertified}, ${data.activityStartDate}, ${data.activityEndDate},
+      ${data.certifyingOfficialName}, ${data.certifyingOfficialTitle},
+      ${JSON.stringify(data.supportingEvidence ?? {})}, 'submitted', NOW()
+    )
+  `);
+}
+
+export async function getPartnerComplianceByCase(
+  caseId: string,
+  partnerId: string,
+) {
+  const result = await db.execute(sql`
+    SELECT id, activity_type_code as "activityTypeCode", hours_certified as "hoursCertified",
+      activity_start_date as "activityStartDate", activity_end_date as "activityEndDate",
+      status, created_at as "createdAt"
+    FROM partner_activity_submissions
+    WHERE client_case_id = ${caseId} AND partner_org_id = ${partnerId}
+    ORDER BY created_at DESC
+    LIMIT 50
+  `);
+  return result.rows || [];
+}
