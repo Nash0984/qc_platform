@@ -52,7 +52,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | 4 | Said "six Neon projects" | Five projects. Corrected in the handoff (PR #263, merged). |
 | 5 | Said the docs fix was on `main` without checking | Check the merge commit and file content before saying it is fixed. |
 | 6 | Reported a stop-hook task as done without evidence | Show changed files, commands run, results, and next step. |
-| 7 | Said "Wraplet" would be checked | No record of Wraplet was found. Ask the owner where it lives. |
+| 7 | Said "Wraplet" would be checked | No record of Wraplet was found. The owner does not know what it is (2026-12-12), so it is dropped. |
 
 ## 6. Decisions
 | Decision | Why |
@@ -62,6 +62,8 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Census files (`research/rules-inventory/repository-census/`) removed from the tree. | They list private repositories. |
 | Purge the census from git history with `git filter-repo`, then force-push. | Owner's choice, 2026-12-12: "Purge the census history". |
 | Google Drive copy dropped. | Owner's choice, 2026-12-12: "Don't worry about the drive upload". |
+| Server reads the bucket with the branch S3 credentials (`AWS_*` env vars) held as a server secret. Code only reads. | Owner agreed to the recommendation, 2026-12-12. The Neon object storage skill says presigned URLs are for sharing with browsers. The skill does not say the credentials can be read-only. |
+| Wraplet dropped from the open list. | Owner does not know what it is, 2026-12-12. Reopen if it turns up. |
 | Revert first, then move. | `main` went red when #258 removed data. Reverting restored green. |
 | Neon, not Cloudflare R2 or Google Drive, for the bucket. | Owner's choice: "Neon". |
 
@@ -78,7 +80,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Item | Value |
 |---|---|
 | Repo | `Nash0984/qc_platform`, local `/home/user/qc_platform` |
-| `main` head | `3e896b8` (PR #263 merge) |
+| `main` head | `16a925ed` after the history rewrite of 2026-12-12 (was `09a87f7`) |
 | `npm run test:fast` on `main` | 1,280 tests, 1,275 pass, 0 fail, exit 0 (run on `fd7383a` and `3e896b8`) |
 | `npm run typecheck` on revert branch | exit 0, 0 errors |
 | Reference data on `main` (fd7383a onward, census excluded) | `research/` 2,928 files, 126,768,921 bytes; `settings/sources/` 161 files, 74,509,966 bytes; `settings/screening/` 10 files, 4,242,864 bytes; `analysis/` 52 files, 6,566,007 bytes. Total 3,151 files, 212,087,758 bytes (212.1 MB) |
@@ -93,6 +95,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Failing-test causes before revert (41 files) | 27 files: missing `research/rules-mining/tax-rule-corrections.json`. 9 files: missing `research/rules-mining/jawnarch-axioms/source-occurrences.json`. 1 file: `settings/screening/giannella-snap-qc/MANIFEST.json`. Others: `settings/sources/fns-245-with-instructions.txt`, `settings/sources/manifest.json`, `registry-rules.json` |
 | Replit apps (6) | community-partner-verification-reporting-portal `31041c3b-6bb1-43af-9d68-99e2e7e36a7c` (2026-12-12); qc_platform `28f5b2dc-f89a-414c-aa06-63ba88302227` (2026-12-11); jawnarch `3855e926-7544-4cae-93b9-5aa23f10343f` (2026-12-10); jawn_the_younger `8a0a40f7-e955-431d-9eae-2d975eca6adc` (2026-12-09); tax-benefits-policy-system `34ff58e1-1295-43b1-960b-221d3f7b75e6` (2026-12-05); apsllccode `428a3ba1-dcc9-414c-a74c-7e6dfdb67832` (2026-11-24) |
 | Neon projects (5) | qc-platform `holy-grass-96741258`; tax-roundtable-site `green-darkness-84186847`; qc-platform-railway `misty-star-37051748`; tax-benefits-policy-system `divine-tooth-29053730`; community-partner-verification-reporting-portal `polished-wave-33906205`. Org `org-sweet-boat-76512101` |
+| Inventory results, 2026-12-12 | Neon: the 4 other projects have 0 storage buckets on their default branches (`tax-roundtable-site` `br-icy-breeze-amjzce8d`; `qc-platform-railway` `br-patient-heart-av9v0qpb`; `tax-benefits-policy-system` `br-polished-dew-bbzzk2gb`; `community-partner-verification-reporting-portal` `br-calm-sky-bb2k8ce0`). Replit: 6 apps listed at the top level, plus the `data/` folders of 2 and `research/` and `archive/` of jawnarch. File sizes and contents were not read. `jawn_the_younger` `data/` holds `platform.db-shm` and `platform.db-wal`. The `qc_platform` app `data/` holds `.devkey` (not read) |
 | Stale references still on `main` | `analysis/jawnarch/harvest/portfolio-analytics-roadmap.json` (lines 93, 94, 442, 447, 452, 457, 462); `research/rules-mining/outside-name-removals-2026-12-06.json` (line 429). Logged in `.handoff/backlog.md`, not edited here, because the first is harvested data |
 | Repo convention | Server `Fastify 5` on PGlite 0.5 (`DATABASE_URL`); `QCP_DATA_KEY`; `docs/railway.md` lists server settings. Deploy target evidence: `docs/cloud-run.md` and `docs/railway.md` |
 
@@ -106,30 +109,29 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 |---|---|---|---|
 | Revert of #258 | Final | PR #259, merged, `967d611` | Restores the four folders; tests green |
 | Census removal | Final, in tree | PR #260, merged, `43b96b4` | Still in history until the purge is pushed |
-| Census history purge | Rewritten locally, not pushed | mirror `census-purge.git` in the scratchpad; `main` `130ca05` → `5cb4145c` | Force-push waits for the owner's go. GitHub keeps 265 `refs/pull/*` copies, which only GitHub Support can remove |
+| Census history purge | Pushed | `main` `09a87f7` → `16a925ed` and 7 `claude/*` branches, 2026-12-12; a fresh clone shows 0 census commits on branches | `refs/pull/*` (267) still reach 6 census commits. Only GitHub Support can remove them. The owner sends that request |
 | Census doc pointer fixes | Final | PR #261 and #262, merged | Checkpoint and queue corrected |
 | Handoff for storage and inventory | Final | `.handoff/handoff-2026-12-12-storage-and-inventory.md`, PR #263, merged `3e896b8` | Neon count corrected to five |
 | Neon bucket and archive | Uploaded on Neon | bucket `qc-platform-reference-data`, object `reference-data-2026-12-12.tar.gz` | Uploaded. Not yet read by any code |
 | Loader and manifest | Not started | none | Needs bucket read credential decision |
 | Repo copies deletion | Not started | none | After loader passes tests |
 | Google Drive copy | Dropped | folder `1huN5NOEPeJxMhDMCpWYeqO-jF8VpmGH_`, `sources.json` only | Owner dropped the rest, 2026-12-12 |
-| Replit inventory | Not started | 6 app IDs in section 8 | Check each for stored files, not only code |
-| Neon inventory (other 4 projects) | Not started | 4 project IDs in section 8 | Only `holy-grass-96741258` has been checked for buckets |
+| Replit inventory | Done, listing only | 6 app IDs in section 8 | Files and sizes not read. `.devkey` in the `qc_platform` app logged in `.handoff/backlog.md` |
+| Neon inventory (other 4 projects) | Done | 4 project IDs in section 8 | 0 buckets in each |
 | Wraplet | Unknown | none | Owner does not know what it is. No record found in any tool, repo or doc |
 
 ## 11. Next steps
 1. **Next action:** Find every reader of the reference data in the repo: `grep -rn` for `research/`, `settings/sources/`, `settings/screening/`, `analysis/` in `server/`, `portal/`, `scripts/`, `tools/`, `test/`, `docs/`. Write the list into section 8 of this file.
-2. Inventory the Replit apps and the four other Neon projects for stored files and buckets. Write the results into section 10 of this file.
-3. Decide the bucket read method for the server (see section 12).
+2. Ask GitHub Support to remove the cached census objects and the `refs/pull/*` copies. The owner sends the request.
+3. Name the loader files and settings with the owner (new names need approval), then write the loader with `agent-engineering:deliver-change`.
 4. Write the loader: fetch the archive, verify each file against the manifest, cache locally. Tests use a committed fixture set.
 5. Point `server/rules/tax_rule_corrections.ts` and the other readers at the loader. Delete the repo copies in one PR after tests pass.
 6. Run `npm run typecheck` and `npm run verify` on the branch before step 5 merges.
 7. Fix the stale references listed in section 8 in the phase that owns each file. Entries are in `.handoff/backlog.md`.
 
 ## 12. Open questions ⚠️
-- Which read method should the server use for the bucket? Options: a long-lived access key held as a server secret, or a presigned URL refreshed at startup. Presigned URLs expire, and the presign tool takes up to 604,800 seconds. Owner undecided, 2026-12-12.
-- Approve the census purge push: `git push --force` rewrites `main` and 7 `claude/*` branches. GitHub keeps the 265 `refs/pull/*` copies until GitHub Support removes them.
-- Where does Wraplet live, and what does it hold? Options: a Neon project, a Replit app, or another service. Owner does not know what it is, 2026-12-12.
+- Is the 2026-10-23 count of 12 Neon projects (see `.handoff/closed_questions.md`) from another account? The org lists 5 today.
+- Does the `.devkey` file in the `qc_platform` Replit app hold a live key? The owner decides whether to rotate it.
 - Is the archive layout (one tar.gz plus manifest) acceptable, or should each file be its own object?
 
 ## 13. Re-attach checklist
@@ -138,4 +140,4 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 - [ ] `/tmp/claude-0/s/930168734113/scratchpad/reference-data.tar.gz`: the archive. Also in the Neon bucket.
 
 ---
-<sub>Audit: 13/13 sections · 9 rules (29 in `handoff-qc-platform.md`) · 7 corrections (54 there) · 25 data points · secrets removed: yes (no presigned URL or key written here) · generated by active-memory</sub>
+<sub>Audit: 13/13 sections · 9 rules (29 in `handoff-qc-platform.md`) · 7 corrections (54 there) · 26 data points · secrets removed: yes (no presigned URL or key written here) · generated by active-memory</sub>
