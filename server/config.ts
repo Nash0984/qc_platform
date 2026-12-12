@@ -777,6 +777,27 @@ export const AgencyConfigSchema = z.object({
     .max(100)
     .refine(a => new Set(a).size === a.length, 'List each host once')
     .default([]),
+  /**
+   * Where the large reference files (`analysis/`, `research/`, `settings/screening/`, `settings/sources/`) are read from.
+   * `repo` (the default) reads the copy in the repository, so nothing changes. `bucket` downloads one archive from an S3 compatible bucket at
+   * start-up, checks every file against `settings/reference_data_manifest.json`, and keeps the verified copy in `cacheDir`. The bucket host
+   * must be on `outboundHosts`; the bucket credentials come from AWS_ENDPOINT_URL_S3, AWS_REGION, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+   * No federal program rule applies: this is a storage choice, and the default keeps the files where they are.
+   */
+  referenceDataStorage: z
+    .object({
+      source: z.enum(['repo', 'bucket']).default('repo'),
+      bucket: z
+        .string()
+        .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'Write a bucket name')
+        .optional(),
+      cacheDir: z.string().min(1).optional(),
+    })
+    .refine(
+      v => v.source !== 'bucket' || (v.bucket && v.cacheDir),
+      'Set bucket and cacheDir when source is bucket',
+    )
+    .default({source: 'repo'}),
   /** The local break-glass administrator. Both values are the state's choice; there is no default. */
   breakGlass: z
     .object({

@@ -1,0 +1,359 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the reference data loader: the manifest rules, the file check, the signed download from a bucket, and the install step that unpacks and verifies the archive before it moves into place.
+ * @module reference_data_storage.test
+ * @see X-21.1
+ * @remarks
+ * Data handled: small made-up files in a temporary folder and a local test server on the loopback address; no real reference data and no real credentials.
+ * Access: none - the server listens on a random local port for the length of each test, and every folder is removed after the test.
+ */
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {mkdtemp, rm} from 'node:fs/promises';
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
+import type {AddressInfo} from 'node:net';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
+import {afterEach, test} from 'node:test';
+import {create} from 'tar';
+import {
+  bucketAccessFromEnv,
+  fetchReferenceArchive,
+  objectUrl,
+} from '../server/reference_data_storage/fetch_reference_archive.js';
+import {describeReferenceFiles} from '../server/reference_data_storage/hash_reference_files.js';
+import {installReferenceData} from '../server/reference_data_storage/install_reference_data.js';
+import {
+  parseReferenceManifest,
+  type ReferenceManifest,
+} from '../server/reference_data_storage/reference_manifest.js';
+import {verifyReferenceFiles} from '../server/reference_data_storage/verify_reference_files.js';
+
+const FILES: Record<string, string> = {
+  'analysis/topology.json': '{"nodes":[]}\n',
+  'research/rules-mining/corrections.json': '{"rows":[1,2,3]}\n',
+  'settings/screening/lists/example.csv': 'id,score\n1,0.5\n',
+  'settings/sources/manifest.json': '{"sources":[]}\n',
+  'settings/sources/rule.txt': 'Paragraph one.\n',
+};
+
+const folders: string[] = [];
+afterEach(async () => {
+  for (const f of folders.splice(0))
+    await rm(f, {recursive: true, force: true});
+});
+
+async function tempFolder(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'ref-data-'));
+  folders.push(dir);
+  return dir;
+}
+
+function writeFiles(root: string, files: Record<string, string>) {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), {recursive: true});
+    writeFileSync(join(root, path), text);
+  }
+}
+
+/** A fixture tree, its archive (with the ./ prefix a real `tar` gives) and the manifest that matches both. */
+async function fixture(files: Record<string, string> = FILES) {
+  const root = await tempFolder();
+  writeFiles(root, files);
+  const archiveFile = join(await tempFolder(), 'reference.tar.gz');
+  await create({gzip: true, file: archiveFile, cwd: root, portable: true}, [
+    '.',
+  ]);
+  const archive = readFileSync(archiveFile);
+  const manifest: ReferenceManifest = {
+    archive: {
+      objectKey: 'reference-test.tar.gz',
+      bytes: archive.length,
+      sha256: createHash('sha256').update(archive).digest('hex'),
+    },
+    files: await describeReferenceFiles(root),
+  };
+  return {root, archive, manifest};
+}
+
+interface FakeBucket {
+  base: string;
+  host: string;
+  requests: IncomingMessage[];
+  close(): Promise<void>;
+}
+
+/** A local server that answers like a bucket: path style, and only for a request signed with the test key. */
+async function fakeBucket(
+  serve: (req: IncomingMessage, res: ServerResponse) => void,
+): Promise<FakeBucket> {
+  const requests: IncomingMessage[] = [];
+  const server = createServer((req, res) => {
+    requests.push(req);
+    serve(req, res);
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  return {
+    base: `http://127.0.0.1:${port}`,
+    host: `127.0.0.1:${port}`,
+    requests,
+    close: () => new Promise(resolve => server.close(() => resolve(undefined))),
+  };
+}
+
+function bucketServing(archive: Buffer, bucket = 'test-bucket') {
+  return fakeBucket((req, res) => {
+    const signed = String(req.headers.authorization ?? '').startsWith(
+      'AWS4-HMAC-SHA256 Credential=testkey/',
+    );
+    if (!signed) return void res.writeHead(403).end('not signed');
+    if (req.method !== 'GET' || req.url !== `/${bucket}/reference-test.tar.gz`)
+      return void res.writeHead(404).end('no such object');
+    res.writeHead(200, {'content-length': archive.length}).end(archive);
+  });
+}
+
+function accessFor(b: FakeBucket, bucket = 'test-bucket') {
+  return bucketAccessFromEnv(
+    {
+      AWS_ENDPOINT_URL_S3: b.base,
+      AWS_REGION: 'us-east-1',
+      AWS_ACCESS_KEY_ID: 'testkey',
+      AWS_SECRET_ACCESS_KEY: 'testsecret',
+    },
+    bucket,
+  );
+}
+
+test('manifest: a good manifest parses; a repeated path, a path outside the folders, a .. path, a bad digest and an unsorted list are refused', async () => {
+  const {manifest} = await fixture();
+  const text = JSON.stringify(manifest);
+  assert.equal(parseReferenceManifest(text).files.length, 5);
+
+  const bad = (edit: (m: ReferenceManifest) => void, expected: RegExp) => {
+    const copy = JSON.parse(text) as ReferenceManifest;
+    edit(copy);
+    assert.throws(() => parseReferenceManifest(JSON.stringify(copy)), expected);
+  };
+  bad(m => void m.files.push(m.files[m.files.length - 1]), /listed twice/);
+  bad(
+    m => void (m.files[0].path = 'server/config.ts'),
+    /outside the reference data folders/,
+  );
+  bad(m => void (m.files[0].path = 'research/../server/config.ts'), /no \.\./);
+  bad(m => void (m.files[0].sha256 = 'ABC'), /64 lower case hex/);
+  bad(m => void m.files.reverse(), /out of order/);
+  assert.throws(() => parseReferenceManifest('{not json'), /not valid JSON/);
+});
+
+test('verify: a matching folder has no problems; a missing, extra, resized or changed file is each reported once', async () => {
+  const {root, manifest} = await fixture();
+  assert.deepEqual(await verifyReferenceFiles(root, manifest), []);
+
+  await rm(join(root, 'analysis/topology.json'));
+  writeFileSync(
+    join(root, 'research/rules-mining/corrections.json'),
+    '{"rows":[1,2,3,4]}\n',
+  );
+  writeFileSync(join(root, 'settings/sources/rule.txt'), 'Paragraph ONE.\n');
+  writeFileSync(
+    join(root, 'settings/sources/stray.txt'),
+    'not in the manifest',
+  );
+  assert.deepEqual(await verifyReferenceFiles(root, manifest), [
+    {path: 'analysis/topology.json', problem: 'missing'},
+    {path: 'research/rules-mining/corrections.json', problem: 'size_differs'},
+    {path: 'settings/sources/rule.txt', problem: 'content_differs'},
+    {path: 'settings/sources/stray.txt', problem: 'extra'},
+  ]);
+});
+
+test('fetch: the request is signed, goes to the path style address, and the archive is kept when its size and SHA-256 match', async () => {
+  const {archive, manifest} = await fixture();
+  const bucket = await bucketServing(archive);
+  const dest = join(await tempFolder(), 'a.tar.gz');
+  try {
+    await fetchReferenceArchive({
+      access: accessFor(bucket),
+      objectKey: manifest.archive.objectKey,
+      expected: manifest.archive,
+      destFile: dest,
+      outboundHosts: [bucket.host],
+    });
+    assert.deepEqual(readFileSync(dest), archive);
+    assert.equal(bucket.requests.length, 1);
+    assert.match(
+      String(bucket.requests[0]?.headers.authorization),
+      /^AWS4-HMAC-SHA256 Credential=testkey\//,
+    );
+    assert.equal(
+      objectUrl(accessFor(bucket), 'a dir/file name.tar.gz'),
+      `${bucket.base}/test-bucket/a%20dir/file%20name.tar.gz`,
+    );
+  } finally {
+    await bucket.close();
+  }
+});
+
+test('fetch: a host that is not on outboundHosts is refused before any request is sent', async () => {
+  const {archive, manifest} = await fixture();
+  const bucket = await bucketServing(archive);
+  try {
+    await assert.rejects(
+      fetchReferenceArchive({
+        access: accessFor(bucket),
+        objectKey: manifest.archive.objectKey,
+        expected: manifest.archive,
+        destFile: join(await tempFolder(), 'a.tar.gz'),
+        outboundHosts: [],
+      }),
+    );
+    assert.equal(bucket.requests.length, 0);
+  } finally {
+    await bucket.close();
+  }
+});
+
+test('fetch: a bucket error, a changed archive and a missing credential each stop with a plain message and keep no file', async () => {
+  const {archive, manifest} = await fixture();
+  const bucket = await bucketServing(archive);
+  try {
+    const dest = join(await tempFolder(), 'a.tar.gz');
+    const base = {
+      access: accessFor(bucket),
+      expected: manifest.archive,
+      destFile: dest,
+      outboundHosts: [bucket.host],
+    };
+    await assert.rejects(
+      fetchReferenceArchive({...base, objectKey: 'other.tar.gz'}),
+      /answered 404 for other\.tar\.gz/,
+    );
+    await assert.rejects(
+      fetchReferenceArchive({
+        ...base,
+        objectKey: manifest.archive.objectKey,
+        expected: {...manifest.archive, sha256: '0'.repeat(64)},
+      }),
+      /does not match the manifest/,
+    );
+    assert.equal(existsSync(dest), false);
+    assert.throws(
+      () => bucketAccessFromEnv({AWS_REGION: 'us-east-1'}, 'test-bucket'),
+      /Set AWS_ENDPOINT_URL_S3, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY to read/,
+    );
+  } finally {
+    await bucket.close();
+  }
+});
+
+test('fetch: a redirect from the bucket is not followed', async () => {
+  const {manifest} = await fixture();
+  const bucket = await fakeBucket(
+    (_req, res) =>
+      void res.writeHead(302, {location: 'http://127.0.0.1:1/elsewhere'}).end(),
+  );
+  try {
+    await assert.rejects(
+      fetchReferenceArchive({
+        access: accessFor(bucket),
+        objectKey: manifest.archive.objectKey,
+        expected: manifest.archive,
+        destFile: join(await tempFolder(), 'a.tar.gz'),
+        outboundHosts: [bucket.host],
+      }),
+    );
+    assert.equal(bucket.requests.length, 1);
+  } finally {
+    await bucket.close();
+  }
+});
+
+test('install: downloads, unpacks and verifies once, then reuses the verified copy without another request', async () => {
+  const {archive, manifest} = await fixture();
+  const bucket = await bucketServing(archive);
+  const cacheDir = await tempFolder();
+  const options = {
+    manifest,
+    access: accessFor(bucket),
+    cacheDir,
+    outboundHosts: [bucket.host],
+  };
+  try {
+    const first = await installReferenceData(options);
+    assert.equal(first.downloaded, true);
+    assert.equal(first.root, join(cacheDir, manifest.archive.sha256));
+    assert.deepEqual(await verifyReferenceFiles(first.root, manifest), []);
+    assert.equal(
+      readFileSync(join(first.root, 'settings/sources/rule.txt'), 'utf8'),
+      FILES['settings/sources/rule.txt'],
+    );
+
+    const second = await installReferenceData(options);
+    assert.equal(second.downloaded, false);
+    assert.equal(bucket.requests.length, 1);
+  } finally {
+    await bucket.close();
+  }
+});
+
+test('install: a cached file that was changed is replaced by a fresh download', async () => {
+  const {archive, manifest} = await fixture();
+  const bucket = await bucketServing(archive);
+  const cacheDir = await tempFolder();
+  const options = {
+    manifest,
+    access: accessFor(bucket),
+    cacheDir,
+    outboundHosts: [bucket.host],
+  };
+  try {
+    const {root} = await installReferenceData(options);
+    writeFileSync(join(root, 'analysis/topology.json'), 'tampered');
+    const again = await installReferenceData(options);
+    assert.equal(again.downloaded, true);
+    assert.deepEqual(await verifyReferenceFiles(again.root, manifest), []);
+    assert.equal(bucket.requests.length, 2);
+  } finally {
+    await bucket.close();
+  }
+});
+
+test('install: an archive whose files differ from the manifest installs nothing and leaves no partial folder', async () => {
+  const good = await fixture();
+  const other = await fixture({
+    ...FILES,
+    'settings/sources/rule.txt': 'Paragraph ONE.\n',
+  });
+  // The archive and its own size and digest are right, but one file inside differs from the manifest the server was given.
+  const manifest: ReferenceManifest = {
+    ...good.manifest,
+    archive: other.manifest.archive,
+  };
+  const bucket = await bucketServing(other.archive);
+  const cacheDir = await tempFolder();
+  try {
+    await assert.rejects(
+      installReferenceData({
+        manifest,
+        access: accessFor(bucket),
+        cacheDir,
+        outboundHosts: [bucket.host],
+      }),
+      /1 reference file\(s\) do not match the manifest, for example settings\/sources\/rule\.txt \(content_differs\)/,
+    );
+    assert.equal(existsSync(join(cacheDir, manifest.archive.sha256)), false);
+    const {readdirSync} = await import('node:fs');
+    assert.deepEqual(readdirSync(cacheDir), []);
+  } finally {
+    await bucket.close();
+  }
+});
