@@ -4,13 +4,17 @@ description: 'How qc-platform connects to Postgres, keeps agencies apart, change
 
 # Database
 
-qc-platform runs on Postgres 18. Development and tests use an embedded copy (PGlite 0.5.8, which reports PostgreSQL 18.3). Hosted environments use Neon.
+qc-platform targets Postgres 18. Development and tests use an embedded copy (PGlite 0.5.8, which reports PostgreSQL 18.3). Hosted environments use Neon. The hosted database runs Postgres 17.12, read from Neon on December 12, 2026, so the tests run on a newer major version than the host.
 
 {% hint style="info" %}
 Open question for Graham: the facts about the hosted Neon setup, the Neon plan limits and the Neon compliance status come from the old page. The code cannot prove them. The fetch of the Neon pages was blocked on October 23, 2026, so none was rechecked. Please confirm each Neon fact before launch.
 {% endhint %}
 
-The old page named the Neon project `qc-platform` in AWS us-east-1, with the database `qcplatform` on branch `main`. Look up the project ID in the Neon console. This page does not copy it.
+Read from Neon on December 12, 2026: the hosted project is named `qc-platform`, in AWS us-east-1, on the Neon Free plan. Its database is `neondb`, about 22 MB, with 41 migrations applied and the `vector` extension installed. The project was renamed from `qc-platform-sandbox` that day. Look up the project ID in the Neon console. This page does not copy it.
+
+An older project, now named `qc-platform-old`, runs Postgres 18.7 with one migration applied and no `vector` extension. Nothing uses it. It was not deleted.
+
+No one has checked that the rows in the hosted database are correct. The checks only counted tables and migrations. The login the Neon tool used on this database is `neondb_owner`, so confirm the owner name before you follow the reset steps below, which name `qcplatform_owner`.
 
 ## Connect to the database
 
