@@ -389,6 +389,11 @@ test(
           shows?: ReturnType<Page['locator']>,
         ) => {
           await page.waitForTimeout(SETTLE);
+          // A caption never starts over a page that is still loading: wait for the loading text to go, and fail if it stays.
+          await page
+            .getByText('Loading...', {exact: true})
+            .first()
+            .waitFor({state: 'hidden', timeout: 20_000});
           // The narration only describes what is on screen: scroll until the named element is fully visible first.
           // With an action, the element may appear only after it, so the scroll waits for the action.
           if (shows && !action) await bringIntoView(page, shows);
