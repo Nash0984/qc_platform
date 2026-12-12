@@ -1,0 +1,220 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * Jurisdiction Waiver Engine Routes — BC-03 Gap #3
+ * =================================================
+ * 42 U.S.C. § 1315        — Section 1115 research and demonstration waivers
+ * 42 U.S.C. § 1396a(e)(14)(A) — Section 1902(e)(14)(A) MAGI modification waivers
+ * 42 CFR § 430.25          — CMS waiver approval requirements
+ *
+ * NAMING NOTE (ADR-087, Task #10724): eligible jurisdictions are not limited to
+ * the 50 states — DC and the territories (PR, GU, VI, AS, MP) are legally
+ * "States" for Medicaid purposes under 42 U.S.C. § 1301(a)(1).
+ *
+ * GET  /api/jurisdiction-waivers
+ *   List active waivers filtered by ?jurisdictionCode and ?programCode.
+ *   requireMinimumRole('eligibility_worker')
+ *
+ * POST /api/jurisdiction-waivers
+ *   Create a new CMS-approved jurisdiction waiver record.
+ *   requireMinimumRole('supervisor')
+ *
+ * Mounted at step 41 in server/index.ts:
+ *   app.use("/api/jurisdiction-waivers", requireAuth, jurisdictionWaiverRouter)
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { requireMinimumRole } from '../middleware/auth';
+import { db } from '../db';
+import { jurisdictionWaivers } from '../../engine/policy/schema/jurisdictionWaiver.schema';
+import { eq, and, isNull, or, lte, gte } from 'drizzle-orm';
+import { z } from 'zod';
+import { logger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { isUsableJurisdictionWaiver } from '../db/jurisdictionWaiverUsability';
+
+export const jurisdictionWaiverRouter = Router();
+
+// ---------------------------------------------------------------------------
+// GET /api/jurisdiction-waivers
+// Returns active waivers for a jurisdiction + program as of today.
+// Query params: jurisdictionCode (required), programCode (optional, default MEDICAID),
+//               includeExpired (optional bool)
+// ---------------------------------------------------------------------------
+/** @apiDoc {"title":"List ","auth":"min_role:eligibility_worker","description":"Returns a list of jurisdiction waiver records in the Policy domain. Requires minimum eligibility_worker role."} */
+jurisdictionWaiverRouter.get(
+  '/',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const querySchema = z.object({
+      jurisdictionCode: z
+        .string()
+        .length(2, 'jurisdictionCode must be a 2-letter code')
+        .toUpperCase(),
+      programCode: z
+        .string()
+        .min(1)
+        .max(20)
+        .toUpperCase()
+        .optional()
+        .default('MEDICAID'),
+      includeExpired: z
+        .enum(['true', 'false'])
+        .optional()
+        .transform((v) => v === 'true'),
+    });
+
+    const parsed = querySchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Invalid query parameters',
+        details: parsed.error.issues,
+      });
+    }
+
+    const { jurisdictionCode, programCode, includeExpired } = parsed.data;
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    try {
+      const rows = await db
+        .select()
+        .from(jurisdictionWaivers)
+        .where(
+          and(
+            eq(jurisdictionWaivers.jurisdictionCode, jurisdictionCode),
+            eq(jurisdictionWaivers.programCode, programCode),
+            includeExpired
+              ? undefined
+              : and(
+                  eq(jurisdictionWaivers.isActive, true),
+                  lte(jurisdictionWaivers.startDate, todayStr),
+                  or(
+                    isNull(jurisdictionWaivers.endDate),
+                    gte(jurisdictionWaivers.endDate, todayStr),
+                  ),
+                ),
+          ),
+        );
+
+      const usableRows = rows.filter(isUsableJurisdictionWaiver);
+
+      return res.json({
+        jurisdictionCode,
+        programCode,
+        count: usableRows.length,
+        waivers: usableRows,
+      });
+    } catch (err) {
+      logger.error('[jurisdictionWaiverRouter] GET / failed', {
+        jurisdictionCode,
+        programCode,
+        error: safeError(err, 'Internal server error'),
+      });
+      return res.status(500).json({
+        error: 'Failed to retrieve jurisdiction waivers — manualReviewRequired',
+      });
+    }
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// POST /api/jurisdiction-waivers
+// Creates a new CMS-approved waiver record. Supervisor+ only.
+// ---------------------------------------------------------------------------
+/** @apiDoc {"title":"Create ","auth":"min_role:supervisor","description":"Creates a new jurisdiction waiver record. Requires minimum supervisor role."} */
+jurisdictionWaiverRouter.post(
+  '/',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const bodySchema = z.object({
+      jurisdictionCode: z
+        .string()
+        .length(2, 'jurisdictionCode must be a 2-letter code')
+        .toUpperCase(),
+      programCode: z.string().min(1).max(20).toUpperCase().default('MEDICAID'),
+      waiverType: z.enum(['section_1115', 'section_1902_e_14_A']),
+      waiverNumber: z.string().max(50).optional(),
+      waiverName: z.string().max(255).optional(),
+      fplThresholdOverridePercent: z
+        .number()
+        .int(
+          'fplThresholdOverridePercent must be an integer (e.g. 200 for 200% FPL)',
+        )
+        .min(138, 'Cannot be below federal floor of 138% FPL')
+        .max(500),
+      populationDescription: z.string().optional(),
+      federalCitation: z.string().max(200).optional(),
+      startDate: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, 'startDate must be YYYY-MM-DD'),
+      endDate: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, 'endDate must be YYYY-MM-DD')
+        .optional(),
+      approvedByCms: z.boolean().default(true),
+      cmsApprovalDate: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, 'cmsApprovalDate must be YYYY-MM-DD')
+        .optional(),
+      isActive: z.boolean().default(true),
+    });
+
+    const parsed = bodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Invalid waiver payload',
+        details: parsed.error.issues,
+      });
+    }
+
+    try {
+      const [created] = await db
+        .insert(jurisdictionWaivers)
+        .values({
+          jurisdictionCode: parsed.data.jurisdictionCode,
+          programCode: parsed.data.programCode,
+          waiverType: parsed.data.waiverType,
+          waiverNumber: parsed.data.waiverNumber,
+          waiverName: parsed.data.waiverName,
+          fplThresholdOverridePercent: parsed.data.fplThresholdOverridePercent,
+          populationDescription: parsed.data.populationDescription,
+          federalCitation: parsed.data.federalCitation,
+          startDate: parsed.data.startDate,
+          endDate: parsed.data.endDate,
+          approvedByCms: parsed.data.approvedByCms,
+          cmsApprovalDate: parsed.data.cmsApprovalDate,
+          isActive: parsed.data.isActive,
+        })
+        .returning();
+
+      logger.info('[jurisdictionWaiverRouter] POST / created waiver', {
+        id: created.id,
+        jurisdictionCode: created.jurisdictionCode,
+        waiverNumber: created.waiverNumber,
+        fplThresholdOverridePercent: created.fplThresholdOverridePercent,
+      });
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'JURISDICTION_WAIVER_EVALUATED',
+          resource: 'jurisdiction_waiver',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[jurisdictionWaiver] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      return res.status(201).json(created);
+    } catch (err) {
+      logger.error('[jurisdictionWaiverRouter] POST / failed', {
+        error: safeError(err, 'Internal server error'),
+      });
+      return res.status(500).json({
+        error:
+          'Failed to create jurisdiction waiver record — manualReviewRequired',
+      });
+    }
+  }),
+);

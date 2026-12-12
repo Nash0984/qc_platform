@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "1.0.0",
+  "source": {
+    "workbookSha256": "c475b26aca42a4416ab9aa2d69d3db63a293d045f78f684a4ff7272d83275889",
+    "workbookProvenance": [
+      {
+        "sheetIndex": 4,
+        "sheetTitle": "Case Transition Rules",
+        "coordinates": "all populated rows 1-105"
+      },
+      {
+        "sheetIndex": 369,
+        "sheetTitle": "Case FSM Authority Conflict",
+        "coordinates": "all populated rows"
+      }
+    ],
+    "findingItems": ["WB-0604cf68917eaee8", "WB-7c3b7ff8a7726c81"]
+  },
+  "authority": {
+    "canonicalWriter": "source/cases/determinations/models/CaseLifecycleModel.ts",
+    "compatibilityAdapter": "source/cases/determinations/caseMachine.ts",
+    "adapterRule": "The adapter contains no transition table. It delegates to CaseLifecycleModel and returns null for unmappable vocabulary.",
+    "databaseWriter": "source/cases/determinations/caseLifecycle.service.ts",
+    "directStatusWrites": "Database authority triggers and caseLifecycleService.amendStatus remain the controlled exception for explicitly reasoned data repair or legacy status amendment; they do not define lifecycle transitions."
+  },
+  "consumers": [
+    {
+      "path": "source/cases/workflow/caseworkWorkflow.service.ts",
+      "role": "workflow transitions",
+      "authorityPath": "CaseLifecycleModel.requestTransition"
+    },
+    {
+      "path": "source/cases/hearings/aidPaidPending.service.ts",
+      "role": "aid-paid-pending and hearing status validation",
+      "authorityPath": "caseLifecycleService / CaseLifecycleModel"
+    },
+    {
+      "path": "source/api/routes/fairHearing.routes.ts",
+      "role": "hearing route transition validation",
+      "authorityPath": "caseLifecycleService / CaseLifecycleModel"
+    },
+    {
+      "path": "source/cases/renewals/certificationDocket.service.ts",
+      "role": "renewal and expiry transitions",
+      "authorityPath": "CaseLifecycleModel.requestTransition"
+    },
+    {
+      "path": "source/cases/determinations/changeReport.service.ts",
+      "role": "change-report transitions",
+      "authorityPath": "CaseLifecycleModel.requestTransition"
+    },
+    {
+      "path": "source/cases/determinations/rpaNoTouch.service.ts",
+      "role": "automation guard",
+      "authorityPath": "must use lifecycle service; no independent transition graph"
+    },
+    {
+      "path": "source/cases/renewals/exParteRenewal.service.ts",
+      "role": "renewal automation",
+      "authorityPath": "must use lifecycle service; unmappable status is unavailable"
+    },
+    {
+      "path": "source/communications/notices/abawdTerminationSweep.service.ts",
+      "role": "termination sweep",
+      "authorityPath": "must use lifecycle service or controlled amendment with named reason"
+    }
+  ],
+  "verification": {
+    "tests": [
+      "source/cases/determinations/models/CaseLifecycleModel.contract.test.ts",
+      "source/cases/determinations/caseMachine.adapter.test.ts"
+    ],
+    "sourceSearch": {
+      "createMachine": false,
+      "createActor": false,
+      "independentCaseMachineStateTable": false,
+      "remainingLegacyReferences": false
+    },
+    "residualBlocker": "Legacy database statuses and program-specific vocabularies without an explicit CaseLifecycleModel mapping remain unavailable until an owner approves a mapping."
+  }
+}

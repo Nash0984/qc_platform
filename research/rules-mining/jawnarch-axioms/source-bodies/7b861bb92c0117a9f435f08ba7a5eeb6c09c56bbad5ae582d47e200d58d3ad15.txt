@@ -1,0 +1,25 @@
+import type { StateAxiomSeed } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const GA_WA_CO_NJ_DE_MA_NC_TN_AZ_NC_CHIP_RULES: StateAxiomSeed[] = [
+  {
+    id: 'fr_nc_chip_income_210fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'nc',
+    programCode: 'nc_chip',
+    ruleName:
+      'North Carolina Health Choice — CHIP Income Test (210% FPL; NCGS § 108A-70.18)',
+    description:
+      'North Carolina Health Choice (CHIP) covers children under 19 in households with income ' +
+      'up to 210% of the Federal Poverty Level per the North Carolina CHIP State Plan. ' +
+      'Administered by NC DHHS Division of Health Benefits. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 210 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 210 federalPovertyLevel)))',
+    statutoryCitation:
+      'NCGS § 108A-70.18; 42 CFR § 457.310; 42 U.S.C. § 1397bb(b)(1)(B)',
+    effectiveDate: FY2026,
+  },
+];

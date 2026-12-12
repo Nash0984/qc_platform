@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { ExecutionContext } from '@workspace/domain-contracts/execution-context';
+import { executionContextStore } from '../../api/middleware/executionContext';
+
+// The solver module opens a lazy database pool on import; no query runs here.
+process.env.DATABASE_URL ??= 'postgresql://jawn_iee_runtime@localhost/jawn_iee';
+const { resolveAgencyScopeId, z3SolverService } =
+  await import('./z3Solver.service');
+
+function requestContext(agencyId: string): ExecutionContext {
+  return {
+    tenantId: agencyId,
+    jurisdictionId: 'MD',
+    userId: 'caseworker-1',
+    roleLevel: 1,
+    traceId: 'trace-1',
+    timestamp: new Date('2026-11-07T00:00:00Z'),
+  };
+}
+
+describe('resolveAgencyScopeId', () => {
+  it('uses the agency the caller passes', () => {
+    assert.equal(resolveAgencyScopeId({ tenantId: 'agency-a' }), 'agency-a');
+  });
+
+  it('prefers the caller agency over the signed-in request agency', () => {
+    executionContextStore.run(requestContext('agency-b'), () => {
+      assert.equal(resolveAgencyScopeId({ tenantId: 'agency-a' }), 'agency-a');
+    });
+  });
+
+  it('falls back to the signed-in request agency when the caller passes none', () => {
+    executionContextStore.run(requestContext('agency-b'), () => {
+      assert.equal(resolveAgencyScopeId(), 'agency-b');
+      assert.equal(resolveAgencyScopeId({ tenantId: '  ' }), 'agency-b');
+    });
+  });
+
+  it('returns undefined outside a request when the caller passes no agency', () => {
+    assert.equal(resolveAgencyScopeId(), undefined);
+    assert.equal(resolveAgencyScopeId({ tenantId: '' }), undefined);
+  });
+});
+
+describe('verifyCaseEligibility without an agency', () => {
+  it('returns ERROR with the reason and runs nothing', async () => {
+    const result = await z3SolverService.verifyCaseEligibility(
+      '42',
+      'MD',
+      'SNAP',
+    );
+    assert.equal(result.result, 'ERROR');
+    assert.equal(result.status, 'error');
+    assert.equal(result.runId, '');
+    assert.match(result.errorReason ?? '', /Agency context is required/);
+  });
+});

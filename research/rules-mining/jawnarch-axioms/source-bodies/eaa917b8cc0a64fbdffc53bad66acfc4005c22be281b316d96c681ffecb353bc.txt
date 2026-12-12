@@ -1,0 +1,51 @@
+export const IEE_RUNTIME_STARTUP_OPTIONS =
+  '-c search_path=jawn_iee,pg_catalog -c app.product_id=jawn_iee';
+
+export interface RuntimeSessionClient {
+  query(text: string): Promise<{ rows: unknown[] }>;
+}
+
+interface RuntimeIdentity {
+  database_name: string;
+  current_role: string;
+  session_role: string;
+  superuser: boolean;
+  bypass_rls: boolean;
+  can_create_roles: boolean;
+  can_create_databases: boolean;
+}
+
+/** Verify the authenticated connection before preparing a pooled request session. */
+export async function establishIeeRuntimeSession(
+  client: RuntimeSessionClient,
+): Promise<void> {
+  const result = await client.query(`
+    SELECT current_database() AS database_name,
+           current_user AS current_role,
+           session_user AS session_role,
+           role.rolsuper AS superuser,
+           role.rolbypassrls AS bypass_rls,
+           role.rolcreaterole AS can_create_roles,
+           role.rolcreatedb AS can_create_databases
+      FROM pg_roles AS role
+     WHERE role.rolname = current_user
+  `);
+  const identity = result.rows[0] as RuntimeIdentity | undefined;
+  if (
+    identity?.database_name !== 'jawn_iee' ||
+    identity.current_role !== 'jawn_iee_runtime' ||
+    identity.session_role !== 'jawn_iee_runtime' ||
+    identity.superuser !== false ||
+    identity.bypass_rls !== false ||
+    identity.can_create_roles !== false ||
+    identity.can_create_databases !== false
+  ) {
+    throw new Error(
+      'jawn_iee requires a direct, non-administrative jawn_iee_runtime login on database jawn_iee; role substitution is not accepted',
+    );
+  }
+
+  await client.query('SET search_path TO jawn_iee, pg_catalog');
+  await client.query('RESET app.tenant_id');
+  await client.query('RESET app.jurisdiction_id');
+}

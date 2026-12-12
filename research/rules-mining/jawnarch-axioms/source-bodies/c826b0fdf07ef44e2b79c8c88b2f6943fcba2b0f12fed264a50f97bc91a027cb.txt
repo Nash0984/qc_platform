@@ -1,0 +1,178 @@
+/**
+ * Analytics Overview Export — GET /api/analytics-overview/export
+ *
+ * Lightweight synchronous CSV export for the Analytics Hub (/analytics) Export
+ * button. Accepts the active tab, period (days), and county filter; queries
+ * live analytics data and streams back a named CSV file.
+ *
+ * Auth: requireAuth + requireMinimumRole('eligibility_worker') + tenant isolation
+ * (enforced inline — route group middleware is not inherited via app.use in the
+ * analyticsRoutes group file).
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { enforceTenantIsolation } from '../middleware/tenantMiddleware';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../shared/logger.service';
+import {
+  getProgramDistribution,
+  getStaffPerformance,
+  getProcessingBottlenecks,
+} from '../../quality-control/prediction/ml/analyticsSnapshot.service';
+import { analyticsSnapshotService } from '../../quality-control/prediction/ml/analyticsSnapshot.service';
+
+const routeLogger = createLogger('analyticsOverview');
+const router = Router();
+
+router.use(
+  requireAuth,
+  requireMinimumRole('eligibility_worker'),
+  enforceTenantIsolation,
+);
+
+type CsvRow = Record<string, string | number | null | undefined>;
+
+function buildCsv(rows: CsvRow[]): string {
+  if (rows.length === 0) return 'no data\n';
+  const headers = Object.keys(rows[0]);
+  const escape = (v: unknown): string => {
+    const s = v === null || v === undefined ? '' : String(v);
+    return s.includes(',') || s.includes('"') || s.includes('\n')
+      ? `"${s.replace(/"/g, '""')}"`
+      : s;
+  };
+  return [
+    headers.join(','),
+    ...rows.map((r) => headers.map((h) => escape(r[h])).join(',')),
+  ].join('\n');
+}
+
+/**
+ * GET /api/analytics-overview/export
+ *
+ * Query params:
+ *   tab      overview | programs | staff | bottlenecks   (default: overview)
+ *   period   days to look back, 1–365                    (default: 30)
+ *   county   county slug or "all"                        (default: all)
+ */
+/** @apiDoc {"title":"List Export","auth":"none","description":"Returns a list of export records in the Analytics domain. No authentication required."} */
+router.get(
+  '/export',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tab = typeof req.query.tab === 'string' ? req.query.tab : 'overview';
+    const period = Math.min(Math.max(Number(req.query.period) || 30, 1), 365);
+    const county =
+      typeof req.query.county === 'string' ? req.query.county : 'all';
+    const tenantId = req.user?.tenantId ?? null;
+    const userId = req.user?.id ?? 'anonymous';
+
+    const now = new Date();
+    const periodStart = new Date(now);
+    periodStart.setDate(periodStart.getDate() - period);
+    const prevPeriodStart = new Date(now);
+    prevPeriodStart.setDate(prevPeriodStart.getDate() - period * 2);
+
+    let rows: CsvRow[] = [];
+
+    switch (tab) {
+      case 'programs': {
+        const dist = await getProgramDistribution(tenantId, periodStart);
+        rows = dist.map((d) => ({
+          program: d.program ?? '',
+          case_count: d.count,
+          period_days: period,
+        }));
+        break;
+      }
+
+      case 'staff': {
+        const { casesByWorker } = await getStaffPerformance(
+          tenantId,
+          periodStart,
+        );
+        rows = casesByWorker.map((w) => ({
+          worker_id: w.workerId ?? '',
+          cases_processed: w.count,
+          period_days: period,
+        }));
+        break;
+      }
+
+      case 'bottlenecks': {
+        const statusCounts = await getProcessingBottlenecks(tenantId);
+        rows = statusCounts.map((b) => ({
+          status: b.status,
+          case_count: b.count,
+        }));
+        break;
+      }
+
+      case 'overview':
+      default: {
+        const metrics = await analyticsSnapshotService.getCaseCountMetrics({
+          thirtyDaysAgo: periodStart,
+          sixtyDaysAgo: prevPeriodStart,
+          tenantId,
+        });
+        const totalDecisions =
+          (metrics.approvedCases?.count ?? 0) +
+          (metrics.deniedCases?.count ?? 0);
+        const approvalRate =
+          totalDecisions > 0
+            ? Math.round(
+                ((metrics.approvedCases?.count ?? 0) / totalDecisions) * 1000,
+              ) / 10
+            : 0;
+        rows = [
+          {
+            metric: 'Total Cases Processed',
+            value: metrics.currentCases?.count ?? 0,
+            period_days: period,
+          },
+          {
+            metric: 'Approval Rate (%)',
+            value: approvalRate,
+            period_days: period,
+          },
+          {
+            metric: 'Active Staff',
+            value: metrics.activeUsers?.count ?? 0,
+            period_days: period,
+          },
+        ];
+        break;
+      }
+    }
+
+    const dateLabel = `last${period}days`;
+    const countyLabel = county !== 'all' ? `-${county}` : '';
+    const today = new Date().toISOString().slice(0, 10);
+    const filename = `jawn-analytics-${tab}-${dateLabel}${countyLabel}-${today}.csv`;
+
+    const csv = buildCsv(rows);
+
+    try {
+      await auditLogService.log({
+        userId,
+        action: 'ANALYTICS_EXPORT_DOWNLOAD',
+        resource: 'analytics_overview_export',
+        resourceId: filename,
+        details: { tab, period, county, rowCount: rows.length },
+        req,
+      });
+    } catch (auditErr) {
+      routeLogger.warn('audit log write failed (non-fatal)', {
+        err: String(auditErr),
+      });
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(csv);
+  }),
+);
+
+export default router;

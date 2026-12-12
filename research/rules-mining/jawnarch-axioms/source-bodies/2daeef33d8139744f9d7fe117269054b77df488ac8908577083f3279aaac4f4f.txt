@@ -1,0 +1,1386 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * QC Review API Routes
+ * JAWN v8.0 Federal Standard
+ *
+ * HIPAA § 164.312 Technical Safeguards Compliance
+ * PHI Access Logging: All routes accessing case review data include
+ * auditLogService.logSensitiveAccess() calls per § 164.312(b) Audit Controls.
+ * Access Control: All routes enforce an explicit role check (qc_reviewer, qc_supervisor, supervisor, program_admin, jurisdiction_admin, security_admin, platform_admin) per § 164.312(a)(1). qc_supervisor is a LATERAL role and cannot satisfy requireMinimumRole checks.
+ *
+ * Provides endpoints for Quality Control case reviews
+ * following FNS QC requirements (7 CFR 275, FNS 310)
+ *
+ * All routes are tenant-aware and include audit logging
+ */
+
+import { Router, Request, Response } from 'express';
+import { qcCaseReviewService } from '../../documents/output/qcCaseReview.service';
+import { svesSOLQIClearanceService } from '../../cases/determinations/svesSOLQIClearance.service';
+import {
+  qcCalcSheetPdfService,
+  QCCalcSheetPdfData,
+} from '../../documents/output/qcCalcSheetPdf.service';
+import { databaseDrivenLimitsService } from '../../programs/medicaid/databaseDrivenLimits.service';
+import {
+  requireMinimumRole,
+  requireAuth,
+  requirePermission,
+  requireRole,
+} from '../middleware/auth';
+import { attachExecutionContext } from '../middleware/executionContext';
+import { logger } from '../shared/logger.service';
+import { eq, SQL } from 'drizzle-orm';
+import { qcReviews } from '../../compliance/reporting/schema/qcPer.schema';
+import { QC_ROLES } from '../../shared/schema/enums';
+import type { UserRole } from '../../shared/schema/userRoles';
+import { v4 as uuidv4 } from 'uuid';
+import crypto from 'crypto';
+import { parsePagination } from '../middleware/pagination';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { researchPatternsIntegrationService } from '../../engine/policy/research/researchPatternsIntegration.service';
+import { explainRiskScore } from '../../quality-control/prediction/ml/riskLogic.service';
+
+import { z } from 'zod';
+
+const QcReviewPostSchema = z.object({
+  caseId: z.string(),
+  sampleMonth: z.string(),
+});
+
+const QcReviewPostSchema2 = z.object({
+  ssn: z.string(),
+  caseId: z.string(),
+  queryType: z.string(),
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
+  dateOfBirth: z.string().optional(),
+});
+
+const QcReviewPostSchema3 = z.object({
+  ssn: z.string(),
+  caseId: z.string(),
+  queryType: z.string(),
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
+  dateOfBirth: z.string().optional(),
+});
+
+const QcReviewPostSchema4 = z.object({
+  caseId: z.string(),
+  traceId: z.string(),
+  originalRecommendation: z.string(),
+  overrideDecision: z.string(),
+  justificationCategory: z.string(),
+  justificationNarrative: z.string(),
+});
+
+const router = Router();
+
+const QCReviewUpdateSchema = z
+  .object({
+    caseId: z.union([z.string(), z.number()]),
+    sampleMonth: z.string(),
+    reviewerId: z.union([z.string(), z.number()]).optional(),
+    isComplete: z.boolean().optional(),
+    findings: z
+      .array(
+        z
+          .object({
+            field: z.string().optional(),
+            error: z.string().optional(),
+            correct: z.boolean().optional(),
+          })
+          .passthrough(),
+      )
+      .optional(),
+    notes: z.string().optional(),
+    overallAccuracy: z.boolean().optional(),
+  })
+  .passthrough();
+const QCCalcSheetPDFSchema = z
+  .object({
+    reviewId: z.string(),
+    caseId: z.union([z.string(), z.number()]).optional(),
+  })
+  .passthrough();
+
+/**
+ * GET /api/qc/reviews
+ * List all QC reviews with filters.
+ * Requires: qc:read permission — allows data_analyst in addition to qc_reviewer+ roles
+ * per 7 CFR § 275.11 (analysts must read QC review records for error-rate reporting).
+ * Registered BEFORE the qc_reviewer role gate so that data_analyst can pass.
+ * Read-only; POST/PUT write routes remain gated at qc_reviewer.
+ */
+/** @apiDoc {"title":"List Reviews","auth":"permission:qc:read","description":"Returns a list of reviews records in the Other domain. Requires qc:read permission."} */
+router.get(
+  '/reviews',
+  requireAuth,
+  requirePermission('qc:read'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+
+      const pagination = parsePagination(req, 50);
+      const isPlatformAdmin = ['program_admin', 'platform_admin'].includes(
+        user.role,
+      );
+      const tenantIdRaw = req.query.tenantId;
+      const statusRaw = req.query.status;
+      const sampleMonthRaw = req.query.sampleMonth;
+      const ffyRaw = req.query.federalFiscalYear;
+
+      const tenantId =
+        isPlatformAdmin && typeof tenantIdRaw === 'string'
+          ? tenantIdRaw
+          : (qcCaseReviewService.getContextTenantId() ?? undefined);
+      const _status = typeof statusRaw === 'string' ? statusRaw : undefined;
+      const sampleMonth =
+        typeof sampleMonthRaw === 'string' ? sampleMonthRaw : undefined;
+      const federalFiscalYear =
+        typeof ffyRaw === 'string' ? parseInt(ffyRaw, 10) : undefined;
+
+      const whereConditions: SQL[] = [];
+
+      if (tenantId) {
+        whereConditions.push(eq(qcReviews.tenantId, tenantId));
+      }
+      if (sampleMonth) {
+        whereConditions.push(eq(qcReviews.sampleMonth, sampleMonth));
+      }
+      if (federalFiscalYear && !isNaN(federalFiscalYear)) {
+        whereConditions.push(
+          eq(qcReviews.federalFiscalYear, federalFiscalYear),
+        );
+      }
+
+      const reviews = await qcCaseReviewService.listQcReviews(
+        whereConditions,
+        pagination.limit,
+        pagination.offset,
+      );
+
+      res.json(reviews || []);
+    } catch (error) {
+      logger.error('Error listing QC reviews', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to list QC reviews' });
+    }
+  }),
+);
+
+/**
+ * GET /api/qc/review/:caseId
+ * Get or build QC review data for a case
+ * Requires: qc:read permission — allows data_analyst in addition to qc_reviewer+ roles
+ * per 7 CFR § 275.11 (analysts must read individual QC review records for error-rate reporting).
+ * Registered BEFORE the qc_reviewer role gate so that data_analyst can pass.
+ * Write routes remain gated at qc_reviewer.
+ */
+/** @apiDoc {"title":"Get Review","auth":"permission:qc:read","description":"Returns a single review record by the provided identifier. Requires qc:read permission."} */
+router.get(
+  '/review/:caseId',
+  requireAuth,
+  requirePermission('qc:read'),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+
+      const caseIdParam = req.params.caseId;
+      const caseId = parseInt(
+        typeof caseIdParam === 'string' ? caseIdParam : '0',
+        10,
+      );
+      const sampleMonthRaw = req.query.sampleMonth;
+      const sampleMonth =
+        typeof sampleMonthRaw === 'string' ? sampleMonthRaw : '01/2026';
+
+      if (isNaN(caseId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const hasAccess = await qcCaseReviewService.validateCaseTenant(
+        caseId,
+        user.role,
+      );
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. Case belongs to a different tenant.',
+        });
+      }
+
+      const reviewData = await qcCaseReviewService.getQCReview(
+        caseId,
+        sampleMonth,
+      );
+
+      if (!reviewData) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Case not found' });
+      }
+
+      auditLogService
+        .logSensitiveAccess(
+          user.id,
+          'qc_review',
+          String(caseId),
+          [
+            'caseData',
+            'householdIncome',
+            'eligibilityFactors',
+            'verificationData',
+          ],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[qcReview] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json(reviewData);
+    } catch (error) {
+      logger.error('Error fetching QC review', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch QC review' });
+    }
+  }),
+);
+
+/**
+ * GET /api/qc/calc-sheet/:caseId
+ * Get CalcSheet data for a case (income entries with prior months)
+ * Requires: qc:read permission — allows data_analyst in addition to qc_reviewer+ roles
+ * per 7 CFR § 275.11 (analysts need calc-sheet income data for payment error rate calculations).
+ * Registered BEFORE the qc_reviewer role gate so that data_analyst can pass.
+ * Write routes remain gated at qc_reviewer.
+ */
+/** @apiDoc {"title":"Get Calc Sheet","auth":"permission:qc:read","description":"Returns a single calc sheet record by the provided identifier. Requires qc:read permission."} */
+router.get(
+  '/calc-sheet/:caseId',
+  requireAuth,
+  requirePermission('qc:read'),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+
+      const caseIdParam = req.params.caseId;
+      const caseId = parseInt(
+        typeof caseIdParam === 'string' ? caseIdParam : '0',
+        10,
+      );
+      const sampleMonthRaw = req.query.sampleMonth;
+      const sampleMonth =
+        typeof sampleMonthRaw === 'string' ? sampleMonthRaw : '01/2026';
+
+      if (isNaN(caseId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const hasAccess = await qcCaseReviewService.validateCaseTenant(
+        caseId,
+        user.role,
+      );
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. Case belongs to a different tenant.',
+        });
+      }
+
+      const calcSheet = await qcCaseReviewService.buildCalcSheetData(
+        caseId,
+        sampleMonth,
+      );
+      res.json(calcSheet);
+    } catch (error) {
+      logger.error('Error fetching CalcSheet data', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch CalcSheet data' });
+    }
+  }),
+);
+
+/**
+ * GET /api/qc/risk/:caseId/explain
+ *
+ * Returns a named factor-by-factor breakdown of the risk score for a case,
+ * with percentage contributions sorted by descending weight.
+ *
+ * M4 Deliverable: Risk Score Explainability (7 CFR 275, FNS 310).
+ * Used by the QC dashboard to surface why a case was flagged for review.
+ *
+ * Requires: qc:read permission — allows data_analyst in addition to qc_reviewer+ roles
+ * per 7 CFR § 275.11 (analysts need risk factor data for error-rate sampling decisions).
+ * Registered BEFORE the qc_reviewer role gate so that data_analyst can pass.
+ * HIPAA § 164.312(b): PHI access is logged via auditLogService.
+ */
+/** @apiDoc {"title":"Get Explain","auth":"permission:qc:read","description":"Returns a single explain record by the provided identifier. Requires qc:read permission."} */
+router.get(
+  '/risk/:caseId/explain',
+  requireAuth,
+  requirePermission('qc:read'),
+  attachExecutionContext,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+
+      const caseIdRaw = Array.isArray(req.params.caseId)
+        ? req.params.caseId[0]
+        : req.params.caseId;
+      const caseId = parseInt(caseIdRaw, 10);
+      if (isNaN(caseId) || caseId <= 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'Invalid caseId — must be a positive integer.',
+        });
+      }
+
+      const hasAccess = await qcCaseReviewService.validateCaseTenant(
+        caseId,
+        user.role,
+      );
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. Case belongs to a different tenant.',
+        });
+      }
+
+      auditLogService
+        .logSensitiveAccess(
+          user.id,
+          'qc_risk_explain',
+          String(caseId),
+          ['riskScore', 'riskFactors', 'riskBand'],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[qcReview] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      const explanation = await explainRiskScore(caseId);
+
+      res.json({ success: true, data: explanation });
+    } catch (error) {
+      logger.error('[QC] Risk explain endpoint failed', {
+        caseId: req.params.caseId,
+        error,
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to explain risk score.' });
+    }
+  }),
+);
+
+// qc_supervisor is a LATERAL role and cannot satisfy requireMinimumRole('qc_reviewer').
+// Use requireRole with an explicit list so both QC roles reach these endpoints.
+router.use(
+  requireAuth,
+  requireRole(
+    'qc_reviewer',
+    'qc_supervisor',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'security_admin',
+    'platform_admin',
+  ),
+);
+router.use(attachExecutionContext);
+
+const QC_SUPERVISOR_ROLES: readonly string[] = [
+  'qc_supervisor',
+  'supervisor',
+  'program_admin',
+  'jurisdiction_admin',
+  'platform_admin',
+];
+const _PLATFORM_ADMIN_ROLES: readonly string[] = [
+  'program_admin',
+  'platform_admin',
+];
+
+/**
+ * POST /api/qc/review
+ * Create a new QC review
+ * Requires: qc_reviewer role or higher with tenant validation
+ */
+/** @apiDoc {"title":"Create Review","auth":"user","description":"Creates a new review record. Requires authentication.","requestShape":{"caseId":"required","sampleMonth":"required"}} */
+router.post(
+  '/review',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+
+      const _parsed0 = QcReviewPostSchema.safeParse(req.body);
+
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+
+      const { caseId, sampleMonth } = req.body;
+      const userId = user.id || 'system';
+
+      if (!caseId || !sampleMonth) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing required fields: caseId, sampleMonth',
+        });
+      }
+
+      const hasAccess = await qcCaseReviewService.validateCaseTenant(
+        parseInt(caseId, 10),
+        user.role,
+      );
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. Case belongs to a different tenant.',
+        });
+      }
+
+      const result = await qcCaseReviewService.createQCReview(
+        parseInt(caseId, 10),
+        sampleMonth,
+        userId,
+      );
+
+      auditLogService
+        .logSensitiveAccess(
+          userId,
+          'qc_review',
+          caseId,
+          ['caseData', 'householdIncome', 'eligibilityFactors'],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[qcReview] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      researchPatternsIntegrationService
+        .onQCReviewCompleted(
+          String(caseId),
+          'SNAP',
+          'US',
+          'initiated',
+          userId,
+          user.role,
+          {},
+        )
+        .catch((err) => {
+          logger.warn('[qcReview] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.status(201).json(result);
+    } catch (error) {
+      logger.error('Error creating QC review', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to create QC review' });
+    }
+  }),
+);
+
+/**
+ * PUT /api/qc/review/:reviewId
+ * Update an existing QC review
+ * Requires: qc_reviewer role for save, qc_supervisor for marking complete, with tenant validation
+ */
+/** @apiDoc {"title":"Replace Review","auth":"user","description":"Replaces the review record identified by the path parameter. Requires authentication.","requestShape":{"caseId":"required","sampleMonth":"required","reviewerId":"required","isComplete":"required","findings":"required","notes":"required","overallAccuracy":"required"}} */
+router.put(
+  '/review/:reviewId',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = QCReviewUpdateSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+
+      const reviewIdParam = req.params.reviewId;
+      const reviewId =
+        typeof reviewIdParam === 'string'
+          ? reviewIdParam
+          : String(reviewIdParam);
+      const reviewData = req.body;
+
+      const hasAccess = await qcCaseReviewService.validateReviewTenant(
+        reviewId,
+        user.role,
+      );
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. Review belongs to a different tenant.',
+        });
+      }
+
+      if (reviewData.isComplete && !QC_SUPERVISOR_ROLES.includes(user.role)) {
+        return res.status(403).json({
+          success: false,
+          error: 'Only QC Supervisors can mark reviews as complete.',
+        });
+      }
+
+      const result = await qcCaseReviewService.saveQCReview(
+        reviewData,
+        user.id,
+      );
+
+      auditLogService
+        .logSensitiveAccess(
+          user.id,
+          'qc_review',
+          reviewId,
+          ['caseData', 'householdIncome', 'eligibilityFactors', 'reviewUpdate'],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[qcReview] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json(result);
+    } catch (error) {
+      logger.error('Error updating QC review', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to update QC review' });
+    }
+  }),
+);
+
+/**
+ * GET /api/qc/self-employment/:caseId
+ * Get self-employment addendum data
+ * Requires: QC role with tenant validation
+ */
+/** @apiDoc {"title":"Get Self Employment","auth":"user","description":"Returns a single self employment record by the provided identifier. Requires authentication."} */
+router.get(
+  '/self-employment/:caseId',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+
+      const caseIdParam = req.params.caseId;
+      const caseId = parseInt(
+        typeof caseIdParam === 'string' ? caseIdParam : '0',
+        10,
+      );
+
+      if (isNaN(caseId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const hasAccess = await qcCaseReviewService.validateCaseTenant(
+        caseId,
+        user.role,
+      );
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. Case belongs to a different tenant.',
+        });
+      }
+
+      const addendum =
+        await qcCaseReviewService.getSelfEmploymentAddendum(caseId);
+      res.json(addendum);
+    } catch (error) {
+      logger.error('Error fetching self-employment addendum', { error });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch self-employment addendum',
+      });
+    }
+  }),
+);
+
+/**
+ * GET /api/qc/data-questions
+ * Get standard QC data questions (database-driven)
+ * Requires: QC role
+ */
+/** @apiDoc {"title":"List Questions","auth":"user","description":"Returns a list of questions records in the Other domain. Requires authentication."} */
+router.get(
+  '/questions',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+      const questions = await qcCaseReviewService.getDataQuestions();
+      res.json(questions);
+    } catch (error) {
+      logger.error('Error fetching QC questions (alias)', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch data questions' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Sves Solqi Status","auth":"user","description":"Returns a list of sves solqi status records in the Other domain. Requires authentication."} */
+router.get(
+  '/sves-solqi-status',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res
+          .status(403)
+          .json({ success: false, error: 'Insufficient permissions' });
+      }
+      res.json({
+        svesAvailable: true,
+        solqiAvailable: true,
+        lastChecked: new Date().toISOString(),
+        status: 'operational',
+      });
+    } catch (error) {
+      logger.error('Error fetching SVES/SOLQI status', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch clearance status' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Data Questions","auth":"user","description":"Returns a list of data questions records in the Other domain. Requires authentication."} */
+router.get(
+  '/data-questions',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+
+      const questions = await qcCaseReviewService.getDataQuestions();
+      res.json(questions);
+    } catch (error) {
+      logger.error('Error fetching data questions', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch data questions' });
+    }
+  }),
+);
+
+/**
+ * POST /api/qc/sves-query
+ * Execute SVES verification query (SSA verification)
+ * Requires: qc_reviewer role or higher with tenant validation
+ */
+/** @apiDoc {"title":"Create Sves Query","auth":"user","description":"Creates a new sves query record. Requires authentication.","requestShape":{"ssn":"required","caseId":"required","queryType":"required","firstName":"required","lastName":"required","dateOfBirth":"required"}} */
+router.post(
+  '/sves-query',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+
+      const _parsed1 = QcReviewPostSchema2.safeParse(req.body);
+
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+
+      const { ssn, caseId, queryType, firstName, lastName, dateOfBirth } =
+        req.body;
+      const userId = parseInt(user.id || '1', 10);
+
+      if (!ssn || !caseId || !queryType) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing required fields: ssn, caseId, queryType',
+        });
+      }
+
+      const hasAccess = await qcCaseReviewService.validateCaseTenant(
+        parseInt(caseId, 10),
+        user.role,
+      );
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. Case belongs to a different tenant.',
+        });
+      }
+
+      auditLogService
+        .logSensitiveAccess(
+          user.id,
+          'sves_query',
+          caseId,
+          ['ssn', 'firstName', 'lastName', 'dateOfBirth'],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[qcReview] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      const result = await svesSOLQIClearanceService.runSVESQuery(
+        {
+          ssn,
+          caseId,
+          queryType,
+          firstName: firstName || 'Unknown',
+          lastName: lastName || 'Unknown',
+          dateOfBirth: dateOfBirth || '1970-01-01',
+        },
+        userId,
+      );
+
+      res.json(result);
+    } catch (error) {
+      logger.error('Error executing SVES query', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to execute SVES query' });
+    }
+  }),
+);
+
+/**
+ * POST /api/qc/solqi-query
+ * Execute SOLQI verification query (SSI verification)
+ * Requires: qc_reviewer role or higher with tenant validation
+ */
+/** @apiDoc {"title":"Create Solqi Query","auth":"user","description":"Creates a new solqi query record. Requires authentication.","requestShape":{"ssn":"required","caseId":"required","queryType":"required","firstName":"required","lastName":"required","dateOfBirth":"required"}} */
+router.post(
+  '/solqi-query',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+
+      const _parsed2 = QcReviewPostSchema3.safeParse(req.body);
+
+      if (!_parsed2.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed2.error.issues,
+        });
+
+      const { ssn, caseId, queryType, firstName, lastName, dateOfBirth } =
+        req.body;
+      const userId = parseInt(user.id || '1', 10);
+
+      if (!ssn || !caseId || !queryType) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing required fields: ssn, caseId, queryType',
+        });
+      }
+
+      const hasAccess = await qcCaseReviewService.validateCaseTenant(
+        parseInt(caseId, 10),
+        user.role,
+      );
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. Case belongs to a different tenant.',
+        });
+      }
+
+      auditLogService
+        .logSensitiveAccess(
+          user.id,
+          'solqi_query',
+          caseId,
+          ['ssn', 'firstName', 'lastName', 'dateOfBirth'],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[qcReview] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      const result = await svesSOLQIClearanceService.runSOLQIQuery(
+        {
+          ssn,
+          caseId,
+          queryType,
+          firstName: firstName || 'Unknown',
+          lastName: lastName || 'Unknown',
+          dateOfBirth: dateOfBirth || '1970-01-01',
+        },
+        userId,
+      );
+
+      res.json(result);
+    } catch (error) {
+      logger.error('Error executing SOLQI query', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to execute SOLQI query' });
+    }
+  }),
+);
+
+/**
+ * GET /api/qc/clearance-status/:caseId
+ * Check clearance status for a case (whether SVES/SOLQI queries are needed)
+ * Requires: QC role with tenant validation
+ */
+/** @apiDoc {"title":"Get Clearance Statu","auth":"user","description":"Returns a single clearance status record by the provided identifier. Requires authentication."} */
+router.get(
+  '/clearance-status/:caseId',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+
+      const caseIdParam = req.params.caseId;
+      const caseId = parseInt(
+        typeof caseIdParam === 'string' ? caseIdParam : '0',
+        10,
+      );
+
+      if (isNaN(caseId)) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Invalid case ID' });
+      }
+
+      const hasAccess = await qcCaseReviewService.validateCaseTenant(
+        caseId,
+        user.role,
+      );
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. Case belongs to a different tenant.',
+        });
+      }
+
+      const verificationTypes = ['SVES_NUMIDENT', 'SVES_SSI', 'SOLQI'];
+      const status = await svesSOLQIClearanceService.assessClearanceNeeds(
+        caseId,
+        verificationTypes,
+      );
+      res.json(status);
+    } catch (error) {
+      logger.error('Error fetching clearance status', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch clearance status' });
+    }
+  }),
+);
+
+/**
+ * GET /api/qc/audit-log/:reviewId
+ * Get audit log for a QC review
+ * Requires: QC role with tenant validation
+ */
+/** @apiDoc {"title":"Get Audit Log","auth":"user","description":"Returns a single audit log record by the provided identifier. Requires authentication."} */
+router.get(
+  '/audit-log/:reviewId',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+
+      const reviewId = req.params.reviewId;
+
+      if (!reviewId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Review ID required' });
+      }
+
+      const reviewIdStr = typeof reviewId === 'string' ? reviewId : '';
+
+      const hasAccess = await qcCaseReviewService.validateReviewTenant(
+        reviewIdStr,
+        user.role,
+      );
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. Review belongs to a different tenant.',
+        });
+      }
+
+      const pagination = parsePagination(req);
+      const auditEntries = await qcCaseReviewService.getQcAuditLogByReviewId(
+        reviewIdStr,
+        pagination.limit,
+        pagination.offset,
+      );
+
+      res.json(auditEntries || []);
+    } catch (error) {
+      logger.error('Error fetching QC audit log', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch audit log' });
+    }
+  }),
+);
+
+/**
+ * POST /api/qc/generate-calc-sheet-pdf
+ * Generate a QC Computation Sheet PDF
+ * Requires: qc_reviewer role or higher with matching tenant
+ */
+/** @apiDoc {"title":"Generate Calc Sheet PDF","auth":"user","description":"Generates a new generate calc sheet pdf artifact. Requires authentication.","requestShape":{"reviewId":"required","caseId":"required"}} */
+router.post(
+  '/generate-calc-sheet-pdf',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const _autoSp = QCCalcSheetPDFSchema.safeParse(req.body);
+    if (!_autoSp.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _autoSp.error.issues,
+      });
+    try {
+      const user = req.user;
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+
+      const pdfData: QCCalcSheetPdfData = req.body;
+
+      if (!pdfData.caseId || !pdfData.reviewNumber) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing required fields: caseId, reviewNumber',
+        });
+      }
+
+      const caseId = parseInt(pdfData.caseId as string, 10);
+      if (!isNaN(caseId)) {
+        const hasAccess = await qcCaseReviewService.validateCaseTenant(
+          caseId,
+          user.role,
+        );
+        if (!hasAccess) {
+          logger.warn('Cross-tenant PDF generation attempt blocked', {
+            userId: user.id,
+            caseId: pdfData.caseId,
+          });
+          return res.status(403).json({
+            success: false,
+            error: 'Access denied. Case belongs to a different tenant.',
+          });
+        }
+      }
+
+      pdfData.tenantId = qcCaseReviewService.getContextTenantId() ?? '';
+
+      await qcCaseReviewService.logQcAuditEvent({
+        id: uuidv4(),
+        qcReviewId: pdfData.reviewNumber,
+        action: 'pdf_generated',
+        actionCategory: 'document',
+        previousValue: null,
+        newValue: {
+          caseId: pdfData.caseId,
+          householdSize: pdfData.householdSize,
+        },
+        performedBy: user.id,
+        performerRole: user.role,
+        traceId: uuidv4(),
+        legalCitation: '7 CFR 275.11',
+      });
+
+      const pdfBytes =
+        await qcCalcSheetPdfService.generateCalcSheetPdf(pdfData);
+
+      logger.info('QC CalcSheet PDF generated', {
+        userId: user.id,
+        caseId: pdfData.caseId,
+        reviewNumber: pdfData.reviewNumber,
+        tenantId: pdfData.tenantId,
+      });
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="QC_CalcSheet_${pdfData.reviewNumber}.pdf"`,
+      );
+      res.send(Buffer.from(pdfBytes));
+    } catch (error) {
+      logger.error('Error generating QC CalcSheet PDF', { error });
+      res.status(500).json({ success: false, error: 'Failed to generate PDF' });
+    }
+  }),
+);
+
+/**
+ * GET /api/qc/fpl-limits/:year
+ * Get FPL income limits for a given year (database-driven, tenant-aware)
+ * Requires: QC role with tenant scoping
+ */
+/** @apiDoc {"title":"Get Fpl Limit","auth":"user","description":"Returns a single fpl limits record by the provided identifier. Requires authentication."} */
+router.get(
+  '/fpl-limits/:year',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const yearParam = req.params.year;
+      const year = Number(yearParam);
+      if (!Number.isSafeInteger(year) || year < 1) {
+        throw new Error(
+          `MANUAL_REVIEW_REQUIRED: invalid federal guideline year '${yearParam}'.`,
+        );
+      }
+      const user = req.user;
+
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res.status(403).json({
+          success: false,
+          error:
+            'Insufficient permissions. QC Reviewer role or higher required.',
+        });
+      }
+
+      const isPlatformAdmin = ['program_admin', 'platform_admin'].includes(
+        user.role,
+      );
+      const queryTenant = req.query.tenantId as string;
+      const tenantId =
+        isPlatformAdmin && queryTenant
+          ? queryTenant
+          : qcCaseReviewService.getContextTenantId();
+
+      let fplLimits: Array<{
+        householdSize: number;
+        limit130: number;
+        limit200: number;
+      }> = [];
+
+      const asOfDate = `${year}-12-31`;
+      for (let hhSize = 1; hhSize <= 8; hhSize++) {
+        const snapLimits =
+          await databaseDrivenLimitsService.getSNAPIncomeLimits(
+            hhSize,
+            'US',
+            asOfDate,
+          );
+        const baseLimit = snapLimits.grossMonthlyLimit;
+        fplLimits.push({
+          householdSize: hhSize,
+          limit130: baseLimit,
+          limit200: Math.round(baseLimit * (200 / 130)),
+        });
+      }
+
+      res.json({
+        success: true,
+        year,
+        tenantId,
+        limits: fplLimits,
+        legalCitation: 'Federal Register Vol. 90, No. 12 (January 2025)',
+        source: 'versioned-policy-data',
+      });
+    } catch (error) {
+      logger.error('Error fetching FPL limits', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch FPL limits' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Thrifty Food Plan","auth":"user","description":"Returns a single thrifty food plan record by the provided identifier. Requires authentication."} */
+router.get(
+  '/thrifty-food-plan/:year',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const yearParam = req.params.year;
+      const year = parseInt(
+        typeof yearParam === 'string' ? yearParam : '2026',
+        10,
+      );
+      const user = req.user;
+
+      if (!user || !QC_ROLES.includes(user.role as UserRole)) {
+        return res
+          .status(403)
+          .json({ success: false, error: 'Insufficient permissions.' });
+      }
+
+      let tfpValues: Record<number, number> = {};
+
+      try {
+        tfpValues = await qcCaseReviewService.executeTfpQuery(year);
+      } catch (dbErr) {
+        logger.warn('Database TFP lookup failed, using federal defaults', {
+          dbErr,
+        });
+      }
+
+      if (Object.keys(tfpValues).length === 0) {
+        tfpValues = {
+          1: 292,
+          2: 536,
+          3: 768,
+          4: 975,
+          5: 1158,
+          6: 1390,
+          7: 1537,
+          8: 1756,
+        };
+      }
+
+      res.json({
+        success: true,
+        year,
+        values: tfpValues,
+        source:
+          Object.keys(tfpValues).length > 0 ? 'database' : 'federal_defaults',
+        legalCitation: '7 CFR 273.10(e)(2)(ii) — Thrifty Food Plan',
+      });
+    } catch (error) {
+      logger.error('Error fetching Thrifty Food Plan values', { error });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch Thrifty Food Plan values',
+      });
+    }
+  }),
+);
+
+/**
+ * POST /api/hitl-overrides
+ * Create an immutable HITL override log entry
+ * Auth: eligibility worker or higher
+ */
+/** @apiDoc {"title":"Create Hitl Override","auth":"min_role:eligibility_worker","description":"Creates a new hitl overrides record. Requires minimum eligibility_worker role.","requestShape":{"caseId":"required","traceId":"required","originalRecommendation":"required","overrideDecision":"required","justificationCategory":"required","justificationNarrative":"required"}} */
+router.post(
+  '/hitl-overrides',
+  requireAuth,
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const user = req.user!;
+      const _parsed3 = QcReviewPostSchema4.safeParse(req.body);
+      if (!_parsed3.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed3.error.issues,
+        });
+      const {
+        caseId,
+        traceId,
+        originalRecommendation,
+        overrideDecision,
+        justificationCategory,
+        justificationNarrative,
+      } = req.body;
+
+      if (
+        !caseId ||
+        !traceId ||
+        !originalRecommendation ||
+        !overrideDecision ||
+        !justificationCategory ||
+        !justificationNarrative
+      ) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Missing required fields' });
+      }
+
+      // Compute SHA-256 hash server-side
+      const payload = JSON.stringify({
+        caseId,
+        traceId,
+        actorId: user.id,
+        originalRecommendation,
+        overrideDecision,
+        justificationCategory,
+        justificationNarrative,
+        createdAt: new Date().toISOString(),
+      });
+      const sha256Hash = crypto
+        .createHash('sha256')
+        .update(payload)
+        .digest('hex');
+
+      const logEntry = await qcCaseReviewService.createHitlOverrideLog({
+        caseId: String(caseId),
+        traceId,
+        actorId: parseInt(user.id, 10),
+        actorRole: user.role,
+        originalRecommendation,
+        overrideDecision,
+        justificationCategory,
+        justificationNarrative,
+        sha256Hash,
+      });
+
+      auditLogService
+        .logSensitiveAccess(
+          user.id,
+          'hitl_override',
+          String(caseId),
+          ['overrideDecision', 'justificationNarrative'],
+          req,
+        )
+        .catch((err) => {
+          logger.warn('[qcReview] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      res.status(201).json({ success: true, data: logEntry });
+    } catch (error) {
+      logger.error('Error creating HITL override log', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to create override log' });
+    }
+  }),
+);
+
+/**
+ * GET /api/hitl-overrides/:caseId
+ * Get all override logs for a case
+ * Auth: supervisor or higher
+ */
+/** @apiDoc {"title":"Get Hitl Override","auth":"min_role:supervisor","description":"Returns a single hitl overrides record by the provided identifier. Requires minimum supervisor role."} */
+router.get(
+  '/hitl-overrides/:caseId',
+  requireAuth,
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const { caseId } = req.params;
+      const logs = await qcCaseReviewService.getHitlOverrideLogsByCaseId(
+        caseId as string,
+      );
+      res.json({ success: true, data: logs });
+    } catch (error) {
+      logger.error('Error fetching HITL override logs', { error });
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to fetch override logs' });
+    }
+  }),
+);
+
+export default router;

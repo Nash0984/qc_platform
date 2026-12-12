@@ -1,0 +1,198 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import {
+  requireAuth,
+  requireAdmin,
+  requireMinimumRole,
+} from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { provisionMappingsService } from '../../engine/policy/rules/provisionMappings.service';
+
+const _logger = createLogger('provisionMappings');
+import { z } from 'zod';
+
+const ProvisionMappingsPostSchema = z.object({
+  reason: z.string().optional(),
+});
+
+const ProvisionMappingsPostSchema2 = z.object({
+  ids: z.array(z.string()).optional(),
+});
+
+const router = Router();
+
+router.use(requireAuth, requireAdmin);
+router.use(requireMinimumRole('program_admin'));
+
+/** @apiDoc {"title":"List Pending","auth":"none","description":"Returns a list of pending records in the Other domain. No authentication required."} */
+router.get(
+  '/pending',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const priority = req.query.priority as string;
+      const enriched =
+        await provisionMappingsService.getPendingMappings(priority);
+      res.json({ data: enriched, total: enriched.length });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Stats","auth":"none","description":"Returns a list of stats records in the Other domain. No authentication required."} */
+router.get(
+  '/stats',
+  asyncHandler(async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const stats = await provisionMappingsService.getMappingStats();
+      res.json(stats);
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Approved","auth":"none","description":"Returns a list of approved records in the Other domain. No authentication required."} */
+router.get(
+  '/history/approved',
+  asyncHandler(async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const results = await provisionMappingsService.getApprovedMappings();
+      res.json({ data: results, total: results.length });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get ","auth":"admin","description":"Returns a single provisionmappings record by the provided identifier. Requires admin privileges."} */
+router.get(
+  '/:id',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = String(req.params.id);
+      const result = await provisionMappingsService.getMappingById(id);
+      if (!result) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Mapping not found' });
+      }
+      res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Approve","auth":"admin","description":"Creates a new approve record. Requires admin privileges."} */
+router.post(
+  '/:id/approve',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = String(req.params.id);
+      const userId = String(req.user?.id || req.session?.userId || 'system');
+      await provisionMappingsService.approveMapping(id, userId);
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'PROVISION_MAPPING_APPROVE',
+          resource: 'provision_mapping',
+          resourceId: String(id),
+          details: { status: 'approved' },
+          req,
+        });
+      } catch (auditErr) {
+        _logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, status: 'approved' });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Reject","auth":"admin","description":"Creates a new reject record. Requires admin privileges.","requestShape":{"reason":"required"}} */
+router.post(
+  '/:id/reject',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = String(req.params.id);
+      const _parsed0 = ProvisionMappingsPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const { reason } = req.body;
+      const userId = String(req.user?.id || req.session?.userId || 'system');
+      await provisionMappingsService.rejectMapping(id, userId, reason);
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'PROVISION_MAPPING_REJECT',
+          resource: 'provision_mapping',
+          resourceId: String(id),
+          details: { status: 'rejected' },
+          req,
+        });
+      } catch (auditErr) {
+        _logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, status: 'rejected' });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Bulk Update Bulk Approve","auth":"admin","description":"Creates a new bulk approve record. Requires admin privileges.","requestShape":{"ids":"required"}} */
+router.post(
+  '/bulk-approve',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const _parsed1 = ProvisionMappingsPostSchema2.safeParse(req.body);
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'ids array is required' });
+      }
+      const userId = String(req.user?.id || req.session?.userId || 'system');
+      const { approvedCount } =
+        await provisionMappingsService.bulkApproveMapping(ids, userId);
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'PROVISION_MAPPING_BULK_APPROVE',
+          resource: 'provision_mapping',
+          details: { approvedCount, ids },
+          req,
+        });
+      } catch (auditErr) {
+        _logger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+      res.json({ success: true, approvedCount });
+    } catch (error) {
+      next(error);
+    }
+  }),
+);
+
+export default router;

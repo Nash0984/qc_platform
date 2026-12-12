@@ -1,0 +1,21 @@
+import { z } from 'zod';
+
+export const DocumentTemplateSchema = z.object({
+  id: z.string(),
+  documentType: z.string(),
+  documentCategory: z.string(),
+  plainLanguageTitle: z.string(),
+  explanation: z.string(),
+  examples: z.string(),
+  whereToGet: z.string(),
+  commonMistakes: z.string(),
+  tips: z.array(z.string()),
+  acceptedFormats: z.array(z.string()),
+  applicablePrograms: z.array(z.string()),
+  requirementType: z.string().nullable(),
+  sortOrder: z.number(),
+});
+
+export type DocumentTemplate = z.infer<typeof DocumentTemplateSchema>;
+
+export const DocumentTemplateArraySchema = z.array(DocumentTemplateSchema);

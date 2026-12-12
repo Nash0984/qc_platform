@@ -1,0 +1,335 @@
+/**
+ * Z3 Worker Pool Service
+ *
+ * Manages N pre-warmed Z3 WASM instances so concurrent eligibility checks
+ * within a single pod never share solver state and never pay the 200–800ms
+ * cold-start cost on first request after a pod restart.
+ *
+ * Architecture notes:
+ * - True cross-pod parallelism is handled by the K8s HPA (2–6 replicas).
+ * - This pool provides within-pod isolation + pre-warming + queue-depth metrics.
+ * - Each slot holds one independent `initZ3()` result (its own WASM instance),
+ *   so concurrent callers within the same pod get isolated solver memory spaces.
+ * - N is controlled by Z3_WORKER_COUNT env var (default 4).
+ *
+ * Crash recovery: if a slot's initZ3() fails at boot or at runtime, it is
+ * scheduled for restart with exponential backoff: 100ms → 200ms → 400ms, cap 5s.
+ *
+ * Queue depth and wait-time percentiles are exposed via getStats() and surfaced
+ * at /api/health so the K8s HPA can eventually be fed a custom metric.
+ *
+ * Pattern: follows programs/vita/modernizedEFileSessionPool.service.ts (established
+ * JAWN session-pool convention). No external dependencies beyond z3-solver itself.
+ */
+
+import { init as initZ3 } from 'z3-solver';
+import { readFileSync } from 'fs';
+import { createLogger } from '../../api/shared/logger.service';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+
+const log = createLogger('z3WorkerPool');
+
+const DEFAULT_WORKER_COUNT = 4;
+const BACKOFF_BASE_MS = 100;
+const BACKOFF_MAX_MS = 5_000;
+const WAIT_HISTORY_SIZE = 100;
+
+export type Z3Instance = Awaited<ReturnType<typeof initZ3>>;
+
+export interface WorkerSlot {
+  readonly id: number;
+  instance: Z3Instance | null;
+  status: 'idle' | 'busy' | 'crashed' | 'initializing';
+  restartCount: number;
+  lastCrashMs: number;
+}
+
+export interface Z3PoolStats {
+  totalSlots: number;
+  activeWorkers: number;
+  idleSlots: number;
+  crashedSlots: number;
+  queueDepth: number;
+  restartCount: number;
+  p50WaitMs: number;
+  p95WaitMs: number;
+  lastWaitMs: number;
+}
+
+class Z3WorkerPool {
+  private slots: WorkerSlot[] = [];
+  private waitQueue: Array<(slot: WorkerSlot) => void> = [];
+  private waitHistory: number[] = [];
+  private initialized = false;
+
+  private get workerCount(): number {
+    return Math.max(
+      1,
+      Number(getEnv().Z3_WORKER_COUNT ?? DEFAULT_WORKER_COUNT),
+    );
+  }
+
+  /**
+   * Pre-warm all N slots in parallel.
+   * Called once at server boot (api/index.ts) so the first real request
+   * finds a ready Z3 instance instead of paying the cold-start penalty.
+   * Idempotent — safe to call multiple times.
+   */
+  async prewarm(): Promise<void> {
+    if (this.initialized) return;
+    this.initialized = true;
+
+    let count = this.workerCount;
+
+    // Memory-pressure guard: if RSS is >70% of cgroup limit, reduce worker count
+    // to avoid OOM-killing the server during prewarm. Each Z3 WASM instance can
+    // consume 30-60MB depending on the proof complexity.
+    try {
+      const mem = process.memoryUsage();
+      const limitRaw = readFileSync('/sys/fs/cgroup/memory.max', {
+        encoding: 'utf8',
+      }).trim();
+      const limit = limitRaw === 'max' ? null : parseInt(limitRaw, 10);
+      if (limit && limit > 0 && mem.rss / limit > 0.7) {
+        const reduced = Math.max(1, Math.floor(count / 2));
+        log.warn(
+          '[Z3WorkerPool] Memory pressure detected — reducing prewarm count',
+          {
+            requested: count,
+            reduced,
+            rss: mem.rss,
+            limit,
+          },
+        );
+        count = reduced;
+      }
+    } catch {
+      // Cgroup v2 not available — proceed with requested count
+    }
+
+    log.info('[Z3WorkerPool] Pre-warming Z3 WASM instances', { count });
+
+    this.slots = Array.from({ length: count }, (_, i) => ({
+      id: i,
+      instance: null,
+      status: 'initializing' as const,
+      restartCount: 0,
+      lastCrashMs: 0,
+    }));
+
+    await Promise.allSettled(this.slots.map((slot) => this.initSlot(slot, 0)));
+
+    const ready = this.slots.filter((s) => s.status === 'idle').length;
+    log.info('[Z3WorkerPool] Pre-warm complete', { ready, total: count });
+  }
+
+  /**
+   * Acquire an idle slot.  Waits in queue if all slots are busy.
+   * Returns the slot and wall-clock wait time so callers can record metrics.
+   *
+   * If the pool has never been pre-warmed (first request races boot),
+   * triggers pre-warm on demand before queuing.
+   */
+  async acquire(): Promise<{ slot: WorkerSlot; waitMs: number }> {
+    const enqueuedAt = Date.now();
+
+    if (!this.initialized) {
+      await this.prewarm();
+    }
+
+    const idle = this.slots.find((s) => s.status === 'idle');
+    if (idle) {
+      idle.status = 'busy';
+      const waitMs = Date.now() - enqueuedAt;
+      this.recordWait(waitMs);
+      return { slot: idle, waitMs };
+    }
+
+    const slot = await new Promise<WorkerSlot>((resolve) => {
+      this.waitQueue.push(resolve);
+    });
+
+    const waitMs = Date.now() - enqueuedAt;
+    this.recordWait(waitMs);
+    return { slot, waitMs };
+  }
+
+  /**
+   * Return a slot to the idle pool. If waiters are queued, the first
+   * waiter is dispatched immediately without the slot ever entering idle.
+   */
+  release(slot: WorkerSlot): void {
+    slot.status = 'idle';
+    this.drainQueue(slot);
+  }
+
+  /**
+   * Mark a slot as crashed (WASM-level failure, not a solver logic error).
+   * Schedules restart with exponential backoff.
+   * Solver logic errors (bad constraints, UNKNOWN result) must NOT call this;
+   * they are handled by the existing circuit breaker in z3Solver.service.ts.
+   */
+  markCrashed(slot: WorkerSlot, error: Error): void {
+    slot.status = 'crashed';
+    slot.instance = null;
+    slot.lastCrashMs = Date.now();
+    slot.restartCount++;
+
+    const backoffMs = Math.min(
+      BACKOFF_BASE_MS * Math.pow(2, Math.min(slot.restartCount - 1, 6)),
+      BACKOFF_MAX_MS,
+    );
+
+    log.error('[Z3WorkerPool] Slot crashed — scheduling restart', {
+      slotId: slot.id,
+      restartCount: slot.restartCount,
+      backoffMs,
+      error: error.message,
+    });
+
+    setTimeout(() => this.initSlot(slot, 0), backoffMs);
+
+    const nextIdle = this.slots.find((s) => s.status === 'idle');
+    if (nextIdle && this.waitQueue.length > 0) {
+      this.drainQueue(nextIdle);
+    }
+  }
+
+  /**
+   * Hot-resize the pool without a server restart.
+   * Expanding adds new slots and pre-warms them in parallel.
+   * Shrinking removes idle slots from the tail; busy slots finish their current
+   * request and are not forcibly terminated.
+   */
+  async resize(targetCount: number): Promise<void> {
+    const count = Math.max(1, Math.min(32, targetCount));
+    const current = this.slots.length;
+    if (count === current) return;
+
+    if (count > current) {
+      const newSlots: WorkerSlot[] = Array.from(
+        { length: count - current },
+        (_, i) => ({
+          id: current + i,
+          instance: null,
+          status: 'initializing' as const,
+          restartCount: 0,
+          lastCrashMs: 0,
+        }),
+      );
+      this.slots.push(...newSlots);
+      log.info('[Z3WorkerPool] Expanding pool', {
+        previous: current,
+        target: count,
+      });
+      await Promise.allSettled(newSlots.map((slot) => this.initSlot(slot, 0)));
+    } else {
+      // Remove idle slots from the tail first; skip busy/crashed ones
+      for (
+        let i = this.slots.length - 1;
+        i >= 0 && this.slots.length > count;
+        i--
+      ) {
+        if (this.slots[i].status === 'idle') {
+          this.slots.splice(i, 1);
+        }
+      }
+      log.info('[Z3WorkerPool] Shrinking pool', {
+        previous: current,
+        target: count,
+        actual: this.slots.length,
+      });
+    }
+  }
+
+  /** Current configured slot count (post-resize). */
+  get configuredCount(): number {
+    return this.slots.length;
+  }
+
+  getStats(): Z3PoolStats {
+    const sorted = [...this.waitHistory].sort((a, b) => a - b);
+    return {
+      totalSlots: this.slots.length,
+      activeWorkers: this.slots.filter((s) => s.status === 'busy').length,
+      idleSlots: this.slots.filter((s) => s.status === 'idle').length,
+      crashedSlots: this.slots.filter((s) => s.status === 'crashed').length,
+      queueDepth: this.waitQueue.length,
+      restartCount: this.slots.reduce((sum, s) => sum + s.restartCount, 0),
+      p50WaitMs: this.percentile(sorted, 50),
+      p95WaitMs: this.percentile(sorted, 95),
+      lastWaitMs:
+        this.waitHistory.length > 0
+          ? this.waitHistory[this.waitHistory.length - 1]
+          : 0,
+    };
+  }
+
+  /**
+   * Returns the wait time (ms) recorded by the most recent acquire() call.
+   * Used by route handlers to echo per-request pool wait time in the response
+   * body so load-test scripts (k6) can capture it as a per-iteration Trend
+   * metric without a separate health-endpoint poll.
+   *
+   * Note: under concurrent load the "last" entry may belong to a sibling
+   * request that acquired a slot at nearly the same time.  For load-test
+   * observability the approximation is acceptable; this field is NOT used
+   * for legally-grounded eligibility logic.
+   */
+  getLastWaitMs(): number {
+    return this.waitHistory.length > 0
+      ? this.waitHistory[this.waitHistory.length - 1]
+      : 0;
+  }
+
+  private async initSlot(slot: WorkerSlot, backoffMs: number): Promise<void> {
+    if (backoffMs > 0) {
+      await new Promise<void>((r) => setTimeout(r, backoffMs));
+    }
+    try {
+      slot.status = 'initializing';
+      slot.instance = await initZ3();
+      slot.status = 'idle';
+      log.info('[Z3WorkerPool] Slot ready', { slotId: slot.id });
+      this.drainQueue(slot);
+    } catch (err) {
+      slot.status = 'crashed';
+      slot.instance = null;
+      slot.restartCount++;
+      const nextBackoff = Math.min(
+        backoffMs === 0 ? BACKOFF_BASE_MS : backoffMs * 2,
+        BACKOFF_MAX_MS,
+      );
+      log.error('[Z3WorkerPool] Slot init failed — retrying', {
+        slotId: slot.id,
+        restartCount: slot.restartCount,
+        nextBackoffMs: nextBackoff,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      setTimeout(() => this.initSlot(slot, nextBackoff), nextBackoff);
+    }
+  }
+
+  private drainQueue(slot: WorkerSlot): void {
+    if (slot.status === 'idle' && this.waitQueue.length > 0) {
+      const next = this.waitQueue.shift()!;
+      slot.status = 'busy';
+      next(slot);
+    }
+  }
+
+  private recordWait(ms: number): void {
+    this.waitHistory.push(ms);
+    if (this.waitHistory.length > WAIT_HISTORY_SIZE) {
+      this.waitHistory.shift();
+    }
+  }
+
+  private percentile(sorted: number[], p: number): number {
+    if (sorted.length === 0) return 0;
+    const idx = Math.ceil((p / 100) * sorted.length) - 1;
+    return sorted[Math.max(0, idx)];
+  }
+}
+
+export const z3WorkerPool = new Z3WorkerPool();

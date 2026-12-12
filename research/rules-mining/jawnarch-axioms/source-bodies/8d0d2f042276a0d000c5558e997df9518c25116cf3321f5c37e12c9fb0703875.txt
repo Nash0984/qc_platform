@@ -1,0 +1,405 @@
+// @control(NIST-800-53/SC-8): HSTS and CSP enforce transport-layer and content-source integrity in production
+// @control(NIST-800-53/SC-28): HTTP security headers reduce information leakage and mitigate injection vectors
+// @control(IRS-1075/9.3.5): HTTPS enforcement and HSTS satisfy IRS requirement for encrypted FTI transport
+// @control(MARS-E/SC-8): Content Security Policy restricts script/style origins to prevent XSS in benefits UI
+// @control(FedRAMP/SC-8): FedRAMP Moderate SC-8 — transmission confidentiality and integrity enforced via HSTS + TLS-only enforcement in production
+// @control(FedRAMP/SC-8(1)): FedRAMP SC-8(1) — cryptographic protection of data in transit; HSTS max-age ≥ 31536000 with includeSubDomains
+
+/**
+ * Security Headers Configuration Module
+ *
+ * Implements Helmet.js CSP (env-aware + SRI hash sources + violation telemetry),
+ * HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy,
+ * Permissions-Policy, Report-To, and Trusted Types (report-only).
+ *
+ * COEP: crossOriginEmbedderPolicy disabled — JAWN loads cross-origin resources
+ * (Google Fonts, Cloudflare Turnstile) that do not universally set CORP headers.
+ * The Replit preview pane is also a proxied mTLS iframe that does not emit
+ * COEP-compatible response headers (see https://docs.replit.com/replit-workspace/using-the-workspace/previewing-apps).
+ * Re-evaluate when all embedded origins support CORP/COEP.
+ *
+ * @security Production uses strict CSP without unsafe-inline/unsafe-eval
+ */
+
+import helmet from 'helmet';
+import { Request, Response, NextFunction } from 'express';
+import { logger } from '../shared/logger.service';
+import { getEnv } from '../infrastructure/envConfig.service';
+
+const isDevelopment = false;
+
+// Detect Replit environment. REPL_ID is always set on Replit (dev + hosted).
+// REPLIT_DEV_DOMAIN is documented but not reliably present; REPL_ID is the
+// safe fallback. Without this the frameAncestors / frameguard settings never
+// activate and the proxied preview iframe is blocked by X-Frame-Options: DENY.
+const isReplit = !!(getEnv().REPL_ID || getEnv().REPLIT_DEV_DOMAIN);
+
+/**
+ * Helmet security headers configuration
+ *
+ * CSP Strategy:
+ * - Development: Relaxed to support Vite HMR (unsafe-inline, unsafe-eval for hot reloading)
+ * - Production: Strict CSP (no unsafe directives) + report-to telemetry endpoint
+ *
+ * Reporting:
+ * - Production CSP includes both `report-to` (Reporting API v1, Chrome 70+) and
+ *   `report-uri` (legacy fallback, broader browser support) pointing to
+ *   POST /api/csp-report — mounted before CSRF middleware so browsers can
+ *   send violation reports without CSRF tokens.
+ *
+ * Additional Headers:
+ * - HSTS: 1 year max-age with includeSubDomains and preload
+ * - X-Frame-Options: DENY (prevent clickjacking)
+ * - X-Content-Type-Options: nosniff (prevent MIME sniffing)
+ * - Referrer-Policy: strict-origin-when-cross-origin
+ * - Permissions-Policy: Restrictive feature policy
+ */
+export const helmetConfig = helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      // Dev: unsafe-inline/unsafe-eval for Vite HMR. Prod: SRI hash alongside origin (defense-in-depth).
+      // Hashes computed: curl -s <URL> | openssl dgst -sha384 -binary | openssl base64 -A
+      // Update Turnstile hash when Cloudflare ships a new widget version.
+      scriptSrc: [
+        ...(isDevelopment
+          ? [
+              "'self'",
+              "'unsafe-inline'",
+              "'unsafe-eval'",
+              'https://challenges.cloudflare.com',
+            ]
+          : [
+              "'self'",
+              'https://challenges.cloudflare.com',
+              // sha384 of https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit (2025-05)
+              "'sha384-OLBgp1GsljhM2TJ+sbHjaiH9txEUvgdDTAzHv2P24donTt6/529l+9Ua0vFImLlb'",
+            ]),
+        // Allow Replit bridge script (workspace tasks panel, merge sidebar, home dashboard).
+        // Gated on isDevelopment || isReplit — never added in production.
+        ...(isDevelopment || isReplit ? ['https://replit.com'] : []),
+      ],
+      styleSrc: isDevelopment
+        ? ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com']
+        : [
+            "'self'",
+            'https://fonts.googleapis.com',
+            // sha384 of Google Fonts CSS (Inter+Public Sans, Chrome/Linux UA, 2025-05)
+            "'sha384-+A6I99I4FXZxEUDr31b3X04PmNVboQRt93iYzko3wHoRxuTAC62hn9IuuHni80Qm'",
+          ],
+      imgSrc: ["'self'", 'data:', 'https:', 'blob:'],
+      // Connect sources - WebSocket support for Vite HMR (dev) and real-time notifications (prod)
+      connectSrc: isDevelopment
+        ? [
+            "'self'",
+            'https:',
+            'ws:',
+            'wss:',
+            'https://generativelanguage.googleapis.com',
+          ]
+        : [
+            "'self'",
+            'https:',
+            'wss:',
+            'https://generativelanguage.googleapis.com',
+          ],
+      fontSrc: [
+        "'self'",
+        'data:',
+        'https://fonts.gstatic.com',
+        'https://fonts.googleapis.com',
+      ],
+      objectSrc: ["'none'"],
+      workerSrc: ["'self'", 'blob:'],
+      mediaSrc: ["'self'"],
+      frameSrc: [
+        "'self'",
+        'https://challenges.cloudflare.com',
+        'https://www.youtube.com',
+        'https://www.youtube-nocookie.com',
+        ...(isDevelopment || isReplit
+          ? ['https://*.replit.dev', 'https://*.repl.co']
+          : []),
+      ],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: [
+        "'self'",
+        // Allow Replit workspace to embed this app in the Preview pane.
+        //
+        // The ancestor chain when viewing the Replit preview is:
+        //   replit.com (workspace page — top frame)
+        //   └── <repl-id>.janeway.replit.dev/__replco/workspace_iframe.html
+        //         └── this app (proxied at the same *.janeway.replit.dev origin)
+        //
+        // CSP frame-ancestors checks EVERY ancestor, not just the direct parent.
+        // Causes 2-4 of the blank-preview bug:
+        //
+        //   Cause 2 — replit.com ancestor: the workspace page itself must be
+        //     listed; without it Chrome silently blocks the embedding.
+        //
+        //   Cause 3 — wildcard depth: *.replit.dev only matches one level deep
+        //     (e.g. janeway.replit.dev). The actual proxy domain is three levels
+        //     deep: <repl-id>.janeway.replit.dev. Must add *.janeway.replit.dev
+        //     explicitly. Other Replit datacenters may use different third-level
+        //     names so *.replit.dev is kept as a broad catch-all for future ones.
+        //
+        //   Cause 4 — missing isDevelopment guard: was only gated on isReplit,
+        //     unlike frameSrc which already checks isDevelopment || isReplit.
+        ...(isDevelopment || isReplit
+          ? [
+              'https://replit.com',
+              'https://*.replit.com',
+              'https://*.replit.dev',
+              'https://*.janeway.replit.dev',
+              'https://*.repl.co',
+            ]
+          : []),
+        ...(getEnv().APP_URL ? [new URL(getEnv().APP_URL!).origin] : []),
+      ],
+      // Force HTTPS in production by including upgrade-insecure-requests directive
+      ...(isDevelopment ? {} : { 'upgrade-insecure-requests': [] }),
+      // CSP Violation Reporting (production only).
+      // report-to uses the Reporting API v1 (Chrome 70+, Edge 79+).
+      // report-uri is the legacy fallback (Firefox, Safari, older Chromium).
+      // Both direct to the same /api/csp-report endpoint which is rate-limited,
+      // PII-redacted, and mounted before CSRF middleware.
+      ...(isDevelopment
+        ? {}
+        : {
+            reportTo: ['csp-endpoint'],
+            reportUri: ['/api/csp-report'],
+          }),
+    },
+  },
+
+  // HTTP Strict Transport Security - Force HTTPS for 1 year
+  hsts: {
+    maxAge: 31536000, // 1 year in seconds
+    includeSubDomains: true,
+    preload: true,
+  },
+
+  // Prevent embedding in iframes (clickjacking protection).
+  // Disabled on Replit and in development — the preview pane IS an iframe and
+  // DENY blocks it. The CSP frame-ancestors directive above enforces the same
+  // protection in all modern browsers; X-Frame-Options is the legacy fallback
+  // and is only needed in production outside of Replit.
+  frameguard: isDevelopment || isReplit ? false : { action: 'deny' },
+
+  // Prevent MIME type sniffing
+  noSniff: true,
+
+  // XSS Protection (legacy header, but still useful for older browsers)
+  xssFilter: true,
+
+  // Disable X-Powered-By header (don't leak server info)
+  hidePoweredBy: true,
+
+  // Referrer Policy - Strict in production to prevent information leakage
+  referrerPolicy: {
+    policy: isDevelopment ? 'strict-origin-when-cross-origin' : 'same-origin',
+  },
+
+  // Permissions Policy - Restrict browser features
+  // This replaces the deprecated Feature-Policy header
+  permittedCrossDomainPolicies: {
+    permittedPolicies: 'none',
+  },
+
+  // COEP disabled intentionally — see module-level comment above.
+  // TL;DR: Replit iframe + Cloudflare Turnstile + Google Fonts require
+  // cross-origin resource loading that COEP require-corp would block.
+  crossOriginEmbedderPolicy: false,
+
+  // Allow cross-origin resource loading (for Google Cloud Storage, etc.)
+  crossOriginResourcePolicy: {
+    policy: 'cross-origin',
+  },
+});
+
+/**
+ * Additional custom security headers middleware
+ *
+ * Adds headers not covered by Helmet:
+ * - Permissions-Policy (browser feature restrictions)
+ * - X-Permitted-Cross-Domain-Policies (Adobe Flash/PDF restrictions)
+ * - Report-To (W3C Reporting API v1 endpoint registration, production only)
+ *   Tells Reporting-API-aware browsers where to send CSP violation reports.
+ *   Paired with the `report-to csp-endpoint` CSP directive in helmetConfig.
+ * - Content-Security-Policy-Report-Only (Trusted Types, non-development)
+ *   Enables browser-side DOM XSS monitoring in report-only mode.  Any call
+ *   to a dangerous sink (innerHTML, eval, document.write, etc.) that lacks a
+ *   Trusted Types policy will be reported to /api/csp-report without blocking.
+ *   This builds the violation baseline needed to safely enforce Trusted Types
+ *   in a future sprint.
+ */
+export function additionalSecurityHeaders(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  // Permissions Policy - Restrict access to sensitive browser features
+  res.setHeader(
+    'Permissions-Policy',
+    [
+      'geolocation=()', // No geolocation
+      'microphone=()', // No microphone
+      'camera=()', // No camera
+      'payment=()', // No payment API
+      'usb=()', // No USB
+      'magnetometer=()', // No magnetometer
+      'accelerometer=()', // No accelerometer
+      'gyroscope=()', // No gyroscope
+      // 'interest-cohort' was the FLoC opt-out directive; FLoC was removed from
+      // Chrome in 2022 and the feature name is no longer recognized. Keeping it
+      // produces Permissions-Policy warnings in Chrome DevTools on every page load.
+    ].join(', '),
+  );
+
+  // W3C Reporting API v1 endpoint registration (production only).
+  // This JSON header tells Reporting-API-aware browsers (Chrome 70+, Edge 79+)
+  // that the group "csp-endpoint" maps to POST /api/csp-report.
+  // The CSP `report-to csp-endpoint` directive (in helmetConfig) references
+  // this group.  Browsers cache this header for max_age seconds.
+  //
+  // The endpoint URL must be an absolute HTTPS URL so that cross-origin
+  // document contexts (e.g. CSP violations in iframe-embedded pages) can
+  // deliver reports to the correct origin.  APP_URL is the canonical
+  // production origin (e.g. https://jawn.example.gov).  On Replit preview
+  // environments REPLIT_DEV_DOMAIN provides the proxied origin.  If neither
+  // is set we fall back to a relative URL which still works for same-origin
+  // violation reports.
+  // @control NIST SP 800-53 SI-4 (Information System Monitoring)
+  if (!isDevelopment) {
+    const env = getEnv();
+    const appOrigin = env.APP_URL
+      ? new URL(env.APP_URL).origin
+      : env.REPLIT_DEV_DOMAIN
+        ? `https://${env.REPLIT_DEV_DOMAIN}`
+        : '';
+    res.setHeader(
+      'Report-To',
+      JSON.stringify({
+        group: 'csp-endpoint',
+        max_age: 86400,
+        endpoints: [{ url: `${appOrigin}/api/csp-report` }],
+      }),
+    );
+
+    // Trusted Types — report-only mode.
+    // The browser will report any DOM XSS sink access (innerHTML, document.write,
+    // eval, script src assignment, etc.) that is not wrapped in a Trusted Types
+    // policy.  Reports are sent to /api/csp-report where they are rate-limited
+    // and PII-redacted before reaching log sinks.
+    //
+    // Why report-only and not enforced?  Radix UI and several third-party
+    // libraries contain direct innerHTML / eval usage that is not yet wrapped in
+    // a Trusted Types policy.  Enforcing today would break those components.
+    // The reporting pipeline here collects the violation baseline needed to
+    // progressively migrate sinks to Trusted Types policies before enforcement.
+    //
+    // @see https://w3c.github.io/trusted-types/dist/spec/
+    // @control NIST SP 800-53 SI-3 (Malicious Code Protection)
+    res.setHeader(
+      'Content-Security-Policy-Report-Only',
+      "require-trusted-types-for 'script'; report-uri /api/csp-report",
+    );
+  }
+
+  next();
+}
+
+/**
+ * Production HTTPS Enforcement Middleware (CRIT-001)
+ *
+ * Enforces HTTPS transport encryption in production environments:
+ * - Checks X-Forwarded-Proto header from reverse proxy (AWS ALB/GCP LB/Azure Gateway/nginx)
+ * - Returns 426 Upgrade Required for HTTP requests in production
+ * - Logs security events for compliance auditing (IRS Pub 1075, FedRAMP SC-8)
+ * - Skips enforcement in development for local testing
+ *
+ * Deployment-agnostic: Works with any reverse proxy that sets X-Forwarded-Proto
+ *
+ * @see /api/health/tls for TLS configuration verification
+ */
+export function enforceHttpsProduction(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  // Replit terminates TLS before forwarding through a loopback hop that does
+  // not consistently preserve X-Forwarded-Proto. Trust only the actual socket
+  // address, never a client-supplied header, for this platform adapter.
+  const remoteAddress = req.socket.remoteAddress;
+  const isTrustedReplitLoopback =
+    isReplit &&
+    (remoteAddress === '127.0.0.1' ||
+      remoteAddress === '::1' ||
+      remoteAddress === '::ffff:127.0.0.1');
+  if (isTrustedReplitLoopback) {
+    return next();
+  }
+
+  // Check if connection is HTTPS (via reverse proxy headers)
+  // All major cloud providers set X-Forwarded-Proto
+  const protocol =
+    (req.headers['x-forwarded-proto'] as string) ||
+    (req.headers['x-forwarded-protocol'] as string) ||
+    req.protocol;
+
+  const isHttps =
+    protocol === 'https' ||
+    req.secure ||
+    req.headers['x-forwarded-ssl'] === 'on';
+
+  if (!isHttps) {
+    // Log security event for compliance auditing
+    logger.warn('🚨 HTTP request blocked in production - HTTPS required', {
+      service: 'securityHeaders',
+      action: 'httpsEnforcement',
+      method: req.method,
+      path: req.path,
+      clientAddr:
+        req.ip ||
+        req.headers['x-forwarded-for'] ||
+        req.connection.remoteAddress,
+      userAgent: req.headers['user-agent'],
+      protocol: protocol || 'http',
+      secure: req.secure,
+      headers: {
+        'x-forwarded-proto': req.headers['x-forwarded-proto'],
+        'x-forwarded-ssl': req.headers['x-forwarded-ssl'],
+        'x-forwarded-protocol': req.headers['x-forwarded-protocol'],
+      },
+      compliance: {
+        standard: 'IRS Pub 1075 + FedRAMP SC-8',
+        requirement: 'HTTPS transport encryption mandatory in production',
+        action: 'HTTP request rejected with 426 Upgrade Required',
+      },
+    });
+
+    // Return 426 Upgrade Required
+    return res.status(426).json({
+      error: 'HTTPS Required',
+      message:
+        'This service requires HTTPS transport encryption for FedRAMP/IRS compliance. Please access via HTTPS.',
+      compliance: {
+        standard: 'IRS Publication 1075 + FedRAMP SC-8',
+        requirement: 'All connections must use TLS 1.2+ for FTI/PHI protection',
+        action:
+          'Configure reverse proxy to terminate TLS and set X-Forwarded-Proto: https',
+      },
+      deployment: {
+        'AWS GovCloud': 'Configure ALB with HTTPS listener and target group',
+        GCP: 'Configure Cloud Load Balancer with HTTPS frontend',
+        'Azure Government': 'Configure Application Gateway with HTTPS listener',
+        'On-premises': 'Configure nginx/Apache with TLS termination',
+      },
+      documentation: '/api/health/tls',
+    });
+  }
+
+  // HTTPS verified, continue
+  next();
+}

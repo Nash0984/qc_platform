@@ -1,0 +1,510 @@
+import { sql } from 'drizzle-orm';
+import { LEGAL_CITATIONS } from '../../shared/citations/cfrCitationConstants';
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  index,
+  serial,
+  real,
+  vector,
+} from 'drizzle-orm/pg-core';
+import {
+  partnerOrganizations,
+  tenants,
+} from '../../users/auth/schema/tenancy.schema';
+import { jurisdictions } from '../../users/auth/schema/jurisdictions.schema';
+import { households } from '../../cases/determinations/schema/household.schema';
+import {
+  cases,
+  documentRequirementRules,
+} from '../../cases/determinations/schema/eligibility.schema';
+import { verificationStatusEnum } from '../../shared/schema/enums';
+import { POLICY_EMBEDDING_DIMENSIONS } from '../../shared/embeddingContract';
+
+export const documents = pgTable(
+  'documents',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    // Discriminator for merged upload tables:
+    // 'general' = standard eligibility worker/navigator/applicant document
+    // 'client_verification_upload' = absorbed from former client_verification_documents table (session-scoped portal uploads)
+    documentKind: varchar('document_kind', { length: 50 })
+      .notNull()
+      .default('general'),
+    // Session identifier for client-portal uploads (populated when documentKind = 'client_verification_upload')
+    sessionId: varchar('session_id', { length: 255 }),
+    caseId: integer('case_id').references(() => cases.id),
+    householdId: integer('household_id').references(() => households.id),
+    documentType: varchar('document_type', { length: 100 }).notNull(),
+    fileName: varchar('file_name', { length: 255 }).notNull(),
+    fileUrl: varchar('file_url', { length: 1024 }),
+    mimeType: varchar('mime_type', { length: 100 }),
+    extractedData: jsonb('extracted_data'),
+    verificationStatus: verificationStatusEnum('verification_status').default(
+      'pending',
+    ),
+    verifiedBy: varchar('verified_by'),
+    verifiedAt: timestamp('verified_at'),
+    expirationDate: timestamp('expiration_date'),
+
+    // Navigator upload tracking
+    uploadedByNavigatorId: varchar('uploaded_by_navigator_id'),
+    uploadingOrganizationId: integer('uploading_organization_id').references(
+      () => partnerOrganizations.id,
+    ),
+    uploadedOnBehalfOf: varchar('uploaded_on_behalf_of'),
+
+    // GovInfo version tracking fields
+    isGoldenSource: boolean('is_golden_source').default(false),
+    metadata: jsonb('metadata'),
+    lastModifiedAt: timestamp('last_modified_at'),
+
+    z3TraceId: text('z3_trace_id'),
+    deletedAt: timestamp('deleted_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+
+    sectionNumber: varchar('section_number', { length: 100 }),
+    sourceUrl: text('source_url'),
+    objectPath: text('object_path'),
+    fileSize: integer('file_size'),
+    downloadedAt: timestamp('downloaded_at'),
+    status: varchar('status', { length: 50 }),
+    updatedAt: timestamp('updated_at').defaultNow(),
+    originalName: text('original_name'),
+    documentHash: varchar('document_hash', { length: 128 }),
+    uploadedBy: varchar('uploaded_by'),
+    documentTypeId: varchar('document_type_id', { length: 64 }),
+    benefitProgramId: varchar('benefit_program_id'),
+    auditTrail: jsonb('audit_trail'),
+    filename: text('filename').notNull(),
+    processingStatus: jsonb('processing_status'),
+    qualityScore: real('quality_score'),
+    ocrAccuracy: real('ocr_accuracy'),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    qualityMetrics: jsonb('quality_metrics'),
+    qualityFlags: jsonb('quality_flags'),
+    qualitySuggestions: jsonb('quality_suggestions'),
+    analyzedAt: timestamp('analyzed_at'),
+    enhancementStatus: varchar('enhancement_status'),
+    enhancedObjectPath: text('enhanced_object_path'),
+    enhancementMetadata: jsonb('enhancement_metadata'),
+    source: varchar('source', { length: 50 }),
+    // Valid values are defined by DOCUMENT_SOURCES below
+    jurisdictionCode: varchar('jurisdiction_code'),
+    retentionCategory: text('retention_category'),
+    retentionUntil: timestamp('retention_until'),
+    scheduledForDeletion: boolean('scheduled_for_deletion')
+      .notNull()
+      .default(false),
+    deletionApprovedBy: varchar('deletion_approved_by'),
+    deletionApprovedAt: timestamp('deletion_approved_at'),
+    qualityImprovement: jsonb('quality_improvement'),
+    retentionExpiresAt: timestamp('retention_expires_at'),
+    legalHold: boolean('legal_hold').default(false),
+    filedAt: timestamp('filed_at'),
+    submittedAt: timestamp('submitted_at'),
+    serviceDate: timestamp('service_date'),
+  },
+  (table) => [
+    index('idx_documents_case').on(table.caseId),
+    index('idx_documents_navigator').on(table.uploadedByNavigatorId),
+    index('idx_documents_org').on(table.uploadingOrganizationId),
+    // Composite: tenant-scoped document status queries (mailroom + qcCaseReview)
+    index('idx_documents_tenant_status').on(table.tenantId, table.status),
+    // Partial idx_documents_pending_partial created via create-indexes.sql (WHERE clause not expressible in Drizzle index API)
+  ],
+);
+
+export const documentTypes = pgTable('document_types', {
+  id: varchar('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  code: varchar('code', { length: 100 }).notNull().unique(),
+  name: varchar('name', { length: 255 }).notNull(),
+  description: text('description'),
+  isActive: boolean('is_active').default(true),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export type DocumentType = typeof documentTypes.$inferSelect;
+
+export type InsertDocumentType = typeof documentTypes.$inferInsert;
+
+export const documentReviewQueue = pgTable(
+  'document_review_queue',
+  {
+    id: serial('id').primaryKey(),
+    documentId: varchar('document_id')
+      .references(() => documents.id)
+      .notNull(),
+    caseId: integer('case_id').references(() => cases.id),
+    applicantName: varchar('applicant_name', { length: 255 }),
+    requestedVerificationType: varchar('requested_verification_type', {
+      length: 100,
+    }),
+    aiClassification: jsonb('ai_classification'),
+    aiExtractedFields: jsonb('ai_extracted_fields'),
+    aiVerificationType: jsonb('ai_verification_type'),
+    aiConfidenceScore: real('ai_confidence_score'),
+    aiQualityScore: real('ai_quality_score'),
+    aiMatchesRequested: boolean('ai_matches_requested'),
+    status: varchar('status', { length: 50 }).default('pending_review'),
+    assignedTo: varchar('assigned_to'),
+    assignedReviewerId: varchar('assigned_reviewer_id'),
+    reviewStartedAt: timestamp('review_started_at'),
+    reviewCompletedAt: timestamp('review_completed_at'),
+    priority: integer('priority').default(5),
+    reviewerDecision: varchar('reviewer_decision', { length: 50 }),
+    reviewerNotes: text('reviewer_notes'),
+    reviewedAt: timestamp('reviewed_at'),
+    reviewedBy: varchar('reviewed_by'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_doc_review_status').on(table.status),
+    index('idx_doc_review_assigned').on(table.assignedTo),
+    index('idx_doc_review_case').on(table.caseId),
+    index('idx_doc_review_priority').on(table.priority),
+  ],
+);
+
+// Document Versions - For tracking changes in policy documents
+export const documentVersions = pgTable(
+  'document_versions',
+  {
+    id: serial('id').primaryKey(),
+    documentId: varchar('document_id').references(() => documents.id),
+    versionNumber: integer('version_number').notNull(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    sourceUrl: text('source_url'),
+    httpHeaders: jsonb('http_headers'),
+    lastModifiedAt: timestamp('last_modified_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+
+    documentHash: varchar('document_hash', { length: 128 }),
+    fileSize: integer('file_size'),
+    downloadedAt: timestamp('downloaded_at'),
+    changesSummary: text('changes_summary'),
+    auditTrail: jsonb('audit_trail'),
+    objectPath: text('object_path'),
+    isActive: boolean('is_active').default(true),
+  },
+  (table) => [
+    index('idx_document_versions_doc').on(table.documentId),
+    index('idx_document_versions_hash').on(table.contentHash),
+    index('document_versions_created_at_idx').on(table.createdAt),
+    index('document_versions_is_active_idx').on(table.isActive),
+  ],
+);
+
+export type Document = typeof documents.$inferSelect;
+
+export type InsertDocument = typeof documents.$inferInsert;
+
+export type DocumentVersion = typeof documentVersions.$inferSelect;
+
+export type InsertDocumentVersion = typeof documentVersions.$inferInsert;
+
+export type DocumentRequirementRule =
+  typeof documentRequirementRules.$inferSelect;
+
+export const documentChunks = pgTable(
+  'document_chunks',
+  {
+    id: serial('id').primaryKey(),
+    documentId: varchar('document_id', { length: 255 }).notNull(),
+    chunkIndex: integer('chunk_index').notNull(),
+    content: text('content').notNull(),
+    embedding: vector('embedding', {
+      dimensions: POLICY_EMBEDDING_DIMENSIONS,
+    }),
+    embeddingModel: varchar('embedding_model', { length: 100 }),
+    embeddedAt: timestamp('embedded_at'),
+    metadata: jsonb('metadata'),
+    tokenCount: integer('token_count'),
+    vectorId: varchar('vector_id', { length: 255 }),
+    pageNumber: integer('page_number'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_document_chunks_document').on(table.documentId),
+    index('idx_document_chunks_index').on(table.chunkIndex),
+    // Partial index for pending-embedding queries (WHERE embedding IS NULL).
+    // Mirrors the optimization applied to ontology_concepts (Task #6208) and
+    // ontology_terms (Task #6214).
+    index('idx_document_chunks_no_embedding')
+      .on(table.id)
+      .where(sql`embedding IS NULL`),
+  ],
+);
+
+export type DocumentChunk = typeof documentChunks.$inferSelect;
+
+export type InsertDocumentChunk = typeof documentChunks.$inferInsert;
+
+export const extractionJobs = pgTable(
+  'extraction_jobs',
+  {
+    id: serial('id').primaryKey(),
+    manualSectionId: varchar('manual_section_id', { length: 255 }),
+    sectionNumber: varchar('section_number', { length: 50 }),
+    sectionTitle: varchar('section_title', { length: 500 }),
+    extractionType: varchar('extraction_type', { length: 50 }).notNull(),
+    status: varchar('status', { length: 30 }).notNull().default('pending'),
+    extractedBy: varchar('extracted_by', { length: 255 }),
+    rulesExtracted: integer('rules_extracted').default(0),
+    extractedRules: jsonb('extracted_rules'),
+    errorMessage: text('error_message'),
+    startedAt: timestamp('started_at'),
+    completedAt: timestamp('completed_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('extraction_jobs_status_idx').on(table.status),
+    index('extraction_jobs_extraction_type_idx').on(table.extractionType),
+    index('extraction_jobs_manual_section_id_idx').on(table.manualSectionId),
+    index('extraction_jobs_created_at_idx').on(table.createdAt),
+  ],
+);
+
+export type ExtractionJob = typeof extractionJobs.$inferSelect;
+
+export type InsertExtractionJob = typeof extractionJobs.$inferInsert;
+
+export const ruleExtractionLogs = pgTable(
+  'rule_extraction_logs',
+  {
+    id: serial('id').primaryKey(),
+    ruleFragmentId: varchar('rule_fragment_id', { length: 255 }),
+    formalRuleId: varchar('formal_rule_id', { length: 255 }),
+    extractionModel: varchar('extraction_model', { length: 50 }),
+    promptStrategy: varchar('prompt_strategy', { length: 50 }),
+    prompt: text('prompt'),
+    response: text('response'),
+    extractedLogic: text('extracted_logic'),
+    isSuccess: boolean('is_success').default(false),
+    errorMessage: text('error_message'),
+    z3ValidationResult: varchar('z3_validation_result', { length: 30 }),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    latencyMs: integer('latency_ms'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_rule_extraction_logs_fragment').on(table.ruleFragmentId),
+    index('rule_extraction_logs_formal_rule_id_idx').on(table.formalRuleId),
+    index('rule_extraction_logs_is_success_idx').on(table.isSuccess),
+    index('rule_extraction_logs_created_at_idx').on(table.createdAt),
+  ],
+);
+
+export type RuleExtractionLog = typeof ruleExtractionLogs.$inferSelect;
+
+export type InsertRuleExtractionLog = typeof ruleExtractionLogs.$inferInsert;
+
+export const verificationRequirementsMet = pgTable(
+  'verification_requirements_met',
+  {
+    id: varchar('id', { length: 255 }).primaryKey(),
+    verificationId: varchar('verification_id', { length: 255 }),
+    requirementId: varchar('requirement_id', { length: 255 }),
+    clientCaseId: varchar('client_case_id', { length: 255 }),
+    metAt: timestamp('met_at'),
+    expiresAt: timestamp('expires_at'),
+    isActive: boolean('is_active'),
+    notes: text('notes'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    index('verification_requirements_met_verification_id_idx').on(
+      table.verificationId,
+    ),
+    index('verification_requirements_met_requirement_id_idx').on(
+      table.requirementId,
+    ),
+    index('verification_requirements_met_client_case_id_idx').on(
+      table.clientCaseId,
+    ),
+    index('verification_requirements_met_is_active_idx').on(table.isActive),
+    index('verification_requirements_met_created_at_idx').on(table.createdAt),
+  ],
+);
+
+// document_requirement_templates — removed (Task #3221): zero non-schema references; dead table.
+// client_verification_documents — removed (Task #3221): merged into documents table via
+// document_kind = 'client_verification_upload' discriminator. Column mapping:
+//   sessionId        → documents.sessionId (new column)
+//   clientCaseId     → documents.uploadedBy / metadata jsonb
+//   filePath         → documents.objectPath
+//   rawVisionResponse → documents.extractedData (jsonb)
+//   visionAnalysisStatus → documents.processingStatus (jsonb)
+//   validationWarnings/Errors → documents.qualityFlags (jsonb)
+//   reviewNotes      → documents.metadata (jsonb)
+//   manuallyEditedData → documents.extractedData (jsonb merge)
+//   confidenceScore  → documents.qualityScore
+
+export const documentVerifications = pgTable('document_verifications', {
+  id: varchar('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  documentId: varchar('document_id').notNull(),
+  clientCaseId: varchar('client_case_id'),
+  sessionId: varchar('session_id'),
+  requirementType: text('requirement_type').notNull(),
+  verificationStatus: text('verification_status').notNull(),
+  isValid: boolean('is_valid').notNull(),
+  confidenceScore: real('confidence_score'),
+  satisfiesRequirements: jsonb('satisfies_requirements'),
+  rejectionReasons: jsonb('rejection_reasons'),
+  warnings: jsonb('warnings'),
+  extractedData: jsonb('extracted_data'),
+  analysisResult: jsonb('analysis_result'),
+  validFrom: timestamp('valid_from').notNull().defaultNow(),
+  validUntil: timestamp('valid_until'),
+  verifiedBy: varchar('verified_by'),
+  verifiedAt: timestamp('verified_at').notNull().defaultNow(),
+  notes: text('notes'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  retentionCategory: text('retention_category'),
+  retentionUntil: timestamp('retention_until'),
+  scheduledForDeletion: boolean('scheduled_for_deletion')
+    .notNull()
+    .default(false),
+  deletionApprovedBy: varchar('deletion_approved_by'),
+  deletionApprovedAt: timestamp('deletion_approved_at'),
+  retentionExpiresAt: timestamp('retention_expires_at'),
+  legalHold: boolean('legal_hold').default(false),
+  filedAt: timestamp('filed_at'),
+  submittedAt: timestamp('submitted_at'),
+  serviceDate: timestamp('service_date'),
+  deletedAt: timestamp('deleted_at'),
+});
+
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Document Requirement Templates — admin-editable, data-driven guidance for
+// every document type accepted by the three public upload surfaces:
+//   • PublicGeneralDocumentUpload (/upload-documents) — 6 categories, 30 subtypes
+//   • PublicAIAssistUpload (/work-verification) — 4 ABAWD work-doc types
+//   • PublicDocumentComplianceChecker (/tools/compliance-checker) — 8 requirement types
+//
+// Restored by Task #3221 (previously dead-table, now fully wired).
+// document_category groups rows into display buckets:
+//   'identity' | 'income' | 'residence' | 'work' | 'expenses' | 'immigration'
+//   'abawd_work' | 'compliance_check_type'
+// Renamed from dhs_category → document_category by Task #3329 (jurisdiction-neutral naming).
+// ---------------------------------------------------------------------------
+export const documentRequirementTemplates = pgTable(
+  'document_requirement_templates',
+  {
+    id: varchar('id', { length: 255 }).primaryKey(),
+    documentType: text('document_type'),
+    documentCategory: text('document_category'),
+    plainLanguageTitle: text('plain_language_title'),
+    explanation: text('explanation'),
+    examples: text('examples'),
+    whereToGet: text('where_to_get'),
+    commonMistakes: text('common_mistakes'),
+    // Enhanced columns (Task #3221 wiring pass):
+    tips: jsonb('tips').$type<string[]>().default([]),
+    acceptedFormats: jsonb('accepted_formats').$type<string[]>().default([]),
+    requirementType: text('requirement_type'),
+    applicablePrograms: jsonb('applicable_programs')
+      .$type<string[]>()
+      .default([]),
+    keywords: text('keywords'),
+    sortOrder: integer('sort_order'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('document_requirement_templates_document_type_idx').on(
+      table.documentType,
+    ),
+    index('document_requirement_templates_document_category_idx').on(
+      table.documentCategory,
+    ),
+    index('document_requirement_templates_is_active_idx').on(table.isActive),
+    index('document_requirement_templates_created_at_idx').on(table.createdAt),
+    index('document_requirement_templates_sort_order_idx').on(table.sortOrder),
+  ],
+);
+
+export type InsertDocumentRequirementTemplate =
+  typeof documentRequirementTemplates.$inferInsert;
+export type SelectDocumentRequirementTemplate =
+  typeof documentRequirementTemplates.$inferSelect;
+
+// Document Classification Feedback — dedicated table for ML training loop.
+// Replaces the transactionLogs workaround (DOC-008).
+// ---------------------------------------------------------------------------
+export const documentClassificationFeedback = pgTable(
+  'document_classification_feedback',
+  {
+    id: serial('id').primaryKey(),
+    documentId: varchar('document_id').notNull(),
+    originalClassification: varchar('original_classification', {
+      length: 100,
+    }).notNull(),
+    correctedClassification: varchar('corrected_classification', {
+      length: 100,
+    }).notNull(),
+    feedbackReason: text('feedback_reason'),
+    submittedBy: varchar('submitted_by').notNull(),
+    legalCitation: varchar('legal_citation', { length: 100 }).default(
+      LEGAL_CITATIONS.SNAP_DOCUMENT_VERIFICATION,
+    ),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_doc_feedback_document').on(table.documentId),
+    index('idx_doc_feedback_submitted_by').on(table.submittedBy),
+    index('idx_doc_feedback_corrected').on(table.correctedClassification),
+    index('idx_doc_feedback_created').on(table.createdAt),
+  ],
+);
+
+export type InsertDocumentClassificationFeedback =
+  typeof documentClassificationFeedback.$inferInsert;
+export type SelectDocumentClassificationFeedback =
+  typeof documentClassificationFeedback.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Document source constants — canonical values for documents.source column.
+// Used wherever code writes or filters by source to prevent magic strings.
+// ---------------------------------------------------------------------------
+export const DOCUMENT_SOURCES = {
+  APPLICANT_UPLOAD: 'APPLICANT_UPLOAD',
+  ELIGIBILITY_WORKER: 'ELIGIBILITY_WORKER',
+  NAVIGATOR: 'NAVIGATOR',
+  SYSTEM: 'SYSTEM',
+} as const;
+
+export type DocumentSource =
+  (typeof DOCUMENT_SOURCES)[keyof typeof DOCUMENT_SOURCES];

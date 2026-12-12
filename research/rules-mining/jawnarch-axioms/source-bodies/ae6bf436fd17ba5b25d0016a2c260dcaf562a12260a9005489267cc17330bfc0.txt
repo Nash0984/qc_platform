@@ -1,0 +1,156 @@
+import type { Request, Response, NextFunction } from 'express';
+import {
+  hasProductPrincipal,
+  productPrincipalHasPermission,
+  type ProductAuthorizedUser,
+} from './productPrincipal';
+import type { Permission } from '../../shared/permissions';
+
+const routeBindingGuardMarker = Symbol('jawn-iee-route-authorization-binding');
+
+export function isIeeRouteAuthorizationBindingHandler(
+  handler: Function,
+): boolean {
+  return Reflect.get(handler, routeBindingGuardMarker) === true;
+}
+
+export interface IeeRouteAuthorizationBinding {
+  method: string;
+  path: string;
+  productId: 'jawn_iee';
+  allowedRoles: readonly string[];
+  permissions: readonly Permission[];
+  minimumAal: 1 | 2 | 3;
+  tenantScope: string;
+  authoritySource: string;
+  auditRequirement: string;
+}
+
+function matchesRoutePath(pattern: string, path: string): boolean {
+  const patternParts = pattern.split('/').filter(Boolean);
+  const pathParts = path.split('/').filter(Boolean);
+  return (
+    patternParts.length === pathParts.length &&
+    patternParts.every((part, index) =>
+      part.startsWith(':') ? Boolean(pathParts[index]) : part === pathParts[index],
+    )
+  );
+}
+
+/**
+ * Enforce a closed, exact route table for a router whose routes have been
+ * reviewed. Unknown methods and paths remain denied until they receive an
+ * explicit product-local binding.
+ */
+export function requireIeeRouteAuthorizationBinding(
+  bindings: readonly IeeRouteAuthorizationBinding[],
+) {
+  const middleware = (req: Request, res: Response, next: NextFunction): void => {
+    const binding = bindings.find(
+      (candidate) =>
+        candidate.method.toUpperCase() === req.method.toUpperCase() &&
+        matchesRoutePath(candidate.path, req.path),
+    );
+
+    if (!binding) {
+      res.status(403).json({
+        error: 'No jawn_iee route authorization binding is declared',
+        code: 'ROUTE_AUTHORIZATION_BINDING_MISSING',
+      });
+      return;
+    }
+
+    if (!req.user) {
+      res.status(401).json({
+        error: 'Authentication required',
+        code: 'AUTHENTICATION_REQUIRED',
+      });
+      return;
+    }
+
+    const user = req.user as ProductAuthorizedUser;
+    if (!hasProductPrincipal(user)) {
+      res.status(403).json({
+        error: 'Active jawn_iee product authority required',
+        code: 'PRODUCT_AUTHORITY_REQUIRED',
+      });
+      return;
+    }
+
+    const authority = user.productAuthorization;
+    if (
+      authority.productId !== binding.productId ||
+      !binding.allowedRoles.includes(authority.authorityRole) ||
+      authority.role !== authority.authorityRole ||
+      binding.permissions.some(
+        (permission) => !productPrincipalHasPermission(user, permission),
+      )
+    ) {
+      res.status(403).json({
+        error: 'The route binding does not permit this product principal',
+        code: 'ROUTE_AUTHORIZATION_DENIED',
+      });
+      return;
+    }
+
+    const absoluteExpiry = req.session?.absoluteExpiry;
+    if (
+      absoluteExpiry !== undefined &&
+      (typeof absoluteExpiry !== 'number' || Date.now() > absoluteExpiry)
+    ) {
+      res.status(401).json({
+        error: 'Session expired',
+        code: 'SESSION_EXPIRED_ABSOLUTE',
+      });
+      return;
+    }
+
+    const currentAal =
+      typeof req.session?.aal === 'number' ? req.session.aal : 1;
+    if (
+      authority.requiredAal < binding.minimumAal ||
+      currentAal < binding.minimumAal
+    ) {
+      res.status(403).json({
+        error: 'Insufficient authenticator assurance',
+        code: 'INSUFFICIENT_AAL',
+        currentAal,
+        requiredAal: binding.minimumAal,
+      });
+      return;
+    }
+
+    next();
+  };
+  Object.defineProperty(middleware, routeBindingGuardMarker, { value: true });
+  return middleware;
+}
+
+/**
+ * Defense-in-depth route binding for endpoints which require a jawn_iee
+ * principal. This deliberately checks the hydrated product-local grant rather
+ * than trusting the central users.role/session projection.
+ */
+export function requireIeeProductPrincipal(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (!req.user) {
+    res.status(401).json({
+      error: 'Authentication required',
+      code: 'AUTHENTICATION_REQUIRED',
+    });
+    return;
+  }
+
+  if (!hasProductPrincipal(req.user as ProductAuthorizedUser)) {
+    res.status(403).json({
+      error: 'Active jawn_iee product authority required',
+      code: 'PRODUCT_AUTHORITY_REQUIRED',
+    });
+    return;
+  }
+
+  next();
+}

@@ -1,0 +1,168 @@
+{
+  "project": "qc-platform",
+  "database": "qcplatform",
+  "page": 6,
+  "credentialValueRedactionApplied": true,
+  "objects": [
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "letter_templates",
+      "signature": "letter_templates_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['interview_request'::text, 'verification_request'::text, 'reminder'::text, 'adverse_action'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "letter_templates",
+      "signature": "letter_templates_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['draft'::text, 'approved'::text, 'retired'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "letters",
+      "signature": "letters_address_check_check",
+      "definition": "CHECK (address_check = ANY (ARRAY['not_checked'::text, 'ok'::text, 'moved'::text, 'undeliverable'::text, 'unavailable'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "letters",
+      "signature": "letters_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['generated'::text, 'batched'::text, 'returned'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "manual_books",
+      "signature": "manual_books_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['current'::text, 'superseded'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "manual_books",
+      "signature": "manual_books_text_sha256_check",
+      "definition": "CHECK (text_sha256 ~ '^sha256:[0-9a-f]{64}$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags",
+      "signature": "manual_flags_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['unclear_or_wrong'::text, 'edition_change'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags",
+      "signature": "manual_flags_note_check",
+      "definition": "CHECK (length(btrim(note)) >= 5)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "manual_flags",
+      "signature": "manual_flags_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['open'::text, 'accepted'::text, 'dismissed'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "manual_links",
+      "signature": "manual_links_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['test'::text, 'screen'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "model_sources",
+      "signature": "model_sources_basis_check",
+      "definition": "CHECK (basis = ANY (ARRAY['open_license'::text, 'written_permission'::text, 'own_work'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "model_sources",
+      "signature": "model_sources_check",
+      "definition": "CHECK (basis <> 'open_license'::text OR license_id IS NOT NULL AND terms_url IS NOT NULL)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "model_sources",
+      "signature": "model_sources_check1",
+      "definition": "CHECK (basis <> 'written_permission'::text OR evidence_sha256 IS NOT NULL)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "model_sources",
+      "signature": "model_sources_evidence_sha256_check",
+      "definition": "CHECK (evidence_sha256 IS NULL OR evidence_sha256 ~* '^sha256:[0-9a-f]{64}$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "model_sources",
+      "signature": "model_sources_terms_url_check",
+      "definition": "CHECK (terms_url IS NULL OR terms_url ~ '^https://[^/@[:space:]]+'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "notice_anchors",
+      "signature": "notice_anchors_source_check",
+      "definition": "CHECK (source = ANY (ARRAY['state_system'::text, 'letter'::text, 'worker_entered'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "notice_settings",
+      "signature": "notice_settings_advance_notice_days_check",
+      "definition": "CHECK (advance_notice_days >= 0 AND advance_notice_days <= 90)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "notice_settings",
+      "signature": "notice_settings_aid_pending_days_check",
+      "definition": "CHECK (aid_pending_days >= 0 AND aid_pending_days <= 90)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "notice_settings",
+      "signature": "notice_settings_appeal_window_days_check",
+      "definition": "CHECK (appeal_window_days >= 1 AND appeal_window_days <= 365)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "notice_settings",
+      "signature": "notice_settings_compliance_days_check",
+      "definition": "CHECK (compliance_days >= 1 AND compliance_days <= 365)",
+      "redactionCount": 0
+    }
+  ]
+}

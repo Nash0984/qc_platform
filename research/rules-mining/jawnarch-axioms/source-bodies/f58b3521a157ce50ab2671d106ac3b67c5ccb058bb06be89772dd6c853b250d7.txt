@@ -1,0 +1,33 @@
+/**
+ * IEE-local executable model authority registry.
+ *
+ * These identities describe the code that is actually imported by the local
+ * dispatcher. A database row can activate an identity, but cannot invent a
+ * version or artifact digest.
+ */
+export interface IeeModelIdentity {
+  programCode: string;
+  modelVersion: string;
+  modelArtifactDigest: string;
+  implementationPath: string;
+  jurisdictionScoped: boolean;
+}
+
+export const IEE_QC_MODEL_IDENTITIES: Readonly<Record<string, IeeModelIdentity>> = {
+  SNAP: { programCode: 'SNAP', modelVersion: 'snap_error_v3_giannella_fns_cart', modelArtifactDigest: '45140b191d38bc2d53adfc1052010c350b298269ad98e39475a7aeff1e02824a', implementationPath: 'source/quality-control/prediction/snapErrorPrediction.service.ts', jurisdictionScoped: true },
+  MEDICAID: { programCode: 'MEDICAID', modelVersion: 'medicaid_error_v1_perm_2022_2023', modelArtifactDigest: '004f8d2a736babfe0ddfdd08463cee649eaa9f961148ed3e1c80b0606ba5666d', implementationPath: 'source/quality-control/prediction/medicaidErrorPrediction.service.ts', jurisdictionScoped: true },
+  TANF: { programCode: 'TANF', modelVersion: 'tanf_error_v1_acf_2022_2023', modelArtifactDigest: '76ac76502a1855b5f6ce76340fc9f63732c92441e101f16e447b9f2750e6750a', implementationPath: 'source/quality-control/prediction/tanfErrorPrediction.service.ts', jurisdictionScoped: true },
+  WIC: { programCode: 'WIC', modelVersion: 'wic_error_v1_fns_2024', modelArtifactDigest: '49140ab598307834606748856fcad2918d2e1babd3eae1b3248fc152dabd3c34', implementationPath: 'source/quality-control/prediction/wicErrorPrediction.service.ts', jurisdictionScoped: true },
+  LIHEAP: { programCode: 'LIHEAP', modelVersion: 'liheap_error_v1_acf_2024', modelArtifactDigest: '9d59c1c1728db65a38ea3c4679b1e8dc0ac689c1e7c7f752c251c1e423c6de32', implementationPath: 'source/quality-control/prediction/liheapErrorPrediction.service.ts', jurisdictionScoped: true },
+  SSI: { programCode: 'SSI', modelVersion: 'ssi_error_v1_ssa_2023', modelArtifactDigest: '70715896389692a8dd80d83235aa3139a882db6409e88ecdf99e900e46406d59', implementationPath: 'source/quality-control/prediction/ssiErrorPrediction.service.ts', jurisdictionScoped: true },
+  CCDF: { programCode: 'CCDF', modelVersion: 'ccdf_error_v1_acf_2024', modelArtifactDigest: '56ae4a798c7ed66ce25f4537d510ca759b6ad1f44e879d9e47a0555b6fa83d1f', implementationPath: 'source/quality-control/prediction/ccdfErrorPrediction.service.ts', jurisdictionScoped: true },
+  SECTION8: { programCode: 'SECTION8', modelVersion: 'section8_error_v1_hud_2024', modelArtifactDigest: '7b30605b26213cdd9eaa1a2902a093f6236751fc2398368ed1ec3e2ecc610b0f', implementationPath: 'source/quality-control/prediction/section8ErrorPrediction.service.ts', jurisdictionScoped: true },
+  EITC: { programCode: 'EITC', modelVersion: 'eitc_error_v1_irc_2024', modelArtifactDigest: '1173c725d88fb4094b8acccb04fd2111fb0feb584cf6bdf32d1010b7f216b2f5', implementationPath: 'source/quality-control/prediction/eitcErrorPrediction.service.ts', jurisdictionScoped: true },
+  VITA: { programCode: 'VITA', modelVersion: 'vita_error_v1_irs_vita_guidelines', modelArtifactDigest: 'a3a429fe817cc11cbe7097b2fadd5e826682915572fe6c68c745fecc26585f66', implementationPath: 'source/quality-control/prediction/vitaErrorPrediction.service.ts', jurisdictionScoped: true },
+  PHL: { programCode: 'PHL', modelVersion: 'phl_error_v1_opa_2024', modelArtifactDigest: 'ad77e408869421ce3d809703682244401cfe97db5b05ac9dc209d7a224db31ea', implementationPath: 'source/quality-control/prediction/phlCityErrorPrediction.service.ts', jurisdictionScoped: true },
+  SEBT: { programCode: 'SEBT', modelVersion: 'sebt_error_v1_fns_2024', modelArtifactDigest: '52e7f7474cd1f96762341431fa9c0fcb14e529fd54b4a4744f6c4a6e75731996', implementationPath: 'source/quality-control/prediction/sebtErrorPrediction.service.ts', jurisdictionScoped: true },
+};
+
+export function getIeeModelIdentity(programCode: string): IeeModelIdentity | undefined {
+  return IEE_QC_MODEL_IDENTITIES[programCode.trim().toUpperCase()];
+}

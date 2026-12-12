@@ -1,0 +1,40 @@
+/**
+ * seedStateTanfBenefitAmounts — no-op stub.
+ *
+ * Data has been promoted to migration 20260724160001_seed_tanf_benefit_amounts.sql.
+ * 39 jurisdictions × 8 household sizes = 312 idempotent rows (WHERE NOT EXISTS on
+ * jurisdiction_code + household_size + effective_date) are applied at deploy time by the
+ * Drizzle migration runner, not by the seed runner.
+ *
+ * The migration is wrapped in a DO $$ … END $$ block that checks for table existence
+ * first: if tanf_income_limits was already dropped by migration
+ * 20260719000003_task11800_income_limits_merge.sql, the migration is a verified no-op.
+ *
+ * This stub is retained so that existing callers in seed-critical.ts and seed.ts
+ * continue to compile without modification.
+ *
+ * To update TANF payment standards for a new fiscal year: create a new numbered
+ * migration using INSERT … WHERE NOT EXISTS (or ON CONFLICT (jurisdiction_code, household_size, effective_date) DO UPDATE SET
+    payment_standard_cents = EXCLUDED.payment_standard_cents,
+    needs_standard_cents = EXCLUDED.needs_standard_cents,
+    is_active = EXCLUDED.is_active,
+    updated_at = EXCLUDED.updated_at if a unique
+ * constraint is later added).  Do NOT re-activate this seed.
+ *
+ * Jurisdictions covered: MD, PA, VA, CA, DC, NM, IN, MI, TX, FL, NY, OH, IL,
+ * GA, WA, CO, NJ, DE, MA, NC, TN, AZ, NYC, MN, WI, OR, WV, KY, MO, LA, SC,
+ * AL, AR, NH, ME, AK, HI, RI, MT (39 jurisdictions).
+ *
+ * Sources: ADR-010 / Task #991, Task #5874, Task #6210, Task #7041, Task #6269,
+ * Task #10566.
+ */
+
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedStateTanfBenefitAmounts');
+
+export async function seedStateTanfBenefitAmounts(): Promise<void> {
+  logger.info(
+    '[seedStateTanfBenefitAmounts] no-op: data managed by migration 20260724160001 (39 jurisdictions × 8 rows)',
+  );
+}

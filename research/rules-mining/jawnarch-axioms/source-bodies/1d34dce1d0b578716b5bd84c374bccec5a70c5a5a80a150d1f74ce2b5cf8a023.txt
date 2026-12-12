@@ -1,0 +1,129 @@
+// @control(7CFR/273.2): Ohio SNAP — federal 130% FPL gross income standard applies; Ohio does not hold a BBCE waiver (OAC § 5101:4-3-01; 7 CFR 273.9(a))
+// @control(42CFR/435.912): Ohio Medicaid — ACA expansion state; adults 138% FPL under ORC § 5163.01 and 42 CFR 435.912
+// @control(42USC/608a7): Ohio TANF (Ohio Works First) — 36-month state time limit, stricter than federal 60-month ceiling (ORC § 5107.161; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): Ohio jurisdiction record scopes all eligibility workers to OH cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/OH.ts
+ *
+ * Ohio — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   Ohio ODJFS (Department of Job and Family Services) administers SNAP, TANF (Ohio Works
+ *   First), and public assistance through county Job and Family Services (JFS) offices.
+ *   Ohio has 88 counties each with a local JFS office. Ohio ODM (Department of Medicaid)
+ *   administers Ohio Medicaid (Healthy Ohio / OHP). LIHEAP (HEAP) is administered through
+ *   ODJFS and community action agencies.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — OhioRulesEngine):
+ *   SNAP     — Federal 130% FPL gross income standard; no BBCE waiver; net income 100% FPL
+ *              (OAC § 5101:4-3-01; 7 CFR 273.9(a))
+ *   TANF     — Ohio Works First (OWF); 36-month state time limit
+ *              (ORC § 5107.161; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — ACA expansion; adults 138% FPL (ORC § 5163.01; ACA § 2001; 42 U.S.C. § 1396a)
+ *              Children <19: 211% FPL (CHIP); Pregnant: 205% FPL
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Child care subsidy; income ceiling per OH state plan (45 CFR 98.20)
+ *   LIHEAP   — Home Energy Assistance Program (HEAP) administered through ODJFS and CAAs
+ */
+
+/** Base JurisdictionRecord for Ohio — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_OH',
+  code: 'OH',
+  name: 'Ohio',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * Ohio SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * Ohio does NOT hold a BBCE waiver. Standard federal gross income test
+ * (130% FPL) and net income test (100% FPL) apply. Asset test applies.
+ *
+ * Citation: OAC § 5101:4-3-01; 7 CFR 273.9(a).
+ */
+export const OH_SNAP_OVERRIDES = {
+  bbceEnabled: false,
+  /** Gross income limit as a FPL percentage multiplier (federal standard). */
+  grossIncomeLimitFplPct: 130,
+  /** Net income limit at federal standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test applies (no BBCE waiver). */
+  assetTestWaived: false,
+  citations: ['OAC § 5101:4-3-01', '7 CFR 273.9(a)'],
+} as const;
+
+/**
+ * Ohio TANF (Ohio Works First) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: OhioRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Ohio imposes a 36-month state time limit on OWF cash assistance, shorter than the
+ * 60-month federal ceiling. After 36 months, recipients must demonstrate work activity.
+ *
+ * Citation: ORC § 5107.161; OAC § 5101:1-23-20; 42 U.S.C. § 608(a)(7).
+ */
+export const OH_TANF_OVERRIDES = {
+  programName: 'Ohio Works First (OWF)',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Lifetime limit in months — Ohio applies a 36-month state limit. */
+  lifetimeMonthLimit: 36,
+  citations: ['ORC § 5107.161', 'OAC § 5101:1-23-20', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * Ohio Medicaid programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: OhioRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Ohio is an ACA expansion state. Ohio Medicaid covers adults 19–64 at or below 138% FPL
+ * through managed care plans. Ohio operates a mandatory managed care programme.
+ *
+ * Citations: ORC § 5163.01; ACA § 2001; 42 U.S.C. § 1396a.
+ */
+export const OH_MEDICAID_OVERRIDES = {
+  programName: 'Ohio Medicaid',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64). */
+  adultFplPct: 138,
+  /** Children's coverage threshold (CHIP / Healthy Start). */
+  childrenFplPct: 211,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 205,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['ORC § 5163.01', 'ACA § 2001', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * Ohio LIHEAP (Home Energy Assistance Program) overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: OhioRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Ohio HEAP is administered through ODJFS and a network of community action agencies,
+ * providing regular, percentage of income payment plan (PIPP), and crisis benefits.
+ *
+ * Citation: 42 U.S.C. § 8624; Ohio HEAP State Plan.
+ */
+export const OH_LIHEAP_OVERRIDES = {
+  programName: 'Ohio Home Energy Assistance Program (HEAP)',
+  administeredBy: 'Ohio ODJFS / Community Action Agencies',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'Ohio HEAP State Plan'],
+} as const;

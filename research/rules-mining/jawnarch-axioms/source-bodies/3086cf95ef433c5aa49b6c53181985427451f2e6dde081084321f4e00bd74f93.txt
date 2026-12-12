@@ -1,0 +1,376 @@
+import type { Express, RequestHandler } from 'express';
+import pqaRoutes from '../pqa.routes';
+import pqaAnalyticsRoutes from '../pqaAnalytics.routes';
+import qcReviewRoutes from '../qcReview.routes';
+import qcStatisticalReportRoutes from '../qcStatisticalReport.routes';
+import qcCapRoutes from '../qcCap.routes';
+import crossProgramQCRoutes from '../crossProgramQC.routes';
+import mcoEncounterRoutes from '../mcoEncounter.routes';
+import fnsStateOptionsRoutes from '../fnsStateOptions.routes';
+import fnsErrorReportsRoutes from '../fnsErrorReports.routes';
+import fns310ElementsRoutes from '../fns310Elements.routes';
+import qcRiskGateRoutes from '../qcRiskGate.routes';
+import qcSupervisorRoutes from '../qcSupervisor.routes';
+import aptReportingRoutes from '../aptReporting.routes';
+import churnTrackingRoutes from '../churnTracking.routes';
+import tanfFederalReportingRoutes from '../tanfFederalReporting.routes';
+import workRequirementRoutes from '../workRequirement.routes';
+import exParteRenewalRoutes from '../exParteRenewal.routes';
+import adaComplianceRoutes from '../adaCompliance.routes';
+import mesCertificationRoutes from '../mesCertification.routes';
+import plainLanguageRoutes from '../plainLanguage.routes';
+import adminBurdenRoutes from '../adminBurden.routes';
+import workRequirementNoticesRoutes from '../workRequirementNotices.routes';
+import medicaidCEDisenrollmentRoutes from '../medicaidCEDisenrollment.routes';
+import cmsAggregateReportingRoutes from '../cmsAggregateReporting.routes';
+import dataGovernanceRoutes from '../dataGovernance.routes';
+import {
+  complianceRulesRouter,
+  complianceViolationsRouter,
+  complianceNoticeHistoryRouter,
+} from '../compliance.routes';
+import immigrationEligibilityRoutes from '../immigrationEligibility.routes';
+import {
+  mpiRouter,
+  beaconRouter,
+  immigrationRouter,
+  employmentRouter,
+  integrationHealthRouter,
+} from '../integration.routes';
+import { stateLegacySystemRouter } from '../stateLegacySystem.routes';
+import externalDataSourcesRoutes from '../externalDataSources.routes';
+import externalIntegrationRoutes from '../externalIntegration.routes';
+import integrationsRoutes from '../integrations.routes';
+import healthExchangeLogsRoutes from '../healthExchangeLogs.routes';
+import fairHearingRoutes from '../fairHearing.routes';
+import phlFairHearingRoutes from '../phlFairHearing.routes';
+import hearingConfigRoutes from '../hearingConfig.routes';
+import interpreterBookingRoutes from '../interpreterBooking.routes';
+import interpreterRoutes from '../interpreter.routes';
+import {
+  notificationsRouter,
+  feedbackRouter,
+  outreachRouter,
+  proactiveMessagingRouter,
+} from '../outreach.routes';
+import alertRoutes from '../alerts.routes';
+import noticeGenerationRoutes from '../noticeGeneration.routes';
+import noticeVaultRoutes from '../noticeVault.routes';
+import { phoneCtiRouter } from '../phoneCti.routes';
+import communityPartnerRoutes from '../communityPartnerCertification.routes';
+import partnerApiRoutes from '../partnerApi.routes';
+import proactiveProfilingRoutes from '../proactiveProfiling.routes';
+import {
+  requirePermission,
+  attachOrganizationContext,
+} from '../../middleware/auth';
+import complianceAssessmentRoutes from '../complianceAssessment.routes';
+import qcRegressionTreesRoutes from '../qcRegressionTrees.routes';
+import qcSnapErrorRatesRoutes from '../qcSnapErrorRates.routes';
+import localQcGatewayRoutes from '../localQcGateway.routes';
+import localCrossCheckRoutes from '../localCrossCheck.routes';
+import {
+  localPerContractRouter,
+} from '../localQcContractAdapters.routes';
+import { litcReferralRouter as litcReferralRoutes } from '../litcReferral.routes';
+import { denyPlatformAdminCasework } from '../casework/casework.utils';
+
+type AuthedIsolated = readonly RequestHandler[];
+
+export function registerComplianceRoutes(
+  app: Express,
+  authedIsolated: AuthedIsolated,
+): void {
+  const operationalCasework = [
+    ...authedIsolated,
+    denyPlatformAdminCasework,
+  ];
+  // Payment Quality Analytics (PQA) & QC
+  app.use('/api/pqa', ...authedIsolated, attachOrganizationContext, pqaRoutes);
+  app.use('/api/pqa/analytics', ...authedIsolated, pqaAnalyticsRoutes);
+  app.use(
+    '/api/qc/reports',
+    ...authedIsolated,
+    attachOrganizationContext,
+    qcStatisticalReportRoutes,
+  );
+  app.use(
+    '/api/qc/cap',
+    ...authedIsolated,
+    attachOrganizationContext,
+    qcCapRoutes,
+  );
+  app.use(
+    '/api/qc/regression-trees',
+    ...authedIsolated,
+    qcRegressionTreesRoutes,
+  );
+  app.use(
+    '/api/qc/snap-error-rates',
+    ...authedIsolated,
+    qcSnapErrorRatesRoutes,
+  );
+  app.use(
+    '/api/qc',
+    ...authedIsolated,
+    attachOrganizationContext,
+    localQcGatewayRoutes,
+  );
+  app.use(
+    '/api/qc',
+    ...authedIsolated,
+    attachOrganizationContext,
+    qcReviewRoutes,
+  );
+  // The integrated product owns these contracts locally.  These mounts use
+  // the jawn_iee services/database and intentionally precede any legacy
+  // standalone deployment integration.
+  app.use(
+    '/api/cap',
+    ...authedIsolated,
+    attachOrganizationContext,
+    qcCapRoutes,
+  );
+  app.use(
+    '/api/reports',
+    ...authedIsolated,
+    attachOrganizationContext,
+    qcStatisticalReportRoutes,
+  );
+  app.use(
+    '/cross-check',
+    ...authedIsolated,
+    localCrossCheckRoutes,
+  );
+  app.use(
+    '/cross-check',
+    ...authedIsolated,
+    crossProgramQCRoutes,
+  );
+  // Operational Payment Error Rate (PER) views are backed by the integrated
+  // PQA/QC services.  Keep the standalone contract prefix available without
+  // forwarding requests to another product.
+  app.use(
+    '/api/per',
+    ...authedIsolated,
+    attachOrganizationContext,
+    localPerContractRouter,
+  );
+
+  // FNS & compliance reporting
+  app.use(
+    '/api/fns-state-options',
+    ...authedIsolated,
+    requirePermission('admin:audit'),
+    fnsStateOptionsRoutes,
+  );
+  app.use(
+    '/api/fns-error-reports',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    fnsErrorReportsRoutes,
+  );
+  app.use('/api/fns310', ...authedIsolated, fns310ElementsRoutes);
+  app.use('/api/qc/risk-gate', ...authedIsolated, qcRiskGateRoutes);
+  app.use('/api/qc/supervisor', ...operationalCasework, qcSupervisorRoutes);
+  app.use(
+    '/api/apt-reporting',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    aptReportingRoutes,
+  );
+  app.use(
+    '/api/churn-tracking',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    churnTrackingRoutes,
+  );
+  app.use(
+    '/api/work-requirements',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    workRequirementRoutes,
+  );
+  app.use(
+    '/api/work-notices',
+    ...authedIsolated,
+    attachOrganizationContext,
+    workRequirementNoticesRoutes,
+  );
+  app.use(
+    '/api/medicaid-ce-disenrollment',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    medicaidCEDisenrollmentRoutes,
+  );
+  app.use(
+    '/api/cms-ce-reporting',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    cmsAggregateReportingRoutes,
+  );
+  app.use(
+    '/api/compliance/medicaid-ce',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    cmsAggregateReportingRoutes,
+  );
+  app.use(
+    '/api/ex-parte-renewal',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    exParteRenewalRoutes,
+  );
+  app.use(
+    '/api/ada-compliance',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    adaComplianceRoutes,
+  );
+  app.use(
+    '/api/mes-certification',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    mesCertificationRoutes,
+  );
+  app.use(
+    '/api/plain-language',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    plainLanguageRoutes,
+  );
+  app.use(
+    '/api/admin-burden',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    adminBurdenRoutes,
+  );
+  app.use(
+    '/api/data-governance',
+    ...authedIsolated,
+    attachOrganizationContext,
+    requirePermission('admin:audit'),
+    dataGovernanceRoutes,
+  );
+  app.use('/api/compliance-rules', ...authedIsolated, complianceRulesRouter);
+  app.use(
+    '/api/compliance-violations',
+    ...authedIsolated,
+    complianceViolationsRouter,
+  );
+  app.use(
+    '/api/compliance/notice-history',
+    ...authedIsolated,
+    complianceNoticeHistoryRouter,
+  );
+  app.use(
+    '/api/compliance/assessment-results',
+    ...authedIsolated,
+    complianceAssessmentRoutes,
+  );
+  // Immigration & integration
+  app.use(
+    '/api/immigration-eligibility',
+    ...authedIsolated,
+    attachOrganizationContext,
+    immigrationEligibilityRoutes,
+  );
+  app.use('/api/immigration', ...authedIsolated, immigrationRouter);
+  app.use('/api/employment', ...authedIsolated, employmentRouter);
+  app.use('/api/mpi', ...authedIsolated, mpiRouter);
+  app.use('/api/beacon', ...authedIsolated, beaconRouter);
+  // Jurisdiction-agnostic state E&E system routes (all registered adapters)
+  app.use('/api/ees', ...authedIsolated, stateLegacySystemRouter);
+  app.use(
+    '/api/external-data-sources',
+    ...authedIsolated,
+    externalDataSourcesRoutes,
+  );
+  app.use(
+    '/api/integrations/health',
+    ...authedIsolated,
+    integrationHealthRouter,
+  );
+  // Strike 4 routes (x12/270, x12/271, fhir/patient/:medicaidId, fhir/bundle)
+  // — auth enforced internally (requireAAL2 + requireMinimumRole) within the router
+  app.use('/api/integrations', ...authedIsolated, externalIntegrationRoutes);
+  // Extended integrations: X12 834 enrollment, CMS Blue Button, extended FHIR builds
+  // Disambiguated from externalIntegrationRoutes to prevent /fhir/bundle + /fhir/patient collision
+  app.use('/api/integrations/cms', ...authedIsolated, integrationsRoutes);
+  // Health exchange audit log views — program_admin+ read-only access
+  app.use('/api/health-exchange', ...authedIsolated, healthExchangeLogsRoutes);
+
+  // Communication & outreach
+  // Section 1557 / GAP-LEP-001/2/3 — interpreter booking + language access (eligibility worker+)
+  app.use(
+    '/api/interpreter-booking',
+    ...authedIsolated,
+    interpreterBookingRoutes,
+  );
+  // Interpreter workspace pages — queue, calendar, certifications, LanguageLine status (eligibility worker+)
+  app.use('/api/interpreter', ...authedIsolated, interpreterRoutes);
+  app.use('/api/notifications', ...authedIsolated, notificationsRouter);
+  app.use('/api/feedback', ...authedIsolated, feedbackRouter);
+  app.use('/api/outreach', ...operationalCasework, outreachRouter);
+  app.use(
+    '/api/proactive-messaging',
+    ...authedIsolated,
+    proactiveMessagingRouter,
+  );
+  app.use('/api/alerts', ...authedIsolated, alertRoutes);
+  app.use('/api/notices', ...authedIsolated, noticeGenerationRoutes);
+  app.use('/api/notice-vault', ...authedIsolated, noticeVaultRoutes);
+  app.use('/api/fair-hearing', ...operationalCasework, fairHearingRoutes);
+  // Task #9921: Tax / LITC referral bundle — FTI-gated (IRC § 6103 / IRS Pub 1075 §4.2)
+  app.use('/api/fair-hearing', ...operationalCasework, litcReferralRoutes);
+  // PHL city-program eligibility determinations + fair hearing appeals
+  // Philadelphia Home Rule Charter § 8-407; Task #2648
+  // Role guard is enforced per-route inside phlFairHearingRoutes (eligibility_worker +
+  // municipal_eligibility_worker) + PHL tenant guard. authedIsolated provides outer
+  // requireAuth + enforceTenantIsolation as the standard envelope.
+  app.use('/api/phl', ...authedIsolated, phlFairHearingRoutes);
+  app.use('/api/hearing-config', ...authedIsolated, hearingConfigRoutes);
+  // NOTE: /api/phone/twilio, /api/sms, and /api/phone/ivr are all registered in
+  // server/app.ts BEFORE requireAAL(2) so Twilio callbacks (which carry no session
+  // cookie) can reach the handlers. Do NOT re-register them here.
+  // CTI — screen-pop SSE + callback queue management (session-authed)
+  app.use('/api/phone', ...authedIsolated, phoneCtiRouter);
+
+  // Community partner
+  app.use('/api/community-partner', ...authedIsolated, communityPartnerRoutes);
+  // Machine-to-machine partner API. It authenticates with its own hashed
+  // partner API key and must not require a browser session or CSRF token.
+  app.use('/api/partners', partnerApiRoutes);
+
+  // Cross-Program QC — authedIsolated closes unauthenticated access gap (#459)
+  app.use('/api/qc/cross-program', ...authedIsolated, crossProgramQCRoutes);
+  app.use(
+    '/api/proactive-profiling',
+    ...authedIsolated,
+    proactiveProfilingRoutes,
+  );
+
+  // MCO Encounter Data Ingestion — 42 CFR § 438.818
+  app.use('/api/mco/encounters', ...authedIsolated, mcoEncounterRoutes);
+
+  // TANF Federal Reporting — ACF-199 / ACF-196R (45 CFR § 265)
+  // program_admin and jurisdiction_admin only; every extract generation is audit-logged.
+  app.use(
+    '/api/tanf-federal-reporting',
+    ...authedIsolated,
+    requirePermission('admin:audit'),
+    tanfFederalReportingRoutes,
+  );
+}

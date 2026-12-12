@@ -1,0 +1,25 @@
+# jawn_qc browser login and MFA ceremony — blocked
+
+Observed and re-verified on 2026-09-24 in the configured development preview. This is **not** release evidence of a successful login, CAPTCHA, MFA, or QC authorization ceremony.
+
+## Browser observation
+
+- The portal login page rendered at `/login`; no screenshot is retained.
+- Before the implementation correction, the visible Cloudflare Turnstile widget said “For testing only. If seen, report to site owner.” The development environment had no `VITE_TURNSTILE_SITE_KEY` configured.
+- After the correction, no test widget is rendered. The page shows “Security verification is unavailable. Please try again later.” and the Sign In button is disabled. No CAPTCHA-backed login was submitted.
+- The screenshot contains no entered username, password, MFA code, Turnstile response, or session cookie.
+
+## Server observation
+
+- The initial configured `jawn_iee` workflow failed its startup database contract check because `admin_config_settings` and `prediction_history` lacked `jawn_iee_tenant_access`.
+- The reviewed forward-only `db:migrate` lifecycle operation was then run against the explicit `jawn_iee` database identity with only the `migration` capability. The lifecycle reported completion without rewriting applied history.
+- After that migration, the jawn_iee workflow started and opened port 8080. A no-token POST to `/api/auth/login` returned `403 Forbidden`; no session was created. This is a negative boundary check, not a successful login.
+- No database reset, policy bypass, authentication mock, or CAPTCHA bypass was used.
+
+## Evidence still required
+
+1. An owner-approved environment value for the real Turnstile site key bound to the browser hostname. The matching server secret is present, and the login API now starts with the reviewed database contract.
+2. An owner-governed, active `jawn_qc_assignments` identity whose central role is unprivileged and whose MFA authenticator can be used in a real browser. Do not place its credentials or authenticator secret in this report or browser screenshots.
+3. From a fresh browser session: successful real Turnstile verification and login; a denied QC request before MFA; a successful real MFA step-up; then an allowed QC request. Record only redacted statuses, AAL, role, product and tenant-presence checks, and server-side assignment provenance. Do not retain response bodies or headers containing personal data, tokens, cookies, or secrets.
+
+**Result: BLOCKED.** The API boundary and fail-closed CAPTCHA behavior are verified, but no real Turnstile ceremony, AAL2 access, or exclusive assignment-derived QC authority has been proven in a live browser.

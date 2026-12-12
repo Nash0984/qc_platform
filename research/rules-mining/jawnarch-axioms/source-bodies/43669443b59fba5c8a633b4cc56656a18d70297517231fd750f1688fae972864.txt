@@ -1,0 +1,1136 @@
+// @control(42CFR/431.206): Validates notice language meets PLAIN Act and Title VI LEP accessibility requirements
+import { db } from '../../api/db';
+import { sql, eq, inArray } from 'drizzle-orm';
+import { programJargonGlossary } from '../../programs/snap/schema/programRules.schema';
+import { readabilityService } from '../../engine/policy/research/readability.service';
+import { plainLanguageUserTests } from '../../engine/policy/schema/policy.schema';
+import { simplifyToGrade6 } from '../../engine/hybrid/hybridGateway/neuralLayer';
+import { createLogger } from '../../api/shared/logger.service';
+
+const log = createLogger('plainLanguageCompliance');
+
+export interface PlainLanguageAudit {
+  id: number;
+  tenantId: string;
+  contentType: string;
+  contentIdentifier: string;
+  contentTitle: string | null;
+  contentHash: string | null;
+  fleschKincaidGrade: number | null;
+  fleschReadingEase: number | null;
+  gunningFog: number | null;
+  smogIndex: number | null;
+  avgSentenceLength: number | null;
+  avgSyllablesPerWord: number | null;
+  wordCount: number | null;
+  sentenceCount: number | null;
+  complexWordCount: number | null;
+  jargonTermCount: number | null;
+  isCompliant: boolean;
+  targetGradeLevel: number;
+  complianceNotes: string[];
+  auditDate: Date;
+  auditedBy: string | null;
+  substitutionSuggestions?: {
+    complexTerm: string;
+    plainAlternative: string | null;
+    suggestion: string | null;
+  }[];
+}
+
+export interface TemplateComplianceRow {
+  contentType: string;
+  templateName: string | null;
+  jurisdictionCode: string | null;
+  totalAudits: number;
+  compliantAudits: number;
+  nonComplianceRate: number;
+  avgGrade: number | null;
+  avgJargonTermCount: number | null;
+  latestAudit: Date | null;
+}
+
+export interface PlainLanguageDictionaryEntry {
+  id: number;
+  tenantId: string;
+  complexTerm: string;
+  plainAlternative: string;
+  termCategory: string | null;
+  usageContext: string | null;
+  regulatorySource: string | null;
+  isActive: boolean;
+}
+
+export interface FormStandard {
+  id: number;
+  tenantId: string;
+  standardCode: string;
+  standardName: string;
+  standardCategory: string;
+  description: string;
+  complianceCriteria: string;
+  regulatoryCitation: string | null;
+  severity: string;
+  isActive: boolean;
+}
+
+export interface UserTest {
+  id: number;
+  tenantId: string;
+  testName: string;
+  contentType: string;
+  contentIdentifier: string;
+  testProtocol: string;
+  participantCount: number;
+  targetPopulation: string | null;
+  avgComprehensionScore: number | null;
+  avgTaskCompletionRate: number | null;
+  avgTimeOnTaskSeconds: number | null;
+  keyFindings: string | null;
+  recommendations: string | null;
+  testDate: Date | null;
+  conductedBy: string | null;
+  status: string;
+}
+
+export interface PlainLanguageSummary {
+  totalAudits: number;
+  compliantAudits: number;
+  complianceRate: number;
+  avgGradeLevel: number;
+  targetGradeLevel: number;
+  dictionaryTerms: number;
+  formStandards: number;
+  userTests: number;
+  pendingTests: number;
+  recentAudits: PlainLanguageAudit[];
+}
+
+const DEFAULT_TARGET_GRADE_LEVEL = 6.0; // Per Plain Language Process Guide - fallback only
+
+export interface HeaderAnalysis {
+  id: number;
+  tenantId: string;
+  pagePath: string;
+  pageTitle: string | null;
+  totalHeaders: number;
+  questionFormatHeaders: number;
+  actionOrientedHeaders: number;
+  jargonHeaders: number;
+  compliancePercentage: number;
+  headerSamples: Record<string, unknown> | unknown[];
+  analyzedAt: Date;
+}
+
+export interface FormAssessment {
+  id: number;
+  tenantId: string;
+  formIdentifier: string;
+  formName: string;
+  formVersion: string | null;
+  overallScore: number | null;
+  readabilityScore: number | null;
+  layoutScore: number | null;
+  navigationScore: number | null;
+  accessibilityScore: number | null;
+  standardsMet: number;
+  standardsTotal: number;
+  failedStandards: string[];
+  recommendations: string[];
+  assessedBy: string | null;
+  assessmentDate: Date;
+  nextReviewDate: Date | null;
+}
+
+class PlainLanguageComplianceService {
+  private async getTargetGradeLevel(tenantId: string): Promise<number> {
+    const result = await db.execute(sql`
+      SELECT compliance_criteria FROM plain_language_policy_catalog
+      WHERE kind = 'form_standard'
+        AND tenant_id = ${tenantId}
+        AND standard_code = 'PL-001'
+        AND is_active = true
+      LIMIT 1
+    `);
+
+    if (result.rows.length > 0) {
+      const row = result.rows[0] as Record<string, unknown>;
+      const criteria = row.compliance_criteria as string;
+      const match = criteria.match(/<=\s*(\d+\.?\d*)/);
+      if (match) {
+        return parseFloat(match[1]);
+      }
+    }
+    return DEFAULT_TARGET_GRADE_LEVEL;
+  }
+
+  private detectPassiveVoice(text: string): {
+    passiveCount: number;
+    totalSentences: number;
+    passivePercentage: number;
+  } {
+    const sentences = text.split(/[.!?]+/).filter((s) => s.trim().length > 0);
+    const passivePatterns = [
+      /\b(is|are|was|were|be|been|being)\s+\w+ed\b/gi,
+      /\b(is|are|was|were|be|been|being)\s+\w+en\b/gi,
+      /\bhas been\s+\w+ed\b/gi,
+      /\bhave been\s+\w+ed\b/gi,
+      /\bwill be\s+\w+ed\b/gi,
+    ];
+
+    let passiveCount = 0;
+    for (const sentence of sentences) {
+      for (const pattern of passivePatterns) {
+        if (pattern.test(sentence)) {
+          passiveCount++;
+          break;
+        }
+      }
+    }
+
+    return {
+      passiveCount,
+      totalSentences: sentences.length,
+      passivePercentage:
+        sentences.length > 0 ? (passiveCount / sentences.length) * 100 : 0,
+    };
+  }
+
+  async getSummary(tenantId: string): Promise<PlainLanguageSummary> {
+    const auditStats = await db.execute(sql`
+      SELECT 
+        COUNT(*) as total_audits,
+        SUM(CASE WHEN is_compliant THEN 1 ELSE 0 END) as compliant_audits,
+        AVG(flesch_kincaid_grade) as avg_grade_level
+      FROM plain_language_audits
+      WHERE tenant_id = ${tenantId}
+    `);
+
+    const dictionaryCount = await db.execute(sql`
+      SELECT COUNT(*) as count FROM plain_language_dictionary
+      WHERE tenant_id = ${tenantId} AND is_active = true
+    `);
+
+    const standardsCount = await db.execute(sql`
+      SELECT COUNT(*) as count FROM plain_language_policy_catalog
+      WHERE kind = 'form_standard'
+        AND tenant_id = ${tenantId} AND is_active = true
+    `);
+
+    const testStats = await db.execute(sql`
+      SELECT 
+        COUNT(*) as total_tests,
+        SUM(CASE WHEN status = 'planned' OR status = 'in_progress' THEN 1 ELSE 0 END) as pending_tests
+      FROM plain_language_user_tests
+      WHERE tenant_id = ${tenantId}
+    `);
+
+    const recentAudits = await db.execute(sql`
+      SELECT id, tenant_id, content_type, content_identifier, content_title, content_hash,
+             flesch_kincaid_grade, flesch_reading_ease, gunning_fog, smog_index,
+             avg_sentence_length, avg_syllables_per_word, word_count, sentence_count,
+             complex_word_count, jargon_term_count, is_compliant, target_grade_level,
+             compliance_notes, audit_date, audited_by
+      FROM plain_language_audits
+      WHERE tenant_id = ${tenantId}
+      ORDER BY audit_date DESC
+      LIMIT 10
+    `);
+
+    const stats = auditStats.rows[0] as Record<string, unknown>;
+    const totalAudits = parseInt(String(stats?.total_audits ?? '0'));
+    const compliantAudits = parseInt(String(stats?.compliant_audits ?? '0'));
+    const targetGradeLevel = await this.getTargetGradeLevel(tenantId);
+
+    const dictRow = dictionaryCount.rows[0] as Record<string, unknown>;
+    const stdRow = standardsCount.rows[0] as Record<string, unknown>;
+    const testRow = testStats.rows[0] as Record<string, unknown>;
+
+    return {
+      totalAudits,
+      compliantAudits,
+      complianceRate:
+        totalAudits > 0 ? (compliantAudits / totalAudits) * 100 : 0,
+      avgGradeLevel: parseFloat(String(stats?.avg_grade_level ?? '0')),
+      targetGradeLevel,
+      dictionaryTerms: parseInt(String(dictRow?.count ?? '0')),
+      formStandards: parseInt(String(stdRow?.count ?? '0')),
+      userTests: parseInt(String(testRow?.total_tests ?? '0')),
+      pendingTests: parseInt(String(testRow?.pending_tests ?? '0')),
+      recentAudits: recentAudits.rows.map(this.mapAuditRow),
+    };
+  }
+
+  async analyzeContent(
+    tenantId: string,
+    contentType: string,
+    contentIdentifier: string,
+    contentTitle: string,
+    text: string,
+    auditedBy?: string,
+    locale?: string,
+  ): Promise<PlainLanguageAudit> {
+    const metrics = readabilityService.analyzeText(text, locale);
+    const contentHash = await this.hashContent(text);
+    const targetGradeLevel = await this.getTargetGradeLevel(tenantId);
+
+    const words = text.split(/\s+/).filter((w) => w.length > 0);
+    const sentences = text.split(/[.!?]+/).filter((s) => s.trim().length > 0);
+
+    const syllableCount = (word: string): number => {
+      word = word.toLowerCase().replace(/[^a-z]/g, '');
+      if (word.length <= 3) return 1;
+      const vowels = word.match(/[aeiouy]+/g);
+      return vowels ? vowels.length : 1;
+    };
+
+    const complexWordCount = words.filter((w) => syllableCount(w) > 3).length;
+    const jargonTermCount = await this.countJargonTerms(tenantId, text);
+    const passiveVoice = this.detectPassiveVoice(text);
+
+    const complianceNotes = [...metrics.complianceNotes];
+    let isCompliant = true;
+
+    if (metrics.fleschKincaidGrade > targetGradeLevel) {
+      isCompliant = false;
+      complianceNotes.push(
+        `Grade level ${metrics.fleschKincaidGrade.toFixed(1)} exceeds target of ${targetGradeLevel} per PL-001`,
+      );
+    }
+
+    if (passiveVoice.passivePercentage > 20) {
+      isCompliant = false;
+      complianceNotes.push(
+        `Passive voice ${passiveVoice.passivePercentage.toFixed(1)}% exceeds 20% limit per PL-003`,
+      );
+    }
+
+    if (jargonTermCount > 0) {
+      isCompliant = false;
+      complianceNotes.push(
+        `Notice contains ${jargonTermCount} jargon term(s) requiring plain-language substitution per PL-002`,
+      );
+    }
+
+    const result = await db.execute(sql`
+      INSERT INTO plain_language_audits (
+        tenant_id, content_type, content_identifier, content_title, content_hash,
+        flesch_kincaid_grade, flesch_reading_ease, gunning_fog, smog_index,
+        avg_sentence_length, avg_syllables_per_word, word_count, sentence_count,
+        complex_word_count, jargon_term_count, is_compliant, target_grade_level,
+        compliance_notes, audited_by
+      ) VALUES (
+        ${tenantId}, ${contentType}, ${contentIdentifier}, ${contentTitle}, ${contentHash},
+        ${metrics.fleschKincaidGrade}, ${metrics.fleschReadingEase}, ${metrics.gunningFog}, ${metrics.smogIndex},
+        ${metrics.avgSentenceLength}, ${metrics.avgSyllablesPerWord}, ${words.length}, ${sentences.length},
+        ${complexWordCount}, ${jargonTermCount}, ${isCompliant}, ${targetGradeLevel},
+        ${((): ReturnType<typeof sql> => {
+          const notes = complianceNotes.map((n) =>
+            n.replace(/[^a-zA-Z0-9_\s.,;:()/-]/g, '').substring(0, 500),
+          );
+          return notes.length === 0
+            ? sql`ARRAY[]::text[]`
+            : sql`ARRAY[${sql.join(
+                notes.map((n) => sql`${n}`),
+                sql`, `,
+              )}]`;
+        })()},
+        ${auditedBy}
+      )
+      RETURNING id, tenant_id, content_type, content_identifier, content_title, content_hash,
+                flesch_kincaid_grade, flesch_reading_ease, gunning_fog, smog_index,
+                avg_sentence_length, avg_syllables_per_word, word_count, sentence_count,
+                complex_word_count, jargon_term_count, is_compliant, target_grade_level,
+                compliance_notes, audit_date, audited_by
+    `);
+
+    const auditRecord = this.mapAuditRow(result.rows[0]);
+    const substitutionSuggestions = await this.findSubstitutionSuggestions(
+      tenantId,
+      text,
+    );
+    return { ...auditRecord, substitutionSuggestions };
+  }
+
+  private async findSubstitutionSuggestions(
+    tenantId: string,
+    text: string,
+  ): Promise<
+    {
+      complexTerm: string;
+      plainAlternative: string | null;
+      suggestion: string | null;
+    }[]
+  > {
+    const dictionary = await this.getDictionary(tenantId);
+    const lowerText = text.toLowerCase();
+    // getDictionary returns local-tenant rows before us rows for the same
+    // complex_term (intentional ORDER BY — see getDictionary comment).  Track
+    // seen terms so that the first (local) match wins and the us fallback
+    // is silently skipped, preventing the federal entry from shadowing the
+    // tenant-specific one.
+    const seenTerms = new Set<string>();
+    const matched: { complexTerm: string; plainAlternative: string | null }[] =
+      [];
+    for (const entry of dictionary) {
+      const lowerTerm = entry.complexTerm.toLowerCase();
+      if (seenTerms.has(lowerTerm)) continue;
+      seenTerms.add(lowerTerm);
+      const regex = new RegExp(`\\b${lowerTerm}\\b`, 'g');
+      if (regex.test(lowerText)) {
+        matched.push({
+          complexTerm: entry.complexTerm,
+          plainAlternative: entry.plainAlternative,
+        });
+      }
+    }
+
+    if (matched.length === 0) return [];
+
+    const lowerTerms = matched.map((m) => m.complexTerm.toLowerCase());
+    const glossaryRows = await db
+      .select({
+        localTerm: programJargonGlossary.localTerm,
+        officialName: programJargonGlossary.officialName,
+      })
+      .from(programJargonGlossary)
+      .where(
+        inArray(sql`lower(${programJargonGlossary.localTerm})`, lowerTerms),
+      );
+
+    const glossaryMap = new Map<string, string>();
+    for (const row of glossaryRows) {
+      glossaryMap.set(row.localTerm.toLowerCase(), row.officialName);
+    }
+
+    const results = matched.map((m) => {
+      const glossaryHit = glossaryMap.get(m.complexTerm.toLowerCase());
+      if (glossaryHit === undefined) {
+        log.warn(
+          'JARGON_GLOSSARY_MISS: matched dictionary term has no glossary entry — falling back to plainAlternative',
+          {
+            action: 'JARGON_GLOSSARY_MISS',
+            complexTerm: m.complexTerm,
+            tenantId,
+            fallbackUsed: m.plainAlternative,
+          },
+        );
+      }
+      return {
+        complexTerm: m.complexTerm,
+        plainAlternative: m.plainAlternative,
+        suggestion: glossaryHit ?? m.plainAlternative,
+      };
+    });
+    return results;
+  }
+
+  async getAudits(
+    tenantId: string,
+    contentType?: string,
+    isCompliant?: boolean,
+    limit: number = 50,
+    contentIdentifier?: string,
+  ): Promise<PlainLanguageAudit[]> {
+    let query = sql`
+      SELECT id, tenant_id, content_type, content_identifier, content_title, content_hash,
+             flesch_kincaid_grade, flesch_reading_ease, gunning_fog, smog_index,
+             avg_sentence_length, avg_syllables_per_word, word_count, sentence_count,
+             complex_word_count, jargon_term_count, is_compliant, target_grade_level,
+             compliance_notes, audit_date, audited_by
+      FROM plain_language_audits
+      WHERE tenant_id = ${tenantId}
+    `;
+
+    if (contentType) {
+      query = sql`${query} AND content_type = ${contentType}`;
+    }
+
+    if (typeof isCompliant === 'boolean') {
+      query = sql`${query} AND is_compliant = ${isCompliant}`;
+    }
+
+    if (contentIdentifier) {
+      query = sql`${query} AND content_identifier = ${contentIdentifier}`;
+    }
+
+    query = sql`${query} ORDER BY audit_date DESC LIMIT ${limit}`;
+
+    const result = await db.execute(query);
+    return result.rows.map(this.mapAuditRow);
+  }
+
+  async getTemplateCompliance(
+    tenantId: string,
+  ): Promise<TemplateComplianceRow[]> {
+    // Resolve the tenant's jurisdiction code so the template join prefers the
+    // matching jurisdiction over a global fallback.  Federal tenants and
+    // unknown tenants fall back to 'US' (the federal/national template tier).
+    const tenantRow = await db.execute(sql`
+      SELECT jurisdiction_code FROM tenants WHERE id = ${tenantId} LIMIT 1
+    `);
+    const rawJurisdiction = (
+      tenantRow.rows[0] as Record<string, unknown> | undefined
+    )?.jurisdiction_code as string | null | undefined;
+    // normalise 'federal' or empty → 'US' (consistent with normalizeStateCode)
+    const jurisdictionCode =
+      rawJurisdiction && rawJurisdiction !== 'federal' ? rawJurisdiction : 'US';
+
+    const result = await db.execute(sql`
+      SELECT
+        a.content_type,
+        ngt.title                                                             AS template_name,
+        ngt.jurisdiction_code,
+        COUNT(*)                                                              AS total_audits,
+        SUM(CASE WHEN a.is_compliant THEN 1 ELSE 0 END)                      AS compliant_audits,
+        AVG(a.flesch_kincaid_grade)                                           AS avg_grade,
+        AVG(a.jargon_term_count)                                              AS avg_jargon,
+        MAX(a.audit_date)                                                     AS latest_audit
+      FROM plain_language_audits a
+      LEFT JOIN LATERAL (
+        SELECT title, jurisdiction_code
+        FROM notice_generation_templates
+        WHERE notice_type = a.content_type
+          AND active = true
+          AND (jurisdiction_code = ${jurisdictionCode} OR jurisdiction_code = 'US')
+        ORDER BY
+          CASE WHEN jurisdiction_code = ${jurisdictionCode} THEN 0 ELSE 1 END,
+          version DESC
+        LIMIT 1
+      ) ngt ON TRUE
+      WHERE a.tenant_id = ${tenantId}
+      GROUP BY a.content_type, ngt.title, ngt.jurisdiction_code
+      ORDER BY
+        (COUNT(*) - SUM(CASE WHEN a.is_compliant THEN 1 ELSE 0 END))::float
+          / NULLIF(COUNT(*), 0) DESC
+    `);
+
+    return result.rows.map((row) => {
+      const r = row as Record<string, unknown>;
+      const total = parseInt(String(r.total_audits ?? '0'));
+      const compliant = parseInt(String(r.compliant_audits ?? '0'));
+      const nonComplianceRate =
+        total > 0 ? ((total - compliant) / total) * 100 : 0;
+      return {
+        contentType: r.content_type as string,
+        templateName: (r.template_name as string) || null,
+        jurisdictionCode: (r.jurisdiction_code as string) || null,
+        totalAudits: total,
+        compliantAudits: compliant,
+        nonComplianceRate: +nonComplianceRate.toFixed(1),
+        avgGrade: parseFloat(String(r.avg_grade ?? '')) || null,
+        avgJargonTermCount: parseFloat(String(r.avg_jargon ?? '')) || null,
+        latestAudit: r.latest_audit ? new Date(r.latest_audit as string) : null,
+      };
+    });
+  }
+
+  async getDictionary(
+    tenantId: string,
+  ): Promise<PlainLanguageDictionaryEntry[]> {
+    // Local-tenant precedence is intentional: when both a tenant-specific row and a
+    // us fallback row exist for the same complex_term, the tenant's own entry
+    // takes precedence.  The secondary sort `CASE WHEN tenant_id = $tenantId THEN 0
+    // ELSE 1 END` guarantees the local row sorts before the us row for any given
+    // term. findSubstitutionSuggestions() deduplicates by term (first-seen wins),
+    // so the local alternative is always used when present.
+    const result = await db.execute(sql`
+      SELECT id, tenant_id, complex_term, plain_alternative, term_category,
+             usage_context, regulatory_source, is_active
+      FROM plain_language_dictionary
+      WHERE tenant_id = ${tenantId} AND is_active = true
+      ORDER BY complex_term
+    `);
+    return result.rows.map(this.mapDictionaryRow);
+  }
+
+  async deactivateDictionaryEntry(tenantId: string, id: number): Promise<void> {
+    const check = await db.execute(sql`
+      SELECT id, tenant_id FROM plain_language_dictionary
+      WHERE id = ${id}
+      LIMIT 1
+    `);
+
+    if (check.rows.length === 0) {
+      const err = new Error('Dictionary entry not found');
+      (err as NodeJS.ErrnoException).code = 'NOT_FOUND';
+      throw err;
+    }
+
+    const row = check.rows[0] as Record<string, unknown>;
+    if (row.tenant_id !== tenantId) {
+      const err = new Error('Not authorized to deactivate this entry');
+      (err as NodeJS.ErrnoException).code = 'FORBIDDEN';
+      throw err;
+    }
+
+    await db.execute(sql`
+      UPDATE plain_language_dictionary
+      SET is_active = false, updated_at = NOW()
+      WHERE id = ${id} AND tenant_id = ${tenantId}
+    `);
+  }
+
+  async addDictionaryEntry(
+    tenantId: string,
+    complexTerm: string,
+    plainAlternative: string,
+    termCategory?: string,
+    usageContext?: string,
+    regulatorySource?: string,
+  ): Promise<PlainLanguageDictionaryEntry> {
+    const result = await db.execute(sql`
+      INSERT INTO plain_language_dictionary (
+        tenant_id, complex_term, plain_alternative, term_category, usage_context, regulatory_source
+      ) VALUES (
+        ${tenantId}, ${complexTerm}, ${plainAlternative}, ${termCategory}, ${usageContext}, ${regulatorySource}
+      )
+      ON CONFLICT (tenant_id, complex_term) DO UPDATE SET
+        plain_alternative = EXCLUDED.plain_alternative,
+        term_category = EXCLUDED.term_category,
+        usage_context = EXCLUDED.usage_context,
+        regulatory_source = EXCLUDED.regulatory_source,
+        updated_at = NOW()
+      RETURNING id, tenant_id, complex_term, plain_alternative, term_category,
+                usage_context, regulatory_source, is_active
+    `);
+    return this.mapDictionaryRow(result.rows[0]);
+  }
+
+  async getFormStandards(tenantId: string): Promise<FormStandard[]> {
+    const result = await db.execute(sql`
+      SELECT id, tenant_id, standard_code, standard_name, standard_category,
+             description, compliance_criteria, regulatory_citation, severity, is_active
+      FROM plain_language_policy_catalog
+      WHERE kind = 'form_standard'
+        AND tenant_id = ${tenantId} AND is_active = true
+      ORDER BY standard_code
+    `);
+    return result.rows.map(this.mapFormStandardRow);
+  }
+
+  async getUserTests(tenantId: string, status?: string): Promise<UserTest[]> {
+    let query = sql`
+      SELECT id, tenant_id, test_name, content_type, content_identifier, test_protocol,
+             participant_count, target_population, avg_comprehension_score,
+             avg_task_completion_rate, avg_time_on_task_seconds, key_findings,
+             recommendations, test_date, conducted_by, status
+      FROM plain_language_user_tests
+      WHERE tenant_id = ${tenantId}
+    `;
+
+    if (status) {
+      query = sql`${query} AND status = ${status}`;
+    }
+
+    query = sql`${query} ORDER BY test_date DESC NULLS LAST`;
+
+    const result = await db.execute(query);
+    return result.rows.map(this.mapUserTestRow);
+  }
+
+  async createUserTest(
+    tenantId: string,
+    testName: string,
+    contentType: string,
+    contentIdentifier: string,
+    testProtocol: string,
+    targetPopulation?: string,
+    testDate?: Date,
+    conductedBy?: string,
+  ): Promise<UserTest> {
+    const result = await db.execute(sql`
+      INSERT INTO plain_language_user_tests (
+        tenant_id, test_name, content_type, content_identifier, test_protocol,
+        target_population, test_date, conducted_by, status
+      ) VALUES (
+        ${tenantId}, ${testName}, ${contentType}, ${contentIdentifier}, ${testProtocol},
+        ${targetPopulation}, ${testDate}, ${conductedBy}, 'planned'
+      )
+      RETURNING id, tenant_id, test_name, content_type, content_identifier, test_protocol,
+                participant_count, target_population, avg_comprehension_score,
+                avg_task_completion_rate, avg_time_on_task_seconds, key_findings,
+                recommendations, test_date, conducted_by, status
+    `);
+    return this.mapUserTestRow(result.rows[0]);
+  }
+
+  async updateUserTest(
+    testId: number,
+    updates: Partial<{
+      participantCount: number;
+      avgComprehensionScore: number;
+      avgTaskCompletionRate: number;
+      avgTimeOnTaskSeconds: number;
+      keyFindings: string;
+      recommendations: string;
+      status: string;
+    }>,
+  ): Promise<UserTest> {
+    const validStatuses = ['planned', 'in_progress', 'completed', 'cancelled'];
+
+    const setValues: Partial<typeof plainLanguageUserTests.$inferInsert> = {
+      updatedAt: new Date(),
+    };
+
+    if (updates.participantCount !== undefined) {
+      setValues.participantCount = updates.participantCount;
+    }
+    if (updates.avgComprehensionScore !== undefined) {
+      setValues.avgComprehensionScore = String(updates.avgComprehensionScore);
+    }
+    if (updates.avgTaskCompletionRate !== undefined) {
+      setValues.avgTaskCompletionRate = String(updates.avgTaskCompletionRate);
+    }
+    if (updates.avgTimeOnTaskSeconds !== undefined) {
+      setValues.avgTimeOnTaskSeconds = updates.avgTimeOnTaskSeconds;
+    }
+    if (updates.keyFindings !== undefined) {
+      setValues.keyFindings = updates.keyFindings.substring(0, 2000);
+    }
+    if (updates.recommendations !== undefined) {
+      setValues.recommendations = updates.recommendations.substring(0, 2000);
+    }
+    if (
+      updates.status !== undefined &&
+      validStatuses.includes(updates.status)
+    ) {
+      setValues.status = updates.status;
+    }
+
+    const rows = await db
+      .update(plainLanguageUserTests)
+      .set(setValues)
+      .where(eq(plainLanguageUserTests.id, testId))
+      .returning();
+
+    if (!rows[0]) {
+      throw new Error(`UserTest id=${testId} not found`);
+    }
+    return this.mapUserTestRow(rows[0] as Record<string, unknown>);
+  }
+
+  private async getHeaderPatterns(
+    tenantId: string,
+  ): Promise<{ questionPrefixes: string[]; actionWords: string[] }> {
+    const result = await db.execute(sql`
+      SELECT pattern_type, pattern_value FROM plain_language_policy_catalog
+      WHERE kind = 'header_pattern'
+        AND tenant_id = ${tenantId} AND is_active = true
+      ORDER BY CASE WHEN tenant_id = ${tenantId} THEN 0 ELSE 1 END
+    `);
+
+    const questionPrefixes: string[] = [];
+    const actionWords: string[] = [];
+
+    for (const row of result.rows as Record<string, unknown>[]) {
+      if (row.pattern_type === 'question_prefix') {
+        questionPrefixes.push(String(row.pattern_value).toLowerCase());
+      } else if (row.pattern_type === 'action_word') {
+        actionWords.push(String(row.pattern_value).toLowerCase());
+      }
+    }
+
+    return { questionPrefixes, actionWords };
+  }
+
+  async analyzeHeaders(
+    tenantId: string,
+    pagePath: string,
+    pageTitle: string,
+    headers: string[],
+  ): Promise<HeaderAnalysis> {
+    let questionFormatHeaders = 0;
+    let actionOrientedHeaders = 0;
+    let jargonHeaders = 0;
+
+    const dictionary = await this.getDictionary(tenantId);
+    const jargonTerms = dictionary.map((d) => d.complexTerm.toLowerCase());
+    const { questionPrefixes, actionWords } =
+      await this.getHeaderPatterns(tenantId);
+
+    for (const header of headers) {
+      const lowerHeader = header.toLowerCase();
+      if (
+        header.includes('?') ||
+        questionPrefixes.some((prefix) => lowerHeader.startsWith(prefix))
+      ) {
+        questionFormatHeaders++;
+      }
+
+      if (actionWords.some((word) => lowerHeader.startsWith(word))) {
+        actionOrientedHeaders++;
+      }
+
+      if (jargonTerms.some((term) => lowerHeader.includes(term))) {
+        jargonHeaders++;
+      }
+    }
+
+    const compliancePercentage =
+      headers.length > 0
+        ? ((questionFormatHeaders + actionOrientedHeaders) / headers.length) *
+          100
+        : 0;
+
+    const result = await db.execute(sql`
+      INSERT INTO plain_language_header_analysis (
+        tenant_id, page_path, page_title, total_headers,
+        question_format_headers, action_oriented_headers, jargon_headers,
+        compliance_percentage, header_samples
+      ) VALUES (
+        ${tenantId}, ${pagePath}, ${pageTitle}, ${headers.length},
+        ${questionFormatHeaders}, ${actionOrientedHeaders}, ${jargonHeaders},
+        ${compliancePercentage}, ${JSON.stringify(headers.slice(0, 10))}::jsonb
+      )
+      RETURNING id, tenant_id, page_path, page_title, total_headers,
+                question_format_headers, action_oriented_headers, jargon_headers,
+                compliance_percentage, header_samples, analyzed_at
+    `);
+
+    return this.mapHeaderAnalysisRow(result.rows[0]);
+  }
+
+  async getHeaderAnalysis(
+    tenantId: string,
+    pagePath?: string,
+  ): Promise<HeaderAnalysis[]> {
+    let query = sql`
+      SELECT id, tenant_id, page_path, page_title, total_headers,
+             question_format_headers, action_oriented_headers, jargon_headers,
+             compliance_percentage, header_samples, analyzed_at
+      FROM plain_language_header_analysis
+      WHERE tenant_id = ${tenantId}
+    `;
+
+    if (pagePath) {
+      query = sql`${query} AND page_path = ${pagePath}`;
+    }
+
+    query = sql`${query} ORDER BY analyzed_at DESC LIMIT 50`;
+
+    const result = await db.execute(query);
+    return result.rows.map(this.mapHeaderAnalysisRow);
+  }
+
+  async createFormAssessment(
+    tenantId: string,
+    formIdentifier: string,
+    formName: string,
+    formVersion: string | undefined,
+    scores: {
+      overallScore: number;
+      readabilityScore: number;
+      layoutScore: number;
+      navigationScore: number;
+      accessibilityScore: number;
+    },
+    standardsMet: number,
+    standardsTotal: number,
+    failedStandards: string[],
+    recommendations: string[],
+    assessedBy?: string,
+    nextReviewDate?: Date,
+  ): Promise<FormAssessment> {
+    const result = await db.execute(sql`
+      INSERT INTO plain_language_form_assessments (
+        tenant_id, form_identifier, form_name, form_version,
+        overall_score, readability_score, layout_score, navigation_score, accessibility_score,
+        standards_met, standards_total, failed_standards, recommendations,
+        assessed_by, next_review_date
+      ) VALUES (
+        ${tenantId}, ${formIdentifier}, ${formName}, ${formVersion},
+        ${scores.overallScore}, ${scores.readabilityScore}, ${scores.layoutScore}, 
+        ${scores.navigationScore}, ${scores.accessibilityScore},
+        ${standardsMet}, ${standardsTotal},
+        ${((): ReturnType<typeof sql> => {
+          const stds = failedStandards.map((s) =>
+            s.replace(/[^a-zA-Z0-9_\s.,;:()/-]/g, '').substring(0, 200),
+          );
+          return stds.length === 0
+            ? sql`ARRAY[]::text[]`
+            : sql`ARRAY[${sql.join(
+                stds.map((s) => sql`${s}`),
+                sql`, `,
+              )}]`;
+        })()},
+        ${((): ReturnType<typeof sql> => {
+          const recs = recommendations.map((r) =>
+            r.replace(/[^a-zA-Z0-9_\s.,;:()/-]/g, '').substring(0, 500),
+          );
+          return recs.length === 0
+            ? sql`ARRAY[]::text[]`
+            : sql`ARRAY[${sql.join(
+                recs.map((r) => sql`${r}`),
+                sql`, `,
+              )}]`;
+        })()},
+        ${assessedBy}, ${nextReviewDate}
+      )
+      RETURNING id, tenant_id, form_identifier, form_name, form_version,
+                overall_score, readability_score, layout_score, navigation_score,
+                accessibility_score, standards_met, standards_total, failed_standards,
+                recommendations, assessed_by, assessment_date, next_review_date
+    `);
+
+    return this.mapFormAssessmentRow(result.rows[0]);
+  }
+
+  async getFormAssessments(
+    tenantId: string,
+    formIdentifier?: string,
+  ): Promise<FormAssessment[]> {
+    let query = sql`
+      SELECT id, tenant_id, form_identifier, form_name, form_version,
+             overall_score, readability_score, layout_score, navigation_score,
+             accessibility_score, standards_met, standards_total, failed_standards,
+             recommendations, assessed_by, assessment_date, next_review_date
+      FROM plain_language_form_assessments
+      WHERE tenant_id = ${tenantId}
+    `;
+
+    if (formIdentifier) {
+      query = sql`${query} AND form_identifier = ${formIdentifier}`;
+    }
+
+    query = sql`${query} ORDER BY assessment_date DESC`;
+
+    const result = await db.execute(query);
+    return result.rows.map(this.mapFormAssessmentRow);
+  }
+
+  async simplifyText(
+    text: string,
+    tenantId: string,
+    targetGradeLevel: number = 6,
+  ): Promise<{
+    original: string;
+    simplified: string;
+    replacements: Array<{ original: string; replacement: string }>;
+    beforeGrade: number;
+    afterGrade: number;
+    geminiUsed: boolean;
+  }> {
+    const dictionary = await this.getDictionary(tenantId);
+    const beforeMetrics = readabilityService.analyzeText(text);
+    let simplified = text;
+    const replacements: Array<{ original: string; replacement: string }> = [];
+
+    for (const entry of dictionary) {
+      const regex = new RegExp(`\\b${entry.complexTerm}\\b`, 'gi');
+      const matches = text.match(regex);
+
+      if (matches) {
+        matches.forEach((match) => {
+          replacements.push({
+            original: match,
+            replacement: entry.plainAlternative,
+          });
+        });
+        simplified = simplified.replace(regex, (match) => {
+          if (match[0] === match[0].toUpperCase()) {
+            return (
+              entry.plainAlternative.charAt(0).toUpperCase() +
+              entry.plainAlternative.slice(1)
+            );
+          }
+          return entry.plainAlternative;
+        });
+      }
+    }
+
+    const afterDictionaryGrade =
+      readabilityService.analyzeText(simplified).fleschKincaidGrade;
+    let geminiUsed = false;
+
+    if (afterDictionaryGrade > targetGradeLevel) {
+      try {
+        const geminiSimplified = await simplifyToGrade6(simplified);
+        if (geminiSimplified && geminiSimplified.trim().length > 0) {
+          simplified = geminiSimplified;
+          geminiUsed = true;
+          log.info('simplifyText: Gemini rewrite applied', {
+            beforeGrade: beforeMetrics.fleschKincaidGrade,
+            afterDictionaryGrade,
+            targetGradeLevel,
+          });
+        }
+      } catch (_err) {
+        log.warn(
+          'simplifyText: Gemini rewrite failed — returning dictionary-only result',
+        );
+      }
+    }
+
+    const afterGrade =
+      readabilityService.analyzeText(simplified).fleschKincaidGrade;
+
+    return {
+      original: text,
+      simplified,
+      replacements,
+      beforeGrade: beforeMetrics.fleschKincaidGrade,
+      afterGrade,
+      geminiUsed,
+    };
+  }
+
+  private async countJargonTerms(
+    tenantId: string,
+    text: string,
+  ): Promise<number> {
+    const dictionary = await this.getDictionary(tenantId);
+    let count = 0;
+    const lowerText = text.toLowerCase();
+    // getDictionary returns local-tenant rows before us rows for the same
+    // complex_term.  Deduplicate by term (first-seen wins) so that a term
+    // defined by both the local tenant and us is only counted once.
+    const seenTerms = new Set<string>();
+
+    for (const entry of dictionary) {
+      const lowerTerm = entry.complexTerm.toLowerCase();
+      if (seenTerms.has(lowerTerm)) continue;
+      seenTerms.add(lowerTerm);
+      const regex = new RegExp(`\\b${lowerTerm}\\b`, 'g');
+      const matches = lowerText.match(regex);
+      if (matches) {
+        count += matches.length;
+      }
+    }
+
+    return count;
+  }
+
+  private async hashContent(text: string): Promise<string> {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(text);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  private mapAuditRow(row: Record<string, unknown>): PlainLanguageAudit {
+    return {
+      id: row.id as number,
+      tenantId: row.tenant_id as string,
+      contentType: row.content_type as string,
+      contentIdentifier: row.content_identifier as string,
+      contentTitle: row.content_title as string | null,
+      contentHash: row.content_hash as string | null,
+      fleschKincaidGrade: parseFloat(String(row.flesch_kincaid_grade)) || null,
+      fleschReadingEase: parseFloat(String(row.flesch_reading_ease)) || null,
+      gunningFog: parseFloat(String(row.gunning_fog)) || null,
+      smogIndex: parseFloat(String(row.smog_index)) || null,
+      avgSentenceLength: parseFloat(String(row.avg_sentence_length)) || null,
+      avgSyllablesPerWord:
+        parseFloat(String(row.avg_syllables_per_word)) || null,
+      wordCount: row.word_count as number | null,
+      sentenceCount: row.sentence_count as number | null,
+      complexWordCount: row.complex_word_count as number | null,
+      jargonTermCount: row.jargon_term_count as number | null,
+      isCompliant: row.is_compliant as boolean,
+      targetGradeLevel:
+        parseFloat(String(row.target_grade_level)) ||
+        DEFAULT_TARGET_GRADE_LEVEL,
+      complianceNotes: (row.compliance_notes as string[]) || [],
+      auditDate: new Date(row.audit_date as string),
+      auditedBy: row.audited_by as string | null,
+    };
+  }
+
+  private mapDictionaryRow(
+    row: Record<string, unknown>,
+  ): PlainLanguageDictionaryEntry {
+    return {
+      id: row.id as number,
+      tenantId: row.tenant_id as string,
+      complexTerm: row.complex_term as string,
+      plainAlternative: row.plain_alternative as string,
+      termCategory: row.term_category as string | null,
+      usageContext: row.usage_context as string | null,
+      regulatorySource: row.regulatory_source as string | null,
+      isActive: row.is_active as boolean,
+    };
+  }
+
+  private mapFormStandardRow(row: Record<string, unknown>): FormStandard {
+    return {
+      id: row.id as number,
+      tenantId: row.tenant_id as string,
+      standardCode: row.standard_code as string,
+      standardName: row.standard_name as string,
+      standardCategory: row.standard_category as string,
+      description: (row.description as string) || '',
+      complianceCriteria: row.compliance_criteria as string,
+      regulatoryCitation: row.regulatory_citation as string | null,
+      severity: row.severity as string,
+      isActive: row.is_active as boolean,
+    };
+  }
+
+  private mapUserTestRow(row: Record<string, unknown>): UserTest {
+    return {
+      id: row.id as number,
+      tenantId: row.tenant_id as string,
+      testName: row.test_name as string,
+      contentType: row.content_type as string,
+      contentIdentifier: row.content_identifier as string,
+      testProtocol: (row.test_protocol as string) || '',
+      participantCount: (row.participant_count as number) || 0,
+      targetPopulation: row.target_population as string | null,
+      avgComprehensionScore:
+        parseFloat(String(row.avg_comprehension_score)) || null,
+      avgTaskCompletionRate:
+        parseFloat(String(row.avg_task_completion_rate)) || null,
+      avgTimeOnTaskSeconds: row.avg_time_on_task_seconds as number | null,
+      keyFindings: row.key_findings as string | null,
+      recommendations: row.recommendations as string | null,
+      testDate: row.test_date ? new Date(row.test_date as string) : null,
+      conductedBy: row.conducted_by as string | null,
+      status: row.status as string,
+    };
+  }
+
+  private mapHeaderAnalysisRow(row: Record<string, unknown>): HeaderAnalysis {
+    return {
+      id: row.id as number,
+      tenantId: row.tenant_id as string,
+      pagePath: row.page_path as string,
+      pageTitle: row.page_title as string | null,
+      totalHeaders: (row.total_headers as number) || 0,
+      questionFormatHeaders: (row.question_format_headers as number) || 0,
+      actionOrientedHeaders: (row.action_oriented_headers as number) || 0,
+      jargonHeaders: (row.jargon_headers as number) || 0,
+      compliancePercentage: parseFloat(String(row.compliance_percentage)) || 0,
+      headerSamples: row.header_samples as Record<string, unknown> | unknown[],
+      analyzedAt: new Date(row.analyzed_at as string),
+    };
+  }
+
+  private mapFormAssessmentRow(row: Record<string, unknown>): FormAssessment {
+    return {
+      id: row.id as number,
+      tenantId: row.tenant_id as string,
+      formIdentifier: row.form_identifier as string,
+      formName: row.form_name as string,
+      formVersion: row.form_version as string | null,
+      overallScore: parseFloat(String(row.overall_score)) || null,
+      readabilityScore: parseFloat(String(row.readability_score)) || null,
+      layoutScore: parseFloat(String(row.layout_score)) || null,
+      navigationScore: parseFloat(String(row.navigation_score)) || null,
+      accessibilityScore: parseFloat(String(row.accessibility_score)) || null,
+      standardsMet: (row.standards_met as number) || 0,
+      standardsTotal: (row.standards_total as number) || 0,
+      failedStandards: (row.failed_standards as string[]) || [],
+      recommendations: (row.recommendations as string[]) || [],
+      assessedBy: row.assessed_by as string | null,
+      assessmentDate: new Date(row.assessment_date as string),
+      nextReviewDate: row.next_review_date
+        ? new Date(row.next_review_date as string)
+        : null,
+    };
+  }
+}
+
+export const plainLanguageComplianceService =
+  new PlainLanguageComplianceService();

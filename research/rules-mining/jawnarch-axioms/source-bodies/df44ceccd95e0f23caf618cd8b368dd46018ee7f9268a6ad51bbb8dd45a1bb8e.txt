@@ -1,0 +1,775 @@
+/**
+ * Eligibility Check Service — AI-Assisted Determination Accuracy (Task #755)
+ *
+ * Runs a fast, deterministic pre-submission accuracy gate against partial case data.
+ * Called during intake to surface data accuracy risks BEFORE submission so eligibility workers
+ * and applicants can ensure the information on file will support an accurate determination.
+ *
+ * The goal is accurate determinations across all programs — surfacing both gaps that
+ * could produce a wrongful denial AND inconsistencies that could lead to an incorrect
+ * approval. The engine is neutral on outcome; it only checks data against CFR rules.
+ *
+ * Design principles:
+ *  - No Z3/SMT solver (too slow for interactive use; full determination happens post-submit)
+ *  - Reads from the same CFR-cited FPL constants as the full determination engine
+ *  - Runs an AIVE test-case spot-check for confidence estimation
+ *  - Integer-only monetary arithmetic (ADR-006 compliant; all values in cents)
+ *  - Every audit action (flag dismissal) is separately routed to auditLogService
+ *
+ * Regulatory basis: 7 CFR § 273 (SNAP), 42 CFR § 435 (Medicaid), 45 CFR § 261 (TANF)
+ */
+
+import { logger } from '../../../api/shared/logger.service';
+import { getFederalPovertyLevel } from '../../../shared/config/regulatory';
+import { db } from '../../../api/db';
+import { aiveTestCases } from '../../../quality-control/prediction/schema/eligibilityEngineEvaluation.schema';
+import { eq, and } from 'drizzle-orm';
+import {
+  getSnapMaxAllotment,
+  getSnapStandardDeductions,
+  getSnapEarnedIncomeRate,
+  getMedicaidExpansionFPLPercent,
+} from '../../../programs/snap/snapBenefitConfig.service';
+import { getJurisdictionRulesConfig } from '../../policy/adapters/jurisdictionRulesConfig.service';
+import { neuroSymbolicHybridGateway } from '../hybridGateway/index';
+
+export type RiskSeverity = 'blocker' | 'warning' | 'info';
+export type ConfidenceLevel = 'high' | 'medium' | 'low';
+
+export interface EligibilityCheckRiskFlag {
+  id: string;
+  program: string;
+  severity: RiskSeverity;
+  message: string;
+  citation?: string;
+  dismissable: boolean;
+}
+
+export interface EligibilityCheckMissingDocument {
+  docType: string;
+  label: string;
+  programs: string[];
+  severity: RiskSeverity;
+  note?: string;
+}
+
+export interface EligibilityCheckSuggestedAction {
+  action: string;
+  impact: string;
+  program: string;
+  citation?: string;
+}
+
+export interface EligibilityCheckProgramResult {
+  approvalProbability: number;
+  confidence: ConfidenceLevel;
+  reason: string;
+}
+
+export interface AiveSpotCheckResult {
+  testCaseId: string;
+  programCode: string;
+  confidence: number;
+  message: string;
+  matched: boolean;
+}
+
+export interface EligibilityCheckRequest {
+  programs: string[];
+  householdSize?: number;
+  monthlyGrossIncomeCents?: number;
+  monthlyEarnedIncomeCents?: number;
+  shelterCostsCents?: number;
+  utilityCostsCents?: number;
+  medicalExpenseCents?: number;
+  hasElderly?: boolean;
+  hasDisabled?: boolean;
+  hasChildren?: boolean;
+  uploadedDocTypes?: string[];
+  jurisdictionCode?: string;
+  caseId?: string;
+}
+
+export interface Z3ConsistencyResult {
+  isConsistent: boolean;
+  inconsistencies: string[];
+  statutoryCitations: string[];
+  grade6Explanation: string;
+}
+
+export interface EligibilityCheckResponse {
+  programs: Record<string, EligibilityCheckProgramResult>;
+  riskFlags: EligibilityCheckRiskFlag[];
+  missingDocuments: EligibilityCheckMissingDocument[];
+  suggestedActions: EligibilityCheckSuggestedAction[];
+  aiveSpotCheck: AiveSpotCheckResult | null;
+  z3Consistency: Z3ConsistencyResult | null;
+  meta: {
+    requestedAt: string;
+    jurisdictionCode: string;
+    householdSize: number;
+    percentFPL: number;
+    monthlyFPL: number;
+    engine: string;
+  };
+}
+
+/** Compute monthly FPL in cents for the given household size */
+function monthlyFPLCents(
+  householdSize: number,
+  jurisdictionCode?: string,
+): number {
+  const annualFPL = getFederalPovertyLevel(
+    Math.max(1, householdSize),
+    jurisdictionCode,
+  );
+  return Math.round((annualFPL * 100) / 12); // cents per month
+}
+
+/** Compute what percentage of FPL a monthly income (in cents) represents */
+function percentOfFPL(
+  monthlyIncomeCents: number,
+  householdSize: number,
+  jurisdictionCode?: string,
+): number {
+  const mfpl = monthlyFPLCents(householdSize, jurisdictionCode);
+  if (mfpl === 0) return 0;
+  return Math.round((monthlyIncomeCents / mfpl) * 10000) / 100;
+}
+
+/** Compute approval probability from flag list, clamped to [5, 95] */
+function computeApprovalProbability(
+  flags: EligibilityCheckRiskFlag[],
+  program: string,
+): number {
+  const programFlags = flags.filter(
+    (f) => f.program === program || f.program === 'ALL',
+  );
+  let prob = 85;
+  for (const f of programFlags) {
+    if (f.severity === 'blocker') prob -= 35;
+    else if (f.severity === 'warning') prob -= 15;
+    else if (f.severity === 'info') prob -= 3;
+  }
+  return Math.min(95, Math.max(5, prob));
+}
+
+/** Derive confidence tier from probability and flag count */
+function deriveConfidence(
+  prob: number,
+  blockers: number,
+  warnings: number,
+): ConfidenceLevel {
+  if (blockers >= 2) return 'low';
+  if (blockers === 1 || warnings >= 3) return 'medium';
+  if (prob >= 70) return 'high';
+  if (prob >= 45) return 'medium';
+  return 'low';
+}
+
+/** Required document types per program */
+const REQUIRED_DOCS: Record<
+  string,
+  Array<{
+    docType: string;
+    label: string;
+    severity: RiskSeverity;
+    note?: string;
+  }>
+> = {
+  SNAP: [
+    {
+      docType: 'PHOTO_ID',
+      label: 'Government-issued photo ID',
+      severity: 'warning',
+    },
+    {
+      docType: 'PROOF_OF_RESIDENCY',
+      label: 'Proof of residency (utility bill, lease, etc.)',
+      severity: 'warning',
+      note: 'Required per 7 CFR 273.2(f)(2)',
+    },
+    {
+      docType: 'INCOME_VERIFICATION',
+      label: 'Income verification (pay stub, employer letter)',
+      severity: 'warning',
+      note: '7 CFR 273.2(f)(1)(iv)',
+    },
+  ],
+  MEDICAID: [
+    {
+      docType: 'PHOTO_ID',
+      label: 'Government-issued photo ID',
+      severity: 'warning',
+    },
+    {
+      docType: 'PROOF_OF_RESIDENCY',
+      label: 'Proof of state residency',
+      severity: 'blocker',
+      note: 'Required for Medicaid eligibility per 42 CFR 435.403',
+    },
+    {
+      docType: 'INCOME_VERIFICATION',
+      label: 'Income verification',
+      severity: 'warning',
+    },
+    {
+      docType: 'SOCIAL_SECURITY_CARD',
+      label: 'Social Security card or proof of SSN',
+      severity: 'warning',
+    },
+  ],
+  TANF: [
+    {
+      docType: 'PHOTO_ID',
+      label: 'Government-issued photo ID',
+      severity: 'warning',
+    },
+    {
+      docType: 'BIRTH_CERTIFICATE',
+      label: 'Birth certificate for children in household',
+      severity: 'warning',
+      note: 'Required to establish child dependency per 45 CFR 206.10',
+    },
+    {
+      docType: 'INCOME_VERIFICATION',
+      label: 'Income verification',
+      severity: 'warning',
+    },
+  ],
+  LIHEAP: [
+    {
+      docType: 'PROOF_OF_RESIDENCY',
+      label: 'Proof of residency and utility account',
+      severity: 'blocker',
+      note: 'Must match utility account for LIHEAP payment',
+    },
+    {
+      docType: 'INCOME_VERIFICATION',
+      label: 'Income verification',
+      severity: 'warning',
+    },
+  ],
+};
+
+class EligibilityCheckService {
+  /**
+   * Run an eligibility check against partial case data.
+   * Returns risk flags, missing documents, suggested actions, and per-program
+   * approval probability — all computed deterministically without calling Z3 or Gemini.
+   */
+  async runEligibilityCheck(
+    req: EligibilityCheckRequest,
+  ): Promise<EligibilityCheckResponse> {
+    const {
+      programs = ['SNAP'],
+      householdSize = 1,
+      monthlyGrossIncomeCents = 0,
+      monthlyEarnedIncomeCents = 0,
+      shelterCostsCents = 0,
+      utilityCostsCents = 0,
+      medicalExpenseCents = 0,
+      hasElderly = false,
+      hasDisabled = false,
+      hasChildren = false,
+      uploadedDocTypes = [],
+      jurisdictionCode = 'US',
+    } = req;
+
+    const riskFlags: EligibilityCheckRiskFlag[] = [];
+    const missingDocuments: EligibilityCheckMissingDocument[] = [];
+    const suggestedActions: EligibilityCheckSuggestedAction[] = [];
+    const programResults: Record<string, EligibilityCheckProgramResult> = {};
+
+    const mfpl = monthlyFPLCents(householdSize, jurisdictionCode);
+    const pctFPL = percentOfFPL(
+      monthlyGrossIncomeCents,
+      householdSize,
+      jurisdictionCode,
+    );
+    const uploadedSet = new Set(uploadedDocTypes.map((d) => d.toUpperCase()));
+
+    const normalizedPrograms = programs.map((p) => p.toUpperCase());
+
+    // -----------------------------------------------------------------------
+    // Load DB-backed policy parameters — same rule sources as the full engine.
+    // All functions fall back to FY2025 static config on DB connectivity error.
+    // -----------------------------------------------------------------------
+    const [
+      snapStdDeductionMap,
+      snapEIDRate,
+      jurisdictionRulesConfig,
+      medicaidExpansionPct,
+    ] = await Promise.all([
+      getSnapStandardDeductions(), // snap_deductions table — 7 CFR 273.9(c)
+      getSnapEarnedIncomeRate(), // snap_deductions table — 7 CFR 273.9(b)(1)
+      getJurisdictionRulesConfig(jurisdictionCode), // categoricalEligibilityRules table — BBCE per state
+      getMedicaidExpansionFPLPercent(), // medicaid config — 42 CFR 435.119 (ACA expansion)
+    ]);
+    // Standard deduction by household size (array of {maxHouseholdSize, amount}); extends linearly above 6 per 7 CFR 273.9(c)
+    const clampedSize = Math.min(householdSize, 6);
+    const snapDeductionEntry =
+      snapStdDeductionMap.find((d) => d.maxHouseholdSize === clampedSize) ??
+      snapStdDeductionMap.find((d) => d.maxHouseholdSize === 3);
+    const stdDedCents =
+      (snapDeductionEntry?.amount ?? 19800) +
+      Math.max(0, householdSize - 6) * 3500;
+    // BBCE gross income FPL multiplier: DB-backed per state (categoricalEligibilityRules table);
+    // non-BBCE states default to 130% per 7 CFR 273.9(a)(1)
+    const snapGrossFPLMultiplier = jurisdictionRulesConfig.bbceEnabled
+      ? jurisdictionRulesConfig.bbceFplMultiplier
+      : 1.3;
+
+    // -----------------------------------------------------------------------
+    // SNAP risk analysis (7 CFR § 273.9)
+    // -----------------------------------------------------------------------
+    if (normalizedPrograms.includes('SNAP')) {
+      // Gross income limit uses DB-backed BBCE multiplier (same as full determination engine)
+      const snapGrossLimitCents = Math.round(mfpl * snapGrossFPLMultiplier);
+      const snapNetLimit = mfpl; // 100% FPL net income limit — 7 CFR 273.9(a)(2)
+
+      const grossLimitDollars = Math.round(snapGrossLimitCents / 100);
+
+      if (monthlyGrossIncomeCents > snapGrossLimitCents) {
+        riskFlags.push({
+          id: 'SNAP_GROSS_INCOME_EXCEEDS_LIMIT',
+          program: 'SNAP',
+          severity: 'blocker',
+          message: `Monthly gross income ($${Math.round(monthlyGrossIncomeCents / 100).toLocaleString()}) exceeds the SNAP gross income limit of $${grossLimitDollars.toLocaleString()} for a ${householdSize}-person household. Consider checking for categorical eligibility (TANF/SSI).`,
+          citation: '7 CFR 273.9(a)',
+          dismissable: true,
+        });
+      } else if (
+        monthlyGrossIncomeCents > Math.round(snapGrossLimitCents * 0.92)
+      ) {
+        const gap =
+          grossLimitDollars - Math.round(monthlyGrossIncomeCents / 100);
+        riskFlags.push({
+          id: 'SNAP_GROSS_INCOME_APPROACHING_LIMIT',
+          program: 'SNAP',
+          severity: 'warning',
+          message: `Reported income is within $${gap}/month of the SNAP gross income limit for this household size. Verify all household members are included and check for categorical eligibility.`,
+          citation: '7 CFR 273.9(a)',
+          dismissable: true,
+        });
+      }
+
+      // Estimate net income after standard deductions (DB-backed rates — same sources as engine)
+      const eid = Math.trunc(monthlyEarnedIncomeCents * snapEIDRate);
+      const afterDeductions = Math.max(
+        0,
+        monthlyGrossIncomeCents - eid - stdDedCents,
+      );
+      const netIncomeHint = Math.max(0, afterDeductions - shelterCostsCents);
+
+      if (netIncomeHint > snapNetLimit) {
+        riskFlags.push({
+          id: 'SNAP_NET_INCOME_EXCEEDS_LIMIT',
+          program: 'SNAP',
+          severity: 'warning',
+          message: `Estimated net income ($${Math.round(netIncomeHint / 100).toLocaleString()}/month) may exceed the net income limit ($${Math.round(snapNetLimit / 100).toLocaleString()}/month). Verify all deductions are captured — especially shelter and medical expenses.`,
+          citation: '7 CFR 273.9(b)',
+          dismissable: true,
+        });
+      }
+
+      // Shelter costs suggestion
+      if (shelterCostsCents === 0) {
+        suggestedActions.push({
+          action: 'Add shelter costs (rent, mortgage, utilities)',
+          impact:
+            'The excess shelter deduction can significantly reduce net income and increase the SNAP benefit — potentially by $50–$200/month',
+          program: 'SNAP',
+          citation: '7 CFR 273.9(d)(6)',
+        });
+        riskFlags.push({
+          id: 'SNAP_NO_SHELTER_COSTS',
+          program: 'SNAP',
+          severity: 'info',
+          message:
+            'No shelter costs entered. If the household pays rent or utilities, adding those costs may increase the benefit through the excess shelter deduction.',
+          citation: '7 CFR 273.9(d)(6)',
+          dismissable: true,
+        });
+      }
+
+      // Medical expenses for elderly/disabled
+      if ((hasElderly || hasDisabled) && medicalExpenseCents === 0) {
+        riskFlags.push({
+          id: 'SNAP_MISSING_MEDICAL_EXPENSES',
+          program: 'SNAP',
+          severity: 'info',
+          message:
+            'Elderly or disabled household members can deduct allowable medical expenses above $35/month. This may increase the SNAP benefit.',
+          citation: '7 CFR 273.9(d)(3)',
+          dismissable: true,
+        });
+        suggestedActions.push({
+          action:
+            'Enter medical expenses for elderly or disabled household members',
+          impact:
+            'Medical expense deduction reduces net income dollar-for-dollar above the $35 threshold',
+          program: 'SNAP',
+          citation: '7 CFR 273.9(d)(3)',
+        });
+      }
+
+      // Estimated benefit hint
+      try {
+        const maxAllotment = await getSnapMaxAllotment(householdSize);
+        const thirtyPctNet = Math.trunc(netIncomeHint * 0.3);
+        const estBenefit = Math.max(0, maxAllotment - thirtyPctNet);
+        if (estBenefit > 0 && monthlyGrossIncomeCents <= snapGrossLimitCents) {
+          suggestedActions.push({
+            action: `Verify income and deductions are complete`,
+            impact: `Based on current data, estimated SNAP benefit is approximately $${Math.round(estBenefit / 100)}/month (before shelter deduction)`,
+            program: 'SNAP',
+            citation: '7 CFR 273.10(e)(1)',
+          });
+        }
+      } catch {
+        // Non-blocking — snapshot max allotment unavailable
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Medicaid risk analysis (42 CFR § 435)
+    // -----------------------------------------------------------------------
+    if (normalizedPrograms.includes('MEDICAID')) {
+      // ACA adult expansion limit: DB-backed (42 CFR 435.119; falls back to 138% FPL)
+      const medicaidFPLLimit = hasChildren
+        ? 3.18
+        : hasElderly || hasDisabled
+          ? 0.74
+          : medicaidExpansionPct / 100;
+      const medicaidLimitCents = Math.round(mfpl * medicaidFPLLimit);
+      const medicaidLimitPct = Math.round(medicaidFPLLimit * 100);
+      const citation = hasChildren
+        ? '42 CFR 435.4 (CHIP / MCHIP expansion)'
+        : hasElderly || hasDisabled
+          ? '42 CFR 435.121 (SSI-related Medicaid)'
+          : '42 CFR 435.119 (ACA adult expansion)';
+
+      if (monthlyGrossIncomeCents > medicaidLimitCents) {
+        riskFlags.push({
+          id: 'MEDICAID_INCOME_EXCEEDS_LIMIT',
+          program: 'MEDICAID',
+          severity: 'blocker',
+          message: `Monthly income ($${Math.round(monthlyGrossIncomeCents / 100).toLocaleString()}) exceeds the Medicaid income limit of ${medicaidLimitPct}% FPL ($${Math.round(medicaidLimitCents / 100).toLocaleString()}/month) for this household. Check ACA marketplace eligibility.`,
+          citation,
+          dismissable: true,
+        });
+      } else if (
+        monthlyGrossIncomeCents > Math.round(medicaidLimitCents * 0.92)
+      ) {
+        riskFlags.push({
+          id: 'MEDICAID_INCOME_APPROACHING_LIMIT',
+          program: 'MEDICAID',
+          severity: 'warning',
+          message: `Income is approaching the Medicaid limit (${medicaidLimitPct}% FPL). Verify household composition and applicable deductions to confirm eligibility.`,
+          citation,
+          dismissable: true,
+        });
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // TANF risk analysis (45 CFR § 261)
+    // -----------------------------------------------------------------------
+    if (normalizedPrograms.includes('TANF')) {
+      if (!hasChildren) {
+        riskFlags.push({
+          id: 'TANF_NO_CHILDREN',
+          program: 'TANF',
+          severity: 'warning',
+          message:
+            'TANF typically requires the presence of a dependent child in the household. Confirm household composition.',
+          citation: '45 CFR 260.31',
+          dismissable: true,
+        });
+      }
+      const tanfLimitCents = Math.round(mfpl * 0.5);
+      if (monthlyGrossIncomeCents > tanfLimitCents) {
+        riskFlags.push({
+          id: 'TANF_INCOME_EXCEEDS_LIMIT',
+          program: 'TANF',
+          severity: hasChildren ? 'warning' : 'blocker',
+          message: `Income ($${Math.round(monthlyGrossIncomeCents / 100).toLocaleString()}/month) exceeds the typical TANF income limit (~50% FPL). Verify state-specific limits, as thresholds vary significantly by state.`,
+          citation: '45 CFR 261.30',
+          dismissable: true,
+        });
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // LIHEAP risk analysis
+    // -----------------------------------------------------------------------
+    if (normalizedPrograms.includes('LIHEAP')) {
+      const liheapLimitCents = Math.round(mfpl * 1.75);
+      if (monthlyGrossIncomeCents > liheapLimitCents) {
+        riskFlags.push({
+          id: 'LIHEAP_INCOME_EXCEEDS_LIMIT',
+          program: 'LIHEAP',
+          severity: 'warning',
+          message: `Income may exceed the LIHEAP limit (175% FPL federal default). State programs may use 150–200% FPL — verify the state-specific threshold.`,
+          citation: '42 U.S.C. § 8624(b)(2)',
+          dismissable: true,
+        });
+      }
+      if (shelterCostsCents === 0 && utilityCostsCents === 0) {
+        riskFlags.push({
+          id: 'LIHEAP_NO_UTILITY_COSTS',
+          program: 'LIHEAP',
+          severity: 'info',
+          message:
+            'No utility costs entered. LIHEAP assists with heating, cooling, and weatherization. Enter utility costs to confirm program relevance.',
+          dismissable: true,
+        });
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Missing document detection
+    // -----------------------------------------------------------------------
+    for (const program of normalizedPrograms) {
+      const required = REQUIRED_DOCS[program] ?? [];
+      for (const doc of required) {
+        if (!uploadedSet.has(doc.docType)) {
+          const existing = missingDocuments.find(
+            (m) => m.docType === doc.docType,
+          );
+          if (existing) {
+            if (!existing.programs.includes(program))
+              existing.programs.push(program);
+          } else {
+            missingDocuments.push({ ...doc, programs: [program] });
+          }
+        }
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // AIVE spot-check: find closest matching test case
+    // -----------------------------------------------------------------------
+    let aiveSpotCheck: AiveSpotCheckResult | null = null;
+    try {
+      aiveSpotCheck = await this.runAiveSpotCheck(
+        normalizedPrograms,
+        householdSize,
+        monthlyGrossIncomeCents,
+        hasChildren,
+        jurisdictionCode,
+      );
+    } catch (err) {
+      logger.warn('[EligibilityCheck] AIVE spot-check failed (non-blocking)', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+
+    // AIVE accuracy gate: confidence < 95% → structured warning risk flag.
+    // 95% threshold mirrors the FNS Quality Control accuracy standard (7 CFR 275.23)
+    // which requires states to maintain ≤6% combined error rate. When the eligibility check
+    // prediction diverges from a verified AIVE test case, the eligibility worker is alerted
+    // before submission rather than after the error is recorded in QC audit.
+    if (aiveSpotCheck !== null && aiveSpotCheck.confidence < 0.95) {
+      riskFlags.push({
+        id: 'AIVE_ACCURACY_GATE_BELOW_95',
+        program: aiveSpotCheck.programCode,
+        severity: 'warning',
+        message: `Pre-submission accuracy gate: predicted outcome diverges from verified AIVE test case (${Math.round(aiveSpotCheck.confidence * 100)}% confidence — gate requires ≥95%). ${aiveSpotCheck.message} Verify all income, household, and deduction facts before submitting.`,
+        citation: '7 CFR 275.23 — FNS Quality Control accuracy standard',
+        dismissable: true,
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Z3 consistency check: run income_totals axiom verification via the
+    // hybrid gateway for partial-data confidence intervals. Uses a 2s timeout
+    // because Z3 can be slow; result is advisory and non-blocking.
+    // Returns unevaluated axiom trace via inconsistencies[] when partial.
+    // -----------------------------------------------------------------------
+    let z3Consistency: Z3ConsistencyResult | null = null;
+    try {
+      const primaryProgram = normalizedPrograms[0] ?? 'SNAP';
+      const z3Result = await Promise.race([
+        neuroSymbolicHybridGateway.validateConsistency(
+          {
+            caseId: `eligibility-check-partial-${Date.now()}`,
+            checkType: 'income_totals',
+            fieldValues: {
+              monthlyGrossIncomeCents,
+              monthlyEarnedIncomeCents,
+              householdSize,
+              hasElderly,
+              hasDisabled,
+              hasChildren,
+              jurisdictionCode,
+              programs: normalizedPrograms,
+            },
+          },
+          jurisdictionCode,
+          primaryProgram,
+        ),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+      ]);
+      if (z3Result !== null) {
+        z3Consistency = {
+          isConsistent: z3Result.isConsistent,
+          inconsistencies: z3Result.inconsistencies,
+          statutoryCitations: z3Result.statutoryCitations,
+          grade6Explanation: z3Result.grade6Explanation,
+        };
+      }
+    } catch (err) {
+      logger.warn(
+        '[EligibilityCheck] Z3 consistency check failed (non-blocking)',
+        {
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // Compute per-program results — placed after AIVE gate so that
+    // AIVE_ACCURACY_GATE_BELOW_95 is included when probability/confidence are
+    // calculated. This ensures the confidence tier reflects the gate result.
+    // -----------------------------------------------------------------------
+    for (const program of normalizedPrograms) {
+      const prob = computeApprovalProbability(riskFlags, program);
+      const programFlags = riskFlags.filter(
+        (f) => f.program === program || f.program === 'ALL',
+      );
+      const blockers = programFlags.filter(
+        (f) => f.severity === 'blocker',
+      ).length;
+      const warnings = programFlags.filter(
+        (f) => f.severity === 'warning',
+      ).length;
+      const confidence = deriveConfidence(prob, blockers, warnings);
+      const topFlag =
+        programFlags.find((f) => f.severity === 'blocker') ||
+        programFlags.find((f) => f.severity === 'warning');
+      const reason = topFlag
+        ? topFlag.message.split('.')[0] + '.'
+        : prob >= 75
+          ? `Based on entered data, ${program} eligibility appears likely. Complete the full application to confirm.`
+          : `Additional review recommended — verify all household facts and document requirements.`;
+
+      programResults[program] = {
+        approvalProbability: prob,
+        confidence,
+        reason,
+      };
+    }
+
+    return {
+      programs: programResults,
+      riskFlags,
+      missingDocuments,
+      suggestedActions,
+      aiveSpotCheck,
+      z3Consistency,
+      meta: {
+        requestedAt: new Date().toISOString(),
+        jurisdictionCode,
+        householdSize,
+        percentFPL: pctFPL,
+        monthlyFPL: Math.round(mfpl / 100),
+        engine: 'eligibility-check-v1',
+      },
+    };
+  }
+
+  /**
+   * AIVE spot-check: find the closest AIVE test case to the current intake data
+   * and compute a confidence score by comparing key facts against expected output.
+   *
+   * This gives a surrogate accuracy confidence without calling Gemini — the spot-check
+   * uses deterministic field-matching against the AIVE test case corpus.
+   */
+  private async runAiveSpotCheck(
+    programs: string[],
+    householdSize: number,
+    monthlyGrossIncomeCents: number,
+    hasChildren: boolean,
+    jurisdictionCode: string,
+  ): Promise<AiveSpotCheckResult | null> {
+    // Find a matching eligibility_determination test case
+    let testCases: Array<typeof aiveTestCases.$inferSelect> = [];
+    try {
+      testCases = await db.query.aiveTestCases.findMany({
+        where: and(
+          eq(aiveTestCases.category, 'eligibility_determination'),
+          eq(aiveTestCases.isActive, true),
+        ),
+      });
+    } catch {
+      return null;
+    }
+
+    if (testCases.length === 0) return null;
+
+    // Score each test case by similarity: household size match, income proximity
+    const monthlyGrossIncomeDollars = monthlyGrossIncomeCents / 100;
+    const scored = testCases.map((tc) => {
+      const inputs = tc.inputs as Record<string, unknown>;
+      const expected = tc.expectedOutput as Record<string, unknown>;
+
+      let score = 0;
+      // Household size match
+      if (typeof inputs.householdSize === 'number') {
+        score += Math.max(
+          0,
+          1 - Math.abs(inputs.householdSize - householdSize) / 4,
+        );
+      }
+      // Income proximity
+      const tcIncome =
+        (inputs.monthlyIncome as number) ??
+        (inputs.grossMonthlyIncome as number);
+      if (typeof tcIncome === 'number' && monthlyGrossIncomeDollars > 0) {
+        score += Math.max(
+          0,
+          1 - Math.abs(tcIncome - monthlyGrossIncomeDollars) / 2000,
+        );
+      }
+      // Program match
+      const tcProgram = String(inputs.program ?? '').toUpperCase();
+      if (programs.some((p) => p === tcProgram || tcProgram.includes(p))) {
+        score += 2;
+      }
+
+      // Compute accuracy: does our simple prediction match the test case expected output?
+      const expectedEligible = expected.isEligible === true;
+      const grossAnnualFPL = getFederalPovertyLevel(
+        Math.max(1, householdSize),
+        jurisdictionCode,
+      );
+      const monthlyFPL = grossAnnualFPL / 12;
+      const predictedEligible = monthlyGrossIncomeDollars <= monthlyFPL * 1.38;
+      const accuracyMatch = predictedEligible === expectedEligible;
+
+      return { tc, score, accuracyMatch, expected };
+    });
+
+    scored.sort((a, b) => b.score - a.score);
+    const best = scored[0];
+    if (!best) return null;
+
+    // Confidence: 0.95 if our prediction matches expected output, lower otherwise
+    const confidence = best.accuracyMatch ? 0.95 : 0.72;
+    const message = best.accuracyMatch
+      ? `Eligibility check prediction is consistent with AIVE test case "${best.tc.name}" (${Math.round(confidence * 100)}% confidence — meets 95% accuracy gate).`
+      : `Eligibility check prediction may diverge from AIVE test case "${best.tc.name}" (${Math.round(confidence * 100)}% confidence — review manually before submission).`;
+
+    return {
+      testCaseId: best.tc.id,
+      programCode: programs[0] ?? 'UNKNOWN',
+      confidence,
+      message,
+      matched: best.accuracyMatch,
+    };
+  }
+}
+
+export const eligibilityCheckService = new EligibilityCheckService();

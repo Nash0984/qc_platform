@@ -1,0 +1,18 @@
+/**
+ * seedFY2026FederalParams — stubbed no-op.
+ *
+ * Reference data previously emitted by this seed has been moved to
+ * migrations/20260722120001_seed_fy2026_federal_params.sql.
+ * This function is retained as a no-op so that existing callers in
+ * seed-critical.ts and seed.ts continue to compile without modification.
+ */
+
+import { createLogger } from '../../shared/logger.service';
+
+const logger = createLogger('seedFY2026FederalParams');
+
+export async function seedFY2026FederalParams(): Promise<void> {
+  logger.info(
+    '[seedFY2026FederalParams] no-op: data managed by migration 20260722120001',
+  );
+}

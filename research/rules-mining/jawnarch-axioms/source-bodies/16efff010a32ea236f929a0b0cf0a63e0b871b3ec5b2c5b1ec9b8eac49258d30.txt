@@ -1,0 +1,128 @@
+// @control(7CFR/273.2-j): Michigan SNAP broad-based categorical eligibility (BBCE) — gross income limit raised to 200% FPL, asset test eliminated, per Mich. Admin. Code r. 400.1104 and 7 CFR 273.2(j)
+// @control(42CFR/435.912): Michigan Medicaid (Healthy Michigan Plan) — ACA expansion state effective April 2014; adults 138% FPL under MCL § 400.105d and 42 CFR 435.912
+// @control(42USC/608a7): Michigan TANF (Family Independence Program) — 48-month state time limit (MCL § 400.57l; 42 U.S.C. § 608(a)(7))
+// @control(NIST-800-53/AC-4): Michigan jurisdiction record scopes all eligibility workers to MI cases only; cross-jurisdiction access prohibited under JAWN tenant isolation model
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/states/MI.ts
+ *
+ * Michigan — State jurisdiction configuration record and programme override flags.
+ *
+ * Administrative context:
+ *   Michigan MDHHS (Department of Health and Human Services) administers SNAP, TANF
+ *   (Family Independence Program), Medicaid (Healthy Michigan Plan), and LIHEAP.
+ *   Eligibility is determined through local MDHHS offices in each of Michigan's 83 counties.
+ *
+ * Key state-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — MichiganRulesEngine):
+ *   SNAP     — BBCE at 200% FPL; asset test eliminated (Mich. Admin. Code r. 400.1104; 7 CFR 273.2(j))
+ *   TANF     — Family Independence Program (FIP); 48-month state time limit
+ *              (MCL § 400.57l; 42 U.S.C. § 608(a)(7))
+ *   MEDICAID — Healthy Michigan Plan; ACA expansion effective April 2014; adults 138% FPL
+ *              (MCL § 400.105d; ACA § 2001; 42 U.S.C. § 1396a)
+ *              Children <19: 212% FPL (MIChild CHIP); Pregnant: 195% FPL
+ *   WIC      — Income test ≤185% FPL (7 CFR 246.7(d)(1))
+ *   CCDF     — Child care subsidy (Michigan Child Development and Care programme)
+ *   LIHEAP   — Home Heating Credit administered through MDHHS (42 U.S.C. § 8624)
+ */
+
+/** Base JurisdictionRecord for Michigan — consumed by the rules engine routing layer. */
+export const record: JurisdictionRecord = {
+  id: 'jur_MI',
+  code: 'MI',
+  name: 'Michigan',
+  level: 'state',
+  programModel: 'SNAP',
+  isActive: true,
+};
+
+/**
+ * Michigan SNAP programme override flags.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * These constants are NOT read by the eligibility engine at runtime.
+ *
+ * Michigan holds a statewide BBCE waiver that raises the gross income test to
+ * 200% FPL and eliminates the asset test. Net income test (100% FPL) still applies.
+ *
+ * Citation: Mich. Admin. Code r. 400.1104; 7 CFR 273.2(j).
+ */
+export const MI_SNAP_OVERRIDES = {
+  bbceEnabled: true,
+  /** Gross income limit as a FPL percentage multiplier. */
+  grossIncomeLimitFplPct: 200,
+  /** Net income limit remains standard 100% FPL per 7 CFR 273.9(a). */
+  netIncomeLimitFplPct: 100,
+  /** Asset test waived under BBCE. */
+  assetTestWaived: true,
+  citations: ['Mich. Admin. Code r. 400.1104', '7 CFR 273.2(j)'],
+} as const;
+
+/**
+ * Michigan TANF (Family Independence Program) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: MichiganRulesEngine.calculateTANFEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Michigan imposes a 48-month lifetime limit on FIP cash assistance, shorter than
+ * the 60-month federal ceiling. The programme is administered locally by county MDHHS offices.
+ *
+ * Citation: MCL § 400.57l; 42 U.S.C. § 608(a)(7).
+ */
+export const MI_TANF_OVERRIDES = {
+  programName: 'Family Independence Program (FIP)',
+  /** Income limit as FPL percentage. */
+  incomeLimitFplPct: 100,
+  /** Lifetime limit in months — Michigan applies a 48-month state limit. */
+  lifetimeMonthLimit: 48,
+  citations: ['MCL § 400.57l', '42 U.S.C. § 608(a)(7)'],
+} as const;
+
+/**
+ * Michigan Medicaid (Healthy Michigan Plan) programme overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: MichiganRulesEngine.calculateMedicaidEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Michigan is an ACA expansion state effective April 2014. The Healthy Michigan Plan
+ * covers adults 19–64 at or below 138% FPL. Enrollees with income >100% FPL must make
+ * monthly contributions to a MI Health Account (up to 2% of income).
+ *
+ * Citations: MCL § 400.105d; ACA § 2001; 42 U.S.C. § 1396a.
+ */
+export const MI_MEDICAID_OVERRIDES = {
+  programName: 'Healthy Michigan Plan',
+  acaExpansionState: true,
+  /** ACA adult expansion threshold (ages 19–64). */
+  adultFplPct: 138,
+  /** Children's coverage threshold (MIChild CHIP). */
+  childrenFplPct: 212,
+  /** Pregnant women coverage threshold. */
+  pregnantFplPct: 195,
+  /** Non-MAGI pathway: SSI recipients automatically eligible. */
+  ssiAutoEligible: true,
+  citations: ['MCL § 400.105d', 'ACA § 2001', '42 U.S.C. § 1396a'],
+} as const;
+
+/**
+ * Michigan LIHEAP overrides.
+ *
+ * *** DOCUMENTATION-LAYER ONLY ***
+ * Authoritative runtime source: MichiganRulesEngine.calculateLIHEAPEligibility() in
+ * engine/policy/adapters/jurisdictionRulesEngines.service.ts.
+ *
+ * Michigan LIHEAP provides Home Heating Credits and direct utility assistance
+ * through MDHHS local offices.
+ *
+ * Citation: 42 U.S.C. § 8624; Michigan LIHEAP State Plan.
+ */
+export const MI_LIHEAP_OVERRIDES = {
+  programName: 'Michigan Home Heating Credit / LIHEAP',
+  administeredBy: 'Michigan MDHHS',
+  /** Income ceiling as a percentage of State Median Income (SMI). */
+  incomeLimitSmiPct: 60,
+  citations: ['42 U.S.C. § 8624', 'Michigan LIHEAP State Plan'],
+} as const;

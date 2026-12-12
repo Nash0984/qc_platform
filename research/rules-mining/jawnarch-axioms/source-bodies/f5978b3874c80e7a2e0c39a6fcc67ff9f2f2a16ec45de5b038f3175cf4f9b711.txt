@@ -1,0 +1,223 @@
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, Request, Response, NextFunction } from 'express';
+import { consentService } from '../../compliance/pii/consent.service';
+import { logger } from '../shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { requireAuth } from '../middleware/auth';
+
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+
+const ConsentPostSchema = z.object({
+  clientCaseId: z.string(),
+  consentFormId: z.string(),
+  vitaIntakeSessionId: z.string().optional(),
+  benefitProgramsAuthorized: z.array(z.string()).optional(),
+  signatureMetadata: z.record(z.unknown()).optional(),
+});
+
+const router = Router();
+const routeLogger = logger.child({ service: 'consentRoutes' });
+
+/**
+ * @apiDoc { "title": "List Consent Forms", "auth": "none", "description": "Returns all active consent form definitions including form codes, titles, and which benefit programs they cover. Used to render consent selection UI in the intake wizard." }
+ */
+router.get(
+  '/forms',
+  asyncHandler(async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const forms = await consentService.listConsentForms();
+      res.json({ success: true, data: forms });
+    } catch (error) {
+      routeLogger.error('List consent forms error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * @apiDoc { "title": "Get Consent Form by ID", "auth": "none", "description": "Returns a single consent form definition by its numeric ID code including full form content, version, and signature requirements." }
+ */
+router.get(
+  '/forms/:code',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const code = String(req.params.code);
+      const form = await consentService.getConsentFormByCode(code);
+
+      if (!form) {
+        return res
+          .status(404)
+          .json({ success: false, error: `Consent form '${code}' not found` });
+      }
+
+      res.json({
+        success: true,
+        data: {
+          id: form.id,
+          formCode: form.formCode,
+          formTitle: form.formTitle,
+          formContent: form.formContent,
+          formVersion: `v${form.version || 1}.0`,
+          benefitPrograms: form.benefitPrograms || [],
+          isActive: form.isActive,
+          requiresSignature: form.requiresSignature,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('Get consent form error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * @apiDoc { "title": "Get Consent Form by Code", "auth": "none", "description": "Returns a consent form by its string code (e.g. VITA_CONSENT_7216). Includes form content, disclosure scope, covered benefit programs, and signature requirements." }
+ */
+router.get(
+  '/forms/by-code/:formCode',
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const formCode = String(req.params.formCode);
+      const form = await consentService.getConsentFormByCode(formCode);
+
+      if (!form) {
+        return res.status(404).json({
+          success: false,
+          error: `Consent form '${formCode}' not found`,
+        });
+      }
+
+      res.json({
+        id: form.id,
+        formCode: form.formCode,
+        formTitle: form.formTitle,
+        formContent: form.formContent,
+        disclosureScope: form.disclosureScope,
+        benefitPrograms: form.benefitPrograms || [],
+        isActive: form.isActive,
+        requiresSignature: form.requiresSignature,
+      });
+    } catch (error) {
+      routeLogger.error('Get consent form by code error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * @apiDoc { "title": "Record Client Consent", "auth": "user", "description": "Records that a client has consented to a specific disclosure form. Captures IP address, user agent, form version, and authorized benefit programs. Emits a CONSENT_UPDATE audit event.", "requestShape": { "clientCaseId": "string (required)", "consentFormId": "string (required)", "vitaIntakeSessionId": "string (optional)", "benefitProgramsAuthorized": "string[] (optional, program codes covered by consent)", "signatureMetadata": "object (optional, e-signature capture data)" } }
+ */
+router.post(
+  '/client-consents',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const _parsed0 = ConsentPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(400).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const {
+        clientCaseId,
+        consentFormId,
+        vitaIntakeSessionId,
+        benefitProgramsAuthorized,
+        signatureMetadata,
+      } = req.body;
+
+      if (!clientCaseId || !consentFormId) {
+        return res.status(400).json({
+          success: false,
+          error: 'clientCaseId and consentFormId are required',
+        });
+      }
+
+      const form = await consentService.getConsentFormById(consentFormId);
+      if (!form) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Consent form not found' });
+      }
+
+      const ipAddress =
+        req.ip || req.headers['x-forwarded-for']?.toString() || 'unknown';
+      const userAgent = req.headers['user-agent'] || 'unknown';
+
+      const consent = await consentService.createClientConsent({
+        clientCaseId,
+        consentFormId,
+        vitaIntakeSessionId,
+        benefitProgramsAuthorized: benefitProgramsAuthorized || [],
+        signatureMetadata: signatureMetadata || {},
+        acceptedFormVersion: `v${form.version || 1}.0`,
+        ipAddress,
+        userAgent,
+        consentGiven: true,
+      });
+
+      try {
+        await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'CONSENT_UPDATE',
+          resource: 'client_consent',
+          resourceId: String(consent.id),
+          details: {
+            clientCaseId,
+            consentFormId,
+            vitaIntakeSessionId,
+            benefitProgramsAuthorized,
+          },
+          req,
+        });
+      } catch (auditErr) {
+        routeLogger.warn('audit log write failed (non-fatal)', {
+          err: String(auditErr),
+        });
+      }
+
+      res.status(201).json({
+        success: true,
+        data: {
+          id: consent.id,
+          clientCaseId: consent.clientCaseId,
+          consentFormId: consent.consentFormId,
+          vitaIntakeSessionId: consent.vitaIntakeSessionId,
+          benefitProgramsAuthorized: consent.benefitProgramsAuthorized,
+          signatureMetadata: consent.signatureMetadata,
+          acceptedFormVersion: consent.acceptedFormVersion,
+          ipAddress: consent.ipAddress,
+          consentedAt: consent.consentDate,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('Create client consent error', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/**
+ * @apiDoc { "title": "Get Consents by VITA Session", "auth": "unavailable", "description": "The unscoped IEE consent lookup is disabled until an authorized VITA staff/service contract is bound to the session and tenant." }
+ */
+export function denyUnverifiedVitaConsentAccess(_req: Request, res: Response): void {
+  res.status(403).json({
+    success: false,
+    code: 'VITA_CONSENT_ACCESS_UNAVAILABLE',
+    error: 'VITA consent lookup is not available through this endpoint',
+  });
+}
+
+router.get('/client-consents/vita-session/:sessionId', denyUnverifiedVitaConsentAccess);
+
+export default router;

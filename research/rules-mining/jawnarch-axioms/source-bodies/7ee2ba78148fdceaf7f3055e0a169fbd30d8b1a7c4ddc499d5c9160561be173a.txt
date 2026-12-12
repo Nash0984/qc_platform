@@ -1,0 +1,3 @@
+// Re-export all from the casework domain module barrel
+// (original monolithic casework.routes.ts was split into api/routes/casework/)
+export * from './casework/casework.routes';

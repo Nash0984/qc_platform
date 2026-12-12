@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  isEffectiveApprovedPublication,
+  validateApprovedOntologyPublication,
+  type ApprovedOntologyPublication,
+} from './ontologyPublication.service';
+
+const publication: ApprovedOntologyPublication = {
+  publicationKey: 'jawn_iee_ontology',
+  version: '2026.01',
+  sourceRevision: 'rules-commit',
+  sourceDigest: 'sha256:abc',
+  effectiveDate: new Date('2026-01-01T00:00:00Z'),
+  expirationDate: null,
+  approvedBy: 'policy-owner',
+  approvedAt: new Date('2025-12-15T00:00:00Z'),
+  concepts: [],
+  rules: [],
+};
+
+test('ontology publication requires provenance and approval metadata', () => {
+  validateApprovedOntologyPublication(publication);
+  assert.throws(
+    () =>
+      validateApprovedOntologyPublication({
+        ...publication,
+        approvedBy: '',
+      }),
+    /approver/u,
+  );
+  assert.throws(
+    () =>
+      validateApprovedOntologyPublication({
+        ...publication,
+        sourceDigest: 'not-a-digest',
+      }),
+    /sha256/u,
+  );
+});
+
+test('unapproved or ineffective ontology publications are never effective', () => {
+  const asOf = new Date('2026-02-01T00:00:00Z');
+  assert.equal(
+    isEffectiveApprovedPublication(
+      {
+        status: 'draft',
+        effectiveDate: publication.effectiveDate,
+        expirationDate: null,
+      },
+      asOf,
+    ),
+    false,
+  );
+  assert.equal(
+    isEffectiveApprovedPublication(
+      {
+        status: 'approved',
+        effectiveDate: new Date('2026-03-01T00:00:00Z'),
+        expirationDate: null,
+      },
+      asOf,
+    ),
+    false,
+  );
+  assert.equal(
+    isEffectiveApprovedPublication(
+      {
+        status: 'approved',
+        effectiveDate: publication.effectiveDate,
+        expirationDate: null,
+      },
+      asOf,
+    ),
+    true,
+  );
+});

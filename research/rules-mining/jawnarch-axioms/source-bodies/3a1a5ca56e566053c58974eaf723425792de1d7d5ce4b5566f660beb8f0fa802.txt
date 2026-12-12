@@ -1,0 +1,219 @@
+import path from 'path';
+import fs from 'fs';
+import { db } from '../../api/db';
+import { documents } from '../schema/documents.schema';
+import { eq } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { documentVisionService } from '../../engine/neural/documentVision.service';
+import { taxDocumentExtractionService } from '../../engine/neural/taxDocumentExtraction.service';
+import { castTo } from './../../api/utils/castTo.ts';
+
+const SVC = 'UnifiedDocumentService';
+
+const MIME_BY_EXT: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.pdf': 'application/pdf',
+};
+
+// Ordered most-specific first so a file named "1099-misc_2024.pdf" matches
+// the precise subtype before the generic catch-all.
+const TAX_DOC_PATTERNS: Array<[pattern: string, docType: string]> = [
+  ['w2', 'w2'],
+  ['1099-misc', '1099-misc'],
+  ['1099-nec', '1099-nec'],
+  ['1095-a', '1095-a'],
+  ['1099', '1099-misc'], // generic 1099 — route to most common subtype
+  ['1095', '1095-a'], // generic 1095 — route to most common subtype
+];
+
+function detectMimeType(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  return MIME_BY_EXT[ext] || 'application/octet-stream';
+}
+
+function detectTaxDocType(filePath: string): string | null {
+  const base = path.basename(filePath).toLowerCase();
+  for (const [pattern, docType] of TAX_DOC_PATTERNS) {
+    if (base.includes(pattern)) return docType;
+  }
+  return null;
+}
+
+/**
+ * Unified Document Service
+ *
+ * Provides document processing capabilities for the RAG pipeline,
+ * policy scrapers (eCFR, Maryland Legislature), and general intake flows.
+ *
+ * MIME-type routing:
+ *   - Tax docs (w2, 1099-*, 1095-a filenames) → taxDocumentExtractionService
+ *   - Images (jpeg, png, webp, gif) → Gemini Vision
+ *   - PDFs → Gemini Vision with application/pdf MIME (no rasterization)
+ */
+class UnifiedDocumentService {
+  /**
+   * Process a document for indexing (RAG pipeline entry point).
+   * Fetches the document record, emits structured log — does not run extraction.
+   */
+  async processDocument(documentId: string): Promise<void> {
+    try {
+      logger.info('[UnifiedDocumentService] Processing document for indexing', {
+        documentId,
+        service: SVC,
+      });
+
+      const [doc] = await db
+        .select()
+        .from(documents)
+        .where(eq(documents.id, documentId))
+        .limit(1);
+
+      if (!doc) {
+        logger.warn(
+          '[UnifiedDocumentService] Document not found for processing',
+          {
+            documentId,
+            service: SVC,
+          },
+        );
+        return;
+      }
+
+      const documentPath = doc.objectPath || doc.fileUrl || '';
+      if (!documentPath) {
+        logger.warn(
+          '[UnifiedDocumentService] No file path available for extraction',
+          {
+            documentId,
+            service: SVC,
+          },
+        );
+        return;
+      }
+
+      const result = await this.extractDocumentData(documentPath);
+
+      await db
+        .update(documents)
+        .set({ extractedData: result.extractedData, updatedAt: new Date() })
+        .where(eq(documents.id, documentId));
+
+      logger.info(
+        '[UnifiedDocumentService] Document processed and extraction persisted',
+        {
+          documentId,
+          fileName: doc.fileName,
+          fieldsExtracted: Object.keys(result.extractedData).length,
+          service: SVC,
+        },
+      );
+    } catch (error) {
+      logger.error('[UnifiedDocumentService] Error processing document', {
+        documentId,
+        error: error instanceof Error ? error.message : String(error),
+        service: SVC,
+      });
+    }
+  }
+
+  /**
+   * Extract structured data from a document at a local file path.
+   *
+   * Routes by MIME type:
+   *   - Tax forms (w2/1099/1095 in filename) → taxDocumentExtractionService
+   *   - Images and PDFs → Gemini Vision (PDF bytes passed directly — no canvas rasterization)
+   */
+  async extractDocumentData(
+    documentPath: string,
+    options?: { sessionId?: string },
+  ): Promise<{ extractedData: Record<string, unknown> }> {
+    logger.info('[UnifiedDocumentService] extractDocumentData: starting', {
+      documentPath,
+      sessionId: options?.sessionId,
+      service: SVC,
+    });
+
+    // 1. Read file buffer from disk
+    let buffer: Buffer;
+    try {
+      buffer = await fs.promises.readFile(documentPath);
+    } catch (err) {
+      logger.error(
+        '[UnifiedDocumentService] extractDocumentData: could not read file',
+        {
+          documentPath,
+          error: String(err),
+          service: SVC,
+        },
+      );
+      return { extractedData: {} };
+    }
+
+    const mimeType = detectMimeType(documentPath);
+    const taxDocType = detectTaxDocType(documentPath);
+
+    // 2. Tax document branch → dedicated FTI-compliant extraction service
+    if (taxDocType) {
+      const taxYear = new Date().getFullYear() - 1;
+      logger.info(
+        '[UnifiedDocumentService] extractDocumentData: routing to tax extraction',
+        {
+          taxDocType,
+          taxYear,
+          service: SVC,
+        },
+      );
+      const result = await taxDocumentExtractionService.extractTaxDocument(
+        buffer.toString('base64'),
+        taxDocType,
+        taxYear,
+      );
+      return {
+        extractedData: {
+          documentType: result.documentType,
+          taxYear: result.taxYear,
+          fields: result.extractedFields,
+          confidence: result.metadata.confidence,
+          warnings: result.metadata.warnings,
+          processingTime: result.metadata.processingTime,
+        },
+      };
+    }
+
+    // 3. Images and PDFs → Gemini Vision
+    const isVisionTarget =
+      mimeType.startsWith('image/') ||
+      mimeType === 'application/pdf' ||
+      mimeType === 'application/octet-stream';
+
+    if (isVisionTarget) {
+      logger.info(
+        '[UnifiedDocumentService] extractDocumentData: routing to Gemini Vision',
+        {
+          mimeType,
+          service: SVC,
+        },
+      );
+      const result = await documentVisionService.classifyAndExtract(
+        buffer,
+        mimeType,
+      );
+      return { extractedData: castTo<Record<string, unknown>>(result) };
+    }
+
+    logger.warn(
+      '[UnifiedDocumentService] extractDocumentData: unsupported MIME type, returning empty',
+      {
+        mimeType,
+        service: SVC,
+      },
+    );
+    return { extractedData: {} };
+  }
+}
+
+export const unifiedDocumentService = new UnifiedDocumentService();

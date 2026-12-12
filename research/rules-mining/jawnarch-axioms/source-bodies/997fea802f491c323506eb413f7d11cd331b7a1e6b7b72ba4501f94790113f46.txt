@@ -1,0 +1,204 @@
+/**
+ * CCDF Lookup Service
+ * Extracted from ccdf.routes.ts to satisfy ADR-043 domain service separation.
+ *
+ * Exports:
+ *   getCcdfIncomeLimit    — DB-first income limit lookup by state + household size
+ *   getCcdfCopayTiers     — DB-first copay schedule by state (falls back to federal)
+ *   findCcdfProviders     — structured provider registry query with age, hours,
+ *                           license type, and subsidy slot filters; sorted by
+ *                           zip-code proximity to household address
+ *
+ * Regulatory: 42 U.S.C. § 9858; 45 CFR §§ 98.20, 98.33, 98.44.
+ */
+
+import { db } from '../../api/db';
+import { eq, and, asc, isNull, lte, gte, or } from 'drizzle-orm';
+import { ccdfCopaySchedule } from '../../programs/snap/schema/programRules.schema';
+import { getCcdfLimitFromParams } from '../../engine/policy/ccdfLimitLookup.service';
+import { ccdfProviders } from '../../programs/ccdf/schema/ccdfProviders.schema';
+
+export async function getCcdfIncomeLimit(
+  jurisdictionCode: string,
+  householdSize: number,
+): Promise<number | null> {
+  // Migrated from ccdf_income_limits to program_parameters (Task #11800)
+  const result = await getCcdfLimitFromParams(jurisdictionCode, householdSize);
+  return result?.monthlyIncomeLimitCents ?? null;
+}
+
+export async function getCcdfCopayTiers(jurisdictionCode: string) {
+  const stateTiers = await db
+    .select({
+      incomeTierMaxPercent: ccdfCopaySchedule.incomeTierMaxPercent,
+      copayRatePercent: ccdfCopaySchedule.copayRatePercent,
+    })
+    .from(ccdfCopaySchedule)
+    .where(
+      and(
+        eq(ccdfCopaySchedule.jurisdictionCode, jurisdictionCode),
+        eq(ccdfCopaySchedule.isActive, true),
+      ),
+    )
+    .orderBy(asc(ccdfCopaySchedule.incomeTierMaxPercent));
+
+  if (stateTiers.length > 0) {
+    return stateTiers;
+  }
+
+  return db
+    .select({
+      incomeTierMaxPercent: ccdfCopaySchedule.incomeTierMaxPercent,
+      copayRatePercent: ccdfCopaySchedule.copayRatePercent,
+    })
+    .from(ccdfCopaySchedule)
+    .where(
+      and(
+        isNull(ccdfCopaySchedule.jurisdictionCode),
+        eq(ccdfCopaySchedule.isActive, true),
+      ),
+    )
+    .orderBy(asc(ccdfCopaySchedule.incomeTierMaxPercent));
+}
+
+// ── Provider referral matching ────────────────────────────────────────────────
+
+export interface CcdfProviderFilter {
+  jurisdictionCode: string;
+  childrenAges?: number[];
+  hoursNeeded?: 'full-time' | 'part-time';
+  licenseType?:
+    | 'licensed_center'
+    | 'licensed_family'
+    | 'license_exempt'
+    | 'relative_inhome';
+  subsidySlotAvailable?: boolean;
+  householdZipCode?: string;
+}
+
+export interface CcdfProviderResult {
+  id: string;
+  providerName: string;
+  address: string;
+  city: string;
+  zipCode: string;
+  phone: string | null;
+  licenseType: string;
+  subsidySlotAvailable: boolean;
+  acceptsCcdfSubsidy: boolean;
+  capacity: number | null;
+  currentEnrollment: number | null;
+  availableSlots: number | null;
+}
+
+/**
+ * findCcdfProviders — structured query against the ccdf_providers registry.
+ *
+ * Filter logic:
+ *   - jurisdictionCode (required): exact match on jurisdiction_code
+ *   - acceptsCcdfSubsidy: always true — only return CCDF-participating providers
+ *   - isActive: always true — exclude deactivated records
+ *   - childrenAges: match providers whose age range covers at least one child
+ *     (age_min_months <= child_age_months AND age_max_months >= child_age_months)
+ *   - hoursNeeded: 'full-time' → accepts_full_time = true; 'part-time' → accepts_part_time = true
+ *   - licenseType: exact match when supplied
+ *   - subsidySlotAvailable: exact match when supplied
+ *
+ * Sort order:
+ *   1. Zip-code proximity — providers whose first 3 digits match householdZipCode first
+ *   2. Subsidy slot available — providers with open slots first
+ *   3. Provider name ascending (stable tiebreak)
+ *
+ * @param filter  Structured filter criteria
+ * @param limit   Maximum number of results to return (default 20)
+ */
+export async function findCcdfProviders(
+  filter: CcdfProviderFilter,
+  limit = 20,
+): Promise<CcdfProviderResult[]> {
+  const conditions = [
+    eq(ccdfProviders.jurisdictionCode, filter.jurisdictionCode),
+    eq(ccdfProviders.isActive, true),
+    eq(ccdfProviders.acceptsCcdfSubsidy, true),
+  ];
+
+  if (filter.hoursNeeded === 'full-time') {
+    conditions.push(eq(ccdfProviders.acceptsFullTime, true));
+  } else if (filter.hoursNeeded === 'part-time') {
+    conditions.push(eq(ccdfProviders.acceptsPartTime, true));
+  }
+
+  if (filter.licenseType) {
+    conditions.push(eq(ccdfProviders.licenseType, filter.licenseType));
+  }
+
+  if (filter.subsidySlotAvailable === true) {
+    conditions.push(eq(ccdfProviders.subsidySlotAvailable, true));
+  }
+
+  if (filter.childrenAges && filter.childrenAges.length > 0) {
+    const ageConditions = filter.childrenAges.map((ageYears) => {
+      const ageMonths = ageYears * 12;
+      return and(
+        lte(ccdfProviders.ageMinMonths, ageMonths),
+        gte(ccdfProviders.ageMaxMonths, ageMonths),
+      );
+    });
+    conditions.push(or(...ageConditions)!);
+  }
+
+  const rows = await db
+    .select({
+      id: ccdfProviders.id,
+      providerName: ccdfProviders.providerName,
+      address: ccdfProviders.address,
+      city: ccdfProviders.city,
+      zipCode: ccdfProviders.zipCode,
+      phone: ccdfProviders.phone,
+      licenseType: ccdfProviders.licenseType,
+      subsidySlotAvailable: ccdfProviders.subsidySlotAvailable,
+      acceptsCcdfSubsidy: ccdfProviders.acceptsCcdfSubsidy,
+      capacity: ccdfProviders.capacity,
+      currentEnrollment: ccdfProviders.currentEnrollment,
+    })
+    .from(ccdfProviders)
+    .where(and(...conditions))
+    .orderBy(asc(ccdfProviders.providerName));
+
+  const sorted = sortByZipProximity(rows, filter.householdZipCode);
+
+  return sorted.slice(0, limit).map((row) => ({
+    ...row,
+    availableSlots:
+      row.capacity != null && row.currentEnrollment != null
+        ? Math.max(0, row.capacity - row.currentEnrollment)
+        : null,
+  }));
+}
+
+/**
+ * sortByZipProximity — apply a two-key proximity sort in application memory.
+ *
+ * The sort is intentionally done in-memory (not SQL) to keep the query simple
+ * and avoid brittle CASE expressions on a varchar column. For MVP scale
+ * (< 500 providers per jurisdiction) this is fast enough.
+ *
+ * Sort keys (lower = earlier in results):
+ *   1. zipDistance: 0 if first 3 digits match householdZipCode, 1 otherwise
+ *   2. subsidySlotAvailable: 0 if slot available, 1 otherwise
+ */
+function sortByZipProximity<
+  T extends { zipCode: string; subsidySlotAvailable: boolean },
+>(rows: T[], householdZipCode?: string): T[] {
+  const hzipPrefix = householdZipCode?.slice(0, 3) ?? '';
+
+  return [...rows].sort((a, b) => {
+    const aZipDist = hzipPrefix && a.zipCode.startsWith(hzipPrefix) ? 0 : 1;
+    const bZipDist = hzipPrefix && b.zipCode.startsWith(hzipPrefix) ? 0 : 1;
+    if (aZipDist !== bZipDist) return aZipDist - bZipDist;
+
+    const aSlot = a.subsidySlotAvailable ? 0 : 1;
+    const bSlot = b.subsidySlotAvailable ? 0 : 1;
+    return aSlot - bSlot;
+  });
+}

@@ -1,0 +1,898 @@
+/**
+ * Caseload Digital Twin Service — Task #804
+ * ==========================================
+ * Infrastructure simulation for production-representative caseloads.
+ *
+ * THREE CAPABILITIES:
+ *
+ * 1. Snapshot pipeline
+ *    snapshotTwin() generates a named, isolated set of anonymised household
+ *    facts grounded in FY2025 FPL tables.  Snapshots are stored in
+ *    caseload_twin_snapshots and reused across runs — decoupling dataset
+ *    creation from run execution and enabling repeatable, comparable tests.
+ *
+ * 2. Transaction replay
+ *    runTwin() with mode=replay + replaySourceRunId loads the scenario
+ *    tuples (scenarioIndex, programCode, jurisdictionCode) from a prior run's
+ *    caseload_twin_results corpus and re-executes those exact same
+ *    households through the gateway.  This is true recorded-sequence replay,
+ *    not synthetic re-generation.  Without replaySourceRunId, load mode
+ *    generates fresh synthetic cases.
+ *
+ * 3. Chaos injection
+ *    ChaosInjector.buildError() constructs a typed integration-boundary
+ *    error (ETIMEDOUT / ECONNREFUSED / HTTP_503) matching the configured
+ *    target system and failureMode.  For chaos-selected scenarios the error
+ *    is THROWN at the integration boundary — BEFORE the gateway is called —
+ *    so the scenario contributes a real failure, not a post-hoc annotation.
+ *    This tests the system's failure isolation: only non-chaos scenarios
+ *    exercise the gateway and contribute to fallbackActivated counts.
+ *
+ * Design invariants:
+ *   successCount + failCount === totalDeterminations always holds.
+ *   chaosInjected scenarios always increment failCount (real thrown errors).
+ *   fallbackActivated is recorded ONLY from real gateway ruleBasedFallback.
+ *   No scenario short-circuits the catch block without incrementing a counter.
+ */
+import { db } from '../../api/db';
+import { nanoid } from 'nanoid';
+import { eq, desc } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { asRecord, asType } from '../../api/utils/typeUtils';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import {
+  eligibilityEngineFacade,
+  classifyGatewayError,
+} from '../../engine/hybrid/eligibilityEngine/facade';
+import {
+  caseloadTwinRuns,
+  caseloadTwinResults,
+  caseloadTwinSnapshots,
+  type InsertCaseloadTwinRun,
+  type InsertCaseloadTwinResult,
+  type InsertCaseloadTwinSnapshot,
+  type TwinRunMode,
+} from '../determinations/schema/caseloadTwin.schema';
+import type { ProgramCode } from '../../shared/schema/programs';
+// ---------------------------------------------------------------------------
+// ChaosInjector — real integration-boundary failure simulation
+// ---------------------------------------------------------------------------
+
+/**
+ * Thrown by ChaosInjector.buildError() for chaos-selected scenarios.
+ * The error is thrown at the integration boundary (before gateway call)
+ * and caught by the scenario catch block, contributing to failCount.
+ *
+ * error.code matches the posix errno convention used by Node.js http/net:
+ *   ETIMEDOUT   — timeout waiting for response
+ *   ECONNREFUSED — TCP connection refused
+ *   HTTP_503    — HTTP 503 Service Unavailable
+ */
+export class ChaosInjectionError extends Error {
+  readonly code: string;
+  readonly statusCode: number | undefined;
+  readonly chaosTarget: string;
+  readonly chaosFailureMode: string;
+
+  constructor(target: string, failureMode: 'timeout' | 'refused' | '5xx') {
+    const systemName =
+      (
+        {
+          beacon: 'MD-BEACON',
+          calSAWS: 'CA-CalSAWS',
+          ndnh: 'NDNH',
+          z3: 'Z3-Solver',
+        } as Record<string, string>
+      )[target] ?? target;
+
+    const msg =
+      failureMode === 'timeout'
+        ? `ETIMEDOUT: ${systemName} integration timed out after 30000ms`
+        : failureMode === 'refused'
+          ? `ECONNREFUSED: connect ECONNREFUSED to ${systemName}:443`
+          : `HTTP 503 Service Unavailable from ${systemName}`;
+
+    super(msg);
+    this.name = 'ChaosInjectionError';
+    this.code =
+      failureMode === 'timeout'
+        ? 'ETIMEDOUT'
+        : failureMode === 'refused'
+          ? 'ECONNREFUSED'
+          : 'HTTP_503';
+    this.statusCode = failureMode === '5xx' ? 503 : undefined;
+    this.chaosTarget = target;
+    this.chaosFailureMode = failureMode;
+  }
+}
+
+export const ChaosInjector = {
+  /**
+   * Build and throw a typed integration-boundary error for the given
+   * chaos target + failureMode.  Called BEFORE the gateway when a scenario
+   * is selected for chaos injection.
+   *
+   * The thrown error propagates to the catch block, increments failCount,
+   * and is classified as 'chaos_injection' in the error summary — no gateway
+   * call is made, so fallbackActivated remains false for this scenario.
+   */
+  inject(target: string, failureMode: 'timeout' | 'refused' | '5xx'): never {
+    throw new ChaosInjectionError(target, failureMode);
+  },
+};
+
+// ---------------------------------------------------------------------------
+// FPL-grounded snapshot generation
+// ---------------------------------------------------------------------------
+
+/**
+ * FY2025 annual FPL amounts by household size 1-8 (48 contiguous states + DC).
+ * Source: 2024 HHS Poverty Guidelines, 89 FR 2961 (Jan 17, 2024).
+ * Matches FPL_2025_BASE_AMOUNTS in shared/config/regulatory.ts.
+ */
+const FPL_ANNUAL_BY_SIZE = [
+  15060, 20440, 25820, 31200, 36580, 41960, 47340, 52720,
+] as const;
+const FPL_ADDITIONAL_PERSON = 5380;
+
+/**
+ * Income bands as FPL multiples — derived from FY2025_CONFIG thresholds:
+ *   snap.grossIncomeLimit        = 1.3  (7 CFR § 273.9)
+ *   medicaid.expansionFPLPercent = 1.38 (42 CFR § 435.119)
+ *
+ * Distribution weights reflect realistic SNAP/Medicaid applicant pool
+ * (USDA FNS participation data, CY2024 annual report estimates).
+ */
+const INCOME_BANDS: [number, number][] = [
+  [0, 0.5], //   Deep poverty — strongly eligible for all programs          (22%)
+  [0.5, 1.0], // At poverty line — eligible for most programs               (30%)
+  [1.0, 1.3], // Near SNAP gross limit (grossIncomeLimit = 1.3 FPL)         (25%)
+  [1.3, 1.85], // Above SNAP; near Medicaid expansion at 1.38 FPL           (15%)
+  [1.85, 2.5], // Above most program thresholds — ineligible determinations  (8%)
+];
+
+const INCOME_BAND_CDF = [0.22, 0.52, 0.77, 0.92, 1.0] as const;
+// 1: 28%  2: 27%  3: 20%  4: 14%  5: 7%  6+: 4%
+const HH_SIZE_CDF = [0.28, 0.55, 0.75, 0.89, 0.96, 1.0] as const;
+
+function twinHash(index: number, slot: number): number {
+  let h = ((index * 2654435761) ^ (slot * 1000003)) >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x45d9f3b) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+function twinFrac(index: number, slot: number): number {
+  return twinHash(index, slot) / 0x100000000;
+}
+
+function monthlyFPLForSize(size: number): number {
+  const annual =
+    size <= 8
+      ? (FPL_ANNUAL_BY_SIZE[size - 1] ?? FPL_ANNUAL_BY_SIZE[7]!)
+      : FPL_ANNUAL_BY_SIZE[7]! + (size - 8) * FPL_ADDITIONAL_PERSON;
+  return Math.floor(annual / 12);
+}
+
+export interface SyntheticHousehold {
+  householdSize: number;
+  grossMonthlyIncomeCents: number;
+  netMonthlyIncomeCents: number;
+  countableResourcesCents: number;
+  hasElderlyMember: boolean;
+  hasDisabledMember: boolean;
+  hasDependent: boolean;
+  citizenshipStatus: string;
+  stateOfResidence: string;
+  isResident: boolean;
+}
+
+/**
+ * Generate a statistically representative synthetic household.
+ * All values are drawn deterministically from FPL-anchored distributions —
+ * no pure random — so results reflect realistic eligibility outcomes
+ * (mix of eligible/ineligible across SNAP, Medicaid, TANF thresholds).
+ * No real PII is generated or referenced.
+ */
+export function generateSyntheticHousehold(
+  jurisdictionCode: string,
+  index: number,
+): SyntheticHousehold {
+  const sizeFrac = twinFrac(index, 1);
+  const rawSizeIdx = HH_SIZE_CDF.findIndex((c) => sizeFrac < c);
+  const householdSize =
+    (rawSizeIdx >= 0 ? rawSizeIdx : HH_SIZE_CDF.length - 1) + 1;
+
+  const monthlyFPL = monthlyFPLForSize(householdSize);
+
+  const bandFrac = twinFrac(index, 2);
+  const rawBandIdx = INCOME_BAND_CDF.findIndex((c) => bandFrac < c);
+  const bandIdx = rawBandIdx >= 0 ? rawBandIdx : INCOME_BANDS.length - 1;
+  const [lo, hi] = INCOME_BANDS[bandIdx]!;
+
+  const inBandFrac = twinFrac(index, 3);
+  const grossMonthly = monthlyFPL * (lo + (hi - lo) * inBandFrac);
+  const grossMonthlyIncomeCents = Math.round(grossMonthly * 100);
+  const netMonthlyIncomeCents = Math.round(grossMonthlyIncomeCents * 0.82);
+  const countableResourcesCents = Math.round(twinFrac(index, 4) * 400000);
+
+  return {
+    householdSize,
+    grossMonthlyIncomeCents,
+    netMonthlyIncomeCents,
+    countableResourcesCents,
+    hasElderlyMember: twinFrac(index, 5) < 0.12,
+    hasDisabledMember: twinFrac(index, 6) < 0.08,
+    hasDependent: householdSize > 1 && twinFrac(index, 7) < 0.65,
+    citizenshipStatus: 'citizen',
+    stateOfResidence:
+      jurisdictionCode === 'us'
+        ? (process.env.DEMO_DEFAULT_STATE ??
+          (() => {
+            throw new Error(
+              'DEMO_DEFAULT_STATE must be set when jurisdictionCode is US',
+            );
+          })())
+        : jurisdictionCode,
+    isResident: true,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+const PROGRAMS_BY_JURISDICTION: Record<string, ProgramCode[]> = {
+  US: ['SNAP', 'MEDICAID', 'TANF'],
+  MD: ['SNAP', 'MEDICAID', 'TANF'],
+  CA: ['SNAP', 'MEDICAID'],
+  PA: ['SNAP', 'MEDICAID', 'TANF'],
+  VA: ['SNAP', 'MEDICAID'],
+  MI: ['SNAP', 'MEDICAID', 'TANF'],
+  IN: ['SNAP', 'MEDICAID'],
+  UT: ['SNAP', 'MEDICAID'],
+  DC: ['SNAP', 'MEDICAID'],
+  NM: ['SNAP', 'MEDICAID'],
+};
+
+export interface TwinRunConfig {
+  jurisdictionCode: string;
+  tenantId?: string;
+  triggeredBy: string;
+  mode: TwinRunMode;
+  caseCount: number;
+  concurrencyLevel: number;
+  programs?: ProgramCode[];
+  /** Replay previously recorded sequence from this run's results corpus. */
+  replaySourceRunId?: string;
+  /** Use pre-generated households from this snapshot (avoids regeneration). */
+  snapshotId?: string;
+  chaosConfig?: {
+    target: 'beacon' | 'calSAWS' | 'ndnh' | 'z3';
+    failureMode: 'timeout' | 'refused' | '5xx';
+    injectRate: number;
+  };
+}
+
+export interface SnapshotConfig {
+  jurisdictionCode: string;
+  caseCount: number;
+  label?: string;
+  triggeredBy: string;
+}
+
+export interface SnapshotReport {
+  snapshotId: string;
+  jurisdictionCode: string;
+  caseCount: number;
+  label: string | null;
+  createdAt: Date;
+}
+
+export interface TwinRunReport {
+  runId: string;
+  jurisdictionCode: string;
+  mode: TwinRunMode;
+  status: 'completed' | 'failed';
+  caseCount: number;
+  concurrencyLevel: number;
+  totalDeterminations: number;
+  successfulDeterminations: number;
+  failedDeterminations: number;
+  throughputDps: number;
+  medianZ3Ms: number;
+  errorRate: number;
+  durationMs: number;
+  chaosInjected: number;
+  fallbackActivated: number;
+  errorSummary: Record<string, number>;
+  snapshotId: string | null;
+  replaySourceRunId: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Scenario parameter type for replay corpus
+// ---------------------------------------------------------------------------
+interface ScenarioParams {
+  scenarioIndex: number;
+  programCode: ProgramCode;
+  jurisdictionCode: string;
+}
+
+function shouldInjectChaos(injectRate: number, index: number): boolean {
+  return (index % 100) / 100 < injectRate;
+}
+
+// ---------------------------------------------------------------------------
+// CaseloadTwinService
+// ---------------------------------------------------------------------------
+
+// @feature(profilingAndML/caseloadTwin): Chaos-injection twin for caseload simulation — injects synthetic edge cases and measures eligibility engine resilience
+class CaseloadTwinService {
+  /**
+   * Create a named snapshot: generate synthetic households for the jurisdiction
+   * and store them in caseload_twin_snapshots.
+   *
+   * Snapshots isolate the twin dataset from any run-time generation variance
+   * and serve as the "production caseload topology" for replay runs.
+   */
+  async snapshotTwin(config: SnapshotConfig): Promise<SnapshotReport> {
+    const snapshotId = nanoid(16);
+
+    const households: SyntheticHousehold[] = Array.from(
+      { length: config.caseCount },
+      (_, i) => generateSyntheticHousehold(config.jurisdictionCode, i),
+    );
+
+    const row: InsertCaseloadTwinSnapshot = {
+      snapshotId,
+      jurisdictionCode: config.jurisdictionCode,
+      label: config.label ?? null,
+      caseCount: config.caseCount,
+      householdsJson: asType<Record<string, unknown>[]>(households),
+      createdBy: config.triggeredBy,
+    };
+
+    await db.insert(caseloadTwinSnapshots).values(row);
+
+    logger.info('[CaseloadTwin] Snapshot created', {
+      snapshotId,
+      jurisdictionCode: config.jurisdictionCode,
+      caseCount: config.caseCount,
+      service: 'CaseloadTwinService',
+    });
+
+    return {
+      snapshotId,
+      jurisdictionCode: config.jurisdictionCode,
+      caseCount: config.caseCount,
+      label: config.label ?? null,
+      createdAt: new Date(),
+    };
+  }
+
+  async getSnapshot(
+    snapshotId: string,
+  ): Promise<typeof caseloadTwinSnapshots.$inferSelect | null> {
+    const [snap] = await db
+      .select()
+      .from(caseloadTwinSnapshots)
+      .where(eq(caseloadTwinSnapshots.snapshotId, snapshotId))
+      .limit(1);
+    return snap ?? null;
+  }
+
+  async getRecentSnapshots(
+    limit = 20,
+  ): Promise<(typeof caseloadTwinSnapshots.$inferSelect)[]> {
+    return db
+      .select()
+      .from(caseloadTwinSnapshots)
+      .orderBy(desc(caseloadTwinSnapshots.createdAt))
+      .limit(limit);
+  }
+
+  /**
+   * Run a full caseload twin simulation.
+   *
+   * Input dataset resolution (in priority order):
+   *   1. replaySourceRunId → load scenario tuples from prior run's results.
+   *      True recorded-sequence replay: same scenarioIndex + programCode +
+   *      jurisdictionCode → same deterministic household via twinHash().
+   *   2. snapshotId → load pre-generated households from the snapshot table.
+   *      Isolates the run from generation-time variance.
+   *   3. Fresh generation → generate scenarios at run time (load mode default).
+   *
+   * Chaos injection:
+   *   ChaosInjectionError is thrown BEFORE the gateway for chaos-selected
+   *   scenarios.  The typed error (ETIMEDOUT / ECONNREFUSED / HTTP_503)
+   *   propagates to the catch block and is counted as a real failure.
+   *   The gateway is NOT called for chaos scenarios — fallbackActivated
+   *   is only set from real gateway ruleBasedFallback on non-chaos scenarios.
+   *
+   * Accounting invariant:
+   *   successCount + failCount === totalDeterminations for every run.
+   */
+  async runTwin(config: TwinRunConfig): Promise<TwinRunReport> {
+    const runId = nanoid(16);
+    const programs = config.programs ||
+      PROGRAMS_BY_JURISDICTION[config.jurisdictionCode] || ['SNAP'];
+
+    logger.info('[CaseloadTwin] Starting twin run', {
+      runId,
+      jurisdictionCode: config.jurisdictionCode,
+      mode: config.mode,
+      caseCount: config.caseCount,
+      concurrencyLevel: config.concurrencyLevel,
+      replaySourceRunId: config.replaySourceRunId ?? null,
+      snapshotId: config.snapshotId ?? null,
+      service: 'CaseloadTwinService',
+    });
+
+    const runRow: InsertCaseloadTwinRun = {
+      runId,
+      jurisdictionCode: config.jurisdictionCode,
+      mode: config.mode,
+      status: 'running',
+      triggeredBy: config.triggeredBy,
+      tenantId: config.tenantId ?? null,
+      caseCount: config.caseCount,
+      concurrencyLevel: config.concurrencyLevel,
+      snapshotId: config.snapshotId ?? null,
+      replaySourceRunId: config.replaySourceRunId ?? null,
+      chaosConfig: config.chaosConfig ?? null,
+      startedAt: new Date(),
+    };
+
+    await db.insert(caseloadTwinRuns).values(runRow);
+
+    const startTime = Date.now();
+    const z3Times: number[] = [];
+    const errorCounts: Record<string, number> = {};
+    let successCount = 0;
+    let failCount = 0;
+    let chaosInjectedCount = 0;
+    let fallbackActivatedCount = 0;
+
+    try {
+      // ------------------------------------------------------------------
+      // Resolve the scenario parameter list
+      // ------------------------------------------------------------------
+      let scenarioParams: ScenarioParams[];
+
+      if (config.mode === 'replay' && config.replaySourceRunId) {
+        // True recorded-sequence replay: load prior run's scenario corpus
+        scenarioParams = await this._loadReplayCorpus(
+          config.replaySourceRunId,
+          config.caseCount,
+        );
+        logger.info('[CaseloadTwin] Replay mode: loaded scenario corpus', {
+          runId,
+          replaySourceRunId: config.replaySourceRunId,
+          scenarioCount: scenarioParams.length,
+          service: 'CaseloadTwinService',
+        });
+      } else if (config.snapshotId) {
+        // Snapshot-backed run: household order fixed by snapshot
+        scenarioParams = await this._loadSnapshotScenarios(
+          config.snapshotId,
+          programs,
+          config.jurisdictionCode,
+          config.caseCount,
+        );
+        logger.info(
+          '[CaseloadTwin] Snapshot mode: loaded households from snapshot',
+          {
+            runId,
+            snapshotId: config.snapshotId,
+            scenarioCount: scenarioParams.length,
+            service: 'CaseloadTwinService',
+          },
+        );
+      } else {
+        // Fresh generation (load mode default)
+        scenarioParams = Array.from({ length: config.caseCount }, (_, i) => ({
+          scenarioIndex: i,
+          programCode: programs[i % programs.length]!,
+          jurisdictionCode:
+            config.jurisdictionCode === 'us'
+              ? (process.env.DEMO_DEFAULT_STATE ??
+                (() => {
+                  throw new Error(
+                    'DEMO_DEFAULT_STATE must be set when jurisdictionCode is US',
+                  );
+                })())
+              : config.jurisdictionCode,
+        }));
+      }
+
+      // Ensure we have the requested case count
+      const activeScenarios = scenarioParams.slice(0, config.caseCount);
+
+      // ------------------------------------------------------------------
+      // Execute scenarios in concurrency-bounded batches
+      // ------------------------------------------------------------------
+      const processBatch = async (
+        batch: ScenarioParams[],
+      ): Promise<InsertCaseloadTwinResult[]> => {
+        return Promise.all(
+          batch.map(async (sp): Promise<InsertCaseloadTwinResult> => {
+            const household = generateSyntheticHousehold(
+              config.jurisdictionCode,
+              sp.scenarioIndex,
+            );
+            const scenarioStart = Date.now();
+
+            let chaosInjected = false;
+            let fallbackActivated = false;
+            let determination: string | null = null;
+            let success = false;
+            let errorCategory: string | null = null;
+            let errorMessage: string | null = null;
+            let z3ProofMs: number | null = null;
+
+            try {
+              // -------------------------------------------------------
+              // CHAOS INJECTION — throws at the integration boundary
+              // BEFORE the gateway is called.
+              //
+              // This represents the target system (BEACON / CalSAWS /
+              // NDNH / Z3) being unreachable.  The thrown
+              // ChaosInjectionError carries a real posix-style code
+              // (ETIMEDOUT / ECONNREFUSED / HTTP_503) and is caught
+              // below — contributing to failCount as a real failure.
+              // The gateway is NOT called for this scenario; no
+              // fallbackActivated side-effect occurs.
+              // -------------------------------------------------------
+              if (
+                config.mode === 'chaos' &&
+                config.chaosConfig &&
+                shouldInjectChaos(
+                  config.chaosConfig.injectRate,
+                  sp.scenarioIndex,
+                )
+              ) {
+                ChaosInjector.inject(
+                  config.chaosConfig.target,
+                  config.chaosConfig.failureMode,
+                );
+              }
+
+              // -------------------------------------------------------
+              // Normal gateway path — only reached by non-chaos scenarios
+              // (or chaos scenarios whose index was not selected).
+              // skipNeuralExtraction:true routes the determination through
+              // Z3 symbolic-only, skipping the Gemini neural layer.
+              // -------------------------------------------------------
+              const z3Start = Date.now();
+              const _facadeResult = await eligibilityEngineFacade.adjudicate({
+                caseId: `twin-${runId}-${sp.scenarioIndex}`,
+                jurisdictionCode: sp.jurisdictionCode,
+                programCode: sp.programCode,
+                householdFacts: household,
+                options: {
+                  tenantId: config.tenantId,
+                  skipNeuralExtraction: true,
+                },
+              });
+              if (_facadeResult.contract === 'adjudication_failure') {
+                throw new Error(
+                  `Eligibility engine circuit breaker tripped: ${_facadeResult.reason}`,
+                );
+              }
+              const result = _facadeResult.gatewayResult;
+              z3ProofMs = Date.now() - z3Start;
+              z3Times.push(z3ProofMs);
+
+              // Record real gateway fallback (only from actual gateway calls)
+              if (asRecord(result.symbolicLayer).ruleBasedFallback) {
+                fallbackActivated = true;
+                fallbackActivatedCount++;
+              }
+
+              determination = result.decision.determination;
+              success = result.decision.determination !== 'error';
+
+              if (success) {
+                successCount++;
+              } else {
+                failCount++;
+                errorCategory = result.decision.errorCategory ?? 'unknown';
+                errorCounts[errorCategory] =
+                  (errorCounts[errorCategory] ?? 0) + 1;
+              }
+            } catch (err) {
+              // Real failure — includes ChaosInjectionError and gateway throws
+              failCount++;
+              success = false;
+
+              if (err instanceof ChaosInjectionError) {
+                // Chaos injection path: typed integration-boundary failure
+                chaosInjected = true;
+                chaosInjectedCount++;
+                errorCategory = `chaos_${err.chaosTarget}_${err.code.toLowerCase()}`;
+                errorMessage = err.message;
+              } else {
+                // Genuine gateway error
+                errorCategory = classifyGatewayError(err);
+                errorMessage =
+                  err instanceof Error
+                    ? err.message.slice(0, 500)
+                    : 'Unknown error';
+              }
+
+              errorCounts[errorCategory] =
+                (errorCounts[errorCategory] ?? 0) + 1;
+
+              logger.warn('[CaseloadTwin] Scenario determination failed', {
+                runId,
+                scenarioIndex: sp.scenarioIndex,
+                errorCategory,
+                chaosInjected,
+                service: 'CaseloadTwinService',
+              });
+            }
+
+            const processingMs = Date.now() - scenarioStart;
+
+            return {
+              runId,
+              scenarioIndex: sp.scenarioIndex,
+              programCode: sp.programCode,
+              jurisdictionCode: sp.jurisdictionCode,
+              determination,
+              success,
+              errorCategory,
+              errorMessage,
+              processingMs,
+              z3ProofMs,
+              chaosInjected,
+              fallbackActivated,
+            };
+          }),
+        );
+      };
+
+      const batchSize = Math.max(1, config.concurrencyLevel);
+      const resultRows: InsertCaseloadTwinResult[] = [];
+
+      for (let i = 0; i < activeScenarios.length; i += batchSize) {
+        const batch = activeScenarios.slice(i, i + batchSize);
+        const batchResults = await processBatch(batch);
+        resultRows.push(...batchResults);
+      }
+
+      if (resultRows.length > 0) {
+        await db.insert(caseloadTwinResults).values(resultRows);
+      }
+
+      const durationMs = Date.now() - startTime;
+      const totalDeterminations = resultRows.length;
+      const throughputDps =
+        durationMs > 0 ? (totalDeterminations / durationMs) * 1000 : 0;
+
+      const sortedZ3 = [...z3Times].sort((a, b) => a - b);
+      const medianZ3Ms =
+        sortedZ3.length > 0
+          ? (sortedZ3[Math.floor(sortedZ3.length / 2)] ?? 0)
+          : 0;
+
+      const errorRate =
+        totalDeterminations > 0 ? failCount / totalDeterminations : 0;
+
+      await db
+        .update(caseloadTwinRuns)
+        .set({
+          status: 'completed',
+          completedAt: new Date(),
+          durationMs,
+          totalDeterminations,
+          successfulDeterminations: successCount,
+          failedDeterminations: failCount,
+          throughputDps,
+          medianZ3Ms,
+          errorRate,
+          errorSummary: errorCounts,
+          updatedAt: new Date(),
+        })
+        .where(eq(caseloadTwinRuns.runId, runId));
+
+      try {
+        await auditLogService.log({
+          userId: config.triggeredBy,
+          action: 'CASELOAD_TWIN_RUN_COMPLETED',
+          resource: 'caseload_twin',
+          resourceId: runId,
+          details: {
+            jurisdictionCode: config.jurisdictionCode,
+            mode: config.mode,
+            totalDeterminations,
+            errorRate,
+            chaosInjectedCount,
+            fallbackActivatedCount,
+          },
+        });
+      } catch (err) {
+        logger.error(
+          { err },
+          'caseloadTwin: audit log failed for twin run completion',
+        );
+      }
+
+      logger.info('[CaseloadTwin] Twin run completed', {
+        runId,
+        durationMs,
+        totalDeterminations,
+        successCount,
+        failCount,
+        chaosInjectedCount,
+        fallbackActivatedCount,
+        throughputDps: throughputDps.toFixed(2),
+        service: 'CaseloadTwinService',
+      });
+
+      return {
+        runId,
+        jurisdictionCode: config.jurisdictionCode,
+        mode: config.mode,
+        status: 'completed',
+        caseCount: config.caseCount,
+        concurrencyLevel: config.concurrencyLevel,
+        totalDeterminations,
+        successfulDeterminations: successCount,
+        failedDeterminations: failCount,
+        throughputDps,
+        medianZ3Ms,
+        errorRate,
+        durationMs,
+        chaosInjected: chaosInjectedCount,
+        fallbackActivated: fallbackActivatedCount,
+        errorSummary: errorCounts,
+        snapshotId: config.snapshotId ?? null,
+        replaySourceRunId: config.replaySourceRunId ?? null,
+      };
+    } catch (err) {
+      const durationMs = Date.now() - startTime;
+      await db
+        .update(caseloadTwinRuns)
+        .set({
+          status: 'failed',
+          completedAt: new Date(),
+          durationMs,
+          notes:
+            err instanceof Error ? err.message.slice(0, 500) : 'Unknown error',
+          updatedAt: new Date(),
+        })
+        .where(eq(caseloadTwinRuns.runId, runId));
+
+      logger.error('[CaseloadTwin] Twin run failed', {
+        runId,
+        error: err instanceof Error ? err.message : String(err),
+        service: 'CaseloadTwinService',
+      });
+
+      throw err;
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // Private helpers
+  // --------------------------------------------------------------------------
+
+  /**
+   * Load the scenario replay corpus from a prior run's results.
+   * Returns tuples of (scenarioIndex, programCode, jurisdictionCode) in the original
+   * execution order, capped at maxCount.
+   *
+   * The twin runner will re-derive the household for each scenarioIndex via
+   * generateSyntheticHousehold(jurisdictionCode, scenarioIndex) — same
+   * deterministic output as the source run.
+   */
+  private async _loadReplayCorpus(
+    sourceRunId: string,
+    maxCount: number,
+  ): Promise<ScenarioParams[]> {
+    const rows = await db
+      .select({
+        scenarioIndex: caseloadTwinResults.scenarioIndex,
+        programCode: caseloadTwinResults.programCode,
+        jurisdictionCode: caseloadTwinResults.jurisdictionCode,
+      })
+      .from(caseloadTwinResults)
+      .where(eq(caseloadTwinResults.runId, sourceRunId))
+      .orderBy(caseloadTwinResults.scenarioIndex)
+      .limit(maxCount);
+
+    if (rows.length === 0) {
+      throw new Error(
+        `Replay source run "${sourceRunId}" has no recorded scenarios — cannot replay.`,
+      );
+    }
+
+    return rows;
+  }
+
+  /**
+   * Load households from a stored snapshot and produce scenario parameter
+   * tuples. Programs are assigned round-robin across the snapshot dataset.
+   */
+  private async _loadSnapshotScenarios(
+    snapshotId: string,
+    programs: ProgramCode[],
+    jurisdictionCode: string,
+    maxCount: number,
+  ): Promise<ScenarioParams[]> {
+    const snap = await this.getSnapshot(snapshotId);
+    if (!snap) {
+      throw new Error(`Snapshot "${snapshotId}" not found.`);
+    }
+
+    const households = asType<SyntheticHousehold[]>(snap.householdsJson);
+    const resolvedJurisdictionCode =
+      jurisdictionCode === 'us'
+        ? (process.env.DEMO_DEFAULT_STATE ??
+          (() => {
+            throw new Error(
+              'DEMO_DEFAULT_STATE must be set when jurisdictionCode is US',
+            );
+          })())
+        : jurisdictionCode;
+
+    return households.slice(0, maxCount).map((_, i) => ({
+      scenarioIndex: i,
+      programCode: programs[i % programs.length]!,
+      jurisdictionCode: resolvedJurisdictionCode,
+    }));
+  }
+
+  // --------------------------------------------------------------------------
+  // Query methods
+  // --------------------------------------------------------------------------
+
+  async getRunById(
+    runId: string,
+  ): Promise<typeof caseloadTwinRuns.$inferSelect | null> {
+    const [run] = await db
+      .select()
+      .from(caseloadTwinRuns)
+      .where(eq(caseloadTwinRuns.runId, runId))
+      .limit(1);
+    return run ?? null;
+  }
+
+  async getResultsForRun(
+    runId: string,
+    limit = 100,
+  ): Promise<(typeof caseloadTwinResults.$inferSelect)[]> {
+    return db
+      .select()
+      .from(caseloadTwinResults)
+      .where(eq(caseloadTwinResults.runId, runId))
+      .limit(limit);
+  }
+
+  async getRecentRuns(
+    limit = 10,
+  ): Promise<(typeof caseloadTwinRuns.$inferSelect)[]> {
+    return db
+      .select()
+      .from(caseloadTwinRuns)
+      .orderBy(desc(caseloadTwinRuns.createdAt))
+      .limit(limit);
+  }
+
+  async getLatestCompletedRun(): Promise<
+    typeof caseloadTwinRuns.$inferSelect | null
+  > {
+    const [run] = await db
+      .select()
+      .from(caseloadTwinRuns)
+      .where(eq(caseloadTwinRuns.status, 'completed'))
+      .orderBy(desc(caseloadTwinRuns.createdAt))
+      .limit(1);
+    return run ?? null;
+  }
+}
+
+export const caseloadTwinService = new CaseloadTwinService();

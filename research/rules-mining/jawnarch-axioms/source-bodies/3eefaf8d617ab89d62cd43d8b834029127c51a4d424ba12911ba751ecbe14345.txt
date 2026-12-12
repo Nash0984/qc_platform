@@ -1,0 +1,471 @@
+/**
+ * CAP Overdue Sweep Service — 7 CFR § 275.16
+ * ============================================
+ * Scans `corrective_action_plans` for approaching and overdue deadlines,
+ * sends BAR-style email notifications to QC supervisors, program admins,
+ * and the plan's responsible `submittedBy` user, then appends a
+ * cryptographic audit-ledger entry for every notification fired.
+ *
+ * Notification channels:
+ *   - Approaching (≤14 days): eligibilityWorkerReminderTemplate →
+ *       QC supervisors + program_admin + submittedBy user
+ *   - Overdue:               overdueAlertTemplate → eligibility workers/QC supervisors
+ *                            supervisorReviewPromptTemplate → program admins
+ *
+ * Idempotency: tracked via metadata JSONB on the CAP row itself
+ *   (metadata.approachingAlertSentAt / metadata.overdueAlertSentAt).
+ *   A CAP is skipped if an alert was sent within the past 24 hours.
+ *   This avoids fabricating case linkages (supervisor_alerts requires an
+ *   integer case_id FK that CAPs don't have).
+ *
+ * Callable contract:
+ *   const result = await runCAPOverdueSweep(tenantId, jurisdictionId);
+ *   // result: { approaching, overdue, alerted, errors }
+ *
+ * Regulatory basis: 7 CFR § 275.16 — FNS-mandated CAP submission timeline.
+ *
+ * Window: 14 days approaching (extended from 7 to give submittedBy user
+ * sufficient lead time per Task #748).
+ */
+
+import {
+  getTenantDb,
+  runWithTenantContext,
+  tenantContextStore,
+} from '../../api/db';
+import { sql, and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import {
+  users,
+  jawnIeeUserAssignments,
+} from '../../shared/models/auth';
+import { IEE_USER_ASSIGNMENT_ROLES } from '../../shared/auth/ieeProductAssignments';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../../api/shared/logger.service';
+import { emailService } from '../../communications/notifications/email.service';
+import { eligibilityWorkerReminderTemplate } from '../../communications/templates/bar/eligibilityWorkerReminder';
+import { overdueAlertTemplate } from '../../communications/templates/bar/overdueAlert';
+import { supervisorReviewPromptTemplate } from '../../communications/templates/bar/supervisorReviewPrompt';
+import { getAppBaseUrl } from '../../api/utils/appUrl';
+
+const LOG_CTX = '[CAPOverdueSweep]';
+const CFR_CITATION = '7 CFR § 275.16 — CAP compliance deadline';
+
+/** Days before due_date at which approaching alerts fire (Task #748 — extended to 14). */
+export const CAP_APPROACHING_WINDOW_DAYS = 14;
+
+/** Roles that receive CAP deadline notifications */
+const NOTIFY_APPROACHING_ROLES = ['qc_supervisor', 'supervisor'];
+const NOTIFY_OVERDUE_ROLES = [
+  'qc_supervisor',
+  'supervisor',
+  'eligibility_worker',
+];
+const NOTIFY_SUPERVISOR_ROLES = ['supervisor'];
+
+export interface CAPSweepResult {
+  approaching: number;
+  overdue: number;
+  alerted: number;
+  errors: number;
+}
+
+/** Lookup email recipients for a given tenant scoped to specified roles. */
+async function getRecipientEmails(
+  tenantId: string,
+  roles: string[],
+): Promise<string[]> {
+  const assignedRoles = roles.filter((role) =>
+    IEE_USER_ASSIGNMENT_ROLES.includes(
+      role as (typeof IEE_USER_ASSIGNMENT_ROLES)[number],
+    ),
+  ) as (typeof IEE_USER_ASSIGNMENT_ROLES)[number][];
+  if (assignedRoles.length === 0) return [];
+  const rows = await getTenantDb()
+    .select({ email: users.email })
+    .from(users)
+    .innerJoin(
+      jawnIeeUserAssignments,
+      eq(jawnIeeUserAssignments.userId, users.id),
+    )
+    .where(
+      and(
+        eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+        eq(jawnIeeUserAssignments.tenantId, tenantId),
+        eq(jawnIeeUserAssignments.status, 'active'),
+        isNull(jawnIeeUserAssignments.revokedAt),
+        inArray(jawnIeeUserAssignments.role, assignedRoles),
+        isNotNull(users.email),
+        eq(users.isActive, true),
+      ),
+    );
+  return rows.map((r) => r.email).filter((e): e is string => Boolean(e));
+}
+
+/** Send an email via the BAR pipeline, swallowing EmailNotConfiguredError gracefully. */
+async function trySendEmail(params: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<void> {
+  try {
+    await emailService.sendEmail(params);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (
+      message.includes('not configured') ||
+      message.includes('EmailNotConfigured')
+    ) {
+      logger.warn(`${LOG_CTX} Email not configured — notification skipped`, {
+        to: params.to,
+      });
+    } else {
+      throw err;
+    }
+  }
+}
+
+/**
+ * Execute the CAP overdue sweep.
+ *
+ * Fired nightly by `scheduleCAPOverdueSweep()` in NotificationScheduler with
+ * an explicit tenant scope; also directly invocable from integration tests and
+ * CLI scripts.
+ *
+ * A tenant ID is required when called outside an existing request or job
+ * context. The scheduled caller must provide it so every query is executed on
+ * a connection with the tenant RLS GUC installed.
+ */
+export async function runCAPOverdueSweep(
+  tenantId?: string,
+  jurisdictionId?: string,
+): Promise<CAPSweepResult> {
+  const currentContext = tenantContextStore.getStore();
+  if (tenantId && currentContext?.tenantId !== tenantId) {
+    return runWithTenantContext(tenantId, jurisdictionId, () =>
+      runCAPOverdueSweep(),
+    );
+  }
+  if (!currentContext) {
+    throw new Error(
+      'CAP overdue sweep requires an explicit tenant ID or an existing tenant RLS context',
+    );
+  }
+
+  const scopedTenantId = currentContext.tenantId;
+  const scopedJurisdictionId = currentContext.jurisdictionId ?? null;
+  const tenantDb = getTenantDb();
+  let approaching = 0;
+  let overdue = 0;
+  let alerted = 0;
+  let errors = 0;
+
+  const now = new Date();
+  const cutoff24h = new Date(now.getTime() - 24 * 3_600_000).toISOString();
+
+  // ── Approaching: due within next 14 days, not already alerted within 24 h ──
+  // Window extended from 7→14 days (Task #748) to give submittedBy user lead time.
+  const approachingRows = await tenantDb.execute(sql`
+    SELECT id, tenant_id, cap_number, jurisdiction_code, due_date,
+           CEIL(EXTRACT(EPOCH FROM (due_date - NOW())) / 86400)::int AS days_until,
+           submitted_by,
+           metadata
+    FROM corrective_action_plans
+    WHERE tenant_id = ${scopedTenantId}
+      AND (${scopedJurisdictionId}::text IS NULL OR jurisdiction_id = ${scopedJurisdictionId})
+      AND status NOT IN ('closed', 'withdrawn')
+      AND due_date > NOW()
+      AND due_date <= NOW() + INTERVAL '14 days'
+      AND (
+        metadata->>'approachingAlertSentAt' IS NULL
+        OR (metadata->>'approachingAlertSentAt')::timestamptz < ${cutoff24h}::timestamptz
+      )
+  `);
+
+  for (const row of approachingRows.rows) {
+    const capId = String((row as Record<string, unknown>).id);
+    const capNumber = String((row as Record<string, unknown>).cap_number);
+    const jurisdictionCode = String(
+      (row as Record<string, unknown>).jurisdiction_code,
+    );
+    const daysUntil = Number((row as Record<string, unknown>).days_until ?? 1);
+    const dueDate = new Date(String((row as Record<string, unknown>).due_date));
+    const submittedById = (row as Record<string, unknown>).submitted_by as
+      string | null;
+
+    try {
+      // Role-based recipients (qc_supervisor + program_admin)
+      const roleRecipients = await getRecipientEmails(
+        scopedTenantId,
+        NOTIFY_APPROACHING_ROLES,
+      );
+
+      // submittedBy user — look up by user ID if present
+      let submittedByEmail: string | null = null;
+      if (submittedById) {
+        const [submitterRow] = await tenantDb
+          .select({ email: users.email })
+          .from(users)
+          .innerJoin(
+            jawnIeeUserAssignments,
+            eq(jawnIeeUserAssignments.userId, users.id),
+          )
+          .where(
+            and(
+              eq(users.id, submittedById),
+              eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+              eq(jawnIeeUserAssignments.tenantId, scopedTenantId),
+              eq(jawnIeeUserAssignments.status, 'active'),
+              isNull(jawnIeeUserAssignments.revokedAt),
+              inArray(
+                jawnIeeUserAssignments.role,
+                [...IEE_USER_ASSIGNMENT_ROLES],
+              ),
+              isNotNull(users.email),
+              eq(users.isActive, true),
+            ),
+          )
+          .limit(1);
+        submittedByEmail = submitterRow?.email ?? null;
+      }
+
+      // De-duplicate: submittedBy may already be in role recipients
+      const allRecipients = Array.from(
+        new Set([
+          ...roleRecipients,
+          ...(submittedByEmail ? [submittedByEmail] : []),
+        ]),
+      );
+
+      for (const email of allRecipients) {
+        const recipientName =
+          submittedByEmail === email && !roleRecipients.includes(email)
+            ? 'CAP Responsible Officer'
+            : 'QC Supervisor';
+        const tpl = eligibilityWorkerReminderTemplate({
+          eligibilityWorkerName: recipientName,
+          caseId: capNumber,
+          checkpointName: `CAP Compliance Deadline (${jurisdictionCode})`,
+          dueDate: dueDate.toISOString().slice(0, 10),
+          daysUntil,
+        });
+        await trySendEmail({ to: email, ...tpl });
+      }
+
+      // Mark alert sent on the CAP row (idempotency guard)
+      await tenantDb.execute(sql`
+        UPDATE corrective_action_plans
+        SET metadata = COALESCE(metadata, '{}'::jsonb) ||
+                       jsonb_build_object('approachingAlertSentAt', ${now.toISOString()}::text)
+        WHERE id = ${capId}
+          AND tenant_id = ${scopedTenantId}
+          AND (${scopedJurisdictionId}::text IS NULL OR jurisdiction_id = ${scopedJurisdictionId})
+      `);
+
+      await auditLogService.log({
+        userId: 'system',
+        action: 'CAP_APPROACHING_DEADLINE_ALERT',
+        resource: 'corrective_action_plans',
+        resourceId: capId,
+        details: {
+          capNumber,
+          daysUntil,
+          dueDate: dueDate.toISOString(),
+          jurisdictionCode,
+          submittedBy: submittedById ?? null,
+          recipientCount: allRecipients.length,
+          submittedByNotified: submittedByEmail !== null,
+          windowDays: CAP_APPROACHING_WINDOW_DAYS,
+          statutoryCitation: CFR_CITATION,
+        },
+        complianceFramework: '7CFR_275_16',
+        tenantId: scopedTenantId,
+        waitForPersistence: true,
+      });
+
+      approaching++;
+      alerted++;
+      logger.info(
+        `${LOG_CTX} Approaching alert sent for CAP ${capNumber} (${daysUntil} day(s), ` +
+          `submittedBy=${submittedByEmail ? 'notified' : 'none'})`,
+        {
+          capId,
+          tenantId: scopedTenantId,
+          recipientCount: allRecipients.length,
+        },
+      );
+    } catch (err) {
+      logger.error(`${LOG_CTX} Error processing approaching CAP ${capId}`, {
+        error: err,
+      });
+      errors++;
+    }
+  }
+
+  // ── Overdue: past due_date, not already alerted within 24 h ────────────────
+  const overdueRows = await tenantDb.execute(sql`
+    SELECT id, tenant_id, cap_number, jurisdiction_code, due_date,
+           CEIL(EXTRACT(EPOCH FROM (NOW() - due_date)) / 86400)::int AS days_overdue,
+           submitted_by,
+           metadata
+    FROM corrective_action_plans
+    WHERE tenant_id = ${scopedTenantId}
+      AND (${scopedJurisdictionId}::text IS NULL OR jurisdiction_id = ${scopedJurisdictionId})
+      AND status NOT IN ('closed', 'withdrawn')
+      AND due_date < NOW()
+      AND (
+        metadata->>'overdueAlertSentAt' IS NULL
+        OR (metadata->>'overdueAlertSentAt')::timestamptz < ${cutoff24h}::timestamptz
+      )
+  `);
+
+  for (const row of overdueRows.rows) {
+    const capId = String((row as Record<string, unknown>).id);
+    const capNumber = String((row as Record<string, unknown>).cap_number);
+    const jurisdictionCode = String(
+      (row as Record<string, unknown>).jurisdiction_code,
+    );
+    const daysOverdue = Math.ceil(
+      Number((row as Record<string, unknown>).days_overdue ?? 0),
+    );
+    const dueDate = new Date(String((row as Record<string, unknown>).due_date));
+    const isUrgent = daysOverdue > 30;
+    const overdueSubmittedById = (row as Record<string, unknown>)
+      .submitted_by as string | null;
+
+    try {
+      let baseUrl = 'http://localhost:5000';
+      try {
+        baseUrl = getAppBaseUrl();
+      } catch {
+        // non-production fallback
+      }
+      const dashboardLink = `${baseUrl}/supervisor/qc`;
+
+      // EligibilityWorker/QC channel — overdueAlertTemplate
+      const overdueRoleRecipients = await getRecipientEmails(
+        scopedTenantId,
+        NOTIFY_OVERDUE_ROLES,
+      );
+
+      // submittedBy user — notify them of overdue status (same pattern as approaching)
+      let overdueSubmittedByEmail: string | null = null;
+      if (overdueSubmittedById) {
+        const [submitterRow] = await tenantDb
+          .select({ email: users.email })
+          .from(users)
+          .innerJoin(
+            jawnIeeUserAssignments,
+            eq(jawnIeeUserAssignments.userId, users.id),
+          )
+          .where(
+            and(
+              eq(users.id, overdueSubmittedById),
+              eq(jawnIeeUserAssignments.productId, 'jawn_iee'),
+              eq(jawnIeeUserAssignments.tenantId, scopedTenantId),
+              eq(jawnIeeUserAssignments.status, 'active'),
+              isNull(jawnIeeUserAssignments.revokedAt),
+              inArray(
+                jawnIeeUserAssignments.role,
+                [...IEE_USER_ASSIGNMENT_ROLES],
+              ),
+              isNotNull(users.email),
+              eq(users.isActive, true),
+            ),
+          )
+          .limit(1);
+        overdueSubmittedByEmail = submitterRow?.email ?? null;
+      }
+
+      // De-duplicate submittedBy from role recipients
+      const allOverdueRecipients = Array.from(
+        new Set([
+          ...overdueRoleRecipients,
+          ...(overdueSubmittedByEmail ? [overdueSubmittedByEmail] : []),
+        ]),
+      );
+
+      for (const email of allOverdueRecipients) {
+        const tpl = overdueAlertTemplate({
+          recipientName: 'QC Supervisor',
+          checkpointName: `CAP Compliance Deadline (${jurisdictionCode})`,
+          caseId: capNumber,
+          daysOverdue,
+          isUrgent,
+        });
+        await trySendEmail({ to: email, ...tpl });
+      }
+
+      // Supervisor channel — supervisorReviewPromptTemplate (program_admin only)
+      const supervisorRecipients = await getRecipientEmails(
+        scopedTenantId,
+        NOTIFY_SUPERVISOR_ROLES,
+      );
+      for (const email of supervisorRecipients) {
+        const reviewDeadline = new Date(now.getTime() + 2 * 86_400_000)
+          .toISOString()
+          .slice(0, 10);
+        const tpl = supervisorReviewPromptTemplate({
+          supervisorName: 'Program Director',
+          anonymizedCaseId: capNumber,
+          reviewDeadline,
+          dashboardLink,
+        });
+        await trySendEmail({ to: email, ...tpl });
+      }
+
+      // Mark alert sent on the CAP row (idempotency guard)
+      await tenantDb.execute(sql`
+        UPDATE corrective_action_plans
+        SET metadata = COALESCE(metadata, '{}'::jsonb) ||
+                       jsonb_build_object('overdueAlertSentAt', ${now.toISOString()}::text)
+        WHERE id = ${capId}
+          AND tenant_id = ${scopedTenantId}
+          AND (${scopedJurisdictionId}::text IS NULL OR jurisdiction_id = ${scopedJurisdictionId})
+      `);
+
+      await auditLogService.log({
+        userId: 'system',
+        action: 'CAP_OVERDUE_ALERT',
+        resource: 'corrective_action_plans',
+        resourceId: capId,
+        details: {
+          capNumber,
+          daysOverdue,
+          dueDate: dueDate.toISOString(),
+          isUrgent,
+          jurisdictionCode,
+          submittedBy: overdueSubmittedById ?? null,
+          submittedByNotified: overdueSubmittedByEmail !== null,
+          overdueRecipientCount: allOverdueRecipients.length,
+          supervisorRecipientCount: supervisorRecipients.length,
+          statutoryCitation: CFR_CITATION,
+        },
+        complianceFramework: '7CFR_275_16',
+        tenantId: scopedTenantId,
+        waitForPersistence: true,
+      });
+
+      overdue++;
+      alerted++;
+      logger.warn(
+        `${LOG_CTX} Overdue alert sent for CAP ${capNumber} (${daysOverdue} day(s) past deadline, ` +
+          `submittedBy=${overdueSubmittedByEmail ? 'notified' : 'none'})`,
+        { capId, tenantId: scopedTenantId, isUrgent },
+      );
+    } catch (err) {
+      logger.error(`${LOG_CTX} Error processing overdue CAP ${capId}`, {
+        error: err,
+      });
+      errors++;
+    }
+  }
+
+  logger.info(`${LOG_CTX} Sweep complete`, {
+    approaching,
+    overdue,
+    alerted,
+    errors,
+  });
+  return { approaching, overdue, alerted, errors };
+}

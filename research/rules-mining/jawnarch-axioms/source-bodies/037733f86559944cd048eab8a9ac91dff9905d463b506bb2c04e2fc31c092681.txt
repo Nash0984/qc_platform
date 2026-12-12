@@ -1,0 +1,277 @@
+// Task #9322 — Per-tenant AI provider configuration management (ADR-064)
+// GET  /api/admin/tenant-ai-configs        — platform_admin: list all tenants + AI config
+// PUT  /api/admin/tenant-ai-configs/:id    — platform_admin: upsert tenant AI config
+
+import { Router, type Request, type Response } from 'express';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { createLogger } from '../shared/logger.service';
+import { db } from '../db';
+import { safeError } from '../utils/safeErrorMessage';
+
+const logger = createLogger('adminTenantAiConfigs');
+const router = Router();
+
+router.use(requireAuth);
+
+// ─── Types ──────────────────────────────────────────────────────────────────
+
+interface TenantAiConfigRow extends Record<string, unknown> {
+  tenant_id: string;
+  tenant_name: string | null;
+  ai_provider: string | null;
+  ai_model: string | null;
+  ai_base_url: string | null;
+  embed_provider: string | null;
+  embed_model: string | null;
+  embed_base_url: string | null;
+  updated_at: string | null;
+}
+
+// ─── Validation ─────────────────────────────────────────────────────────────
+
+const UpsertAiConfigBody = z.object({
+  aiProvider: z.string().max(32).nullable().optional(),
+  aiModel: z.string().max(128).nullable().optional(),
+  aiBaseUrl: z.string().url().max(512).nullable().optional(),
+  embedProvider: z.string().max(32).nullable().optional(),
+  embedModel: z.string().max(128).nullable().optional(),
+  embedBaseUrl: z.string().url().max(512).nullable().optional(),
+});
+
+// ─── GET /tenant-ai-configs ─────────────────────────────────────────────────
+// platform_admin only — returns all tenants with their AI config (or nulls when unset)
+
+router.get(
+  '/tenant-ai-configs',
+  requireMinimumRole('platform_admin'),
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await db.execute<TenantAiConfigRow>(sql`
+        SELECT
+          t.id           AS tenant_id,
+          t.name         AS tenant_name,
+          c.ai_provider,
+          c.ai_model,
+          c.ai_base_url,
+          c.embed_provider,
+          c.embed_model,
+          c.embed_base_url,
+          c.updated_at
+        FROM tenants t
+        LEFT JOIN tenant_ai_configs c ON c.tenant_id = t.id
+        ORDER BY t.name NULLS LAST, t.id
+      `);
+
+      const configs = (result.rows ?? []).map((r) => ({
+        tenantId: r.tenant_id,
+        tenantName: r.tenant_name ?? r.tenant_id,
+        aiProvider: r.ai_provider ?? null,
+        aiModel: r.ai_model ?? null,
+        aiBaseUrl: r.ai_base_url ?? null,
+        embedProvider: r.embed_provider ?? null,
+        embedModel: r.embed_model ?? null,
+        embedBaseUrl: r.embed_base_url ?? null,
+        updatedAt: r.updated_at ?? null,
+      }));
+
+      res.json({ configs });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to list tenant AI configs');
+      logger.error('[adminTenantAiConfigs] GET /tenant-ai-configs failed', {
+        error: msg,
+      });
+      res
+        .status(500)
+        .json({ error: 'TENANT_AI_CONFIG_LIST_FAILED', detail: msg });
+    }
+  }),
+);
+
+// ─── PUT /tenant-ai-configs/:tenantId ───────────────────────────────────────
+// platform_admin only — upsert a tenant's AI provider settings, then bust cache
+
+router.put(
+  '/tenant-ai-configs/:tenantId',
+  requireMinimumRole('platform_admin'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const { tenantId: tenantIdRaw } = req.params as Record<string, string>;
+    const tenantId = String(tenantIdRaw);
+    if (!tenantId) {
+      res.status(400).json({ error: 'MISSING_TENANT_ID' });
+      return;
+    }
+
+    const parsed = UpsertAiConfigBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'INVALID_BODY',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const {
+      aiProvider,
+      aiModel,
+      aiBaseUrl,
+      embedProvider,
+      embedModel,
+      embedBaseUrl,
+    } = parsed.data;
+
+    // Verify the tenant exists
+    const tenantCheck = await db.execute<{ id: string }>(sql`
+      SELECT id FROM tenants WHERE id = ${tenantId} LIMIT 1
+    `);
+    if ((tenantCheck.rows ?? []).length === 0) {
+      res.status(404).json({ error: 'TENANT_NOT_FOUND', tenantId });
+      return;
+    }
+
+    const modifiedBy = (req.user as { id?: string } | undefined)?.id ?? null;
+
+    try {
+      await db.execute(sql`
+        INSERT INTO tenant_ai_configs
+          (tenant_id, ai_provider, ai_model, ai_base_url, embed_provider, embed_model, embed_base_url, updated_at)
+        VALUES
+          (${tenantId}, ${aiProvider ?? null}, ${aiModel ?? null}, ${aiBaseUrl ?? null},
+           ${embedProvider ?? null}, ${embedModel ?? null}, ${embedBaseUrl ?? null}, NOW())
+        ON CONFLICT (tenant_id) DO UPDATE SET
+          ai_provider    = EXCLUDED.ai_provider,
+          ai_model       = EXCLUDED.ai_model,
+          ai_base_url    = EXCLUDED.ai_base_url,
+          embed_provider = EXCLUDED.embed_provider,
+          embed_model    = EXCLUDED.embed_model,
+          embed_base_url = EXCLUDED.embed_base_url,
+          updated_at     = NOW()
+      `);
+
+
+      auditLogService
+        .log({
+          userId: modifiedBy ?? 'system',
+          action: 'TENANT_AI_CONFIG_UPSERT',
+          resource: 'tenant_ai_configs',
+          resourceId: tenantId,
+          details: {
+            tenantId,
+            aiProvider,
+            aiModel,
+            aiBaseUrl,
+            embedProvider,
+            embedModel,
+            embedBaseUrl,
+          },
+          success: true,
+        })
+        .catch((auditErr: unknown) => {
+          logger.warn('[adminTenantAiConfigs] Audit log write failed', {
+            error: safeError(auditErr, 'audit log write failed'),
+          });
+        });
+
+      logger.info('[adminTenantAiConfigs] AI config upserted', {
+        tenantId,
+        modifiedBy,
+      });
+
+      res.json({
+        success: true,
+        tenantId,
+        message: 'Tenant AI configuration saved',
+      });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to upsert tenant AI config');
+      logger.error(
+        '[adminTenantAiConfigs] PUT /tenant-ai-configs/:tenantId failed',
+        {
+          error: msg,
+          tenantId,
+        },
+      );
+      res
+        .status(500)
+        .json({ error: 'TENANT_AI_CONFIG_UPSERT_FAILED', detail: msg });
+    }
+  }),
+);
+
+// ─── DELETE /tenant-ai-configs/:tenantId ────────────────────────────────────
+// platform_admin only — removes the override row so the tenant inherits the
+// platform-wide AI_PROVIDER env var (i.e. "reset to global default")
+
+router.delete(
+  '/tenant-ai-configs/:tenantId',
+  requireMinimumRole('platform_admin'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const { tenantId: tenantIdRaw } = req.params as Record<string, string>;
+    const tenantId = String(tenantIdRaw);
+    if (!tenantId) {
+      res.status(400).json({ error: 'MISSING_TENANT_ID' });
+      return;
+    }
+
+    // Verify the tenant exists
+    const tenantCheck = await db.execute<{ id: string }>(sql`
+      SELECT id FROM tenants WHERE id = ${tenantId} LIMIT 1
+    `);
+    if ((tenantCheck.rows ?? []).length === 0) {
+      res.status(404).json({ error: 'TENANT_NOT_FOUND', tenantId });
+      return;
+    }
+
+    const modifiedBy = (req.user as { id?: string } | undefined)?.id ?? null;
+
+    try {
+      await db.execute(sql`
+        DELETE FROM tenant_ai_configs WHERE tenant_id = ${tenantId}
+      `);
+
+
+      auditLogService
+        .log({
+          userId: modifiedBy ?? 'system',
+          action: 'TENANT_AI_CONFIG_RESET',
+          resource: 'tenant_ai_configs',
+          resourceId: tenantId,
+          details: { tenantId, action: 'reset_to_global_default' },
+          success: true,
+        })
+        .catch((auditErr: unknown) => {
+          logger.warn('[adminTenantAiConfigs] Audit log write failed', {
+            error: safeError(auditErr, 'audit log write failed'),
+          });
+        });
+
+      logger.info('[adminTenantAiConfigs] AI config reset to global default', {
+        tenantId,
+        modifiedBy,
+      });
+
+      res.json({
+        success: true,
+        tenantId,
+        message: 'Tenant AI configuration reset to global default',
+      });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to reset tenant AI config');
+      logger.error(
+        '[adminTenantAiConfigs] DELETE /tenant-ai-configs/:tenantId failed',
+        {
+          error: msg,
+          tenantId,
+        },
+      );
+      res
+        .status(500)
+        .json({ error: 'TENANT_AI_CONFIG_RESET_FAILED', detail: msg });
+    }
+  }),
+);
+
+export default router;

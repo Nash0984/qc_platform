@@ -1,0 +1,90 @@
+import { asyncHandler } from '../../middleware/errorHandler';
+import { Router, Request, Response } from 'express';
+import { logger } from '../../shared/logger.service';
+import { requireRole } from '../../middleware/auth';
+import { documentTypeTrainingService } from '../../../documents/classification/documentTypeTraining.service';
+import { safeError } from '../../utils/safeErrorMessage';
+
+export const documentTrainingRouter = Router();
+
+/** @apiDoc {"title":"Create Feedback","auth":"role-restricted","description":"Creates a new feedback record. Requires appropriate role."} */
+documentTrainingRouter.post(
+  '/feedback',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response): Promise<unknown> => {
+    try {
+      const {
+        documentId,
+        originalClassification,
+        correctedClassification,
+        feedbackReason,
+      } = req.body;
+
+      if (!documentId || !originalClassification || !correctedClassification) {
+        return res.status(400).json({
+          success: false,
+          error: 'Missing required fields',
+        });
+      }
+
+      const result = await documentTypeTrainingService.submitFeedback(
+        documentId,
+        originalClassification,
+        correctedClassification,
+        feedbackReason || '',
+        req.user?.id?.toString() || '1',
+      );
+
+      res.status(result.success ? 200 : 400).json(result);
+    } catch (error: unknown) {
+      logger.error('Failed to submit feedback', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to submit feedback.',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Stats","auth":"role-restricted","description":"Returns a list of stats records in the Documents domain. Requires appropriate role."} */
+documentTrainingRouter.get(
+  '/stats',
+  requireRole('supervisor', 'program_admin'),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const stats = await documentTypeTrainingService.getTrainingStats();
+      res.status(200).json({ success: true, ...stats });
+    } catch (error: unknown) {
+      logger.error('Failed to get training stats', {
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({ success: false, error: 'Failed to get stats.' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Categories","auth":"role-restricted","description":"Returns a list of categories records in the Documents domain. Requires appropriate role."} */
+documentTrainingRouter.get(
+  '/categories',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const categories = documentTypeTrainingService.getDocumentCategories();
+      res.status(200).json({ success: true, categories });
+    } catch (_error: unknown) {
+      res
+        .status(500)
+        .json({ success: false, error: 'Failed to get categories.' });
+    }
+  }),
+);

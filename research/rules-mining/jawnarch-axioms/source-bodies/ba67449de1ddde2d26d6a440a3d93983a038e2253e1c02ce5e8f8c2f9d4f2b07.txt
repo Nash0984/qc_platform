@@ -1,0 +1,84 @@
+import { validateIeeRuntimeDatabaseUrl } from '../databaseUrlContract';
+
+const HELIUM_DATABASE_NAME = 'heliumdb';
+const MANAGED_ADMIN_ROLE = 'postgres';
+const RUNTIME_ROLE = 'jawn_iee_runtime';
+const IDENTITY_QUERY_PARAMETERS = [
+  'user',
+  'username',
+  'password',
+  'role',
+  'database',
+  'dbname',
+  'host',
+  'hostaddr',
+  'port',
+  'service',
+  'servicefile',
+  'options',
+] as const;
+
+export interface IeeDevelopmentDatabaseConfig {
+  databaseUrl: string;
+  physicalDatabaseName: string;
+}
+
+function decode(value: string, setting: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw new Error(`${setting} contains invalid URL encoding`);
+  }
+}
+
+/** Build a restricted IEE URL from Helium's managed endpoint and a fresh login secret. */
+export function resolveIeeDevelopmentDatabaseConfig(
+  env: Readonly<Record<string, string | undefined>>,
+): IeeDevelopmentDatabaseConfig {
+  const managedUrlValue = env.DATABASE_URL;
+  const runtimePassword = env.JAWN_IEE_RUNTIME_PASSWORD;
+  if (!managedUrlValue) {
+    throw new Error(
+      'DATABASE_URL is required to identify the Helium development database',
+    );
+  }
+  if (!runtimePassword || runtimePassword.length < 32 || /\s|\0/u.test(runtimePassword)) {
+    throw new Error(
+      'JAWN_IEE_RUNTIME_PASSWORD must be a fresh password of at least 32 characters',
+    );
+  }
+
+  let managedUrl: URL;
+  try {
+    managedUrl = new URL(managedUrlValue);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL');
+  }
+  if (!['postgres:', 'postgresql:'].includes(managedUrl.protocol)) {
+    throw new Error('DATABASE_URL must identify a PostgreSQL connection');
+  }
+  if (
+    !managedUrl.hostname ||
+    decode(managedUrl.username, 'DATABASE_URL') !== MANAGED_ADMIN_ROLE ||
+    decode(managedUrl.pathname.slice(1), 'DATABASE_URL') !== HELIUM_DATABASE_NAME
+  ) {
+    throw new Error(
+      'DATABASE_URL must identify the managed postgres login on heliumdb',
+    );
+  }
+
+  for (const parameter of IDENTITY_QUERY_PARAMETERS) {
+    managedUrl.searchParams.delete(parameter);
+  }
+  managedUrl.username = RUNTIME_ROLE;
+  managedUrl.password = runtimePassword;
+  managedUrl.pathname = `/${HELIUM_DATABASE_NAME}`;
+
+  return {
+    databaseUrl: validateIeeRuntimeDatabaseUrl(
+      managedUrl.toString(),
+      HELIUM_DATABASE_NAME,
+    ),
+    physicalDatabaseName: HELIUM_DATABASE_NAME,
+  };
+}

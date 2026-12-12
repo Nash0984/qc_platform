@@ -1,0 +1,66 @@
+/**
+ * jurisdictionUtils.ts — NSE jurisdiction routing helpers
+ *
+ * Utilities for mapping canonical (intake-layer) program codes to the
+ * state-specific program codes stored in the `formal_rules` table.
+ *
+ * Background
+ * ----------
+ * The intake layer uses uppercase canonical codes (SNAP, TANF, MEDICAID,
+ * LIHEAP).  State-specific DB axioms use a `{state_lower}_{program_lower}`
+ * convention.  NYC is an exception: TANF maps to `nyc_sna` (Safety Net
+ * Assistance) because SNA is 100% state-funded and is NOT subject to the
+ * 60-month federal TANF clock (42 U.S.C. § 601 / NY SSL § 157–159).
+ *
+ * This module is kept separate so that `resolveStateAxiomProgramCode` is
+ * unit-testable without importing the full NSE pipeline.
+ */
+
+/**
+ * Maps an intake-layer programCode to the canonical DB programCode used in
+ * `formal_rules.programCode` for state-specific axioms.
+ *
+ * @param jurisdictionCode   - Resolved jurisdiction code from PipelineContext (e.g. 'NYC', 'NY', 'MD').
+ * @param programCode - Canonical intake program code (e.g. 'SNAP', 'TANF', 'MEDICAID', 'LIHEAP').
+ * @returns           - The DB-level programCode for state axiom queries.
+ *
+ * @example
+ *   resolveStateAxiomProgramCode('NYC', 'SNAP')                   // → 'nyc_snap'
+ *   resolveStateAxiomProgramCode('NYC', 'TANF')                   // → 'nyc_sna'
+ *   resolveStateAxiomProgramCode('NYC', 'MEDICAID')               // → 'nyc_medicaid'
+ *   resolveStateAxiomProgramCode('NYC', 'LIHEAP')                 // → 'nyc_liheap'
+ *   resolveStateAxiomProgramCode('NY',  'SNAP')                   // → 'ny_snap'
+ *   resolveStateAxiomProgramCode('MD',  'SNAP')                   // → 'md_snap'
+ *   resolveStateAxiomProgramCode('CHI', 'CHI_UBR')                // → 'CHI_UBR'
+ *   resolveStateAxiomProgramCode('CHI', 'COOK_SENIOR_EXEMPTION')  // → 'COOK_SENIOR_EXEMPTION'
+ */
+export function resolveStateAxiomProgramCode(
+  jurisdictionCode: string,
+  programCode: string,
+): string {
+  const state = jurisdictionCode.toUpperCase();
+  const program = programCode.toUpperCase();
+
+  if (state === 'NYC') {
+    // NYC Safety Net Assistance replaces federal TANF (NY SSL §§ 157–165).
+    // All other NYC programs follow the standard {state}_{program} prefix.
+    const NYC_PROGRAM_MAP: Record<string, string> = {
+      SNAP: 'nyc_snap',
+      TANF: 'nyc_sna',
+      MEDICAID: 'nyc_medicaid',
+      LIHEAP: 'nyc_liheap',
+    };
+    return NYC_PROGRAM_MAP[program] ?? `nyc_${program.toLowerCase()}`;
+  }
+
+  if (state === 'CHI') {
+    // CHI city and COOK county programs already carry the full canonical program
+    // code as stored in formal_rules.programCode (e.g. 'CHI_UBR', 'COOK_HOMEOWNER_EXEMPTION').
+    // Unlike state programs (which are stored as '{state}_{program}'), CHI axioms
+    // are seeded with the programCode as the primary key — no prefix transformation needed.
+    // Returning the code directly here ensures stageLoad finds the correct axiom rows.
+    return program;
+  }
+
+  return `${state.toLowerCase()}_${program.toLowerCase()}`;
+}

@@ -1,0 +1,17 @@
+/**
+ * seedJurisdictionExtendedData — RETIRED
+ *
+ * This seed has been converted to a proper one-time SQL migration:
+ *   migrations/20260723000000_jurisdiction_extended_data_backfill.sql
+ *
+ * WHY: Seeds re-run on every startup and silently overwrite admin edits.
+ * A migration runs exactly once at deploy time and fails loudly (RAISE EXCEPTION)
+ * if any jurisdiction_profiles row is missing — catching the gap before production
+ * traffic hits it instead of at runtime.
+ *
+ * This file is kept as a tombstone so any stale import sites produce a clear
+ * TS error ("seedJurisdictionExtendedData is not exported") rather than a
+ * silent no-op. Delete this file once no external references remain.
+ */
+
+export {};

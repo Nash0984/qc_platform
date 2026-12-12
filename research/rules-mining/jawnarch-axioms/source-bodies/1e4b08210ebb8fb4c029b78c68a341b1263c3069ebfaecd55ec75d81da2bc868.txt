@@ -1,0 +1,440 @@
+/**
+ * Z3 Rule Skip Alert Sweep
+ * ========================
+ * Hourly sweep (registered in NotificationScheduler) that escalates
+ * unacknowledged Z3 rule skip events to platform_admin users via email when
+ * those events have been sitting in the database for longer than the configured
+ * threshold (default 24 h, overridable via Z3_SKIP_ALERT_THRESHOLD_HOURS).
+ *
+ * Background: Task #2220 added a Z3 Health card on /admin/z3-health with an
+ * "Acknowledge & Clear" button.  However, that mechanism relies on an admin
+ * visiting the page.  If no admin visits the page, skips persist indefinitely
+ * without operator action — a NIST SP 800-53 AU-2 compliance gap (security-
+ * relevant events must be observable and acted upon).
+ *
+ * This sweep closes that gap:
+ *
+ *   1. Calls getPersistentSkipStats() to get the current unacknowledged count
+ *      and oldest unacknowledged timestamp from the DB.
+ *   2. If unacknowledged events exceed the stale threshold and have not already
+ *      been alerted this cycle (in-process dedup on oldestUnacknowledgedAt),
+ *      sends email to all active platform_admin users linking to /admin/z3-health.
+ *   3. Writes a signed entry to the cryptographic audit ledger (NIST AU-9).
+ *   4. Tracks the last-alerted oldestUnacknowledgedAt in-process so the same
+ *      set of events does not re-alert on every hourly tick until a new oldest
+ *      event appears (i.e. until an operator acknowledges the current oldest).
+ *
+ * Deduplication strategy:
+ *   In-process tracking of lastAlertedOldestAt. If oldestUnacknowledgedAt has
+ *   not changed since the last alert, dedupSkipped is set and the sweep returns
+ *   early. When a new (older) event becomes the oldest, re-alert fires.
+ *   _resetAlertState() clears this on test setup and server restart scenarios.
+ *
+ * Statutory relevance:
+ *   NIST SP 800-53 AU-2  — security-relevant events must be monitored.
+ *   NIST SP 800-53 AU-6  — audit records must be reviewed and reported.
+ *   7 CFR 273.2(f)       — SNAP eligibility decisions must reflect all
+ *                          required criteria; skipped Z3 constraints may
+ *                          omit a mandatory eligibility rule.
+ */
+
+import { createLogger } from '../../../api/shared/logger.service';
+import { getEnv } from '../../../api/infrastructure/envConfig.service';
+import {
+  emailService,
+  EmailNotConfiguredError,
+} from '../../../communications/notifications/email.service';
+import { createAuditLog } from '../../../compliance/audit/audit.repository';
+import { getPersistentSkipStats } from '../../z3/z3SkipCounter';
+import { Z3_SKIP_ALERT_SWEEP } from '../../../api/config/timeouts';
+import { db } from '../../../api/db';
+import { sql } from 'drizzle-orm';
+
+const log = createLogger('z3SkipAlertSweep');
+
+/** Default re-alert cooldown window in hours (prevents inbox flood per event). */
+const DEFAULT_REALER_INTERVAL_HOURS = 4;
+
+// ── In-process dedup state ─────────────────────────────────────────────────
+// Tracks the oldestUnacknowledgedAt value from the last successful alert.
+// If the oldest event hasn't changed, we skip re-alerting until a new event
+// becomes the oldest (i.e., an operator acknowledged the previous oldest).
+
+let lastAlertedOldestAt: string | null = null;
+
+export interface Z3SkipAlertSweepResult {
+  unacknowledgedCount: number;
+  alertableCount: number;
+  oldestUnacknowledgedAt: string | null;
+  thresholdHours: number;
+  reAlertIntervalHours: number;
+  thresholdExceeded: boolean;
+  dedupSkipped: boolean;
+  adminEmailsFound: number;
+  emailsSent: number;
+  auditLogged: boolean;
+  errors: number;
+}
+
+// ── Email helpers ──────────────────────────────────────────────────────────
+
+async function getPlatformAdminEmails(): Promise<string[]> {
+  const emails = new Set<string>();
+
+  const env = getEnv();
+  const adminEmailsEnv = env.ADMIN_EMAILS;
+  if (adminEmailsEnv) {
+    for (const e of adminEmailsEnv.split(',')) {
+      const trimmed = e.trim();
+      if (trimmed) emails.add(trimmed);
+    }
+  }
+
+  try {
+    const rows = await db.execute<{ email: string }>(sql`
+      SELECT DISTINCT email FROM users
+      WHERE role = 'platform_admin'
+        AND email IS NOT NULL
+        AND email <> ''
+        AND deleted_at IS NULL
+    `);
+    for (const row of rows.rows) {
+      if (row.email) emails.add(row.email);
+    }
+  } catch (dbErr) {
+    log.warn(
+      '[z3SkipAlertSweep] DB query for platform_admin emails failed — using env only',
+      {
+        error: dbErr instanceof Error ? dbErr.message : String(dbErr),
+      },
+    );
+  }
+
+  return Array.from(emails);
+}
+
+function buildEmailHtml(
+  unacknowledgedCount: number,
+  alertableCount: number,
+  oldestUnacknowledgedAt: string,
+  thresholdHours: number,
+): string {
+  const hoursStale = Math.round(
+    (Date.now() - new Date(oldestUnacknowledgedAt).getTime()) /
+      (1_000 * 60 * 60),
+  );
+
+  return `
+    <div style="font-family:sans-serif;max-width:680px;margin:0 auto;color:#222;">
+      <h2 style="color:#b91c1c;">&#9888; JAWN — Z3 Formal Rule Skips Require Acknowledgement</h2>
+      <p>
+        <strong>${alertableCount} Z3 formal rule skip event(s)</strong>
+        have not been acknowledged and have been
+        pending review for over <strong>${hoursStale} hour(s)</strong>
+        (threshold: ${thresholdHours} h).
+        Total unacknowledged: ${unacknowledgedCount}.
+      </p>
+      <p>
+        When a formal rule is skipped, an eligibility constraint was
+        <strong>NOT evaluated</strong> by the Z3 SMT Solver. This may result in
+        incorrect benefit determinations for affected applicants.
+        Immediate operator review is required.
+      </p>
+      <table style="border-collapse:collapse;width:100%;font-size:13px;margin:16px 0;">
+        <tbody>
+          <tr>
+            <td style="padding:6px 10px;border:1px solid #ddd;font-weight:bold;background:#f9fafb;">Total Unacknowledged Events</td>
+            <td style="padding:6px 10px;border:1px solid #ddd;">${unacknowledgedCount}</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 10px;border:1px solid #ddd;font-weight:bold;background:#f9fafb;">Oldest Unacknowledged Event</td>
+            <td style="padding:6px 10px;border:1px solid #ddd;">${oldestUnacknowledgedAt} UTC</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 10px;border:1px solid #ddd;font-weight:bold;background:#f9fafb;">Hours Unresolved</td>
+            <td style="padding:6px 10px;border:1px solid #ddd;">${hoursStale} h</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 10px;border:1px solid #ddd;font-weight:bold;background:#f9fafb;">Alert Threshold</td>
+            <td style="padding:6px 10px;border:1px solid #ddd;">${thresholdHours} h (Z3_SKIP_ALERT_THRESHOLD_HOURS)</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        <strong>Action required:</strong> Log in to the platform and navigate to
+        <strong>Admin &rarr; Z3 System Health</strong>, review the skipped rule events,
+        resolve any affected formal_rules rows, and click
+        &ldquo;Acknowledge &amp; Clear&rdquo; to confirm review.
+      </p>
+      <p>
+        <a href="/admin/z3-health"
+           style="display:inline-block;padding:10px 20px;background:#1d4ed8;color:#fff;
+                  text-decoration:none;border-radius:4px;font-weight:bold;">
+          Review Z3 Skip Events &rarr;
+        </a>
+      </p>
+      <p style="margin-top:24px;font-size:12px;color:#666;">
+        Statutory basis: NIST SP 800-53 AU-2 (audit event coverage) /
+        AU-6 (audit review and reporting) / 7 CFR 273.2(f) (SNAP eligibility criteria).
+        This alert was generated by the JAWN Z3 skip alert sweep
+        (<code>z3SkipAlertSweep.service.ts</code>).
+        Configure the threshold via <code>Z3_SKIP_ALERT_THRESHOLD_HOURS</code>.
+      </p>
+    </div>`;
+}
+
+function buildEmailText(
+  unacknowledgedCount: number,
+  alertableCount: number,
+  oldestUnacknowledgedAt: string,
+  thresholdHours: number,
+): string {
+  const hoursStale = Math.round(
+    (Date.now() - new Date(oldestUnacknowledgedAt).getTime()) /
+      (1_000 * 60 * 60),
+  );
+  return [
+    'JAWN — Z3 Formal Rule Skips Require Acknowledgement',
+    '',
+    `${alertableCount} unacknowledged Z3 rule skip event(s) pending review`,
+    `(total unacknowledged: ${unacknowledgedCount}, oldest pending ${hoursStale} h, threshold: ${thresholdHours} h).`,
+    '',
+    'When a formal rule is skipped, an eligibility constraint was NOT evaluated by',
+    'the Z3 SMT Solver. Incorrect benefit determinations may result.',
+    '',
+    `Oldest unacknowledged event: ${oldestUnacknowledgedAt} UTC`,
+    '',
+    'Action required:',
+    '  1. Log in to the JAWN platform.',
+    '  2. Navigate to Admin > Z3 System Health (/admin/z3-health).',
+    '  3. Review the skipped rule events.',
+    '  4. Click "Acknowledge & Clear" to confirm review.',
+    '',
+    'Statutory basis: NIST SP 800-53 AU-2 / AU-6 / 7 CFR 273.2(f).',
+    `Configure threshold via Z3_SKIP_ALERT_THRESHOLD_HOURS (current: ${thresholdHours} h).`,
+  ].join('\n');
+}
+
+// ── Main sweep function ────────────────────────────────────────────────────
+
+/**
+ * Run the Z3 skip alert sweep.
+ *
+ * Uses getPersistentSkipStats() from z3SkipCounter to read current DB state,
+ * then applies in-process dedup on oldestUnacknowledgedAt to avoid re-alerting
+ * the same cohort of events on every hourly tick.
+ *
+ * Exported so it can be unit-tested independently of the cron schedule.
+ * The scheduler calls this once per hour.
+ */
+export async function runZ3SkipAlertSweep(): Promise<Z3SkipAlertSweepResult> {
+  const env = getEnv();
+  const thresholdHours =
+    env.Z3_SKIP_ALERT_THRESHOLD_HOURS ??
+    Z3_SKIP_ALERT_SWEEP.DEFAULT_THRESHOLD_HOURS;
+  const reAlertIntervalHours = Number(
+    env.Z3_SKIP_ALERT_INTERVAL_HOURS ?? DEFAULT_REALER_INTERVAL_HOURS,
+  );
+
+  const result: Z3SkipAlertSweepResult = {
+    unacknowledgedCount: 0,
+    alertableCount: 0,
+    oldestUnacknowledgedAt: null,
+    thresholdHours,
+    reAlertIntervalHours,
+    thresholdExceeded: false,
+    dedupSkipped: false,
+    adminEmailsFound: 0,
+    emailsSent: 0,
+    auditLogged: false,
+    errors: 0,
+  };
+
+  // ── 1. Query persistent skip stats ────────────────────────────────────────
+
+  let unacknowledgedCount: number;
+  let oldestUnacknowledgedAt: string | null;
+
+  try {
+    const stats = await getPersistentSkipStats();
+    unacknowledgedCount = stats.unacknowledgedCount;
+    oldestUnacknowledgedAt = stats.oldestUnacknowledgedAt;
+
+    result.unacknowledgedCount = unacknowledgedCount;
+    result.alertableCount = unacknowledgedCount;
+    result.oldestUnacknowledgedAt = oldestUnacknowledgedAt;
+
+    if (unacknowledgedCount === 0 || oldestUnacknowledgedAt === null) {
+      log.info(
+        '[z3SkipAlertSweep] No unacknowledged Z3 skip events — nothing to alert',
+      );
+      return result;
+    }
+  } catch (err) {
+    log.error('[z3SkipAlertSweep] Failed to query skip stats — sweep aborted', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    result.errors++;
+    return result;
+  }
+
+  // ── 2. Check threshold ─────────────────────────────────────────────────────
+
+  const thresholdMs = thresholdHours * 60 * 60 * 1_000;
+  const ageMs = Date.now() - new Date(oldestUnacknowledgedAt).getTime();
+
+  if (ageMs < thresholdMs) {
+    const hoursRemaining = ((thresholdMs - ageMs) / (1_000 * 60 * 60)).toFixed(
+      1,
+    );
+    log.info(
+      '[z3SkipAlertSweep] Unacknowledged skips within threshold — no alert yet',
+      {
+        unacknowledgedCount,
+        oldestUnacknowledgedAt,
+        thresholdHours,
+        hoursRemaining,
+      },
+    );
+    return result;
+  }
+
+  result.thresholdExceeded = true;
+
+  // ── 3. In-process dedup — skip if oldest event hasn't changed ─────────────
+  // The oldest event changing means the operator acknowledged the previous
+  // oldest, so a new cohort of events is now the oldest — re-alert is correct.
+
+  if (
+    lastAlertedOldestAt !== null &&
+    lastAlertedOldestAt === oldestUnacknowledgedAt
+  ) {
+    log.info(
+      '[z3SkipAlertSweep] Oldest unacknowledged event unchanged since last alert — dedup suppression',
+      {
+        oldestUnacknowledgedAt,
+        lastAlertedOldestAt,
+      },
+    );
+    result.dedupSkipped = true;
+    return result;
+  }
+
+  // ── 4. Retrieve platform_admin emails ──────────────────────────────────────
+
+  const adminEmails = await getPlatformAdminEmails();
+  result.adminEmailsFound = adminEmails.length;
+
+  if (adminEmails.length === 0) {
+    log.warn(
+      '[z3SkipAlertSweep] No platform_admin emails found — email notification skipped. ' +
+        'Set ADMIN_EMAILS or ensure platform_admin users have email addresses.',
+    );
+  }
+
+  // ── 5. Send email notifications ────────────────────────────────────────────
+
+  const subject =
+    `[Action Required] ${unacknowledgedCount} Z3 rule skip event(s) ` +
+    `unacknowledged for >${thresholdHours} h — review at /admin/z3-health`;
+
+  const html = buildEmailHtml(
+    unacknowledgedCount,
+    unacknowledgedCount,
+    oldestUnacknowledgedAt,
+    thresholdHours,
+  );
+  const text = buildEmailText(
+    unacknowledgedCount,
+    unacknowledgedCount,
+    oldestUnacknowledgedAt,
+    thresholdHours,
+  );
+
+  for (const email of adminEmails) {
+    try {
+      const sent = await emailService.sendEmail({
+        to: email,
+        subject,
+        html,
+        text,
+      });
+      if (sent) {
+        result.emailsSent++;
+      } else {
+        result.errors++;
+      }
+    } catch (emailErr) {
+      if (emailErr instanceof EmailNotConfiguredError) {
+        log.warn(
+          '[z3SkipAlertSweep] SMTP not configured — email notifications suppressed',
+        );
+        break;
+      }
+      log.error('[z3SkipAlertSweep] Failed to send alert email', {
+        email,
+        error: emailErr instanceof Error ? emailErr.message : String(emailErr),
+      });
+      result.errors++;
+    }
+  }
+
+  // ── 6. Update in-process dedup state ──────────────────────────────────────
+  // Record the oldest timestamp we just alerted on so subsequent sweeps
+  // do not re-alert the same cohort until the oldest event changes.
+
+  if (result.emailsSent > 0 || adminEmails.length === 0) {
+    lastAlertedOldestAt = oldestUnacknowledgedAt;
+  }
+
+  // ── 7. Audit log ───────────────────────────────────────────────────────────
+
+  try {
+    await createAuditLog({
+      userId: 'system',
+      action: 'Z3_SKIP_UNACKNOWLEDGED_ALERT_SENT',
+      entityType: 'z3_rule_skip_events',
+      entityId: undefined,
+      metadata: {
+        unacknowledgedCount,
+        alertableCount: unacknowledgedCount,
+        oldestUnacknowledgedAt,
+        thresholdHours,
+        reAlertIntervalHours,
+        adminEmailsFound: result.adminEmailsFound,
+        emailsSent: result.emailsSent,
+        auBasis: 'NIST SP 800-53 AU-2 / AU-6 / 7 CFR 273.2(f)',
+      },
+    });
+    result.auditLogged = true;
+  } catch (auditErr) {
+    log.error('[z3SkipAlertSweep] Audit log write failed', {
+      error: auditErr instanceof Error ? auditErr.message : String(auditErr),
+    });
+    result.errors++;
+  }
+
+  log.warn(
+    '[z3SkipAlertSweep] Alert dispatched for unacknowledged Z3 skip events',
+    {
+      unacknowledgedCount,
+      oldestUnacknowledgedAt,
+      thresholdHours,
+      reAlertIntervalHours,
+      adminEmailsFound: result.adminEmailsFound,
+      emailsSent: result.emailsSent,
+      auditLogged: result.auditLogged,
+    },
+  );
+
+  return result;
+}
+
+/**
+ * Reset in-process alert dedup state.
+ * Called before each unit test and on server restart scenarios where the
+ * in-process state should be cleared.
+ */
+export function _resetAlertState(): void {
+  lastAlertedOldestAt = null;
+}

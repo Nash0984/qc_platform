@@ -1,0 +1,213 @@
+/**
+ * Standalone application route for OHEP (Office of Home Energy Programs).
+ *
+ * OHEP is Maryland's state-administered energy-assistance program funded under
+ * LIHEAP block grants.  It is legally distinct from the federal LIHEAP program
+ * even though it draws from the same appropriation.
+ *
+ * Statutory authority:
+ *   42 U.S.C. § 8624 — LIHEAP state plan requirements (30-day processing)
+ *   10 CFR § 440     — Weatherisation Assistance Program (also administered by OHEP)
+ *
+ * Non-discrimination:
+ *   42 U.S.C. § 8624(b)(6) — prohibited-discrimination clause
+ *   7 CFR § 246.8          — applied by analogy for language access
+ */
+
+import { z } from 'zod';
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { validateBody } from '../../../middleware/validateBody';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { applicationSubmissionService } from '../../../../cases/applications/applicationSubmission.service';
+import { researchPatternsIntegrationService } from '../../../../engine/policy/research/researchPatternsIntegration.service';
+import { normaliseToBcp47 } from '@workspace/domain-contracts/language-options';
+import { logger } from '../../../shared/logger.service';
+import { FEDERAL_DEFAULTS } from '../casework.utils';
+import { getSubmissionNextSteps } from './submissionNextSteps';
+import { tryAdapterSubmit } from '../../../utils/adapterSubmit';
+
+const router = Router({ mergeParams: true });
+
+const ohepApplicationSchema = z
+  .object({
+    program: z.literal('ohep'),
+    applicant: z.object({}).passthrough(),
+    householdMembers: z.array(z.object({}).passthrough()).optional(),
+    signature: z.object({}).passthrough().optional(),
+    submittedAt: z.string().optional(),
+    turnstileToken: z.string().optional(),
+    uploadedDocumentIds: z.array(z.string()).optional(),
+  })
+  .passthrough();
+
+/** @apiDoc {"title":"Submit OHEP Application","auth":"none","description":"Submits a standalone OHEP (Office of Home Energy Programs) application. 42 U.S.C. § 8624 — 30-day processing timeline. 10 CFR § 440 — Weatherisation Assistance Program. PII-masks SSN before any log write.","requestShape":{"program":"required — must be 'ohep'","applicant":"required — applicant personal and energy-assistance details","householdMembers":"optional — additional household members","signature":"optional — e-signature block","submittedAt":"optional — ISO timestamp","turnstileToken":"optional — Cloudflare Turnstile token","uploadedDocumentIds":"optional — IDs of pre-uploaded documents"}} */
+router.post(
+  '/ohep',
+  validateBody(ohepApplicationSchema),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const {
+        applicant,
+        householdMembers: members,
+        signature: _signature,
+      } = req.body;
+      const firstName = applicant?.firstName || 'Applicant';
+      const lastName = applicant?.lastName || '';
+      const userId = req.user?.id || 'public_applicant';
+
+      // PII masking — SSN must be masked before any log write or storage.
+      // Pattern per multiProgramApplications.routes.ts:77-83.
+      const rawPayload = { ...req.body };
+      if (rawPayload.applicant?.ssnLastFour)
+        rawPayload.applicant = { ...rawPayload.applicant, ssnLastFour: '****' };
+      if (rawPayload.householdMembers) {
+        rawPayload.householdMembers = rawPayload.householdMembers.map(
+          (m: Record<string, unknown>) =>
+            m.ssnLastFour ? { ...m, ssnLastFour: '****' } : m,
+        );
+      }
+
+      // Sensitive-field audit — 42 U.S.C. § 8624(b)(6) non-discrimination; 42 U.S.C. § 8624
+      auditLogService
+        .logSensitiveAccess(
+          userId,
+          'ohep_application',
+          'submit',
+          ['ssnLastFour', 'dateOfBirth', 'monthlyIncome'],
+          req,
+        )
+        .catch((err) => logger.error('[ohep] Audit log write failed', { err }));
+
+      const { household } =
+        await applicationSubmissionService.createHouseholdForMultiBenefit({
+          primaryUserId: userId,
+          address:
+            applicant?.address || applicant?.streetAddress || 'Not provided',
+          householdSize: (members?.length || 0) + 1,
+          totalMonthlyIncome: String(
+            applicant?.monthlyIncome || applicant?.totalMonthlyIncome || '0',
+          ),
+          totalAssets: String(applicant?.totalAssets || '0'),
+          head: {
+            firstName,
+            lastName,
+            dateOfBirth: applicant?.dateOfBirth || null,
+            ssnLastFour: applicant?.ssnLastFour || null,
+            citizenshipStatus: applicant?.citizenshipStatus || 'citizen',
+            hasDisability: applicant?.hasDisability || false,
+            employmentStatus: applicant?.employmentStatus || null,
+          },
+          additionalMembers: (members || []).map(
+            (m: Record<string, unknown>) => ({
+              firstName: m.firstName,
+              lastName: m.lastName,
+              dateOfBirth: m.dateOfBirth || null,
+              ssnLastFour: m.ssnLastFour || null,
+              relationship: m.relationship || 'other',
+              citizenshipStatus: m.citizenshipStatus || 'citizen',
+              hasDisability: m.hasDisability || false,
+            }),
+          ),
+          primaryLanguageCode: applicant?.preferredLanguage
+            ? normaliseToBcp47(applicant.preferredLanguage)
+            : null,
+        });
+
+      // Insert case row — program_code = 'ohep'
+      const newCase =
+        await applicationSubmissionService.submitMultiBenefitProgram({
+          householdId: household.id,
+          tenantId: req.tenant?.tenant?.id ?? null,
+          programKey: 'ohep',
+          applicationData: rawPayload,
+          uploadedBy: userId,
+          uploadedDocumentIds: Array.isArray(req.body.uploadedDocumentIds)
+            ? req.body.uploadedDocumentIds
+            : undefined,
+        });
+
+      const confirmationNumber = `OHEP-${newCase.id}-${Date.now().toString(36).toUpperCase()}`;
+      const jurisdiction =
+        req.tenant?.tenant?.jurisdictionCode ||
+        FEDERAL_DEFAULTS.jurisdictionCode;
+
+      auditLogService
+        .log({
+          userId,
+          action: 'OHEP_APPLICATION_SUBMITTED',
+          resource: 'case',
+          resourceId: String(newCase.id),
+          changesAfter: {
+            caseId: newCase.id,
+            householdId: household.id,
+            memberCount: (members?.length || 0) + 1,
+            sensitiveFieldsLogged: [
+              'ssnLastFour',
+              'dateOfBirth',
+              'monthlyIncome',
+            ],
+          },
+        })
+        .catch((err) =>
+          logger.error('[ohep] Case audit log write failed', { err }),
+        );
+
+      researchPatternsIntegrationService
+        .onApplicationSubmitted(
+          String(newCase.id),
+          'ohep',
+          jurisdiction,
+          userId,
+          { status: 'submitted', submittedAt: new Date() },
+          undefined,
+          String(household.id),
+        )
+        .catch((err) =>
+          logger.warn('[ohep] Research patterns notification failed', { err }),
+        );
+
+      logger.info('[ohep] Application submitted', {
+        caseId: newCase.id,
+        confirmationNumber,
+        tenantId: req.tenant?.tenant?.id,
+      });
+
+      // 42 U.S.C. § 8624 — LIHEAP state plans must provide benefits within 30 days of application
+      const ohepNextSteps = await getSubmissionNextSteps(
+        'OHEP_SUBMISSION_NEXT_STEPS',
+        [
+          'Your OHEP application has been received and is queued for review.',
+          'OHEP: energy assistance determination within 30 days (42 U.S.C. § 8624).',
+          'You will receive written notice of your eligibility determination.',
+          'Crisis cases (disconnection notice, no heat) may qualify for expedited review — contact your local office.',
+        ],
+      );
+
+      const ohepDirect = await tryAdapterSubmit(
+        'LIHEAP',
+        jurisdiction,
+        newCase.id,
+        rawPayload as Record<string, unknown>,
+      );
+      return res.status(201).json({
+        success: true,
+        message: 'OHEP application submitted successfully',
+        applicationId: String(newCase.id),
+        confirmationNumber,
+        submittedAt: new Date().toISOString(),
+        timeline: '30 days',
+        nextSteps: [
+          ...ohepNextSteps,
+          `Your confirmation number is ${confirmationNumber} — retain this for your records.`,
+        ],
+        ...ohepDirect,
+      });
+    } catch (error) {
+      logger.error('[ohep] Error submitting OHEP application', { error });
+      next(error);
+    }
+  }),
+);
+
+export default router;

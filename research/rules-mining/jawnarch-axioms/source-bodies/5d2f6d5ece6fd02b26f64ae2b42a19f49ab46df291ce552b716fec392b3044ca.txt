@@ -1,0 +1,334 @@
+// @control(NIST-800-53/AC-3): Per-program hearing-officer grant enforces access control beyond base role checks
+// @control(NIST-800-53/AC-5): Require-separate-decider flag implements APA §554 separation-of-functions control
+// @control(7CFR/273.15): Program-scoped grant gate enforces SNAP fair-hearing officer separation requirement
+// @control(MARS-E/AC-3): Jurisdiction-specific grant records prevent cross-program hearing-officer overreach
+import type { Request, Response, NextFunction } from 'express';
+import { and, eq, sql } from 'drizzle-orm';
+import { db } from '../db';
+import { logger } from '../shared/logger.service';
+import {
+  hearingProgramConfig,
+  hearingOfficerProgramGrants,
+  type HearingCapabilityAction,
+} from '../../cases/determinations/schema/hearingRoleConfig.schema';
+import {
+  fairHearingRequests,
+  hearingDockets,
+} from '../../cases/determinations/schema/fairHearing.schema';
+import { cases } from '../../cases/determinations/schema/eligibility.schema';
+import { z } from 'zod';
+import { PROGRAM_CODES } from '../../shared/schema/programs';
+
+/**
+ * requireHearingGrant — Per-program × per-jurisdiction authorization gate.
+ *
+ * Defense-in-depth on top of requireRole(...): verifies the actor holds an
+ * active grant covering the case's program/jurisdiction AND that the program
+ * config permits the actor's role to perform the requested action. Enforces
+ * APA § 554 separation-of-decider for the 'decide' action via
+ * require_separate_decider. platform_admin bypasses (logged).
+ */
+
+const BYPASS_ROLES = new Set(['platform_admin']);
+
+interface ActorIdentity {
+  id: string;
+  role: string;
+}
+
+function extractActor(reqUser: unknown): ActorIdentity {
+  const u = reqUser as
+    { id?: string; role?: string; claims?: { sub?: string } } | undefined;
+  return {
+    id: u?.claims?.sub ?? u?.id ?? 'unknown',
+    role: u?.role ?? 'unknown',
+  };
+}
+
+/**
+ * Resolve the caseId for the route based on which path param is present.
+ *
+ *   schedule  → :requestId  → fairHearingRequests.caseId
+ *   mark_held → :docketId   → hearingDockets.caseId
+ *   decide    → :docketId   → hearingDockets.caseId
+ *
+ * Returns { caseId, docketAljUserId? } or null if the entity does not exist
+ * (the calling middleware then returns 404 / lets downstream handlers handle).
+ */
+async function resolveCaseFromRoute(
+  req: Request,
+  action: HearingCapabilityAction,
+): Promise<{ caseId: number; docketAljUserId: string | null } | null> {
+  if (action === 'schedule') {
+    const requestId = Number(req.params.requestId);
+    if (!requestId || isNaN(requestId)) return null;
+    const [row] = await db
+      .select({ caseId: fairHearingRequests.caseId })
+      .from(fairHearingRequests)
+      .where(eq(fairHearingRequests.id, requestId))
+      .limit(1);
+    if (!row) return null;
+    return { caseId: row.caseId, docketAljUserId: null };
+  }
+
+  // mark_held + decide both keyed off :docketId
+  const docketId = Number(req.params.docketId);
+  if (!docketId || isNaN(docketId)) return null;
+  const [row] = await db
+    .select({
+      caseId: hearingDockets.caseId,
+      aljUserId: hearingDockets.aljUserId,
+    })
+    .from(hearingDockets)
+    .where(eq(hearingDockets.id, docketId))
+    .limit(1);
+  if (!row) return null;
+  return { caseId: row.caseId, docketAljUserId: row.aljUserId ?? null };
+}
+
+/**
+ * Map (action, role) → the hearing_program_config column that must be true.
+ *
+ * Returns the column value selected from the row (true | false) or null if
+ * the (action, role) combination is not legal under any config (e.g.,
+ * 'mark_held' is not exposed as a separate ALJ capability — ALJs may
+ * mark-held implicitly via their decide capability per APA workflow).
+ */
+function actionPermitted(
+  action: HearingCapabilityAction,
+  role: string,
+  cfg: typeof hearingProgramConfig.$inferSelect,
+): boolean {
+  if (role === 'hearing_officer') {
+    if (action === 'schedule') return cfg.hearingOfficerCanSchedule;
+    if (action === 'mark_held') return cfg.hearingOfficerCanMarkHeld;
+    // hearing_officer cannot decide — only alj. The route already gates this
+    // via requireRole('alj', ...) for the decision route. Defense-in-depth.
+    return false;
+  }
+  if (role === 'alj') {
+    if (action === 'schedule') return cfg.aljCanSchedule;
+    // ALJs implicitly may mark-held as part of conducting the hearing they
+    // will decide. Treat mark-held as governed by aljCanDecide so a tenant
+    // that disables ALJ adjudication entirely also blocks mark-held.
+    if (action === 'mark_held') return cfg.aljCanDecide;
+    if (action === 'decide') return cfg.aljCanDecide;
+    return false;
+  }
+  return false;
+}
+
+export function requireHearingGrant(action: HearingCapabilityAction) {
+  return async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    const actor = extractActor(req.user);
+
+    if (BYPASS_ROLES.has(actor.role)) {
+      logger.warn('[hearingGrant] BREAK-GLASS bypass invoked', {
+        userId: actor.id,
+        role: actor.role,
+        action,
+        path: req.path,
+      });
+      return next();
+    }
+
+    if (actor.role !== 'hearing_officer' && actor.role !== 'alj') {
+      // Defense-in-depth: even though the route's requireRole gate may permit
+      // supervisor / program_admin / jurisdiction_admin, those roles cannot
+      // statutorily preside without a grant — and grants are constrained to
+      // hearing_officer | alj. Deny here with a clear remediation hint.
+      res.status(403).json({
+        error: 'hearing_grant_required',
+        detail:
+          'Your role is not authorized to perform this hearing action. Administrative roles must either (a) be temporarily reassigned to hearing_officer or alj with a matching grant, or (b) escalate to a platform_admin.',
+      });
+      return;
+    }
+
+    try {
+      const resolved = await resolveCaseFromRoute(req, action);
+      if (!resolved) {
+        // Let the route handler emit its own 404 — middleware should not
+        // pre-empt the more specific error message it would produce.
+        return next();
+      }
+
+      const [caseRow] = await db
+        .select({
+          tenantId: cases.tenantId,
+          programType: cases.programType,
+          program: cases.program,
+          jurisdictionCode: cases.jurisdictionCode,
+        })
+        .from(cases)
+        .where(eq(cases.id, resolved.caseId))
+        .limit(1);
+
+      if (!caseRow) {
+        return next(); // route handler will return 404
+      }
+
+      // Program lookup: prefer the canonical `program` enum (always populated
+      // by applicationSubmissionService) and fall back to `program_type` for
+      // legacy rows. Both are normalised to lower-case for cfg lookup since
+      // hearing_program_config.program_code stores lowercase ('snap','medicaid',
+      // 'tanf') per seedHearingProgramConfig.
+      //
+      // Jurisdiction lookup: case-insensitive against jurisdictions.code (FK
+      // target stores uppercase, e.g. 'MD'). Cases historically populate
+      // state_code uppercase; the case-insensitive match keeps us robust.
+      const tenantId = caseRow.tenantId;
+      const rawProgram =
+        (caseRow.program as string | null) ?? caseRow.programType ?? null;
+      const programParsed = z.enum(PROGRAM_CODES).safeParse(rawProgram);
+      const programCode = programParsed.success ? programParsed.data : null;
+      const rawJurisdiction = caseRow.jurisdictionCode ?? null;
+
+      if (!tenantId || !programCode || !rawJurisdiction) {
+        logger.warn(
+          '[hearingGrant] Case missing tenant/program/jurisdiction context',
+          {
+            caseId: resolved.caseId,
+            tenantId,
+            programCode,
+            jurisdictionCode: rawJurisdiction,
+          },
+        );
+        res.status(403).json({
+          error: 'hearing_grant_required',
+          detail: 'Case is missing tenant, program, or jurisdiction context.',
+        });
+        return;
+      }
+
+      // jurisdictionCode used downstream as the canonical (uppercase) form for
+      // matching against grants & hearing_program_config rows. Both are seeded
+      // with uppercase values; anything stored lowercase will still match via
+      // the explicit lower() comparisons below.
+      const jurisdictionCode = rawJurisdiction.toUpperCase();
+
+      // 1. User-level grant check (case-insensitive jurisdiction match)
+      const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD for date columns
+      const [grant] = await db
+        .select({
+          role: hearingOfficerProgramGrants.role,
+          programCodes: hearingOfficerProgramGrants.programCodes,
+          isActive: hearingOfficerProgramGrants.isActive,
+          effectiveDate: hearingOfficerProgramGrants.effectiveDate,
+          expiryDate: hearingOfficerProgramGrants.expiryDate,
+        })
+        .from(hearingOfficerProgramGrants)
+        .where(
+          and(
+            eq(hearingOfficerProgramGrants.userId, actor.id),
+            eq(hearingOfficerProgramGrants.tenantId, tenantId),
+            sql`lower(${hearingOfficerProgramGrants.jurisdictionCode}) = lower(${jurisdictionCode})`,
+          ),
+        )
+        .limit(1);
+
+      if (!grant || !grant.isActive) {
+        res.status(403).json({
+          error: 'hearing_grant_required',
+          detail: `No active grant for ${programCode} in ${jurisdictionCode}.`,
+        });
+        return;
+      }
+      // Role-confusion guard: a grant issued for one role must not be reused
+      // by a user whose current role does not match. This prevents privilege
+      // drift if a user's role is changed without revoking stale grants.
+      if (grant.role !== actor.role) {
+        logger.warn('[hearingGrant] Grant role mismatch', {
+          userId: actor.id,
+          grantRole: grant.role,
+          actorRole: actor.role,
+        });
+        res.status(403).json({
+          error: 'hearing_grant_required',
+          detail: `Your grant is for role '${grant.role}' but you are now '${actor.role}'. Request a new grant.`,
+        });
+        return;
+      }
+      if (
+        grant.effectiveDate > today ||
+        (grant.expiryDate && grant.expiryDate < today)
+      ) {
+        res.status(403).json({
+          error: 'hearing_grant_required',
+          detail: 'Your grant is not within its effective date range.',
+        });
+        return;
+      }
+      if (!grant.programCodes.includes(programCode)) {
+        res.status(403).json({
+          error: 'hearing_grant_required',
+          detail: `Your grant does not cover program ${programCode}.`,
+        });
+        return;
+      }
+
+      // 2. Program-level capability check
+      const [cfg] = await db
+        .select()
+        .from(hearingProgramConfig)
+        .where(
+          and(
+            eq(hearingProgramConfig.tenantId, tenantId),
+            eq(hearingProgramConfig.jurisdictionCode, jurisdictionCode),
+            eq(hearingProgramConfig.programCode, programCode),
+          ),
+        )
+        .limit(1);
+
+      if (!cfg || !cfg.isActive) {
+        res.status(403).json({
+          error: 'hearing_grant_required',
+          detail: `Hearing program config not enabled for ${programCode} in ${jurisdictionCode}.`,
+        });
+        return;
+      }
+
+      if (!actionPermitted(action, actor.role, cfg)) {
+        res.status(403).json({
+          error: 'hearing_grant_required',
+          detail: `Action '${action}' is not permitted for role '${actor.role}' in program '${programCode}'.`,
+        });
+        return;
+      }
+
+      // 3. Separation of decider check (APA § 554) — only on 'decide'
+      if (
+        action === 'decide' &&
+        cfg.requireSeparateDecider &&
+        resolved.docketAljUserId &&
+        resolved.docketAljUserId === actor.id
+      ) {
+        logger.warn('[hearingGrant] Separate-decider rule violation', {
+          caseId: resolved.caseId,
+          docketAljUserId: resolved.docketAljUserId,
+          actorId: actor.id,
+        });
+        res.status(403).json({
+          error: 'hearing_grant_required',
+          detail:
+            'Separation of decider required: you cannot decide a hearing you scheduled or were assigned to. (APA § 554)',
+        });
+        return;
+      }
+
+      next();
+    } catch (err) {
+      logger.error('[hearingGrant] Unexpected error in capability check', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      res.status(500).json({
+        error: 'hearing_grant_check_failed',
+        detail: 'Internal error while checking hearing grant.',
+      });
+    }
+  };
+}

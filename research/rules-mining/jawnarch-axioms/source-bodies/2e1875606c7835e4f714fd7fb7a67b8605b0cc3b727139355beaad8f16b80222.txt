@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { runQcModelParityFixture } from './qcModelParityOutcomes';
+
+const identities = [
+  'snap_error_prediction', 'medicaid_error_prediction', 'tanf_error_prediction',
+  'wic_error_prediction', 'liheap_error_prediction', 'ssi_error_prediction',
+  'ccdf_error_prediction', 'section8_error_prediction', 'eitc_error_prediction',
+  'vita_error_prediction', 'phl_city_error_prediction', 'summer_ebt_error_prediction',
+  'administrative_churn_index',
+];
+
+function assertFinite(value: unknown): void {
+  if (typeof value === 'number') assert.equal(Number.isFinite(value), true);
+  else if (Array.isArray(value)) value.forEach(assertFinite);
+  else if (value && typeof value === 'object') Object.values(value).forEach(assertFinite);
+}
+
+test('IEE runs every model identity through a normalized pure evaluator', () => {
+  const output = runQcModelParityFixture();
+  assert.deepEqual(Object.keys(output.covered), identities);
+  assert.equal(output.covered.administrative_churn_index.decision, 'cliff_effect');
+  assertFinite(output.covered);
+});

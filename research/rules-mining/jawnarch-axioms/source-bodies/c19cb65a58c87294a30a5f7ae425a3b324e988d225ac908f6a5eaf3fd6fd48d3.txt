@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_URL =
+  'postgresql://jawn_iee_runtime@jawn_iee.test/jawn_iee';
+
+const [
+  { assertJawnApiStartupEvidence, resolveJawnApiDatabaseIdentityContract },
+  { runStartupBoundaryChecks },
+] = await Promise.all([import('./db'), import('@workspace/domain-contracts')]);
+
+const completeEvidence = {
+  physical_database_identity: 'jawn_iee',
+  database_identity: 'jawn_iee',
+  schema_name: 'jawn_iee',
+  search_path: 'jawn_iee, pg_catalog',
+  current_user: 'jawn_iee_runtime',
+  session_user: 'jawn_iee_runtime',
+  rolsuper: false,
+  rolbypassrls: false,
+  rolcreaterole: false,
+  rolcreatedb: false,
+  schema_usage: true,
+  schema_create: false,
+  owns_product_objects: false,
+  migration_ready: true,
+  audit_ready: true,
+  audit_owned_by_migration_role: true,
+} as const;
+
+test('jawn_iee accepts complete product-scoped startup evidence', () => {
+  assert.doesNotThrow(() => assertJawnApiStartupEvidence(completeEvidence));
+});
+
+test('jawn_iee accepts only the dedicated physical/logical identity mapping', () => {
+  const contract = resolveJawnApiDatabaseIdentityContract({
+    jawn_database_identity_mode: 'dedicated',
+  });
+  assert.deepEqual(contract, {
+    mode: 'dedicated',
+    physicalDatabaseIdentity: 'jawn_iee',
+    logicalDatabaseIdentity: 'jawn_iee',
+    schemaName: 'jawn_iee',
+    runtimeRole: 'jawn_iee_runtime',
+  });
+  assert.doesNotThrow(() => assertJawnApiStartupEvidence(completeEvidence));
+});
+
+test('jawn_iee rejects the retired shared-development identity mode', () => {
+  assert.throws(
+    () =>
+      resolveJawnApiDatabaseIdentityContract({
+        jawn_database_identity_mode: 'shared-development',
+        PGDATABASE: 'heliumdb',
+      }),
+    /requires the dedicated database identity mode/,
+  );
+});
+
+for (const [field, value] of [
+  ['physical_database_identity', 'wrong_physical_database'],
+  ['database_identity', 'jawn_qc'],
+  ['schema_name', 'jawn_qc'],
+  ['current_user', 'jawn_qc_runtime'],
+] as const) {
+  test(`jawn_iee rejects a dedicated ${field} mismatch`, () => {
+    assert.throws(
+      () =>
+        assertJawnApiStartupEvidence(
+          {
+            ...completeEvidence,
+            [field]: value,
+          },
+          { expectedPhysicalDatabaseIdentity: 'jawn_iee' },
+        ),
+      /startup database evidence/,
+    );
+  });
+}
+
+test('jawn_iee rejects an administrative session even in development', () => {
+  assert.throws(
+    () =>
+      assertJawnApiStartupEvidence(
+        { ...completeEvidence, session_user: 'postgres' },
+        { expectedPhysicalDatabaseIdentity: 'jawn_iee' },
+      ),
+    /startup database evidence/,
+  );
+});
+
+test('jawn_iee cannot restore the removed administrative-session exception through extra options', () => {
+  const options = {
+    expectedPhysicalDatabaseIdentity: 'jawn_iee',
+    allowDevelopmentAdministrativeSession: true,
+  };
+  assert.throws(
+    () => assertJawnApiStartupEvidence(
+      { ...completeEvidence, session_user: 'postgres' },
+      options,
+    ),
+    /startup database evidence/,
+  );
+});
+
+for (const field of [
+  'physical_database_identity',
+  'database_identity',
+  'schema_name',
+  'search_path',
+  'current_user',
+  'session_user',
+  'migration_ready',
+  'audit_ready',
+  'audit_owned_by_migration_role',
+] as const) {
+  test(`jawn_iee refuses missing or mismatched ${field} evidence`, () => {
+    const evidence = {
+      ...completeEvidence,
+      [field]: field.includes('ready') ? false : null,
+    };
+    assert.throws(
+      () => assertJawnApiStartupEvidence(evidence),
+      /startup database evidence/,
+    );
+  });
+}
+
+for (const field of [
+  'rolsuper',
+  'rolbypassrls',
+  'rolcreaterole',
+  'rolcreatedb',
+  'schema_create',
+  'owns_product_objects',
+] as const) {
+  test(`jawn_iee refuses unsafe ${field} evidence`, () => {
+    const evidence = { ...completeEvidence, [field]: true };
+    assert.throws(
+      () => assertJawnApiStartupEvidence(evidence),
+      /startup database evidence/,
+    );
+  });
+}
+
+test('jawn_iee does not attempt to listen when the database boundary fails', async () => {
+  let listened = false;
+  await assert.rejects(
+    () =>
+      runStartupBoundaryChecks(
+        [
+          async () => {
+            throw new Error('missing jawn_iee migration ledger');
+          },
+        ],
+        () => {
+          listened = true;
+        },
+      ),
+    /missing jawn_iee migration ledger/,
+  );
+  assert.equal(listened, false);
+});

@@ -1,0 +1,367 @@
+/**
+ * Eligibility Determinations Routes
+ *
+ * GET  /api/eligibility-determinations/:id
+ *   Returns a single eligibility determination with threshold provenance summary.
+ *   Access: eligibility_worker and above.
+ *   Regulatory basis: 7 CFR § 273.15 — right to examine the record used in determination.
+ *
+ * GET  /api/eligibility-determinations/by-case/:caseId
+ *   Returns the most recent determination for a case, including the plain-language
+ *   explanation. Used by the ProofExplanation UI component.
+ *   Access: eligibility_worker and above.
+ *
+ * POST /api/eligibility-determinations/:id/explain
+ *   (Re)generates and stores the plain-language explanation for a determination.
+ *   Runs the ProofExplainer synchronously and writes the result to the DB.
+ *   Access: eligibility_worker and above.
+ *   Task #12273 — plain-language Z3 proof explanation for eligibility workers.
+ */
+import { Router, Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { requireTenantDb } from '../db/tenantRlsContext';
+import { eligibilityDeterminations } from '../../cases/determinations/schema/eligibility.schema';
+import { eq, isNull, and, desc } from 'drizzle-orm';
+import {
+  explainProof,
+  type ProofExplainerInput,
+} from '../../compliance/notices/proofExplainer.service';
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(requireMinimumRole('eligibility_worker'));
+
+type ResolvedThresholds = {
+  MIN_CONFIDENCE_SCORE?: number;
+  MAX_RISK_SCORE?: number;
+  MIN_DOCUMENT_COMPLETENESS?: number;
+  REQUIRED_VERIFICATIONS?: string[];
+};
+
+type ThresholdProvenance = {
+  jurisdictionCode?: string;
+  usedStateOverride?: boolean;
+  stateOverriddenKeys?: string[];
+};
+
+type Z3VerificationResult = {
+  result?: string;
+  rpaRecommendation?: string;
+  processingTimeMs?: number;
+  legalCitation?: string;
+  resolvedThresholds?: ResolvedThresholds;
+  thresholdProvenance?: ThresholdProvenance;
+  status?: string;
+  proofTrace?: string;
+  isLegallyGrounded?: boolean;
+  violations?: Array<
+    string | { ruleId: string; description: string; citation?: string }
+  >;
+};
+
+/**
+ * Allowlist sanitizer for single eligibility-determination response.
+ *
+ * Ensures only the fields explicitly selected by the route are serialised.
+ * A defense-in-depth guard in case a future DB schema change adds a new
+ * column that is inadvertently included in the response.
+ *
+ * Regulatory basis: IRS Pub 1075 §9.3.16.6 / 7 CFR 273.2(f)(8)(i).
+ */
+const ELIGIBILITY_DETERMINATION_SAFE_FIELDS = new Set<string>([
+  'id',
+  'caseId',
+  'program',
+  'determinationType',
+  'isEligible',
+  'confidenceScore',
+  'humanReviewRequired',
+  'humanApproved',
+  'cfrCitation',
+  'z3Result',
+  'rpaRecommendation',
+  'legalCitation',
+  'processingTimeMs',
+  'thresholdProvenanceSummary',
+  'createdAt',
+]);
+
+const DETERMINATION_EXPLANATION_SAFE_FIELDS = new Set<string>([
+  'id',
+  'caseId',
+  'program',
+  'isEligible',
+  'z3Result',
+  'plainLanguageExplanation',
+  'createdAt',
+]);
+
+function sanitizeEligibilityDeterminationResponse(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const safe: Record<string, unknown> = {};
+  for (const key of ELIGIBILITY_DETERMINATION_SAFE_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(raw, key)) {
+      safe[key] = raw[key];
+    }
+  }
+  return safe;
+}
+
+function sanitizeDeterminationExplanationResponse(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const safe: Record<string, unknown> = {};
+  for (const key of DETERMINATION_EXPLANATION_SAFE_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(raw, key)) {
+      safe[key] = raw[key];
+    }
+  }
+  return safe;
+}
+
+function buildProvenanceSummary(
+  resolvedThresholds: ResolvedThresholds,
+  provenance: ThresholdProvenance,
+) {
+  const overriddenKeys = provenance.stateOverriddenKeys ?? [];
+  const jurisdictionCode = provenance.jurisdictionCode ?? 'US';
+  const usedOverride = provenance.usedStateOverride ?? false;
+
+  const thresholdDetails = Object.entries(resolvedThresholds).map(
+    ([key, value]) => {
+      const isOverridden = overriddenKeys.includes(key);
+      return {
+        key,
+        value,
+        source: isOverridden
+          ? (`state:${jurisdictionCode}` as const)
+          : ('global' as const),
+        label: isOverridden
+          ? `State override (${jurisdictionCode})`
+          : 'Global default',
+      };
+    },
+  );
+
+  return {
+    jurisdictionCode,
+    usedStateOverride: usedOverride,
+    overriddenKeyCount: overriddenKeys.length,
+    globalKeyCount: thresholdDetails.filter((t) => t.source === 'global')
+      .length,
+    thresholds: thresholdDetails,
+    summary: usedOverride
+      ? `${overriddenKeys.length} threshold(s) overridden by ${jurisdictionCode} state policy; ${thresholdDetails.length - overriddenKeys.length} from global defaults.`
+      : `All ${thresholdDetails.length} threshold(s) sourced from global defaults (no state override active).`,
+  };
+}
+
+/** @apiDoc {"title":"Get ","auth":"user","description":"Returns a single eligibilitydeterminations record by the provided identifier. No authentication required."} */
+router.get(
+  '/:id(\\d+)',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) {
+      res
+        .status(400)
+        .json({ success: false, error: 'Invalid determination ID' });
+      return;
+    }
+
+    const [row] = await requireTenantDb()
+      .select({
+        id: eligibilityDeterminations.id,
+        caseId: eligibilityDeterminations.caseId,
+        program: eligibilityDeterminations.program,
+        determinationType: eligibilityDeterminations.determinationType,
+        isEligible: eligibilityDeterminations.isEligible,
+        confidenceScore: eligibilityDeterminations.confidenceScore,
+        humanReviewRequired: eligibilityDeterminations.humanReviewRequired,
+        humanApproved: eligibilityDeterminations.humanApproved,
+        cfrCitation: eligibilityDeterminations.cfrCitation,
+        z3VerificationResult: eligibilityDeterminations.z3VerificationResult,
+        createdAt: eligibilityDeterminations.createdAt,
+      })
+      .from(eligibilityDeterminations)
+      .where(
+        and(
+          eq(eligibilityDeterminations.id, id),
+          isNull(eligibilityDeterminations.deletedAt),
+        ),
+      );
+
+    if (!row) {
+      res
+        .status(404)
+        .json({ success: false, error: 'Determination not found' });
+      return;
+    }
+
+    const z3 = (row.z3VerificationResult ?? {}) as Z3VerificationResult;
+    const resolvedThresholds = z3.resolvedThresholds ?? null;
+    const provenance = z3.thresholdProvenance ?? null;
+
+    const thresholdProvenanceSummary =
+      resolvedThresholds && provenance
+        ? buildProvenanceSummary(resolvedThresholds, provenance)
+        : null;
+
+    const response = {
+      id: row.id,
+      caseId: row.caseId,
+      program: row.program,
+      determinationType: row.determinationType,
+      isEligible: row.isEligible,
+      confidenceScore: row.confidenceScore,
+      humanReviewRequired: row.humanReviewRequired,
+      humanApproved: row.humanApproved,
+      cfrCitation: row.cfrCitation,
+      z3Result: z3.result ?? null,
+      rpaRecommendation: z3.rpaRecommendation ?? null,
+      legalCitation: z3.legalCitation ?? null,
+      processingTimeMs: z3.processingTimeMs ?? null,
+      thresholdProvenanceSummary,
+      createdAt: row.createdAt,
+    };
+    res.json(sanitizeEligibilityDeterminationResponse(response));
+  }),
+);
+
+/**
+ * GET /api/eligibility-determinations/by-case/:caseId
+ *
+ * Returns the most recent determination for a case with its plain-language
+ * explanation. Consumed by the ProofExplanation eligibility worker UI component.
+ *
+ * Task #12273 — plain-language Z3 proof explanation for eligibility workers.
+ */
+router.get(
+  '/by-case/:caseId',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (isNaN(caseId)) {
+      res.status(400).json({ success: false, error: 'Invalid case ID' });
+      return;
+    }
+
+    const [row] = await requireTenantDb()
+      .select({
+        id: eligibilityDeterminations.id,
+        caseId: eligibilityDeterminations.caseId,
+        program: eligibilityDeterminations.program,
+        isEligible: eligibilityDeterminations.isEligible,
+        z3VerificationResult: eligibilityDeterminations.z3VerificationResult,
+        plainLanguageExplanation:
+          eligibilityDeterminations.plainLanguageExplanation,
+        createdAt: eligibilityDeterminations.createdAt,
+      })
+      .from(eligibilityDeterminations)
+      .where(
+        and(
+          eq(eligibilityDeterminations.caseId, caseId),
+          isNull(eligibilityDeterminations.deletedAt),
+        ),
+      )
+      .orderBy(desc(eligibilityDeterminations.createdAt))
+      .limit(1);
+
+    if (!row) {
+      res
+        .status(404)
+        .json({ success: false, error: 'No determination found for case' });
+      return;
+    }
+
+    const z3 = (row.z3VerificationResult ?? {}) as Z3VerificationResult;
+
+    const response = {
+      id: row.id,
+      caseId: row.caseId,
+      program: row.program,
+      isEligible: row.isEligible,
+      z3Result: z3.proofTrace ?? z3.result ?? null,
+      plainLanguageExplanation: row.plainLanguageExplanation ?? null,
+      createdAt: row.createdAt,
+    };
+
+    res.json(sanitizeDeterminationExplanationResponse(response));
+  }),
+);
+
+/**
+ * POST /api/eligibility-determinations/:id/explain
+ *
+ * (Re)generates the plain-language explanation for a determination.
+ * Runs synchronously and writes the result to the DB before responding.
+ * Returns the updated explanation so the UI can display it immediately.
+ *
+ * Task #12273 — plain-language Z3 proof explanation for eligibility workers.
+ */
+router.post(
+  '/:id(\\d+)/explain',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) {
+      res
+        .status(400)
+        .json({ success: false, error: 'Invalid determination ID' });
+      return;
+    }
+
+    const [row] = await requireTenantDb()
+      .select({
+        id: eligibilityDeterminations.id,
+        caseId: eligibilityDeterminations.caseId,
+        program: eligibilityDeterminations.program,
+        isEligible: eligibilityDeterminations.isEligible,
+        z3VerificationResult: eligibilityDeterminations.z3VerificationResult,
+        statutoryCitations: eligibilityDeterminations.statutoryCitations,
+        cfrCitation: eligibilityDeterminations.cfrCitation,
+      })
+      .from(eligibilityDeterminations)
+      .where(
+        and(
+          eq(eligibilityDeterminations.id, id),
+          isNull(eligibilityDeterminations.deletedAt),
+        ),
+      );
+
+    if (!row) {
+      res
+        .status(404)
+        .json({ success: false, error: 'Determination not found' });
+      return;
+    }
+
+    const z3Raw = (row.z3VerificationResult ?? {}) as Z3VerificationResult;
+
+    const input: ProofExplainerInput = {
+      program: row.program,
+      isEligible: row.isEligible ?? false,
+      z3VerificationResult: {
+        status: z3Raw.status,
+        proofTrace: z3Raw.proofTrace,
+        isLegallyGrounded: z3Raw.isLegallyGrounded,
+        violations: z3Raw.violations,
+      },
+      statutoryCitations: Array.isArray(row.statutoryCitations)
+        ? (row.statutoryCitations as string[])
+        : [],
+      cfrCitation: row.cfrCitation ?? undefined,
+    };
+
+    const bullets = await explainProof(input);
+
+    await requireTenantDb()
+      .update(eligibilityDeterminations)
+      .set({ plainLanguageExplanation: bullets })
+      .where(eq(eligibilityDeterminations.id, id));
+
+    res.json({ success: true, plainLanguageExplanation: bullets });
+  }),
+);
+
+export default router;

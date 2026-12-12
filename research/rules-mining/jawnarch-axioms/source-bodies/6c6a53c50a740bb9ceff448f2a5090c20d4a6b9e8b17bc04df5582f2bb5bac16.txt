@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { BenefitProgramRepository } from './benefitProgram.repository';
+import { benefitPrograms } from './benefitPrograms.schema';
+import { createDisposableCatalog } from './fixtures/disposableCatalog';
+import { tenantContextStore } from '../../api/db/tenantRlsContext';
+
+let fixture: Awaited<ReturnType<typeof createDisposableCatalog>>;
+let catalog: BenefitProgramRepository;
+
+before(async () => {
+  fixture = await createDisposableCatalog();
+  catalog = new BenefitProgramRepository(() => fixture.database);
+  await fixture.seedDatabase.insert(benefitPrograms).values([
+    { tenantId: 'us', code: 'FEDERAL', name: 'A Federal', jurisdiction: 'us' },
+    { tenantId: 'agency-a', code: 'A_LOCAL', name: 'B Local', jurisdiction: 'pa',
+      description: 'Literal 50% benefit', referenceSourceUrl: 'https://example.org/a' },
+    { tenantId: 'agency-b', code: 'B_LOCAL', name: 'C Local', jurisdiction: 'pa' },
+    { tenantId: 'agency-c', code: 'C_LOCAL', name: 'D Local', jurisdiction: 'ut' },
+    { tenantId: 'agency-a', code: 'INACTIVE', name: 'E Inactive', jurisdiction: 'pa', isActive: false },
+    { tenantId: 'agency-a', code: 'NULL_ACTIVE', name: 'F Unset', jurisdiction: 'pa', isActive: null },
+  ]);
+});
+after(async () => fixture?.close());
+
+const codes = (programs: Array<{ code: string }>) => programs.map((program) => program.code);
+
+test('tenant catalog returns exact tenant plus federal, not another tenant in the same jurisdiction', async () => {
+  assert.deepEqual(codes(await catalog.findActive({ tenantId: 'agency-a' })), ['FEDERAL', 'A_LOCAL']);
+  assert.deepEqual(codes(await catalog.findActive({ tenantId: 'agency-b' })), ['FEDERAL', 'B_LOCAL']);
+  assert.deepEqual(codes(await catalog.findActive({ tenantId: 'agency-a', jurisdiction: 'ut' })),
+    ['FEDERAL', 'A_LOCAL']);
+  assert.deepEqual(codes(await catalog.findActive({ tenantId: 'us' })), ['FEDERAL']);
+});
+
+test('anonymous jurisdiction filtering is distinct from tenant isolation', async () => {
+  assert.deepEqual(codes(await catalog.findActive({ jurisdiction: 'pa' })), ['A_LOCAL', 'B_LOCAL']);
+  assert.deepEqual(codes(await catalog.findActive({ jurisdiction: 'us' })), ['FEDERAL']);
+  assert.deepEqual(codes(await catalog.findActive()), ['FEDERAL', 'A_LOCAL', 'B_LOCAL', 'C_LOCAL']);
+});
+
+test('jurisdiction profile reads include federal rows, sort by code and return actual camelCase properties', async () => {
+  const programs = await catalog.findApplicableToJurisdiction('PA');
+  assert.deepEqual(codes(programs), ['A_LOCAL', 'B_LOCAL', 'FEDERAL']);
+  assert.equal(programs[0].tenantId, 'agency-a');
+  assert.equal(programs[0].referenceSourceUrl, 'https://example.org/a');
+  assert.equal(programs[0].isActive, true);
+  assert.equal('tenant_id' in programs[0], false);
+  assert.deepEqual(codes(await catalog.findApplicableToJurisdiction('us')), ['FEDERAL']);
+});
+
+test('search filters name, code and nullable description before limiting results and treats LIKE tokens literally', async () => {
+  assert.deepEqual(codes(await catalog.findActive({ tenantId: 'agency-a', search: ' local ' })), ['A_LOCAL']);
+  assert.deepEqual(codes(await catalog.findActive({ search: 'a_local' })), ['A_LOCAL']);
+  assert.deepEqual(codes(await catalog.findActive({ search: '50%' })), ['A_LOCAL']);
+  assert.deepEqual(codes(await catalog.findActive({ search: '%' })), ['A_LOCAL']);
+  assert.deepEqual(codes(await catalog.findActive({ search: '\\' })), []);
+  assert.deepEqual(codes(await catalog.findActive({ search: "' OR TRUE --" })), []);
+  assert.deepEqual(codes(await catalog.findActive({ search: 'Local', limit: 1 })), ['A_LOCAL']);
+  assert.deepEqual(codes(await catalog.findActive({ tenantId: 'agency-b', search: '50%' })), []);
+});
+
+test('invalid limits and empty or wildcard tenant IDs reject before database resolution', async () => {
+  const unreachable = new BenefitProgramRepository(() => { throw new Error('Unexpected database resolution'); });
+  for (const limit of [0, -1, 51, 1.5, NaN]) {
+    await assert.rejects(unreachable.findActive({ limit }), /limit must be an integer/);
+  }
+  for (const tenantId of ['', ' ', '*', ' * ']) {
+    await assert.rejects(unreachable.findActive({ tenantId }), /explicit tenant ID/);
+  }
+});
+
+test('code lookup retains optional active filtering and returns null when absent', async () => {
+  assert.equal((await catalog.findByCode('INACTIVE'))?.code, 'INACTIVE');
+  assert.equal(await catalog.findByCode('INACTIVE', true), null);
+  assert.equal(await catalog.findByCode('NULL_ACTIVE', true), null);
+  assert.equal((await catalog.findByCode('A_LOCAL', true))?.tenantId, 'agency-a');
+  assert.equal(await catalog.findByCode('MISSING'), null);
+});
+
+test('injected resolver follows each pinned request connection rather than capturing a pool', async () => {
+  const scopedCatalog = new BenefitProgramRepository(() => {
+    const database = tenantContextStore.getStore()?.rlsDb;
+    assert.ok(database, 'a request database must be resolved at query time');
+    return database;
+  });
+  const clientA = await fixture.reader.connect();
+  const clientB = await fixture.reader.connect();
+  try {
+    const databaseA = drizzle(clientA);
+    const databaseB = drizzle(clientB);
+    const [programsA, programsB] = await Promise.all([
+      tenantContextStore.run({ tenantId: 'agency-a', rlsDb: databaseA }, async () => {
+        assert.equal(tenantContextStore.getStore()?.rlsDb, databaseA);
+        return scopedCatalog.findActive({ tenantId: 'agency-a' });
+      }),
+      tenantContextStore.run({ tenantId: 'agency-b', rlsDb: databaseB }, async () => {
+        assert.equal(tenantContextStore.getStore()?.rlsDb, databaseB);
+        return scopedCatalog.findActive({ tenantId: 'agency-b' });
+      }),
+    ]);
+    assert.deepEqual(codes(programsA), ['FEDERAL', 'A_LOCAL']);
+    assert.deepEqual(codes(programsB), ['FEDERAL', 'B_LOCAL']);
+    assert.equal(tenantContextStore.getStore(), undefined);
+  } finally {
+    clientA.release();
+    clientB.release();
+  }
+});
+
+test('fixture reads run as a restricted login with no write privileges', async () => {
+  const result = await fixture.reader.query(`
+    SELECT current_user AS login, rolsuper, rolbypassrls,
+      has_table_privilege(current_user, 'benefit_programs', 'INSERT') AS can_insert
+    FROM pg_roles WHERE rolname = current_user
+  `);
+  assert.deepEqual(result.rows[0], {
+    login: 'catalog_fixture_reader', rolsuper: false, rolbypassrls: false, can_insert: false,
+  });
+});

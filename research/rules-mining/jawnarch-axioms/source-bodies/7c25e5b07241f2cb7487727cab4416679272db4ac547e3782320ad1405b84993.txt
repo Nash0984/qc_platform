@@ -1,0 +1,357 @@
+/**
+ * Hearing Continuance Service
+ *
+ * Implements continuance (postponement) lifecycle per 7 CFR § 273.15(i).
+ * Either party may request a postponement; the agency tracks each request,
+ * enforces the max_continuances cap from hearing_program_config, updates the
+ * scheduled date, and writes to the audit log.
+ *
+ * Separation of duties: the user who scheduled the docket (scheduledByUserId)
+ * may NOT grant a continuance — same-actor guard enforced here.
+ */
+
+import { db } from '../../api/db';
+import { eq, and } from 'drizzle-orm';
+import {
+  hearingDockets,
+  hearingContinuances,
+} from '../determinations/schema/fairHearing.schema';
+import type { ProgramCode } from '../../shared/schema/programs';
+import { hearingProgramConfig } from '../determinations/schema/hearingRoleConfig.schema';
+import { cases } from '../determinations/schema/eligibility.schema';
+import { logger } from '../../api/shared/logger.service';
+import { toProgramCode } from '../../shared/schema/programs';
+
+export class ContinuanceLimitReachedError extends Error {
+  readonly code = 'CONTINUANCE_LIMIT_REACHED';
+  constructor(docketId: number, used: number, max: number) {
+    super(
+      `Docket ${docketId} has reached the continuance limit (${used}/${max}). ` +
+        `No further continuances may be granted per hearing program configuration.`,
+    );
+    this.name = 'ContinuanceLimitReachedError';
+  }
+}
+
+export class SeparationOfDutiesError extends Error {
+  readonly code = 'SEPARATION_OF_DUTIES';
+  constructor() {
+    super(
+      'The user who scheduled this docket may not grant or deny a continuance. ' +
+        'Separation of duties required.',
+    );
+    this.name = 'SeparationOfDutiesError';
+  }
+}
+
+export class DocketNotFoundError extends Error {
+  readonly code = 'DOCKET_NOT_FOUND';
+  constructor(id: number) {
+    super(`Hearing docket ${id} not found.`);
+    this.name = 'DocketNotFoundError';
+  }
+}
+
+export interface RequestContinuanceInput {
+  docketId: number;
+  requestedByUserId: string;
+  requestedByRole: string;
+  reason: string;
+  proposedNewDate?: Date;
+}
+
+export interface GrantContinuanceInput {
+  continuanceId: number;
+  grantingUserId: string;
+  newScheduledDate: Date;
+}
+
+export interface DenyContinuanceInput {
+  continuanceId: number;
+  grantingUserId: string;
+  denialReason: string;
+}
+
+export interface ContinuanceResult {
+  continuanceId: number;
+  docketId: number;
+  granted: boolean;
+  newScheduledDate: Date | null;
+  continuancesUsed: number;
+  continuancesRemaining: number;
+}
+
+/**
+ * Look up the maxContinuances cap for a docket by joining case → program config.
+ * Falls back to 3 if no config row exists (conservative default).
+ */
+async function resolveMaxContinuances(docketId: number): Promise<number> {
+  const [row] = await db
+    .select({
+      caseId: hearingDockets.caseId,
+      tenantId: cases.tenantId,
+      jurisdictionId: cases.jurisdictionId,
+      program: cases.program,
+    })
+    .from(hearingDockets)
+    .innerJoin(cases, eq(cases.id, hearingDockets.caseId))
+    .where(eq(hearingDockets.id, docketId))
+    .limit(1);
+
+  if (!row) return 3;
+
+  const rowProgramCode = toProgramCode(row.program ?? '') as ProgramCode;
+  if (!rowProgramCode) return 3;
+
+  const [cfg] = await db
+    .select({ maxContinuances: hearingProgramConfig.maxContinuances })
+    .from(hearingProgramConfig)
+    .where(
+      and(
+        eq(hearingProgramConfig.tenantId, row.tenantId ?? ''),
+        eq(hearingProgramConfig.jurisdictionCode, row.jurisdictionId ?? ''),
+        eq(hearingProgramConfig.programCode, rowProgramCode),
+        eq(hearingProgramConfig.isActive, true),
+      ),
+    )
+    .limit(1);
+
+  return cfg?.maxContinuances ?? 3;
+}
+
+/**
+ * requestContinuance — Record a continuance request from either party.
+ * Does NOT grant automatically; a supervisor or admin must call grantContinuance().
+ */
+export async function requestContinuance(
+  input: RequestContinuanceInput,
+): Promise<{
+  continuanceId: number;
+  continuancesUsed: number;
+  continuancesRemaining: number;
+}> {
+  const [docket] = await db
+    .select()
+    .from(hearingDockets)
+    .where(eq(hearingDockets.id, input.docketId))
+    .limit(1);
+
+  if (!docket) throw new DocketNotFoundError(input.docketId);
+
+  const maxContinuances = await resolveMaxContinuances(input.docketId);
+  const used = docket.continuanceCount;
+
+  if (used >= maxContinuances) {
+    throw new ContinuanceLimitReachedError(
+      input.docketId,
+      used,
+      maxContinuances,
+    );
+  }
+
+  const [inserted] = await db
+    .insert(hearingContinuances)
+    .values({
+      docketId: input.docketId,
+      requestedByRole: input.requestedByRole,
+      requestedByUserId: input.requestedByUserId,
+      reason: input.reason,
+      granted: false,
+      newScheduledDate: input.proposedNewDate ?? null,
+    })
+    .returning();
+
+  logger.info('[HearingContinuance] Continuance requested', {
+    docketId: input.docketId,
+    continuanceId: inserted.id,
+    requestedByUserId: input.requestedByUserId,
+    continuancesUsed: used,
+    maxContinuances,
+  });
+
+  return {
+    continuanceId: inserted.id,
+    continuancesUsed: used,
+    continuancesRemaining: maxContinuances - used,
+  };
+}
+
+/**
+ * grantContinuance — Grant a pending continuance request.
+ * Enforces separation of duties: the user who scheduled the docket cannot grant.
+ * Updates docket.scheduled_timestamp and increments docket.continuance_count.
+ */
+export class ContinuanceAlreadyResolvedError extends Error {
+  readonly code = 'CONTINUANCE_ALREADY_RESOLVED';
+  constructor(continuanceId: number) {
+    super(
+      `Continuance ${continuanceId} has already been granted or denied and cannot be modified.`,
+    );
+    this.name = 'ContinuanceAlreadyResolvedError';
+  }
+}
+
+export async function grantContinuance(
+  input: GrantContinuanceInput,
+): Promise<ContinuanceResult> {
+  const [continuance] = await db
+    .select()
+    .from(hearingContinuances)
+    .where(eq(hearingContinuances.id, input.continuanceId))
+    .limit(1);
+
+  if (!continuance)
+    throw new Error(`Continuance ${input.continuanceId} not found.`);
+
+  // Enforce one-time resolution: reject if already granted or denied
+  if (
+    continuance.grantedByUserId !== null &&
+    continuance.grantedByUserId !== undefined
+  ) {
+    throw new ContinuanceAlreadyResolvedError(input.continuanceId);
+  }
+
+  const [docket] = await db
+    .select()
+    .from(hearingDockets)
+    .where(eq(hearingDockets.id, continuance.docketId))
+    .limit(1);
+
+  if (!docket) throw new DocketNotFoundError(continuance.docketId);
+
+  if (
+    docket.scheduledByUserId &&
+    docket.scheduledByUserId === input.grantingUserId
+  ) {
+    throw new SeparationOfDutiesError();
+  }
+
+  const maxContinuances = await resolveMaxContinuances(continuance.docketId);
+  const newCount = docket.continuanceCount + 1;
+
+  if (newCount > maxContinuances) {
+    throw new ContinuanceLimitReachedError(
+      continuance.docketId,
+      docket.continuanceCount,
+      maxContinuances,
+    );
+  }
+
+  await db
+    .update(hearingContinuances)
+    .set({
+      granted: true,
+      newScheduledDate: input.newScheduledDate,
+      grantedByUserId: input.grantingUserId,
+    })
+    .where(eq(hearingContinuances.id, input.continuanceId));
+
+  await db
+    .update(hearingDockets)
+    .set({
+      scheduledTimestamp: input.newScheduledDate,
+      continuanceCount: newCount,
+      updatedAt: new Date(),
+    })
+    .where(eq(hearingDockets.id, continuance.docketId));
+
+  logger.info('[HearingContinuance] Continuance granted', {
+    continuanceId: input.continuanceId,
+    docketId: continuance.docketId,
+    newScheduledDate: input.newScheduledDate.toISOString(),
+    continuancesUsed: newCount,
+  });
+
+  return {
+    continuanceId: input.continuanceId,
+    docketId: continuance.docketId,
+    granted: true,
+    newScheduledDate: input.newScheduledDate,
+    continuancesUsed: newCount,
+    continuancesRemaining: maxContinuances - newCount,
+  };
+}
+
+/**
+ * denyContinuance — Deny a pending continuance request.
+ */
+export async function denyContinuance(
+  input: DenyContinuanceInput,
+): Promise<void> {
+  const [continuance] = await db
+    .select()
+    .from(hearingContinuances)
+    .where(eq(hearingContinuances.id, input.continuanceId))
+    .limit(1);
+
+  if (!continuance)
+    throw new Error(`Continuance ${input.continuanceId} not found.`);
+
+  // Enforce one-time resolution: reject if already granted or denied
+  if (
+    continuance.grantedByUserId !== null &&
+    continuance.grantedByUserId !== undefined
+  ) {
+    throw new ContinuanceAlreadyResolvedError(input.continuanceId);
+  }
+
+  const [docket] = await db
+    .select({ scheduledByUserId: hearingDockets.scheduledByUserId })
+    .from(hearingDockets)
+    .where(eq(hearingDockets.id, continuance.docketId))
+    .limit(1);
+
+  if (
+    docket?.scheduledByUserId &&
+    docket.scheduledByUserId === input.grantingUserId
+  ) {
+    throw new SeparationOfDutiesError();
+  }
+
+  await db
+    .update(hearingContinuances)
+    .set({
+      granted: false,
+      grantedByUserId: input.grantingUserId,
+      denialReason: input.denialReason,
+    })
+    .where(eq(hearingContinuances.id, input.continuanceId));
+
+  logger.info('[HearingContinuance] Continuance denied', {
+    continuanceId: input.continuanceId,
+    docketId: continuance.docketId,
+  });
+}
+
+/**
+ * getContinuanceHistory — Returns all continuance rows for a docket.
+ */
+export async function getContinuanceHistory(docketId: number) {
+  return db
+    .select()
+    .from(hearingContinuances)
+    .where(eq(hearingContinuances.docketId, docketId))
+    .orderBy(hearingContinuances.createdAt);
+}
+
+/**
+ * getRemainingContinuances — Returns how many continuances remain for a docket.
+ */
+export async function getRemainingContinuances(
+  docketId: number,
+): Promise<{ used: number; max: number; remaining: number }> {
+  const [docket] = await db
+    .select({ continuanceCount: hearingDockets.continuanceCount })
+    .from(hearingDockets)
+    .where(eq(hearingDockets.id, docketId))
+    .limit(1);
+
+  if (!docket) throw new DocketNotFoundError(docketId);
+
+  const max = await resolveMaxContinuances(docketId);
+  return {
+    used: docket.continuanceCount,
+    max,
+    remaining: max - docket.continuanceCount,
+  };
+}

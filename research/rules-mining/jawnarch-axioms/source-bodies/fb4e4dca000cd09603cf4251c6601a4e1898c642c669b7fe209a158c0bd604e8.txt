@@ -1,0 +1,329 @@
+/**
+ * EBT Dormancy Rule — 7 CFR § 274.6 Enforcement
+ *
+ * Federal law requires state agencies to:
+ *   • Flag SNAP EBT accounts with no transaction activity for 91+ days.
+ *   • Notify the household before deactivating the account.
+ *   • Expunge remaining benefits after 365 days of inactivity.
+ *
+ * This service scans approved SNAP cases for dormancy indicators and queues
+ * them for PER review.  Detecting dormancy at the QC layer ensures the agency
+ * is not issuing benefits to inactive accounts — a payment error under
+ * 7 CFR § 275.12(d)(2)(ii).
+ *
+ * ── Data-source note ─────────────────────────────────────────────────────────
+ * Production EBT dormancy requires an actual EBT transaction log table
+ * (e.g. `ebt_transactions.last_transaction_date`).  This service uses
+ * `cases.updated_at` as a conservative proxy: a SNAP-approved case that has
+ * not been touched (benefit re-certified, updated, or corrected) in 91+ days
+ * is treated as dormancy-probable and queued for manual verification.
+ *
+ * When an `ebt_transactions` table is added to the schema, replace the
+ * `updated_at` proxy with a JOIN on that table and check
+ * `MAX(ebt_transactions.transaction_date) < NOW() - INTERVAL '91 days'`.
+ * ────────────────────────────────────────────────────────────────────────────
+ *
+ * Citation: 7 CFR § 274.6; FNS Handbook 310 Ch. 8 §§ 8-100 to 8-120.
+ */
+
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { getExecutionContext } from '../../api/middleware/executionContext';
+import { aordFreezeService } from './aordFreeze.service';
+import type { PQAQueueItem, PQAScanResult, PQAErrorType } from './types';
+import { calculateCaseRisk } from '../../quality-control/prediction/ml/riskLogic.service';
+
+const DORMANCY_DAYS = 91;
+const DORMANCY_CITATION =
+  '7 CFR § 274.6; FNS Handbook 310 Ch. 8 §§ 8-100 to 8-120';
+
+export interface EbtDormancyScanResult extends PQAScanResult {
+  dormancyThresholdDays: number;
+  dormantCasesFound: number;
+  citation: string;
+}
+
+export interface DormantCase {
+  caseId: number;
+  householdId: number | null;
+  status: string;
+  benefitAmount: string | null;
+  lastActivityDate: string;
+  dormantDays: number;
+}
+
+async function addDormantCaseToQueue(
+  dormantCase: DormantCase,
+): Promise<PQAQueueItem | null> {
+  try {
+    const deadlineMs = 30 * 24 * 60 * 60 * 1000;
+    const now = new Date();
+    const deadline = new Date(now.getTime() + deadlineMs);
+
+    const result = await db.execute<{ id: string }>(sql`
+      INSERT INTO per_review_queue (
+        case_id, household_id, risk_score,
+        predicted_error_type, error_category,
+        statutory_deadline, fns_310_deadline,
+        cfr_citation, discovery_date, priority, status,
+        original_benefit_amount, metadata
+      ) VALUES (
+        ${dormantCase.caseId},
+        ${dormantCase.householdId ?? null},
+        ${Math.min(75 + Math.floor(dormantCase.dormantDays / 10), 95)},
+        'procedural_violation',
+        'procedural',
+        ${deadline.toISOString()},
+        ${deadline.toISOString()},
+        ${DORMANCY_CITATION},
+        ${now.toISOString()},
+        'high',
+        'pending',
+        ${dormantCase.benefitAmount ?? null},
+        ${JSON.stringify({
+          dormancyRule: DORMANCY_CITATION,
+          dormantDays: dormantCase.dormantDays,
+          lastActivityDate: dormantCase.lastActivityDate,
+          universeType: 'active_dormant',
+          scanTimestamp: now.toISOString(),
+          proxyNote:
+            'updated_at used as EBT activity proxy; verify with actual EBT transaction log',
+        })}
+      )
+      ON CONFLICT (case_id, cfr_citation) WHERE status = 'pending' AND predicted_error_type = 'procedural_violation'
+      DO UPDATE SET
+        risk_score = EXCLUDED.risk_score,
+        statutory_deadline = EXCLUDED.statutory_deadline,
+        fns_310_deadline = EXCLUDED.fns_310_deadline,
+        original_benefit_amount = EXCLUDED.original_benefit_amount,
+        metadata = EXCLUDED.metadata,
+        discovery_date = NOW()
+      RETURNING id
+    `);
+
+    if (!result.rows[0]) return null;
+
+    return {
+      id: parseInt(String(result.rows[0].id), 10),
+      caseId: dormantCase.caseId,
+      householdId: dormantCase.householdId ?? undefined,
+      riskScore: Math.min(75 + Math.floor(dormantCase.dormantDays / 10), 95),
+      predictedErrorType: 'procedural_violation' as PQAErrorType,
+      errorCategory: 'procedural',
+      statutoryDeadline: new Date(now.getTime() + deadlineMs),
+      fns310Deadline: new Date(now.getTime() + deadlineMs),
+      cfrCitation: DORMANCY_CITATION,
+      discoveryDate: now,
+      priority: 'high',
+      status: 'pending',
+      originalBenefitAmount: dormantCase.benefitAmount
+        ? parseFloat(dormantCase.benefitAmount)
+        : undefined,
+      metadata: {
+        dormancyRule: DORMANCY_CITATION,
+        dormantDays: dormantCase.dormantDays,
+        universeType: 'active_dormant',
+      },
+      createdAt: now,
+      updatedAt: now,
+    };
+  } catch (error) {
+    logger.warn('[EbtDormancy] Failed to queue dormant case', {
+      caseId: dormantCase.caseId,
+      error,
+    });
+    return null;
+  }
+}
+
+class EbtDormancyService {
+  /**
+   * Scan approved SNAP cases for 91-day EBT dormancy (7 CFR § 274.6).
+   *
+   * Finds cases where last activity exceeds the dormancy threshold and queues
+   * them as procedural violations in the PER review queue.
+   *
+   * @param options.limit           Max cases to scan (default 500).
+   * @param options.riskThreshold   Minimum risk score to queue (default 0 —
+   *                                dormant cases are queued regardless of risk
+   *                                score because dormancy itself is the risk).
+   * @param options.dormancyDays    Override the 91-day threshold (default 91).
+   */
+  async scanDormantAccounts(options?: {
+    limit?: number;
+    riskThreshold?: number;
+    dormancyDays?: number;
+  }): Promise<EbtDormancyScanResult> {
+    const startTime = Date.now();
+    const limit = options?.limit ?? 500;
+    const riskThreshold = options?.riskThreshold ?? 0;
+    const thresholdDays = options?.dormancyDays ?? DORMANCY_DAYS;
+
+    const now = new Date();
+    const currentFiscalYear =
+      now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
+    const executionCtx = getExecutionContext();
+    const tenantId = executionCtx?.tenantId ?? 'system';
+    const frozen = await aordFreezeService.isFrozen(
+      tenantId,
+      currentFiscalYear,
+    );
+    if (frozen) {
+      logger.warn(
+        '[EbtDormancy] Dormancy scan blocked — AORD freeze active for FY' +
+          currentFiscalYear,
+        {
+          tenantId,
+          fiscalYear: currentFiscalYear,
+          citation: '7 CFR § 275.11(a)',
+        },
+      );
+      return {
+        casesScanned: 0,
+        casesQueued: 0,
+        queuedItems: [],
+        scanDuration: 0,
+        dormancyThresholdDays: thresholdDays,
+        dormantCasesFound: 0,
+        citation: DORMANCY_CITATION,
+      };
+    }
+
+    logger.info('[EbtDormancy] Starting 91-day dormancy scan', {
+      limit,
+      thresholdDays,
+      citation: DORMANCY_CITATION,
+    });
+
+    try {
+      const dormantRows = await db.execute<{
+        id: string;
+        household_id: string | null;
+        status: string;
+        benefit_amount: string | null;
+        updated_at: string;
+        dormant_days: string;
+      }>(sql`
+        SELECT
+          c.id,
+          c.household_id,
+          c.status,
+          c.benefit_amount,
+          c.updated_at,
+          EXTRACT(DAY FROM (NOW() - c.updated_at))::int AS dormant_days
+        FROM cases c
+        WHERE c.program = 'snap'
+          AND c.status IN ('approved', 'active')
+          AND c.updated_at < NOW() - (INTERVAL '1 day' * ${thresholdDays})
+          AND NOT EXISTS (
+            SELECT 1 FROM per_review_queue prq
+            WHERE prq.case_id = c.id
+              AND prq.predicted_error_type = 'procedural_violation'
+              AND prq.status NOT IN ('corrected', 'no_action_needed', 'closed')
+              AND prq.metadata->>'universeType' = 'active_dormant'
+          )
+        ORDER BY c.updated_at ASC
+        LIMIT ${limit}
+      `);
+
+      const dormantCases: DormantCase[] = dormantRows.rows.map((row) => ({
+        caseId: parseInt(String(row.id), 10),
+        householdId: row.household_id
+          ? parseInt(String(row.household_id), 10)
+          : null,
+        status: row.status,
+        benefitAmount: row.benefit_amount,
+        lastActivityDate: String(row.updated_at),
+        dormantDays: parseInt(String(row.dormant_days), 10),
+      }));
+
+      const queuedItems: PQAQueueItem[] = [];
+
+      for (const dormantCase of dormantCases) {
+        let riskScore = 75;
+        try {
+          const riskProfile = await calculateCaseRisk(dormantCase.caseId);
+          riskScore = Math.max(riskProfile.score, 75);
+        } catch {
+          riskScore = 75;
+        }
+
+        if (riskScore >= riskThreshold) {
+          const queueItem = await addDormantCaseToQueue({ ...dormantCase });
+          if (queueItem) queuedItems.push(queueItem);
+        }
+      }
+
+      const duration = Date.now() - startTime;
+
+      logger.info('[EbtDormancy] Dormancy scan complete', {
+        dormantCasesFound: dormantCases.length,
+        casesQueued: queuedItems.length,
+        thresholdDays,
+        duration,
+      });
+
+      return {
+        casesScanned: dormantCases.length,
+        casesQueued: queuedItems.length,
+        queuedItems,
+        scanDuration: duration,
+        dormancyThresholdDays: thresholdDays,
+        dormantCasesFound: dormantCases.length,
+        citation: DORMANCY_CITATION,
+      };
+    } catch (error) {
+      logger.error('[EbtDormancy] Dormancy scan failed', { error });
+      throw error;
+    }
+  }
+
+  /**
+   * Return the list of currently dormant cases without queuing them.
+   * Useful for dashboard reporting without side-effects.
+   */
+  async listDormantCases(options?: {
+    limit?: number;
+    dormancyDays?: number;
+  }): Promise<DormantCase[]> {
+    const limit = options?.limit ?? 200;
+    const thresholdDays = options?.dormancyDays ?? DORMANCY_DAYS;
+
+    const rows = await db.execute<{
+      id: string;
+      household_id: string | null;
+      status: string;
+      benefit_amount: string | null;
+      updated_at: string;
+      dormant_days: string;
+    }>(sql`
+      SELECT
+        c.id,
+        c.household_id,
+        c.status,
+        c.benefit_amount,
+        c.updated_at,
+        EXTRACT(DAY FROM (NOW() - c.updated_at))::int AS dormant_days
+      FROM cases c
+      WHERE c.program = 'snap'
+        AND c.status IN ('approved', 'active')
+        AND c.updated_at < NOW() - (INTERVAL '1 day' * ${thresholdDays})
+      ORDER BY c.updated_at ASC
+      LIMIT ${limit}
+    `);
+
+    return rows.rows.map((row) => ({
+      caseId: parseInt(String(row.id), 10),
+      householdId: row.household_id
+        ? parseInt(String(row.household_id), 10)
+        : null,
+      status: row.status,
+      benefitAmount: row.benefit_amount,
+      lastActivityDate: String(row.updated_at),
+      dormantDays: parseInt(String(row.dormant_days), 10),
+    }));
+  }
+}
+
+export const ebtDormancyService = new EbtDormancyService();

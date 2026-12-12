@@ -1,0 +1,39 @@
+/**
+ * Public Maps config — no auth required. Exposes whether a Google Maps
+ * client key is configured and, if so, the browser key itself. Google Maps
+ * JavaScript API keys are designed to be shipped to the client and are
+ * restricted by HTTP referrer in the Google Cloud Console; this is the
+ * standard usage pattern (unlike server-only secret keys).
+ *
+ * This is the ONE place the frontend fetches its Maps key from — every
+ * map-rendering feature (RMP locator, Office Locator, VITA Site Locator)
+ * goes through the shared `MapView` component, which calls this endpoint.
+ *
+ * GET /api/public/maps-config
+ *
+ * Task #10451 / ADR-078.
+ */
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import {
+  isMapsConfigured,
+  getClientMapsApiKey,
+} from '../../integrations/google-maps/mapsProvider.service';
+
+const router = Router();
+
+/** @apiDoc {"title":"Get Maps Config","auth":"none","description":"Returns whether a Google Maps client key is configured and the browser key itself. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+    const enabled = isMapsConfigured();
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      enabled,
+      apiKey: enabled ? getClientMapsApiKey() : null,
+    });
+  }),
+);
+
+export default router;

@@ -1,0 +1,228 @@
+// CSRF protection — Double-Submit Cookie pattern for authenticated session endpoints.
+//
+// Control mapping (accurate citations):
+// @control(NIST-800-53/SC-8):  Transmission Confidentiality & Integrity — TLS in transit (separate from CSRF).
+//                               CSRF is an additional application-layer control layered on top.
+// @control(NIST-800-53/SC-12): Session tokens generated via crypto.randomBytes — cryptographically secure.
+// @control(NIST-800-53/AC-17): Session integrity for remote-access authenticated endpoints.
+// @control(MARS-E/AC-3):       Access enforcement — CSRF prevents unauthorised state changes via forged requests
+//                               to authenticated benefit-enrollment and case-update endpoints.
+// @control(IRS-1075/9.3.5):    Access controls for FTI-handling endpoints (authenticated VITA / tax routes only).
+//                               Public/anonymous routes are exempt — they never touch FTI.
+//
+// Why the Double-Submit Cookie pattern is still correct for authenticated routes:
+//   In production the session cookie is SameSite=Strict, which already prevents cross-site
+//   cookie submission.  The CSRF token is kept as defence-in-depth for browser environments
+//   where SameSite support may vary (older UA, Replit dev proxy forces SameSite=Lax).
+//   OWASP ASVS L2 §4.2.2 recommends this pattern for cookie-based session auth.
+//
+// Public / unauthenticated routes are exempt — see PUBLIC_OPEN_PATH_PREFIXES below.
+// Those routes have no session cookie to forge.  The applicable controls are instead:
+// @control(NIST-800-53/AC-14): Permitted Actions Without Identification or Authentication.
+// @control(NIST-800-53/SC-5):  Rate limiting (publicRateLimiter) provides DoS protection.
+// @control(NIST-800-53/SI-10): Zod input validation on every request body.
+import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
+import { logger } from '../shared/logger.service';
+import { getEnv } from '../infrastructure/envConfig.service';
+
+const CSRF_COOKIE_NAME = '__csrf';
+const CSRF_HEADER_NAME = 'x-csrf-token';
+const TOKEN_LENGTH = 32;
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+// Aligned with SESSION_MAX_AGE_MS (30 min) per HIPAA §164.312(a)(2)(iii)
+const CSRF_MAX_AGE_MS = 30 * 60 * 1000;
+
+// External webhook paths that are never browser-initiated — CSRF does not apply.
+// These callers (Twilio, Propel) cannot carry same-site cookies.
+// Twilio webhook authenticity is verified via X-Twilio-Signature in twilioWebhook.ts.
+// Propel webhook authenticity is verified via X-Propel-Webhook-Signature.
+//
+// IMPORTANT: only exact external webhook paths are listed here.
+// Authenticated internal routes under /phone/ivr/ (e.g. /dequeue-claim) are NOT exempt.
+const WEBHOOK_EXEMPT_PATHS = new Set([
+  // Employer machine webhook has its own fail-closed bearer credential check.
+  '/integrations/life-events',
+  '/phone/ivr/inbound',
+  '/phone/ivr/language',
+  '/phone/ivr/gather',
+  '/phone/ivr/enqueue-event',
+  '/phone/ivr/wait-music',
+  '/partners/propel/webhook',
+  // Twilio inbound SMS (STOP/START TCPA opt-out and re-opt-in) — Task #754.
+  // Authenticity verified by validateTwilioSignature middleware in routes.ts (X-Twilio-Signature).
+  '/sms/incoming',
+  // Twilio delivery status callback — audit ledger writes, no user session.
+  '/sms/status',
+  // Docassemble session completion webhook (ADR-060 § 2) — external server-to-server POST.
+  // Cannot carry same-site session cookies. Authenticity verified via HMAC-SHA256
+  // X-Docassemble-Signature in docassembleWebhook.routes.ts (fail-closed if secret unset).
+  '/docassemble/webhook',
+]);
+
+// Open-access paths that are explicitly unauthenticated. They cannot carry a
+// session-bound CSRF cookie (no login, no session), so the Double-Submit Cookie pattern
+// does not apply. Rate limiting and/or input validation are the appropriate controls.
+//
+// Rationale: SameSite=Strict on the session cookie is the real CSRF defence for
+// authenticated routes. For routes with NO session (public APIs, screeners, rate-limited
+// public endpoints), requiring a CSRF token adds friction with zero security benefit —
+// there is no session cookie an attacker could forge a cross-site request against.
+//
+// All paths listed here are mounted in unauthenticatedRoutes.ts under publicRateLimiter
+// with no auth middleware.
+//
+// @control(NIST-800-53/AC-14): These routes are intentionally accessible without auth.
+const PUBLIC_OPEN_PATH_PREFIXES = [
+  // ── Legacy entries ───────────────────────────────────────────────────────────
+  '/policy-manual/public/',
+  '/cross-enrollment/analyze/anonymous',
+  '/public/hr1-intervention',
+  '/public/intervention-plan',
+  '/eligibility/check',
+
+  // ── Public benefit screeners ─────────────────────────────────────────────────
+  '/benefit-screening/', // POST /api/benefit-screening/hybrid-summary etc.
+  '/screener', // GET/POST /api/screener/* (session save, chi-check, stats)
+  '/public-screening/', // POST /api/public-screening/hybrid-summary
+
+  // ── Public information / lookup endpoints ────────────────────────────────────
+  '/benefit-programs',
+  '/state-configurations',
+  '/tenant-counties',
+  '/tenant/current',
+  '/footer-config',
+  '/transparency',
+  '/citations',
+  '/local-offices',
+  '/et-programs',
+  '/md-config',
+  '/library',
+  '/platform/stats',
+  '/public/', // covers all /api/public/* routes
+
+  // ── Public intake / contact / outreach ───────────────────────────────────────
+  '/unified-intake',
+  '/intake-hints',
+  '/contact',
+  '/outreach',
+  '/consent',
+  '/legal-disclosures',
+  '/omnichannel',
+  '/immigration-screener',
+  '/pro-applicant-gate',
+
+  // ── Public developer / partner APIs ─────────────────────────────────────────
+  '/public-api',
+  '/public-tax',
+  // Machine-to-machine partner API authenticates with X-Partner-API-Key.
+  '/partners',
+];
+
+function generateToken(): string {
+  return crypto.randomBytes(TOKEN_LENGTH).toString('hex');
+}
+
+function getCookieValue(req: Request, name: string): string | undefined {
+  const cookieHeader = req.headers.cookie;
+  if (!cookieHeader) return undefined;
+  const match = cookieHeader
+    .split(';')
+    .find((c) => c.trim().startsWith(`${name}=`));
+  return match ? match.split('=')[1]?.trim() : undefined;
+}
+
+export function csrfProtection() {
+  return (req: Request, res: Response, next: NextFunction) => {
+    try {
+      let cookieToken = getCookieValue(req, CSRF_COOKIE_NAME);
+
+      if (!cookieToken) {
+        cookieToken = generateToken();
+        res.cookie(CSRF_COOKIE_NAME, cookieToken, {
+          // httpOnly MUST be false: Double Submit Cookie pattern. The JS client reads
+          // this value and re-sends it as the x-csrf-token request header. Setting
+          // httpOnly:true would silently break CSRF protection.
+          httpOnly: false,
+          secure: true,
+          sameSite: 'strict',
+          path: '/',
+          maxAge: CSRF_MAX_AGE_MS,
+        });
+      }
+
+      if (SAFE_METHODS.has(req.method)) {
+        return next();
+      }
+
+      if (WEBHOOK_EXEMPT_PATHS.has(req.path)) {
+        logger.debug(`[CSRF] Webhook path exempt — skipping token check`, {
+          service: 'csrfProtection',
+          action: 'webhookExempt',
+          method: req.method,
+          path: req.path,
+        });
+        return next();
+      }
+
+      if (
+        PUBLIC_OPEN_PATH_PREFIXES.some((prefix) => req.path.startsWith(prefix))
+      ) {
+        logger.debug(`[CSRF] Open-access path exempt — skipping token check`, {
+          service: 'csrfProtection',
+          action: 'publicOpenExempt',
+          method: req.method,
+          path: req.path,
+        });
+        return next();
+      }
+
+      const headerToken = req.headers[CSRF_HEADER_NAME] as string | undefined;
+
+      if (!headerToken || headerToken !== cookieToken) {
+        logger.warn(`[CSRF] Token mismatch on ${req.method} ${req.path}`, {
+          service: 'csrfProtection',
+          action: 'tokenMismatch',
+          method: req.method,
+          path: req.path,
+          hasHeader: !!headerToken,
+          hasCookie: !!cookieToken,
+        });
+
+        return res.status(403).json({
+          error: 'CSRF Validation Failed',
+          message:
+            'Invalid or missing CSRF token. Please refresh and try again.',
+        });
+      }
+
+      next();
+    } catch (error) {
+      logger.error('[CSRF] Protection error — fail-closed', {
+        service: 'csrfProtection',
+        action: 'error',
+        method: req.method,
+        path: req.path,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return res.status(500).json({
+        error: 'Security Error',
+        message: 'Request could not be validated. Please try again.',
+      });
+    }
+  };
+}
+
+export function csrfTokenEndpoint(_req: Request, res: Response) {
+  const token = generateToken();
+  res.cookie(CSRF_COOKIE_NAME, token, {
+    httpOnly: false,
+    secure: true,
+    sameSite: 'strict',
+    path: '/',
+    maxAge: CSRF_MAX_AGE_MS,
+  });
+  res.json({ csrfToken: token });
+}

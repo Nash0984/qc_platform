@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { after, test, mock } from 'node:test';
+import { createServer, type Server } from 'node:http';
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
+
+let activeDsa = true;
+let organization: { organizationId: number; isActive: boolean } | null = {
+  organizationId: 42,
+  isActive: true,
+};
+const insertedSubmissions: Array<Record<string, unknown>> = [];
+
+const authenticated = (req: Request, _res: Response, next: NextFunction) => {
+  req.user = {
+    id: 'partner-user-1',
+    role: 'partner',
+  } as Express.User;
+  next();
+};
+
+mock.module('../middleware/errorHandler', {
+  namedExports: {
+    asyncHandler: (handler: express.RequestHandler) => handler,
+  },
+});
+mock.module('../middleware/auth', {
+  namedExports: {
+    requireAuth: authenticated,
+    requireRole: () => authenticated,
+  },
+});
+mock.module('../shared/logger.service', {
+  namedExports: {
+    createLogger: () => ({
+      error: () => undefined,
+      warn: () => undefined,
+      info: () => undefined,
+    }),
+  },
+});
+mock.module('../utils/safeErrorMessage', {
+  namedExports: { safeError: (error: unknown) => String(error) },
+});
+mock.module('../db', {
+  namedExports: {
+    db: {
+      execute: async () => ({ rows: [] }),
+    },
+  },
+});
+mock.module('../../users/management/organization.service', {
+  namedExports: {
+    organizationService: {
+      getOrganizationContext: async () => organization,
+    },
+  },
+});
+mock.module('../../integrations/state/partnerOrganization.service', {
+  namedExports: {
+    insertPartnerActivitySubmission: async (
+      submission: Record<string, unknown>,
+    ) => {
+      insertedSubmissions.push(submission);
+    },
+    findPartnerByApiKey: async () => ({
+      id: 42,
+      status: 'active',
+      is_verified: true,
+      allowed_activity_types: ['EDUC'],
+    }),
+    getPartnerComplianceByCase: async () => [],
+  },
+});
+mock.module('../../compliance/reporting/dataGovernance.service', {
+  namedExports: {
+    dataGovernanceService: {
+      getActiveDsaForOrg: async () => (activeDsa ? { id: 'dsa-1' } : null),
+    },
+  },
+});
+mock.module('../../compliance/audit/auditLog.service', {
+  namedExports: {
+    auditLogService: { log: async () => undefined },
+  },
+});
+
+const { default: partnerPortalRouter } = await import('./partnerPortal.routes');
+const { default: partnerApiRouter } = await import('./partnerApi.routes');
+
+async function startTestServer() {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/partner', partnerPortalRouter);
+  app.use('/api/partners', partnerApiRouter);
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  return { server, baseUrl: `http://127.0.0.1:${address.port}` };
+}
+
+async function stopTestServer(server: Server) {
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+}
+
+const validActivity = {
+  clientCaseId: 'case-1',
+  activityTypeCode: 'EDU',
+  hoursCertified: 8,
+  activityStartDate: '2026-09-01',
+  activityEndDate: '2026-09-01',
+  certifyingOfficialName: 'Jordan Partner',
+  certifyingOfficialTitle: 'Program Director',
+};
+
+after(() => mock.restoreAll());
+
+test('portal submissions use the session user organization and reject browser organization or API-key fields', async () => {
+  insertedSubmissions.length = 0;
+  activeDsa = true;
+  organization = { organizationId: 42, isActive: true };
+  const { server, baseUrl } = await startTestServer();
+
+  try {
+    const response = await fetch(`${baseUrl}/api/partner/activities`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(validActivity),
+    });
+
+    assert.equal(response.status, 201);
+    assert.equal(insertedSubmissions.length, 1);
+    assert.equal(insertedSubmissions[0]?.partnerId, '42');
+
+    const crossOrganizationAttempt = await fetch(
+      `${baseUrl}/api/partner/activities`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...validActivity,
+          organizationId: 999,
+          apiKey: 'must-never-be-a-browser-credential',
+        }),
+      },
+    );
+
+    assert.equal(crossOrganizationAttempt.status, 422);
+    assert.equal(insertedSubmissions.length, 1);
+  } finally {
+    await stopTestServer(server);
+  }
+});
+
+test('portal DSA and activity-scope checks fail closed while the machine API remains API-key protected', async () => {
+  insertedSubmissions.length = 0;
+  organization = { organizationId: 42, isActive: true };
+  const { server, baseUrl } = await startTestServer();
+
+  try {
+    activeDsa = false;
+    const dsaResponse = await fetch(`${baseUrl}/api/partner/activities`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(validActivity),
+    });
+    assert.equal(dsaResponse.status, 403);
+    assert.equal(insertedSubmissions.length, 0);
+
+    activeDsa = true;
+    const scopeResponse = await fetch(`${baseUrl}/api/partner/activities`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ...validActivity,
+        activityTypeCode: 'NOT_ALLOWED',
+      }),
+    });
+    assert.equal(scopeResponse.status, 422);
+    assert.equal(insertedSubmissions.length, 0);
+
+    const machineResponse = await fetch(
+      `${baseUrl}/api/partners/qc/error-rate-by-component`,
+    );
+    assert.equal(machineResponse.status, 401);
+  } finally {
+    activeDsa = true;
+    await stopTestServer(server);
+  }
+});

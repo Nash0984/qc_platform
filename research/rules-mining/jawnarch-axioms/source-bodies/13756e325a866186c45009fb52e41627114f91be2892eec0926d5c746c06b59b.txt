@@ -1,0 +1,391 @@
+/**
+ * Seed: section8_income_schedule — HUD FY2025 income limits for all JAWN jurisdictions
+ *
+ * Populates two sets of rows:
+ *   1. State-level rows (phaCode IS NULL) — fallback used when no PHA-specific row matches.
+ *   2. PHA-specific rows (phaCode IS NOT NULL) — used when the applicant's PHA code is provided
+ *      (Pass 1 lookup in calculateSection8Eligibility; 24 CFR § 982.505).
+ *
+ * The calculation engine first tries a PHA-specific lookup; if none is found it falls back
+ * to state-level rows; if still none found it falls back to AMI math.
+ *
+ * Income limits are derived from HUD FY2025 Income Limits (published Apr 2025).
+ * Source: https://www.huduser.gov/portal/datasets/il.html
+ *   — Very Low Income (VLI): 50% of Area Median Income (AMI)
+ *   — Extremely Low Income (ELI): 30% AMI (or 100% FPL if higher — simplified here)
+ *
+ * Household size adjustment factors applied to the 4-person base (HUD methodology):
+ *   1: 70%  2: 80%  3: 90%  4: 100%  5: 108%  6: 116%  7: 124%  8: 132%
+ *
+ * Fair Market Rent: HUD FY2025 2-BR FMR used as the payment standard proxy.
+ * Source: 24 CFR Part 888; FMR schedule published Oct 1, 2024.
+ * Metro-area FMRs sourced from: https://www.huduser.gov/portal/datasets/fmr.html
+ *
+ * All amounts stored as monthly integer cents (ADR-006).
+ *
+ * Idempotent upsert: because section8_income_schedule has no unique constraint on
+ * (jurisdiction_code, pha_code, household_size), we cannot use ON CONFLICT.
+ * Instead this seed does an explicit UPDATE for existing rows followed by an
+ * INSERT WHERE NOT EXISTS for missing rows.  Re-running the seed after a
+ * fiscal-year refresh will apply the new VLI/ELI/FMR values in-place without any
+ * manual deletes.
+ *
+ * Annual refresh: update vli4PersonAnnual / fmr2BrMonthly in JURISDICTIONS /
+ * PHA_JURISDICTIONS and the effective_date / fiscal_year literals in the upsert
+ * below, then re-run.
+ * Source: https://www.huduser.gov/portal/datasets/il.html (published April).
+ * Staleness guard: keep effective_date and fiscal_year values current with HUD annual
+ * publications; this invariant is maintained by review on each annual update.
+ *
+ * Regulatory authority: 42 U.S.C. § 1437f; 24 CFR § 982.201; 24 CFR § 888.113.
+ */
+
+import { getDb } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../shared/logger.service';
+
+interface JurisdictionAMI {
+  jurisdictionCode: string;
+  vli4PersonAnnual: number;
+  fmr2BrMonthly: number;
+  policyRef: string;
+}
+
+interface PhaJurisdictionAMI {
+  jurisdictionCode: string;
+  phaCode: string;
+  vli4PersonAnnual: number;
+  fmr2BrMonthly: number;
+  policyRef: string;
+}
+
+const SIZE_FACTORS: Record<number, number> = {
+  1: 0.7,
+  2: 0.8,
+  3: 0.9,
+  4: 1.0,
+  5: 1.08,
+  6: 1.16,
+  7: 1.24,
+  8: 1.32,
+};
+
+/**
+ * HUD FY2025 income limits sourced from official HUD datasets (April 2025 release).
+ * Primary source: https://www.huduser.gov/portal/datasets/il.html (Tier 1, Apr 2025)
+ * FMR source: https://www.huduser.gov/portal/datasets/fmr.html (Tier 1, Oct 2024)
+ * Cross-referenced: Novogradac HUD Income Limits Tables (Apr 2025) and CA HCD (May 2025).
+ *
+ * vli4PersonAnnual = Very Low Income (50% AMI) limit for 4-person household, annual dollars.
+ * fmr2BrMonthly   = Fair Market Rent for 2-bedroom unit, monthly dollars (used as payment standard).
+ *
+ * Note: values represent statewide non-metropolitan/representative baselines.
+ * Metro-specific PHAs have higher limits; those must be seeded via phaCode rows.
+ * Task #3674 deep-research verification: May 2026.
+ */
+const JURISDICTIONS: JurisdictionAMI[] = [
+  {
+    jurisdictionCode: 'US',
+    vli4PersonAnnual: 52100,
+    fmr2BrMonthly: 1686,
+    policyRef:
+      'HUD FY2025 National VLI 50% AMI baseline; 24 CFR § 982.201; HUD IL dataset Apr 2025',
+  },
+  {
+    jurisdictionCode: 'CA',
+    vli4PersonAnnual: 57650,
+    fmr2BrMonthly: 2248,
+    policyRef:
+      'HUD FY2025 California statewide non-metro VLI; CA HCD income limits May 2025; Cal. Health & Safety Code § 50053',
+  },
+  {
+    jurisdictionCode: 'DC',
+    vli4PersonAnnual: 76350,
+    fmr2BrMonthly: 2442,
+    policyRef:
+      'HUD FY2025 DC Metro VLI; HUD IL dataset Apr 2025; D.C. Code § 6-201 et seq.',
+  },
+  {
+    jurisdictionCode: 'DE',
+    vli4PersonAnnual: 55000,
+    fmr2BrMonthly: 1479,
+    policyRef:
+      'HUD FY2025 Delaware statewide VLI; Novogradac HUD Income Limits Apr 2025; 24 CFR § 982.201',
+  },
+  {
+    jurisdictionCode: 'IN',
+    vli4PersonAnnual: 46000,
+    fmr2BrMonthly: 969,
+    policyRef:
+      'HUD FY2025 Indiana statewide VLI; HUD IL dataset Apr 2025; Ind. Code § 5-20-1 et seq.',
+  },
+  {
+    jurisdictionCode: 'MD',
+    vli4PersonAnnual: 65100,
+    fmr2BrMonthly: 1922,
+    policyRef:
+      'HUD FY2025 Maryland statewide VLI; Novogradac HUD Income Limits Apr 2025; Md. Code, Housing § 1-101 et seq.',
+  },
+  {
+    jurisdictionCode: 'MI',
+    vli4PersonAnnual: 47450,
+    fmr2BrMonthly: 1013,
+    policyRef:
+      'HUD FY2025 Michigan statewide VLI; HUD IL dataset Apr 2025; Mich. Comp. Laws § 125.694 et seq.',
+  },
+  {
+    jurisdictionCode: 'NJ',
+    vli4PersonAnnual: 64650,
+    fmr2BrMonthly: 1956,
+    policyRef:
+      'HUD FY2025 New Jersey statewide VLI; HUD IL dataset Apr 2025; N.J.S.A. 52:27D-301 et seq.',
+  },
+  {
+    jurisdictionCode: 'NM',
+    vli4PersonAnnual: 39350,
+    fmr2BrMonthly: 1065,
+    policyRef:
+      'HUD FY2025 New Mexico statewide VLI; HUD IL dataset Apr 2025; NMSA 1978 § 6-27-1 et seq.',
+  },
+  {
+    jurisdictionCode: 'NY',
+    vli4PersonAnnual: 54500,
+    fmr2BrMonthly: 1853,
+    policyRef:
+      'HUD FY2025 New York statewide non-metro VLI; HUD HTF Income Limits NY 2025; N.Y. Pub. Hous. Law § 1 et seq.',
+  },
+  {
+    jurisdictionCode: 'PA',
+    vli4PersonAnnual: 47250,
+    fmr2BrMonthly: 1221,
+    policyRef:
+      'HUD FY2025 Pennsylvania statewide VLI; HUD IL dataset Apr 2025; 35 P.S. § 1651 et seq.',
+  },
+  {
+    jurisdictionCode: 'UT',
+    vli4PersonAnnual: 54300,
+    fmr2BrMonthly: 1523,
+    policyRef:
+      'HUD FY2025 Utah statewide VLI; HUD IL dataset Apr 2025; Utah Code Ann. § 35A-8-501 et seq.',
+  },
+  {
+    jurisdictionCode: 'VA',
+    vli4PersonAnnual: 54250,
+    fmr2BrMonthly: 1737,
+    policyRef:
+      'HUD FY2025 Virginia statewide VLI; HUD IL dataset Apr 2025; Va. Code § 36-1 et seq.',
+  },
+];
+
+/**
+ * PHA-specific metro-area income limits and FMR payment standards (HUD FY2025).
+ * These rows are preferred over state-level rows when input.phaCode is provided
+ * (Pass 1 lookup in calculateSection8Eligibility; 24 CFR § 982.505).
+ *
+ * Metro-area AMI and FMR values sourced from HUD FY2025 datasets:
+ *   Income limits: https://www.huduser.gov/portal/datasets/il.html (Apr 2025)
+ *   FMR schedule:  https://www.huduser.gov/portal/datasets/fmr.html (Oct 2024)
+ *
+ * jurisdictionCode must be varchar(2) (PA / CA / IL); phaCode up to varchar(32).
+ */
+const PHA_JURISDICTIONS: PhaJurisdictionAMI[] = [
+  {
+    jurisdictionCode: 'PA',
+    phaCode: 'PHFA',
+    vli4PersonAnnual: 57950,
+    fmr2BrMonthly: 1622,
+    policyRef:
+      'HUD FY2025 Philadelphia-Camden-Wilmington, PA-NJ-DE-MD MSA VLI 50% AMI (PHFA); HUD IL dataset Apr 2025; HUD FMR schedule Oct 2024; 24 CFR § 982.505',
+  },
+  {
+    jurisdictionCode: 'CA',
+    phaCode: 'HACLA',
+    vli4PersonAnnual: 64800,
+    fmr2BrMonthly: 2222,
+    policyRef:
+      'HUD FY2025 Los Angeles-Long Beach-Glendale, CA Metro VLI 50% AMI (HACLA); HUD IL dataset Apr 2025; HUD FMR schedule Oct 2024; 24 CFR § 982.505',
+  },
+  {
+    jurisdictionCode: 'IL',
+    phaCode: 'HACCC',
+    vli4PersonAnnual: 56450,
+    fmr2BrMonthly: 1447,
+    policyRef:
+      'HUD FY2025 Chicago-Naperville-Elgin, IL-IN-WI MSA VLI 50% AMI (HACCC); HUD IL dataset Apr 2025; HUD FMR schedule Oct 2024; 24 CFR § 982.505',
+  },
+];
+
+const HOUSEHOLD_SIZES = [1, 2, 3, 4, 5, 6, 7, 8];
+
+function vliMonthlyCents(vli4Annual: number, size: number): number {
+  return Math.floor((vli4Annual * SIZE_FACTORS[size]) / 12) * 100;
+}
+
+function eliMonthlyCents(vli4Annual: number, size: number): number {
+  return Math.floor((vli4Annual * SIZE_FACTORS[size] * 0.6) / 12) * 100;
+}
+
+export async function seedSection8IncomeSchedule(): Promise<void> {
+  const db = getDb();
+
+  let updated = 0;
+  let inserted = 0;
+
+  for (const juris of JURISDICTIONS) {
+    for (const size of HOUSEHOLD_SIZES) {
+      const vliCents = vliMonthlyCents(juris.vli4PersonAnnual, size);
+      const eliCents = eliMonthlyCents(juris.vli4PersonAnnual, size);
+      const fmrCents = juris.fmr2BrMonthly * 100;
+
+      // Step 1: UPDATE existing state-level row if present (applies refreshed values in-place).
+      const updateResult = await db.execute<{ rowcount: number }>(sql`
+        UPDATE section8_income_schedule
+        SET
+          very_low_income_limit_cents      = ${vliCents},
+          extremely_low_income_limit_cents = ${eliCents},
+          fair_market_rent_cents           = ${fmrCents},
+          effective_date                   = '2025-04-01'::timestamp,
+          policy_reference                 = ${juris.policyRef},
+          fiscal_year                      = 2025,
+          notes                            = 'HUD FY2025 state-level schedule. VLI=50% AMI, ELI=30% AMI. FMR=HUD FY2025 2-BR payment standard. Stored as monthly integer cents.',
+          updated_at                       = NOW()
+        WHERE jurisdiction_code   = ${juris.jurisdictionCode}
+          AND household_size = ${size}
+          AND pha_code IS NULL
+      `);
+
+      const rowsAffected = updateResult.rowCount ?? 0;
+
+      if (rowsAffected > 0) {
+        updated++;
+        continue;
+      }
+
+      // Step 2: INSERT if no existing row was found.
+      await db.execute(sql`
+        INSERT INTO section8_income_schedule (
+          id, jurisdiction_code, pha_code,
+          household_size,
+          very_low_income_limit_cents,
+          extremely_low_income_limit_cents,
+          ami_percent,
+          fair_market_rent_cents,
+          effective_date, is_active,
+          policy_reference, cfr_citation,
+          fiscal_year, notes,
+          created_at, updated_at
+        )
+        SELECT
+          gen_random_uuid(),
+          ${juris.jurisdictionCode},
+          NULL,
+          ${size},
+          ${vliCents},
+          ${eliCents},
+          50,
+          ${fmrCents},
+          '2025-04-01'::timestamp,
+          true,
+          ${juris.policyRef},
+          '24 CFR § 982.201',
+          2025,
+          'HUD FY2025 state-level schedule. VLI=50% AMI, ELI=30% AMI. FMR=HUD FY2025 2-BR payment standard. Stored as monthly integer cents.',
+          NOW(), NOW()
+        WHERE NOT EXISTS (
+          SELECT 1 FROM section8_income_schedule
+          WHERE jurisdiction_code   = ${juris.jurisdictionCode}
+            AND household_size = ${size}
+            AND pha_code IS NULL
+        )
+      `);
+      inserted++;
+    }
+  }
+
+  logger.info(
+    `[seedSection8IncomeSchedule] Upserted Section 8 income schedule (state-level): ` +
+      `${updated} updated, ${inserted} inserted across ${JURISDICTIONS.length} jurisdictions`,
+  );
+
+  // ── PHA-specific rows (phaCode IS NOT NULL) ─────────────────────────────────
+  // Upsert metro-area payment standards for Philadelphia (PHFA), Los Angeles (HACLA),
+  // and Chicago (HACCC).  Engine Pass 1 prefers these over state-level rows when
+  // the applicant's phaCode matches.  Idempotent: UPDATE first, INSERT if missing.
+  let phaUpdated = 0;
+  let phaInserted = 0;
+
+  for (const pha of PHA_JURISDICTIONS) {
+    for (const size of HOUSEHOLD_SIZES) {
+      const vliCents = vliMonthlyCents(pha.vli4PersonAnnual, size);
+      const eliCents = eliMonthlyCents(pha.vli4PersonAnnual, size);
+      const fmrCents = pha.fmr2BrMonthly * 100;
+
+      const updateResult = await db.execute<{ rowcount: number }>(sql`
+        UPDATE section8_income_schedule
+        SET
+          very_low_income_limit_cents      = ${vliCents},
+          extremely_low_income_limit_cents = ${eliCents},
+          fair_market_rent_cents           = ${fmrCents},
+          effective_date                   = '2025-04-01'::timestamp,
+          policy_reference                 = ${pha.policyRef},
+          fiscal_year                      = 2025,
+          notes                            = 'HUD FY2025 PHA metro-area schedule. VLI=50% AMI, ELI=30% AMI. FMR=HUD FY2025 metro 2-BR payment standard. Stored as monthly integer cents.',
+          updated_at                       = NOW()
+        WHERE jurisdiction_code    = ${pha.jurisdictionCode}
+          AND pha_code      = ${pha.phaCode}
+          AND household_size = ${size}
+      `);
+
+      const rowsAffected = updateResult.rowCount ?? 0;
+
+      if (rowsAffected > 0) {
+        phaUpdated++;
+        continue;
+      }
+
+      await db.execute(sql`
+        INSERT INTO section8_income_schedule (
+          id, jurisdiction_code, pha_code,
+          household_size,
+          very_low_income_limit_cents,
+          extremely_low_income_limit_cents,
+          ami_percent,
+          fair_market_rent_cents,
+          effective_date, is_active,
+          policy_reference, cfr_citation,
+          fiscal_year, notes,
+          created_at, updated_at
+        )
+        SELECT
+          gen_random_uuid(),
+          ${pha.jurisdictionCode},
+          ${pha.phaCode},
+          ${size},
+          ${vliCents},
+          ${eliCents},
+          50,
+          ${fmrCents},
+          '2025-04-01'::timestamp,
+          true,
+          ${pha.policyRef},
+          '24 CFR § 982.505',
+          2025,
+          'HUD FY2025 PHA metro-area schedule. VLI=50% AMI, ELI=30% AMI. FMR=HUD FY2025 metro 2-BR payment standard. Stored as monthly integer cents.',
+          NOW(), NOW()
+        WHERE NOT EXISTS (
+          SELECT 1 FROM section8_income_schedule
+          WHERE jurisdiction_code    = ${pha.jurisdictionCode}
+            AND pha_code      = ${pha.phaCode}
+            AND household_size = ${size}
+        )
+      `);
+      phaInserted++;
+    }
+  }
+
+  logger.info(
+    `[seedSection8IncomeSchedule] Upserted Section 8 income schedule (PHA-specific): ` +
+      `${phaUpdated} updated, ${phaInserted} inserted across ${PHA_JURISDICTIONS.length} PHAs ` +
+      `(PHFA/Philadelphia, HACLA/Los Angeles, HACCC/Chicago)`,
+  );
+}

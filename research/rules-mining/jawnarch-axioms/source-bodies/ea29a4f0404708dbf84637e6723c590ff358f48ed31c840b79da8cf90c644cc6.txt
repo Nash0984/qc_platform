@@ -1,0 +1,344 @@
+import pg from 'pg';
+import { resolveIeeDevelopmentDatabaseConfig } from './developmentDatabaseConfig';
+
+const databaseName = 'heliumdb';
+const schemaName = 'jawn_iee';
+const runtimeRole = 'jawn_iee_runtime';
+const invokerRole = 'jawn_lifecycle_invoker';
+
+function quoteIdentifier(value: string): string {
+  return `"${value.replaceAll('"', '""')}"`;
+}
+
+function requireCondition(condition: unknown, message: string): asserts condition {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+async function main(): Promise<void> {
+  const config = resolveIeeDevelopmentDatabaseConfig(process.env);
+  const managedUrl = process.env.DATABASE_URL;
+  requireCondition(managedUrl, 'Managed database connection is missing');
+
+  const admin = new pg.Client({
+    connectionString: managedUrl,
+    application_name: 'jawn-iee-development-access-provisioner',
+  });
+  let transactionStarted = false;
+  let stage = 'connecting to the managed database';
+  try {
+    await admin.connect();
+
+    stage = 'verifying the managed database target';
+    const identity = await admin.query<{
+      database_name: string;
+      user_name: string;
+      is_superuser: boolean;
+    }>(
+      `SELECT current_database() AS database_name,
+              current_user AS user_name,
+              role.rolsuper AS is_superuser
+         FROM pg_catalog.pg_roles AS role
+        WHERE role.rolname = current_user`,
+    );
+    requireCondition(
+      identity.rows[0]?.database_name === databaseName &&
+        identity.rows[0]?.user_name === 'postgres' &&
+        identity.rows[0]?.is_superuser === true,
+      'Managed database identity did not match the verified Helium administrator target',
+    );
+
+    stage = 'checking IEE schema and invoker authority';
+    const authority = await admin.query<{
+      schema_exists: boolean;
+      invoker_exists: boolean;
+      invoker_can_login: boolean;
+      invoker_is_superuser: boolean;
+      invoker_bypasses_rls: boolean;
+      invoker_inherits: boolean;
+      invoker_can_create_roles: boolean;
+      invoker_can_create_databases: boolean;
+    }>(
+      `SELECT
+         EXISTS (
+           SELECT 1 FROM pg_catalog.pg_namespace
+            WHERE nspname = $1
+         ) AS schema_exists,
+         role.rolcanlogin AS invoker_can_login,
+         role.rolsuper AS invoker_is_superuser,
+         role.rolbypassrls AS invoker_bypasses_rls,
+         role.rolinherit AS invoker_inherits,
+         role.rolcreaterole AS invoker_can_create_roles,
+         role.rolcreatedb AS invoker_can_create_databases,
+         role.oid IS NOT NULL AS invoker_exists
+       FROM (SELECT 1) AS singleton
+       LEFT JOIN pg_catalog.pg_roles AS role
+         ON role.rolname = $2`,
+      [schemaName, invokerRole],
+    );
+    const invoker = authority.rows[0];
+    requireCondition(
+      invoker?.schema_exists &&
+        invoker.invoker_exists &&
+        !invoker.invoker_can_login &&
+        !invoker.invoker_is_superuser &&
+        !invoker.invoker_bypasses_rls &&
+        !invoker.invoker_inherits &&
+        !invoker.invoker_can_create_roles &&
+        !invoker.invoker_can_create_databases,
+      'Required IEE schema or restricted lifecycle-invoker authority is missing or misconfigured',
+    );
+
+    stage = 'checking runtime-role ownership';
+    const ownership = await admin.query<{ owned_object_count: number }>(
+      `SELECT (
+         SELECT count(*)
+           FROM pg_catalog.pg_class AS relation
+           JOIN pg_catalog.pg_namespace AS namespace
+             ON namespace.oid = relation.relnamespace
+          WHERE namespace.nspname LIKE 'jawn\\_%' ESCAPE '\\'
+            AND relation.relowner = role.oid
+       ) + (
+         SELECT count(*)
+           FROM pg_catalog.pg_namespace AS namespace
+          WHERE namespace.nspname LIKE 'jawn\\_%' ESCAPE '\\'
+            AND namespace.nspowner = role.oid
+       ) AS owned_object_count
+         FROM pg_catalog.pg_roles AS role
+        WHERE role.rolname = $1`,
+      [runtimeRole],
+    );
+    requireCondition(
+      Number(ownership.rows[0]?.owned_object_count ?? 0) === 0,
+      'Runtime login owns database objects; refusing to change its access boundary',
+    );
+
+    stage = 'resetting the IEE runtime login boundary';
+    await admin.query('BEGIN');
+    transactionStarted = true;
+
+    const runtimeRoleExists = await admin.query(
+      'SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = $1',
+      [runtimeRole],
+    );
+    if (runtimeRoleExists.rowCount === 0) {
+      await admin.query(
+        `CREATE ROLE ${quoteIdentifier(runtimeRole)}
+           WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+                NOINHERIT NOREPLICATION NOBYPASSRLS`,
+      );
+    }
+
+    const passwordStatement = await admin.query<{ statement: string }>(
+      `SELECT format(
+         'ALTER ROLE ${runtimeRole} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD %L',
+         $1::text
+       ) AS statement`,
+      [process.env.JAWN_IEE_RUNTIME_PASSWORD],
+    );
+    await admin.query(passwordStatement.rows[0]!.statement);
+
+    const memberships = await admin.query<{ granted_role: string }>(
+      `SELECT granted.rolname AS granted_role
+         FROM pg_catalog.pg_auth_members AS membership
+         JOIN pg_catalog.pg_roles AS member
+           ON member.oid = membership.member
+         JOIN pg_catalog.pg_roles AS granted
+           ON granted.oid = membership.roleid
+        WHERE member.rolname = $1`,
+      [runtimeRole],
+    );
+    for (const membership of memberships.rows) {
+      await admin.query(
+        `REVOKE ${quoteIdentifier(membership.granted_role)}
+           FROM ${quoteIdentifier(runtimeRole)}`,
+      );
+    }
+    await admin.query(
+      `GRANT ${quoteIdentifier(invokerRole)} TO ${quoteIdentifier(runtimeRole)}
+       WITH INHERIT FALSE, SET TRUE`,
+    );
+
+    await admin.query(
+      `REVOKE ALL PRIVILEGES ON DATABASE ${quoteIdentifier(databaseName)}
+         FROM ${quoteIdentifier(runtimeRole)}`,
+    );
+    await admin.query(
+      `GRANT CONNECT ON DATABASE ${quoteIdentifier(databaseName)}
+         TO ${quoteIdentifier(runtimeRole)}`,
+    );
+    await admin.query(
+      `REVOKE ALL PRIVILEGES ON SCHEMA ${quoteIdentifier(schemaName)}
+         FROM ${quoteIdentifier(runtimeRole)}`,
+    );
+    await admin.query(
+      `GRANT USAGE ON SCHEMA ${quoteIdentifier(schemaName)}
+         TO ${quoteIdentifier(runtimeRole)}`,
+    );
+    await admin.query(
+      `REVOKE TRUNCATE, REFERENCES, TRIGGER
+         ON ALL TABLES IN SCHEMA ${quoteIdentifier(schemaName)}
+         FROM ${quoteIdentifier(runtimeRole)}`,
+    );
+
+    const foreignSchemas = await admin.query<{ schema_name: string }>(
+      `SELECT nspname AS schema_name
+         FROM pg_catalog.pg_namespace
+        WHERE nspname LIKE 'jawn\\_%' ESCAPE '\\'
+          AND nspname <> $1
+        ORDER BY nspname`,
+      [schemaName],
+    );
+    for (const { schema_name: foreignSchema } of foreignSchemas.rows) {
+      const quotedSchema = quoteIdentifier(foreignSchema);
+      await admin.query(
+        `REVOKE ALL PRIVILEGES ON SCHEMA ${quotedSchema}
+           FROM ${quoteIdentifier(runtimeRole)}`,
+      );
+      await admin.query(
+        `REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA ${quotedSchema}
+           FROM ${quoteIdentifier(runtimeRole)}`,
+      );
+      await admin.query(
+        `REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA ${quotedSchema}
+           FROM ${quoteIdentifier(runtimeRole)}`,
+      );
+      await admin.query(
+        `REVOKE ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA ${quotedSchema}
+           FROM ${quoteIdentifier(runtimeRole)}`,
+      );
+    }
+
+    stage = 'committing the restricted runtime boundary';
+    await admin.query('COMMIT');
+    transactionStarted = false;
+  } catch (error) {
+    if (transactionStarted) {
+      await admin.query('ROLLBACK').catch(() => undefined);
+    }
+    const diagnosticCode =
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      typeof error.code === 'string'
+        ? ` (database error ${error.code})`
+        : '';
+    console.error(
+      `IEE runtime provisioning failed while ${stage}${diagnosticCode}; no credential values were logged.`,
+    );
+    process.exitCode = 1;
+    return;
+  } finally {
+    await admin.end().catch(() => undefined);
+  }
+
+  stage = 'verifying the direct restricted runtime login';
+  const runtime = new pg.Client({
+    connectionString: config.databaseUrl,
+    application_name: 'jawn-iee-runtime-access-verification',
+  });
+  try {
+    await runtime.connect();
+    const result = await runtime.query<{
+      database_name: string;
+      current_user_name: string;
+      session_user_name: string;
+      can_login: boolean;
+      is_superuser: boolean;
+      bypasses_rls: boolean;
+      inherits_roles: boolean;
+      can_create_roles: boolean;
+      can_create_databases: boolean;
+      can_create_in_iee_schema: boolean;
+      can_connect_database: boolean;
+      lifecycle_membership_count: number;
+      lifecycle_set_option: boolean | null;
+      lifecycle_inherit_option: boolean | null;
+      foreign_schema_access_count: number;
+    }>(
+      `SELECT current_database() AS database_name,
+              current_user AS current_user_name,
+              session_user AS session_user_name,
+              runtime.rolcanlogin AS can_login,
+              runtime.rolsuper AS is_superuser,
+              runtime.rolbypassrls AS bypasses_rls,
+              runtime.rolinherit AS inherits_roles,
+              runtime.rolcreaterole AS can_create_roles,
+              runtime.rolcreatedb AS can_create_databases,
+              has_schema_privilege(current_user, $1, 'CREATE')
+                AS can_create_in_iee_schema,
+              has_database_privilege(current_user, current_database(), 'CONNECT')
+                AS can_connect_database,
+              (SELECT count(*)
+                 FROM pg_catalog.pg_auth_members AS membership
+                 JOIN pg_catalog.pg_roles AS member
+                   ON member.oid = membership.member
+                 JOIN pg_catalog.pg_roles AS granted
+                   ON granted.oid = membership.roleid
+                WHERE member.rolname = current_user
+                  AND granted.rolname = $2) AS lifecycle_membership_count,
+              (SELECT membership.set_option
+                 FROM pg_catalog.pg_auth_members AS membership
+                 JOIN pg_catalog.pg_roles AS member
+                   ON member.oid = membership.member
+                 JOIN pg_catalog.pg_roles AS granted
+                   ON granted.oid = membership.roleid
+                WHERE member.rolname = current_user
+                  AND granted.rolname = $2) AS lifecycle_set_option,
+              (SELECT membership.inherit_option
+                 FROM pg_catalog.pg_auth_members AS membership
+                 JOIN pg_catalog.pg_roles AS member
+                   ON member.oid = membership.member
+                 JOIN pg_catalog.pg_roles AS granted
+                   ON granted.oid = membership.roleid
+                WHERE member.rolname = current_user
+                  AND granted.rolname = $2) AS lifecycle_inherit_option,
+              (SELECT count(*)
+                 FROM pg_catalog.pg_namespace AS namespace
+                WHERE namespace.nspname LIKE 'jawn\\_%' ESCAPE '\\'
+                  AND namespace.nspname <> $1
+                  AND has_schema_privilege(current_user, namespace.oid, 'USAGE'))
+                AS foreign_schema_access_count`,
+      [schemaName, invokerRole],
+    );
+    const verified = result.rows[0];
+    requireCondition(
+      verified?.database_name === databaseName &&
+        verified.current_user_name === runtimeRole &&
+        verified.session_user_name === runtimeRole &&
+        verified.can_login &&
+        !verified.is_superuser &&
+        !verified.bypasses_rls &&
+        !verified.inherits_roles &&
+        !verified.can_create_roles &&
+        !verified.can_create_databases &&
+        !verified.can_create_in_iee_schema &&
+        verified.can_connect_database &&
+        Number(verified.lifecycle_membership_count) === 1 &&
+        verified.lifecycle_set_option === true &&
+        verified.lifecycle_inherit_option === false &&
+        Number(verified.foreign_schema_access_count) === 0,
+      'Direct runtime login did not satisfy the IEE restricted-access contract',
+    );
+    console.log(
+      'IEE development runtime access is provisioned and verified on Helium; records and other product schemas were not changed.',
+    );
+  } catch (error) {
+    const diagnosticCode =
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      typeof error.code === 'string'
+        ? ` (database error ${error.code})`
+        : '';
+    console.error(
+      `IEE runtime verification failed while ${stage}${diagnosticCode}; no credential values were logged.`,
+    );
+    process.exitCode = 1;
+  } finally {
+    await runtime.end().catch(() => undefined);
+  }
+}
+
+await main();

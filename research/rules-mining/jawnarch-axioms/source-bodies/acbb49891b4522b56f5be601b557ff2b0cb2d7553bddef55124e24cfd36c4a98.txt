@@ -1,0 +1,494 @@
+/**
+ * partnerOrganizations.routes.ts — Task #9239
+ *
+ * POST /api/admin/partner-organizations        — create a partner org
+ * PATCH /api/admin/partner-organizations/:id   — update a partner org
+ *
+ * ADR-058 D-6: `partner_organizations.jurisdictions` is a JSONB array that
+ * cannot have a FK constraint by design (multi-state CBOs). Referential
+ * integrity is enforced here via Zod validation: every code in the
+ * `jurisdictions` array is checked against ALL_JURISDICTIONS, the
+ * TypeScript-level authoritative list that mirrors `jurisdictions.code`
+ * in the database.
+ *
+ * Legal basis: 7 CFR § 272.5 (community organization SNAP outreach
+ * authorization); 45 CFR 164.312(a)(1) (access control — valid jurisdiction
+ * reference required for tenant-scoped data isolation).
+ */
+import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { db } from '../db';
+import { partnerOrganizations } from '../../users/auth/schema/tenancy.schema';
+import { ALL_JURISDICTIONS } from '../../shared/schema/enums';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const logger = createLogger('partnerOrganizations');
+const router = Router();
+
+router.use(requireAuth);
+
+// ─── Zod jurisdiction validator ───────────────────────────────────────────────
+//
+// ADR-058 D-6: JSONB FK enforcement is architecturally impossible; this Zod
+// refinement is the application-layer referential integrity gate.
+// ALL_JURISDICTIONS is the single source of truth (shared/schema/enums.ts)
+// and is kept in sync with `jurisdictions.code` in the database.
+
+const VALID_JURISDICTION_SET = new Set<string>(ALL_JURISDICTIONS);
+
+const jurisdictionsArraySchema = z
+  .array(z.string().min(1))
+  .min(1, 'At least one jurisdiction code is required')
+  .refine(
+    (codes) => codes.every((c) => VALID_JURISDICTION_SET.has(c)),
+    (codes) => {
+      const invalid = codes.filter((c) => !VALID_JURISDICTION_SET.has(c));
+      return {
+        message: `Invalid jurisdiction code(s): ${invalid.join(', ')}. Valid codes: ${ALL_JURISDICTIONS.join(', ')}`,
+      };
+    },
+  );
+
+// ─── POST body schema ─────────────────────────────────────────────────────────
+
+const CreatePartnerOrgBody = z.object({
+  tenantId: z.string().optional(),
+  name: z.string().min(1).max(255),
+  slug: z.string().min(1).max(100).optional(),
+  type: z.enum([
+    'cbo',
+    'nonprofit',
+    'faith_based',
+    'healthcare',
+    'educational',
+    'government',
+    'other',
+  ]),
+  phone: z.string().max(20).optional(),
+  email: z.string().email().max(255).optional(),
+  website: z.string().url().max(255).optional(),
+  grantNumber: z.string().max(50).optional(),
+  fundingSource: z.string().max(100).optional(),
+  contractStartDate: z.string().datetime().optional(),
+  contractEndDate: z.string().datetime().optional(),
+  isActive: z.boolean().optional().default(true),
+  maxActiveNavigators: z.number().int().min(0).optional(),
+  allowedPrograms: z.array(z.string()).optional(),
+  /**
+   * ADR-058 D-6 — jurisdiction referential integrity enforcement.
+   * Each element must be a valid jurisdiction code from ALL_JURISDICTIONS.
+   */
+  jurisdictions: jurisdictionsArraySchema,
+  createdBy: z.string().optional(),
+});
+
+// ─── PATCH body schema ────────────────────────────────────────────────────────
+
+const PatchPartnerOrgBody = z.object({
+  name: z.string().min(1).max(255).optional(),
+  slug: z.string().min(1).max(100).optional(),
+  type: z
+    .enum([
+      'cbo',
+      'nonprofit',
+      'faith_based',
+      'healthcare',
+      'educational',
+      'government',
+      'other',
+    ])
+    .optional(),
+  phone: z.string().max(20).optional(),
+  email: z.string().email().max(255).optional(),
+  website: z.string().url().max(255).optional(),
+  grantNumber: z.string().max(50).optional(),
+  fundingSource: z.string().max(100).optional(),
+  contractStartDate: z.string().datetime().optional(),
+  contractEndDate: z.string().datetime().optional(),
+  isActive: z.boolean().optional(),
+  maxActiveNavigators: z.number().int().min(0).optional(),
+  allowedPrograms: z.array(z.string()).optional(),
+  /**
+   * ADR-058 D-6 — jurisdiction referential integrity enforcement.
+   * When provided, every element must be a valid jurisdiction code.
+   */
+  jurisdictions: jurisdictionsArraySchema.optional(),
+});
+
+// ─── Query param schemas ──────────────────────────────────────────────────────
+
+const ListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce.number().int().min(1).max(100).optional().default(20),
+  jurisdiction: z.string().min(1).optional(),
+  type: z
+    .enum([
+      'cbo',
+      'nonprofit',
+      'faith_based',
+      'healthcare',
+      'educational',
+      'government',
+      'other',
+    ])
+    .optional(),
+  isActive: z
+    .string()
+    .optional()
+    .transform((v) => {
+      if (v === 'true') return true;
+      if (v === 'false') return false;
+      return undefined;
+    }),
+});
+
+// ─── GET /partner-organizations ───────────────────────────────────────────────
+
+/**
+ * GET /api/admin/partner-organizations
+ *
+ * Returns a paginated list of partner organizations. Requires program_admin or above.
+ *
+ * Query params:
+ *   page        — 1-based page number (default: 1)
+ *   limit       — records per page, max 100 (default: 20)
+ *   jurisdiction — filter to orgs whose jurisdictions JSONB array contains this code
+ *   type        — filter by organization type enum
+ *   isActive    — "true" / "false" to filter by active status
+ *
+ * @apiDoc {"title":"List Partner Organizations","auth":"program_admin","description":"Paginated list of CBO/partner organizations with optional filters for jurisdiction, type, and active status."}
+ */
+router.get(
+  '/partner-organizations',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = ListQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: 'INVALID_QUERY_PARAMS',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const { page, limit, jurisdiction, type, isActive } = parsed.data;
+    const offset = (page - 1) * limit;
+
+    // Build WHERE conditions
+    const conditions = [];
+    if (type !== undefined) {
+      conditions.push(eq(partnerOrganizations.type, type));
+    }
+    if (isActive !== undefined) {
+      conditions.push(eq(partnerOrganizations.isActive, isActive));
+    }
+    if (jurisdiction !== undefined) {
+      // ADR-058 D-6: jurisdictions is a JSONB array; use the @> containment operator
+      // to check whether the array contains the requested jurisdiction code.
+      // parameterised sql`` template literal satisfies the SAST sql.raw ban.
+      conditions.push(
+        sql`${partnerOrganizations.jurisdictions} @> ${JSON.stringify([jurisdiction])}::jsonb`,
+      );
+    }
+
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    try {
+      const [totalResult, rows] = await Promise.all([
+        db.select({ total: count() }).from(partnerOrganizations).where(where),
+        db
+          .select()
+          .from(partnerOrganizations)
+          .where(where)
+          .orderBy(asc(partnerOrganizations.id))
+          .limit(limit)
+          .offset(offset),
+      ]);
+
+      const total = Number(totalResult[0]?.total ?? 0);
+
+      res.json({
+        success: true,
+        data: rows,
+        pagination: {
+          total,
+          page,
+          limit,
+          pages: Math.ceil(total / limit),
+        },
+      });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to list partner organizations');
+      logger.error('[partnerOrganizations] GET /partner-organizations failed', {
+        error: msg,
+      });
+      res
+        .status(500)
+        .json({ success: false, error: 'LIST_FAILED', detail: msg });
+    }
+  }),
+);
+
+// ─── GET /partner-organizations/:id ──────────────────────────────────────────
+
+/**
+ * GET /api/admin/partner-organizations/:id
+ *
+ * Returns a single partner organization by primary key. Requires program_admin or above.
+ *
+ * @apiDoc {"title":"Get Partner Organization","auth":"program_admin","description":"Fetch a single CBO/partner organization record by numeric ID."}
+ */
+router.get(
+  '/partner-organizations/:id',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) {
+      res.status(400).json({
+        success: false,
+        error: 'INVALID_ID',
+        detail: 'id must be an integer',
+      });
+      return;
+    }
+
+    try {
+      const [record] = await db
+        .select()
+        .from(partnerOrganizations)
+        .where(eq(partnerOrganizations.id, id))
+        .limit(1);
+
+      if (!record) {
+        res.status(404).json({
+          success: false,
+          error: 'NOT_FOUND',
+          detail: `Partner organization ${id} not found`,
+        });
+        return;
+      }
+
+      res.json({ success: true, data: record });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to fetch partner organization');
+      logger.error(
+        '[partnerOrganizations] GET /partner-organizations/:id failed',
+        {
+          id,
+          error: msg,
+        },
+      );
+      res
+        .status(500)
+        .json({ success: false, error: 'FETCH_FAILED', detail: msg });
+    }
+  }),
+);
+
+// ─── POST /partner-organizations ──────────────────────────────────────────────
+
+/**
+ * POST /api/admin/partner-organizations
+ *
+ * Creates a partner organization. Requires program_admin or above.
+ * Validates that every entry in `jurisdictions` references a known
+ * jurisdiction code (ADR-058 D-6 application-layer integrity gate).
+ *
+ * @apiDoc {"title":"Create Partner Organization","auth":"program_admin","description":"Create a new CBO/partner organization record. The jurisdictions array is validated against the canonical jurisdiction code list."}
+ */
+router.post(
+  '/partner-organizations',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const parsed = CreatePartnerOrgBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: 'INVALID_REQUEST_BODY',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const data = parsed.data;
+
+    try {
+      const [created] = await db
+        .insert(partnerOrganizations)
+        .values({
+          tenantId: data.tenantId,
+          name: data.name,
+          slug: data.slug,
+          type: data.type,
+          phone: data.phone,
+          email: data.email,
+          website: data.website,
+          grantNumber: data.grantNumber,
+          fundingSource: data.fundingSource,
+          contractStartDate: data.contractStartDate
+            ? new Date(data.contractStartDate)
+            : undefined,
+          contractEndDate: data.contractEndDate
+            ? new Date(data.contractEndDate)
+            : undefined,
+          isActive: data.isActive,
+          maxActiveNavigators: data.maxActiveNavigators,
+          allowedPrograms: data.allowedPrograms ?? ['snap'],
+          jurisdictions: data.jurisdictions,
+          createdBy: data.createdBy ?? (req.user as { id?: string } | null)?.id,
+        })
+        .returning();
+
+      logger.info('[partnerOrganizations] Created partner organization', {
+        id: created?.id,
+        name: data.name,
+        jurisdictions: data.jurisdictions,
+        createdBy: req.user as { id?: string } | null,
+      });
+
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to create partner organization');
+      logger.error(
+        '[partnerOrganizations] POST /partner-organizations failed',
+        { error: msg },
+      );
+      res
+        .status(500)
+        .json({ success: false, error: 'CREATE_FAILED', detail: msg });
+    }
+  }),
+);
+
+// ─── PATCH /partner-organizations/:id ────────────────────────────────────────
+
+/**
+ * PATCH /api/admin/partner-organizations/:id
+ *
+ * Updates a partner organization. Requires program_admin or above.
+ * When `jurisdictions` is provided, validates each code against the
+ * canonical jurisdiction list (ADR-058 D-6 application-layer integrity gate).
+ *
+ * @apiDoc {"title":"Update Partner Organization","auth":"program_admin","description":"Update an existing CBO/partner organization. When jurisdictions are updated, each code is validated against the canonical list."}
+ */
+router.patch(
+  '/partner-organizations/:id',
+  requireMinimumRole('program_admin'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) {
+      res.status(400).json({
+        success: false,
+        error: 'INVALID_ID',
+        detail: 'id must be an integer',
+      });
+      return;
+    }
+
+    const parsed = PatchPartnerOrgBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: 'INVALID_REQUEST_BODY',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const data = parsed.data;
+
+    if (Object.keys(data).length === 0) {
+      res.status(400).json({
+        success: false,
+        error: 'NO_CHANGE',
+        detail: 'No fields provided to update',
+      });
+      return;
+    }
+
+    try {
+      type PartnerOrgUpdate = Partial<{
+        name: string;
+        slug: string;
+        type: (typeof partnerOrganizations.$inferInsert)['type'];
+        phone: string;
+        email: string;
+        website: string;
+        grantNumber: string;
+        fundingSource: string;
+        contractStartDate: Date;
+        contractEndDate: Date;
+        isActive: boolean;
+        maxActiveNavigators: number;
+        allowedPrograms: unknown;
+        jurisdictions: unknown;
+        updatedAt: Date;
+      }>;
+
+      const updateValues: PartnerOrgUpdate = { updatedAt: new Date() };
+      if (data.name !== undefined) updateValues.name = data.name;
+      if (data.slug !== undefined) updateValues.slug = data.slug;
+      if (data.type !== undefined) updateValues.type = data.type;
+      if (data.phone !== undefined) updateValues.phone = data.phone;
+      if (data.email !== undefined) updateValues.email = data.email;
+      if (data.website !== undefined) updateValues.website = data.website;
+      if (data.grantNumber !== undefined)
+        updateValues.grantNumber = data.grantNumber;
+      if (data.fundingSource !== undefined)
+        updateValues.fundingSource = data.fundingSource;
+      if (data.contractStartDate !== undefined)
+        updateValues.contractStartDate = new Date(data.contractStartDate);
+      if (data.contractEndDate !== undefined)
+        updateValues.contractEndDate = new Date(data.contractEndDate);
+      if (data.isActive !== undefined) updateValues.isActive = data.isActive;
+      if (data.maxActiveNavigators !== undefined)
+        updateValues.maxActiveNavigators = data.maxActiveNavigators;
+      if (data.allowedPrograms !== undefined)
+        updateValues.allowedPrograms = data.allowedPrograms;
+      if (data.jurisdictions !== undefined)
+        updateValues.jurisdictions = data.jurisdictions;
+
+      const [updated] = await db
+        .update(partnerOrganizations)
+        .set(updateValues)
+        .where(eq(partnerOrganizations.id, id))
+        .returning();
+
+      if (!updated) {
+        res.status(404).json({
+          success: false,
+          error: 'NOT_FOUND',
+          detail: `Partner organization ${id} not found`,
+        });
+        return;
+      }
+
+      logger.info('[partnerOrganizations] Updated partner organization', {
+        id,
+        jurisdictions: data.jurisdictions,
+        updatedBy: (req.user as { id?: string } | null)?.id,
+      });
+
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      const msg = safeError(err, 'Failed to update partner organization');
+      logger.error(
+        '[partnerOrganizations] PATCH /partner-organizations/:id failed',
+        {
+          id,
+          error: msg,
+        },
+      );
+      res
+        .status(500)
+        .json({ success: false, error: 'UPDATE_FAILED', detail: msg });
+    }
+  }),
+);
+
+export default router;

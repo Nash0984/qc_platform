@@ -1,0 +1,1029 @@
+// @control(7CFR/273.10): State-specific eligibility rules applied per jurisdiction (12 pre-configured states)
+// @control(NIST-800-53/CM-4): Security impact analysis — state rule engine changes reviewed before deployment
+// @control(42CFR/435.912): Medicaid timely determination — state-specific MAGI income rules applied correctly
+// @operational-authority immutable
+import {logger} from '../../../api/shared/logger.service';
+import {isDbConnectivityError} from '../../../api/shared/dbConnectivityError';
+import {getExecutionContext} from '../../../api/middleware/executionContext';
+import {databaseDrivenLimitsService} from '../../../programs/medicaid/databaseDrivenLimits.service';
+import {currentPolicyAsOf, type PolicyAsOf} from '../policyAsOf';
+import {regulationReference} from '../regulationReference.service';
+import {db} from '../../../api/db';
+import {loadTANFPaymentStandardFromParams} from '../tanfLimitLookup.service';
+import {programParameters} from '../schema/policy.schema';
+import {recordProgramParameterRowBinding} from '../parameterBindingSnapshot';
+import {eq, and, desc} from 'drizzle-orm';
+import {SUPPORTED_JURISDICTION_CODES} from '../../../shared/schema/enums';
+import {
+  resolveEligibilityParameter,
+  resolveEligibilityParameterPercent,
+} from '../programParameter.service';
+import {
+  getFederalSnapMaximumAllotment,
+  getFederalSnapPolicyScope,
+  getFederalSnapScalarAmount,
+  getFederalSnapStandardDeduction,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+
+import {
+  getSnapGrossIncomeLimit,
+  getSnapNetIncomeLimit,
+  getSnapEarnedIncomeRate,
+  getSnapMedicalThreshold,
+  getSnapShelterCap,
+} from '../../../programs/snap/snapBenefitConfig.service';
+import type {WicAdjunctProgram} from '../../z3/wicRules';
+import {
+  JURISDICTION_REGISTRY,
+  getJurisdictionRecord,
+} from '../../../jurisdictions/registry';
+import {
+  type ProgramCode,
+  PROGRAM_CODES,
+  isProgramCode,
+} from '../../../shared/schema/programs';
+
+type SupportedProgram = ProgramCode;
+export type {SupportedProgram};
+export {PROGRAM_CODES as SUPPORTED_PROGRAMS};
+
+/**
+ * Jurisdiction codes for which this service has rule engine adapters.
+ *
+ * Derived from SUPPORTED_JURISDICTION_CODES in shared/schema/enums.ts — the single
+ * authoritative source (ADR-069).  Do NOT add codes here directly; update
+ * SUPPORTED_JURISDICTION_CODES in shared/schema/enums.ts instead.
+ *
+ * Per-state legal citations are in the adapter implementation blocks below
+ * (search for each state code).  The large JSDoc block that previously lived
+ * here was removed when this list was consolidated (ADR-069).
+ */
+export const SUPPORTED_JURISDICTIONS: readonly string[] =
+  SUPPORTED_JURISDICTION_CODES;
+
+export class JurisdictionNotConfiguredError extends Error {
+  constructor(jurisdictionCode: string, context?: string) {
+    super(
+      `Jurisdiction '${jurisdictionCode}' is not configured${context ? ` (${context})` : ''}. ` +
+        'Ensure a row exists in jurisdiction_configurations for this state code.',
+    );
+    this.name = 'JurisdictionNotConfiguredError';
+  }
+}
+
+export class UnknownProgramCodeError extends Error {
+  constructor(programCode: string) {
+    super(
+      `Unknown program code '${programCode}'. Valid codes: ${PROGRAM_CODES.join(', ')}`,
+    );
+    this.name = 'UnknownProgramCodeError';
+  }
+}
+
+export {isProgramCode as isSupportedProgram};
+
+/**
+ * Look up a JurisdictionRecord by postal code using the central registry.
+ *
+ * Re-exported here so callers that already depend on this service module can
+ * resolve programModel, level, and isActive without an extra import path.
+ *
+ * Returns `undefined` for codes not yet registered (e.g. states/territories
+ * that have a SUPPORTED_JURISDICTIONS entry but no typed config file yet).
+ *
+ * @example
+ *   const rec = getJurisdictionRecord('DC');
+ *   if (rec?.level === 'state') { ... }
+ *
+ *   const rec = getJurisdictionRecord('PR');
+ *   if (rec?.programModel === 'NAP') {
+ *     // must NOT route to any SNAP-based engine — see ADR-026
+ *   }
+ */
+export {getJurisdictionRecord, JURISDICTION_REGISTRY};
+
+export interface StateEligibilityInput {
+  jurisdictionCode: string;
+  asOfDate?: string;
+  taxYear?: number;
+  program: SupportedProgram;
+  householdSize: number;
+  grossMonthlyIncome: number;
+  earnedIncome: number;
+  unearnedIncome: number;
+  assets?: number;
+  hasElderly?: boolean;
+  hasDisabled?: boolean;
+  shelterCosts?: number;
+  dependentCareExpenses?: number;
+  medicalExpenses?: number;
+  childSupportPaid?: number;
+  childrenUnder18?: number;
+  isPregnant?: boolean;
+  filingStatus?: 'single' | 'married_filing_jointly' | 'head_of_household';
+  numberOfChildren?: number;
+  childrenAges?: number[];
+  qualifiedCareExpensesCents?: number;
+  qualifyingCarePersons?: number;
+  annualAdjustedGrossIncomeCents?: number;
+  aotcEligibleStudentExpensesCents?: number[];
+  schoolMealStudentCount?: number;
+  isBreastfeeding?: boolean;
+  isEmployed?: boolean;
+  isInTraining?: boolean;
+  childcareExpenses?: number;
+  rentExpenses?: number;
+  areaMedianIncome?: number;
+  // Section 8 Housing specific (typed — no any cast required)
+  grossRentCents?: number; // Actual monthly gross rent for subsidy formula per 24 CFR 982.514
+  adjustedGrossIncomeCents?: number; // Adjusted monthly income in cents for tenant payment (30% basis per 24 CFR 982.514)
+  phaCode?: string; // PHA code for jurisdiction-specific payment standard lookup
+  // SSI / Disability specific
+  isBlind?: boolean; // SSI statutory blindness criterion (42 U.S.C. § 1382c(a)(2))
+  /**
+   * Tribal TANF enrollment flag — 45 CFR § 286.1.
+   * Members of federally recognized tribes with approved Tribal TANF (TTANF) plans
+   * are ineligible for state TANF. This is a voluntary, Title VI-protected field
+   * (collection is optional and may not be used to deny other benefits).
+   * When true, the PA/PHL TANF engine returns ineligible with a 45 CFR § 286.1 citation
+   * and refers the applicant to their tribe's TTANF office.
+   */
+  tribalTanfEnrolled?: boolean;
+  // ── LIFELINE adjunct enrollment flags (47 CFR § 54.409(a)(2)) ───────────────
+  // Active enrollment in any of these programs confers automatic Lifeline eligibility
+  // regardless of income. Callers populate these from existing case data — no new
+  // API calls are made. Absence of a field is treated as false (not enrolled).
+  snapEnrolled?: boolean;
+  medicaidEnrolled?: boolean;
+  ssiEnrolled?: boolean;
+  fphaEnrolled?: boolean;
+  veteransPensionEnrolled?: boolean;
+  // ── WIC adjunct enrollment flags (7 CFR 246.7(d)(2)(vi)) ─────────────────
+  // Active enrollment in SNAP, TANF, or Medicaid confers automatic WIC income
+  // eligibility (adjunct eligibility) — separate income verification is bypassed.
+  // Absence of a field is treated as false (not enrolled).
+  tanfEnrolled?: boolean;
+  /**
+   * CHIP enrollment flag for WIC adjunct eligibility.
+   * Used by state adapters that extend adjunct eligibility to CHIP
+   * (e.g. MD MCHP, PA CHIP) per their USDA FNS-approved WIC State Plans.
+   * Evaluated only when the state adapter supplies a `wicAdjunctPrograms`
+   * override that includes a `chipEnrolled` entry.
+   */
+  chipEnrolled?: boolean;
+  /**
+   * NYC HRA One-Shot Deal: household faces imminent eviction or utility shutoff.
+   * Required for NYC_EMERGENCY_AID eligibility (NY SSL § 350-j).
+   * Must be supported by documentation: eviction notice, court summons, or utility
+   * shutoff notice presented at NYC HRA Job Center or PATH intake.
+   * HRA FIA Policy Directive #23-01-OPS defines qualifying housing emergencies.
+   */
+  imminentEviction?: boolean;
+  // ── CHI (Chicago / Cook County) city-program fields ──────────────────────────
+  /**
+   * Gross annual household income in integer cents.
+   * Used by CHI_UBR (400% FPL gate) and CHI_EMERGENCY_AID (200% FPL gate).
+   * When absent, derived from grossMonthlyIncome × 12 (the state-engine dollar field × 1200).
+   * @unit integer cents (ADR-006)
+   * @see MCC § 11-12-565(b)(2); MCC § 2-200-010(b)
+   */
+  grossAnnualIncomeCents?: number;
+  /**
+   * Annual Federal Poverty Level in integer cents for the household size.
+   * Optional override; when absent the engine fetches from the live DB (ADR-010).
+   * @unit integer cents (ADR-006)
+   */
+  fplAnnualCents?: number;
+  /**
+   * Applicant is a current City of Chicago resident.
+   * Required for CHI_UBR, CHI_CITYKEY, and CHI_EMERGENCY_AID.
+   * Falls back to `isResident` when absent; then defaults to true for jurisdictionCode='CHI'.
+   * @see MCC § 11-12-565(b)(1); MCC § 2-8-130(b)(1); MCC § 2-200-010(a)
+   */
+  isChicagoResident?: boolean;
+  /**
+   * Applicant is the City of Chicago Department of Water Management water/sewer
+   * account holder or co-applicant of record.
+   * Required for CHI_UBR eligibility — only billed accounts qualify.
+   * @see MCC § 11-12-565(b)(3)
+   */
+  hasWaterSewerAccount?: boolean;
+  /**
+   * Applicant has documentation of a qualifying acute crisis: eviction notice,
+   * utility shutoff notice, or unmet basic needs (food, shelter, medical).
+   * Required for CHI_EMERGENCY_AID eligibility.
+   * Falls back to `isCrisisSituation` when absent.
+   * @see MCC § 2-200-010(c)
+   */
+  hasDocumentedEmergency?: boolean;
+  /**
+   * Number of consecutive years the applicant has owned and occupied the property
+   * as a primary residence. Required for COOK_SENIOR_FREEZE (≥ 1 year).
+   * Distinct from `yearsOwned` (PHL LOOP) which counts ownership without residency.
+   * @see 35 ILCS 200/15-172(c)
+   */
+  yearsAtResidence?: number;
+  /**
+   * Property is the applicant's primary residence.
+   * Required for COOK_HOMEOWNER_EXEMPTION and COOK_SENIOR_FREEZE.
+   * @see 35 ILCS 200/15-175(a); 35 ILCS 200/15-172(c)
+   */
+  isPrimaryResidence?: boolean;
+  /**
+   * Property is owner-occupied by the applicant.
+   * Required for COOK_HOMEOWNER_EXEMPTION.
+   * @see 35 ILCS 200/15-175(a)
+   */
+  isOwnerOccupied?: boolean;
+  /**
+   * Applicant has provided qualifying disability documentation to the Cook County
+   * Assessor's Office (award letter, physician statement, or federal disability
+   * benefit verification).
+   * Required for COOK_DISABILITY_EXEMPTION eligibility.
+   * @see 35 ILCS 200/15-168(c)
+   */
+  hasDisabilityDocumentation?: boolean;
+  /**
+   * State-level WIC adjunct program override.
+   *
+   * When set, the WIC engine uses this array instead of the federal
+   * `WIC_ADJUNCT_PROGRAMS` baseline to evaluate adjunct income eligibility.
+   * State adapters (MD, PA) inject this via `calculateWICEligibility()` to
+   * include jurisdiction-specific qualifying programs such as CHIP.
+   *
+   * Leave undefined to use the federal baseline (SNAP, TANF, Medicaid).
+   * See `WIC_ADJUNCT_PROGRAMS_MD` and `WIC_ADJUNCT_PROGRAMS_PA` in wicRules.ts.
+   */
+  wicAdjunctPrograms?: ReadonlyArray<WicAdjunctProgram>;
+  // ── CCDF-specific fields (45 CFR Part 98) ─────────────────────────────────
+  /**
+   * Applicant is actively seeking employment (job search).
+   * 45 CFR § 98.20(a)(3): seeking employment is an approved CCDF activity.
+   * States may impose a cumulative limit (typically 6 weeks/eligibility period).
+   */
+  isJobSeeking?: boolean;
+  /**
+   * Provider certification tier for the care arrangement.
+   * Determines the effective market-rate cap applied against the subsidy amount
+   * per 45 CFR § 98.43(b)(1). Defaults to 'licensed_center' when unset.
+   */
+  providerType?:
+    | 'licensed_center'
+    | 'licensed_family'
+    | 'license_exempt'
+    | 'relative_inhome';
+  /**
+   * Child has an IEP, IFSP, or documented disability (special needs priority).
+   * 45 CFR § 98.46(b): children with special needs receive priority access and
+   * may receive care up to age 19 at state option (45 CFR § 98.20(b)(1)(ii)).
+   * Also qualifies 'special_needs_care' as an approved caretaker activity
+   * when the parent is providing disability-related care (45 CFR § 98.20(a)(4)).
+   */
+  specialNeedsChild?: boolean;
+  /**
+   * Age of the youngest child in months (for infant/toddler priority).
+   * 45 CFR § 98.46(c): infants and toddlers (under 36 months) receive priority.
+   * When absent, childrenAges × 12 is used as the fallback.
+   */
+  childAgeMonths?: number;
+  /**
+   * Applicant's age in years.
+   * Used by CHI_CITYKEY (age ≥ 14 bypasses guardian-consent requirement per MCC § 2-8-130(c)(2))
+   * and COOK_SENIOR_EXEMPTION / COOK_SENIOR_FREEZE (age ≥ 65 per 35 ILCS 200/15-170; 15-172).
+   * Also used by NYC_CITYKEY (age ≥ 10 per Admin. Code § 3-115(g)(1)).
+   * Optional — programs that have no age test ignore this field.
+   */
+  age?: number;
+  /**
+   * Parent or legal guardian has provided documented consent.
+   * Required for CHI_CITYKEY when applicant age < 14 (MCC § 2-8-130(c)(2)).
+   * Also used for PHL_CITY_ID when applicant age < 14 (Philadelphia Code § 9-3201(4)).
+   * When absent, defaults to false; applicants aged 14 and over are unaffected.
+   */
+  guardianConsentPresent?: boolean;
+}
+
+export interface StateEligibilityResult {
+  isEligible: boolean;
+  program: string;
+  jurisdictionCode: string;
+  stateProgramName: string;
+  monthlyBenefit?: number;
+  reason?: string;
+  ineligibilityReasons?: string[];
+  /**
+   * For Lifeline adjunct eligibility (47 CFR § 54.409(a)(2)): the name of the qualifying
+   * program that triggered automatic Lifeline eligibility (e.g. "SNAP", "Medicaid", "SSI",
+   * "Federal Public Housing Assistance (FPHA)", "Veterans Pension"). Null when eligibility
+   * was determined by the income test (47 CFR § 54.409(a)(1)) or when the result is ineligible.
+   */
+  adjunctProgram?: string | null;
+  /** Stub data sources used when live integration sources are unavailable (e.g. city program APIs). */
+  stubSources?: string[];
+  incomeTest: {
+    passed: boolean;
+    grossLimit?: number;
+    netLimit?: number;
+    actualGross: number;
+    actualNet?: number;
+  };
+  assetTest?: {
+    passed: boolean;
+    limit: number;
+    actual: number;
+  };
+  deductions?: {
+    standard: number;
+    earnedIncome: number;
+    dependentCare: number;
+    shelter: number;
+    medical: number;
+    total: number;
+  };
+  calculationBreakdown: string[];
+  policyCitations: Array<{
+    code: string;
+    title: string;
+    description: string;
+  }>;
+  dataSource?:
+    | 'database'
+    | 'approved-versioned-policy-data'
+    | 'approved-versioned-policy-data-and-database';
+  copayCents?: number;
+  /**
+   * Section 8 PHA waiting-list status (24 CFR § 982.202).
+   * 'open'    — PHA waiting list is accepting new applicants.
+   * 'closed'  — PHA waiting list is closed to new applicants.
+   * 'unknown' — Status not confirmed; applicant should contact PHA directly.
+   * Only populated when program === 'SECTION_8'.
+   */
+  waitingListStatus?: 'open' | 'closed' | 'unknown';
+}
+
+export async function getFPL(
+  householdSize: number,
+  jurisdictionCode?: string,
+  year?: number,
+  asOfDate?: string,
+): Promise<number> {
+  const currentYear = year ?? new Date().getFullYear();
+  const resolvedJurisdiction = resolvePolicyJurisdiction(jurisdictionCode);
+  const fplResult = await regulationReference.getFPL(
+    currentYear,
+    householdSize,
+    resolvedJurisdiction,
+    asOfDate,
+  );
+  return fplResult.annualAmount;
+}
+
+export async function getMonthlyFPLPercent(
+  householdSize: number,
+  percent: number,
+  jurisdictionCode?: string,
+  year?: number,
+  asOfDate?: string,
+): Promise<number> {
+  const annualFPL = await getFPL(
+    householdSize,
+    jurisdictionCode,
+    year,
+    asOfDate,
+  );
+  return Math.floor((annualFPL * percent) / 100 / 12);
+}
+
+function resolvePolicyJurisdiction(explicitCode?: string): string {
+  const contextCode = getExecutionContext()?.jurisdictionCode;
+  const code = explicitCode?.trim() || contextCode?.trim();
+  if (!code) {
+    throw new ManualReviewRequiredError(
+      {
+        key: 'policy.jurisdiction',
+        jurisdictionCode: '(missing)',
+        asOfDate: new Date().toISOString().slice(0, 10),
+      },
+      'missing',
+    );
+  }
+  return code.toUpperCase();
+}
+
+export interface SNAPDataBundle {
+  maxAllotment: number;
+  standardDeduction: number;
+  assetLimit: number;
+  dependentCareCap: number;
+  medicalThreshold: number;
+  shelterCap: number;
+  /** FPL decimal multiplier for gross income test, e.g. 1.30 (DB-backed, fail-closed per ADR-010). */
+  grossIncomeLimit: number;
+  /** FPL decimal multiplier for net income test, e.g. 1.00 (DB-backed, fail-closed per ADR-010). */
+  netIncomeLimit: number;
+  /** Earned income deduction rate, e.g. 0.20 (DB-backed, fail-closed per ADR-010). 7 CFR 273.9(b)(1). */
+  earnedIncomeRate: number;
+  /** Federal SNAP net-income allotment rate, resolved by effective date. */
+  netIncomeAllotmentRate: number;
+  /**
+   * Gross monthly income limit in cents from snap_income_limits (highest effective_date ≤ today).
+   * Admin-editable via /admin/benefit-params. Standard SNAP engines use this value directly.
+   * 7 CFR 273.9(a)(1). Populated from snap_income_limits.grossMonthlyLimit (stored as cents in DB).
+   */
+  grossMonthlyLimitCents: number;
+  /**
+   * Net monthly income limit in cents from snap_income_limits (highest effective_date ≤ today).
+   * Admin-editable via /admin/benefit-params. Standard SNAP engines use this value directly.
+   * 7 CFR 273.9(a)(2). Populated from snap_income_limits.netMonthlyLimit (stored as cents in DB).
+   */
+  netMonthlyLimitCents: number;
+  dataSource: 'approved-versioned-policy-data-and-database';
+}
+
+export function resolveSNAPAllotment(
+  householdSize: number,
+  jurisdictionCode: string,
+  asOfDate: string,
+): number {
+  return getFederalSnapMaximumAllotment(
+    householdSize,
+    getFederalSnapPolicyScope(jurisdictionCode),
+    asOfDate,
+  );
+}
+
+export function resolveSNAPStandardDeduction(
+  householdSize: number,
+  jurisdictionCode: string,
+  asOfDate: string,
+): number {
+  return getFederalSnapStandardDeduction(
+    householdSize,
+    getFederalSnapPolicyScope(jurisdictionCode),
+    asOfDate,
+  );
+}
+
+export async function resolveSNAPAssetLimit(
+  jurisdictionCode: string,
+  hasElderlyOrDisabled: boolean,
+  asOf: PolicyAsOf,
+): Promise<{value: number; fromDB: boolean}> {
+  const valueCents = await loadSNAPStateResourceLimitFromDB(
+    jurisdictionCode,
+    hasElderlyOrDisabled,
+    asOf,
+  );
+  return {value: valueCents / 100, fromDB: true};
+}
+
+export async function resolveSNAPDeductionCap(
+  deductionType: string,
+  jurisdictionCode: string,
+  asOf: PolicyAsOf,
+): Promise<{value: number; fromDB: boolean}> {
+  if (deductionType === 'dependent_care') {
+    return {value: Number.POSITIVE_INFINITY, fromDB: false};
+  }
+  if (deductionType === 'medical') {
+    return {
+      value: await getSnapMedicalThreshold(asOf),
+      fromDB: false,
+    };
+  }
+  if (deductionType === 'shelter') {
+    return {
+      value: await getSnapShelterCap(asOf, jurisdictionCode),
+      fromDB: false,
+    };
+  }
+  throw new ManualReviewRequiredError(
+    {
+      key: `snap.deduction_cap.${deductionType}`,
+      jurisdictionCode,
+      asOfDate: asOf.asOfDate,
+    },
+    'missing',
+  );
+}
+
+/**
+ * loadTANFMaxBenefitFromDB — Fail-closed DB loader for TANF payment standards.
+ *
+ * ADR-010 (Task #991): Replaces the Tier-C hardcoded payment-standard maps
+ * that were the primary (non-DB) data path in MD, PA, VA, CA, DC, and NM TANF engines.
+ *
+ * Fail-closed contract (Tier A):
+ *   - DB row not found → throws DATABASE_CONFIG_ERROR (operator must seed tanf_income_limits).
+ *   - DB unreachable   → throws DATABASE_UNAVAILABLE: TANF max benefit DB unreachable (ops alert; case routes to manual review).
+ *   - No static fallback values are returned — ever. (45 CFR § 264.1 — ADR-010)
+ *
+ * householdSize is clamped to [1, 8]. States that historically extrapolated for sizes > 8
+ * must seed rows for size 8 with the appropriate extended-family amount; the loader
+ * returns the size-8 value and the engine adds per-person increments if the state applies them.
+ */
+export async function loadTANFMaxBenefitFromDB(
+  jurisdictionCode: string,
+  householdSize: number,
+): Promise<number> {
+  // Migrated from tanf_income_limits to program_parameters (Task #11800)
+  return loadTANFPaymentStandardFromParams(jurisdictionCode, householdSize);
+}
+
+/**
+ * loadTANFAssetLimitFromDB — Thin wrapper around the generic
+ * resolveEligibilityParameter resolver for state-specific TANF asset limit
+ * (45 CFR § 260.30).
+ */
+export async function loadTANFAssetLimitFromDB(
+  jurisdictionCode: string,
+): Promise<number> {
+  const result = await resolveEligibilityParameter(
+    'TANF',
+    'asset_limit_cents',
+    jurisdictionCode,
+    '45 CFR § 260.30',
+  );
+  if (result.valueCents === null || result.valueCents === undefined) {
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: TANF/asset_limit_cents row found but valueCents is null for jurisdiction=${jurisdictionCode}. ` +
+        'Check seed data for this key. (45 CFR § 260.30 — ADR-010 fail-closed) — manualReviewRequired',
+    );
+  }
+  return result.valueCents;
+}
+
+/**
+ * loadSNAPStateResourceLimitFromDB — Fail-closed DB loader for SNAP resource limits
+ * in states that have NOT adopted Broad-Based Categorical Eligibility (BBCE).
+ *
+ * Reads from program_parameters:
+ *   - standard:         programCode=SNAP, parameterKey=asset_limit_standard_cents
+ *   - elderly_disabled: programCode=SNAP, parameterKey=asset_limit_elderly_disabled_cents
+ *
+ * Fail-closed contract (ADR-010 / 7 CFR § 273.8):
+ *   - Row not found → throws DATABASE_CONFIG_ERROR
+ *   - DB unreachable → throws DATABASE_UNAVAILABLE
+ */
+export async function loadSNAPStateResourceLimitFromDB(
+  jurisdictionCode: string,
+  hasElderlyOrDisabled: boolean,
+  asOf?: PolicyAsOf,
+): Promise<number> {
+  const policyClock = asOf ?? currentPolicyAsOf();
+  const paramKey = hasElderlyOrDisabled
+    ? 'asset_limit_elderly_disabled_cents'
+    : 'asset_limit_standard_cents';
+  const result = await resolveEligibilityParameter(
+    'SNAP',
+    paramKey,
+    jurisdictionCode,
+    '7 CFR § 273.8',
+    policyClock,
+  );
+  if (
+    result.valueCents === null ||
+    result.valueCents === undefined ||
+    !Number.isSafeInteger(result.valueCents) ||
+    result.valueCents < 0
+  ) {
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: SNAP/${paramKey} row has an invalid valueCents for jurisdiction=${jurisdictionCode}. ` +
+        'Check seed data for this key. (7 CFR § 273.8 — ADR-010 fail-closed) — manualReviewRequired',
+    );
+  }
+  return result.valueCents;
+}
+
+/**
+ * loadSNAPBBCEGrossIncomePctFromDB — Fail-closed DB loader for state-specific
+ * SNAP Broad-Based Categorical Eligibility (BBCE) gross income FPL percentage.
+ *
+ * Reads from program_parameters (programCode=SNAP, parameterKey=snap_bbce_gross_income_pct).
+ * Fail-closed contract (ADR-010 / 7 CFR 273.2(j)):
+ *   - Row not found → throws DATABASE_CONFIG_ERROR
+ *   - DB unreachable → throws DATABASE_UNAVAILABLE
+ */
+export async function loadSNAPBBCEGrossIncomePctFromDB(
+  jurisdictionCode: string,
+): Promise<number> {
+  return resolveEligibilityParameterPercent(
+    'SNAP',
+    'snap_bbce_gross_income_pct',
+    jurisdictionCode,
+    '7 CFR 273.2(j)',
+  );
+}
+
+/**
+ * loadSNAPFederalIncomeLimitPctFromDB — Thin wrapper around the generic
+ * resolveEligibilityParameterPercent resolver for SNAP federal thresholds.
+ *
+ * All eligibility parameters resolve through the single generic resolver
+ * (ADR-082-v2: one DB source, no hardcoded values).
+ */
+export async function loadSNAPFederalIncomeLimitPctFromDB(
+  parameterKey: 'gross_income_limit_pct' | 'net_income_limit_pct',
+): Promise<number> {
+  return resolveEligibilityParameterPercent(
+    'SNAP',
+    parameterKey,
+    null,
+    '7 U.S.C. § 2014(c)/(e); 7 CFR 273.9(a)/(b)',
+  );
+}
+
+/**
+ * loadTANFGrossIncomeFplPctFromDB — Thin wrapper around the generic
+ * resolveEligibilityParameterPercent resolver for state-specific TANF gross
+ * income eligibility FPL percentage (45 CFR § 260.30).
+ */
+export async function loadTANFGrossIncomeFplPctFromDB(
+  jurisdictionCode: string,
+): Promise<number> {
+  return resolveEligibilityParameterPercent(
+    'TANF',
+    'tanf_gross_income_fpl_pct',
+    jurisdictionCode,
+    '45 CFR § 260.30',
+  );
+}
+
+/**
+ * loadMedicaidPregnantIncomeFplPctFromDB — Thin wrapper around the generic
+ * resolveEligibilityParameterPercent resolver for state-specific Medicaid
+ * pregnant-women MAGI income FPL percentage.
+ *
+ * Reads from program_parameters (programCode=MEDICAID,
+ * parameterKey=pregnant_income_limit_fpl_pct). ADR-082-v2: one DB source,
+ * no hardcoded values.
+ */
+export async function loadMedicaidPregnantIncomeFplPctFromDB(
+  jurisdictionCode: string,
+): Promise<number> {
+  return resolveEligibilityParameterPercent(
+    'MEDICAID',
+    'pregnant_income_limit_fpl_pct',
+    jurisdictionCode,
+    '42 CFR 435.116',
+  );
+}
+
+/**
+ * loadMedicaidChildrenIncomeFplPctFromDB — Thin wrapper around the generic
+ * resolveEligibilityParameterPercent resolver for state-specific Medicaid/CHIP
+ * children MAGI income FPL percentage.
+ *
+ * Reads from program_parameters (programCode=MEDICAID,
+ * parameterKey=children_income_limit_fpl_pct). ADR-082-v2: one DB source,
+ * no hardcoded values.
+ */
+export async function loadMedicaidChildrenIncomeFplPctFromDB(
+  jurisdictionCode: string,
+): Promise<number> {
+  return resolveEligibilityParameterPercent(
+    'MEDICAID',
+    'children_income_limit_fpl_pct',
+    jurisdictionCode,
+    '42 CFR 435.118',
+  );
+}
+
+/**
+ * loadMedicaidAdultIncomeFplPctFromDB — Thin wrapper around the generic
+ * resolveEligibilityParameterPercent resolver for state-specific Medicaid
+ * adult MAGI income FPL percentage. Covers both ACA expansion adults
+ * (42 CFR 435.119) and, in non-expansion states, the mandatory parent/
+ * caretaker-relative category (42 CFR 435.110) — the percentage itself is
+ * state-specific and already reflects which category applies.
+ *
+ * Reads from program_parameters (programCode=MEDICAID,
+ * parameterKey=income_limit_pct). ADR-082-v2: one DB source, no hardcoded
+ * values.
+ */
+export async function loadMedicaidAdultIncomeFplPctFromDB(
+  jurisdictionCode: string,
+): Promise<number> {
+  return resolveEligibilityParameterPercent(
+    'MEDICAID',
+    'income_limit_pct',
+    jurisdictionCode,
+    '42 CFR 435.110; 42 CFR 435.119',
+  );
+}
+
+/**
+ * loadTANFEarnedIncomeDisregardFlatCentsFromDB — Fail-closed DB loader for
+ * state-specific TANF earned income disregard flat dollar amount.
+ *
+ * Reads from program_parameters (programCode=TANF, parameterKey=tanf_eid_flat_cents).
+ * Fail-closed contract (ADR-010 / 45 CFR § 260.30):
+ *   - Row not found → throws DATABASE_CONFIG_ERROR
+ *   - DB unreachable → throws DATABASE_UNAVAILABLE
+ */
+export async function loadTANFEarnedIncomeDisregardFlatCentsFromDB(
+  jurisdictionCode: string,
+): Promise<number> {
+  try {
+    const rows = await db
+      .select()
+      .from(programParameters)
+      .where(
+        and(
+          eq(programParameters.programCode, 'TANF'),
+          eq(programParameters.parameterKey, 'tanf_eid_flat_cents'),
+          eq(programParameters.jurisdictionCode, jurisdictionCode),
+          eq(programParameters.status, 'approved'),
+        ),
+      )
+      .orderBy(desc(programParameters.effectiveDate))
+      .limit(1);
+    if (
+      rows.length > 0 &&
+      rows[0].valueCents !== null &&
+      rows[0].valueCents !== undefined
+    ) {
+      const clock = currentPolicyAsOf();
+      recordProgramParameterRowBinding(
+        'TANF',
+        rows[0],
+        clock.asOfDate,
+        clock.timeZone,
+      );
+      return rows[0].valueCents;
+    }
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: No approved TANF tanf_eid_flat_cents found for jurisdiction=${jurisdictionCode}. ` +
+        'No controlled program-parameter publisher is currently registered; route this gap for manual review. ' +
+        '(45 CFR § 260.30 — ADR-010 fail-closed) — manualReviewRequired',
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.startsWith('DATABASE_CONFIG_ERROR')) throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw new Error(
+      `DATABASE_UNAVAILABLE: TANF EID flat cents DB unreachable for jurisdiction=${jurisdictionCode} — manualReviewRequired. ` +
+        `(45 CFR § 260.30 — ADR-010 fail-closed) Cause: ${msg}`,
+    );
+  }
+}
+
+/**
+ * loadTANFEarnedIncomeDisregardGrossPctFromDB — Fail-closed DB loader for
+ * state-specific TANF earned income disregard percentage of gross earned income.
+ * Used by states (MI) where the disregard is computed as a % of total gross earned income
+ * in addition to a flat dollar amount.
+ *
+ * Reads from program_parameters (programCode=TANF, parameterKey=tanf_eid_gross_earned_pct).
+ */
+export async function loadTANFEarnedIncomeDisregardGrossPctFromDB(
+  jurisdictionCode: string,
+): Promise<number> {
+  try {
+    const rows = await db
+      .select()
+      .from(programParameters)
+      .where(
+        and(
+          eq(programParameters.programCode, 'TANF'),
+          eq(programParameters.parameterKey, 'tanf_eid_gross_earned_pct'),
+          eq(programParameters.jurisdictionCode, jurisdictionCode),
+          eq(programParameters.status, 'approved'),
+        ),
+      )
+      .orderBy(desc(programParameters.effectiveDate))
+      .limit(1);
+    if (
+      rows.length > 0 &&
+      rows[0].valuePercent !== null &&
+      rows[0].valuePercent !== undefined
+    ) {
+      const clock = currentPolicyAsOf();
+      recordProgramParameterRowBinding(
+        'TANF',
+        rows[0],
+        clock.asOfDate,
+        clock.timeZone,
+      );
+      return rows[0].valuePercent;
+    }
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: No approved TANF tanf_eid_gross_earned_pct found for jurisdiction=${jurisdictionCode}. ` +
+        'No controlled program-parameter publisher is currently registered; route this gap for manual review. ' +
+        '(45 CFR § 260.30 — ADR-010 fail-closed) — manualReviewRequired',
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.startsWith('DATABASE_CONFIG_ERROR')) throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw new Error(
+      `DATABASE_UNAVAILABLE: TANF EID gross pct DB unreachable for jurisdiction=${jurisdictionCode} — manualReviewRequired. ` +
+        `(45 CFR § 260.30 — ADR-010 fail-closed) Cause: ${msg}`,
+    );
+  }
+}
+
+/**
+ * loadTANFEarnedIncomeDisregardRemainderDivisorFromDB — Fail-closed DB loader for
+ * the state-specific TANF earned income disregard "remainder divisor".
+ *
+ * After the flat-dollar EID is applied, many states disregard a fraction of the
+ * remaining earned income:  disregard += Math.floor(remaining / divisor).
+ *   TX / IL → divisor = 3  (1/3 of remainder; exact integer arithmetic)
+ *   OH      → divisor = 2  (50% = 1/2 of remainder; exact integer arithmetic)
+ *
+ * Stored as valueText (integer string) so the divisor can be changed without
+ * precision loss from decimal approximation of 1/3.
+ *
+ * Reads from program_parameters (programCode=TANF, parameterKey=tanf_eid_remainder_divisor).
+ * Fail-closed contract (ADR-010 / 45 CFR § 260.30):
+ *   - Row not found → throws DATABASE_CONFIG_ERROR
+ *   - DB unreachable → throws DATABASE_UNAVAILABLE
+ */
+export async function loadTANFEarnedIncomeDisregardRemainderDivisorFromDB(
+  jurisdictionCode: string,
+): Promise<number> {
+  try {
+    const rows = await db
+      .select()
+      .from(programParameters)
+      .where(
+        and(
+          eq(programParameters.programCode, 'TANF'),
+          eq(programParameters.parameterKey, 'tanf_eid_remainder_divisor'),
+          eq(programParameters.jurisdictionCode, jurisdictionCode),
+          eq(programParameters.status, 'approved'),
+        ),
+      )
+      .orderBy(desc(programParameters.effectiveDate))
+      .limit(1);
+    if (
+      rows.length > 0 &&
+      rows[0].valueText !== null &&
+      rows[0].valueText !== undefined
+    ) {
+      const divisor = parseInt(rows[0].valueText, 10);
+      if (!Number.isFinite(divisor) || divisor <= 0) {
+        throw new Error(
+          `DATABASE_CONFIG_ERROR: Invalid tanf_eid_remainder_divisor value "${rows[0].valueText}" for jurisdiction=${jurisdictionCode}. ` +
+            'Must be a positive integer (e.g. "2" for 50%, "3" for 1/3). — manualReviewRequired',
+        );
+      }
+      const clock = currentPolicyAsOf();
+      recordProgramParameterRowBinding(
+        'TANF',
+        rows[0],
+        clock.asOfDate,
+        clock.timeZone,
+      );
+      return divisor;
+    }
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: No approved TANF tanf_eid_remainder_divisor found for jurisdiction=${jurisdictionCode}. ` +
+        'No controlled program-parameter publisher is currently registered; route this gap for manual review. ' +
+        '(45 CFR § 260.30 — ADR-010 fail-closed) — manualReviewRequired',
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.startsWith('DATABASE_CONFIG_ERROR')) throw err;
+    if (!isDbConnectivityError(err)) throw err;
+    throw new Error(
+      `DATABASE_UNAVAILABLE: TANF EID remainder divisor DB unreachable for jurisdiction=${jurisdictionCode} — manualReviewRequired. ` +
+        `(45 CFR § 260.30 — ADR-010 fail-closed) Cause: ${msg}`,
+    );
+  }
+}
+
+export async function loadSNAPDataBundle(
+  tenantId: string,
+  householdSize: number,
+  hasElderlyOrDisabled: boolean,
+  asOfDate?: string,
+): Promise<SNAPDataBundle> {
+  const jurisdictionCode = resolvePolicyJurisdiction();
+  const policyDate = asOfDate ?? new Date().toISOString().slice(0, 10);
+  const policyClock = {asOfDate: policyDate, timeZone: 'UTC'};
+  const maxAllotment = resolveSNAPAllotment(
+    householdSize,
+    jurisdictionCode,
+    policyDate,
+  );
+  const standardDeduction = resolveSNAPStandardDeduction(
+    householdSize,
+    jurisdictionCode,
+    policyDate,
+  );
+  const [
+    assetLimit,
+    depCareCap,
+    medThreshold,
+    shelterCap,
+    grossIncomeLimit,
+    netIncomeLimit,
+    earnedIncomeRate,
+    netIncomeAllotmentRate,
+    snapIncomeLimits,
+  ] = await Promise.all([
+    resolveSNAPAssetLimit(jurisdictionCode, hasElderlyOrDisabled, policyClock),
+    resolveSNAPDeductionCap('dependent_care', jurisdictionCode, policyClock),
+    resolveSNAPDeductionCap('medical', jurisdictionCode, policyClock),
+    resolveSNAPDeductionCap('shelter', jurisdictionCode, policyClock),
+    getSnapGrossIncomeLimit(policyClock),
+    getSnapNetIncomeLimit(policyClock),
+    getSnapEarnedIncomeRate(policyClock),
+    Promise.resolve(
+      getFederalSnapScalarAmount(
+        'snap.net_income_allotment_percent',
+        'US',
+        policyDate,
+      ) / 100,
+    ),
+    databaseDrivenLimitsService.getSNAPIncomeLimits(
+      householdSize,
+      jurisdictionCode,
+      policyDate,
+    ),
+  ]);
+
+  const dataSource = 'approved-versioned-policy-data-and-database' as const;
+
+  logger.info(`SNAP data loaded for tenant ${tenantId}: source=${dataSource}`, {
+    service: 'StateRulesEngines',
+    federalParameters: 'versioned-policy-data',
+    assetLimitSource: 'approved-program-parameters',
+    incomeLimitSource: snapIncomeLimits.source,
+  });
+
+  return {
+    maxAllotment,
+    standardDeduction,
+    assetLimit: assetLimit.value,
+    dependentCareCap: depCareCap.value,
+    medicalThreshold: medThreshold.value,
+    shelterCap: shelterCap.value,
+    grossIncomeLimit,
+    netIncomeLimit,
+    earnedIncomeRate,
+    netIncomeAllotmentRate,
+    // grossMonthlyLimit/netMonthlyLimit returned in dollars by the service (stored as cents in DB).
+    // Multiply by 100 to restore cents for the engine comparison below.
+    grossMonthlyLimitCents: Math.round(
+      snapIncomeLimits.grossMonthlyLimit * 100,
+    ),
+    netMonthlyLimitCents: Math.round(snapIncomeLimits.netMonthlyLimit * 100),
+    dataSource,
+  };
+}
+
+// ─── StateEngineWithNonCore ───────────────────────────────────────────────────
+// Defines the interface every full-featured state rules engine must satisfy.
+// Lives in shared to avoid circular dependencies between ny.rulesEngine.ts
+// and jurisdictionRulesEngines.dispatch.ts.
+export interface StateEngineWithNonCore {
+  calculateSNAPEligibility: (
+    i: StateEligibilityInput,
+  ) => Promise<StateEligibilityResult>;
+  calculateTANFEligibility: (
+    i: StateEligibilityInput,
+  ) => Promise<StateEligibilityResult>;
+  calculateMedicaidEligibility: (
+    i: StateEligibilityInput,
+  ) => Promise<StateEligibilityResult>;
+  calculateWICEligibility: (
+    i: StateEligibilityInput,
+  ) => Promise<StateEligibilityResult>;
+  calculateCCDFEligibility: (
+    i: StateEligibilityInput,
+  ) => Promise<StateEligibilityResult>;
+  calculateSection8Eligibility: (
+    i: StateEligibilityInput,
+  ) => Promise<StateEligibilityResult>;
+  calculateSSIEligibility: (
+    i: StateEligibilityInput,
+  ) => Promise<StateEligibilityResult>;
+  calculateLIHEAPEligibility: (
+    i: StateEligibilityInput,
+  ) => Promise<StateEligibilityResult>;
+}
+
+// ─── Re-exports for state engine files ───────────────────────────────────────
+// Symbols imported internally above are also re-exported so state files
+// can import everything they need from this one shared module.
+export {logger} from '../../../api/shared/logger.service';
+export {regulationReference} from '../regulationReference.service';
+export {db} from '../../../api/db';
+export {eq, and, desc, lte, or, isNull, gte} from 'drizzle-orm';
+export {
+  tanfAssetLimits,
+  liheapBenefitCaps,
+} from '../../../programs/snap/schema/programRules.schema';
+export type {WicAdjunctProgram} from '../../z3/wicRules';
+export {loadWicAdjunctPrograms} from '../../z3/wicParameters.loader';
+export {
+  calculateWICEligibility,
+  calculateCCDFEligibility,
+  calculateSection8Eligibility,
+  calculateSSIEligibility,
+  calculateLIHEAPEligibility,
+} from '../../z3/benefitCalculation/jawnBenefitCalculationEngine.service';

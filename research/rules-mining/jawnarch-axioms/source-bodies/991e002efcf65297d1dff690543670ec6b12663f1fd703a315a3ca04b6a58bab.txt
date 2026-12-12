@@ -1,0 +1,379 @@
+/**
+ * adminTenantReadiness.routes.ts — Portal readiness checks for any tenant.
+ *
+ * Routes:
+ *   GET  /api/admin/tenants/:tenantId/portal-readiness
+ *   POST /api/admin/tenants/:tenantId/provision
+ *
+ * GET portal-readiness:
+ *   Returns a structured JSON object with a `checks` array.
+ *   Each check: { name, pass: boolean, detail: string }.
+ *   Checks performed:
+ *     1. tenant_row            — tenants table row present
+ *     2. branding_row          — tenant_branding row present
+ *     3. jurisdiction_profile  — jurisdiction_profiles row present
+ *     4. tenant_configs_entry  — key in TENANT_CONFIGS service map
+ *     5. z3_axioms             — count from canonical approved/effective RAC rules
+ *     6. public_route          — dedicated public landing page route registered
+ *
+ * POST /provision:
+ *   Runs the same provisionTenant() function as the CLI provision-tenant script.
+ *   Idempotent — safe to call on already-provisioned tenants.
+ *   For CHI: also runs seedChiTenant() for bespoke branding + program display config.
+ *   Access: platform_admin only.
+ *
+ *   PREREQUISITE — TENANT_CONFIGS entry must exist BEFORE provisioning:
+ *     Add the jurisdiction's uppercase code (e.g. "PHL") to the TENANT_CONFIGS map
+ *     in jurisdictions/configuration/jurisdictionConfig.service.ts before calling this endpoint.
+ *     Without it the rules engine has no program/module configuration for the
+ *     jurisdiction and will silently fall back to defaults at runtime.
+ *     This endpoint returns HTTP 422 if the entry is absent.
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireRole } from '../middleware/auth';
+import { db } from '../db';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { TENANT_CONFIGS } from '../../jurisdictions/configuration/jurisdictionConfig.service';
+
+const logger = createLogger('adminTenantReadiness');
+const router = Router();
+
+router.use(requireRole('platform_admin'));
+
+/**
+ * PUBLIC_ROUTES — maps tenantId → dedicated public landing page path.
+ * Add an entry here when a new jurisdiction has a dedicated landing page.
+ * These are cross-referenced by the public_route readiness check.
+ */
+const PUBLIC_ROUTES: Record<string, string> = {
+  chi: '/chi',
+  phl: '/programs/phl',
+  nyc: '/programs/nyc',
+  md: '/programs/md',
+};
+
+/** Derive which jurisdiction codes have a TENANT_CONFIGS entry from the live config map. */
+const TENANT_CONFIG_CODES = new Set(Object.keys(TENANT_CONFIGS));
+
+interface ReadinessCheck {
+  name: string;
+  pass: boolean;
+  detail: string;
+}
+
+interface ReadinessResponse {
+  tenantId: string;
+  overall: 'green' | 'yellow' | 'red';
+  checks: ReadinessCheck[];
+  checkedAt: string;
+}
+
+async function runReadinessChecks(tenantId: string): Promise<ReadinessCheck[]> {
+  const checks: ReadinessCheck[] = [];
+  const upperCode = tenantId.toUpperCase();
+
+  // 1. Tenant row exists
+  try {
+    const r = await db.execute(
+      sql`SELECT id, name, type, status FROM tenants WHERE id = ${tenantId} LIMIT 1`,
+    );
+    if (r.rows.length > 0) {
+      const t = r.rows[0] as { name: string; type: string; status: string };
+      checks.push({
+        name: 'tenant_row',
+        pass: true,
+        detail: `tenants.id='${tenantId}' — name='${t.name}', type='${t.type}', status='${t.status}'`,
+      });
+    } else {
+      checks.push({
+        name: 'tenant_row',
+        pass: false,
+        detail: `No row found in tenants table for id='${tenantId}' — run npm run provision-tenant`,
+      });
+    }
+  } catch (err) {
+    checks.push({
+      name: 'tenant_row',
+      pass: false,
+      detail: `DB error: ${safeError(err)}`,
+    });
+  }
+
+  // 2. Branding row exists
+  try {
+    const r = await db.execute(
+      sql`SELECT tenant_id, primary_color, agency_display_name FROM tenant_branding WHERE tenant_id = ${tenantId} LIMIT 1`,
+    );
+    if (r.rows.length > 0) {
+      const b = r.rows[0] as {
+        primary_color: string;
+        agency_display_name: string;
+      };
+      checks.push({
+        name: 'branding_row',
+        pass: true,
+        detail: `tenant_branding row found — primary=${b.primary_color}, agency='${b.agency_display_name}'`,
+      });
+    } else {
+      checks.push({
+        name: 'branding_row',
+        pass: false,
+        detail: `No row in tenant_branding for tenant_id='${tenantId}' — run provision or seedChiTenant`,
+      });
+    }
+  } catch (err) {
+    checks.push({
+      name: 'branding_row',
+      pass: false,
+      detail: `DB error: ${safeError(err)}`,
+    });
+  }
+
+  // 3. jurisdiction_profiles row exists
+  try {
+    const r = await db.execute(
+      sql`SELECT jurisdiction_code, agency_name, is_active FROM jurisdiction_profiles WHERE jurisdiction_code = ${upperCode} OR tenant_id = ${tenantId} LIMIT 1`,
+    );
+    if (r.rows.length > 0) {
+      const s = r.rows[0] as {
+        jurisdiction_code: string;
+        agency_name: string;
+        is_active: boolean;
+      };
+      checks.push({
+        name: 'jurisdiction_profile',
+        pass: true,
+        detail: `jurisdiction_profiles row found — jurisdiction_code='${s.jurisdiction_code}', agency='${s.agency_name}', active=${s.is_active}`,
+      });
+    } else {
+      checks.push({
+        name: 'jurisdiction_profile',
+        pass: false,
+        detail: `No row in jurisdiction_profiles for jurisdiction_code='${upperCode}' — run npm run provision-tenant`,
+      });
+    }
+  } catch (err) {
+    checks.push({
+      name: 'jurisdiction_profile',
+      pass: false,
+      detail: `DB error: ${safeError(err)}`,
+    });
+  }
+
+  // 5. TENANT_CONFIGS entry present (derived from live TENANT_CONFIGS map)
+  const hasTenantConfig = TENANT_CONFIG_CODES.has(upperCode);
+  checks.push({
+    name: 'tenant_configs_entry',
+    pass: hasTenantConfig,
+    detail: hasTenantConfig
+      ? `TENANT_CONFIGS['${upperCode}'] present in jurisdictions/configuration/jurisdictionConfig.service.ts`
+      : `No TENANT_CONFIGS entry for '${upperCode}' — add it to TENANT_CONFIGS in jurisdictionConfig.service.ts`,
+  });
+
+  // 5. Approved Z3 RAC rules published
+  try {
+    const r = await db.execute(
+      sql`SELECT COUNT(*) AS cnt
+          FROM jawn_iee.rac_rules
+          WHERE lower(jurisdiction_code) = lower(${upperCode})
+            AND status = 'approved'
+            AND representation = 'z3'
+            AND effective_date <= now()
+            AND (expiration_date IS NULL OR expiration_date > now())`,
+    );
+    const cnt = Number((r.rows[0] as { cnt: unknown })?.cnt ?? 0);
+    checks.push({
+      name: 'z3_axioms',
+      pass: cnt > 0,
+      detail:
+        cnt > 0
+          ? `${cnt} approved/effective canonical RAC Z3 rules for jurisdiction='${upperCode}'`
+          : `No approved/effective canonical RAC Z3 rules for '${upperCode}' — publish rules for this jurisdiction (optional for new tenants)`,
+    });
+  } catch (err) {
+    checks.push({
+      name: 'z3_axioms',
+      pass: false,
+      detail: `DB error: ${safeError(err)}`,
+    });
+  }
+
+  // 6. Public route registered (static config check)
+  const publicRoute = PUBLIC_ROUTES[tenantId.toLowerCase()] ?? null;
+  checks.push({
+    name: 'public_route',
+    pass: publicRoute !== null,
+    detail:
+      publicRoute !== null
+        ? `Dedicated public landing page registered at: ${publicRoute}`
+        : `No dedicated public route for tenant '${tenantId}' — add to unauthenticatedRoutes.tsx and PUBLIC_ROUTES in this file`,
+  });
+
+  return checks;
+}
+
+/**
+ * GET /api/admin/tenants/:tenantId/portal-readiness
+ * Returns portal readiness checks for a tenant. Platform admin only.
+ */
+router.get(
+  '/tenants/:tenantId/portal-readiness',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantId = req.params.tenantId as string;
+
+    if (!tenantId || !/^[a-z0-9_-]{1,64}$/i.test(tenantId)) {
+      res.status(400).json({ error: 'Invalid tenantId format' });
+      return;
+    }
+
+    logger.info('[adminTenantReadiness] Running portal readiness checks', {
+      tenantId,
+    });
+
+    const checks = await runReadinessChecks(tenantId.toLowerCase());
+    const passCount = checks.filter((c) => c.pass).length;
+    const overall: ReadinessResponse['overall'] =
+      passCount === checks.length
+        ? 'green'
+        : passCount === 0
+          ? 'red'
+          : 'yellow';
+
+    const response: ReadinessResponse = {
+      tenantId: tenantId.toLowerCase(),
+      overall,
+      checks,
+      checkedAt: new Date().toISOString(),
+    };
+
+    res.json(response);
+  }),
+);
+
+/**
+ * POST /api/admin/tenants/:tenantId/provision
+ * Server-side provision — runs the same provisionTenant() function as the CLI script.
+ * For CHI: also runs seedChiTenant() for bespoke branding + program display config.
+ * Idempotent — safe to call on already-provisioned tenants. Platform admin only.
+ */
+router.post(
+  '/tenants/:tenantId/provision',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantId = req.params.tenantId as string;
+
+    if (!tenantId || !/^[a-z0-9_-]{1,64}$/i.test(tenantId)) {
+      res.status(400).json({ error: 'Invalid tenantId format' });
+      return;
+    }
+
+    const triggeredBy =
+      (req.user as { username?: string } | undefined)?.username ?? 'unknown';
+    logger.info('[adminTenantReadiness] Server-side provision triggered', {
+      tenantId,
+      triggeredBy,
+    });
+
+    // Pre-flight: TENANT_CONFIGS entry is a hard prerequisite. Without it the
+    // rules engine has no program/module config and silently falls back to
+    // defaults. Fail fast here rather than let the jurisdiction appear
+    // "provisioned" while the rules engine is misconfigured.
+    const upperCode = tenantId.toUpperCase();
+    if (!TENANT_CONFIG_CODES.has(upperCode)) {
+      res.status(422).json({
+        error: 'TENANT_CONFIGS entry missing',
+        detail:
+          `No entry for '${upperCode}' in TENANT_CONFIGS ` +
+          `(jurisdictions/configuration/jurisdictionConfig.service.ts). ` +
+          `Add the entry before provisioning so the rules engine has a program ` +
+          `and module configuration for this jurisdiction.`,
+        fix: `Add TENANT_CONFIGS['${upperCode}'] = { enabledPrograms: [...], enabledModules: [...] } to jurisdictionConfig.service.ts, then retry.`,
+      });
+      return;
+    }
+
+    const provisionSteps: Array<{
+      step: string;
+      status: 'ok' | 'skipped' | 'error';
+      detail: string;
+    }> = [];
+
+    try {
+      // 1. Run generic provision (all tables including jurisdiction_profiles, program display config)
+      // The provisioning script lives outside the compiled src tree; resolve it at runtime via a
+      // non-statically-analyzable specifier so type-check does not require its declarations.
+      interface ProvisionSummary {
+        fatalError?: string;
+        errors: string[];
+        rows: unknown[];
+        users: unknown[];
+      }
+      type ProvisionTenantFn = (
+        tenantCode: string,
+        config: Record<string, unknown>,
+        dryRun: boolean,
+      ) => Promise<ProvisionSummary>;
+      const provisionModuleSpecifier = '../../scripts/provision-tenant';
+      const provisionModule = (await import(
+        /* @vite-ignore */ provisionModuleSpecifier
+      )) as {
+        provisionTenant: ProvisionTenantFn;
+      };
+      const { provisionTenant } = provisionModule;
+      const config: Record<string, unknown> = {};
+
+      const summary = await provisionTenant(
+        tenantId.toUpperCase(),
+        config,
+        false,
+      );
+      if (summary.fatalError) {
+        provisionSteps.push({
+          step: 'provisionTenant (generic)',
+          status: 'error',
+          detail: `FATAL: ${summary.fatalError}`,
+        });
+      } else {
+        provisionSteps.push({
+          step: 'provisionTenant (generic)',
+          status: summary.errors.length === 0 ? 'ok' : 'error',
+          detail:
+            summary.errors.length === 0
+              ? `${summary.rows.length} table rows upserted, ${summary.users.length} user accounts`
+              : `Errors: ${summary.errors.join('; ')}`,
+        });
+      }
+
+      const checks = await runReadinessChecks(tenantId.toLowerCase());
+      const passCount = checks.filter((c) => c.pass).length;
+
+      res.json({
+        tenantId: tenantId.toLowerCase(),
+        triggeredBy,
+        provisionSteps,
+        readinessChecks: checks,
+        passCount,
+        totalChecks: checks.length,
+        overall:
+          passCount === checks.length
+            ? 'green'
+            : passCount === 0
+              ? 'red'
+              : 'yellow',
+      });
+    } catch (err) {
+      logger.error('[adminTenantReadiness] Provision failed', {
+        tenantId,
+        err,
+      });
+      res
+        .status(500)
+        .json({ error: 'Provision failed', detail: safeError(err) });
+    }
+  }),
+);
+
+export default router;

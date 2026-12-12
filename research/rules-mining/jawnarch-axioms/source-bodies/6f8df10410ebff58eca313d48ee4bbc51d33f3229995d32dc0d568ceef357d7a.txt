@@ -1,0 +1,66 @@
+import {and, eq, gte, isNull, lte, or} from 'drizzle-orm';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {db} from '../../api/db';
+import {sebtProgramLimits} from '../snap/schema/programRules.schema';
+import {
+  resolveSebtPolicyParameters,
+  type SebtOperationalLimit,
+} from './sebtPolicyParameters';
+
+export interface SebtOperationalPolicyScope {
+  tenantId: string;
+  jurisdictionCode: string;
+  asOfDate: string;
+}
+
+export type SebtOperationalLimitReader = (
+  scope: SebtOperationalPolicyScope,
+) => Promise<SebtOperationalLimit[]>;
+
+async function readEffectiveSebtLimits(
+  scope: SebtOperationalPolicyScope,
+): Promise<SebtOperationalLimit[]> {
+  return db
+    .select()
+    .from(sebtProgramLimits)
+    .where(
+      and(
+        eq(sebtProgramLimits.tenantId, scope.tenantId),
+        eq(sebtProgramLimits.fiscalYear, Number(scope.asOfDate.slice(0, 4))),
+        eq(sebtProgramLimits.isActive, true),
+        lte(sebtProgramLimits.effectiveDate, scope.asOfDate),
+        or(
+          isNull(sebtProgramLimits.expirationDate),
+          gte(sebtProgramLimits.expirationDate, scope.asOfDate),
+        ),
+      ),
+    )
+    .limit(2);
+}
+
+export async function getSebtOperationalPolicyParameters(
+  scope: SebtOperationalPolicyScope,
+  readLimits: SebtOperationalLimitReader = readEffectiveSebtLimits,
+) {
+  const lookup = {
+    key: 'sebt.operational_limits',
+    jurisdictionCode: scope.jurisdictionCode,
+    asOfDate: scope.asOfDate,
+  };
+  if (
+    !scope.tenantId.trim() ||
+    !scope.jurisdictionCode.trim() ||
+    !scope.asOfDate.trim()
+  ) {
+    throw new ManualReviewRequiredError(lookup, 'missing');
+  }
+
+  let limits: SebtOperationalLimit[];
+  try {
+    limits = await readLimits(scope);
+  } catch {
+    throw new ManualReviewRequiredError(lookup, 'unavailable');
+  }
+
+  return resolveSebtPolicyParameters({...scope, limits});
+}

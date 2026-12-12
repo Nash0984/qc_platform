@@ -1,0 +1,28 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+import {
+  pgTable,
+  varchar,
+  integer,
+  jsonb,
+  timestamp,
+} from 'drizzle-orm/pg-core';
+
+export const federalComplianceGrants = pgTable('federal_compliance_grants', {
+  id: varchar('id', { length: 64 }).primaryKey().default('gen_random_uuid()'),
+  federalGrantIdentifier: varchar('federal_grant_identifier', {
+    length: 100,
+  }).notNull(),
+  fiscalYear: integer('fiscal_year').notNull(),
+  awardAmountCents: integer('award_amount_cents').notNull(),
+  subGrantee: varchar('sub_grantee', { length: 255 }),
+  stateOfOrigin: varchar('state_of_origin', { length: 10 }).notNull(),
+  performanceMilestones: jsonb('performance_milestones').notNull().default([]),
+  analyticsAggregationId: varchar('analytics_aggregation_id', { length: 64 }),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export type FederalComplianceGrant =
+  typeof federalComplianceGrants.$inferSelect;
+export type InsertFederalComplianceGrant =
+  typeof federalComplianceGrants.$inferInsert;

@@ -1,0 +1,46 @@
+export {
+  USER_ROLES,
+  ROLE_LEVEL,
+  ROLE_DISPLAY_NAMES,
+  ROLE_DESCRIPTIONS,
+  STAFF_ROLES,
+  ADMIN_ROLES,
+  QC_ROLES,
+  hasMinimumRole,
+  isStaffRole,
+  isAdminRole,
+  isValidRole,
+  userRoleSchema,
+  JURISDICTION_DISPLAY_NAMES,
+  SUPPORTED_JURISDICTION_CODES,
+} from '../schema/enums';
+export type { UserRole, JurisdictionCode } from '../schema/enums';
+
+export { BENEFIT_PROGRAMS } from './programs';
+export type { ProgramCode } from './programs';
+
+export const APP_VERSION = 'v10.0.0' as const;
+export const COMPLIANCE_STANDARD = 'Federal Standard' as const;
+export const BRAND_NAME = 'JAWN' as const;
+export const BRAND_FULL_NAME = 'Joint Access Welfare Network' as const;
+export const CURRENT_FISCAL_YEAR = 'FY2026' as const;
+export const DEFAULT_TAX_YEAR = 2025 as const;
+export const GATEWAY_ENGINE_VERSION = '3.0.0' as const;
+
+export const PLATFORM_DESCRIPTION =
+  'State-agnostic Digital Twin engine for welfare program administration with thesis-validated neuro-symbolic verification pipeline' as const;
+
+export { Z3_FPL_ENGINE_REFERENCE } from './regulatory';
+
+export const THESIS_CITATION = {
+  title: 'Legally Grounded Explainability in Public-Benefit Decision Systems',
+  framework: 'Neuro-Symbolic Hybrid Gateway',
+  architecture:
+    'Three-layer neuro-symbolic workflow: Neural Layer → Symbolic Layer → Grounded Response Layer',
+  validatedAccuracy: 0.977,
+  validatedCases: 43,
+  ontologyStandard: 'TBox/ABox/SMT',
+  solverEngine: 'Z3 SMT Solver',
+  directedPromptingSuccessRange: [0.73, 0.93] as const,
+  vanillaPromptingSuccessRange: [0.0, 0.07] as const,
+} as const;

@@ -1,0 +1,184 @@
+/**
+ * CSP Violation Report Endpoint
+ * ================================
+ * Receives Content-Security-Policy violation reports from browsers via:
+ *   - W3C Reporting API:  POST body { "csp-report": { ... } }  (application/json)
+ *   - Legacy report-uri:  POST body { "csp-report": { ... } }  (application/csp-report)
+ *
+ * Mounted at POST /api/csp-report, before CSRF middleware so browsers can send
+ * reports without CSRF tokens (reports originate from the browser security layer,
+ * not user-initiated fetch calls).
+ *
+ * Security controls:
+ *   - Rate-limited (cspReportRateLimiter: 10 req / 60 s per IP — tighter than the
+ *     general publicRateLimiter because legitimate browsers rarely exceed 1–2 reports
+ *     per minute per origin; 10/min still allows burst-replay after a policy change
+ *     while blocking scan-bots that probe this endpoint)
+ *   - PII-redacted before logging (SSNs, UUIDs, emails, bearer tokens, /api/ paths stripped)
+ *   - No auth required, no session access
+ *   - Always returns 204 — no response body to prevent content enumeration
+ *   - 64 KB body limit — CSP reports are tiny; tight cap prevents memory DoS
+ *
+ * @compliance NIST SP 800-53 SI-4 (Information System Monitoring)
+ * @compliance CMS MARS-E 2.2 SI-4 (Security Event Capture / Intrusion Detection)
+ * @compliance IRS Pub 1075 §9.4 (Security Monitoring)
+ */
+
+import {
+  Router,
+  type Request,
+  type Response,
+  type NextFunction,
+} from 'express';
+import express from 'express';
+import { createCustomRateLimiter } from '../middleware/enhancedRateLimiting';
+import { logger } from '../shared/logger.service';
+
+const LOG_TAG = '[CspReport]';
+
+// 10 req / 60 s / IP — tighter than publicRateLimiter (100/min) because legitimate
+// browsers emit at most 1-2 CSP reports per minute per origin.
+const cspReportRateLimiter = createCustomRateLimiter(
+  60_000,
+  10,
+  'Too many CSP reports',
+  'rl:csp-report:',
+);
+
+// ---------------------------------------------------------------------------
+// PII Redaction
+// ---------------------------------------------------------------------------
+// These patterns scrub personally-identifiable data from violation URIs before
+// they reach any log sink.  Query strings are dropped wholesale because they
+// frequently carry session state, PII, or access tokens.
+
+const PII_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\d{3}-\d{2}-\d{4}/g, '[SSN-REDACTED]'],
+  [
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+    '[UUID-REDACTED]',
+  ],
+  [/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, '[TOKEN-REDACTED]'],
+  [/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[EMAIL-REDACTED]'],
+  [/\d{9,}/g, '[NUMERIC-ID-REDACTED]'], // long numeric IDs (case IDs, SSNs without dashes)
+] as const;
+
+function redactUri(uri: string | undefined | null): string {
+  if (!uri || typeof uri !== 'string') return '';
+  // Drop query string entirely — frequently carries session state / PII.
+  const withoutQuery = uri.split('?')[0];
+  // Suppress /api/ path details — internal API route paths may embed user IDs
+  // or resource IDs in path segments.  Replace everything after /api/ with a
+  // fixed placeholder so we still know the report came from an API context
+  // without logging the specific route that was blocked.
+  const apiIndex = withoutQuery.indexOf('/api/');
+  if (apiIndex !== -1) {
+    return withoutQuery.slice(0, apiIndex) + '/api/[PATH-REDACTED]';
+  }
+  return PII_PATTERNS.reduce(
+    (acc, [pattern, replacement]) => acc.replace(pattern, replacement),
+    withoutQuery,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Noise filter
+// ---------------------------------------------------------------------------
+// Browser-generated data:/blob:/about:blank violations are overwhelmingly from
+// browser extensions or sandboxed iframes — not actionable policy violations.
+
+function isNoise(blockedUri: string): boolean {
+  return (
+    blockedUri === '' ||
+    blockedUri === 'about:blank' ||
+    blockedUri.startsWith('data:') ||
+    blockedUri.startsWith('blob:') ||
+    blockedUri.startsWith('chrome-extension:') ||
+    blockedUri.startsWith('moz-extension:') ||
+    blockedUri.startsWith('safari-extension:')
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Router
+// ---------------------------------------------------------------------------
+
+export const cspReportRouter = Router();
+
+// Mount a route-level JSON parser that additionally accepts application/csp-report
+// (the legacy MIME type sent by older browsers via report-uri).
+// The global express.json() in app.ts only handles application/json.
+cspReportRouter.use(
+  express.json({
+    type: ['application/json', 'application/csp-report'],
+    limit: '64kb',
+  }),
+);
+
+// Swallow JSON SyntaxErrors from the body parser above.
+// A malformed payload (truncated report, invalid UTF-8, etc.) must never
+// produce a 4xx response — doing so lets an attacker enumerate the endpoint's
+// parsing behaviour via status-code side channels.  We return 204 regardless.
+
+cspReportRouter.use(
+  (err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    return res.status(204).end();
+  },
+);
+
+/** @apiDoc {"title":"Create ","auth":"none","description":"Creates a new cspreport record. No authentication required."} */
+cspReportRouter.post(
+  '/',
+  cspReportRateLimiter,
+  (req: Request, res: Response): void => {
+    try {
+      // Support both W3C Reporting API body format and legacy report-uri format.
+      // Both typically wrap the violation under the "csp-report" key.
+      const report =
+        req.body != null && typeof req.body === 'object'
+          ? (req.body['csp-report'] ?? req.body)
+          : {};
+
+      const rawBlockedUri = report['blocked-uri'] ?? report['blockedURI'] ?? '';
+      const blockedUri = redactUri(rawBlockedUri);
+
+      if (!isNoise(blockedUri)) {
+        const violatedDirective =
+          report['violated-directive'] ??
+          report['violatedDirective'] ??
+          'unknown';
+        const documentUri = redactUri(
+          report['document-uri'] ?? report['documentURI'],
+        );
+        const disposition = report['disposition'] ?? 'enforce';
+        // Truncate policy string — can be large and is not actionable in raw form.
+        const originalPolicy =
+          typeof report['original-policy'] === 'string'
+            ? report['original-policy'].slice(0, 256)
+            : undefined;
+        const effectiveDirective =
+          report['effective-directive'] ??
+          report['effectiveDirective'] ??
+          undefined;
+
+        logger.warn(`${LOG_TAG} CSP violation`, {
+          service: 'cspReport',
+          action: 'violation',
+          blockedUri,
+          violatedDirective,
+          effectiveDirective,
+          documentUri,
+          disposition,
+          ...(originalPolicy != null ? { originalPolicy } : {}),
+        });
+      }
+    } catch {
+      // Swallow all parse/access errors.  A malformed payload must never produce
+      // a 4xx/5xx — doing so would let an attacker enumerate the endpoint's
+      // parsing logic via side-channel.
+    }
+
+    // Always return 204 with no body.
+    res.status(204).end();
+  },
+);

@@ -1,0 +1,286 @@
+/**
+ * Canonical policy-parameter data.
+ *
+ * Parameters remain separate from formal eligibility rules. This module owns
+ * the parameter corpus; only the lifecycle parameter reconciler may write
+ * program_parameters.
+ */
+
+import {
+  ACA_APTC_PARAMS,
+  CCDF_FEDERAL_PARAMS,
+  CHIP_FEDERAL_PARAMS,
+  CTC_FEDERAL_PARAMS,
+  EITC_REFERRAL_PARAMS,
+  LIHEAP_FEDERAL_PARAMS,
+  LIFELINE_PARAMS,
+  PA_TAX_PARAMS,
+  SECTION8_FEDERAL_PARAMS,
+  SEBT_FEDERAL_PARAMS,
+  SNAP_ABAWD_PARAMS,
+  SNAP_FEDERAL_PARAMS,
+  SNAP_MAX_ALLOTMENT_PARAMS,
+  SNAP_VARIANCE_PARAMS,
+  TANF_FEDERAL_PARAMS,
+  WIC_FEDERAL_PARAMS,
+  type ParameterUnit,
+  type ProgramParameterRow,
+} from '../authority/sources/seedProgramParameters';
+import {
+  currentPolicyAsOf,
+  validateEffectiveDateRange,
+} from '../../../engine/policy/policyAsOf';
+import {normalizePolicyIdentifier} from '@workspace/policy-parameters';
+
+export interface CanonicalProgramParameter extends ProgramParameterRow {
+  unit: ParameterUnit;
+  authorityId: string | null;
+  authorityStatus: 'draft' | 'approved' | 'rejected';
+  sourceUrl: string | null;
+  sourceDigest: string | null;
+  sourceQuote: string | null;
+  sourceRetrievedAt: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+}
+
+/** Source-level owner decision, not a fabricated database approval principal. */
+export const PROGRAM_PARAMETER_SOURCE_APPROVAL = Object.freeze({
+  ownerApprovedTier: 0 as const,
+  scope:
+    'All sourced program-parameter candidates, including those awaiting Tier 0 promotion',
+  verificationBoundary:
+    'Values, units, periods, applicability, and bindings remain independently validated.',
+});
+
+/**
+ * Units are explicit by key rather than inferred from a numeric value. A new
+ * parameter must be registered here before it can enter the canonical corpus.
+ */
+const PARAMETER_UNITS: Record<string, ParameterUnit> = {
+  abawd_weekly_hours_requirement: 'hours',
+  abawd_monthly_hours_requirement: 'hours',
+  abawd_quarterly_hours_requirement: 'hours',
+  income_variance_threshold_cents: 'cents',
+  fns_variance_threshold_cents: 'cents',
+  gross_income_limit_pct: 'percent',
+  net_income_limit_pct: 'percent',
+  max_allotment_1person: 'cents',
+  income_limit_fpl_pct: 'percent',
+  pathways_income_limit_fpl_pct: 'percent',
+  monthly_benefit_cents: 'cents',
+  federal_ceiling_smi_pct: 'percent',
+  very_low_ami_pct: 'percent',
+  extremely_low_ami_pct: 'percent',
+  tenant_payment_pct: 'percent',
+  benefit_per_child_monthly_cents: 'cents',
+  min_referral_credit_cents: 'cents',
+  state_tax_rate_pct: 'percent',
+  phl_wage_tax_resident_rate_pct: 'percent',
+  phl_wage_tax_nonresident_rate_pct: 'percent',
+  medicaid_fpl_floor_pct: 'percent',
+  federal_fpl_ceiling_pct: 'percent',
+  federal_smi_ceiling_pct: 'percent',
+  md_income_limit_fpl_pct: 'percent',
+  federal_work_participation_rate_pct: 'percent',
+  federal_two_parent_work_rate_pct: 'percent',
+  ctc_amount_per_child_cents: 'cents',
+  ctc_phaseout_start_single_cents: 'cents',
+  ctc_phaseout_start_joint_cents: 'cents',
+  ctc_phaseout_rate_cents_per_1k_dollars: 'cents_per_1k_dollars',
+};
+
+function isMissingParameterValue(value: unknown): value is null | undefined {
+  return value === null || value === undefined;
+}
+
+export function canonicalizeParameter(
+  parameter: ProgramParameterRow,
+): CanonicalProgramParameter {
+  const unit =
+    parameter.unit ??
+    PARAMETER_UNITS[normalizePolicyIdentifier(parameter.parameterKey)];
+  if (!unit) {
+    throw new Error(
+      `No explicit unit registered for ${parameter.parameterKey}`,
+    );
+  }
+  return {
+    ...parameter,
+    unit,
+    // Preserve the source's approval claim and any captured evidence. The
+    // validator still rejects an approved record with missing authority or
+    // provenance before the lifecycle writer can touch the database.
+    authorityId: parameter.authorityId ?? null,
+    authorityStatus: parameter.status,
+    sourceUrl: parameter.sourceUrl ?? null,
+    sourceDigest: parameter.sourceDigest ?? null,
+    sourceQuote: parameter.sourceQuote ?? null,
+    sourceRetrievedAt: parameter.sourceRetrievedAt ?? null,
+    reviewedBy: parameter.reviewedBy ?? null,
+    reviewedAt: parameter.reviewedAt ?? null,
+    approvedByUserId: parameter.approvedByUserId ?? null,
+    approvedAt: parameter.approvedAt ?? null,
+  };
+}
+
+export const CANONICAL_PROGRAM_PARAMETERS: CanonicalProgramParameter[] = [
+  ...SNAP_ABAWD_PARAMS,
+  ...SNAP_VARIANCE_PARAMS,
+  ...SNAP_FEDERAL_PARAMS,
+  ...SNAP_MAX_ALLOTMENT_PARAMS,
+  ...CHIP_FEDERAL_PARAMS,
+  ...LIFELINE_PARAMS,
+  ...CCDF_FEDERAL_PARAMS,
+  ...SECTION8_FEDERAL_PARAMS,
+  ...SEBT_FEDERAL_PARAMS,
+  ...EITC_REFERRAL_PARAMS,
+  ...PA_TAX_PARAMS,
+  ...ACA_APTC_PARAMS,
+  ...WIC_FEDERAL_PARAMS,
+  ...LIHEAP_FEDERAL_PARAMS,
+  ...TANF_FEDERAL_PARAMS,
+  ...CTC_FEDERAL_PARAMS,
+].map(canonicalizeParameter);
+
+export interface ProgramParameterValidation {
+  valid: boolean;
+  errors: string[];
+  counts: {
+    records: number;
+    duplicateKeys: number;
+    missingCitations: number;
+    missingEffectiveDates: number;
+    missingAuthority: number;
+    missingUnits: number;
+    missingProvenance: number;
+    invalidValueShapes: number;
+  };
+}
+
+export function validateProgramParameters(
+  records: readonly CanonicalProgramParameter[] = CANONICAL_PROGRAM_PARAMETERS,
+): ProgramParameterValidation {
+  const errors: string[] = [];
+  const keys = new Set<string>();
+  let duplicateKeys = 0;
+  let missingCitations = 0;
+  let missingEffectiveDates = 0;
+  let missingAuthority = 0;
+  let missingUnits = 0;
+  let missingProvenance = 0;
+  let invalidValueShapes = 0;
+  const reconciliationDate = currentPolicyAsOf('UTC').asOfDate;
+
+  for (const record of records) {
+    const key = [
+      record.programCode,
+      record.parameterKey,
+      record.jurisdictionCode ?? '',
+      record.effectiveDate,
+    ]
+      .map(normalizePolicyIdentifier)
+      .join('|');
+    if (keys.has(key)) {
+      duplicateKeys++;
+      errors.push(`Duplicate program parameter key: ${key}`);
+    }
+    keys.add(key);
+    if (!record.statutoryCitation.trim() || !record.sourcePublication.trim())
+      missingCitations++;
+    if (!record.effectiveDate) missingEffectiveDates++;
+    if (!record.unit) {
+      missingUnits++;
+      errors.push(`Program parameter has no explicit unit: ${key}`);
+    }
+    try {
+      validateEffectiveDateRange(record.effectiveDate, record.expiresAt);
+      if (record.effectiveDate > reconciliationDate) {
+        errors.push(`Program parameter has a future effective date: ${key}`);
+      }
+    } catch (error) {
+      errors.push(
+        `Program parameter has invalid effective dates: ${key} — ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+    if (record.authorityStatus !== 'approved' || !record.authorityId)
+      missingAuthority++;
+    const populatedValues = [
+      record.valueCents,
+      record.valuePercent,
+      record.valueText,
+    ].filter(value => value !== null && value !== undefined);
+    if (populatedValues.length !== 1) {
+      invalidValueShapes++;
+      errors.push(
+        `Program parameter must have exactly one value representation: ${key}`,
+      );
+    }
+    if (
+      (record.unit === 'cents' && isMissingParameterValue(record.valueCents)) ||
+      (record.unit === 'percent' &&
+        isMissingParameterValue(record.valuePercent)) ||
+      ((record.unit === 'hours' || record.unit === 'text') &&
+        isMissingParameterValue(record.valueText))
+    ) {
+      errors.push(
+        `Program parameter unit does not match its value representation: ${key}`,
+      );
+    }
+    if (
+      record.authorityStatus === 'approved' &&
+      (!record.authorityId ||
+        !record.sourceUrl?.startsWith('https://') ||
+        !/^sha256:[a-f0-9]{64}$/iu.test(record.sourceDigest ?? '') ||
+        !record.sourceQuote?.trim() ||
+        !record.sourceRetrievedAt ||
+        !record.reviewedBy ||
+        !record.reviewedAt ||
+        !record.approvedByUserId ||
+        !record.approvedAt)
+    ) {
+      missingProvenance++;
+      errors.push(
+        `Approved program parameter has incomplete provenance: ${key}`,
+      );
+    }
+  }
+
+  if (missingCitations > 0)
+    errors.push(
+      `${missingCitations} program parameters have incomplete source citations.`,
+    );
+  if (missingEffectiveDates > 0)
+    errors.push(
+      `${missingEffectiveDates} program parameters have no effective date.`,
+    );
+  if (missingAuthority > 0)
+    errors.push(
+      `${missingAuthority} program parameters have no approved authority record.`,
+    );
+  if (missingUnits > 0)
+    errors.push(`${missingUnits} program parameters have no explicit unit.`);
+  if (missingProvenance > 0)
+    errors.push(
+      `${missingProvenance} approved program parameters have incomplete provenance.`,
+    );
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    counts: {
+      records: records.length,
+      duplicateKeys,
+      missingCitations,
+      missingEffectiveDates,
+      missingAuthority,
+      missingUnits,
+      missingProvenance,
+      invalidValueShapes,
+    },
+  };
+}

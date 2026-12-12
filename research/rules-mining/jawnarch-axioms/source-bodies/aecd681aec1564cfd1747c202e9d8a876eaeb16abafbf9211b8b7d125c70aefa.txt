@@ -1,0 +1,1369 @@
+// @control(7CFR/273.24): Enforces SNAP ABAWD work-requirement verification, exemption tracking, and waiver compliance
+/**
+ * ABAWD/Medicaid Work Requirement Service
+ *
+ * Per Task 10 requirements:
+ * - Exemption tracking: medically_frail, parents of a child under 14, Indian/Urban Indian/California Indian
+ *   (veteran, homeless and former-foster-youth ABAWD exemptions removed by P.L. 119-21)
+ * - 80 hours/month requirement
+ * - Time-limit countdown (3 months in 36-month period)
+ * - $580/mo threshold (130% FPL for 1 person)
+ * - Jan 2027 deadline (Medicaid work requirements per H.R.1)
+ * - State/tenant config driven
+ *
+ * References:
+ * - 7 CFR 273.24 (SNAP ABAWD)
+ * - 42 CFR 435 (Medicaid work requirements)
+ * - H.R.1 Immigration and Medicaid changes
+ * - CMS Medicaid Work Requirement Guidance
+ */
+
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { requireExecutionContext } from './../../api/middleware/executionContext.ts';
+import { castTo } from './../../api/utils/castTo.ts';
+import {
+  ABAWD_FNS_AUTHORITY_TYPE,
+  isUsableAbawdTimeLimitWaiver,
+  type AbawdWaiverUsabilityCandidate,
+} from '../../api/db/jurisdictionWaiverUsability.ts';
+import { getSwicaAdapter } from '../../integrations/state/swica/index';
+import type { QuarterRange } from '../../integrations/state/swica/swica.interface';
+import { eligibilityEngineFacade } from '../../engine/hybrid/eligibilityEngine/facade';
+import {
+  ExemptionType,
+  ComplianceStatus,
+  EtProgramSummary,
+  WorkRequirementStatus,
+  MedicaidExemptionCategory,
+  MedicaidWorkHoursStatus,
+  REMOVED_ABAWD_EXEMPTION_TYPES,
+  isRemovedAbawdExemption,
+  decideCountdownAction,
+} from '../../shared/types/workstatus';
+export type {
+  ExemptionType,
+  ComplianceStatus,
+  EtProgramSummary,
+  WorkRequirementStatus,
+  MedicaidWorkHoursStatus,
+} from '../../shared/types/workstatus';
+export { MedicaidExemptionCategory } from '../../shared/types/workstatus';
+
+interface DbQueryResult<T = Record<string, unknown>> {
+  rows: T[];
+}
+
+interface WorkRequirementConfigRow {
+  state_code: string;
+  tenant_id: string;
+  program_code: string;
+  required_monthly_hours: number | null;
+  required_weekly_hours: number | null;
+  income_threshold_130_fpl: number | null;
+  abawd_time_limit_months: number | null;
+  abawd_countdown_period_months: number | null;
+  supported_exemptions: ExemptionType[] | null;
+  medicaid_work_requirement_enabled: boolean | null;
+  medicaid_effective_date: string | null;
+  cfr7_citation: string | null;
+  cfr42_citation: string | null;
+}
+
+interface WorkTrackingRow {
+  id: number;
+  client_case_id: string;
+  current_month_hours: number | null;
+  months_used_in_period: number | null;
+  current_monthly_income: number | null;
+  average_monthly_hours: number | null;
+  time_limit_expiration_date: string | null;
+  sanction_level: number | null;
+  exemption_type: string | null;
+  next_review_date: string | null;
+  compliance_status: string | null;
+  current_exemption_id: string | null;
+  exemption_expiration_date: string | null;
+  is_subject_to_work_requirement: boolean | null;
+}
+
+interface ExemptionRow {
+  id: string;
+  client_case_id: string;
+  exemption_type: string;
+  exemption_status: string;
+  verification_method: string;
+  exemption_start_date: string;
+  exemption_end_date: string | null;
+  next_review_date: string | null;
+  policy_reference: string;
+}
+
+interface WorkStatsRow {
+  total_tracked: string;
+  exempt: string;
+  compliant: string;
+  at_risk: string;
+  non_compliant: string;
+  avg_hours: string | null;
+}
+
+interface ExemptionCountRow {
+  exemption_type: string;
+  count: string;
+}
+
+interface IdRow {
+  id: number | string;
+}
+
+interface AbawdWaiverRow extends AbawdWaiverUsabilityCandidate {
+  fnsApprovalIdentifier: string;
+}
+
+export enum VerificationMethod {
+  SELF_REPORTED = 'self_reported',
+  DOCUMENT_UPLOAD = 'document_upload',
+}
+
+interface WorkRequirementConfig {
+  jurisdictionCode: string;
+  tenantId: string;
+  programCode: string;
+  requiredMonthlyHours: number;
+  requiredWeeklyHours: number;
+  incomeThreshold130Fpl: number;
+  abawdTimeLimitMonths: number;
+  abawdCountdownPeriodMonths: number;
+  supportedExemptions: ExemptionType[];
+  medicaidWorkRequirementEnabled: boolean;
+  medicaidEffectiveDate: Date | null;
+  cfr7Citation: string;
+  cfr42Citation: string | null;
+}
+
+interface _ExemptionVerification {
+  id: string;
+  clientCaseId: string;
+  exemptionType: ExemptionType;
+  exemptionStatus: 'active' | 'pending' | 'expired' | 'denied';
+  verificationMethod: VerificationMethod;
+  exemptionStartDate: Date;
+  exemptionEndDate: Date | null;
+  policyReference: string;
+}
+
+const DEFAULT_CONFIG: Partial<WorkRequirementConfig> = {
+  requiredMonthlyHours: 80,
+  requiredWeeklyHours: 20,
+  incomeThreshold130Fpl: 580,
+  abawdTimeLimitMonths: 3,
+  abawdCountdownPeriodMonths: 36,
+  supportedExemptions: [
+    ExemptionType.MEDICALLY_FRAIL,
+    ExemptionType.PARENT_UNDER_14,
+    ExemptionType.AIAN,
+    ExemptionType.PREGNANT,
+    ExemptionType.CARETAKER_INCAPACITATED,
+    ExemptionType.WORKING_80_HOURS,
+    ExemptionType.ENROLLED_EDUCATION,
+  ],
+  medicaidWorkRequirementEnabled: false,
+  cfr7Citation: '7 CFR 273.24',
+};
+
+// Jan 2027 deadline for Medicaid work requirements per H.R.1
+const MEDICAID_WORK_REQUIREMENT_DEADLINE = new Date('2027-01-01');
+
+class WorkRequirementService {
+  private async getApplicableAbawdWaiver(
+    clientCaseId: string,
+    jurisdictionCode: string,
+    tenantId: string,
+    evaluationDate: Date = new Date(),
+  ): Promise<AbawdWaiverRow | null> {
+    const evaluationDateString = evaluationDate.toISOString().slice(0, 10);
+    const result = await db.execute(sql`
+      SELECT
+        w.authority_type AS "authorityType",
+        w.fns_approval_identifier AS "fnsApprovalIdentifier",
+        w.fns_approval_status AS "fnsApprovalStatus",
+        w.authority_citation AS "authorityCitation",
+        w.geographic_scope_type AS "geographicScopeType",
+        w.geographic_area_codes AS "geographicAreaCodes",
+        w.effective_start_date AS "effectiveStartDate",
+        w.effective_end_date AS "effectiveEndDate",
+        w.review_status AS "reviewStatus",
+        w.reviewed_by AS "reviewedBy",
+        w.reviewed_at AS "reviewedAt",
+        w.is_active AS "isActive",
+        c.county_code AS "countyCode"
+      FROM abawd_time_limit_waivers w
+      LEFT JOIN client_cases c
+        ON c.id = ${clientCaseId}
+       AND c.tenant_id = ${tenantId}
+       AND c.jurisdiction_code = ${jurisdictionCode}
+      WHERE w.jurisdiction_code = ${jurisdictionCode}
+        AND w.authority_type = ${ABAWD_FNS_AUTHORITY_TYPE}
+        AND w.fns_approval_status = 'approved'
+        AND w.review_status = 'reviewed'
+        AND w.reviewed_by IS NOT NULL
+        AND w.reviewed_at IS NOT NULL
+        AND w.is_active = true
+        AND w.effective_start_date <= ${evaluationDateString}
+        AND w.effective_end_date >= ${evaluationDateString}
+      ORDER BY w.effective_start_date DESC, w.id DESC
+    `);
+
+    const candidates =
+      castTo<DbQueryResult<AbawdWaiverRow & { countyCode: string | null }>>(
+        result,
+      ).rows;
+    return (
+      candidates.find((candidate) =>
+        isUsableAbawdTimeLimitWaiver(
+          candidate,
+          evaluationDateString,
+          candidate.countyCode,
+        ),
+      ) ?? null
+    );
+  }
+
+  /**
+   * Cross-match an individual's SSN against the state SWICA (State Wage Information
+   * Collection Agency) database to verify ABAWD work hours without relying on
+   * self-attestation (7 CFR 273.24(b)(2)).
+   *
+   * Returns:
+   *   wageRecordFound — true only when LIVE (non-stub) records are returned that meet
+   *                     the monthly hours threshold. Always false in stub mode.
+   *   verifiedHours  — total hours summed across all returned wage records.
+   *   isStubMode     — true when the adapter has no live credentials configured.
+   */
+  private async _performSwicaCrossMatch(
+    ssn: string,
+    jurisdictionCode: string,
+    requiredMonthlyHours: number,
+  ): Promise<{
+    wageRecordFound: boolean;
+    verifiedHours: number | null;
+    isStubMode: boolean;
+  }> {
+    const adapter = getSwicaAdapter(jurisdictionCode);
+    if (!adapter) {
+      logger.info(
+        '[WorkRequirement] No SWICA adapter registered for state — skipping cross-match',
+        {
+          jurisdictionCode,
+        },
+      );
+      return { wageRecordFound: false, verifiedHours: null, isStubMode: true };
+    }
+
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const currentQ = Math.floor(month / 3) + 1;
+    const prevQ = currentQ === 1 ? 4 : currentQ - 1;
+    const prevYear = currentQ === 1 ? year - 1 : year;
+
+    const quarterRange: QuarterRange = {
+      startQuarter: `${prevYear}Q${prevQ}`,
+      endQuarter: `${year}Q${currentQ}`,
+    };
+
+    try {
+      const records = await adapter.lookupWageRecord(
+        ssn,
+        jurisdictionCode,
+        quarterRange,
+      );
+
+      const isStubMode = records.some((r) => r.stub);
+      const totalHours = records.reduce(
+        (sum, r) => sum + (r.hoursWorked ?? 0),
+        0,
+      );
+      const liveRecords = records.filter((r) => !r.stub);
+      const wageRecordFound =
+        !isStubMode &&
+        liveRecords.length > 0 &&
+        totalHours >= requiredMonthlyHours;
+
+      logger.info('[WorkRequirement] SWICA cross-match completed', {
+        jurisdictionCode,
+        quarterRange,
+        recordCount: records.length,
+        totalHours,
+        wageRecordFound,
+        isStubMode,
+      });
+
+      return {
+        wageRecordFound,
+        verifiedHours: records.length > 0 ? totalHours : null,
+        isStubMode,
+      };
+    } catch (err) {
+      logger.warn(
+        '[WorkRequirement] SWICA cross-match failed — falling back to self-attestation',
+        {
+          jurisdictionCode,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      );
+      return { wageRecordFound: false, verifiedHours: null, isStubMode: false };
+    }
+  }
+
+  /**
+   * Get state/tenant work requirement configuration (database-driven)
+   */
+  async getConfig(programCode: string): Promise<WorkRequirementConfig> {
+    const ctx = requireExecutionContext();
+    const jurisdictionCode = ctx.jurisdictionCode || ctx.jurisdictionId || 'US';
+    const tenantId = ctx.tenantId;
+
+    try {
+      const result = await db.execute(sql`
+        SELECT state_code, tenant_id, program_code, required_monthly_hours,
+          required_weekly_hours, income_threshold_130_fpl, abawd_time_limit_months,
+          abawd_countdown_period_months, supported_exemptions, medicaid_work_requirement_enabled,
+          medicaid_effective_date, cfr7_citation, cfr42_citation
+        FROM state_work_requirement_config
+        WHERE jurisdiction_code = ${jurisdictionCode}
+          AND tenant_id = ${tenantId}
+          AND program_code = ${programCode}
+          AND is_active = true
+        ORDER BY effective_date DESC
+        LIMIT 1
+      `);
+
+      const row =
+        castTo<DbQueryResult<WorkRequirementConfigRow>>(result).rows?.[0];
+
+      if (row) {
+        return {
+          jurisdictionCode: row.state_code,
+          tenantId: row.tenant_id,
+          programCode: row.program_code,
+          requiredMonthlyHours:
+            row.required_monthly_hours ?? DEFAULT_CONFIG.requiredMonthlyHours!,
+          requiredWeeklyHours:
+            row.required_weekly_hours ?? DEFAULT_CONFIG.requiredWeeklyHours!,
+          incomeThreshold130Fpl:
+            row.income_threshold_130_fpl ??
+            DEFAULT_CONFIG.incomeThreshold130Fpl!,
+          abawdTimeLimitMonths:
+            row.abawd_time_limit_months ?? DEFAULT_CONFIG.abawdTimeLimitMonths!,
+          abawdCountdownPeriodMonths:
+            row.abawd_countdown_period_months ??
+            DEFAULT_CONFIG.abawdCountdownPeriodMonths!,
+          // Drop exemptions removed by P.L. 119-21 that older config rows may still list.
+          supportedExemptions: (
+            row.supported_exemptions ?? DEFAULT_CONFIG.supportedExemptions!
+          ).filter((e) => !isRemovedAbawdExemption(e)),
+          medicaidWorkRequirementEnabled:
+            row.medicaid_work_requirement_enabled ?? false,
+          medicaidEffectiveDate: row.medicaid_effective_date
+            ? new Date(row.medicaid_effective_date)
+            : null,
+          cfr7Citation: row.cfr7_citation ?? DEFAULT_CONFIG.cfr7Citation!,
+          cfr42Citation: row.cfr42_citation,
+        };
+      }
+
+      // Return defaults if no config found
+      return {
+        jurisdictionCode,
+        tenantId,
+        programCode,
+        ...DEFAULT_CONFIG,
+      } as WorkRequirementConfig;
+    } catch (error) {
+      logger.error('[WorkRequirement] Failed to get config', {
+        error,
+        jurisdictionCode,
+        tenantId,
+        programCode,
+      });
+      return {
+        jurisdictionCode,
+        tenantId,
+        programCode,
+        ...DEFAULT_CONFIG,
+      } as WorkRequirementConfig;
+    }
+  }
+
+  /**
+   * Check if client is subject to work requirements (eligibility flowchart logic).
+   *
+   * ROUTING GUARD (FAIL-4 remediation): This method uses SNAP ABAWD tracking tables
+   * and is only valid for SNAP cases. Medicaid §4001 determinations must use
+   * calculateMedicaidWorkHoursStatus() — a separate statutory path (42 U.S.C. §1396o-1)
+   * that has different age gates, exemptions, and effective-date logic from SNAP ABAWD
+   * (7 CFR 273.24). Mixing the two paths produces incorrect benefit determinations.
+   */
+  async checkWorkRequirementStatus(
+    clientCaseId: string,
+    programCode: string = 'SNAP',
+    ssn?: string,
+  ): Promise<WorkRequirementStatus> {
+    // ── ROUTING GUARD — Medicaid §4001 must not reach the SNAP ABAWD path ─────
+    if (programCode?.toUpperCase() === 'MEDICAID') {
+      throw new Error(
+        '[WorkRequirement] Routing error: MEDICAID program code must not reach the SNAP ABAWD ' +
+          'tracking path (checkWorkRequirementStatus). Use calculateMedicaidWorkHoursStatus() ' +
+          'for all Medicaid §4001 community engagement determinations. ' +
+          'Statutory authority: 42 U.S.C. §1396o-1 (Medicaid §4001) vs 7 CFR 273.24 (SNAP ABAWD). ' +
+          'These are distinct statutes with separate age gates, exemptions, and effective dates.',
+      );
+    }
+    const ctx = requireExecutionContext();
+    const jurisdictionCode = ctx.jurisdictionCode || ctx.jurisdictionId || 'US';
+    const tenantId = ctx.tenantId;
+    const config = await this.getConfig(programCode);
+    const applicableAbawdWaiver = await this.getApplicableAbawdWaiver(
+      clientCaseId,
+      jurisdictionCode,
+      tenantId,
+    );
+    const recommendations: string[] = [];
+
+    // Get current tracking record (tenant-aware)
+    const trackingResult = await db.execute(sql`
+      SELECT id, client_case_id, current_month_hours, months_used_in_period,
+        current_monthly_income, average_monthly_hours, time_limit_expiration_date,
+        sanction_level, exemption_type, next_review_date, compliance_status,
+        current_exemption_id, exemption_expiration_date, is_subject_to_work_requirement
+      FROM abawd_work_requirement_tracking
+      WHERE client_case_id = ${clientCaseId}
+        AND jurisdiction_code = ${jurisdictionCode}
+        AND tenant_id = ${tenantId}
+        AND program_code = ${programCode}
+      ORDER BY updated_at DESC
+      LIMIT 1
+    `);
+
+    const tracking =
+      castTo<DbQueryResult<WorkTrackingRow>>(trackingResult).rows?.[0];
+
+    // Check for active exemptions (tenant-aware)
+    const exemptionResult = await db.execute(sql`
+      SELECT id, client_case_id, exemption_type, exemption_status,
+        verification_method, exemption_start_date, exemption_end_date,
+        next_review_date, policy_reference
+      FROM abawd_exemption_verifications
+      WHERE client_case_id = ${clientCaseId}
+        AND jurisdiction_code = ${jurisdictionCode}
+        AND tenant_id = ${tenantId}
+        AND exemption_status = 'active'
+        AND exemption_type NOT IN (${sql.join(
+          REMOVED_ABAWD_EXEMPTION_TYPES.map((t) => sql`${t}`),
+          sql`, `,
+        )})
+        AND (exemption_end_date IS NULL OR exemption_end_date > NOW())
+      ORDER BY created_at DESC
+      LIMIT 1
+    `);
+
+    const exemption =
+      castTo<DbQueryResult<ExemptionRow>>(exemptionResult).rows?.[0];
+
+    // Calculate days until Medicaid deadline if applicable
+    let daysTillMedicaidDeadline: number | null = null;
+    if (config.medicaidWorkRequirementEnabled && programCode === 'MEDICAID') {
+      const deadline =
+        config.medicaidEffectiveDate || MEDICAID_WORK_REQUIREMENT_DEADLINE;
+      daysTillMedicaidDeadline = Math.ceil(
+        (deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
+      );
+    }
+
+    // SWICA wage cross-match (7 CFR 273.24(b)(2))
+    // Performed before evaluating self-attestation so live wage records take precedence.
+    let swicaWageRecordFound = false;
+    let swicaVerifiedHours: number | null = null;
+    let swicaStubMode = true;
+    if (ssn) {
+      const crossMatch = await this._performSwicaCrossMatch(
+        ssn,
+        jurisdictionCode,
+        config.requiredMonthlyHours,
+      );
+      swicaWageRecordFound = crossMatch.wageRecordFound;
+      swicaVerifiedHours = crossMatch.verifiedHours;
+      swicaStubMode = crossMatch.isStubMode;
+    }
+
+    // Build status
+    const currentMonthHours = tracking?.current_month_hours ?? 0;
+    const monthsUsedInPeriod = tracking?.months_used_in_period ?? 0;
+    const currentMonthlyIncome = tracking?.current_monthly_income ?? 0;
+    const isAboveIncomeThreshold =
+      currentMonthlyIncome >= config.incomeThreshold130Fpl;
+
+    // Determine compliance status
+    let complianceStatus = ComplianceStatus.COMPLIANT;
+    let isSubjectToWorkRequirement = true;
+
+    if (exemption) {
+      complianceStatus = ComplianceStatus.EXEMPT;
+      isSubjectToWorkRequirement = false;
+      recommendations.push(
+        `Client exempt: ${exemption.exemption_type}. Next review: ${exemption.next_review_date || 'N/A'}`,
+      );
+    } else if (applicableAbawdWaiver) {
+      complianceStatus = ComplianceStatus.EXEMPT;
+      isSubjectToWorkRequirement = false;
+      recommendations.push(
+        `Approved ABAWD waiver ${applicableAbawdWaiver.fnsApprovalIdentifier} applies through ` +
+          `${applicableAbawdWaiver.effectiveEndDate} (${applicableAbawdWaiver.authorityCitation})`,
+      );
+    } else if (swicaWageRecordFound) {
+      // Live SWICA cross-match confirmed the work-hour threshold — no self-attestation needed.
+      // Per 7 CFR 273.24(b)(2): agencies must use SWICA records before falling back to
+      // client self-attestation.
+      complianceStatus = ComplianceStatus.COMPLIANT;
+      isSubjectToWorkRequirement = false;
+      recommendations.push(
+        `SWICA wage cross-match verified ${swicaVerifiedHours} hours for ${jurisdictionCode} — ` +
+          `work requirement met (7 CFR 273.24(b)(2))`,
+      );
+      // Persist the SWICA-verified fact into the case ABox so the Z3 solver's
+      // isRuleUnsatisfied() bypass (wageRecordFound=true) is backed by a durable assertion.
+      // Errors here are non-fatal: the determination result is already COMPLIANT from the
+      // service-level decision above; the Z3 assertion is additive evidence.
+      const numericCaseId = parseInt(clientCaseId, 10);
+      if (!isNaN(numericCaseId)) {
+        eligibilityEngineFacade
+          .assertFact({
+            caseId: numericCaseId,
+            jurisdictionCode,
+            programCode,
+            predicateName: 'wageRecordFound',
+            predicateValue: 'true',
+            assertionType: 'swica_wage_verification',
+            statutoryCitation: '7 CFR 273.24(b)(2)',
+            triggeredBy: 'WorkRequirementService._performSwicaCrossMatch',
+          })
+          .catch((assertErr) => {
+            logger.warn(
+              '[WorkRequirement] assertFact for wageRecordFound failed — determination still COMPLIANT',
+              {
+                clientCaseId,
+                jurisdictionCode,
+                programCode,
+                error:
+                  assertErr instanceof Error
+                    ? assertErr.message
+                    : String(assertErr),
+              },
+            );
+          });
+      }
+    } else if (isAboveIncomeThreshold) {
+      complianceStatus = ComplianceStatus.COMPLIANT;
+      recommendations.push(
+        `Income ${currentMonthlyIncome} exceeds $${config.incomeThreshold130Fpl} threshold (130% FPL)`,
+      );
+    } else if (currentMonthHours >= config.requiredMonthlyHours) {
+      complianceStatus = ComplianceStatus.COMPLIANT;
+      recommendations.push(
+        `Work hours met: ${currentMonthHours}/${config.requiredMonthlyHours} hours`,
+      );
+    } else if (
+      currentMonthHours > 0 &&
+      currentMonthHours < config.requiredMonthlyHours
+    ) {
+      complianceStatus = ComplianceStatus.AT_RISK;
+      const needed = config.requiredMonthlyHours - currentMonthHours;
+      recommendations.push(
+        `Needs ${needed} more hours to meet ${config.requiredMonthlyHours}/month requirement`,
+      );
+    } else if (monthsUsedInPeriod >= config.abawdTimeLimitMonths) {
+      complianceStatus = ComplianceStatus.NON_COMPLIANT;
+      recommendations.push(
+        `Time limit reached: ${monthsUsedInPeriod}/${config.abawdTimeLimitMonths} months used. Good cause review required.`,
+      );
+    } else if (currentMonthHours === 0) {
+      complianceStatus = ComplianceStatus.AT_RISK;
+      const remaining = config.abawdTimeLimitMonths - monthsUsedInPeriod;
+      recommendations.push(
+        `No work hours reported. ${remaining} months remaining before time limit.`,
+      );
+    }
+
+    // Add Medicaid deadline warning if applicable
+    if (daysTillMedicaidDeadline !== null && daysTillMedicaidDeadline <= 365) {
+      recommendations.push(
+        `Medicaid work requirements take effect in ${daysTillMedicaidDeadline} days (Jan 2027)`,
+      );
+    }
+
+    let recommendedPrograms: EtProgramSummary[] | undefined;
+    let atRiskMessage: string | undefined;
+    if (complianceStatus === ComplianceStatus.AT_RISK) {
+      try {
+        const etResult = await db.execute(sql`
+          SELECT id, program_name, provider_org_name, qualifying_activity_code,
+                 geographic_coverage, contact_url
+          FROM et_opportunity_programs
+          WHERE status = 'active'
+            AND is_public = true
+            AND snap_qualifying = true
+          ORDER BY program_name
+          LIMIT 5
+        `);
+        if (etResult.rows.length > 0) {
+          recommendedPrograms = castTo<EtProgramSummary[]>(etResult.rows);
+          atRiskMessage = `This individual is at risk of losing SNAP benefits due to ABAWD work requirements. ${etResult.rows.length} qualifying Employment & Training programs are available.`;
+        }
+      } catch (_etErr) {}
+    }
+
+    const status = {
+      clientCaseId,
+      isSubjectToWorkRequirement,
+      exemptionType: (exemption?.exemption_type as ExemptionType) ?? null,
+      exemptionExpirationDate: exemption?.exemption_end_date
+        ? new Date(exemption.exemption_end_date)
+        : null,
+      currentMonthHours,
+      averageMonthlyHours: tracking?.average_monthly_hours ?? 0,
+      monthsUsedInPeriod,
+      timeLimitExpirationDate: tracking?.time_limit_expiration_date
+        ? new Date(tracking.time_limit_expiration_date)
+        : null,
+      currentMonthlyIncome,
+      incomeThreshold: config.incomeThreshold130Fpl,
+      isAboveIncomeThreshold,
+      complianceStatus,
+      sanctionLevel: tracking?.sanction_level ?? 0,
+      daysTillMedicaidDeadline,
+      recommendations,
+      swicaWageRecordFound,
+      swicaVerifiedHours,
+      swicaStubMode,
+      ...(recommendedPrograms !== undefined ? { recommendedPrograms } : {}),
+      ...(atRiskMessage !== undefined ? { atRiskMessage } : {}),
+    };
+
+    try {
+      await auditLogService.log({
+        action: 'WORK_REQUIREMENT_EVALUATION',
+        resource: 'work_requirement',
+        resourceId: clientCaseId,
+        details: {
+          evaluationType: 'work_requirement_status',
+          isExempt: complianceStatus === ComplianceStatus.EXEMPT,
+          exemptionReason: exemption?.exemption_type || null,
+          complianceStatus,
+          jurisdictionCode,
+          programCode,
+          swicaWageRecordFound,
+          swicaStubMode,
+        },
+      });
+    } catch (_e) {}
+
+    return status;
+  }
+
+  async reportWorkHours(
+    clientCaseId: string,
+    hours: number,
+    verificationMethod: VerificationMethod,
+    reportedBy: string,
+  ): Promise<{
+    success: boolean;
+    message: string;
+    complianceStatus: ComplianceStatus;
+  }> {
+    const ctx = requireExecutionContext();
+    const jurisdictionCode = ctx.jurisdictionCode || ctx.jurisdictionId || 'US';
+    const tenantId = ctx.tenantId;
+    const config = await this.getConfig('SNAP');
+
+    try {
+      // Check for existing record (tenant-aware)
+      const existingResult = await db.execute(sql`
+        SELECT id FROM abawd_work_requirement_tracking
+        WHERE client_case_id = ${clientCaseId}
+          AND jurisdiction_code = ${jurisdictionCode}
+          AND tenant_id = ${tenantId}
+        LIMIT 1
+      `);
+
+      const existing = castTo<DbQueryResult<IdRow>>(existingResult).rows?.[0];
+
+      if (existing) {
+        await db.execute(sql`
+          UPDATE abawd_work_requirement_tracking
+          SET current_month_hours = ${hours},
+              last_hours_reported_date = NOW(),
+              hours_verification_method = ${verificationMethod},
+              updated_at = NOW()
+          WHERE id = ${existing.id}
+        `);
+      } else {
+        await db.execute(sql`
+          INSERT INTO abawd_work_requirement_tracking (
+            client_case_id, state_code, tenant_id, program_code,
+            current_month_hours, last_hours_reported_date, hours_verification_method,
+            is_subject_to_work_requirement
+          ) VALUES (
+            ${clientCaseId}, ${jurisdictionCode}, ${tenantId}, 'SNAP',
+            ${hours}, NOW(), ${verificationMethod}, true
+          )
+        `);
+      }
+
+      // Determine compliance based on hours
+      let complianceStatus = ComplianceStatus.AT_RISK;
+      let message = '';
+
+      if (hours >= config.requiredMonthlyHours) {
+        complianceStatus = ComplianceStatus.COMPLIANT;
+        message = `Work hours requirement met: ${hours}/${config.requiredMonthlyHours} hours`;
+      } else if (hours > 0) {
+        const needed = config.requiredMonthlyHours - hours;
+        message = `Partial hours reported: ${hours}/${config.requiredMonthlyHours} hours. Need ${needed} more.`;
+      } else {
+        message = `No work hours reported. ${config.requiredMonthlyHours} hours required per month.`;
+      }
+
+      logger.info('[WorkRequirement] Work hours reported', {
+        clientCaseId,
+        jurisdictionCode,
+        hours,
+        verificationMethod,
+        complianceStatus,
+        reportedBy,
+      });
+
+      return { success: true, message, complianceStatus };
+    } catch (error) {
+      logger.error('[WorkRequirement] Failed to report work hours', {
+        error,
+        clientCaseId,
+      });
+      return {
+        success: false,
+        message: 'Failed to report work hours',
+        complianceStatus: ComplianceStatus.PENDING_VERIFICATION,
+      };
+    }
+  }
+
+  /**
+   * Record exemption verification (tenant-aware)
+   */
+  async recordExemption(
+    clientCaseId: string,
+    clientName: string,
+    exemptionType: ExemptionType,
+    verificationMethod: VerificationMethod,
+    startDate: Date,
+    endDate: Date | null,
+    verifiedBy: string,
+    notes?: string,
+  ): Promise<{
+    success: boolean;
+    exemptionId: string | null;
+    message: string;
+  }> {
+    // Exemptions removed by P.L. 119-21 (veteran, homeless, former foster youth) are not recordable.
+    if (isRemovedAbawdExemption(exemptionType)) {
+      return {
+        success: false,
+        exemptionId: null,
+        message: `Exemption type '${exemptionType}' was removed from SNAP ABAWD by P.L. 119-21`,
+      };
+    }
+
+    const ctx = requireExecutionContext();
+    const jurisdictionCode = ctx.jurisdictionCode || ctx.jurisdictionId || 'US';
+    const tenantId = ctx.tenantId;
+
+    try {
+      // Get policy reference based on exemption type
+      const policyReference = this.getExemptionPolicyReference(exemptionType);
+
+      // Calculate next review date (typically 12 months for most exemptions)
+      const nextReviewDate = new Date(startDate);
+      nextReviewDate.setMonth(nextReviewDate.getMonth() + 12);
+
+      const result = await db.execute(sql`
+        INSERT INTO abawd_exemption_verifications (
+          client_case_id, client_name, exemption_type, exemption_status,
+          verification_method, exemption_start_date, exemption_end_date,
+          verification_date, next_review_date, verified_by, verification_notes,
+          policy_reference, created_by, tenant_id, state_code
+        ) VALUES (
+          ${clientCaseId}, ${clientName}, ${exemptionType}, 'active',
+          ${verificationMethod}, ${startDate.toISOString()}, ${endDate?.toISOString() || null},
+          NOW(), ${nextReviewDate.toISOString()}, ${verifiedBy}, ${notes || null},
+          ${policyReference}, ${verifiedBy}, ${tenantId}, ${jurisdictionCode}
+        )
+        RETURNING id
+      `);
+
+      const exemptionId = String(
+        castTo<DbQueryResult<IdRow>>(result).rows?.[0]?.id ?? '',
+      );
+
+      // Update tracking record (tenant-aware)
+      await db.execute(sql`
+        UPDATE abawd_work_requirement_tracking
+        SET current_exemption_id = ${exemptionId},
+            exemption_type = ${exemptionType},
+            exemption_expiration_date = ${endDate?.toISOString() || null},
+            is_subject_to_work_requirement = false,
+            compliance_status = 'exempt',
+            updated_at = NOW()
+        WHERE client_case_id = ${clientCaseId}
+          AND jurisdiction_code = ${jurisdictionCode}
+          AND tenant_id = ${tenantId}
+      `);
+
+      logger.info('[WorkRequirement] Exemption recorded', {
+        clientCaseId,
+        exemptionType,
+        exemptionId,
+        verifiedBy,
+      });
+
+      try {
+        await auditLogService.log({
+          action: 'WORK_REQUIREMENT_EVALUATION',
+          resource: 'work_requirement',
+          resourceId: clientCaseId,
+          details: {
+            evaluationType: 'exemption_recording',
+            isExempt: true,
+            exemptionReason: exemptionType,
+            exemptionId,
+            verifiedBy,
+            jurisdictionCode,
+          },
+        });
+      } catch (_e) {}
+
+      return {
+        success: true,
+        exemptionId,
+        message: `Exemption recorded: ${exemptionType}. Next review: ${nextReviewDate.toLocaleDateString()}`,
+      };
+    } catch (error) {
+      logger.error('[WorkRequirement] Failed to record exemption', {
+        error,
+        clientCaseId,
+      });
+      return {
+        success: false,
+        exemptionId: null,
+        message: 'Failed to record exemption',
+      };
+    }
+  }
+
+  /**
+   * Get policy reference for exemption type per CFR
+   */
+  private getExemptionPolicyReference(exemptionType: ExemptionType): string {
+    const references: Record<ExemptionType, string> = {
+      [ExemptionType.MEDICALLY_FRAIL]:
+        '7 CFR 273.24(b)(2) - Physically or mentally unfit',
+      [ExemptionType.PARENT_UNDER_14]:
+        'P.L. 119-21; 7 U.S.C. 2015(o) - Responsible for dependent child under 14 (citation to verify)',
+      [ExemptionType.AIAN]:
+        'P.L. 119-21; 7 U.S.C. 2015(o) - Indian, Urban Indian or California Indian under the Indian Health Care Improvement Act (citation to verify)',
+      [ExemptionType.PREGNANT]: '7 CFR 273.24(b)(6) - Pregnant individual',
+      [ExemptionType.CARETAKER_INCAPACITATED]:
+        '7 CFR 273.24(c) - Caretaker of incapacitated person',
+      [ExemptionType.WORKING_80_HOURS]:
+        '7 CFR 273.24(a)(1) - Working 80+ hours/month',
+      [ExemptionType.ENROLLED_EDUCATION]:
+        '7 CFR 273.24(a)(2) - Enrolled in education/training',
+      [ExemptionType.RECEIVING_UNEMPLOYMENT]:
+        '7 CFR 273.24(a)(3) - Receiving unemployment compensation',
+      [ExemptionType.PARTICIPATING_DRUG_TREATMENT]:
+        '7 CFR 273.24(a)(4) - Participating in drug/alcohol treatment',
+    };
+    return references[exemptionType] || '7 CFR 273.24';
+  }
+
+  /**
+   * Holds the month for worker review when the stored exemption code is not
+   * recognized. Sets compliance_status to pending_verification and records one
+   * audit event per tracking row per calendar month. No worker-task table fits
+   * this row (hitl_review_queue needs integer case and determination ids), so a
+   * worker queue reads rows where compliance_status = 'pending_verification'
+   * together with the audit action ABAWD_UNKNOWN_EXEMPTION_HOLD. Ids only, no
+   * personal data and no raw code value.
+   */
+  private async holdForExemptionReview(
+    trackingId: string | number,
+    clientCaseId: string,
+  ): Promise<void> {
+    const claimed = await db.execute(sql`
+      UPDATE abawd_work_requirement_tracking
+      SET compliance_status = ${ComplianceStatus.PENDING_VERIFICATION},
+          last_compliance_check_date = NOW(),
+          updated_at = NOW()
+      WHERE id = ${trackingId}
+        AND (
+          compliance_status IS DISTINCT FROM ${ComplianceStatus.PENDING_VERIFICATION}
+          OR last_compliance_check_date IS NULL
+          OR last_compliance_check_date < date_trunc('month', NOW())
+        )
+      RETURNING id
+    `);
+    if (!(castTo<DbQueryResult>(claimed).rows?.length > 0)) return;
+
+    try {
+      await auditLogService.log({
+        action: 'ABAWD_UNKNOWN_EXEMPTION_HOLD',
+        resource: 'work_requirement',
+        resourceId: clientCaseId,
+        details: {
+          trackingId,
+          reason: 'unrecognized_exemption_code',
+          workerAction: 'correct_exemption_code',
+        },
+      });
+    } catch (error) {
+      logger.error('[WorkRequirement] Failed to audit exemption hold', {
+        error,
+        clientCaseId,
+      });
+    }
+  }
+
+  async updateTimeLimitCountdown(clientCaseId: string): Promise<{
+    monthsUsed: number;
+    monthsRemaining: number;
+    atLimit: boolean;
+  }> {
+    const ctx = requireExecutionContext();
+    const jurisdictionCode = ctx.jurisdictionCode || ctx.jurisdictionId || 'US';
+    const tenantId = ctx.tenantId;
+    const config = await this.getConfig('SNAP');
+
+    try {
+      // Get current tracking (tenant-aware)
+      const result = await db.execute(sql`
+        SELECT id, client_case_id, current_month_hours, months_used_in_period,
+          current_monthly_income, average_monthly_hours, time_limit_expiration_date,
+          sanction_level, exemption_type, next_review_date, compliance_status,
+          current_exemption_id, exemption_expiration_date, is_subject_to_work_requirement
+        FROM abawd_work_requirement_tracking
+        WHERE client_case_id = ${clientCaseId}
+          AND jurisdiction_code = ${jurisdictionCode}
+          AND tenant_id = ${tenantId}
+        LIMIT 1
+      `);
+
+      const tracking = castTo<DbQueryResult<WorkTrackingRow>>(result).rows?.[0];
+
+      if (!tracking) {
+        return {
+          monthsUsed: 0,
+          monthsRemaining: config.abawdTimeLimitMonths,
+          atLimit: false,
+        };
+      }
+
+      // Check if work requirement was met this month
+      const meetRequirement =
+        (tracking.current_month_hours ?? 0) >= config.requiredMonthlyHours;
+
+      // If not meeting requirement, increment months used
+      let monthsUsed = tracking.months_used_in_period || 0;
+      // run: no exemption or a removed one (clock runs). stop: current exemption.
+      // hold: unrecognized code, so the month is neither counted nor exempted.
+      const action = decideCountdownAction(tracking);
+      if (!meetRequirement && action === 'run') {
+        monthsUsed += 1;
+
+        await db.execute(sql`
+          UPDATE abawd_work_requirement_tracking
+          SET months_used_in_period = ${monthsUsed},
+              updated_at = NOW()
+          WHERE id = ${tracking.id}
+        `);
+      } else if (!meetRequirement && action === 'hold') {
+        await this.holdForExemptionReview(tracking.id, clientCaseId);
+      }
+
+      const monthsRemaining = Math.max(
+        0,
+        config.abawdTimeLimitMonths - monthsUsed,
+      );
+      const atLimit = monthsRemaining === 0;
+
+      logger.info('[WorkRequirement] Time limit countdown updated', {
+        clientCaseId,
+        monthsUsed,
+        monthsRemaining,
+        atLimit,
+      });
+
+      return { monthsUsed, monthsRemaining, atLimit };
+    } catch (error) {
+      logger.error('[WorkRequirement] Failed to update time limit countdown', {
+        error,
+        clientCaseId,
+      });
+      return {
+        monthsUsed: 0,
+        monthsRemaining: config.abawdTimeLimitMonths,
+        atLimit: false,
+      };
+    }
+  }
+
+  /**
+   * Get statistics for work requirement dashboard (tenant-aware)
+   */
+  async getStatistics(): Promise<{
+    totalTracked: number;
+    exempt: number;
+    compliant: number;
+    atRisk: number;
+    nonCompliant: number;
+    byExemptionType: Record<string, number>;
+    avgMonthlyHours: number;
+    medicaidDeadlineDays: number;
+  }> {
+    const ctx = requireExecutionContext();
+    const jurisdictionCode = ctx.jurisdictionCode || ctx.jurisdictionId || 'US';
+    const tenantId = ctx.tenantId;
+
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          COUNT(*) as total_tracked,
+          COUNT(*) FILTER (WHERE compliance_status = 'exempt') as exempt,
+          COUNT(*) FILTER (WHERE compliance_status = 'compliant') as compliant,
+          COUNT(*) FILTER (WHERE compliance_status = 'at_risk') as at_risk,
+          COUNT(*) FILTER (WHERE compliance_status = 'non_compliant') as non_compliant,
+          AVG(current_month_hours) as avg_hours
+        FROM abawd_work_requirement_tracking
+        WHERE jurisdiction_code = ${jurisdictionCode}
+          AND tenant_id = ${tenantId}
+      `);
+
+      const stats = castTo<DbQueryResult<WorkStatsRow>>(result).rows?.[0];
+
+      // Get breakdown by exemption type (tenant-aware)
+      const exemptionResult = await db.execute(sql`
+        SELECT exemption_type, COUNT(*) as count
+        FROM abawd_exemption_verifications
+        WHERE exemption_status = 'active'
+          AND jurisdiction_code = ${jurisdictionCode}
+          AND tenant_id = ${tenantId}
+        GROUP BY exemption_type
+      `);
+
+      const byExemptionType: Record<string, number> = {};
+      for (const row of castTo<DbQueryResult<ExemptionCountRow>>(
+        exemptionResult,
+      ).rows || []) {
+        byExemptionType[row.exemption_type] = parseInt(row.count);
+      }
+
+      const medicaidDeadlineDays = Math.ceil(
+        (MEDICAID_WORK_REQUIREMENT_DEADLINE.getTime() - Date.now()) /
+          (1000 * 60 * 60 * 24),
+      );
+
+      return {
+        totalTracked: parseInt(stats?.total_tracked || '0'),
+        exempt: parseInt(stats?.exempt || '0'),
+        compliant: parseInt(stats?.compliant || '0'),
+        atRisk: parseInt(stats?.at_risk || '0'),
+        nonCompliant: parseInt(stats?.non_compliant || '0'),
+        byExemptionType,
+        avgMonthlyHours: parseFloat(stats?.avg_hours || '0'),
+        medicaidDeadlineDays,
+      };
+    } catch (error) {
+      logger.error('[WorkRequirement] Failed to get statistics', {
+        error,
+        jurisdictionCode,
+        tenantId,
+      });
+      return {
+        totalTracked: 0,
+        exempt: 0,
+        compliant: 0,
+        atRisk: 0,
+        nonCompliant: 0,
+        byExemptionType: {},
+        avgMonthlyHours: 0,
+        medicaidDeadlineDays: Math.ceil(
+          (MEDICAID_WORK_REQUIREMENT_DEADLINE.getTime() - Date.now()) /
+            (1000 * 60 * 60 * 24),
+        ),
+      };
+    }
+  }
+
+  /**
+   * Get all supported exemption types with descriptions
+   */
+  getSupportedExemptions(): {
+    type: ExemptionType;
+    description: string;
+    policyRef: string;
+  }[] {
+    return [
+      {
+        type: ExemptionType.MEDICALLY_FRAIL,
+        description: 'Physically or mentally unfit for employment',
+        policyRef: '7 CFR 273.24(b)(2)',
+      },
+      {
+        type: ExemptionType.PARENT_UNDER_14,
+        description: 'Responsible for dependent child under 14',
+        policyRef: 'P.L. 119-21; 7 U.S.C. 2015(o) (citation to verify)',
+      },
+      {
+        type: ExemptionType.AIAN,
+        description:
+          'Indian, Urban Indian or California Indian (Indian Health Care Improvement Act)',
+        policyRef: 'P.L. 119-21; 7 U.S.C. 2015(o) (citation to verify)',
+      },
+      {
+        type: ExemptionType.PREGNANT,
+        description: 'Currently pregnant',
+        policyRef: '7 CFR 273.24(b)(6)',
+      },
+      {
+        type: ExemptionType.CARETAKER_INCAPACITATED,
+        description: 'Caretaker of incapacitated household member',
+        policyRef: '7 CFR 273.24(c)',
+      },
+      {
+        type: ExemptionType.WORKING_80_HOURS,
+        description: 'Working 80 or more hours per month',
+        policyRef: '7 CFR 273.24(a)(1)',
+      },
+      {
+        type: ExemptionType.ENROLLED_EDUCATION,
+        description: 'Enrolled in education or training program',
+        policyRef: '7 CFR 273.24(a)(2)',
+      },
+      {
+        type: ExemptionType.RECEIVING_UNEMPLOYMENT,
+        description: 'Receiving unemployment compensation',
+        policyRef: '7 CFR 273.24(a)(3)',
+      },
+      {
+        type: ExemptionType.PARTICIPATING_DRUG_TREATMENT,
+        description: 'Participating in drug/alcohol treatment program',
+        policyRef: '7 CFR 273.24(a)(4)',
+      },
+    ];
+  }
+}
+
+export const workRequirementService = new WorkRequirementService();
+
+/**
+ * ABAWD age ceiling effective July 4, 2025 per H.R. 1 (P.L. 119-21 §10102).
+ * Extended from 54 to 64. Import this constant for descriptions; do not hardcode.
+ */
+export const ABAWD_MAX_AGE = 64;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// H.R. 1 §4001 — Medicaid Community Engagement / Work Requirement
+// Statutory anchor: 42 U.S.C. §1396o-1 as amended by P.L. 119-21 §4001
+// Effective: January 1, 2027
+//
+// Key distinction from SNAP ABAWD (P.L. 119-21 §10102):
+//   SNAP ABAWD applies to adults 18–64 (no dependents, able-bodied).
+//   Medicaid §4001 applies to adults 19–64 with NO age-based sub-exemption.
+//   The 55–64 cohort was previously exempt from SNAP ABAWD under the old
+//   54-year age ceiling but has never had an age exemption under §4001.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Minimum age subject to Medicaid §4001 work requirement. */
+export const MEDICAID_WORK_REQ_AGE_MIN = 19;
+
+/** Maximum age subject to Medicaid §4001 work requirement (inclusive). */
+export const MEDICAID_WORK_REQ_AGE_MAX = 64;
+
+/** Monthly qualifying hours threshold for Medicaid §4001. */
+export const MEDICAID_WORK_REQ_MONTHLY_HOURS = 80;
+
+export interface MedicaidWorkHoursInput {
+  /** Age in whole years (must be ≥ 0). */
+  ageYears: number;
+  /** Work/community-engagement hours completed in the current calendar month. */
+  currentMonthHours: number;
+  /** Which §4001 exemptions, if any, apply to this individual. */
+  exemptions?: MedicaidExemptionCategory[];
+  /** ISO date string (YYYY-MM-DD) for the evaluation reference date.
+   *  Defaults to today when omitted. Used to gate the 2027-01-01 effective date. */
+  evaluationDate?: string;
+}
+
+/**
+ * Evaluate Medicaid §4001 community engagement / work requirement status.
+ *
+ * This is a pure, deterministic function — no database I/O.  Inputs should
+ * be pre-fetched from the tracking table and passed in directly.  The caller
+ * is responsible for persisting the result and emitting an audit log entry.
+ *
+ * @param input - Age, hours, and exemption flags for the individual.
+ * @returns Structured compliance status per 42 U.S.C. §1396o-1.
+ */
+export function calculateMedicaidWorkHoursStatus(
+  input: MedicaidWorkHoursInput,
+): MedicaidWorkHoursStatus {
+  const {
+    ageYears,
+    currentMonthHours,
+    exemptions = [],
+    evaluationDate,
+  } = input;
+
+  const CITATION =
+    '42 U.S.C. §1396o-1 as amended; P.L. 119-21 §4001; 42 CFR 435.603';
+
+  // ── Effective-date gate ────────────────────────────────────────────────────
+  const refDate = evaluationDate ? new Date(evaluationDate) : new Date();
+  const effectiveDate = new Date('2027-01-01');
+  const requirementInEffect = refDate >= effectiveDate;
+
+  // ── Age-based subject determination ───────────────────────────────────────
+  // §4001 applies to adults 19–64. Age 65+ is not subject.
+  // There is NO age-based sub-exemption for 55–64 (contrast SNAP ABAWD).
+  const isSubjectToRequirement =
+    ageYears >= MEDICAID_WORK_REQ_AGE_MIN &&
+    ageYears <= MEDICAID_WORK_REQ_AGE_MAX;
+
+  // The 55–64 cohort is the population previously exempt from SNAP ABAWD
+  // under the pre-P.L. 119-21 §10102 ceiling of 54. Flag it for UI callouts.
+  const isFormerAbawdAgeExemptCohort =
+    ageYears >= 55 && ageYears <= MEDICAID_WORK_REQ_AGE_MAX;
+
+  // ── Exemption check ────────────────────────────────────────────────────────
+  const validExemptions = Object.values(MedicaidExemptionCategory) as string[];
+  const activeExemptions = exemptions.filter((e) =>
+    validExemptions.includes(e),
+  ) as MedicaidExemptionCategory[];
+  const isExempt = activeExemptions.length > 0;
+
+  // ── Compliance determination ───────────────────────────────────────────────
+  if (!isSubjectToRequirement || isExempt || !requirementInEffect) {
+    return {
+      isSubjectToRequirement,
+      isExempt,
+      activeExemptions,
+      currentMonthHours,
+      requiredMonthlyHours: 0,
+      isCompliant: true,
+      hoursDeficit: 0,
+      requirementInEffect,
+      statutoryCitation: CITATION,
+      statusMessage: buildStatusMessage(
+        isSubjectToRequirement,
+        isExempt,
+        requirementInEffect,
+        ageYears,
+        activeExemptions,
+        currentMonthHours,
+        0,
+      ),
+      isFormerAbawdAgeExemptCohort,
+    };
+  }
+
+  const deficit = Math.max(
+    0,
+    MEDICAID_WORK_REQ_MONTHLY_HOURS - currentMonthHours,
+  );
+  const isCompliant = deficit === 0;
+
+  return {
+    isSubjectToRequirement,
+    isExempt,
+    activeExemptions,
+    currentMonthHours,
+    requiredMonthlyHours: MEDICAID_WORK_REQ_MONTHLY_HOURS,
+    isCompliant,
+    hoursDeficit: deficit,
+    requirementInEffect,
+    statutoryCitation: CITATION,
+    statusMessage: buildStatusMessage(
+      isSubjectToRequirement,
+      isExempt,
+      requirementInEffect,
+      ageYears,
+      activeExemptions,
+      currentMonthHours,
+      deficit,
+    ),
+    isFormerAbawdAgeExemptCohort,
+  };
+}
+
+function buildStatusMessage(
+  isSubject: boolean,
+  isExempt: boolean,
+  inEffect: boolean,
+  age: number,
+  exemptions: MedicaidExemptionCategory[],
+  hours: number,
+  deficit: number,
+): string {
+  if (!inEffect) {
+    return 'Medicaid §4001 work requirement takes effect January 1, 2027 — no action required now.';
+  }
+  if (!isSubject) {
+    return `Age ${age} is outside the 19–64 subject population for Medicaid §4001.`;
+  }
+  if (isExempt) {
+    const labels = exemptions.map(exemptionLabel).join(', ');
+    return `Exempt from Medicaid §4001 work requirement: ${labels}.`;
+  }
+  if (deficit === 0) {
+    return `Compliant — ${hours}/${MEDICAID_WORK_REQ_MONTHLY_HOURS} hours completed this month (§4001).`;
+  }
+  return `Non-compliant — ${hours}/${MEDICAID_WORK_REQ_MONTHLY_HOURS} hours completed; ${deficit} more hours needed (§4001).`;
+}
+
+function exemptionLabel(cat: MedicaidExemptionCategory): string {
+  const labels: Record<MedicaidExemptionCategory, string> = {
+    [MedicaidExemptionCategory.PREGNANT]: 'Pregnancy',
+    [MedicaidExemptionCategory.DISABILITY_VERIFIED]: 'Verified disability',
+    [MedicaidExemptionCategory.FULL_TIME_STUDENT]: 'Full-time student',
+    [MedicaidExemptionCategory.CARETAKER_CHILD_UNDER_6]:
+      'Caretaker of child under 6',
+    [MedicaidExemptionCategory.CARETAKER_CHILD_13_OR_UNDER]:
+      'Caretaker of child 13 and under',
+    [MedicaidExemptionCategory.CARETAKER_DISABLED_INDIVIDUAL]:
+      'Caretaker of a disabled individual',
+    [MedicaidExemptionCategory.MEDICALLY_FRAIL]: 'Medically frail',
+    [MedicaidExemptionCategory.INDIAN]:
+      'Indian, Urban Indian or California Indian',
+    [MedicaidExemptionCategory.VETERAN_TOTAL_DISABILITY]:
+      'Veteran with total disability rating',
+    [MedicaidExemptionCategory.SNAP_TANF_WORK_COMPLIANT]:
+      'Complying with SNAP or TANF work rules',
+    [MedicaidExemptionCategory.SUBSTANCE_USE_TREATMENT]:
+      'Substance use disorder treatment',
+    [MedicaidExemptionCategory.MEDICARE_ENROLLED]: 'Medicare enrollee',
+    [MedicaidExemptionCategory.RECENTLY_RELEASED_INMATE]:
+      'Recently released from a public institution',
+  };
+  return labels[cat] ?? cat;
+}

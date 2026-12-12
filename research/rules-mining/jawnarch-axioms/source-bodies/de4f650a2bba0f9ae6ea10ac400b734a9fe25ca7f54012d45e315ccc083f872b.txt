@@ -1,0 +1,991 @@
+/**
+ * Benefits Cross-Enrollment Screening Service
+ * =============================================
+ *
+ * Quick-screen eligibility detector for cross-program enrollment.
+ * Accepts EITHER household data OR tax filing data to detect potential
+ * eligibility across SNAP, TANF, Medicaid, LIHEAP/energy, and SSI.
+ *
+ * This is the "quick screen" — for full analysis with what-if scenarios,
+ * batch processing, and impact scoring, use cases/applications/crossEnrollmentEngine.service.ts.
+ *
+ * Triggers:
+ * - ANY eligibility determination (not just tax filing)
+ * - Intake form completion
+ * - Benefit application submission
+ * - Change report processing
+ * - Recertification
+ *
+ * Key Features:
+ * - General household data screening (income, size, composition)
+ * - Tax data screening (when available from VITA workflow)
+ * - Cross-program eligibility detection (SNAP, TANF, Medicaid, LIHEAP, SSI)
+ * - Tenant-aware program availability
+ * - Plain language explanations for applicants
+ *
+ * Legal Framework:
+ * - 7 CFR 273.2(j) - Expedited service triggers
+ * - 42 CFR 435.948 - Use of verified data for Medicaid
+ * - 42 U.S.C. § 1320b-7 - Income and eligibility verification
+ * - IRS Pub 4012 - VITA quality site requirements (tax pathway)
+ *
+ * Technical Standards:
+ * - NIST 800-53 SC-8: Transmission confidentiality
+ * - IRS Pub 1075 - FTI safeguarding (tax pathway only)
+ */
+
+import crypto from 'crypto';
+import { logger } from '../../api/shared/logger.service';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import {
+  getExecutionContext,
+  requireExecutionContext,
+} from './../../api/middleware/executionContext.ts';
+import { db } from '../../api/db';
+import { jurisdictionProfiles } from '../../users/auth/schema/platform.schema';
+import { eq } from 'drizzle-orm';
+import { calculateEITC2025 } from '../../programs/vita/tax/taxCalculations2025.ts';
+import {
+  FTI_CONSENT_LEGAL_BASIS,
+  FTI_CONSENT_MISSING_MESSAGE,
+} from '../../api/config/ftiConsentPolicy';
+
+/**
+ * State energy program configuration for cross-enrollment screening
+ * Maps state codes to their specific energy assistance programs
+ */
+interface StateEnergyConfig {
+  jurisdictionCode: string;
+  programCode: string;
+  programName: string;
+  incomeLimitFPL: number;
+  legalCitation: string;
+  notes?: string;
+}
+
+const STATE_ENERGY_PROGRAMS: Record<string, StateEnergyConfig> = {
+  MD: {
+    jurisdictionCode: 'US',
+    programCode: 'LIHEAP',
+    programName: 'Office of Home Energy Programs (MEAP/EUSP)',
+    incomeLimitFPL: 175,
+    legalCitation: 'COMAR 07.06.04 - Office of Home Energy Programs',
+  },
+  UT: {
+    jurisdictionCode: 'UT',
+    programCode: 'HEAT',
+    programName: 'Home Energy Assistance Target (HEAT)',
+    incomeLimitFPL: 150,
+    legalCitation: 'Utah Admin. Code R982-401 (HEAT Program)',
+  },
+  IN: {
+    jurisdictionCode: 'IN',
+    programCode: 'EAP',
+    programName: 'Energy Assistance Program (EAP)',
+    incomeLimitFPL: 150,
+    legalCitation: 'IC 4-4-36 (Indiana Energy Assistance Program)',
+    notes: 'Also uses 60% State Median Income',
+  },
+  MI: {
+    jurisdictionCode: 'MI',
+    programCode: 'LIHEAP',
+    programName: 'Low Income Home Energy Assistance Program (LIHEAP)',
+    incomeLimitFPL: 110,
+    legalCitation:
+      'MCL 400.1201-400.1210 (Michigan LIHEAP); Crisis at 150% FPL',
+  },
+  PA: {
+    jurisdictionCode: 'PA',
+    programCode: 'LIHEAP',
+    programName: 'Low Income Home Energy Assistance Program (LIHEAP)',
+    incomeLimitFPL: 150,
+    legalCitation: '62 P.S. § 2601-2609 (Pennsylvania LIHEAP Act)',
+  },
+  VA: {
+    jurisdictionCode: 'VA',
+    programCode: 'LIHEAP',
+    programName: 'Low Income Home Energy Assistance Program (LIHEAP)',
+    incomeLimitFPL: 150,
+    legalCitation: '22 VAC 40-680-10 et seq. (Virginia Energy Assistance)',
+  },
+};
+
+/**
+ * Default energy program config for states not explicitly listed
+ */
+const DEFAULT_ENERGY_CONFIG: StateEnergyConfig = {
+  jurisdictionCode: 'DEFAULT',
+  programCode: 'LIHEAP',
+  programName: 'Low Income Home Energy Assistance Program (LIHEAP)',
+  incomeLimitFPL: 150,
+  legalCitation:
+    '42 U.S.C. § 8621-8630 (Low Income Home Energy Assistance Act)',
+};
+
+function getStateEnergyConfig(jurisdictionCode: string): StateEnergyConfig {
+  return STATE_ENERGY_PROGRAMS[jurisdictionCode] || DEFAULT_ENERGY_CONFIG;
+}
+
+/**
+ * General household data for cross-enrollment screening.
+ * Used for ANY program determination trigger — not just tax filing.
+ */
+export interface HouseholdScreeningData {
+  monthlyGrossIncome: number;
+  monthlyNetIncome?: number;
+  earnedIncome?: number;
+  householdSize: number;
+  dependents: number;
+  dependentAges?: number[];
+  hasElderly?: boolean;
+  hasDisabled?: boolean;
+  unemploymentBenefits?: number;
+  socialSecurityBenefits?: number;
+  jurisdictionCode: string;
+  county?: string;
+  currentPrograms?: string[];
+  triggerSource:
+    | 'intake'
+    | 'application'
+    | 'change_report'
+    | 'recertification'
+    | 'tax_filing'
+    | 'referral'
+    | 'screening';
+}
+
+/**
+ * Tax filing data for cross-enrollment screening via VITA workflow.
+ * Extends the general screening with tax-specific fields.
+ */
+export interface TaxFilingData {
+  taxYear: number;
+  filingStatus: string;
+  adjustedGrossIncome: number;
+  earnedIncome: number;
+  householdSize: number;
+  dependents: number;
+  dependentAges?: number[];
+  wages: number;
+  selfEmploymentIncome: number;
+  unemploymentCompensation?: number;
+  socialSecurityBenefits?: number;
+  federalWithholding: number;
+  stateWithholding: number;
+  estimatedRefund?: number;
+  eitcAmount?: number;
+  ctcAmount?: number;
+  jurisdictionCode: string;
+  county?: string;
+}
+
+export interface CrossEnrollmentScreeningResult {
+  programCode: string;
+  programName: string;
+  potentiallyEligible: boolean;
+  confidence: 'high' | 'medium' | 'low';
+  eligibilityFactors: string[];
+  ineligibilityFactors: string[];
+  estimatedBenefit?: string;
+  nextSteps: string[];
+  legalCitation: string;
+  plainLanguageExplanation: string;
+}
+
+export interface CrossEnrollmentAnalysis {
+  taxYear: number;
+  analysisDate: string;
+  jurisdictionCode: string;
+  householdSummary: {
+    householdSize: number;
+    adjustedGrossIncome: number;
+    earnedIncome: number;
+    dependents: number;
+    federalPovertyLevelPercent: number;
+  };
+  screeningResults: CrossEnrollmentScreeningResult[];
+  recommendedPrograms: string[];
+  traceId: string;
+  z3ProofAvailable: boolean;
+}
+
+import { getFederalPovertyLevel } from '../../shared/config/regulatory';
+
+function getFPL(householdSize: number): number {
+  return getFederalPovertyLevel(householdSize);
+}
+
+// ── EITC Non-Filer Detection ──────────────────────────────────────────────────
+// IRS estimates 20–25% of EITC-eligible households (~$9B/year) do not claim the
+// credit because they do not file a return. This screen surfaces those households
+// for VITA cross-referral so a eligibility worker can prompt a free tax filing.
+//
+// Legal basis:
+//   26 USC § 32 — Earned Income Credit
+//   IRS Rev. Proc. 2024-61 §3.10 — TY2025 EITC parameters
+//   7 CFR 273.2(j) — Agency responsibility to help households access all programs
+
+/** Minimum estimated annual credit (cents) before creating a referral opportunity. */
+const EITC_MIN_CREDIT_CENTS = 20_000; // $200
+
+/**
+ * Input for eitcScreen — all monetary values in cents (ADR-006 integer arithmetic).
+ */
+export interface EitcScreenInput {
+  /** Annual earned income in cents */
+  earnedIncomeCents: number;
+  /** Number of qualifying children in household */
+  dependents: number;
+  /** IRS filing status string; defaults to 'single' (conservative worst-case) */
+  filingStatus?: string;
+  /** Annual self-employment income in cents — triggers hasComplexityFlag */
+  selfEmploymentIncomeCents?: number;
+  /** True when income source is seasonal/variable (gig, tips) — triggers hasComplexityFlag */
+  hasVariableIncome?: boolean;
+}
+
+export interface EitcScreenResult {
+  /** True when estimatedAnnualCreditCents ≥ $200 (EITC_MIN_CREDIT_CENTS). */
+  eitcEligible: boolean;
+  /** Estimated annual EITC credit in cents (integer only — ADR-006). */
+  estimatedAnnualCreditCents: number;
+  /**
+   * True when self-employment or variable income detected.
+   * These households have additional tax complexity (Schedule C / SE tax)
+   * and should be routed to VITA preparers with Advanced certification.
+   */
+  hasComplexityFlag: boolean;
+  /** high ≥ $1,000 | medium ≥ $200 | low < $200. */
+  confidence: 'high' | 'medium' | 'low';
+  legalCitation: string;
+}
+
+/**
+ * eitcScreen — Pure EITC eligibility estimator. No DB, no side effects.
+ *
+ * Uses TY2025 phase-in/plateau/phase-out tables from taxCalculations2025.ts
+ * (IRS Rev. Proc. 2024-61 §3.10). Conservative 'single' filing status default
+ * (worst-case — maximises false-negative suppression for referral purposes).
+ *
+ * Complexity flag is raised when self-employment or variable income is present —
+ * these cases require VITA Advanced certification (IRS Pub 4012, Tab K).
+ *
+ * @param input EitcScreenInput — all monetary fields in cents
+ * @returns EitcScreenResult
+ */
+export function eitcScreen(input: EitcScreenInput): EitcScreenResult {
+  const {
+    earnedIncomeCents,
+    dependents,
+    filingStatus,
+    selfEmploymentIncomeCents = 0,
+    hasVariableIncome = false,
+  } = input;
+  const effectiveStatus = filingStatus || 'single';
+  // calculateEITC2025 takes whole dollars; convert from cents
+  const earnedIncomeDollars = Math.round(earnedIncomeCents / 100);
+  const creditDollars = calculateEITC2025(
+    earnedIncomeDollars,
+    dependents,
+    effectiveStatus,
+  );
+  const estimatedAnnualCreditCents = creditDollars * 100;
+  // eitcEligible reflects any positive computed credit; the $200 referral
+  // threshold (EITC_MIN_CREDIT_CENTS) is enforced at insertion time so callers
+  // can distinguish "zero credit" from "below-floor but positive credit".
+  const eitcEligible = estimatedAnnualCreditCents > 0;
+  const hasComplexityFlag =
+    (selfEmploymentIncomeCents ?? 0) > 0 || hasVariableIncome === true;
+  const confidence: 'high' | 'medium' | 'low' =
+    estimatedAnnualCreditCents >= 100_000
+      ? 'high' // ≥ $1,000
+      : estimatedAnnualCreditCents >= EITC_MIN_CREDIT_CENTS
+        ? 'medium'
+        : 'low';
+  return {
+    eitcEligible,
+    estimatedAnnualCreditCents,
+    hasComplexityFlag,
+    confidence,
+    legalCitation:
+      '26 USC § 32 — Earned Income Credit; IRS Rev. Proc. 2024-61 §3.10 (TY2025 parameters)',
+  };
+}
+
+/**
+ * Resolves the SNAP BBCE gross income limit for a jurisdiction.
+ *
+ * Reads `jurisdiction_profiles.features.snap_bbce_percent` and returns that
+ * value when set and positive; otherwise falls back to the federal floor of
+ * 130% FPL (7 CFR 273.9). Exported for direct unit-testing (Task #337).
+ *
+ * Acceptance criteria (Task #337 — Gherkin):
+ *   Given MD is seeded with snap_bbce_percent: 200 in jurisdiction_profiles.features
+ *   When resolveSnapBbcePercent('MD') is called
+ *   Then the result must be 200
+ *
+ *   Given a state with no features.snap_bbce_percent
+ *   When resolveSnapBbcePercent is called for that state
+ *   Then the result must be 130 (federal floor, 7 CFR 273.9)
+ */
+export async function resolveSnapBbcePercent(
+  jurisdictionCode: string | undefined,
+): Promise<number> {
+  if (!jurisdictionCode) return 130;
+  try {
+    const [sc] = await db
+      .select({ features: jurisdictionProfiles.features })
+      .from(jurisdictionProfiles)
+      .where(eq(jurisdictionProfiles.jurisdictionCode, jurisdictionCode))
+      .limit(1);
+    const bbce = (sc?.features as Record<string, unknown> | null)
+      ?.snap_bbce_percent;
+    if (typeof bbce === 'number' && bbce > 0) return bbce;
+  } catch {
+    // DB unavailable — fall back to federal floor (7 CFR 273.9)
+  }
+  return 130;
+}
+
+class BenefitsCrossEnrollmentService {
+  /**
+   * Screen general household data for potential benefit eligibility.
+   * This is the PRIMARY entry point — works for ANY trigger source
+   * (intake, application, change report, recertification, referral, screening).
+   */
+  async screenHouseholdForBenefits(
+    household: HouseholdScreeningData,
+  ): Promise<CrossEnrollmentAnalysis> {
+    const ctx = requireExecutionContext();
+    const _tenantId = ctx.tenantId;
+
+    const taxData: TaxFilingData = {
+      taxYear: new Date().getFullYear(),
+      filingStatus: 'single',
+      adjustedGrossIncome: household.monthlyGrossIncome * 12,
+      earnedIncome:
+        (household.earnedIncome ?? household.monthlyGrossIncome) * 12,
+      householdSize: household.householdSize,
+      dependents: household.dependents,
+      dependentAges: household.dependentAges,
+      wages: (household.earnedIncome ?? household.monthlyGrossIncome) * 12,
+      selfEmploymentIncome: 0,
+      unemploymentCompensation: household.unemploymentBenefits
+        ? household.unemploymentBenefits * 12
+        : undefined,
+      socialSecurityBenefits: household.socialSecurityBenefits
+        ? household.socialSecurityBenefits * 12
+        : undefined,
+      federalWithholding: 0,
+      stateWithholding: 0,
+      jurisdictionCode:
+        household.jurisdictionCode || ctx.jurisdictionId || 'US',
+      county: household.county,
+    };
+
+    const analysis = await this.screenForBenefits(taxData);
+
+    if (household.currentPrograms && household.currentPrograms.length > 0) {
+      analysis.screeningResults = analysis.screeningResults.filter(
+        (r) => !household.currentPrograms!.includes(r.programCode),
+      );
+      analysis.recommendedPrograms = analysis.recommendedPrograms.filter(
+        (p) => !household.currentPrograms!.includes(p),
+      );
+    }
+
+    return analysis;
+  }
+
+  /**
+   * Screen tax filing data sourced from VITA FTI (Federal Tax Information).
+   *
+   * CONSENT GATE — IRS Pub 1075 §4.4 / 42 U.S.C. §1320b-7:
+   * This method MUST only be called after verifying that the client has given
+   * explicit, voluntary consent (vita_to_benefits_consent === true on the
+   * vita_intake_sessions row). Callers must pass the vitaSessionId; this method
+   * will look up the session and refuse to screen if consent is absent.
+   *
+   * Use screenForBenefits() directly only for non-FTI household data where no
+   * tax return data (AGI, earned income, dependents from a filed/prepared return)
+   * is being cross-used.
+   */
+  async screenForBenefitsFromVita(
+    taxData: TaxFilingData,
+    vitaSessionId: string,
+  ): Promise<CrossEnrollmentAnalysis> {
+    const { vitaIntakeSessions } =
+      await import('../../integrations/state/schema/taxVita.schema');
+    const [session] = await db
+      .select({
+        vitaToBenefitsConsent: vitaIntakeSessions.vitaToBenefitsConsent,
+        userId: vitaIntakeSessions.userId,
+      })
+      .from(vitaIntakeSessions)
+      .where(eq(vitaIntakeSessions.id, vitaSessionId))
+      .limit(1);
+
+    if (!session) {
+      throw new Error(
+        `[CrossEnrollment] VITA session not found: ${vitaSessionId} — cannot screen without valid session`,
+      );
+    }
+
+    if (!session.vitaToBenefitsConsent) {
+      logger.warn(
+        '[CrossEnrollment] FTI cross-use blocked — client has not consented',
+        {
+          vitaSessionId,
+          userId: session.userId,
+          service: 'BenefitsCrossEnrollment',
+          legalBasis: FTI_CONSENT_LEGAL_BASIS,
+        },
+      );
+      throw new Error(FTI_CONSENT_MISSING_MESSAGE);
+    }
+
+    logger.info(
+      '[CrossEnrollment] Consent verified — proceeding with VITA FTI screening',
+      {
+        vitaSessionId,
+        userId: session.userId,
+        service: 'BenefitsCrossEnrollment',
+        legalBasis: FTI_CONSENT_LEGAL_BASIS,
+      },
+    );
+
+    return this.screenForBenefits(taxData);
+  }
+
+  /**
+   * Screen tax filing data for potential benefit eligibility.
+   * Used by VITA tax workflow — delegates to same screening logic.
+   */
+  async screenForBenefits(
+    taxData: TaxFilingData,
+    _tenantId?: string,
+  ): Promise<CrossEnrollmentAnalysis> {
+    const ctx = getExecutionContext();
+    const traceId = `cross-enroll-${Date.now()}-${crypto.randomUUID().replace(/-/g, '')}`;
+
+    // Use jurisdictionCode from taxData if provided, fallback to context or tenant hint
+    const effectiveStateCode =
+      taxData.jurisdictionCode || ctx?.jurisdictionId || 'US';
+
+    logger.info('[CrossEnrollment] Starting benefits screening', {
+      taxYear: taxData.taxYear,
+      jurisdictionCode: effectiveStateCode,
+      householdSize: taxData.householdSize,
+      traceId,
+      service: 'BenefitsCrossEnrollment',
+    });
+
+    const fpl = getFPL(taxData.householdSize);
+    const fplPercent = Math.round((taxData.adjustedGrossIncome / fpl) * 100);
+
+    const screeningResults: CrossEnrollmentScreeningResult[] = [];
+
+    // Ensure taxData has the effective state code for screening
+    const screeningTaxData = {
+      ...taxData,
+      jurisdictionCode: effectiveStateCode,
+    };
+
+    screeningResults.push(await this.screenSNAP(screeningTaxData, fplPercent));
+    screeningResults.push(this.screenMedicaid(screeningTaxData, fplPercent));
+    screeningResults.push(this.screenTANF(screeningTaxData, fplPercent));
+    screeningResults.push(
+      this.screenEnergyAssistance(screeningTaxData, fplPercent),
+    );
+
+    if (
+      screeningTaxData.socialSecurityBenefits !== undefined ||
+      screeningTaxData.dependentAges?.some((age) => age >= 65)
+    ) {
+      screeningResults.push(this.screenSSI(screeningTaxData, fplPercent));
+    }
+
+    // ── EITC non-filer detection — 26 USC § 32; IRS Rev. Proc. 2024-61 §3.10 ──
+    const _eitcR = eitcScreen({
+      earnedIncomeCents: Math.round(screeningTaxData.earnedIncome * 100),
+      dependents: screeningTaxData.dependents,
+      filingStatus: screeningTaxData.filingStatus || 'single',
+    });
+    if (_eitcR.eitcEligible) {
+      const creditDollars = Math.round(_eitcR.estimatedAnnualCreditCents / 100);
+      screeningResults.push({
+        programCode: 'EITC',
+        programName: 'Earned Income Tax Credit (Federal)',
+        potentiallyEligible: true,
+        confidence: _eitcR.confidence,
+        eligibilityFactors: [
+          `Earned income ($${screeningTaxData.earnedIncome.toLocaleString()}) qualifies for TY2025 EITC phase-in`,
+          `Household has ${screeningTaxData.dependents} qualifying child(ren)`,
+          ...(_eitcR.hasComplexityFlag
+            ? [
+                'Self-employment or variable income detected — Advanced VITA certification required',
+              ]
+            : []),
+        ],
+        ineligibilityFactors: [],
+        estimatedBenefit: `Up to $${creditDollars.toLocaleString()} federal tax refund`,
+        nextSteps: [
+          _eitcR.hasComplexityFlag
+            ? 'Request a VITA site with Advanced certification (Schedule C/SE capable) — call 1-800-906-9887'
+            : 'Visit a free VITA tax preparation site — call 1-800-906-9887 or visit IRS.gov/VITA',
+          'Bring W-2s, Social Security cards, and valid photo ID for all household members',
+          'A tax return must be filed to receive the credit — VITA is free for incomes under $73,000',
+        ],
+        legalCitation: _eitcR.legalCitation,
+        plainLanguageExplanation: `Based on your earned income and family size, you may qualify for the Earned Income Tax Credit — a federal tax refund of up to $${creditDollars.toLocaleString()}. You must file a tax return to claim it. Free tax preparation is available through VITA sites.`,
+      });
+    }
+
+    const recommendedPrograms = screeningResults
+      .filter((r) => r.potentiallyEligible && r.confidence !== 'low')
+      .map((r) => r.programCode);
+
+    const analysis: CrossEnrollmentAnalysis = {
+      taxYear: taxData.taxYear,
+      analysisDate: new Date().toISOString(),
+      jurisdictionCode: effectiveStateCode,
+      householdSummary: {
+        householdSize: taxData.householdSize,
+        adjustedGrossIncome: taxData.adjustedGrossIncome,
+        earnedIncome: taxData.earnedIncome,
+        dependents: taxData.dependents,
+        federalPovertyLevelPercent: fplPercent,
+      },
+      screeningResults,
+      recommendedPrograms,
+      traceId,
+      z3ProofAvailable: false,
+    };
+
+    logger.info('[CrossEnrollment] Screening complete', {
+      traceId,
+      recommendedPrograms,
+      totalScreened: screeningResults.length,
+      potentiallyEligible: recommendedPrograms.length,
+      service: 'BenefitsCrossEnrollment',
+    });
+
+    try {
+      await auditLogService.log({
+        action: 'CROSS_ENROLLMENT_SCREENING',
+        resource: 'cross_enrollment',
+        details: {
+          traceId,
+          taxYear: taxData.taxYear,
+          jurisdictionCode: taxData.jurisdictionCode,
+          householdSize: taxData.householdSize,
+          fplPercent: analysis.householdSummary.federalPovertyLevelPercent,
+          totalScreened: screeningResults.length,
+          programsMatched: recommendedPrograms,
+          screeningResults: screeningResults.map((r) => ({
+            programCode: r.programCode,
+            potentiallyEligible: r.potentiallyEligible,
+            confidence: r.confidence,
+          })),
+        },
+        success: true,
+      });
+    } catch (_e) {}
+
+    return analysis;
+  }
+
+  async screenSNAP(
+    taxData: TaxFilingData,
+    _fplPercent: number,
+  ): Promise<CrossEnrollmentScreeningResult> {
+    const eligibilityFactors: string[] = [];
+    const ineligibilityFactors: string[] = [];
+    let confidence: 'high' | 'medium' | 'low' = 'low';
+    let potentiallyEligible = false;
+
+    const grossIncomeLimit = await resolveSnapBbcePercent(
+      taxData.jurisdictionCode,
+    );
+    const monthlyGrossIncome = taxData.adjustedGrossIncome / 12;
+    const fplMonthly = getFPL(taxData.householdSize) / 12;
+    const grossIncomePercent = (monthlyGrossIncome / fplMonthly) * 100;
+
+    if (grossIncomePercent <= grossIncomeLimit) {
+      eligibilityFactors.push(
+        `Monthly income ($${Math.round(monthlyGrossIncome)}) is within ${grossIncomeLimit}% FPL limit`,
+      );
+      potentiallyEligible = true;
+      confidence = 'high';
+    } else {
+      ineligibilityFactors.push(
+        `Monthly income exceeds ${grossIncomeLimit}% FPL gross income limit`,
+      );
+    }
+
+    if (taxData.eitcAmount && taxData.eitcAmount > 0) {
+      eligibilityFactors.push(
+        'Received EITC - strong indicator of SNAP eligibility',
+      );
+      if (!potentiallyEligible) {
+        potentiallyEligible = true;
+        confidence = 'medium';
+      }
+    }
+
+    if (taxData.dependents > 0) {
+      eligibilityFactors.push(
+        `Household includes ${taxData.dependents} dependent(s)`,
+      );
+    }
+
+    if (
+      taxData.unemploymentCompensation &&
+      taxData.unemploymentCompensation > 0
+    ) {
+      eligibilityFactors.push(
+        'Recent unemployment - may indicate need and eligibility',
+      );
+    }
+
+    const monthlyBenefit = potentiallyEligible
+      ? this.estimateSNAPBenefit(taxData.householdSize, monthlyGrossIncome)
+      : undefined;
+
+    return {
+      programCode: 'SNAP',
+      programName: 'Supplemental Nutrition Assistance Program (Food Stamps)',
+      potentiallyEligible,
+      confidence,
+      eligibilityFactors,
+      ineligibilityFactors,
+      estimatedBenefit: monthlyBenefit
+        ? `Up to $${monthlyBenefit}/month`
+        : undefined,
+      nextSteps: potentiallyEligible
+        ? [
+            'Complete a full SNAP application',
+            'Gather proof of income (pay stubs, tax return)',
+            'Provide ID and proof of residency',
+            'Submit within 30 days for retroactive benefits',
+          ]
+        : [
+            'You may still qualify - consider applying for a formal determination',
+          ],
+      legalCitation: '7 CFR 273.9 - Income eligibility standards',
+      plainLanguageExplanation: potentiallyEligible
+        ? `Based on your tax return, your household may qualify for SNAP benefits to help with food costs. ${monthlyBenefit ? `You could receive up to $${monthlyBenefit} per month.` : ''}`
+        : 'Based on your tax return, you may not qualify for SNAP. However, many factors affect eligibility - consider applying for a formal determination.',
+    };
+  }
+
+  private screenMedicaid(
+    taxData: TaxFilingData,
+    fplPercent: number,
+  ): CrossEnrollmentScreeningResult {
+    const eligibilityFactors: string[] = [];
+    const ineligibilityFactors: string[] = [];
+    let confidence: 'high' | 'medium' | 'low' = 'low';
+    let potentiallyEligible = false;
+
+    const medicaidLimit = 138;
+
+    if (fplPercent <= medicaidLimit) {
+      eligibilityFactors.push(
+        `Income is at ${fplPercent}% FPL, within ${medicaidLimit}% Medicaid expansion limit`,
+      );
+      potentiallyEligible = true;
+      confidence = 'high';
+    } else if (fplPercent <= 200) {
+      eligibilityFactors.push(
+        'Income may qualify for state health subsidies or marketplace tax credits',
+      );
+      potentiallyEligible = true;
+      confidence = 'medium';
+    } else {
+      ineligibilityFactors.push(
+        `Income at ${fplPercent}% FPL exceeds Medicaid limits`,
+      );
+    }
+
+    if (taxData.dependentAges?.some((age) => age < 19)) {
+      eligibilityFactors.push(
+        'Children may qualify for CHIP up to higher income limits',
+      );
+      if (!potentiallyEligible) {
+        potentiallyEligible = true;
+        confidence = 'medium';
+      }
+    }
+
+    return {
+      programCode: 'MEDICAID',
+      programName: 'Medicaid Health Coverage',
+      potentiallyEligible,
+      confidence,
+      eligibilityFactors,
+      ineligibilityFactors,
+      estimatedBenefit: potentiallyEligible
+        ? 'Free or low-cost health coverage'
+        : undefined,
+      nextSteps: potentiallyEligible
+        ? [
+            'Apply through your state marketplace or Medicaid portal',
+            'Provide income verification (tax return accepted)',
+            'Coverage can start immediately upon approval',
+          ]
+        : ['Explore marketplace coverage with premium tax credits'],
+      legalCitation: '42 CFR 435.603 - MAGI-based eligibility',
+      plainLanguageExplanation: potentiallyEligible
+        ? `Based on your income, your household may qualify for free or low-cost health coverage through Medicaid.`
+        : 'Your income may be too high for Medicaid, but you may qualify for reduced-cost coverage through the Health Insurance Marketplace.',
+    };
+  }
+
+  private screenTANF(
+    taxData: TaxFilingData,
+    fplPercent: number,
+  ): CrossEnrollmentScreeningResult {
+    const eligibilityFactors: string[] = [];
+    const ineligibilityFactors: string[] = [];
+    let confidence: 'high' | 'medium' | 'low' = 'low';
+    let potentiallyEligible = false;
+
+    if (taxData.dependents === 0) {
+      ineligibilityFactors.push(
+        'TANF requires dependent children in the household',
+      );
+    } else {
+      eligibilityFactors.push(
+        `Household has ${taxData.dependents} dependent child(ren)`,
+      );
+
+      if (fplPercent <= 50) {
+        eligibilityFactors.push(
+          `Very low income (${fplPercent}% FPL) - strong TANF indicator`,
+        );
+        potentiallyEligible = true;
+        confidence = 'high';
+      } else if (fplPercent <= 100) {
+        eligibilityFactors.push(
+          `Low income (${fplPercent}% FPL) - may qualify for TANF`,
+        );
+        potentiallyEligible = true;
+        confidence = 'medium';
+      } else {
+        ineligibilityFactors.push(
+          'Income may exceed TANF limits in most states',
+        );
+      }
+    }
+
+    return {
+      programCode: 'TANF',
+      programName: 'Temporary Assistance for Needy Families (Cash Assistance)',
+      potentiallyEligible,
+      confidence,
+      eligibilityFactors,
+      ineligibilityFactors,
+      estimatedBenefit: potentiallyEligible
+        ? 'Monthly cash assistance'
+        : undefined,
+      nextSteps: potentiallyEligible
+        ? [
+            'Complete a TANF application at your local DSS office',
+            'Be prepared for work participation requirements',
+            'Provide proof of income and dependent children',
+          ]
+        : [],
+      legalCitation: '45 CFR 261 - TANF work participation requirements',
+      plainLanguageExplanation: potentiallyEligible
+        ? 'Based on your income and family size, you may qualify for monthly cash assistance to help with basic needs.'
+        : taxData.dependents === 0
+          ? 'TANF is only available to families with dependent children.'
+          : 'Your income may be too high for TANF cash assistance.',
+    };
+  }
+
+  private screenEnergyAssistance(
+    taxData: TaxFilingData,
+    fplPercent: number,
+  ): CrossEnrollmentScreeningResult {
+    const energyConfig = getStateEnergyConfig(taxData.jurisdictionCode);
+    const eligibilityFactors: string[] = [];
+    const ineligibilityFactors: string[] = [];
+    let confidence: 'high' | 'medium' | 'low' = 'low';
+    let potentiallyEligible = false;
+
+    if (fplPercent <= energyConfig.incomeLimitFPL) {
+      eligibilityFactors.push(
+        `Income at ${fplPercent}% FPL qualifies for energy assistance`,
+      );
+      potentiallyEligible = true;
+      confidence = 'high';
+    } else if (fplPercent <= 200) {
+      eligibilityFactors.push(
+        `Income close to ${energyConfig.programCode} limits - may qualify in some cases`,
+      );
+      potentiallyEligible = true;
+      confidence = 'low';
+    } else {
+      ineligibilityFactors.push(
+        `Income at ${fplPercent}% FPL exceeds ${energyConfig.programCode} limits`,
+      );
+    }
+
+    if (taxData.dependentAges?.some((age) => age >= 60 || age < 6)) {
+      eligibilityFactors.push(
+        'Household includes vulnerable members (elderly or young children)',
+      );
+      if (potentiallyEligible) confidence = 'high';
+    }
+
+    // Determine application period and benefit estimate based on state program
+    const applicationPeriods: Record<string, string> = {
+      LIHEAP: 'November - April (varies by state)',
+      HEAT: 'October - September',
+      EAP: 'October - April',
+      OHEP: 'October - May',
+    };
+
+    const applicationPeriod =
+      applicationPeriods[energyConfig.programCode] ||
+      'Contact your local agency for application deadlines';
+    const estimatedBenefit = potentiallyEligible
+      ? 'Up to $2,000 in energy assistance'
+      : undefined;
+
+    return {
+      programCode: energyConfig.programCode,
+      programName: energyConfig.programName,
+      potentiallyEligible,
+      confidence,
+      eligibilityFactors,
+      ineligibilityFactors,
+      estimatedBenefit,
+      nextSteps: potentiallyEligible
+        ? [
+            `Apply during the ${energyConfig.programCode} open enrollment period (${applicationPeriod})`,
+            'Bring utility bills and proof of income',
+            'Apply at your local DSS or Community Action Agency',
+          ]
+        : [],
+      legalCitation: energyConfig.legalCitation,
+      plainLanguageExplanation: potentiallyEligible
+        ? `Based on your income, you may qualify for help paying your heating and electric bills through your state's energy assistance program (${energyConfig.programCode}).`
+        : 'Your income may be too high for energy assistance, but you may qualify for utility company payment plans.',
+    };
+  }
+
+  private screenSSI(
+    taxData: TaxFilingData,
+    fplPercent: number,
+  ): CrossEnrollmentScreeningResult {
+    const eligibilityFactors: string[] = [];
+    const ineligibilityFactors: string[] = [];
+    let confidence: 'high' | 'medium' | 'low' = 'low';
+    let potentiallyEligible = false;
+
+    if (taxData.socialSecurityBenefits && taxData.socialSecurityBenefits > 0) {
+      eligibilityFactors.push('Already receiving Social Security benefits');
+    }
+
+    if (taxData.dependentAges?.some((age) => age >= 65)) {
+      eligibilityFactors.push('Household includes member age 65+');
+      if (fplPercent <= 100) {
+        potentiallyEligible = true;
+        confidence = 'medium';
+      }
+    }
+
+    if (taxData.earnedIncome === 0 && taxData.adjustedGrossIncome < 20000) {
+      eligibilityFactors.push(
+        'Very low income with no earned income - may indicate disability',
+      );
+      potentiallyEligible = true;
+      confidence = 'low';
+    }
+
+    return {
+      programCode: 'SSI',
+      programName: 'Supplemental Security Income',
+      potentiallyEligible,
+      confidence,
+      eligibilityFactors,
+      ineligibilityFactors,
+      estimatedBenefit: potentiallyEligible
+        ? 'Up to $943/month (2024 rate)'
+        : undefined,
+      nextSteps: potentiallyEligible
+        ? [
+            'Contact Social Security Administration',
+            'Gather medical records if applying based on disability',
+            'Be prepared for a multi-step application process',
+          ]
+        : [],
+      legalCitation: '20 CFR 416 - Supplemental Security Income',
+      plainLanguageExplanation: potentiallyEligible
+        ? 'Based on your situation, you may qualify for monthly SSI payments if you are 65+, blind, or disabled with limited income and resources.'
+        : 'SSI is for people who are 65+, blind, or disabled with very limited income and resources.',
+    };
+  }
+
+  private estimateSNAPBenefit(
+    householdSize: number,
+    monthlyNetIncome: number,
+  ): number {
+    const maxBenefits2024: Record<number, number> = {
+      1: 291,
+      2: 535,
+      3: 766,
+      4: 973,
+      5: 1155,
+      6: 1386,
+      7: 1532,
+      8: 1751,
+    };
+
+    const maxBenefit =
+      householdSize <= 8
+        ? maxBenefits2024[householdSize]
+        : maxBenefits2024[8] + (householdSize - 8) * 219;
+
+    const netIncomeDeduction = Math.round(monthlyNetIncome * 0.3);
+    const estimatedBenefit = Math.max(0, maxBenefit - netIncomeDeduction);
+
+    return Math.min(estimatedBenefit, maxBenefit);
+  }
+
+  /**
+   * Format cross-enrollment results for display
+   */
+  formatForDisplay(analysis: CrossEnrollmentAnalysis): {
+    summary: string;
+    programs: {
+      name: string;
+      eligible: boolean;
+      benefit: string;
+      action: string;
+    }[];
+  } {
+    const eligiblePrograms = analysis.screeningResults.filter(
+      (r) => r.potentiallyEligible,
+    );
+
+    return {
+      summary:
+        eligiblePrograms.length > 0
+          ? `Based on your tax information, you may qualify for ${eligiblePrograms.length} additional benefit program(s).`
+          : 'Based on your tax information, no additional benefit programs were identified. You may still qualify - consider applying for a formal determination.',
+      programs: analysis.screeningResults.map((r) => ({
+        name: r.programName,
+        eligible: r.potentiallyEligible,
+        benefit: r.estimatedBenefit || 'Contact agency for details',
+        action: r.nextSteps[0] || 'Contact your local agency',
+      })),
+    };
+  }
+}
+
+export const benefitsCrossEnrollmentService =
+  new BenefitsCrossEnrollmentService();

@@ -1,0 +1,109 @@
+/**
+ * seedNycPrograms — NYC HRA-specific benefit_programs rows
+ *
+ * Seeds NYC-jurisdiction programs that are administered solely by the
+ * New York City Human Resources Administration (HRA) Family Independence
+ * Administration (FIA). These programs have no NY State (OTDA) counterpart
+ * and MUST exist under jurisdiction='nyc' only — never 'ny'.
+ *
+ * Programs seeded:
+ *   NYC_SNA            — Safety Net Assistance: cash assistance for households
+ *                        ineligible for Family Assistance/TANF (single adults,
+ *                        childless couples, certain immigrant categories, and
+ *                        2-parent households at-limit). 24-month cash benefit
+ *                        ceiling for non-exempt recipients. NY SSL §§ 157–165.
+ *   NYC_EMERGENCY_AID  — HRA Emergency Assistance (One-Shot Deal): one-time
+ *                        payment to prevent eviction or utility shutoff for
+ *                        eligible NYC residents. NY SSL § 350-j.
+ *
+ * Seeding invariants:
+ *   - jurisdiction MUST be 'nyc' for every row inserted here.
+ *   - governingCitation MUST cite HRA FIA policy directives — NOT OTDA policy
+ *     manual citations — because HRA FIA is the sole administering authority.
+ *   - No duplicate under jurisdiction='ny': SNA has no NY State counterpart.
+ *
+ * All inserts are idempotent (ON CONFLICT (code) DO UPDATE SET name, description).
+ * A post-insert assertProgramJurisdictions call catches any ON CONFLICT
+ * regression that would silently persist jurisdiction='federal'.
+ *
+ * Authorities:
+ *   NYC_SNA           — NY SSL §§ 157–165; 18 NYCRR Part 352; HRA FIA Policy Directive #12-24-ELI
+ *   NYC_EMERGENCY_AID — NY SSL § 350-j; 18 NYCRR § 352.7; HRA FIA Policy Directive #23-01-OPS
+ */
+
+import { db } from '../../infrastructure/database';
+import { benefitPrograms } from '../../../programs/catalog/benefitPrograms.schema';
+import { logger } from '../../shared/logger.service';
+import { assertProgramJurisdictions } from './seedUtils';
+
+interface BenefitProgramSeed {
+  code: string;
+  name: string;
+  description: string;
+  programType: string | null;
+}
+const NYC_PROGRAMS: BenefitProgramSeed[] = [
+  {
+    code: 'NYC_SNA',
+    name: 'Safety Net Assistance (SNA)',
+    description:
+      'NYC HRA cash assistance for households ineligible for Family Assistance (TANF): ' +
+      'single adults, childless couples, adults in non-qualifying immigrant categories, and ' +
+      '2-parent households. Cash benefit limited to 24 months for non-exempt recipients; ' +
+      'recipients transition to SNA non-cash after the cash limit. Solely administered by ' +
+      'NYC HRA Family Independence Administration — no NY State (OTDA) counterpart exists. ' +
+      'NY SSL §§ 157–165; 18 NYCRR Part 352; HRA FIA Policy Directive #12-24-ELI.',
+    programType: null,
+  },
+  {
+    code: 'NYC_EMERGENCY_AID',
+    name: 'HRA Emergency Assistance (One-Shot Deal)',
+    description:
+      'NYC HRA one-time emergency payment to prevent eviction or utility shutoff for eligible ' +
+      'NYC residents facing a housing emergency. Can cover rent arrears, security deposits, ' +
+      'utility arrears, or moving costs. Must demonstrate imminent loss of housing. ' +
+      'Administered by NYC HRA FIA Job Centers and Prevention Assistance and Temporary Housing (PATH). ' +
+      'NY SSL § 350-j; 18 NYCRR § 352.7; HRA FIA Policy Directive #23-01-OPS.',
+    programType: null,
+  },
+];
+
+export async function seedNycPrograms(): Promise<void> {
+  let inserted = 0;
+
+  for (const prog of NYC_PROGRAMS) {
+    const rows = await db
+      .insert(benefitPrograms)
+      .values({
+        tenantId: 'us',
+        code: prog.code,
+        name: prog.name,
+        description: prog.description,
+        jurisdiction:
+          'nyc' as (typeof benefitPrograms.$inferInsert)['jurisdiction'],
+        isActive: true,
+        programType:
+          prog.programType as (typeof benefitPrograms.$inferInsert)['programType'],
+        hasBenefitVerification: true,
+      })
+      .onConflictDoUpdate({
+        target: benefitPrograms.code,
+        set: {
+          name: prog.name,
+          description: prog.description,
+        },
+      })
+      .returning({ id: benefitPrograms.id });
+    if (rows.length > 0) inserted++;
+  }
+
+  logger.info(
+    `[seedNycPrograms] ${NYC_PROGRAMS.length} NYC program rows attempted, ` +
+      `${inserted} upserted (${NYC_PROGRAMS.length - inserted} already present). ` +
+      `Programs: ${NYC_PROGRAMS.map((p) => p.code).join(', ')}.`,
+  );
+
+  await assertProgramJurisdictions('seedNycPrograms', [
+    { prefix: 'NYC_', expectedJurisdiction: 'nyc' },
+  ]);
+}

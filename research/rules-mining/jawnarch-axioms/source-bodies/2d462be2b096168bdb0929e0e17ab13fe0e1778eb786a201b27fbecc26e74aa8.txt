@@ -1,0 +1,78 @@
+/**
+ * seedNmPrograms — New Mexico benefit_programs rows
+ *
+ * Single source of truth for every benefit_programs row with jurisdiction='nm'.
+ * Parallel to seedMdPrograms (md), seedDcPrograms (dc), seedPaPrograms (pa),
+ * seedNycPrograms (nyc), seedPhiladelphiaPrograms (phl), seedChicagoPrograms (chi),
+ * seedFederalPrograms (us).
+ *
+ * Programs seeded:
+ *   NM_EITC  — New Mexico Earned Income Tax Credit (NMSA § 7-2-18.15)
+ *
+ * All inserts are idempotent (ON CONFLICT (code) DO UPDATE SET name, description).
+ */
+
+import { db } from '../../infrastructure/database';
+import { benefitPrograms } from '../../../programs/catalog/benefitPrograms.schema';
+import { logger } from '../../shared/logger.service';
+import { assertProgramJurisdictions } from './seedUtils';
+
+interface BenefitProgramSeed {
+  code: string;
+  name: string;
+  description: string;
+  jurisdiction: string;
+  programType: string;
+}
+
+const NM_PROGRAMS: BenefitProgramSeed[] = [
+  {
+    code: 'NM_EITC',
+    name: 'New Mexico Earned Income Tax Credit',
+    description:
+      'New Mexico EITC: 25% of federal EITC (TY2023+). Refundable. ' +
+      'NMSA § 7-2-18.15.',
+    jurisdiction: 'nm',
+    programType: 'eitc',
+  },
+];
+
+export async function seedNmPrograms(): Promise<void> {
+  let inserted = 0;
+
+  for (const prog of NM_PROGRAMS) {
+    const rows = await db
+      .insert(benefitPrograms)
+      .values({
+        tenantId: 'us',
+        code: prog.code,
+        name: prog.name,
+        description: prog.description,
+        jurisdiction:
+          prog.jurisdiction as (typeof benefitPrograms.$inferInsert)['jurisdiction'],
+        isActive: true,
+        programType:
+          prog.programType as (typeof benefitPrograms.$inferInsert)['programType'],
+        hasBenefitVerification: true,
+      })
+      .onConflictDoUpdate({
+        target: benefitPrograms.code,
+        set: {
+          name: prog.name,
+          description: prog.description,
+        },
+      })
+      .returning({ id: benefitPrograms.id });
+    if (rows.length > 0) inserted++;
+  }
+
+  logger.info(
+    `[seedNmPrograms] ${NM_PROGRAMS.length} NM program rows attempted, ` +
+      `${inserted} upserted (${NM_PROGRAMS.length - inserted} already present). ` +
+      `Programs: ${NM_PROGRAMS.map((p) => p.code).join(', ')}.`,
+  );
+
+  await assertProgramJurisdictions('seedNmPrograms', [
+    { prefix: 'NM_', expectedJurisdiction: 'nm' },
+  ]);
+}

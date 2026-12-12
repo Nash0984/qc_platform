@@ -1,0 +1,81 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../middleware/errorHandler';
+import { requireAuth, requireRole } from '../../middleware/auth';
+import {
+  caseworkWorkflowService,
+  InvalidCaseTransitionError,
+} from '../../../cases/workflow/caseworkWorkflow.service';
+import { getUserId } from './casework.utils';
+import { logger } from '../../shared/logger.service';
+import { attachExecutionContext } from '../../middleware/executionContext';
+import { safeError } from '../../utils/safeErrorMessage';
+
+export const eligibilityRouter = Router();
+eligibilityRouter.use(attachExecutionContext);
+eligibilityRouter.post(
+  '/determine',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getUserId(req);
+      const { caseId, program, householdData } = req.body;
+
+      if (!caseId)
+        return res
+          .status(400)
+          .json({ success: false, error: 'caseId is required' });
+      if (!program)
+        return res
+          .status(400)
+          .json({ success: false, error: 'program is required' });
+      if (!householdData || !householdData.householdSize) {
+        return res.status(400).json({
+          success: false,
+          error: 'householdData with householdSize is required',
+        });
+      }
+
+      const result = await caseworkWorkflowService.determineEligibility(
+        caseId,
+        program,
+        householdData,
+        {
+          actorId: userId,
+          actorRole: req.user?.role ?? 'eligibility_worker',
+        },
+      );
+
+      if ('rulesUnconfigured' in result && result.rulesUnconfigured) {
+        return res.status(503).json({
+          success: false,
+          error: 'RULES_ENGINE_UNCONFIGURED',
+          rulesUnconfigured: true,
+          caseStatus: result.caseStatus,
+          programCode: result.programCode,
+          jurisdictionCode: result.jurisdictionCode,
+          message: result.message,
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      if (error instanceof InvalidCaseTransitionError) {
+        return res.status(409).json({
+          success: false,
+          error: safeError(error, 'Case transition failed'),
+          fromState: error.fromState,
+          toState: error.toState,
+        });
+      }
+      logger.error('Error determining eligibility', { error });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc {"title":"List Queue","auth":"role-restricted","description":"Returns a list of queue records in the Case Management domain. Requires appropriate role."} */

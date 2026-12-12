@@ -1,0 +1,320 @@
+/**
+ * NTTDataEBTAdapter — NTT Data (formerly Xerox Government Systems) EBT Processor
+ *
+ * NTT Data acquired Xerox Government Systems' EBT operations. It operates EBT
+ * processing in a set of U.S. states under state agency contracts. The NTT Data
+ * EBT platform provides QUEST-compliant transaction processing via a REST API.
+ *
+ * Statutory basis:
+ *   - 7 CFR 274.6(b) — card replacement within 10 federal business days
+ *   - 7 CFR 272.1(c) — EBT system interoperability; PII restrictions
+ *   - FNS SP 08-2023 — state agency claim intake and card replacement guidance
+ *
+ * STATUS: STUB — no NTTDATA_EBT_API_KEY configured.
+ *   Returns realistic synthetic data in dev/test mode.
+ *   Throws AdapterNotConfiguredError in production when credentials absent.
+ *
+ * PRODUCTION requirements:
+ *   NTTDATA_EBT_API_URL — base URL of the NTT Data EBT REST API
+ *   NTTDATA_EBT_API_KEY — API key issued by NTT Data under state MOU
+ *   Signed data-sharing agreement and state MOU with NTT Data
+ *
+ * Protocol: REST / JSON over HTTPS
+ * processorCode: NTTDATA
+ */
+
+import crypto from 'crypto';
+import { logger } from '../../../../api/shared/logger.service';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { getEnv } from '../../../../api/infrastructure/envConfig.service';
+import {
+  isCircuitOpen,
+  recordFailure,
+  recordSuccess,
+  type CircuitBreakerState,
+  type ResilienceConfig,
+} from '../../../../api/infrastructure/resilience.primitives';
+import type {
+  IEBTProcessorAdapter,
+  AdapterVersionMeta,
+  CircuitBreakerConfig,
+  EBTCardBalance,
+  EBTPinResetResult,
+  EBTCardActivationResult,
+  EBTTheftReportResult,
+  EBTCardStatus,
+  EBTConnectionStatus,
+} from '../adapter.interface';
+import { AdapterNotConfiguredError } from './conduent.adapter';
+
+class NTTDataEBTAdapter implements IEBTProcessorAdapter {
+  readonly processorCode = 'NTTDATA';
+  readonly processorName =
+    'NTT Data EBT Processor (formerly Xerox Government Systems)';
+  readonly versionMeta: AdapterVersionMeta = {
+    adapterVersion: '1.0.0',
+    targetApiVersion: 'v1',
+    lastVerified: '2026-06-06',
+    protocol: 'REST',
+  };
+  readonly circuitBreaker: CircuitBreakerConfig = {
+    timeoutMs: 30_000,
+    maxRetries: 3,
+    retryBaseDelayMs: 1_000,
+    circuitBreakerThreshold: 5,
+    circuitBreakerResetMs: 60_000,
+  };
+
+  private cbState: CircuitBreakerState = {
+    failures: 0,
+    lastFailureTime: 0,
+    isOpen: false,
+    lastSuccessTime: 0,
+  };
+
+  private get resilienceConfig(): ResilienceConfig {
+    return { ...this.circuitBreaker, serviceName: this.processorCode };
+  }
+
+  private get apiUrl(): string {
+    return getEnv().NTTDATA_EBT_API_URL ?? '';
+  }
+  private get apiKey(): string {
+    return getEnv().NTTDATA_EBT_API_KEY ?? '';
+  }
+  private get isStubMode(): boolean {
+    return !this.apiKey;
+  }
+
+  private requireConfig(): void {
+    const missing: string[] = [];
+    if (!this.apiUrl) missing.push('NTTDATA_EBT_API_URL');
+    if (!this.apiKey) missing.push('NTTDATA_EBT_API_KEY');
+    if (missing.length > 0)
+      throw new AdapterNotConfiguredError('NTTDataEBTAdapter', missing);
+  }
+
+  private async callApi<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
+    this.requireConfig();
+    if (isCircuitOpen(this.cbState, this.resilienceConfig)) {
+      throw new Error(`Circuit breaker open for ${this.processorCode}`);
+    }
+
+    const url = `${this.apiUrl}${path}`;
+    const startMs = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(),
+      this.circuitBreaker.timeoutMs,
+    );
+
+    let success = false;
+    let errorMsg: string | undefined;
+
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': this.apiKey,
+          'X-Processor': this.processorCode,
+        },
+        signal: controller.signal,
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        errorMsg = `HTTP ${res.status}`;
+        recordFailure(this.cbState, this.resilienceConfig);
+        throw new Error(
+          `NTT Data EBT API error: HTTP ${res.status} ${res.statusText}`,
+        );
+      }
+      success = true;
+      recordSuccess(this.cbState, this.resilienceConfig);
+      return (await res.json()) as T;
+    } catch (err) {
+      clearTimeout(timer);
+      if (success) throw err;
+      if (!errorMsg) {
+        errorMsg = err instanceof Error ? err.message : String(err);
+        recordFailure(this.cbState, this.resilienceConfig);
+      }
+      throw err;
+    } finally {
+      await auditLogService
+        .logExternalService({
+          service: this.processorCode,
+          action: path,
+          success,
+          responseTime: Date.now() - startMs,
+          error: errorMsg,
+          metadata: { method },
+        })
+        .catch((err) => {
+          logger.warn('[nttdata.adapter] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+    }
+  }
+
+  async getBalance(cardId: string): Promise<EBTCardBalance> {
+    if (this.isStubMode) {
+      logger.warn(
+        '[NTTDataEBTAdapter] getBalance: STUB MODE — NTTDATA_EBT_API_KEY not set',
+      );
+      return {
+        balanceCents: 9_425,
+        lastUpdated: new Date().toISOString(),
+        cardStatus: 'active',
+        stub: true,
+      };
+    }
+    try {
+      return await this.callApi<EBTCardBalance>(
+        'GET',
+        `/api/v1/cards/${encodeURIComponent(cardId)}/balance`,
+      );
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      return {
+        balanceCents: 0,
+        lastUpdated: new Date().toISOString(),
+        cardStatus: 'unknown',
+      };
+    }
+  }
+
+  async initiatePinReset(cardId: string): Promise<EBTPinResetResult> {
+    if (this.isStubMode) {
+      logger.warn('[NTTDataEBTAdapter] initiatePinReset: STUB MODE');
+      return {
+        success: true,
+        processorRef: `NTTDATA-STUB-PIN-${crypto.randomUUID()}`,
+        message: 'PIN reset queued (stub mode — NTTDATA_EBT_API_KEY not set)',
+        stub: true,
+      };
+    }
+    try {
+      return await this.callApi<EBTPinResetResult>(
+        'POST',
+        `/api/v1/cards/${encodeURIComponent(cardId)}/pin-reset`,
+      );
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      return {
+        success: false,
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async activateCard(cardId: string): Promise<EBTCardActivationResult> {
+    if (this.isStubMode) {
+      logger.warn('[NTTDataEBTAdapter] activateCard: STUB MODE');
+      return {
+        success: true,
+        processorRef: `NTTDATA-STUB-ACTIVATE-${crypto.randomUUID()}`,
+        message:
+          'Card activation queued (stub mode — NTTDATA_EBT_API_KEY not set)',
+        stub: true,
+      };
+    }
+    try {
+      return await this.callApi<EBTCardActivationResult>(
+        'POST',
+        `/api/v1/cards/${encodeURIComponent(cardId)}/activate`,
+      );
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      return {
+        success: false,
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async reportTheft(
+    cardId: string,
+    claimId: string,
+  ): Promise<EBTTheftReportResult> {
+    if (this.isStubMode) {
+      throw new AdapterNotConfiguredError('NTTDataEBTAdapter', [
+        'NTTDATA_EBT_API_URL',
+        'NTTDATA_EBT_API_KEY',
+      ]);
+    }
+    try {
+      const data = await this.callApi<{
+        referenceId?: string;
+        estimatedDays?: number;
+      }>('POST', `/api/v1/cards/${encodeURIComponent(cardId)}/theft-report`, {
+        claimId,
+        statutoryCitation: '7 CFR 274.6(b)',
+      });
+      return {
+        queued: false,
+        processorRef: data.referenceId,
+        estimatedDays: data.estimatedDays ?? 5,
+      };
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      logger.warn('[NTTDataEBTAdapter] reportTheft upstream error — queuing', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return { queued: true, estimatedDays: 5 };
+    }
+  }
+
+  async getCardStatus(cardId: string): Promise<EBTCardStatus> {
+    if (this.isStubMode) {
+      return {
+        status: 'active',
+        lastUpdated: new Date().toISOString(),
+        stub: true,
+      };
+    }
+    try {
+      return await this.callApi<EBTCardStatus>(
+        'GET',
+        `/api/v1/cards/${encodeURIComponent(cardId)}/status`,
+      );
+    } catch (err) {
+      if (err instanceof AdapterNotConfiguredError) throw err;
+      return { status: 'unknown', lastUpdated: new Date().toISOString() };
+    }
+  }
+
+  getConnectionStatus(): EBTConnectionStatus {
+    return {
+      connected: !this.cbState.isOpen && !!this.apiUrl && !!this.apiKey,
+      endpoint: this.apiUrl || 'https://ebt.nttdata.com/api (not configured)',
+      hasCredentials: !!this.apiKey,
+      lastCheck: new Date().toISOString(),
+      stub: this.isStubMode,
+    };
+  }
+
+  async ping(): Promise<{
+    status: 'up' | 'down' | 'degraded';
+    latencyMs: number;
+  }> {
+    if (this.isStubMode) return { status: 'degraded', latencyMs: 0 };
+    if (this.cbState.isOpen) return { status: 'down', latencyMs: 0 };
+    const start = Date.now();
+    try {
+      await this.callApi('GET', '/api/v1/health');
+      return { status: 'up', latencyMs: Date.now() - start };
+    } catch {
+      return { status: 'down', latencyMs: Date.now() - start };
+    }
+  }
+}
+
+export const nttDataEBTAdapter = new NTTDataEBTAdapter();

@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  IEE_QC_MODEL_IDENTITIES,
+  getIeeModelIdentity,
+} from './modelIdentityRegistry';
+import { isGovernedModelFor } from './snapErrorPrediction.service';
+
+const jurisdiction = 'PA';
+
+for (const [programCode, identity] of Object.entries(IEE_QC_MODEL_IDENTITIES)) {
+  const row = {
+    name: `${programCode.toLowerCase()}_error`,
+    version: identity.modelVersion,
+    parameters: {
+      programCode,
+      jurisdictionCode: jurisdiction,
+      modelVersion: identity.modelVersion,
+      modelArtifactDigest: identity.modelArtifactDigest,
+      implementationPath: identity.implementationPath,
+      configRevisionId: `revision-${programCode}`,
+      approvalStatus: 'approved',
+      activationStatus: 'active',
+    },
+  };
+
+  test(`${programCode} requires exact local executable authority`, () => {
+    assert.equal(getIeeModelIdentity(programCode), identity);
+    assert.equal(isGovernedModelFor(row, identity, jurisdiction), true);
+    assert.equal(
+      isGovernedModelFor(
+        { ...row, parameters: { ...row.parameters, programCode: 'OTHER' } },
+        identity,
+        jurisdiction,
+      ),
+      false,
+    );
+    assert.equal(
+      isGovernedModelFor(
+        { ...row, version: 'wrong-version' },
+        identity,
+        jurisdiction,
+      ),
+      false,
+    );
+    assert.equal(
+      isGovernedModelFor(
+        {
+          ...row,
+          parameters: {
+            ...row.parameters,
+            modelArtifactDigest: '0'.repeat(64),
+          },
+        },
+        identity,
+        jurisdiction,
+      ),
+      false,
+    );
+    assert.equal(isGovernedModelFor(row, identity, 'MD'), false);
+  });
+}

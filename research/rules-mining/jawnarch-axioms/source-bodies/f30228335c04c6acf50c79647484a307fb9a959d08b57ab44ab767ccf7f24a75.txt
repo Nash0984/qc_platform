@@ -1,0 +1,318 @@
+// @control(7CFR/273.2): Verifies reported income against electronic data sources per SNAP verification requirements
+/**
+ * Income Verification Service
+ * ============================
+ * Orchestrates electronic income verification via the FDSH/TWN adapter and
+ * implements the Straight-Through Processing (STP) gateway.
+ *
+ * STP GATEWAY LOGIC:
+ *   1. Call fdshAdapterService.verifyIncomeFdsh() (FDSH preferred per 42 CFR § 435.945).
+ *   2. normalizeToMAGIComponents() converts the external payload to integer-cent MAGIIncomeComponents.
+ *   3. evaluateSTPEligibility() computes the discrepancy in basis-point integer arithmetic.
+ *      STP tolerance: configurable via INCOME_STP_TOLERANCE_PCT (default 10%).
+ *   4. Outcome:
+ *      - Discrepancy ≤ tolerance → { verified: true }  — bypasses HITL queue.
+ *      - Discrepancy > tolerance → { verified: false, hitlRequired: true, reason: 'discrepancy' }.
+ *
+ * FAIL-CLOSED PATHS (all route to HITL):
+ *   - Circuit breaker open         → reason: 'adapter_unavailable'
+ *   - Adapter error (retry exhaust)→ reason: 'adapter_error'
+ *   - NormalizationError           → reason: 'normalization_error'
+ *   - Missing context (batch mode) → reason: 'missing_context'
+ *
+ * COMPLIANCE CITATIONS:
+ *   - 42 CFR § 435.945 — electronic data matches for ex parte Medicaid renewals
+ *   - 7 CFR 273.2(f)(4) — third-party income verification for SNAP
+ *   - IRS Pub 1075 — safeguard requirements for federal tax information
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import { bucketDiscrepancyBps } from './../../api/utils/piiMasking.ts';
+import {
+  fdshAdapterService,
+  NormalizationError,
+  FdshVerifyParams,
+} from '../../integrations/federal/fdshAdapter.service';
+import { MAGIIncomeComponents } from '../../programs/medicaid/calculateMagi';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+
+// ── Interfaces ─────────────────────────────────────────────────────────────────
+
+export interface ConsentContext {
+  ssn4: string;
+  firstName: string;
+  lastName: string;
+  consentToken: string;
+}
+
+export type VerificationReason =
+  | 'stp_pass'
+  | 'discrepancy'
+  | 'adapter_unavailable'
+  | 'normalization_error'
+  | 'adapter_error'
+  | 'missing_context'
+  | 'stub_verification';
+
+export interface IncomeVerificationResult {
+  caseId: string;
+  verified: boolean;
+  hitlRequired: boolean;
+  reason?: VerificationReason;
+  verifiedComponents?: MAGIIncomeComponents;
+  /**
+   * Income discrepancy expressed in integer basis-points (not percentage).
+   * Scale: 1 basis-point = 0.001% (i.e. 1000 basis-points = 1.0%).
+   * 10% STP tolerance = 10_000 basis-points.
+   *
+   * Design note: integer basis-points were chosen over a float `discrepancyPercent`
+   * to stay consistent with the platform-wide Integer-Cents Mandate.
+   * A floating-point percent field would reintroduce IEEE 754 drift into the
+   * comparison path (42 CFR § 435.603 requires deterministic arithmetic).
+   */
+  discrepancyBasisPoints?: number;
+  source?: 'FDSH' | 'TWN';
+  legalCitation?: string;
+}
+
+export interface STPEligibilityResult {
+  stp: boolean;
+  discrepancyBasisPoints: number;
+}
+
+// ── STP tolerance constant ─────────────────────────────────────────────────────
+
+const DEFAULT_STP_TOLERANCE_PCT = Number(
+  getEnv().INCOME_STP_TOLERANCE_PCT ?? 10,
+);
+
+// ── Pure STP evaluation ────────────────────────────────────────────────────────
+
+/**
+ * Determine whether the verified income is within the STP tolerance of the
+ * self-attested income.
+ *
+ * Arithmetic is integer-only throughout:
+ *   discrepancyBasisPoints = Math.floor(|verified − attested| × 100_000 / attested)
+ *   toleranceBasisPoints   = tolerancePct × 1000
+ *   STP iff discrepancyBasisPoints ≤ toleranceBasisPoints
+ *
+ * Basis-point scaling (×1000) provides sub-percent precision without floats.
+ * 1000 basis-points = 1.0%.  10 % tolerance = 10_000 basis-points.
+ *
+ * @param verifiedAnnualCents  - adjustedGrossIncomeCents from the external adapter (annual)
+ * @param attestedAnnualCents  - adjustedGrossIncomeCents from the applicant's self-attestation
+ * @param tolerancePct         - STP tolerance percentage (default 10)
+ */
+export function evaluateSTPEligibility(
+  verifiedAnnualCents: number,
+  attestedAnnualCents: number,
+  tolerancePct: number = DEFAULT_STP_TOLERANCE_PCT,
+): STPEligibilityResult {
+  if (attestedAnnualCents === 0) {
+    return {
+      stp: verifiedAnnualCents === 0,
+      discrepancyBasisPoints:
+        verifiedAnnualCents > 0 ? Number.MAX_SAFE_INTEGER : 0,
+    };
+  }
+
+  const absDiff = Math.abs(verifiedAnnualCents - attestedAnnualCents);
+  // Integer basis-point arithmetic — no float multiplication after this line
+  const discrepancyBasisPoints = Math.floor(
+    (absDiff * 100_000) / attestedAnnualCents,
+  );
+  const toleranceBasisPoints = tolerancePct * 1000;
+
+  return {
+    stp: discrepancyBasisPoints <= toleranceBasisPoints,
+    discrepancyBasisPoints,
+  };
+}
+
+// ── Service ────────────────────────────────────────────────────────────────────
+
+class IncomeVerificationService {
+  /**
+   * Verify the self-attested income for a case against the FDSH electronic source.
+   *
+   * Requires both selfAttested MAGIIncomeComponents and a ConsentContext carrying
+   * the FCRA consent token. When either is absent (e.g. batch mode without per-case
+   * context), routes conservatively to HITL with reason 'missing_context'.
+   */
+  async verifyCaseIncome(
+    caseId: string,
+    selfAttested?: MAGIIncomeComponents,
+    consentContext?: ConsentContext,
+  ): Promise<IncomeVerificationResult> {
+    if (!selfAttested || !consentContext) {
+      logger.warn(
+        '[IncomeVerification] verifyCaseIncome: missing selfAttested or consentContext — routing to HITL',
+        { caseId },
+      );
+      return {
+        caseId,
+        verified: false,
+        hitlRequired: true,
+        reason: 'missing_context',
+      };
+    }
+
+    const fdshParams: FdshVerifyParams = {
+      ssn4: consentContext.ssn4,
+      firstName: consentContext.firstName,
+      lastName: consentContext.lastName,
+      consentToken: consentContext.consentToken,
+    };
+
+    let externalPayload;
+    try {
+      externalPayload = await fdshAdapterService.verifyIncomeFdsh(fdshParams);
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const isCircuitOpen = errMsg.includes('Circuit breaker open');
+      logger.warn(
+        '[IncomeVerification] verifyCaseIncome: adapter call failed — routing to HITL',
+        {
+          caseId,
+          error: errMsg,
+          reason: isCircuitOpen ? 'adapter_unavailable' : 'adapter_error',
+        },
+      );
+      return {
+        caseId,
+        verified: false,
+        hitlRequired: true,
+        reason: isCircuitOpen ? 'adapter_unavailable' : 'adapter_error',
+      };
+    }
+
+    // ARC-107: adapter degrades gracefully when FDSH credentials are absent, returning
+    // a stub payload (stub: true, stubReason: 'fdsh-unconfigured') instead of throwing.
+    // Callers must check stub and route to HITL — auto-renewing on unverified data is
+    // prohibited per 42 CFR § 435.945.
+    if (externalPayload.stub === true) {
+      logger.warn(
+        '[IncomeVerification] verifyCaseIncome: FDSH stub response — routing to HITL (42 CFR § 435.945)',
+        {
+          caseId,
+          stubReason: externalPayload.stubReason ?? 'fdsh-unconfigured',
+          reason: 'stub_verification',
+        },
+      );
+      return {
+        caseId,
+        verified: false,
+        hitlRequired: true,
+        reason: 'stub_verification',
+      };
+    }
+
+    let verifiedComponents: MAGIIncomeComponents;
+    try {
+      verifiedComponents =
+        fdshAdapterService.normalizeToMAGIComponents(externalPayload);
+    } catch (err) {
+      if (err instanceof NormalizationError) {
+        logger.warn(
+          '[IncomeVerification] verifyCaseIncome: normalization error — routing to HITL',
+          { caseId, error: err.message },
+        );
+        return {
+          caseId,
+          verified: false,
+          hitlRequired: true,
+          reason: 'normalization_error',
+        };
+      }
+      throw err;
+    }
+
+    const verifiedCents = verifiedComponents.adjustedGrossIncomeCents;
+    const attestedCents = selfAttested.adjustedGrossIncomeCents;
+
+    const { stp, discrepancyBasisPoints } = evaluateSTPEligibility(
+      verifiedCents,
+      attestedCents,
+    );
+
+    if (stp) {
+      logger.info('[IncomeVerification] verifyCaseIncome: STP approved', {
+        caseId,
+        discrepancyBucket: bucketDiscrepancyBps(discrepancyBasisPoints), // IRS Pub 1075 §4.2: exact basis-point ratio omitted
+        source: externalPayload.source,
+        legalCitation: externalPayload.legalCitation,
+      });
+      return {
+        caseId,
+        verified: true,
+        hitlRequired: false,
+        reason: 'stp_pass',
+        verifiedComponents,
+        discrepancyBasisPoints,
+        source: externalPayload.source,
+        legalCitation: externalPayload.legalCitation,
+      };
+    }
+
+    logger.info(
+      '[IncomeVerification] verifyCaseIncome: discrepancy detected — routing to HITL',
+      {
+        caseId,
+        discrepancyBucket: bucketDiscrepancyBps(discrepancyBasisPoints), // IRS Pub 1075 §4.2: exact basis-point ratio omitted
+        source: externalPayload.source,
+      },
+    );
+    return {
+      caseId,
+      verified: false,
+      hitlRequired: true,
+      reason: 'discrepancy',
+      verifiedComponents,
+      discrepancyBasisPoints,
+      source: externalPayload.source,
+      legalCitation: externalPayload.legalCitation,
+    };
+  }
+
+  /**
+   * Batch income verification.
+   * Delegates to verifyCaseIncome per case. Because batch mode does not carry
+   * per-case consent contexts, each case resolves via the 'missing_context' HITL path.
+   * Retained for API compatibility; full STP requires calling verifyCaseIncome directly.
+   */
+  async batchVerifyIncome(caseIds: string[], jurisdictionCode: string = 'US') {
+    logger.info(
+      `[IncomeVerification] batchVerifyIncome: delegating ${caseIds.length} cases`,
+      {
+        jurisdictionCode,
+      },
+    );
+    const results = [];
+    for (const id of caseIds) {
+      const result = await this.verifyCaseIncome(id);
+      results.push({
+        caseId: id,
+        verified: result.verified,
+        hitlRequired: result.hitlRequired,
+        reason: result.reason,
+        discrepancies: [],
+      });
+    }
+    return results;
+  }
+
+  async getPendingVerifications(_stateCode: string = 'US') {
+    return [];
+  }
+
+  async resolveVerification(verificationId: string, _resolution: unknown) {
+    return { resolved: true, verificationId };
+  }
+
+  async getVerificationStats(_stateCode: string = 'US') {
+    return { pending: 0, resolved: 0, discrepancyRate: 0 };
+  }
+}
+
+export const incomeVerificationService = new IncomeVerificationService();

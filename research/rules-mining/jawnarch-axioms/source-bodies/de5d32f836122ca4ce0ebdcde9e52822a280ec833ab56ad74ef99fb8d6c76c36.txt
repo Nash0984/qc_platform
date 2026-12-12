@@ -1,0 +1,139 @@
+/**
+ * Hearing Interpreter Service
+ *
+ * Implements interpreter service request lifecycle per 7 CFR § 273.15(h).
+ * When a household requests an interpreter, one must be provided free of charge
+ * and the request must be documented. This service:
+ *   1. Persists the request to hearing_interpreter_requests.
+ *   2. Sets the interpreter_requested flag and language on hearing_dockets
+ *      (denormalized for fast badge rendering).
+ *   3. Triggers a notification to the assigned hearing officer.
+ */
+
+import { db } from '../../api/db';
+import { eq } from 'drizzle-orm';
+import {
+  hearingDockets,
+  hearingInterpreterRequests,
+} from '../determinations/schema/fairHearing.schema';
+import { supervisorAlerts } from '../determinations/schema/eligibility.schema';
+import { logger } from '../../api/shared/logger.service';
+
+export class InterpreterAlreadyRequestedError extends Error {
+  readonly code = 'INTERPRETER_ALREADY_REQUESTED';
+  constructor(docketId: number) {
+    super(`An interpreter has already been requested for docket ${docketId}.`);
+    this.name = 'InterpreterAlreadyRequestedError';
+  }
+}
+
+export interface RequestInterpreterInput {
+  docketId: number;
+  requestedByUserId: string;
+  language: string;
+  accommodationType?: string;
+}
+
+export interface InterpreterRequestResult {
+  interpreterRequestId: number;
+  docketId: number;
+  language: string;
+  accommodationType: string;
+  notificationSentAt: Date | null;
+}
+
+/**
+ * requestInterpreter — Persist interpreter service request and notify hearing officer.
+ * Idempotent: if interpreter_requested is already true, throws InterpreterAlreadyRequestedError.
+ * Statutory authority: 7 CFR § 273.15(h) — interpreter services free of charge.
+ */
+export async function requestInterpreter(
+  input: RequestInterpreterInput,
+): Promise<InterpreterRequestResult> {
+  const [docket] = await db
+    .select()
+    .from(hearingDockets)
+    .where(eq(hearingDockets.id, input.docketId))
+    .limit(1);
+
+  if (!docket) throw new Error(`Hearing docket ${input.docketId} not found.`);
+
+  if (docket.interpreterRequested) {
+    throw new InterpreterAlreadyRequestedError(input.docketId);
+  }
+
+  const accommodationType = input.accommodationType ?? 'in_person';
+
+  const notificationSentAt = new Date();
+
+  const [inserted] = await db
+    .insert(hearingInterpreterRequests)
+    .values({
+      docketId: input.docketId,
+      requestedByUserId: input.requestedByUserId,
+      language: input.language,
+      accommodationType,
+      notificationSentAt,
+    })
+    .returning();
+
+  await db
+    .update(hearingDockets)
+    .set({
+      interpreterRequested: true,
+      interpreterLanguage: input.language,
+      interpreterAccommodationType: accommodationType,
+      updatedAt: new Date(),
+    })
+    .where(eq(hearingDockets.id, input.docketId));
+
+  // Persist supervisor/hearing-officer alert so the assigned HO is notified
+  // without waiting for a polling cycle. Failure is non-fatal — log and continue.
+  try {
+    await db.insert(supervisorAlerts).values({
+      caseId: docket.caseId,
+      alertType: 'INTERPRETER_REQUESTED',
+      severity: 'medium',
+      title: `Interpreter requested — ${input.language} (${accommodationType})`,
+      body:
+        `An interpreter service has been requested for docket #${input.docketId} ` +
+        `(Case #${docket.caseId}) in ${input.language}. ` +
+        `Accommodation type: ${accommodationType}. ` +
+        `Required free of charge per 7 CFR § 273.15(h).`,
+      statutoryCitation: '7 CFR § 273.15(h)',
+      triggeredBy: input.requestedByUserId,
+      metadata: {
+        docketId: input.docketId,
+        interpreterRequestId: inserted.id,
+        language: input.language,
+        accommodationType,
+        aljUserId: docket.aljUserId,
+      },
+    });
+  } catch (alertErr) {
+    logger.warn(
+      '[HearingInterpreter] Failed to create supervisor alert for interpreter request',
+      {
+        docketId: input.docketId,
+        err: alertErr instanceof Error ? alertErr.message : String(alertErr),
+      },
+    );
+  }
+
+  logger.info('[HearingInterpreter] Interpreter requested', {
+    docketId: input.docketId,
+    language: input.language,
+    accommodationType,
+    aljUserId: docket.aljUserId,
+    requestedByUserId: input.requestedByUserId,
+    statutoryCitation: '7 CFR § 273.15(h)',
+  });
+
+  return {
+    interpreterRequestId: inserted.id,
+    docketId: input.docketId,
+    language: input.language,
+    accommodationType,
+    notificationSentAt,
+  };
+}

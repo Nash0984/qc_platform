@@ -1,0 +1,1097 @@
+/**
+ * BC-01 CaseManagement — Application Submission Service
+ *
+ * Orchestrates the compound database transaction for all public benefit
+ * application submissions: household creation, member insertion, case record
+ * creation, and optional document linking.
+ *
+ * Each program variant (SNAP, Medicaid, TANF, LIHEAP, Multi-Benefit) has a
+ * dedicated method to preserve clarity and support per-program audit trails.
+ *
+ * 45 CFR § 205.10 — Applicant rights and timely action requirements.
+ */
+import crypto from 'crypto';
+import { db } from '../../api/db';
+import { households, householdMembers } from '../determinations/schema/household.schema';
+import { cases, section8DispatchOutbox } from '../determinations/schema/eligibility.schema';
+import { documents } from '../../documents/schema/documents.schema';
+import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  hmacBlindIndex,
+  computeDobBlindIndex,
+  encryptDOB,
+  encryptIncomeAmount,
+} from '../../compliance/pii/piiFieldEncryption.service';
+import { createDelegationRecord } from '../determinations/caseDelegations.service';
+import { triggerAutoEvaluate } from '../../engine/hybrid/eligibilityEngine/autoEvaluate.service';
+import { verifyAddressWithNcoa } from '../../communications/channels/ncoaVerification.service';
+import { logger } from '../../api/shared/logger.service';
+
+const INTAKE_POOL_USER_ID = 'INTAKE_POOL';
+type DbExecutor = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([key]) => key !== 'submittedAt')
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => [key, canonicalize(item)]),
+    );
+  }
+  return value;
+}
+
+export function hashSubmissionPayload(payload: unknown): string {
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify(canonicalize(payload)))
+    .digest('hex');
+}
+
+export class IdempotencyPayloadConflict extends Error {
+  readonly statusCode = 409;
+  constructor() {
+    super('This submission key was already used with different application data.');
+    this.name = 'IdempotencyPayloadConflict';
+  }
+}
+
+/**
+ * Extracts a normalized two-letter state code from a JSONB address field.
+ *
+ * The `cases.state_code` column is a free-form `varchar` populated for the
+ * benefit of downstream services (hearing-grant middleware, audit ledger,
+ * jurisdiction routing). We canonicalize to uppercase to match the FK target
+ * in `jurisdictions.code` (e.g., `'MD'`, `'US'`).
+ *
+ * Returns null when the address is missing or contains no state — those rows
+ * remain valid for intake but will be flagged by the hearing pipeline as
+ * "missing jurisdiction context".
+ */
+function extractStateCode(address: unknown): string | null {
+  if (!address || typeof address !== 'object') return null;
+  const state = (address as { state?: unknown }).state;
+  if (typeof state !== 'string') return null;
+  const trimmed = state.trim();
+  if (trimmed.length === 0) return null;
+  return trimmed.slice(0, 2).toUpperCase();
+}
+
+export type SubmittedCase = typeof cases.$inferSelect;
+export type SubmittedHousehold = typeof households.$inferSelect;
+
+export interface MemberInput {
+  firstName: string;
+  lastName: string;
+  dateOfBirth?: string | null;
+  ssnLastFour?: string | null;
+  relationship?: string;
+  isHeadOfHousehold?: boolean;
+  citizenshipStatus?: string;
+  isCitizen?: boolean;
+  hasDisability?: boolean;
+  isStudent?: boolean;
+  employmentStatus?: string | null;
+  incomeAmount?: number | null;
+  incomeType?: string | null;
+  incomeFrequency?: string | null;
+  immigrationStatus?: string | null;
+}
+
+export interface ApplicationResult {
+  household: SubmittedHousehold;
+  newCase: SubmittedCase;
+  headMemberId?: number;
+}
+
+async function createHouseholdWithMembers(
+  primaryUserId: string,
+  address: unknown,
+  householdSize: number,
+  totalMonthlyIncome: string | number,
+  totalAssets: string | number,
+  head: MemberInput,
+  additionalMembers: MemberInput[],
+  primaryLanguageCode?: string | null,
+  executor: DbExecutor | typeof db = db,
+): Promise<{ household: SubmittedHousehold; headMemberId: number }> {
+  const [household] = await executor
+    .insert(households)
+    .values({
+      primaryUserId,
+      address: address as (typeof households.$inferInsert)['address'],
+      householdSize,
+      totalMonthlyIncome: parseInt(String(totalMonthlyIncome ?? 0)) || 0,
+      totalAssets: parseInt(String(totalAssets ?? 0)) || 0,
+      primaryLanguageCode: primaryLanguageCode ?? null,
+    })
+    .returning();
+
+  // GAP-USPS-001: NCOA move-update check at intake.
+  // Fail-open — timeouts/errors log a warning but never block case creation.
+  // 39 CFR § 111.5 (USPS Move Update standard); 7 CFR § 273.13(a) (SNAP notice delivery).
+  {
+    const addrObj = address as {
+      streetAddress?: string;
+      city?: string;
+      state?: string;
+      zip?: string;
+    } | null;
+    if (addrObj?.streetAddress && addrObj.city && addrObj.state) {
+      verifyAddressWithNcoa({
+        line1: addrObj.streetAddress,
+        city: addrObj.city,
+        state: addrObj.state,
+        zipCode: addrObj.zip ?? '',
+      })
+        .then((ncoaResult) => {
+          if (ncoaResult.status !== 'match') {
+            logger.warn(
+              '[ApplicationSubmission] NCOA: address not matched at intake',
+              {
+                householdId: household.id,
+                status: ncoaResult.status,
+                citation: '39 CFR § 111.5; 7 CFR § 273.13(a)',
+              },
+            );
+          }
+        })
+        .catch(() => {
+          /* fail-open — NCOA errors never block case creation */
+        });
+    }
+  }
+
+  // Task #5263 — generate a UUID consent token at intake so FDSH queries during
+  // ex parte renewal can reference a token tied to the real application event.
+  // 42 CFR § 435.945(c): consent for data-source queries must be verifiable.
+  // Each member gets its own UUID so audit records can pinpoint the individual
+  // consent event (head-of-household is the FDSH query subject).
+  const headConsentToken = crypto.randomUUID();
+
+  const [headRow] = await executor
+    .insert(householdMembers)
+    .values({
+      householdProfileId: household.id,
+      firstName: head.firstName,
+      lastName: head.lastName,
+      // Encrypted companion: AES-256-GCM (IRS Pub 1075 §9.3.16.6).
+      // NOT NULL column — fall back to sentinel placeholder when DOB not provided at intake.
+      dateOfBirthEncrypted:
+        encryptDOB(head.dateOfBirth ?? null) ??
+        '{"ciphertext":"PENDING_INTAKE","iv":"PENDING","authTag":"PENDING","keyVersion":"pending"}',
+      // HMAC blind index for DOB equality lookups without decryption (OWASP ASVS 4.0 §8.3.4).
+      // Empty-string sentinel ('') when DOB unavailable — NOT NULL column (task #5232).
+      dobBlindIndex: head.dateOfBirth
+        ? computeDobBlindIndex(head.dateOfBirth)
+        : '',
+      // Blind index enables equality search without exposing plaintext SSN.
+      // Empty-string sentinel ('') when SSN not provided — NOT NULL column (task #5232).
+      ssnLastFourBlindIndex: head.ssnLastFour
+        ? hmacBlindIndex(head.ssnLastFour)
+        : '',
+      relationship: 'self',
+      isHeadOfHousehold: true,
+      citizenshipStatus: head.citizenshipStatus ?? 'citizen',
+      isCitizen:
+        head.citizenshipStatus === 'citizen' ||
+        head.citizenshipStatus === 'us_citizen' ||
+        !head.citizenshipStatus,
+      hasDisability: head.hasDisability ?? false,
+      isStudent: head.isStudent ?? false,
+      employmentStatus: head.employmentStatus ?? null,
+      // Encrypted companion: AES-256-GCM ciphertext of the cents value as string.
+      // NOT NULL column — encrypt 0 cents when income is not provided.
+      incomeAmountEncrypted:
+        encryptIncomeAmount(head.incomeAmount ?? null) ??
+        encryptIncomeAmount(0)!,
+      incomeType: head.incomeType ?? null,
+      incomeFrequency: head.incomeFrequency ?? null,
+      immigrationStatus: head.immigrationStatus ?? null,
+      // Task #5263 — application-time consent token (42 CFR § 435.945(c)).
+      fdshConsentToken: headConsentToken,
+    })
+    .returning();
+
+  for (const member of additionalMembers) {
+    if (!member.firstName || !member.lastName) continue;
+    await executor.insert(householdMembers).values({
+      householdProfileId: household.id,
+      firstName: member.firstName,
+      lastName: member.lastName,
+      // NOT NULL column — fall back to sentinel placeholder when DOB not provided at intake.
+      dateOfBirthEncrypted:
+        encryptDOB(member.dateOfBirth ?? null) ??
+        '{"ciphertext":"PENDING_INTAKE","iv":"PENDING","authTag":"PENDING","keyVersion":"pending"}',
+      // HMAC blind index for DOB equality lookups without decryption (OWASP ASVS 4.0 §8.3.4).
+      // Empty-string sentinel ('') when DOB unavailable — NOT NULL column (task #5232).
+      dobBlindIndex: member.dateOfBirth
+        ? computeDobBlindIndex(member.dateOfBirth)
+        : '',
+      // Empty-string sentinel ('') when SSN not provided — NOT NULL column (task #5232).
+      ssnLastFourBlindIndex: member.ssnLastFour
+        ? hmacBlindIndex(member.ssnLastFour)
+        : '',
+      relationship: member.relationship ?? 'other',
+      isHeadOfHousehold: false,
+      citizenshipStatus: member.citizenshipStatus ?? 'citizen',
+      isCitizen:
+        member.citizenshipStatus === 'citizen' ||
+        member.citizenshipStatus === 'us_citizen' ||
+        !member.citizenshipStatus,
+      hasDisability: member.hasDisability ?? false,
+      isStudent: member.isStudent ?? false,
+      employmentStatus: member.employmentStatus ?? null,
+      // NOT NULL column — encrypt 0 cents when income is not provided.
+      incomeAmountEncrypted:
+        encryptIncomeAmount(member.incomeAmount ?? null) ??
+        encryptIncomeAmount(0)!,
+      incomeType: member.incomeType ?? null,
+      incomeFrequency: member.incomeFrequency ?? null,
+      immigrationStatus: member.immigrationStatus ?? null,
+      // Task #5263 — application-time consent token (42 CFR § 435.945(c)).
+      fdshConsentToken: crypto.randomUUID(),
+    });
+  }
+
+  return { household, headMemberId: headRow.id };
+}
+
+async function linkRecentDocuments(
+  uploadedBy: string,
+  caseId: number,
+): Promise<void> {
+  try {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 30);
+    const userDocs = await db
+      .select()
+      .from(documents)
+      .where(
+        and(
+          eq(documents.uploadedBy, uploadedBy),
+          gte(documents.createdAt, cutoff),
+        ),
+      );
+    for (const doc of userDocs) {
+      await db
+        .update(documents)
+        .set({ caseId })
+        .where(eq(documents.id, doc.id));
+    }
+  } catch {}
+}
+
+async function linkIntelligentDocuments(
+  docIds: string[],
+  caseId: number,
+  ownerId: string,
+): Promise<void> {
+  try {
+    for (const id of docIds) {
+      await db
+        .update(documents)
+        .set({ caseId })
+        .where(and(eq(documents.id, id), eq(documents.uploadedBy, ownerId)));
+    }
+  } catch {}
+}
+
+class ApplicationSubmissionService {
+  async submitSnap(params: {
+    primaryUserId: string;
+    tenantId: string | null;
+    address: unknown;
+    householdSize: number;
+    totalMonthlyIncome: string;
+    totalAssets: string;
+    head: MemberInput;
+    additionalMembers: MemberInput[];
+    applicationData: Record<string, unknown>;
+    uploadedBy?: string;
+    uploadedDocumentIds?: string[];
+    primaryLanguageCode?: string | null;
+  }): Promise<ApplicationResult> {
+    const { household, headMemberId } = await createHouseholdWithMembers(
+      params.primaryUserId,
+      params.address,
+      params.householdSize,
+      params.totalMonthlyIncome,
+      params.totalAssets,
+      params.head,
+      params.additionalMembers,
+      params.primaryLanguageCode,
+    );
+
+    const [newCase] = await db
+      .insert(cases)
+      .values({
+        householdId: household.id,
+        tenantId: params.tenantId,
+        program: 'snap',
+        // program_type and state_code are read by downstream services
+        // (hearingGrant middleware, audit ledger, jurisdiction routing). They
+        // were historically left null which broke the fair-hearing lifecycle.
+        programType: 'SNAP',
+        jurisdictionCode: extractStateCode(params.address),
+        status: 'submitted',
+        submittedAt: new Date(),
+        applicationData: params.applicationData,
+      })
+      .returning();
+
+    if (params.uploadedBy) {
+      await linkRecentDocuments(params.uploadedBy, newCase.id);
+    }
+
+    if (params.uploadedDocumentIds?.length) {
+      await linkIntelligentDocuments(
+        params.uploadedDocumentIds,
+        newCase.id,
+        params.primaryUserId,
+      );
+    }
+
+    await createDelegationRecord({
+      tenantId: params.tenantId,
+      caseId: newCase.id,
+      delegatedFromUserId: 'system',
+      delegatedToUserId: INTAKE_POOL_USER_ID,
+      delegationType: 'processing',
+      status: 'active',
+      dueDate: null,
+      z3TraceId: crypto.randomUUID(),
+      auditMetadata: {
+        source: 'auto-intake',
+        program: 'snap',
+        submittedAt: new Date().toISOString(),
+      },
+    });
+
+    triggerAutoEvaluate({
+      caseId: newCase.id,
+      jurisdictionCode: newCase.jurisdictionCode ?? null,
+      caseProgramType: 'SNAP',
+      householdId: household.id,
+      tenantId: params.tenantId,
+    });
+
+    return { household, newCase, headMemberId };
+  }
+
+  async submitMedicaid(params: {
+    primaryUserId: string;
+    tenantId: string | null;
+    address: unknown;
+    householdSize: number;
+    totalMonthlyIncome: string;
+    totalAssets: string;
+    head: MemberInput;
+    additionalMembers: MemberInput[];
+    applicationData: Record<string, unknown>;
+    uploadedDocumentIds?: string[];
+    primaryLanguageCode?: string | null;
+  }): Promise<ApplicationResult> {
+    const { household, headMemberId } = await createHouseholdWithMembers(
+      params.primaryUserId,
+      params.address,
+      params.householdSize,
+      params.totalMonthlyIncome,
+      params.totalAssets,
+      params.head,
+      params.additionalMembers,
+      params.primaryLanguageCode,
+    );
+
+    const [newCase] = await db
+      .insert(cases)
+      .values({
+        householdId: household.id,
+        tenantId: params.tenantId,
+        program: 'medicaid',
+        programType: 'MEDICAID',
+        jurisdictionCode: extractStateCode(params.address),
+        status: 'submitted',
+        submittedAt: new Date(),
+        applicationData: params.applicationData,
+      })
+      .returning();
+
+    if (params.uploadedDocumentIds?.length) {
+      await linkIntelligentDocuments(
+        params.uploadedDocumentIds,
+        newCase.id,
+        params.primaryUserId,
+      );
+    }
+
+    await createDelegationRecord({
+      tenantId: params.tenantId,
+      caseId: newCase.id,
+      delegatedFromUserId: 'system',
+      delegatedToUserId: INTAKE_POOL_USER_ID,
+      delegationType: 'processing',
+      status: 'active',
+      dueDate: null,
+      z3TraceId: crypto.randomUUID(),
+      auditMetadata: {
+        source: 'auto-intake',
+        program: 'medicaid',
+        submittedAt: new Date().toISOString(),
+      },
+    });
+
+    triggerAutoEvaluate({
+      caseId: newCase.id,
+      jurisdictionCode: newCase.jurisdictionCode ?? null,
+      caseProgramType: 'MEDICAID',
+      householdId: household.id,
+      tenantId: params.tenantId,
+    });
+
+    return { household, newCase, headMemberId };
+  }
+
+  async submitTanf(params: {
+    primaryUserId: string;
+    tenantId: string | null;
+    address: unknown;
+    householdSize: number;
+    totalMonthlyIncome: string;
+    totalAssets: string;
+    head: MemberInput;
+    additionalMembers: MemberInput[];
+    applicationData: Record<string, unknown>;
+    uploadedDocumentIds?: string[];
+    primaryLanguageCode?: string | null;
+  }): Promise<ApplicationResult> {
+    const { household, headMemberId } = await createHouseholdWithMembers(
+      params.primaryUserId,
+      params.address,
+      params.householdSize,
+      params.totalMonthlyIncome,
+      params.totalAssets,
+      params.head,
+      params.additionalMembers,
+      params.primaryLanguageCode,
+    );
+
+    const [newCase] = await db
+      .insert(cases)
+      .values({
+        householdId: household.id,
+        tenantId: params.tenantId,
+        program: 'tanf',
+        programType: 'TANF',
+        jurisdictionCode: extractStateCode(params.address),
+        status: 'submitted',
+        submittedAt: new Date(),
+        applicationData: params.applicationData,
+      })
+      .returning();
+
+    if (params.uploadedDocumentIds?.length) {
+      await linkIntelligentDocuments(
+        params.uploadedDocumentIds,
+        newCase.id,
+        params.primaryUserId,
+      );
+    }
+
+    await createDelegationRecord({
+      tenantId: params.tenantId,
+      caseId: newCase.id,
+      delegatedFromUserId: 'system',
+      delegatedToUserId: INTAKE_POOL_USER_ID,
+      delegationType: 'processing',
+      status: 'active',
+      dueDate: null,
+      z3TraceId: crypto.randomUUID(),
+      auditMetadata: {
+        source: 'auto-intake',
+        program: 'tanf',
+        submittedAt: new Date().toISOString(),
+      },
+    });
+
+    triggerAutoEvaluate({
+      caseId: newCase.id,
+      jurisdictionCode: newCase.jurisdictionCode ?? null,
+      caseProgramType: 'TANF',
+      householdId: household.id,
+      tenantId: params.tenantId,
+    });
+
+    return { household, newCase, headMemberId };
+  }
+
+  async submitLiheap(params: {
+    primaryUserId: string;
+    tenantId: string | null;
+    address: unknown;
+    householdSize: number;
+    totalMonthlyIncome: string;
+    totalAssets: string;
+    head: MemberInput;
+    additionalMembers: MemberInput[];
+    applicationData: Record<string, unknown>;
+    uploadedDocumentIds?: string[];
+    primaryLanguageCode?: string | null;
+  }): Promise<ApplicationResult> {
+    const { household, headMemberId } = await createHouseholdWithMembers(
+      params.primaryUserId,
+      params.address,
+      params.householdSize,
+      params.totalMonthlyIncome,
+      params.totalAssets,
+      params.head,
+      params.additionalMembers,
+      params.primaryLanguageCode,
+    );
+
+    const [newCase] = await db
+      .insert(cases)
+      .values({
+        householdId: household.id,
+        tenantId: params.tenantId,
+        program: 'liheap',
+        programType: 'LIHEAP',
+        jurisdictionCode: extractStateCode(params.address),
+        status: 'submitted',
+        submittedAt: new Date(),
+        applicationData: params.applicationData,
+      })
+      .returning();
+
+    if (params.uploadedDocumentIds?.length) {
+      await linkIntelligentDocuments(
+        params.uploadedDocumentIds,
+        newCase.id,
+        params.primaryUserId,
+      );
+    }
+
+    await createDelegationRecord({
+      tenantId: params.tenantId,
+      caseId: newCase.id,
+      delegatedFromUserId: 'system',
+      delegatedToUserId: INTAKE_POOL_USER_ID,
+      delegationType: 'processing',
+      status: 'active',
+      dueDate: null,
+      z3TraceId: crypto.randomUUID(),
+      auditMetadata: {
+        source: 'auto-intake',
+        program: 'liheap',
+        submittedAt: new Date().toISOString(),
+      },
+    });
+
+    triggerAutoEvaluate({
+      caseId: newCase.id,
+      jurisdictionCode: newCase.jurisdictionCode ?? null,
+      caseProgramType: 'LIHEAP',
+      householdId: household.id,
+      tenantId: params.tenantId,
+    });
+
+    return { household, newCase, headMemberId };
+  }
+
+  async submitSsi(params: {
+    primaryUserId: string;
+    tenantId: string | null;
+    address: unknown;
+    householdSize: number;
+    totalMonthlyIncome: string;
+    totalAssets: string;
+    head: MemberInput;
+    additionalMembers: MemberInput[];
+    applicationData: Record<string, unknown>;
+    uploadedDocumentIds?: string[];
+    primaryLanguageCode?: string | null;
+  }): Promise<ApplicationResult> {
+    const { household, headMemberId } = await createHouseholdWithMembers(
+      params.primaryUserId,
+      params.address,
+      params.householdSize,
+      params.totalMonthlyIncome,
+      params.totalAssets,
+      params.head,
+      params.additionalMembers,
+      params.primaryLanguageCode,
+    );
+
+    const [newCase] = await db
+      .insert(cases)
+      .values({
+        householdId: household.id,
+        tenantId: params.tenantId,
+        program: 'ssi',
+        programType: 'SSI',
+        jurisdictionCode: extractStateCode(params.address),
+        status: 'submitted',
+        submittedAt: new Date(),
+        applicationData: params.applicationData,
+      })
+      .returning();
+
+    if (params.uploadedDocumentIds?.length) {
+      await linkIntelligentDocuments(
+        params.uploadedDocumentIds,
+        newCase.id,
+        params.primaryUserId,
+      );
+    }
+
+    await createDelegationRecord({
+      tenantId: params.tenantId,
+      caseId: newCase.id,
+      delegatedFromUserId: 'system',
+      delegatedToUserId: INTAKE_POOL_USER_ID,
+      delegationType: 'processing',
+      status: 'active',
+      dueDate: null,
+      z3TraceId: crypto.randomUUID(),
+      auditMetadata: {
+        source: 'auto-intake',
+        program: 'ssi',
+        submittedAt: new Date().toISOString(),
+      },
+    });
+
+    triggerAutoEvaluate({
+      caseId: newCase.id,
+      jurisdictionCode: newCase.jurisdictionCode ?? null,
+      caseProgramType: 'SSI',
+      householdId: household.id,
+      tenantId: params.tenantId,
+    });
+
+    return { household, newCase, headMemberId };
+  }
+
+  async submitMultiBenefitProgram(params: {
+    householdId: number;
+    tenantId: string | null;
+    programKey: string;
+    applicationData: Record<string, unknown>;
+    uploadedBy?: string;
+    uploadedDocumentIds?: string[];
+    submissionIdempotencyKey?: string;
+  }): Promise<SubmittedCase> {
+    // Best-effort state derivation for multi-benefit submissions: look the
+    // household address up so downstream services (hearing, audit) get the
+    // same context that single-program submissions provide.
+    const householdRow = await db
+      .select({ address: households.address })
+      .from(households)
+      .where(eq(households.id, params.householdId))
+      .limit(1);
+    const jurisdictionCode = extractStateCode(householdRow[0]?.address ?? null);
+
+    const [newCase] = await db
+      .insert(cases)
+      .values({
+        householdId: params.householdId,
+        tenantId: params.tenantId,
+        program: params.programKey as (typeof cases.$inferInsert)['program'],
+        programType: params.programKey.toUpperCase(),
+        jurisdictionCode,
+        status: 'submitted',
+        submittedAt: new Date(),
+        applicationData: params.applicationData,
+        submissionIdempotencyKey: params.submissionIdempotencyKey,
+      })
+      .returning();
+
+    if (params.uploadedBy) {
+      await linkRecentDocuments(params.uploadedBy, newCase.id);
+    }
+
+    if (params.uploadedDocumentIds?.length && params.uploadedBy) {
+      await linkIntelligentDocuments(
+        params.uploadedDocumentIds,
+        newCase.id,
+        params.uploadedBy,
+      );
+    }
+
+    await createDelegationRecord({
+      tenantId: params.tenantId,
+      caseId: newCase.id,
+      delegatedFromUserId: 'system',
+      delegatedToUserId: INTAKE_POOL_USER_ID,
+      delegationType: 'processing',
+      status: 'active',
+      dueDate: null,
+      z3TraceId: crypto.randomUUID(),
+      auditMetadata: {
+        source: 'auto-intake',
+        program: params.programKey,
+        submittedAt: new Date().toISOString(),
+        multiBenefit: true,
+      },
+    });
+
+    triggerAutoEvaluate({
+      caseId: newCase.id,
+      jurisdictionCode: newCase.jurisdictionCode ?? null,
+      caseProgramType: params.programKey.toUpperCase(),
+      householdId: params.householdId,
+      tenantId: params.tenantId,
+    });
+
+    return newCase;
+  }
+
+  async submitSection8Atomically(params: {
+    primaryUserId: string;
+    tenantId: string | null;
+    idempotencyKey: string;
+    requestHash: string;
+    address: unknown;
+    householdSize: number;
+    totalMonthlyIncome: string;
+    head: MemberInput;
+    additionalMembers: MemberInput[];
+    applicationData: Record<string, unknown>;
+    outcome: Record<string, unknown>;
+    dispatchJurisdiction: string;
+  }): Promise<{
+    newCase: SubmittedCase;
+    replayed: boolean;
+    householdId: number;
+  }> {
+    return db.transaction(async (tx) => {
+      const existingRows = await tx
+        .select()
+        .from(cases)
+        .where(
+          and(
+            params.tenantId
+              ? eq(cases.tenantId, params.tenantId)
+              : isNull(cases.tenantId),
+            eq(cases.submissionIdempotencyKey, params.idempotencyKey),
+          ),
+        )
+        .limit(1);
+      const existing = existingRows[0];
+      if (existing) {
+        if (existing.submissionRequestHash !== params.requestHash) {
+          throw new IdempotencyPayloadConflict();
+        }
+        return {
+          newCase: existing,
+          replayed: true,
+          householdId: existing.householdId,
+        };
+      }
+
+      const { household } = await createHouseholdWithMembers(
+        params.primaryUserId,
+        params.address,
+        params.householdSize,
+        params.totalMonthlyIncome,
+        '0',
+        params.head,
+        params.additionalMembers,
+        undefined,
+        tx,
+      );
+      const [newCase] = await tx
+        .insert(cases)
+        .values({
+          householdId: household.id,
+          tenantId: params.tenantId,
+          program: 'section8',
+          programType: 'SECTION8',
+          jurisdictionCode: extractStateCode(params.address),
+          status: 'submitted',
+          submittedAt: new Date(),
+          applicationData: params.applicationData,
+          submissionIdempotencyKey: params.idempotencyKey,
+          submissionRequestHash: params.requestHash,
+          submissionOutcome: params.outcome,
+        })
+        .returning();
+      const transactionOutcome = {
+        ...params.outcome,
+        applicationId: newCase.id,
+        confirmationNumber: `SEC8-${newCase.id}-${Date.now().toString(36).toUpperCase()}`,
+      };
+      const finalizedOutcome: typeof transactionOutcome & {
+        nextSteps?: string[];
+      } = transactionOutcome;
+      if (Array.isArray(finalizedOutcome.nextSteps)) {
+        finalizedOutcome.nextSteps = [
+          ...finalizedOutcome.nextSteps,
+          `Your confirmation number is ${finalizedOutcome.confirmationNumber} — keep this for your records.`,
+        ];
+      }
+      await tx
+        .update(cases)
+        .set({ submissionOutcome: finalizedOutcome })
+        .where(eq(cases.id, newCase.id));
+      await tx.insert(section8DispatchOutbox).values({
+        caseId: newCase.id,
+        dispatchKey: `section8:${params.tenantId ?? 'public'}:${params.idempotencyKey}`,
+        program: 'SECTION_8',
+        jurisdiction: params.dispatchJurisdiction,
+        payload: params.applicationData,
+      });
+      newCase.submissionOutcome = finalizedOutcome;
+      return { newCase, replayed: false, householdId: household.id };
+    });
+  }
+
+  async dispatchSection8Outbox(caseId: number, dispatchKey: string): Promise<Record<string, unknown>> {
+    const { tryAdapterSubmit } = await import('../../api/utils/adapterSubmit');
+    const intent = await db.transaction(async (tx) => {
+      const [candidate] = await tx.select().from(section8DispatchOutbox)
+        .where(eq(section8DispatchOutbox.dispatchKey, dispatchKey)).limit(1);
+      if (!candidate || candidate.status !== 'pending') return candidate;
+      const [claimed] = await tx.update(section8DispatchOutbox).set({
+        status: 'claimed',
+        attemptCount: sql`${section8DispatchOutbox.attemptCount} + 1`,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(section8DispatchOutbox.dispatchKey, dispatchKey),
+        eq(section8DispatchOutbox.status, 'pending'),
+      )).returning();
+      if (claimed) {
+        const [currentCase] = await tx.select({
+          submissionOutcome: cases.submissionOutcome,
+        }).from(cases).where(eq(cases.id, caseId)).limit(1);
+        await tx.update(cases).set({
+          submissionOutcome: {
+            ...((currentCase?.submissionOutcome as Record<string, unknown>) ?? {}),
+            dispatchStatus: 'claimed',
+            manualReconciliationRequired: true,
+          },
+        }).where(eq(cases.id, caseId));
+      }
+      return claimed;
+    });
+    if (!intent) return {
+      dispatchStatus: 'ambiguous',
+      manualReconciliationRequired: true,
+    };
+    if (intent.status !== 'claimed') {
+      return (intent.result as Record<string, unknown>) ?? {
+        dispatchStatus: 'ambiguous',
+        manualReconciliationRequired: true,
+      };
+    }
+    const result = await tryAdapterSubmit(
+      'SECTION_8',
+      intent.jurisdiction,
+      caseId,
+      intent.payload as Record<string, unknown>,
+      undefined,
+      dispatchKey,
+      false,
+    );
+    const outcome = result.submittedToAgency
+      ? { ...result, dispatchStatus: 'submitted', manualReconciliationRequired: false }
+      : { ...result, dispatchStatus: 'ambiguous', manualReconciliationRequired: true };
+    const status = result.submittedToAgency
+      ? 'submitted'
+      : 'ambiguous';
+    try {
+      await db.transaction(async (tx) => {
+      await tx.update(section8DispatchOutbox).set({
+        status,
+        result: outcome,
+        dispatchedAt: status === 'submitted' ? new Date() : null,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(section8DispatchOutbox.dispatchKey, dispatchKey),
+        eq(section8DispatchOutbox.status, 'claimed'),
+      ));
+      const [current] = await tx.select({ submissionOutcome: cases.submissionOutcome })
+        .from(cases).where(eq(cases.id, caseId)).limit(1);
+      await tx.update(cases).set({
+        submissionOutcome: {
+          ...((current?.submissionOutcome as Record<string, unknown>) ?? {}),
+          ...outcome,
+          ...(status === 'ambiguous' ? {
+            dispatchStatus: 'ambiguous',
+            manualReconciliationRequired: true,
+          } : {}),
+        },
+      }).where(eq(cases.id, caseId));
+      });
+    } catch {
+      const [claimedOutcome] = await db.select({
+        submissionOutcome: cases.submissionOutcome,
+      }).from(cases).where(eq(cases.id, caseId)).limit(1);
+      return (claimedOutcome?.submissionOutcome as Record<string, unknown>) ?? {
+        dispatchStatus: 'claimed',
+        manualReconciliationRequired: true,
+      };
+    }
+    const [persisted] = await db.select({ submissionOutcome: cases.submissionOutcome })
+      .from(cases).where(eq(cases.id, caseId)).limit(1);
+    return (persisted?.submissionOutcome as Record<string, unknown>) ?? outcome;
+  }
+
+  async findBySubmissionIdempotencyKey(
+    tenantId: string | null,
+    key: string,
+  ): Promise<SubmittedCase | null> {
+    const [existing] = await db
+      .select()
+      .from(cases)
+      .where(
+        and(
+          tenantId ? eq(cases.tenantId, tenantId) : isNull(cases.tenantId),
+          eq(cases.submissionIdempotencyKey, key),
+        ),
+      )
+      .limit(1);
+    return existing ?? null;
+  }
+
+  async saveSubmissionOutcome(
+    caseId: number,
+    outcome: Record<string, unknown>,
+  ): Promise<void> {
+    await db
+      .update(cases)
+      .set({ submissionOutcome: outcome, updatedAt: new Date() })
+      .where(eq(cases.id, caseId));
+  }
+
+  async createHouseholdForMultiBenefit(params: {
+    primaryUserId: string;
+    address: unknown;
+    householdSize: number;
+    totalMonthlyIncome: string;
+    totalAssets: string;
+    head: MemberInput;
+    additionalMembers: MemberInput[];
+    primaryLanguageCode?: string | null;
+  }): Promise<{ household: SubmittedHousehold }> {
+    const { household } = await createHouseholdWithMembers(
+      params.primaryUserId,
+      params.address,
+      params.householdSize,
+      params.totalMonthlyIncome,
+      params.totalAssets,
+      params.head,
+      params.additionalMembers,
+      params.primaryLanguageCode,
+    );
+    return { household };
+  }
+
+  async lookupApplicationStatus(params: {
+    dateOfBirth: string;
+    lastFourSSN: string;
+    confirmationNumber?: string;
+  }): Promise<
+    Array<{
+      id: number;
+      program: string | null;
+      status: string;
+      submittedAt: Date | null;
+      updatedAt: Date | null;
+      determinationDate: Date | null;
+      assignedEligibilityWorkerId: string | null;
+      householdId: number;
+    }>
+  > {
+    const { eq } = await import('drizzle-orm');
+
+    // Blind indexes are maintained by scripts/encrypt-pii-columns.ts (Task #3887 original,
+    // re-run in Task #5047 to cover 794 rows added after the initial migration).
+    // Use HMAC blind indexes for both DOB and SSN — no decryption required.
+    const inputDobBlindIndex = computeDobBlindIndex(params.dateOfBirth);
+    const inputSsnBlindIndex = hmacBlindIndex(params.lastFourSSN);
+
+    if (params.confirmationNumber) {
+      const caseId =
+        parseInt(params.confirmationNumber.replace(/\D/g, '')) || 0;
+      if (caseId <= 0) return [];
+
+      const caseResults = await db
+        .select({
+          id: cases.id,
+          program: cases.program,
+          status: cases.status,
+          submittedAt: cases.submittedAt,
+          updatedAt: cases.updatedAt,
+          determinationDate: cases.determinationDate,
+          assignedEligibilityWorkerId: cases.assignedEligibilityWorkerId,
+          householdId: cases.householdId,
+        })
+        .from(cases)
+        .where(eq(cases.id, caseId))
+        .limit(1);
+
+      if (caseResults.length === 0) return [];
+      const caseRecord = caseResults[0];
+
+      const membersResult = await db
+        .select({
+          id: householdMembers.id,
+          householdProfileId: householdMembers.householdProfileId,
+          ssnLastFourBlindIndex: householdMembers.ssnLastFourBlindIndex,
+          dobBlindIndex: householdMembers.dobBlindIndex,
+        })
+        .from(householdMembers)
+        .where(eq(householdMembers.householdProfileId, caseRecord.householdId));
+
+      // Blind-index comparison only — no decryption, no plaintext exposure.
+      const match = membersResult.find(
+        (m) =>
+          m.dobBlindIndex === inputDobBlindIndex &&
+          m.ssnLastFourBlindIndex === inputSsnBlindIndex,
+      );
+
+      return match ? [caseRecord] : [];
+    }
+
+    /*
+     * Blind indexes are maintained by scripts/encrypt-pii-columns.ts (idempotent).
+     * Re-run that script if the startup integrity check reports non-zero gaps.
+     * Single-branch query: dobBlindIndex equality (O(log n) index seek).
+     */
+    const candidateMembers = await db
+      .select({
+        id: householdMembers.id,
+        householdProfileId: householdMembers.householdProfileId,
+        ssnLastFourBlindIndex: householdMembers.ssnLastFourBlindIndex,
+        dobBlindIndex: householdMembers.dobBlindIndex,
+      })
+      .from(householdMembers)
+      .where(eq(householdMembers.dobBlindIndex, inputDobBlindIndex));
+
+    // SSN match via blind index only — backfill guarantees ssnLastFourBlindIndex is set.
+    const matchingHouseholdIds = candidateMembers
+      .filter((m) => m.ssnLastFourBlindIndex === inputSsnBlindIndex)
+      .map((m) => m.householdProfileId);
+
+    if (matchingHouseholdIds.length === 0) return [];
+
+    return db
+      .select({
+        id: cases.id,
+        program: cases.program,
+        status: cases.status,
+        submittedAt: cases.submittedAt,
+        updatedAt: cases.updatedAt,
+        determinationDate: cases.determinationDate,
+        assignedEligibilityWorkerId: cases.assignedEligibilityWorkerId,
+        householdId: cases.householdId,
+      })
+      .from(cases)
+      .where(inArray(cases.householdId, matchingHouseholdIds))
+      .limit(25);
+  }
+}
+
+export const applicationSubmissionService = new ApplicationSubmissionService();

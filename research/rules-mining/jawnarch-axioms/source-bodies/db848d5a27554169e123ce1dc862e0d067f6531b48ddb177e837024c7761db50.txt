@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { evaluateModelPromotionGates } from './modelPromotion.gates';
+
+const passingEvidence = {
+  trainerId: 'trainer-1',
+  reviewerId: 'reviewer-2',
+  metrics: { accuracy: 0.98 },
+  minimumAccuracy: 0.95,
+  fairness: { riskLevel: 'low', sampleSize: 100, outcomeSampleSize: 40 },
+  drift: { status: 'green', sampleCount: 40 },
+  reason: 'Independent review completed against the approved evidence package.',
+};
+
+test('model promotion requires all governance gates', () => {
+  assert.deepEqual(evaluateModelPromotionGates(passingEvidence), {
+    approved: true,
+    reasons: [],
+  });
+});
+
+test('training and review by the same person is rejected', () => {
+  const result = evaluateModelPromotionGates({
+    ...passingEvidence,
+    reviewerId: 'trainer-1',
+  });
+  assert.equal(result.approved, false);
+  assert.match(result.reasons.join(' '), /different from trainer/);
+});
+
+test('unknown fairness or drift evidence blocks promotion', () => {
+  const result = evaluateModelPromotionGates({
+    ...passingEvidence,
+    fairness: {
+      riskLevel: 'insufficient_data',
+      sampleSize: 100,
+      outcomeSampleSize: 0,
+    },
+    drift: { status: 'no_data', sampleCount: 0 },
+  });
+  assert.equal(result.approved, false);
+  assert.equal(result.reasons.length, 2);
+});
+
+test('missing or failed accuracy cannot be promoted', () => {
+  const result = evaluateModelPromotionGates({
+    ...passingEvidence,
+    metrics: { accuracy: 0.91 },
+  });
+  assert.equal(result.approved, false);
+  assert.match(result.reasons[0] ?? '', /accuracy/);
+});

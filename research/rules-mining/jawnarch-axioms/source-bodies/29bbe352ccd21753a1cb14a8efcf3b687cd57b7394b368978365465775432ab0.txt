@@ -1,0 +1,2 @@
+/** HIGH-gap rule candidates; database publication uses Rules as Code. */
+export { HIGH_GAP_AXIOMS } from '../authority/sources/axiomData/high-gap-candidates.rules';

@@ -1,0 +1,1075 @@
+tanf.asset_limit_cents:
+  description: TANF asset_limit_cents
+  values:
+    - end_date: null
+      jurisdiction_code: MD
+      jurisdiction_layer: state
+      source_publication: Maryland DHR TCA Policy Manual (dhs.maryland.gov) — FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Md. Code, Fam. Law § 5-311; COMAR 07.03.03.18
+      value_cents: 200000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: PA
+      jurisdiction_layer: state
+      source_publication: Pennsylvania DHS TANF Policy Manual (dhs.pa.gov) — FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 55 Pa. Code § 165.71
+      value_cents: 100000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VA
+      jurisdiction_layer: state
+      source_publication: Virginia DSS VIEW Policy Manual (dss.virginia.gov) — FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 22 VAC 40-295-40
+      value_cents: 100000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NM
+      jurisdiction_layer: state
+      source_publication: New Mexico HSD NM Works Policy (hsd.state.nm.us) — FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: NMAC 8.102.640
+      value_cents: 200000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: GA
+      jurisdiction_layer: state
+      source_publication: Georgia DFCS TANF Policy Manual (dfcs.georgia.gov) — FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Ga. Comp. R. & Regs. 290-7-1-.01; O.C.G.A. § 49-4-185
+      value_cents: 100000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WA
+      jurisdiction_layer: state
+      source_publication: Washington DSHS WorkFirst Policy Manual (dshs.wa.gov) — FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: WAC 388-470-0015
+      value_cents: 100000
+      value_percent: null
+      value_text: null
+tanf.federal_two_parent_work_rate_pct:
+  description: TANF federal_two_parent_work_rate_pct
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        HHS ACF TANF Work Participation Rate requirements — 90% two-parent rate
+        (acf.hhs.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 45 CFR § 261.24(a); 42 U.S.C. § 607(a)(2)
+      value_cents: null
+      value_percent: 90
+      value_text: null
+tanf.federal_work_participation_rate_pct:
+  description: TANF federal_work_participation_rate_pct
+  values:
+    - end_date: null
+      jurisdiction_code: US
+      jurisdiction_layer: federal
+      source_publication: >-
+        HHS ACF TANF Work Participation Rate requirements — 50% overall rate
+        (acf.hhs.gov)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 45 CFR § 261.22(a); 42 U.S.C. § 607(a)(1)
+      value_cents: null
+      value_percent: 50
+      value_text: null
+tanf.tanf_eid_flat_cents:
+  description: TANF tanf_eid_flat_cents
+  values:
+    - end_date: null
+      jurisdiction_code: TX
+      jurisdiction_layer: state
+      source_publication: Texas TANF State Plan — TWC/HHSC FY2026; NCSL TANF EID Summary
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 1 Tex. Admin. Code § 372.334; 45 CFR § 260.30
+      value_cents: 12000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: FL
+      jurisdiction_layer: state
+      source_publication: Florida TANF State Plan — DCF FY2026; NCSL TANF EID Summary
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Fla. Admin. Code § 65A-4.203; 45 CFR § 260.30
+      value_cents: 20000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OH
+      jurisdiction_layer: state
+      source_publication: Ohio TANF State Plan — ODJFS FY2026; NCSL TANF EID Summary
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: OAC § 5101:1-23-10; 45 CFR § 260.30
+      value_cents: 25000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: IL
+      jurisdiction_layer: state
+      source_publication: Illinois TANF State Plan — IDHS FY2026; NCSL TANF EID Summary
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 89 Ill. Adm. Code § 112.90; 45 CFR § 260.30
+      value_cents: 20000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MI
+      jurisdiction_layer: state
+      source_publication: Michigan TANF State Plan — MDHHS FY2026; NCSL TANF EID Summary
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Mich Admin Code R 400.1101; 45 CFR § 260.30
+      value_cents: 20000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: UT
+      jurisdiction_layer: state
+      source_publication: Utah TANF FEP State Plan; WRD 2023 Table II.A.1
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Utah Admin. Code R986-200-239; 45 CFR § 260.30
+      value_cents: 10000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CA
+      jurisdiction_layer: state
+      source_publication: California CalWORKs State Plan 2022 (raised from $225 to $600); WRD 2023
+      start_date: '2022-01-01'
+      status: approved
+      statutory_citation: Welf. & Inst. Code § 11451.5; MPP § 44-111.23; 45 CFR § 260.30
+      value_cents: 60000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MA
+      jurisdiction_layer: state
+      source_publication: >-
+        Massachusetts TAFDC State Plan; 106 CMR § 704.280 (50% EID applied to
+        remainder)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 106 CMR § 704.270 (Work-Related Expense deduction); 45 CFR § 260.30
+      value_cents: 20000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MN
+      jurisdiction_layer: state
+      source_publication: Minnesota MFIP State Plan; WRD 2023 Table II.A.1 — $65/earner/month
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Minn. Stat. § 256J; 45 CFR § 260.30
+      value_cents: 6500
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ME
+      jurisdiction_layer: state
+      source_publication: Maine ASPIRE TANF State Plan; WRD 2023 Table II.A.1 — $108/month flat
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 10-144 C.M.R. Ch. 331; 45 CFR § 260.30
+      value_cents: 10800
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WA
+      jurisdiction_layer: state
+      source_publication: >-
+        Washington WorkFirst TANF State Plan; WA DSHS WAC 388-450-0170 (2024
+        amendment)
+      start_date: '2024-08-01'
+      status: approved
+      statutory_citation: WAC 388-450-0170, eff. Aug 1, 2024 (WSR 24-11-019); 45 CFR § 260.30
+      value_cents: 50000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: RI
+      jurisdiction_layer: state
+      source_publication: >-
+        Rhode Island Works TANF State Plan; 218 RICR 20-00-2.15 (RI Works
+        policy)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 218 RICR 20-00-2.15; 45 CFR § 260.30
+      value_cents: 52500
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VT
+      jurisdiction_layer: state
+      source_publication: Vermont Reach Up TANF State Plan; 33 V.S.A. § 1103 — $350/month flat
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: >-
+        33 V.S.A. § 1103(c)(1); DCF Reach Up Eligibility Rules § 2252.3; 45 CFR
+        § 260.30
+      value_cents: 35000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: TN
+      jurisdiction_layer: state
+      source_publication: >-
+        Tennessee Families First TANF State Plan — $250/month flat dollar EID
+        (no percentage component)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: TN TANF State Plan (TDHS Families First); 45 CFR § 260.30
+      value_cents: 25000
+      value_percent: null
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WY
+      jurisdiction_layer: state
+      source_publication: >-
+        Wyoming POWER TANF Policy Manual — flat dollar by AU size; $300/month
+        approximate (2-person AU); pending Table II verification
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: >-
+        WY DFS POWER Policy Manual § 900; Table II POWER Income Limits; 45 CFR §
+        260.30
+      value_cents: 30000
+      value_percent: null
+      value_text: null
+tanf.tanf_eid_gross_earned_pct:
+  description: TANF tanf_eid_gross_earned_pct
+  values:
+    - end_date: null
+      jurisdiction_code: MI
+      jurisdiction_layer: state
+      source_publication: Michigan TANF State Plan — MDHHS FY2026; NCSL TANF EID Summary
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Mich Admin Code R 400.1101; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 20
+      value_text: null
+    - end_date: null
+      jurisdiction_code: PA
+      jurisdiction_layer: state
+      source_publication: Pennsylvania Cash Assistance State Plan; WRD 2023 Table II.A.1
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 55 Pa. Code § 183.94; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OR
+      jurisdiction_layer: state
+      source_publication: >-
+        Oregon TANF JOBS State Plan; WRD 2023 — "50 percent of gross earned
+        income"
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: OAR 461-160-0160; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NH
+      jurisdiction_layer: state
+      source_publication: >-
+        New Hampshire FANF State Plan; WRD 2023 — 50% for ongoing recipients and
+        eligibility+benefit amount
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: He-W 654.13; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MT
+      jurisdiction_layer: state
+      source_publication: Montana FAIM TANF State Plan; WRD 2023 Table II.A.1
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: ARM 37.78.406; DPHHS TANF Policy Manual (TANF 602-1); 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SD
+      jurisdiction_layer: state
+      source_publication: South Dakota TANF State Plan; WRD 2023 Table II.A.1
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: ARSD 67:46:03:12; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VA
+      jurisdiction_layer: state
+      source_publication: Virginia VIEW TANF State Plan; WRD 2023 Table II.A.1
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 22 VAC 40-295-70; Va. Code § 63.2-614; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MD
+      jurisdiction_layer: state
+      source_publication: >-
+        Maryland TCA State Plan; WRD 2023 Table II.A.1 — 40% of gross earned
+        income for ongoing recipients
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: COMAR 07.03.03.13 § E(3)(b); 45 CFR § 260.30
+      value_cents: null
+      value_percent: 40
+      value_text: null
+    - end_date: null
+      jurisdiction_code: IN
+      jurisdiction_layer: state
+      source_publication: >-
+        Indiana TANF IMPACT State Plan; WRD 2023 Table II.A.1 — 75% of gross
+        earned income disregarded
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 470 IAC 10.3-4-4; Indiana DFR Policy Manual Ch. 3400; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 75
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CO
+      jurisdiction_layer: state
+      source_publication: >-
+        Colorado Works TANF State Plan; WRD 2023 Table II.A.1 — 67% of gross
+        earned income (ongoing and application)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 9 CCR 2503-6 § 3.606.2; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 67
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NC
+      jurisdiction_layer: state
+      source_publication: >-
+        North Carolina Work First TANF State Plan; WRD 2023 Table II.A.1 — 27.5%
+        (rounded to 28 for integer constraint)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 10A NCAC 71W .0408; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 28
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WV
+      jurisdiction_layer: state
+      source_publication: >-
+        West Virginia WV WORKS TANF State Plan; WRD 2023 Table II.A.1 — 40% of
+        gross earned income (ongoing)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: WV CSR 78-2; WV DHHR BFA Policy; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 40
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AL
+      jurisdiction_layer: state
+      source_publication: >-
+        Alabama TANF State Plan — 20% ongoing work expense disregard (100% for
+        first 12 months new employment; ongoing rate used here)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Alabama TANF ACES Policy Manual; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 20
+      value_text: null
+    - end_date: null
+      jurisdiction_code: HI
+      jurisdiction_layer: state
+      source_publication: >-
+        Hawaii TANF/TAONF State Plan; WRD 2023 — 20% standard deduction step
+        (sequential deductions apply; 20% is first step)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: HAR § 17-676-54.1; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 20
+      value_text: null
+    - end_date: null
+      jurisdiction_code: KY
+      jurisdiction_layer: state
+      source_publication: >-
+        Kentucky KTAP State Plan — 50% for first 6 months of employment
+        (time-limited; no ongoing disregard after 6 months)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 921 KAR 2:016 § 5; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SC
+      jurisdiction_layer: state
+      source_publication: >-
+        South Carolina Family Independence TANF State Plan — 50% first 4 months;
+        lower thereafter (first-phase rate used)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: SCDSS Family Independence Policy Manual § 8.12; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: LA
+      jurisdiction_layer: state
+      source_publication: >-
+        Louisiana FITAP State Plan — $900/month first 6 months (not captured
+        here); 50% ongoing standard rate used as approximation
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: La. R.S. 46:231.2; LAC 67:III; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NJ
+      jurisdiction_layer: state
+      source_publication: >-
+        New Jersey WFNJ State Plan — tiered: 100% month 1, 75% months 2–7, lower
+        after; 75% (phase 2) used as sustained ongoing rate
+      start_date: '2024-11-18'
+      status: approved
+      statutory_citation: N.J.A.C. 10:90-3.8, amended Nov 18, 2024; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 75
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MO
+      jurisdiction_layer: state
+      source_publication: >-
+        Missouri Beyond Welfare TANF State Plan — $30+1/3 months 1–4, $30 months
+        5–12, $0 after; 33% approximates the 1/3 remainder component
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 13 CSR 40-2.310(9)(A); 45 CFR § 260.30
+      value_cents: null
+      value_percent: 33
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AK
+      jurisdiction_layer: state
+      source_publication: >-
+        Alaska ATAP TANF State Plan — sliding scale over 5-year limit; 50% used
+        as reasonable approximation (admin must update per schedule)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 7 AAC 45; Alaska DPA Policy Manual § 760-2 B; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: UT
+      jurisdiction_layer: state
+      source_publication: >-
+        Utah TANF FEP State Plan — $100 flat + 50% of remainder (pct applies to
+        earned above flat)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Utah Admin. Code R986-200-239; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CA
+      jurisdiction_layer: state
+      source_publication: >-
+        California CalWORKs State Plan — $600 flat + 50% of remainder (pct
+        applies to earned above flat)
+      start_date: '2022-01-01'
+      status: approved
+      statutory_citation: Welf. & Inst. Code § 11451.5; MPP § 44-111.23; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DC
+      jurisdiction_layer: state
+      source_publication: >-
+        DC TANF State Plan — exact rate set by Mayoral rulemaking (DCMR Title
+        29); 50% used as placeholder pending direct DCMR lookup
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: D.C. Code § 4-205.11; DCMR Title 29; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NM
+      jurisdiction_layer: state
+      source_publication: >-
+        New Mexico NM Works TANF State Plan — $20+$65+50% of remainder; 50% used
+        for remainder component (flat portion not separately seeded here)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: NMAC 8.102; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: GA
+      jurisdiction_layer: state
+      source_publication: >-
+        Georgia WORKS TANF State Plan — $90 work expense + $30 + 1/3 remainder;
+        33% approximates 1/3-of-remainder dominant component
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: GA Rules & Regulations Subject 290-2-28; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 33
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WA
+      jurisdiction_layer: state
+      source_publication: >-
+        Washington WorkFirst TANF State Plan — $500 flat + 50% of remainder (pct
+        applies to earned above flat)
+      start_date: '2024-08-01'
+      status: approved
+      statutory_citation: WAC 388-450-0170, eff. Aug 1, 2024; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DE
+      jurisdiction_layer: state
+      source_publication: >-
+        Delaware WORKS TANF State Plan — $90 work expense + $30 + 1/3 remainder;
+        33% approximates 1/3-of-remainder dominant component
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: DSSM 4004; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 33
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MA
+      jurisdiction_layer: state
+      source_publication: >-
+        Massachusetts TAFDC State Plan — $200 flat WRE + 50% of remainder (pct
+        applies to earned above flat)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 106 CMR § 704.270 (WRE) + § 704.280 (EID); 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AZ
+      jurisdiction_layer: state
+      source_publication: >-
+        Arizona TPEP TANF State Plan — three-step sequential formula; 50% used
+        as best available approximation pending full A.A.C. R6-12-703 text
+        review
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: A.A.C. R6-12-703; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MN
+      jurisdiction_layer: state
+      source_publication: >-
+        Minnesota MFIP State Plan — $65 flat + 50% of remainder (pct applies to
+        earned above flat)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Minn. Stat. § 256J; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WI
+      jurisdiction_layer: state
+      source_publication: >-
+        Wisconsin W-2 TANF — no income-based EID; cash payment set by employment
+        position type (W-2 Transition/CSJ tier), not by earned income formula;
+        0% reflects no gross-pct disregard
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Wis. Admin. Code Ch. DCF 101; W-2 Manual §§ 3.2.1/3.2.8; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 0
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ND
+      jurisdiction_layer: state
+      source_publication: >-
+        North Dakota TEEM TANF State Plan — SEEA (27% or $180 first) then 50% of
+        remainder; 50% captures dominant second-step disregard
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: N.D. Admin. Code 75-02; NDAC Policy Ch. 400-19; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VT
+      jurisdiction_layer: state
+      source_publication: >-
+        Vermont Reach Up TANF State Plan — $350 flat + 25% of remainder
+        (pct=25%, NOT 50%)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: >-
+        33 V.S.A. § 1103(c)(1); DCF Reach Up Eligibility Rules § 2252.3; 45 CFR
+        § 260.30
+      value_cents: null
+      value_percent: 25
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ME
+      jurisdiction_layer: state
+      source_publication: >-
+        Maine ASPIRE TANF State Plan — $108 flat + 50% of remainder (pct applies
+        to earned above flat)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 10-144 C.M.R. Ch. 331; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: RI
+      jurisdiction_layer: state
+      source_publication: >-
+        Rhode Island Works TANF State Plan — $525 flat + 50% of remainder (pct
+        applies to earned above flat)
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 218 RICR 20-00-2.15; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 50
+      value_text: null
+    - end_date: null
+      jurisdiction_code: TN
+      jurisdiction_layer: state
+      source_publication: >-
+        Tennessee Families First — $250/month flat only; no percentage
+        component; pct=0
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: TN TANF State Plan (TDHS Families First); 45 CFR § 260.30
+      value_cents: null
+      value_percent: 0
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WY
+      jurisdiction_layer: state
+      source_publication: Wyoming POWER — flat dollar by AU size; no percentage component; pct=0
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: WY DFS POWER Policy Manual § 900; Table II; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 0
+      value_text: null
+tanf.tanf_eid_remainder_divisor:
+  description: TANF tanf_eid_remainder_divisor
+  values:
+    - end_date: null
+      jurisdiction_code: TX
+      jurisdiction_layer: state
+      source_publication: Texas Works TANF Policy Handbook, TWC FY2026; NCSL TANF EID Summary
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 1 Tex. Admin. Code § 372.334; 45 CFR § 260.30
+      value_cents: null
+      value_percent: null
+      value_text: '3'
+    - end_date: null
+      jurisdiction_code: IL
+      jurisdiction_layer: state
+      source_publication: Illinois TANF State Plan — IDHS FY2026; NCSL TANF EID Summary
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 89 Ill. Adm. Code § 112.90; 45 CFR § 260.30
+      value_cents: null
+      value_percent: null
+      value_text: '3'
+    - end_date: null
+      jurisdiction_code: OH
+      jurisdiction_layer: state
+      source_publication: Ohio Works First Policy Manual — ODJFS FY2026; NCSL TANF EID Summary
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: OAC § 5101:1-23-10; 45 CFR § 260.30
+      value_cents: null
+      value_percent: null
+      value_text: '2'
+tanf.tanf_gross_income_fpl_pct:
+  description: TANF tanf_gross_income_fpl_pct
+  values:
+    - end_date: null
+      jurisdiction_code: MD
+      jurisdiction_layer: state
+      source_publication: Maryland TANF State Plan (TCA) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Md. Code Regs. 07.03.03.08; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 185
+      value_text: null
+    - end_date: null
+      jurisdiction_code: PA
+      jurisdiction_layer: state
+      source_publication: Pennsylvania TANF State Plan (PA TANF) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 55 Pa. Code § 165.71; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VA
+      jurisdiction_layer: state
+      source_publication: Virginia TANF State Plan (VIEW) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Va. Code Ann. § 63.2-608; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 130
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CA
+      jurisdiction_layer: state
+      source_publication: California TANF State Plan (CalWORKs) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Welf. & Inst. Code § 11450; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 130
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DC
+      jurisdiction_layer: state
+      source_publication: DC TANF State Plan (TANF-DC) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: D.C. Code § 4-205.05; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 200
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NM
+      jurisdiction_layer: state
+      source_publication: New Mexico TANF State Plan (NM Works) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: N.M. Admin. Code 8.102.540; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 130
+      value_text: null
+    - end_date: null
+      jurisdiction_code: GA
+      jurisdiction_layer: state
+      source_publication: Georgia TANF State Plan (TANF-GA) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Ga. Code Ann. § 49-4-184; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 17
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WA
+      jurisdiction_layer: state
+      source_publication: Washington TANF State Plan (WorkFirst) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: WAC 388-478-0020; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 30
+      value_text: null
+    - end_date: null
+      jurisdiction_code: CO
+      jurisdiction_layer: state
+      source_publication: Colorado TANF State Plan (Colorado Works) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: C.R.S. § 26-2-714; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 130
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NJ
+      jurisdiction_layer: state
+      source_publication: New Jersey TANF State Plan (WFNJ/TANF) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: N.J.A.C. 10:90-3.2; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 30
+      value_text: null
+    - end_date: null
+      jurisdiction_code: DE
+      jurisdiction_layer: state
+      source_publication: Delaware TANF State Plan (TANF-DE) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Del. Code tit. 31 § 505; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 17
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MA
+      jurisdiction_layer: state
+      source_publication: Massachusetts TANF State Plan (TAFDC) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 106 C.M.R. 704.905; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 115
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NC
+      jurisdiction_layer: state
+      source_publication: North Carolina TANF State Plan (Work First) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: N.C. Gen. Stat. § 108A-27; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 49
+      value_text: null
+    - end_date: null
+      jurisdiction_code: TN
+      jurisdiction_layer: state
+      source_publication: Tennessee TANF State Plan (Families First) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Tenn. Code Ann. § 71-3-154; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 17
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AZ
+      jurisdiction_layer: state
+      source_publication: Arizona TANF State Plan (EMPOWER) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: A.A.C. R6-14-104; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 46
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MN
+      jurisdiction_layer: state
+      source_publication: Minnesota TANF State Plan (MFIP) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Minn. Stat. § 256J.24; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 74
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WI
+      jurisdiction_layer: state
+      source_publication: Wisconsin TANF State Plan (Wisconsin Works (W-2)) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Wis. Stat. § 49.148; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 115
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MT
+      jurisdiction_layer: state
+      source_publication: Montana TANF State Plan (TANF-MT) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: ARM 37.78.101; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 46
+      value_text: null
+    - end_date: null
+      jurisdiction_code: OR
+      jurisdiction_layer: state
+      source_publication: Oregon TANF State Plan (TANF-OR) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: OAR 461-160-0015; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 37
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WY
+      jurisdiction_layer: state
+      source_publication: Wyoming TANF State Plan (POWER) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Wyo. Stat. § 42-2-107; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 36
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ND
+      jurisdiction_layer: state
+      source_publication: North Dakota TANF State Plan (TAND) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: N.D. Cent. Code § 50-09-01; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 40
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SD
+      jurisdiction_layer: state
+      source_publication: South Dakota TANF State Plan (TANF-SD) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: S.D. Admin. R. 67:46:01; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 52
+      value_text: null
+    - end_date: null
+      jurisdiction_code: VT
+      jurisdiction_layer: state
+      source_publication: Vermont TANF State Plan (Reach Up) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: 33 V.S.A. § 1124; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 138
+      value_text: null
+    - end_date: null
+      jurisdiction_code: WV
+      jurisdiction_layer: state
+      source_publication: West Virginia TANF State Plan (WV WORKS) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: W. Va. Code § 9-3-1; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 35
+      value_text: null
+    - end_date: null
+      jurisdiction_code: KY
+      jurisdiction_layer: state
+      source_publication: Kentucky TANF State Plan (KTAP) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: KRS § 205.200; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 56
+      value_text: null
+    - end_date: null
+      jurisdiction_code: MO
+      jurisdiction_layer: state
+      source_publication: Missouri TANF State Plan (Beyond Welfare) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: § 208.040 RSMo; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 45
+      value_text: null
+    - end_date: null
+      jurisdiction_code: LA
+      jurisdiction_layer: state
+      source_publication: Louisiana TANF State Plan (FITAP) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: La. R.S. § 46:231; La. Admin. Code tit. 67 § 3365; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 15
+      value_text: null
+    - end_date: null
+      jurisdiction_code: SC
+      jurisdiction_layer: state
+      source_publication: South Carolina TANF State Plan (Family Independence) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: S.C. Code Ann. § 43-5-580; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 28
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AL
+      jurisdiction_layer: state
+      source_publication: Alabama TANF State Plan (TANF-AL) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Ala. Code § 38-4-6; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 20
+      value_text: null
+    - end_date: null
+      jurisdiction_code: NH
+      jurisdiction_layer: state
+      source_publication: New Hampshire TANF State Plan (Family Assistance) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: N.H. Rev. Stat. § 167:82; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 39
+      value_text: null
+    - end_date: null
+      jurisdiction_code: ME
+      jurisdiction_layer: state
+      source_publication: Maine TANF State Plan (TANF-ME) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Me. Rev. Stat. tit. 22 § 3762; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 46
+      value_text: null
+    - end_date: null
+      jurisdiction_code: AK
+      jurisdiction_layer: state
+      source_publication: Alaska TANF State Plan (ATAP) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: Alaska Stat. § 47.27.010; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 46
+      value_text: null
+    - end_date: null
+      jurisdiction_code: HI
+      jurisdiction_layer: state
+      source_publication: Hawaii TANF State Plan (TANF-HI) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: HRS § 346-53; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 45
+      value_text: null
+    - end_date: null
+      jurisdiction_code: RI
+      jurisdiction_layer: state
+      source_publication: Rhode Island TANF State Plan (FIP) — HHS ACF FY2026
+      start_date: '2025-10-01'
+      status: approved
+      statutory_citation: R.I. Gen. Laws § 40-5.1-9; 45 CFR § 260.30
+      value_cents: null
+      value_percent: 115
+      value_text: null

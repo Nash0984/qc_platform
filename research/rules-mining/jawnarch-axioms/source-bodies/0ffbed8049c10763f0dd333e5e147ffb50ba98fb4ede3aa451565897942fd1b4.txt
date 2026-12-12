@@ -1,0 +1,387 @@
+/**
+ * CHI city-program application routes — Task #11169
+ *
+ * Provides in-app application endpoints for the three Chicago city-funded
+ * programs that previously linked out to external portals:
+ *
+ *   POST /api/applications/chi-ubr          — Utility Billing Relief (MCC § 11-12-565)
+ *   POST /api/applications/chi-citykey      — Chicago CityKey (MCC § 2-8-130)
+ *   POST /api/applications/chi-emergency-aid — DFSS Emergency Assistance (MCC § 2-200-010)
+ *
+ * Each endpoint:
+ *   1. Validates the request body via a Zod schema
+ *   2. Creates a household + case record via applicationSubmissionService
+ *   3. Writes an audit log entry
+ *   4. Returns a confirmation number + next steps
+ *
+ * The case record program value uses the programEnum values added in the
+ * 20260714000000_task11169_chi_program_enum migration.
+ */
+import { z } from 'zod';
+import { Router, Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { validateBody } from '../../../middleware/validateBody';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { applicationSubmissionService } from '../../../../cases/applications/applicationSubmission.service';
+import { safeError } from '../../../utils/safeErrorMessage';
+import { logger } from '../../../shared/logger.service';
+import { getSubmissionNextSteps } from './submissionNextSteps';
+
+const router = Router({ mergeParams: true });
+
+const chiApplicantSchema = z.object({
+  firstName: z.string().min(1).max(100),
+  lastName: z.string().min(1).max(100),
+  dateOfBirth: z.string().optional(),
+  phone: z.string().max(20).optional(),
+  email: z.string().email().max(200).optional(),
+});
+
+const chiAddressSchema = z.object({
+  streetAddress: z.string().min(1).max(300),
+  unit: z.string().max(20).optional(),
+  city: z.string().default('Chicago'),
+  state: z.string().default('IL'),
+  zipCode: z.string().max(10).optional(),
+});
+
+const chiHouseholdSchema = z.object({
+  householdSize: z.coerce.number().min(1).max(20),
+  grossMonthlyIncome: z.coerce.number().min(0),
+});
+
+const chiUbrSchema = z.object({
+  applicant: chiApplicantSchema,
+  address: chiAddressSchema,
+  household: chiHouseholdSchema,
+  hasWaterSewerAccount: z.boolean(),
+  waterAccountNumber: z.string().max(30).optional(),
+  isChicagoResident: z.boolean(),
+  screenerSessionId: z.string().max(100).optional(),
+});
+
+const chiCitykeySchema = z.object({
+  applicant: chiApplicantSchema,
+  address: chiAddressSchema,
+  isChicagoResident: z.boolean(),
+  idDocumentType: z
+    .enum([
+      'state_id',
+      'passport',
+      'consular_id',
+      'birth_certificate',
+      'foreign_national_id',
+      'other',
+      'none',
+    ])
+    .optional(),
+  screenerSessionId: z.string().max(100).optional(),
+});
+
+const chiEmergencyAidSchema = z.object({
+  applicant: chiApplicantSchema,
+  address: chiAddressSchema,
+  household: chiHouseholdSchema,
+  hasDocumentedEmergency: z.boolean(),
+  emergencyDescription: z.string().min(1).max(1000),
+  emergencyType: z
+    .enum(['rent', 'utilities', 'food', 'medical', 'other'])
+    .optional(),
+  isChicagoResident: z.boolean(),
+  screenerSessionId: z.string().max(100).optional(),
+});
+
+router.post(
+  '/chi-ubr',
+  validateBody(chiUbrSchema),
+  asyncHandler(async (req: Request, res: Response, _next: NextFunction) => {
+    try {
+      const userId = req.user?.id || 'public_applicant';
+      const body = req.body as z.infer<typeof chiUbrSchema>;
+      const fullAddress = `${body.address.streetAddress}${body.address.unit ? ' ' + body.address.unit : ''}, ${body.address.city}, ${body.address.state}`;
+
+      const { household } =
+        await applicationSubmissionService.createHouseholdForMultiBenefit({
+          primaryUserId: userId,
+          address: fullAddress,
+          householdSize: body.household.householdSize,
+          totalMonthlyIncome: String(body.household.grossMonthlyIncome),
+          totalAssets: '0',
+          head: {
+            firstName: body.applicant.firstName,
+            lastName: body.applicant.lastName,
+            dateOfBirth: body.applicant.dateOfBirth || null,
+            ssnLastFour: null,
+            citizenshipStatus: 'citizen',
+            hasDisability: false,
+            employmentStatus: null,
+          },
+          additionalMembers: [],
+          primaryLanguageCode: null,
+        });
+
+      const newCase =
+        await applicationSubmissionService.submitMultiBenefitProgram({
+          householdId: household.id,
+          tenantId: req.tenant?.tenant?.id ?? null,
+          programKey: 'chi_ubr',
+          applicationData: {
+            applicant: body.applicant,
+            address: body.address,
+            household: body.household,
+            hasWaterSewerAccount: body.hasWaterSewerAccount,
+            waterAccountNumber: body.waterAccountNumber,
+            isChicagoResident: body.isChicagoResident,
+            screenerSessionId: body.screenerSessionId,
+            submittedAt: new Date().toISOString(),
+          },
+          uploadedBy: req.user?.id,
+        });
+
+      const confirmationNumber = `CHI-UBR-${newCase.id}-${Date.now().toString(36).toUpperCase()}`;
+
+      auditLogService
+        .log({
+          userId,
+          action: 'CHI_UBR_APPLICATION_SUBMITTED',
+          resource: 'case',
+          resourceId: String(newCase.id),
+          changesAfter: {
+            caseId: newCase.id,
+            householdId: household.id,
+            program: 'chi_ubr',
+            confirmationNumber,
+          },
+        })
+        .catch((err) =>
+          logger.error('[chi-ubr] Audit log write failed', { err }),
+        );
+
+      const nextSteps = await getSubmissionNextSteps(
+        'CHI_UBR_SUBMISSION_NEXT_STEPS',
+        [
+          'Your Utility Billing Relief application has been received.',
+          'The City of Chicago Department of Finance will review your application.',
+          'UBR typically reduces your water and sewer bill by 50% once approved.',
+          'You will be contacted at the information provided within 30 business days.',
+        ],
+      );
+
+      logger.info('[chi-ubr] Application submitted', {
+        caseId: newCase.id,
+        confirmationNumber,
+        tenantId: req.tenant?.tenant?.id,
+      });
+
+      return res.status(201).json({
+        success: true,
+        applicationId: String(newCase.id),
+        confirmationNumber,
+        program: 'chi_ubr',
+        programName: 'Chicago Utility Billing Relief (UBR)',
+        nextSteps,
+      });
+    } catch (err) {
+      logger.error('[chi-ubr] Application submission failed', { err });
+      return res.status(500).json({ success: false, error: safeError(err) });
+    }
+  }),
+);
+
+router.post(
+  '/chi-citykey',
+  validateBody(chiCitykeySchema),
+  asyncHandler(async (req: Request, res: Response, _next: NextFunction) => {
+    try {
+      const userId = req.user?.id || 'public_applicant';
+      const body = req.body as z.infer<typeof chiCitykeySchema>;
+      const fullAddress = `${body.address.streetAddress}${body.address.unit ? ' ' + body.address.unit : ''}, ${body.address.city}, ${body.address.state}`;
+
+      const { household } =
+        await applicationSubmissionService.createHouseholdForMultiBenefit({
+          primaryUserId: userId,
+          address: fullAddress,
+          householdSize: 1,
+          totalMonthlyIncome: '0',
+          totalAssets: '0',
+          head: {
+            firstName: body.applicant.firstName,
+            lastName: body.applicant.lastName,
+            dateOfBirth: body.applicant.dateOfBirth || null,
+            ssnLastFour: null,
+            citizenshipStatus: 'citizen',
+            hasDisability: false,
+            employmentStatus: null,
+          },
+          additionalMembers: [],
+          primaryLanguageCode: null,
+        });
+
+      const newCase =
+        await applicationSubmissionService.submitMultiBenefitProgram({
+          householdId: household.id,
+          tenantId: req.tenant?.tenant?.id ?? null,
+          programKey: 'chi_citykey',
+          applicationData: {
+            applicant: body.applicant,
+            address: body.address,
+            isChicagoResident: body.isChicagoResident,
+            idDocumentType: body.idDocumentType,
+            screenerSessionId: body.screenerSessionId,
+            submittedAt: new Date().toISOString(),
+          },
+          uploadedBy: req.user?.id,
+        });
+
+      const confirmationNumber = `CHI-KEY-${newCase.id}-${Date.now().toString(36).toUpperCase()}`;
+
+      auditLogService
+        .log({
+          userId,
+          action: 'CHI_CITYKEY_APPLICATION_SUBMITTED',
+          resource: 'case',
+          resourceId: String(newCase.id),
+          changesAfter: {
+            caseId: newCase.id,
+            householdId: household.id,
+            program: 'chi_citykey',
+            confirmationNumber,
+          },
+        })
+        .catch((err) =>
+          logger.error('[chi-citykey] Audit log write failed', { err }),
+        );
+
+      const nextSteps = await getSubmissionNextSteps(
+        'CHI_CITYKEY_SUBMISSION_NEXT_STEPS',
+        [
+          'Your Chicago CityKey application has been received.',
+          'The Chicago City Clerk Office will contact you to schedule an appointment.',
+          'Bring proof of Chicago residency and one form of ID to your appointment.',
+          'CityKey cards are typically issued same-day at the City Clerk Office.',
+        ],
+      );
+
+      logger.info('[chi-citykey] Application submitted', {
+        caseId: newCase.id,
+        confirmationNumber,
+        tenantId: req.tenant?.tenant?.id,
+      });
+
+      return res.status(201).json({
+        success: true,
+        applicationId: String(newCase.id),
+        confirmationNumber,
+        program: 'chi_citykey',
+        programName: 'Chicago CityKey',
+        nextSteps,
+      });
+    } catch (err) {
+      logger.error('[chi-citykey] Application submission failed', { err });
+      return res.status(500).json({ success: false, error: safeError(err) });
+    }
+  }),
+);
+
+router.post(
+  '/chi-emergency-aid',
+  validateBody(chiEmergencyAidSchema),
+  asyncHandler(async (req: Request, res: Response, _next: NextFunction) => {
+    try {
+      const userId = req.user?.id || 'public_applicant';
+      const body = req.body as z.infer<typeof chiEmergencyAidSchema>;
+      const fullAddress = `${body.address.streetAddress}${body.address.unit ? ' ' + body.address.unit : ''}, ${body.address.city}, ${body.address.state}`;
+
+      const { household } =
+        await applicationSubmissionService.createHouseholdForMultiBenefit({
+          primaryUserId: userId,
+          address: fullAddress,
+          householdSize: body.household.householdSize,
+          totalMonthlyIncome: String(body.household.grossMonthlyIncome),
+          totalAssets: '0',
+          head: {
+            firstName: body.applicant.firstName,
+            lastName: body.applicant.lastName,
+            dateOfBirth: body.applicant.dateOfBirth || null,
+            ssnLastFour: null,
+            citizenshipStatus: 'citizen',
+            hasDisability: false,
+            employmentStatus: null,
+          },
+          additionalMembers: [],
+          primaryLanguageCode: null,
+        });
+
+      const newCase =
+        await applicationSubmissionService.submitMultiBenefitProgram({
+          householdId: household.id,
+          tenantId: req.tenant?.tenant?.id ?? null,
+          programKey: 'chi_emergency_aid',
+          applicationData: {
+            applicant: body.applicant,
+            address: body.address,
+            household: body.household,
+            hasDocumentedEmergency: body.hasDocumentedEmergency,
+            emergencyDescription: body.emergencyDescription,
+            emergencyType: body.emergencyType,
+            isChicagoResident: body.isChicagoResident,
+            screenerSessionId: body.screenerSessionId,
+            submittedAt: new Date().toISOString(),
+          },
+          uploadedBy: req.user?.id,
+        });
+
+      const confirmationNumber = `CHI-EA-${newCase.id}-${Date.now().toString(36).toUpperCase()}`;
+
+      auditLogService
+        .log({
+          userId,
+          action: 'CHI_EMERGENCY_AID_APPLICATION_SUBMITTED',
+          resource: 'case',
+          resourceId: String(newCase.id),
+          changesAfter: {
+            caseId: newCase.id,
+            householdId: household.id,
+            program: 'chi_emergency_aid',
+            emergencyType: body.emergencyType,
+            confirmationNumber,
+          },
+        })
+        .catch((err) =>
+          logger.error('[chi-emergency-aid] Audit log write failed', { err }),
+        );
+
+      const nextSteps = await getSubmissionNextSteps(
+        'CHI_EMERGENCY_AID_SUBMISSION_NEXT_STEPS',
+        [
+          'Your DFSS Emergency Assistance application has been received.',
+          'A DFSS case manager will contact you within 1–3 business days.',
+          'For immediate crisis assistance, call the DFSS hotline at 312-744-5000.',
+          'Please have documentation of your emergency ready when contacted.',
+        ],
+      );
+
+      logger.info('[chi-emergency-aid] Application submitted', {
+        caseId: newCase.id,
+        confirmationNumber,
+        tenantId: req.tenant?.tenant?.id,
+      });
+
+      return res.status(201).json({
+        success: true,
+        applicationId: String(newCase.id),
+        confirmationNumber,
+        program: 'chi_emergency_aid',
+        programName: 'DFSS Emergency Assistance',
+        nextSteps,
+      });
+    } catch (err) {
+      logger.error('[chi-emergency-aid] Application submission failed', {
+        err,
+      });
+      return res.status(500).json({ success: false, error: safeError(err) });
+    }
+  }),
+);
+
+export default router;

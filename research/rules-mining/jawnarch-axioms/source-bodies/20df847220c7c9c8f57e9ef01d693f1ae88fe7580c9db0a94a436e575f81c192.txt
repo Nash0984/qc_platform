@@ -1,0 +1,628 @@
+import axios from 'axios';
+import { parseStringPromise } from 'xml2js';
+import { unifiedDocumentService as documentProcessor } from '../../../documents/verification/UnifiedDocumentService';
+import type { InsertDocument } from '../../../documents/schema/documents.schema';
+import { db } from '../../../api/db';
+import { documents } from '../../../documents/schema/documents.schema';
+import { policySources } from '../schema/policy.schema';
+import { eq, and } from 'drizzle-orm';
+import { createLogger } from '../../../api/shared/logger.service';
+
+const logger = createLogger('ECFRBulkDownloader');
+
+/**
+ * eCFR Bulk Downloader Service
+ *
+ * Downloads official SNAP regulations (7 CFR Part 273) from GovInfo bulk XML repository
+ * instead of web scraping. Provides authoritative, structured data directly from the
+ * Electronic Code of Federal Regulations.
+ *
+ * Data Source: https://www.govinfo.gov/bulkdata/ECFR/title-7/
+ * Format: Official USLM XML (United States Legislative Markup)
+ * Coverage: Complete Title 7 CFR with daily updates
+ */
+
+interface ECFRDownloadResult {
+  success: boolean;
+  documentIds: string[];
+  sectionsProcessed: number;
+  error?: string;
+}
+
+interface ECFRSection {
+  number: string;
+  subject: string;
+  content: string;
+  xmlStructure: Record<string, unknown>;
+}
+
+class ECFRBulkDownloader {
+  private readonly ECFR_TITLE_7_URL =
+    'https://www.govinfo.gov/bulkdata/ECFR/title-7/ECFR-title7.xml';
+  private readonly SNAP_PART = '273'; // 7 CFR Part 273
+
+  /**
+   * Download and process 7 CFR Part 273 (SNAP regulations)
+   */
+  async downloadSNAPRegulations(
+    benefitProgramId?: number | string,
+  ): Promise<ECFRDownloadResult> {
+    try {
+      logger.info('Downloading 7 CFR Title 7 from GovInfo...');
+
+      // Download XML
+      const response = await axios.get(this.ECFR_TITLE_7_URL, {
+        timeout: 300000, // 5 minutes for 41MB file
+        responseType: 'text',
+      });
+
+      logger.info('Downloaded Title 7 CFR XML, parsing...');
+
+      // Parse XML
+      const parsed = await parseStringPromise(response.data, {
+        trim: true,
+        explicitArray: false,
+        mergeAttrs: true,
+      });
+
+      // Extract Part 273 sections
+      const sections = this.extractPart273Sections(parsed);
+      logger.info('Extracted sections from Part 273', {
+        count: sections.length,
+      });
+
+      // Process each section through documentProcessor
+      const documentIds: string[] = [];
+
+      // Get last modified timestamp for update comparison
+      const headResponse = await axios.head(this.ECFR_TITLE_7_URL);
+      const lastModifiedHeader = headResponse.headers['last-modified'];
+      const remoteLastModified = lastModifiedHeader
+        ? new Date(lastModifiedHeader)
+        : new Date();
+
+      for (const section of sections) {
+        // Check for existing section - CRITICAL FIX: Must check both sectionNumber AND sourceUrl
+        // to avoid false matches with Maryland documents that have same section numbers
+        const existingDocs = await db
+          .select()
+          .from(documents)
+          .where(
+            and(
+              eq(documents.sectionNumber, section.number),
+              eq(documents.sourceUrl, this.ECFR_TITLE_7_URL),
+            ),
+          )
+          .limit(1);
+
+        const existingDoc = existingDocs[0];
+
+        // Skip if section exists and is current
+        if (
+          existingDoc &&
+          existingDoc.lastModifiedAt &&
+          existingDoc.lastModifiedAt >= remoteLastModified
+        ) {
+          logger.debug('Skipping section - already current', {
+            section: `7 CFR § 273.${section.number}`,
+          });
+          documentIds.push(existingDoc.id);
+          continue;
+        }
+
+        const filename = `7-CFR-273-${section.number}.txt`;
+        const buffer = Buffer.from(section.content, 'utf8');
+
+        // Upload content to object storage
+        const { ObjectStorageService } =
+          await import('./../../../api/objectStorage.ts');
+        const objectStorageService = new ObjectStorageService();
+        let objectPath: string;
+        try {
+          objectPath = await objectStorageService.uploadObject(
+            buffer,
+            'text/plain',
+          );
+        } catch (uploadError: unknown) {
+          logger.error('Upload failed for section', {
+            sectionNumber: section.number,
+            status:
+              uploadError instanceof Error
+                ? uploadError.message
+                : String(uploadError),
+          });
+          continue;
+        }
+
+        if (existingDoc) {
+          // Update existing document
+          const [updatedDoc] = await db
+            .update(documents)
+            .set({
+              objectPath: objectPath,
+              fileSize: buffer.length,
+              lastModifiedAt: remoteLastModified,
+              downloadedAt: new Date(),
+              updatedAt: new Date(),
+              status: 'uploaded',
+              metadata: {
+                regulation: '7 CFR § 273.' + section.number,
+                subject: section.subject,
+                source: 'eCFR GovInfo Bulk XML',
+                part: this.SNAP_PART,
+                title: '7',
+              },
+            })
+            .where(eq(documents.id, existingDoc.id))
+            .returning();
+
+          // Re-process through RAG pipeline
+          await documentProcessor.processDocument(updatedDoc.id);
+          documentIds.push(updatedDoc.id);
+          logger.info('Updated CFR section', {
+            section: `7 CFR § 273.${section.number}`,
+            subject: section.subject,
+          });
+        } else {
+          // Create new document record
+          const docRecord: Partial<InsertDocument> = {
+            fileName: filename,
+            documentType: 'federal_regulation',
+            originalName: `7 CFR § 273.${section.number} - ${section.subject}`,
+            objectPath: objectPath,
+            documentTypeId: await this.getDocumentTypeId('POLICY_MANUAL'),
+            benefitProgramId:
+              benefitProgramId != null ? String(benefitProgramId) : undefined,
+            fileSize: buffer.length,
+            mimeType: 'text/plain',
+            status: 'uploaded',
+            sourceUrl: this.ECFR_TITLE_7_URL,
+            downloadedAt: new Date(),
+            isGoldenSource: true,
+            sectionNumber: section.number,
+            lastModifiedAt: remoteLastModified,
+            metadata: {
+              regulation: '7 CFR § 273.' + section.number,
+              subject: section.subject,
+              source: 'eCFR GovInfo Bulk XML',
+              part: this.SNAP_PART,
+              title: '7',
+            },
+          };
+
+          // Store in database
+          const [doc] = await db
+            .insert(documents)
+            .values(docRecord as InsertDocument)
+            .returning();
+
+          // Process through RAG pipeline
+          await documentProcessor.processDocument(doc.id);
+
+          documentIds.push(doc.id);
+          logger.info('Created CFR section', {
+            section: `7 CFR § 273.${section.number}`,
+            subject: section.subject,
+          });
+        }
+      }
+
+      // Update policy source sync status
+      await this.updatePolicySourceStatus(benefitProgramId, documentIds.length);
+
+      return {
+        success: true,
+        documentIds,
+        sectionsProcessed: sections.length,
+      };
+    } catch (error) {
+      logger.error('Error downloading eCFR', error as Error);
+      return {
+        success: false,
+        documentIds: [],
+        sectionsProcessed: 0,
+        error: (error as Error).message,
+      };
+    }
+  }
+
+  /**
+   * Extract Part 273 (SNAP) sections from parsed XML
+   */
+  private extractPart273Sections(
+    parsed: Record<string, unknown>,
+  ): ECFRSection[] {
+    const sections: ECFRSection[] = [];
+    type XmlN = Record<string, unknown>;
+
+    try {
+      // Debug: Log XML root structure for diagnostics
+      logger.debug('XML Root', { keys: Object.keys(parsed).join(', ') });
+
+      // GovInfo eCFR XML structure: DLPSTEXTCLASS > TEXT > BODY > ECFRBRWS > DIV1 (TYPE="TITLE")
+      // ECFRBRWS is an array of volumes - we need to search ALL volumes for Part 273
+      let part273: XmlN | null = null;
+
+      const dlps = parsed.DLPSTEXTCLASS as XmlN | undefined;
+      const dlpsText = dlps?.TEXT as XmlN | undefined;
+      const dlpsBody = dlpsText?.BODY as XmlN | undefined;
+
+      // Pattern 1: DLPSTEXTCLASS > TEXT > BODY > ECFRBRWS (GovInfo structure)
+      if (dlpsBody?.ECFRBRWS) {
+        const ecfrbrws = Array.isArray(dlpsBody.ECFRBRWS)
+          ? (dlpsBody.ECFRBRWS as XmlN[])
+          : [dlpsBody.ECFRBRWS as XmlN];
+
+        logger.debug('Found volumes in ECFRBRWS array', {
+          count: ecfrbrws.length,
+        });
+
+        // Search through all volumes for Part 273
+        for (let i = 0; i < ecfrbrws.length; i++) {
+          const volume = ecfrbrws[i] as XmlN;
+          const div1 = volume?.DIV1 as XmlN | undefined;
+          if (div1?.TYPE === 'TITLE') {
+            const volumeTitle = div1;
+            const volumeName = volumeTitle.HEAD || `Volume ${i + 1}`;
+
+            // Find all parts in this volume
+            const parts = this.findParts(volumeTitle);
+            logger.debug('Found parts in volume', {
+              volumeNumber: i + 1,
+              volumeName,
+              partCount: parts.length,
+            });
+
+            // Check if Part 273 is in this volume
+            part273 =
+              parts.find((p) => this.getPartNumber(p) === this.SNAP_PART) ||
+              null;
+
+            if (part273) {
+              logger.info('Found Part 273', { volumeNumber: i + 1 });
+              break;
+            }
+          }
+        }
+      }
+      // Pattern 2: ECFR > TITLE (legacy format - single volume)
+      else if ((parsed.ECFR as XmlN | undefined)?.TITLE) {
+        const title = (parsed.ECFR as XmlN).TITLE as XmlN;
+        logger.debug('Found TITLE via parsed.ECFR.TITLE');
+        const parts = this.findParts(title);
+        logger.debug('Found total parts', { count: parts.length });
+        part273 =
+          parts.find((p) => this.getPartNumber(p) === this.SNAP_PART) || null;
+      }
+      // Pattern 3: Direct TITLE root
+      else if (parsed?.TITLE) {
+        const title = parsed.TITLE as XmlN;
+        logger.debug('Found TITLE via parsed.TITLE');
+        const parts = this.findParts(title);
+        logger.debug('Found total parts', { count: parts.length });
+        part273 =
+          parts.find((p) => this.getPartNumber(p) === this.SNAP_PART) || null;
+      }
+      // Pattern 4: CFR > TITLE
+      else if ((parsed.CFR as XmlN | undefined)?.TITLE) {
+        const title = (parsed.CFR as XmlN).TITLE as XmlN;
+        logger.debug('Found TITLE via parsed.CFR.TITLE');
+        const parts = this.findParts(title);
+        logger.debug('Found total parts', { count: parts.length });
+        part273 =
+          parts.find((p) => this.getPartNumber(p) === this.SNAP_PART) || null;
+      }
+      // Pattern 5: USLM > TITLE (United States Legislative Markup)
+      else if ((parsed.USLM as XmlN | undefined)?.TITLE) {
+        const title = (parsed.USLM as XmlN).TITLE as XmlN;
+        logger.debug('Found TITLE via parsed.USLM.TITLE');
+        const parts = this.findParts(title);
+        logger.debug('Found total parts', { count: parts.length });
+        part273 =
+          parts.find((p) => this.getPartNumber(p) === this.SNAP_PART) || null;
+      }
+
+      if (!part273) {
+        logger.warn('Could not find Part 273 in any volume');
+        return sections;
+      }
+
+      logger.info('Found Part 273, extracting sections...');
+
+      // Extract all sections from Part 273
+      const sectionElements = this.findSections(part273);
+      logger.debug('Found section elements in Part 273', {
+        count: sectionElements.length,
+      });
+
+      for (const sectionEl of sectionElements) {
+        const section = this.parseSection(sectionEl);
+        if (section) {
+          sections.push(section);
+        }
+      }
+    } catch (error) {
+      logger.error('Error extracting Part 273 sections', error as Error);
+    }
+
+    return sections;
+  }
+
+  /**
+   * Recursively find all PART elements in XML
+   * GovInfo uses DIV5 elements with TYPE="PART"
+   */
+  private findParts(obj: Record<string, unknown>): Record<string, unknown>[] {
+    const parts: Record<string, unknown>[] = [];
+
+    // GovInfo structure: DIV5 with TYPE="PART"
+    if (obj?.DIV5) {
+      const div5s = Array.isArray(obj.DIV5) ? obj.DIV5 : [obj.DIV5];
+      for (const div of div5s) {
+        if (div?.TYPE === 'PART') {
+          parts.push(div);
+        }
+      }
+    }
+
+    // Legacy structure: direct PART elements
+    if (obj?.PART) {
+      if (Array.isArray(obj.PART)) {
+        parts.push(...(obj.PART as Record<string, unknown>[]));
+      } else {
+        parts.push(obj.PART as Record<string, unknown>);
+      }
+    }
+
+    // Recurse into child elements
+    for (const key in obj) {
+      if (typeof obj[key] === 'object' && obj[key] !== null) {
+        parts.push(...this.findParts(obj[key] as Record<string, unknown>));
+      }
+    }
+
+    return parts;
+  }
+
+  /**
+   * Extract part number from PART element
+   */
+  private getPartNumber(part: Record<string, unknown>): string {
+    return String(part?.N || part?.number || part?.NUM || '');
+  }
+
+  /**
+   * Find all SECTION elements within a PART
+   * GovInfo uses DIV6/DIV8 elements with TYPE="SECTION"
+   */
+  private findSections(
+    part: Record<string, unknown>,
+  ): Record<string, unknown>[] {
+    const sections: Record<string, unknown>[] = [];
+
+    // GovInfo structure: Look for DIV elements with TYPE="SECTION"
+    for (const key in part) {
+      if (key.match(/^DIV\d+$/)) {
+        const divs = Array.isArray(part[key]) ? part[key] : [part[key]];
+        for (const div of divs) {
+          if (div?.TYPE === 'SECTION') {
+            sections.push(div);
+          }
+          // Sections might be nested within subparts
+          if (div?.TYPE === 'SUBPART') {
+            sections.push(...this.findSections(div));
+          }
+        }
+      }
+    }
+
+    // Legacy structure: direct SECTION elements
+    if (part?.SECTION) {
+      if (Array.isArray(part.SECTION)) {
+        sections.push(...(part.SECTION as Record<string, unknown>[]));
+      } else {
+        sections.push(part.SECTION as Record<string, unknown>);
+      }
+    }
+
+    // Some XML structures nest sections in SUBPART
+    for (const key in part) {
+      const subpart = part[key] as Record<string, unknown> | undefined;
+      if (key.includes('SUBPART') && subpart?.SECTION) {
+        const subpartSections = Array.isArray(subpart.SECTION)
+          ? (subpart.SECTION as Record<string, unknown>[])
+          : [subpart.SECTION as Record<string, unknown>];
+        sections.push(...subpartSections);
+      }
+    }
+
+    return sections;
+  }
+
+  /**
+   * Parse individual SECTION element to extract content
+   * GovInfo uses DIV elements with N attribute for section number
+   */
+  private parseSection(sectionEl: Record<string, unknown>): ECFRSection | null {
+    try {
+      // GovInfo: N attribute contains full section number (e.g., "273.1")
+      // We need to extract just the subsection number after "273."
+      const fullNumber = String(
+        sectionEl?.N || sectionEl?.number || sectionEl?.NUM || '',
+      );
+      const sectionNumber = fullNumber.includes('.')
+        ? fullNumber.split('.').pop() || fullNumber
+        : fullNumber;
+
+      const subjectRaw = sectionEl?.SUBJECT || sectionEl?.HEAD || '';
+      const subject =
+        typeof subjectRaw === 'object' && subjectRaw !== null
+          ? String((subjectRaw as Record<string, unknown>)._ || '') ||
+            String(subjectRaw)
+          : String(subjectRaw || '');
+
+      // Extract text content recursively
+      const content = this.extractTextContent(sectionEl);
+
+      if (!sectionNumber || !content) {
+        logger.warn('Skipping section - missing number or content', {
+          fullNumber,
+        });
+        return null;
+      }
+
+      return {
+        number: sectionNumber,
+        subject,
+        content,
+        xmlStructure: sectionEl,
+      };
+    } catch (error) {
+      logger.error('Error parsing section', error as Error);
+      return null;
+    }
+  }
+
+  /**
+   * Recursively extract all text content from XML element
+   */
+  private extractTextContent(obj: unknown, depth = 0): string {
+    if (typeof obj === 'string') {
+      return obj.trim();
+    }
+
+    if (typeof obj !== 'object' || obj === null) {
+      return '';
+    }
+
+    let text = '';
+    const objRecord = obj as Record<string, unknown>;
+
+    // Handle text content
+    if (objRecord._ && typeof objRecord._ === 'string') {
+      text += objRecord._.trim() + ' ';
+    }
+
+    // Handle P (paragraph), EXTRACT, and other text elements
+    const textElements = ['P', 'EXTRACT', 'FP', 'NOTE', 'HD', 'SUBJECT'];
+    for (const elem of textElements) {
+      if (objRecord[elem]) {
+        const content = Array.isArray(objRecord[elem])
+          ? (objRecord[elem] as unknown[])
+              .map((e) => this.extractTextContent(e, depth + 1))
+              .join('\n')
+          : this.extractTextContent(objRecord[elem], depth + 1);
+        text += content + '\n';
+      }
+    }
+
+    // Recurse into other elements (avoid infinite loops)
+    if (depth < 10) {
+      for (const key in objRecord) {
+        if (
+          !textElements.includes(key) &&
+          key !== '_' &&
+          typeof objRecord[key] === 'object'
+        ) {
+          text += this.extractTextContent(objRecord[key], depth + 1);
+        }
+      }
+    }
+
+    return text.trim();
+  }
+
+  /**
+   * Get or create document type ID
+   */
+  private async getDocumentTypeId(code: string): Promise<string | undefined> {
+    const { documentTypes } =
+      await import('../../../documents/schema/documents.schema');
+    const [docType] = await db
+      .select()
+      .from(documentTypes)
+      .where(eq(documentTypes.code, code))
+      .limit(1);
+    return docType?.id;
+  }
+
+  /**
+   * Update policy source sync status
+   */
+  private async updatePolicySourceStatus(
+    benefitProgramId: number | string | undefined,
+    count: number,
+  ): Promise<void> {
+    if (!benefitProgramId) return;
+    try {
+      const [source] = await db
+        .select()
+        .from(policySources)
+        .where(eq(policySources.benefitProgramId, String(benefitProgramId)))
+        .limit(1);
+
+      if (source) {
+        await db
+          .update(policySources)
+          .set({
+            lastSyncAt: new Date(),
+            lastSuccessfulSyncAt: new Date(),
+            syncStatus: 'success',
+            documentCount: count,
+            updatedAt: new Date(),
+          })
+          .where(eq(policySources.id, source.id));
+      }
+    } catch (error) {
+      logger.error('Error updating policy source status', error as Error);
+    }
+  }
+
+  /**
+   * Check for updates to eCFR Title 7
+   */
+  async checkForUpdates(
+    benefitProgramId?: number | string,
+  ): Promise<{ hasUpdate: boolean; lastModified: Date | null }> {
+    try {
+      // Get current Last-Modified from GovInfo
+      const response = await axios.head(this.ECFR_TITLE_7_URL);
+      const lastModifiedHeader = response.headers['last-modified'];
+      const remoteLastModified = lastModifiedHeader
+        ? new Date(lastModifiedHeader)
+        : null;
+
+      if (!remoteLastModified) {
+        return { hasUpdate: false, lastModified: null };
+      }
+
+      // Get last sync time from policy sources
+      let localLastSync: Date | null = null;
+      if (benefitProgramId) {
+        const [source] = await db
+          .select()
+          .from(policySources)
+          .where(eq(policySources.benefitProgramId, String(benefitProgramId)))
+          .limit(1);
+
+        localLastSync = source?.lastSuccessfulSyncAt || null;
+      }
+
+      // Compare timestamps
+      const hasUpdate = !localLastSync || remoteLastModified > localLastSync;
+
+      return {
+        hasUpdate,
+        lastModified: remoteLastModified,
+      };
+    } catch (error) {
+      logger.error('Error checking for updates', error as Error);
+      return {
+        hasUpdate: false,
+        lastModified: null,
+      };
+    }
+  }
+}
+
+export const ecfrBulkDownloader = new ECFRBulkDownloader();

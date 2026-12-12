@@ -1,0 +1,561 @@
+/**
+ * Document Verdict Engine
+ * JAWN v10.7.0 Federal Standard
+ *
+ * Synthesises a multi-program, jurisdiction-aware verdict for a stored document
+ * without re-invoking Gemini OCR. Operates on already-extracted data from the
+ * `documents` table and optionally persists results to `document_verifications`.
+ *
+ * Staleness windows mirror the Z3 document-validation axioms:
+ *   fr_fed_doc_income_30d      → income docs, federal, 30 days
+ *   fr_fed_doc_utility_bill_90d → utility docs, federal fallback, 90 days
+ *   fr_pa_doc_utility_bill_60d  → utility docs, PA/PHL, 60 days
+ *   fr_md_doc_utility_bill_30d  → utility docs, MD, 30 days
+ *   fr_fed_doc_id_not_expired   → identity docs, expiry date check
+ *   fr_fed_doc_abawd_work_verification → work hours ≥ 80
+ *
+ * Does NOT call Z3 or hybridGateway directly — all flows through
+ * DocumentProofValidationService or internal staleness/suitability logic.
+ */
+
+import { db } from '../../api/db';
+import { documents } from '../schema/documents.schema';
+import { documentVerifications } from '../schema/documents.schema';
+import { eq, and } from 'drizzle-orm';
+import { createLogger } from '../../api/shared/logger.service';
+import type { DocumentSubType } from '../../engine/neural/documentVision/types';
+import type { ProofRequirementType } from './documentProofValidation.service';
+
+const logger = createLogger('documentVerdictEngine');
+
+export type VerdictOutcome = 'ACCEPTED' | 'REJECTED' | 'NEEDS_REVIEW';
+
+export interface DocumentVerdictInput {
+  documentId: string;
+  jurisdictionCode: string;
+  programCodes?: string[];
+  persist?: boolean;
+}
+
+export interface RequirementResult {
+  requirementType: ProofRequirementType;
+  programCode: string;
+  status: 'satisfied' | 'rejected' | 'needs_review';
+  citation: string;
+  reason?: string;
+}
+
+export interface DocumentVerdict {
+  verdict: VerdictOutcome;
+  documentId: string;
+  jurisdiction: string;
+  programsSatisfied: string[];
+  programsRejected: string[];
+  qualityScore: number;
+  requirementResults: RequirementResult[];
+  plainLanguageSummary: string;
+  evaluatedAt: string;
+}
+
+export const STALENESS_DAYS: Record<
+  string,
+  Record<ProofRequirementType, number>
+> = {
+  MD: {
+    INCOME_VERIFICATION: 30,
+    UTILITY_EXPENSE: 30,
+    RESIDENCE_VERIFICATION: 30,
+    IDENTITY_VERIFICATION: 0,
+    ABAWD_WORK_REQUIREMENT: 30,
+    ABAWD_EXEMPTION: 365,
+    MEDICAL_EXPENSE: 365,
+    DEPENDENT_CARE_EXPENSE: 365,
+    TAX_DOCUMENT: 730,
+    CITIZENSHIP_STATUS: 0,
+    HEALTH_DOCUMENT: 365,
+    SHELTER_DOCUMENT: 90,
+  },
+  PA: {
+    INCOME_VERIFICATION: 30,
+    UTILITY_EXPENSE: 60,
+    RESIDENCE_VERIFICATION: 60,
+    IDENTITY_VERIFICATION: 0,
+    ABAWD_WORK_REQUIREMENT: 30,
+    ABAWD_EXEMPTION: 365,
+    MEDICAL_EXPENSE: 365,
+    DEPENDENT_CARE_EXPENSE: 365,
+    TAX_DOCUMENT: 730,
+    CITIZENSHIP_STATUS: 0,
+    HEALTH_DOCUMENT: 365,
+    SHELTER_DOCUMENT: 90,
+  },
+  PHL: {
+    INCOME_VERIFICATION: 30,
+    UTILITY_EXPENSE: 60,
+    RESIDENCE_VERIFICATION: 60,
+    IDENTITY_VERIFICATION: 0,
+    ABAWD_WORK_REQUIREMENT: 30,
+    ABAWD_EXEMPTION: 365,
+    MEDICAL_EXPENSE: 365,
+    DEPENDENT_CARE_EXPENSE: 365,
+    TAX_DOCUMENT: 730,
+    CITIZENSHIP_STATUS: 0,
+    HEALTH_DOCUMENT: 365,
+    SHELTER_DOCUMENT: 90,
+  },
+};
+
+export const STALENESS_DAYS_FEDERAL: Record<ProofRequirementType, number> = {
+  INCOME_VERIFICATION: 30,
+  UTILITY_EXPENSE: 90,
+  RESIDENCE_VERIFICATION: 90,
+  IDENTITY_VERIFICATION: 0,
+  ABAWD_WORK_REQUIREMENT: 30,
+  ABAWD_EXEMPTION: 365,
+  MEDICAL_EXPENSE: 365,
+  DEPENDENT_CARE_EXPENSE: 365,
+  TAX_DOCUMENT: 730,
+  CITIZENSHIP_STATUS: 0,
+  HEALTH_DOCUMENT: 365,
+  SHELTER_DOCUMENT: 90,
+};
+
+function getStalenessWindowDays(
+  requirementType: ProofRequirementType,
+  jurisdictionCode: string,
+): number {
+  const jur = jurisdictionCode.toUpperCase();
+  const jurisdictionOverrides = STALENESS_DAYS[jur];
+  if (jurisdictionOverrides) {
+    return (
+      jurisdictionOverrides[requirementType] ??
+      STALENESS_DAYS_FEDERAL[requirementType]
+    );
+  }
+  return STALENESS_DAYS_FEDERAL[requirementType];
+}
+
+const CITATIONS: Record<ProofRequirementType, string> = {
+  INCOME_VERIFICATION: '7 CFR 273.2(f)(3)',
+  IDENTITY_VERIFICATION: '7 CFR 273.2(f)(1)(i)',
+  RESIDENCE_VERIFICATION: '7 CFR 273.2(f)(1)(ii)',
+  ABAWD_WORK_REQUIREMENT: '7 CFR 273.24(a)(1)',
+  ABAWD_EXEMPTION: '7 CFR 273.24(c)',
+  UTILITY_EXPENSE: '7 CFR 273.9(d)(6)(ii)',
+  MEDICAL_EXPENSE: '7 CFR 273.9(d)(3)',
+  DEPENDENT_CARE_EXPENSE: '7 CFR 273.9(d)(4)',
+  TAX_DOCUMENT: 'IRS Pub 1345; 26 U.S.C. § 6011',
+  CITIZENSHIP_STATUS: '7 CFR 273.4; 8 CFR 235.3',
+  HEALTH_DOCUMENT:
+    '42 CFR 435.952 (Medicaid); 7 CFR 246.7 (WIC); 20 CFR 416.912 (SSI disability)',
+  SHELTER_DOCUMENT:
+    '24 CFR 982 (Section 8 HCV); 45 CFR 261.2 (TANF emergency housing); 10 CFR 440 (LIHEAP)',
+};
+
+export const DOC_TYPE_TO_REQUIREMENTS: Record<string, ProofRequirementType[]> =
+  {
+    PAYSTUB: ['INCOME_VERIFICATION', 'ABAWD_WORK_REQUIREMENT'],
+    W2: ['INCOME_VERIFICATION', 'TAX_DOCUMENT'],
+    TAX_RETURN: ['INCOME_VERIFICATION', 'TAX_DOCUMENT'],
+    SSA_AWARD_LETTER: ['INCOME_VERIFICATION', 'ABAWD_EXEMPTION'],
+    UNEMPLOYMENT_STATEMENT: ['INCOME_VERIFICATION'],
+    SELF_EMPLOYMENT_LEDGER: ['INCOME_VERIFICATION'],
+    BANK_STATEMENT: ['INCOME_VERIFICATION'],
+    UTILITY_BILL: ['UTILITY_EXPENSE', 'RESIDENCE_VERIFICATION'],
+    WATER_ACCOUNT_STATEMENT: ['UTILITY_EXPENSE', 'RESIDENCE_VERIFICATION'],
+    RENT_RECEIPT: ['RESIDENCE_VERIFICATION'],
+    LEASE_AGREEMENT: ['RESIDENCE_VERIFICATION'],
+    MORTGAGE_STATEMENT: ['RESIDENCE_VERIFICATION'],
+    PROPERTY_TAX: ['RESIDENCE_VERIFICATION'],
+    PROPERTY_DEED: ['RESIDENCE_VERIFICATION'],
+    SECTION_8_LETTER: ['RESIDENCE_VERIFICATION'],
+    HOUSING_AUTHORITY_LETTER: ['RESIDENCE_VERIFICATION'],
+    MEDICAL_BILL: ['MEDICAL_EXPENSE', 'ABAWD_EXEMPTION'],
+    PRESCRIPTION_RECEIPT: ['MEDICAL_EXPENSE'],
+    DAYCARE_INVOICE: ['DEPENDENT_CARE_EXPENSE'],
+    SCHOOL_TUITION: ['DEPENDENT_CARE_EXPENSE'],
+    DRIVERS_LICENSE: ['IDENTITY_VERIFICATION'],
+    STATE_ID: ['IDENTITY_VERIFICATION'],
+    BIRTH_CERTIFICATE: ['IDENTITY_VERIFICATION', 'CITIZENSHIP_STATUS'],
+    SOCIAL_SECURITY_CARD: ['IDENTITY_VERIFICATION', 'CITIZENSHIP_STATUS'],
+    PASSPORT: ['IDENTITY_VERIFICATION', 'CITIZENSHIP_STATUS'],
+    GREEN_CARD: ['IDENTITY_VERIFICATION', 'CITIZENSHIP_STATUS'],
+    EAD: ['IDENTITY_VERIFICATION', 'CITIZENSHIP_STATUS'],
+    I94_ARRIVAL: ['IDENTITY_VERIFICATION', 'CITIZENSHIP_STATUS'],
+    TRIBAL_ENROLLMENT: ['IDENTITY_VERIFICATION', 'CITIZENSHIP_STATUS'],
+    DD214: ['IDENTITY_VERIFICATION', 'ABAWD_EXEMPTION'],
+    VA_AWARD_LETTER: ['INCOME_VERIFICATION', 'ABAWD_EXEMPTION'],
+    '1099_G': ['INCOME_VERIFICATION', 'TAX_DOCUMENT'],
+    SSA_1099: ['INCOME_VERIFICATION', 'TAX_DOCUMENT'],
+    IRS_TAX_TRANSCRIPT: ['INCOME_VERIFICATION', 'TAX_DOCUMENT'],
+    CHILD_SUPPORT_ORDER: ['INCOME_VERIFICATION'],
+    SCHEDULE_C: ['INCOME_VERIFICATION', 'TAX_DOCUMENT'],
+    SCHEDULE_SE: ['INCOME_VERIFICATION', 'TAX_DOCUMENT'],
+    CITY_WAGE_TAX_RETURN: ['TAX_DOCUMENT'],
+    HANDWRITTEN_STATEMENT: ['INCOME_VERIFICATION', 'RESIDENCE_VERIFICATION'],
+    SNAP_NOTICE: [],
+    MEDICAID_CARD: [],
+    SSI_NOTICE: ['INCOME_VERIFICATION', 'ABAWD_EXEMPTION'],
+  };
+
+const IDENTITY_SUBTYPES = new Set<string>([
+  'DRIVERS_LICENSE',
+  'STATE_ID',
+  'PASSPORT',
+  'GREEN_CARD',
+  'EAD',
+]);
+
+const DEFAULT_PROGRAMS_BY_JURISDICTION: Record<string, string[]> = {
+  MD: ['SNAP', 'MEDICAID', 'TANF', 'MD_LIHEAP'],
+  PA: ['SNAP', 'MEDICAID', 'TANF', 'LIHEAP'],
+  PHL: ['SNAP', 'MEDICAID', 'TANF', 'LIHEAP'],
+  CA: ['SNAP', 'MEDICAID', 'TANF'],
+  DC: ['SNAP', 'MEDICAID', 'TANF'],
+  NM: ['SNAP', 'MEDICAID', 'TANF'],
+  VA: ['SNAP', 'MEDICAID', 'TANF'],
+  IN: ['SNAP', 'MEDICAID', 'TANF'],
+  MI: ['SNAP', 'MEDICAID', 'TANF'],
+  UT: ['SNAP', 'MEDICAID', 'TANF'],
+  US: ['SNAP', 'MEDICAID', 'TANF'],
+};
+
+function getDefaultPrograms(jurisdictionCode: string): string[] {
+  const jur = jurisdictionCode.toUpperCase();
+  return (
+    DEFAULT_PROGRAMS_BY_JURISDICTION[jur] ??
+    DEFAULT_PROGRAMS_BY_JURISDICTION['US']
+  );
+}
+
+function isIdentityDocument(subType: string): boolean {
+  return IDENTITY_SUBTYPES.has(subType.toUpperCase());
+}
+
+function computeAgeDays(
+  createdAt: Date | null,
+  referenceDate: Date = new Date(),
+): number {
+  if (!createdAt) return 0;
+  const diffMs = referenceDate.getTime() - createdAt.getTime();
+  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+}
+
+function isExpired(
+  expirationDate: Date | null,
+  referenceDate: Date = new Date(),
+): boolean {
+  if (!expirationDate) return false;
+  return expirationDate.getTime() < referenceDate.getTime();
+}
+
+function checkRequirement(
+  requirementType: ProofRequirementType,
+  doc: {
+    documentType: string;
+    createdAt: Date | null;
+    expirationDate: Date | null;
+    extractedData: unknown;
+    qualityScore: number | null;
+  },
+  jurisdictionCode: string,
+  programCode: string,
+): RequirementResult {
+  const citation = CITATIONS[requirementType];
+  const now = new Date();
+  const ageDays = computeAgeDays(doc.createdAt, now);
+  const stalenessWindow = getStalenessWindowDays(
+    requirementType,
+    jurisdictionCode,
+  );
+  const extracted = (doc.extractedData ?? {}) as Record<string, unknown>;
+
+  if (requirementType === 'IDENTITY_VERIFICATION') {
+    if (isExpired(doc.expirationDate, now)) {
+      return {
+        requirementType,
+        programCode,
+        status: 'rejected',
+        citation,
+        reason: 'Identity document is expired per fr_fed_doc_id_not_expired',
+      };
+    }
+    const hasName = !!(
+      extracted.fullName ||
+      extracted.name ||
+      extracted.applicantName
+    );
+    if (!hasName) {
+      return {
+        requirementType,
+        programCode,
+        status: 'needs_review',
+        citation,
+        reason: 'Full name not extracted from identity document',
+      };
+    }
+    return { requirementType, programCode, status: 'satisfied', citation };
+  }
+
+  if (requirementType === 'CITIZENSHIP_STATUS') {
+    if (
+      isExpired(doc.expirationDate, now) &&
+      isIdentityDocument(doc.documentType)
+    ) {
+      return {
+        requirementType,
+        programCode,
+        status: 'rejected',
+        citation,
+        reason: 'Citizenship/status document is expired',
+      };
+    }
+    return { requirementType, programCode, status: 'satisfied', citation };
+  }
+
+  if (stalenessWindow > 0 && ageDays > stalenessWindow) {
+    return {
+      requirementType,
+      programCode,
+      status: 'rejected',
+      citation,
+      reason: `Document is ${ageDays} days old; maximum allowed is ${stalenessWindow} days per ${citation}`,
+    };
+  }
+
+  if (requirementType === 'ABAWD_WORK_REQUIREMENT') {
+    const verifiedHours = Number(
+      extracted.verifiedHours ?? extracted.workHoursVerified ?? 0,
+    );
+    if (verifiedHours > 0 && verifiedHours < 80) {
+      return {
+        requirementType,
+        programCode,
+        status: 'rejected',
+        citation,
+        reason: `Only ${verifiedHours} work hours verified; minimum 80 required per 7 CFR 273.24(a)(1)`,
+      };
+    }
+    if (verifiedHours === 0) {
+      return {
+        requirementType,
+        programCode,
+        status: 'needs_review',
+        citation,
+        reason:
+          'Work hours not extracted; eligibility worker verification required',
+      };
+    }
+    return { requirementType, programCode, status: 'satisfied', citation };
+  }
+
+  const qualityScore = doc.qualityScore ?? 1.0;
+  if (qualityScore < 0.4) {
+    return {
+      requirementType,
+      programCode,
+      status: 'needs_review',
+      citation,
+      reason: `Document quality score (${(qualityScore * 100).toFixed(0)}%) below threshold; manual review required`,
+    };
+  }
+
+  return { requirementType, programCode, status: 'satisfied', citation };
+}
+
+async function persistVerdicts(
+  documentId: string,
+  results: RequirementResult[],
+  now: Date,
+): Promise<void> {
+  for (const r of results) {
+    const existing = await db
+      .select({ id: documentVerifications.id })
+      .from(documentVerifications)
+      .where(
+        and(
+          eq(documentVerifications.documentId, documentId),
+          eq(documentVerifications.requirementType, r.requirementType),
+        ),
+      )
+      .limit(1);
+
+    const row = {
+      documentId,
+      requirementType: r.requirementType,
+      verificationStatus:
+        r.status === 'satisfied'
+          ? 'verified'
+          : r.status === 'rejected'
+            ? 'rejected'
+            : 'pending_review',
+      isValid: r.status === 'satisfied',
+      confidenceScore:
+        r.status === 'satisfied'
+          ? 1.0
+          : r.status === 'needs_review'
+            ? 0.5
+            : 0.0,
+      satisfiesRequirements: [r.programCode],
+      rejectionReasons: r.reason ? [r.reason] : [],
+      notes: r.reason ?? null,
+      verifiedAt: now,
+      updatedAt: now,
+    };
+
+    if (existing.length > 0) {
+      await db
+        .update(documentVerifications)
+        .set({ ...row, updatedAt: now })
+        .where(eq(documentVerifications.id, existing[0].id));
+    } else {
+      await db
+        .insert(documentVerifications)
+        .values(row as typeof documentVerifications.$inferInsert);
+    }
+  }
+}
+
+class DocumentVerdictEngineService {
+  async runVerdict(input: DocumentVerdictInput): Promise<DocumentVerdict> {
+    const {
+      documentId,
+      jurisdictionCode,
+      programCodes,
+      persist = false,
+    } = input;
+    const now = new Date();
+
+    const [docRow] = await db
+      .select({
+        id: documents.id,
+        documentType: documents.documentType,
+        createdAt: documents.createdAt,
+        expirationDate: documents.expirationDate,
+        extractedData: documents.extractedData,
+        qualityScore: documents.qualityScore,
+      })
+      .from(documents)
+      .where(eq(documents.id, documentId))
+      .limit(1);
+
+    if (!docRow) {
+      throw new Error(`Document not found: ${documentId}`);
+    }
+
+    const programs = programCodes?.length
+      ? programCodes
+      : getDefaultPrograms(jurisdictionCode);
+    const subType = docRow.documentType.toUpperCase() as DocumentSubType;
+    const applicableRequirements = DOC_TYPE_TO_REQUIREMENTS[subType] ?? [];
+
+    if (applicableRequirements.length === 0) {
+      logger.warn('No requirement types found for document type', {
+        documentType: subType,
+      });
+      const summary = `No automated requirements found for document type "${subType}". EligibilityWorker review recommended.`;
+      return {
+        verdict: 'NEEDS_REVIEW',
+        documentId,
+        jurisdiction: jurisdictionCode,
+        programsSatisfied: [],
+        programsRejected: [],
+        qualityScore: docRow.qualityScore ?? 0,
+        requirementResults: [],
+        plainLanguageSummary: summary,
+        evaluatedAt: now.toISOString(),
+      };
+    }
+
+    const allResults: RequirementResult[] = [];
+    for (const program of programs) {
+      for (const reqType of applicableRequirements) {
+        const result = checkRequirement(
+          reqType,
+          {
+            documentType: docRow.documentType,
+            createdAt: docRow.createdAt ?? null,
+            expirationDate: docRow.expirationDate ?? null,
+            extractedData: docRow.extractedData,
+            qualityScore: docRow.qualityScore ?? null,
+          },
+          jurisdictionCode,
+          program,
+        );
+        allResults.push(result);
+      }
+    }
+
+    if (persist) {
+      try {
+        await persistVerdicts(documentId, allResults, now);
+      } catch (err) {
+        logger.error('Failed to persist verdict results', {
+          documentId,
+          error: err,
+        });
+      }
+    }
+
+    const hasRejected = allResults.some((r) => r.status === 'rejected');
+    const hasNeedsReview = allResults.some((r) => r.status === 'needs_review');
+    const verdict: VerdictOutcome = hasRejected
+      ? 'REJECTED'
+      : hasNeedsReview
+        ? 'NEEDS_REVIEW'
+        : 'ACCEPTED';
+
+    const programResultMap = new Map<string, boolean[]>();
+    for (const r of allResults) {
+      if (!programResultMap.has(r.programCode)) {
+        programResultMap.set(r.programCode, []);
+      }
+      programResultMap.get(r.programCode)!.push(r.status === 'satisfied');
+    }
+
+    const programsSatisfied: string[] = [];
+    const programsRejected: string[] = [];
+    for (const [prog, results] of programResultMap.entries()) {
+      if (results.every(Boolean)) {
+        programsSatisfied.push(prog);
+      } else {
+        programsRejected.push(prog);
+      }
+    }
+
+    const rejectedCount = allResults.filter(
+      (r) => r.status === 'rejected',
+    ).length;
+    const needsReviewCount = allResults.filter(
+      (r) => r.status === 'needs_review',
+    ).length;
+    const totalCount = allResults.length;
+
+    let plainLanguageSummary: string;
+    if (verdict === 'ACCEPTED') {
+      plainLanguageSummary = `Document accepted — satisfies all ${totalCount} requirements across ${programsSatisfied.length} program(s).`;
+    } else if (verdict === 'REJECTED') {
+      const reasons = allResults
+        .filter((r) => r.status === 'rejected' && r.reason)
+        .map((r) => r.reason!)
+        .slice(0, 3);
+      plainLanguageSummary = `Document rejected — ${rejectedCount} of ${totalCount} requirement(s) failed. ${reasons.join(' ')}`;
+    } else {
+      plainLanguageSummary = `Document needs eligibility worker review — ${needsReviewCount} requirement(s) could not be automatically verified.`;
+    }
+
+    return {
+      verdict,
+      documentId,
+      jurisdiction: jurisdictionCode,
+      programsSatisfied,
+      programsRejected,
+      qualityScore: docRow.qualityScore ?? 0,
+      requirementResults: allResults,
+      plainLanguageSummary,
+      evaluatedAt: now.toISOString(),
+    };
+  }
+}
+
+export const documentVerdictEngine = new DocumentVerdictEngineService();

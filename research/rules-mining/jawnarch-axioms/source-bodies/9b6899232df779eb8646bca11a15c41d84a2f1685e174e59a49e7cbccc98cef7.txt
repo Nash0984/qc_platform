@@ -1,0 +1,60 @@
+/**
+ * insertPredictionHistoryRow — canonical helper for all prediction_history inserts.
+ *
+ * WHY THIS HELPER EXISTS (architectural guard — Task #8137):
+ * ─────────────────────────────────────────────────────────
+ * prediction_history has a unique index on (entity_id, prediction_type) that
+ * prevents duplicate outcome labels from corrupting ML training data. When both
+ * the main app and jawn_qc policy control service race to insert a row for the same case+type pair,
+ * one insert must be silently dropped — NOT duplicated.
+ *
+ * The guard: every insert into prediction_history MUST call .onConflictDoNothing().
+ * Tasks #8081 and #8113 fixed individual bypassed inserts one at a time. This
+ * helper closes the gap permanently: it is the ONLY place in the codebase
+ * that calls db.insert(predictionHistory). All other files are required to call
+ * this helper instead.
+ *
+ * The companion ESLint rule in eslint.config.js (no-restricted-syntax on
+ * CallExpression[callee.property.name="insert"][arguments.0.name="predictionHistory"])
+ * makes any bypass a CI failure across quality-control/ and api/ — so future
+ * services cannot accidentally repeat the mistake.
+ *
+ * Task #8149 extended this helper to accept an array of rows for bulk inserts
+ * (e.g. CrossEnrollmentEngine batch writes) while keeping the single-row call
+ * signature for all existing callers.
+ *
+ * Regulatory basis: OMB M-24-10 §5(b) ongoing monitoring; ML training data integrity.
+ */
+
+import { getTenantDb } from '../../api/db';
+import {
+  predictionHistory,
+  type InsertPredictionHistory,
+} from './schema/mlPlatform.schema';
+
+type PredictionHistoryDb = ReturnType<typeof getTenantDb>;
+
+/**
+ * Insert one or more rows into prediction_history with .onConflictDoNothing() enforced.
+ *
+ * If a row with the same (entity_id, prediction_type) already exists, the
+ * insert is silently dropped — consistent with the unique index semantics
+ * (idx_prediction_history_entity_type_unique).
+ *
+ * Accepts either a single value object or a non-empty array. Passing an empty
+ * array is a no-op (returns immediately without a DB round-trip).
+ *
+ * @param db     - The Drizzle db instance (tenant-scoped or global).
+ * @param values - One row, or an array of rows, for prediction_history.
+ */
+export async function insertPredictionHistoryRow(
+  db: PredictionHistoryDb,
+  values: InsertPredictionHistory | InsertPredictionHistory[],
+): Promise<void> {
+  if (Array.isArray(values)) {
+    if (values.length === 0) return;
+    await db.insert(predictionHistory).values(values).onConflictDoNothing();
+  } else {
+    await db.insert(predictionHistory).values(values).onConflictDoNothing();
+  }
+}

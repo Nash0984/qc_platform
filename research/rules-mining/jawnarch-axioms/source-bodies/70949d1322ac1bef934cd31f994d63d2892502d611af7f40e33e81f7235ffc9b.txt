@@ -1,0 +1,173 @@
+import { NextFunction, Request, Response } from 'express';
+import { z } from 'zod';
+import { logger } from '../../shared/logger.service';
+import { getProgramCaseConfig } from '../../../cases/determinations/programCaseConfig';
+import { cases } from '../../../cases/determinations/schema/eligibility.schema';
+import { and, eq } from 'drizzle-orm';
+
+export const FEDERAL_DEFAULTS = { jurisdictionCode: 'US' } as const;
+
+export const createHouseholdSchema = z
+  .object({
+    address: z.union([z.string(), z.object({}).passthrough()]).optional(),
+    householdSize: z.number().int().positive().max(20).optional(),
+  })
+  .strict();
+
+export const addHouseholdMemberSchema = z.object({
+  firstName: z.string().min(1).max(100),
+  lastName: z.string().min(1).max(100),
+  middleName: z.string().max(100).optional(),
+  dateOfBirth: z
+    .string()
+    .min(1, 'dateOfBirth is required for eligibility determination'),
+  ssnLastFour: z.string().max(4).optional(),
+  relationship: z.string().optional(),
+  citizenshipStatus: z.string().optional(),
+  immigrationStatus: z.string().optional(),
+  hasDisability: z.boolean().optional(),
+  isStudent: z.boolean().optional(),
+  employmentStatus: z.string().optional(),
+  incomeAmount: z.union([z.string(), z.number()]),
+  incomeType: z.string().optional(),
+  incomeFrequency: z.string().optional(),
+  receivesIncome: z.boolean().optional(),
+});
+
+export const createCaseSchema = z.object({
+  householdId: z.number().int().positive(),
+  program: z.string().min(1),
+});
+
+export const snapMemberSchema = z.object({
+  firstName: z.string().min(1),
+  lastName: z.string().min(1),
+  middleName: z.string().optional(),
+  dateOfBirth: z
+    .string()
+    .min(1, 'dateOfBirth is required for eligibility determination'),
+  ssnLastFour: z.string().optional(),
+  relationship: z.string().optional(),
+  citizenshipStatus: z.string().optional(),
+  immigrationStatus: z.string().optional(),
+  hasDisability: z.boolean().optional(),
+  isStudent: z.boolean().optional(),
+  employmentStatus: z.string().optional(),
+  incomeAmount: z.union([z.string(), z.number()]),
+  incomeType: z.string().optional(),
+  incomeFrequency: z.string().optional(),
+  receivesIncome: z.boolean().optional(),
+  preferredLanguage: z.string().optional(),
+});
+
+export const snapApplicationSchema = z.object({
+  applicant: snapMemberSchema,
+  householdMembers: z.array(snapMemberSchema).optional(),
+  address: z.union([z.string(), z.object({}).passthrough()]).optional(),
+  householdSize: z.number().int().positive().optional(),
+  totalMonthlyIncome: z.union([z.string(), z.number()]).optional(),
+  totalAssets: z.union([z.string(), z.number()]).optional(),
+  housingType: z.string().optional(),
+  monthlyRent: z.union([z.string(), z.number()]).optional(),
+  utilities: z.array(z.string()).optional(),
+  vehicles: z.array(z.object({}).passthrough()).optional(),
+  childCareCosts: z.union([z.string(), z.number()]).optional(),
+  medicalExpenses: z.union([z.string(), z.number()]).optional(),
+  childSupportPaid: z.union([z.string(), z.number()]).optional(),
+  selfEmploymentIncome: z.union([z.string(), z.number()]).optional(),
+  expeditedScreening: z.object({}).passthrough().optional(),
+  authorizedRep: z.object({}).passthrough().optional(),
+  signature: z.object({}).passthrough().optional(),
+});
+
+export const applicationStatusSchema = z.object({
+  confirmationNumber: z.string().optional(),
+  dateOfBirth: z.string().min(1),
+  lastFourSSN: z.string().min(4).max(4),
+});
+
+export function getUserId(req: Request): string {
+  return req.user?.id || '';
+}
+
+export async function findRequestTenantCase(
+  req: Request,
+  caseId: number,
+): Promise<typeof cases.$inferSelect | undefined> {
+  const requestDb = req.rlsDb;
+  const tenantId = req.user?.tenantId;
+  if (!requestDb || !tenantId) return undefined;
+
+  const [caseRow] = await requestDb
+    .select()
+    .from(cases)
+    .where(and(eq(cases.id, caseId), eq(cases.tenantId, tenantId)))
+    .limit(1);
+  return caseRow?.tenantId === tenantId ? caseRow : undefined;
+}
+
+export function denyPlatformAdminCasework(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  if (req.user?.role === 'platform_admin') {
+    return res.status(403).json({
+      success: false,
+      error: 'Platform administration does not grant operational case access.',
+    });
+  }
+  return next();
+}
+
+export function mapCaseStatus(status: string): string {
+  const statusMap: Record<string, string> = {
+    draft: 'submitted',
+    submitted: 'submitted',
+    under_review: 'under_review',
+    pending_verification: 'pending_documents',
+    pending_interview: 'pending_interview',
+    approved: 'approved',
+    denied: 'denied',
+    closed: 'denied',
+  };
+  return statusMap[status] || 'under_review';
+}
+
+export function formatDate(date: Date | null): string {
+  if (!date) return 'N/A';
+  return new Date(date).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function calculateEstimatedDate(
+  submittedAt: Date | null,
+  program: string,
+): string | undefined {
+  if (!submittedAt) return undefined;
+  const cfg = getProgramCaseConfig(program.toLowerCase());
+  if (!cfg) {
+    logger.warn(
+      'calculateEstimatedDate: no config found for program, falling back to 30 days',
+      {
+        program,
+      },
+    );
+  }
+  const daysToAdd = cfg?.determinationDays ?? 30;
+  const submitted = new Date(submittedAt);
+  submitted.setDate(submitted.getDate() + daysToAdd);
+  return formatDate(submitted);
+}
+
+export function getNextAction(status: string): string | undefined {
+  const actionMap: Record<string, string> = {
+    pending_verification:
+      'Please upload the requested documents to continue processing your application.',
+    pending_interview: 'Please call to schedule your eligibility interview.',
+  };
+  return actionMap[status];
+}

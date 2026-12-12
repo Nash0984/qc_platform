@@ -1,0 +1,163 @@
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  index,
+  serial,
+} from 'drizzle-orm/pg-core';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { jurisdictions } from '../../../users/auth/schema/jurisdictions.schema';
+
+// ============================================================
+// GDPR COMPLIANCE TABLES
+// ============================================================
+
+export const gdprConsents = pgTable('gdpr_consents', {
+  id: serial('id').primaryKey(),
+  tenantId: varchar('tenant_id', { length: 36 }).references(() => tenants.id),
+  jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+    () => jurisdictions.code,
+  ),
+  userId: varchar('user_id', { length: 36 }).notNull(),
+  purpose: varchar('purpose', { length: 100 }).notNull(),
+  consentGiven: boolean('consent_given').notNull().default(false),
+  consentMethod: varchar('consent_method', { length: 50 }),
+  consentText: text('consent_text'),
+  ipAddress: varchar('ip_address', { length: 45 }),
+  userAgent: text('user_agent'),
+  expiresAt: timestamp('expires_at'),
+  withdrawnAt: timestamp('withdrawn_at'),
+  withdrawalReason: text('withdrawal_reason'),
+  consentVersion: varchar('consent_version', { length: 20 }),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const gdprDataSubjectRequests = pgTable(
+  'gdpr_data_subject_requests',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 36 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    userId: varchar('user_id', { length: 36 }).notNull(),
+    requestType: varchar('request_type', { length: 50 }).notNull(),
+    status: varchar('status', { length: 30 }).notNull().default('pending'),
+    requestDetails: text('request_details'),
+    responseDetails: text('response_details'),
+    verificationMethod: varchar('verification_method', { length: 50 }),
+    verifiedAt: timestamp('verified_at'),
+    requestedBy: varchar('requested_by', { length: 36 }),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    processedBy: varchar('processed_by', { length: 36 }),
+    processedAt: timestamp('processed_at'),
+    processingNotes: text('processing_notes'),
+    completedAt: timestamp('completed_at'),
+    dueDate: timestamp('due_date'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('gdpr_data_subject_requests_tenant_id_idx').on(table.tenantId),
+    index('gdpr_data_subject_requests_user_id_idx').on(table.userId),
+    index('gdpr_data_subject_requests_status_idx').on(table.status),
+    index('gdpr_data_subject_requests_request_type_idx').on(table.requestType),
+    index('gdpr_data_subject_requests_created_at_idx').on(table.createdAt),
+  ],
+);
+
+export const gdprDataProcessingActivities = pgTable(
+  'gdpr_data_processing_activities',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 36 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    name: varchar('name', { length: 255 }).notNull(),
+    purpose: text('purpose').notNull(),
+    legalBasis: varchar('legal_basis', { length: 100 }),
+    dataCategories: jsonb('data_categories'),
+    dataSubjects: text('data_subjects'),
+    recipients: jsonb('recipients'),
+    thirdCountryTransfers: boolean('third_country_transfers').default(false),
+    safeguards: text('safeguards'),
+    retentionPeriod: varchar('retention_period', { length: 100 }),
+    securityMeasures: text('security_measures'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+);
+
+export const gdprPrivacyImpactAssessments = pgTable(
+  'gdpr_privacy_impact_assessments',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 36 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    projectName: varchar('project_name', { length: 255 }).notNull(),
+    description: text('description'),
+    dataTypes: jsonb('data_types'),
+    riskAssessment: jsonb('risk_assessment'),
+    mitigationMeasures: jsonb('mitigation_measures'),
+    dpoOpinion: text('dpo_opinion'),
+    status: varchar('status', { length: 30 }).notNull().default('draft'),
+    approvedBy: varchar('approved_by', { length: 36 }),
+    approvedAt: timestamp('approved_at'),
+    reviewDate: timestamp('review_date'),
+    createdBy: varchar('created_by', { length: 36 }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+);
+
+export const gdprBreachIncidents = pgTable('gdpr_breach_incidents', {
+  id: serial('id').primaryKey(),
+  tenantId: varchar('tenant_id', { length: 36 }).references(() => tenants.id),
+  jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+    () => jurisdictions.code,
+  ),
+  incidentDate: timestamp('incident_date').notNull(),
+  discoveryDate: timestamp('discovery_date').notNull(),
+  description: text('description').notNull(),
+  dataAffected: jsonb('data_affected'),
+  individualsAffected: integer('individuals_affected'),
+  severity: varchar('severity', { length: 20 }),
+  riskLevel: varchar('risk_level', { length: 20 }),
+  notifiedAuthority: boolean('notified_authority').default(false),
+  authorityNotificationDate: timestamp('authority_notification_date'),
+  notifiedIndividuals: boolean('notified_individuals').default(false),
+  individualNotificationDate: timestamp('individual_notification_date'),
+  containmentActions: text('containment_actions'),
+  remediationActions: text('remediation_actions'),
+  lessonsLearned: text('lessons_learned'),
+  status: varchar('status', { length: 30 }).notNull().default('open'),
+  reportedBy: varchar('reported_by', { length: 36 }),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export type GdprConsent = typeof gdprConsents.$inferSelect;
+export type InsertGdprConsent = typeof gdprConsents.$inferInsert;
+export type GdprDataSubjectRequest =
+  typeof gdprDataSubjectRequests.$inferSelect;
+export type InsertGdprDataSubjectRequest =
+  typeof gdprDataSubjectRequests.$inferInsert;
+export type GdprDataProcessingActivity =
+  typeof gdprDataProcessingActivities.$inferSelect;
+export type InsertGdprDataProcessingActivity =
+  typeof gdprDataProcessingActivities.$inferInsert;
+export type GdprPrivacyImpactAssessment =
+  typeof gdprPrivacyImpactAssessments.$inferSelect;
+export type InsertGdprPrivacyImpactAssessment =
+  typeof gdprPrivacyImpactAssessments.$inferInsert;
+export type GdprBreachIncident = typeof gdprBreachIncidents.$inferSelect;
+export type InsertGdprBreachIncident = typeof gdprBreachIncidents.$inferInsert;

@@ -1,0 +1,85 @@
+import {
+  getFederalSsiBenefitRate,
+  getFederalSsiIncomeExclusion,
+  getFederalSsiResourceLimit,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+import {
+  currentPolicyAsOf,
+  validatePolicyAsOf,
+  type PolicyAsOf,
+} from '../../engine/policy/policyAsOf';
+import {getProgramParameterCentsExact} from '../../engine/policy/programParameter.service';
+
+export interface SsiBenefitConfiguration {
+  federalBenefitRate: number;
+  federalBenefitRateCouple: number;
+  assetLimitIndividual: number;
+  assetLimitCouple: number;
+  generalIncomeExclusion: number;
+  earnedIncomeExclusion: number;
+  stateSupplementIndividual: number;
+  stateSupplementCouple: number;
+}
+
+export async function getSsiBenefitConfig(
+  jurisdictionCode: string,
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+  readCents: typeof getProgramParameterCentsExact = getProgramParameterCentsExact,
+): Promise<SsiBenefitConfiguration> {
+  const policyClock = validatePolicyAsOf(asOf);
+  const scope = jurisdictionCode.trim().toLowerCase();
+  if (!scope) {
+    throw new ManualReviewRequiredError(
+      {
+        key: 'SSI.state_supplement',
+        jurisdictionCode: scope,
+        asOfDate: policyClock.asOfDate,
+      },
+      'invalid',
+    );
+  }
+
+  // A US-only federal configuration contains no jurisdiction supplement.
+  // A jurisdiction configuration must resolve both amounts, including a
+  // recorded zero.
+  let individualSupplementCents = 0;
+  let coupleSupplementCents = 0;
+  if (scope !== 'us') {
+    individualSupplementCents = await readCents(
+      'SSI',
+      'state_supplement_individual_monthly_cents',
+      scope,
+      policyClock,
+    );
+    coupleSupplementCents = await readCents(
+      'SSI',
+      'state_supplement_couple_monthly_cents',
+      scope,
+      policyClock,
+    );
+  }
+
+  return {
+    federalBenefitRate: getFederalSsiBenefitRate(false, policyClock.asOfDate),
+    federalBenefitRateCouple: getFederalSsiBenefitRate(
+      true,
+      policyClock.asOfDate,
+    ),
+    assetLimitIndividual: getFederalSsiResourceLimit(
+      false,
+      policyClock.asOfDate,
+    ),
+    assetLimitCouple: getFederalSsiResourceLimit(true, policyClock.asOfDate),
+    generalIncomeExclusion: getFederalSsiIncomeExclusion(
+      'general',
+      policyClock.asOfDate,
+    ),
+    earnedIncomeExclusion: getFederalSsiIncomeExclusion(
+      'earned',
+      policyClock.asOfDate,
+    ),
+    stateSupplementIndividual: individualSupplementCents / 100,
+    stateSupplementCouple: coupleSupplementCents / 100,
+  };
+}

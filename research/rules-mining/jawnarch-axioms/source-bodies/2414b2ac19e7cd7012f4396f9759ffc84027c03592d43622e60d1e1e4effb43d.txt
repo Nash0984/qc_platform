@@ -1,0 +1,455 @@
+/**
+ * Jurisdiction Config Service
+ * ===========================
+ *
+ * Responsible for resolving per-tenant, per-jurisdiction Digital Twin configuration:
+ * which benefit programs and platform modules are enabled for a given state/tenant pair.
+ * Configuration is persisted to `digital_twin_configs` and served from the DB on
+ * subsequent calls; the in-memory `TENANT_CONFIGS` map is the authoritative fallback.
+ *
+ * Extracted from `digitalTwin.service.ts` as part of Task #802.
+ */
+
+import { logger } from '../../api/shared/logger.service';
+import { asRecord, asType } from '../../api/utils/typeUtils';
+import { db } from '../../api/db';
+import { digitalTwinConfigs } from '../../users/auth/schema/platform.schema';
+import { jurisdictions } from '../../users/auth/schema/jurisdictions.schema';
+import { eq } from 'drizzle-orm';
+
+/** Canonical platform module identifier. Use this in all new code. */
+export type PlatformModule =
+  | 'eligibility_engine'
+  | 'document_classification'
+  | 'risk_analytics'
+  | 'compliance_monitor'
+  | 'training_analytics'
+  | 'quality_control'
+  | 'policy_authoring'
+  | 'cross_enrollment'
+  | 'e_signature'
+  | 'notification_engine';
+
+export interface DigitalTwinConfig {
+  tenantId: string;
+  jurisdictionCode: string;
+  enabledPrograms: string[];
+  enabledModules: PlatformModule[];
+  auditLevel: 'minimal' | 'standard' | 'comprehensive';
+  z3ProofRequired: boolean;
+  simulationMode: boolean;
+}
+
+const DEFAULT_DIGITAL_TWIN_CONFIG: Omit<
+  DigitalTwinConfig,
+  'tenantId' | 'jurisdictionCode'
+> = {
+  // #238 — All 12 supported programs
+  enabledPrograms: [
+    'SNAP',
+    'TANF',
+    'MEDICAID',
+    'LIHEAP',
+    'SSI',
+    'VITA',
+    'WIC',
+    'SECTION_8',
+    'EITC',
+    'CTC',
+    'CCDF',
+    'TAX_CREDITS',
+  ],
+  enabledModules: [
+    'eligibility_engine',
+    'document_classification',
+    'risk_analytics',
+    'compliance_monitor',
+    'quality_control',
+    'cross_enrollment',
+  ],
+  auditLevel: 'comprehensive',
+  z3ProofRequired: true,
+  simulationMode: false,
+};
+
+export const TENANT_CONFIGS: Record<string, Partial<DigitalTwinConfig>> = {
+  MD: {
+    // #238 — Full 12-program coverage for MD
+    enabledPrograms: [
+      'SNAP',
+      'TANF',
+      'MEDICAID',
+      'LIHEAP',
+      'VITA',
+      'WIC',
+      'SECTION_8',
+      'EITC',
+      'CTC',
+      'CCDF',
+      'TAX_CREDITS',
+      'SSI',
+    ],
+    enabledModules: [
+      'eligibility_engine',
+      'document_classification',
+      'risk_analytics',
+      'compliance_monitor',
+      'training_analytics',
+      'quality_control',
+      'policy_authoring',
+      'cross_enrollment',
+      'e_signature',
+      'notification_engine',
+    ],
+  },
+  UT: {
+    enabledPrograms: [
+      'SNAP',
+      'TANF',
+      'MEDICAID',
+      'LIHEAP',
+      'WIC',
+      'EITC',
+      'CTC',
+      'CCDF',
+      'SSI',
+      'VITA',
+      'SECTION_8',
+      'TAX_CREDITS',
+    ],
+    enabledModules: [
+      'eligibility_engine',
+      'document_classification',
+      'compliance_monitor',
+    ],
+  },
+  IN: {
+    enabledPrograms: [
+      'SNAP',
+      'TANF',
+      'MEDICAID',
+      'LIHEAP',
+      'WIC',
+      'EITC',
+      'CTC',
+      'CCDF',
+      'SSI',
+      'VITA',
+      'SECTION_8',
+      'TAX_CREDITS',
+    ],
+    enabledModules: [
+      'eligibility_engine',
+      'document_classification',
+      'compliance_monitor',
+    ],
+  },
+  MI: {
+    enabledPrograms: [
+      'SNAP',
+      'TANF',
+      'MEDICAID',
+      'LIHEAP',
+      'WIC',
+      'EITC',
+      'CTC',
+      'CCDF',
+      'SSI',
+      'VITA',
+      'SECTION_8',
+      'TAX_CREDITS',
+    ],
+    enabledModules: [
+      'eligibility_engine',
+      'document_classification',
+      'compliance_monitor',
+    ],
+  },
+  // #238 — Additional state configurations (PA, VA, CA, DC, NM)
+  PA: {
+    enabledPrograms: [
+      'SNAP',
+      'TANF',
+      'MEDICAID',
+      'LIHEAP',
+      'WIC',
+      'EITC',
+      'CTC',
+      'CCDF',
+      'SSI',
+      'VITA',
+      'SECTION_8',
+      'TAX_CREDITS',
+    ],
+    enabledModules: [
+      'eligibility_engine',
+      'document_classification',
+      'compliance_monitor',
+      'risk_analytics',
+    ],
+  },
+  VA: {
+    enabledPrograms: [
+      'SNAP',
+      'TANF',
+      'MEDICAID',
+      'LIHEAP',
+      'WIC',
+      'EITC',
+      'CTC',
+      'CCDF',
+      'SSI',
+      'VITA',
+      'SECTION_8',
+      'TAX_CREDITS',
+    ],
+    enabledModules: [
+      'eligibility_engine',
+      'document_classification',
+      'compliance_monitor',
+      'risk_analytics',
+    ],
+  },
+  CA: {
+    enabledPrograms: [
+      'SNAP',
+      'TANF',
+      'MEDICAID',
+      'LIHEAP',
+      'WIC',
+      'EITC',
+      'CTC',
+      'CCDF',
+      'SSI',
+      'VITA',
+      'SECTION_8',
+      'TAX_CREDITS',
+    ],
+    enabledModules: [
+      'eligibility_engine',
+      'document_classification',
+      'compliance_monitor',
+      'risk_analytics',
+      'cross_enrollment',
+    ],
+  },
+  DC: {
+    enabledPrograms: [
+      'SNAP',
+      'TANF',
+      'MEDICAID',
+      'LIHEAP',
+      'WIC',
+      'EITC',
+      'CTC',
+      'CCDF',
+      'SSI',
+      'VITA',
+      'SECTION_8',
+      'TAX_CREDITS',
+    ],
+    enabledModules: [
+      'eligibility_engine',
+      'document_classification',
+      'compliance_monitor',
+      'risk_analytics',
+      'cross_enrollment',
+      'quality_control',
+    ],
+  },
+  NM: {
+    enabledPrograms: [
+      'SNAP',
+      'TANF',
+      'MEDICAID',
+      'LIHEAP',
+      'WIC',
+      'EITC',
+      'CTC',
+      'CCDF',
+      'SSI',
+      'VITA',
+      'SECTION_8',
+      'TAX_CREDITS',
+    ],
+    enabledModules: [
+      'eligibility_engine',
+      'document_classification',
+      'compliance_monitor',
+    ],
+  },
+  CHI: {
+    enabledPrograms: [
+      'CHI_UBR',
+      'CHI_CITYKEY',
+      'CHI_EMERGENCY_AID',
+      'SNAP',
+      'MEDICAID',
+      'TANF',
+      'LIHEAP',
+      'VITA',
+      'TAX_CREDITS',
+    ],
+    enabledModules: [
+      'eligibility_engine',
+      'document_classification',
+      'risk_analytics',
+      'quality_control',
+      'compliance_monitor',
+      'e_signature',
+    ],
+    auditLevel: 'comprehensive',
+    z3ProofRequired: true,
+  },
+};
+
+class JurisdictionConfigService {
+  async getConfig(
+    tenantId: string,
+    jurisdictionCode: string,
+  ): Promise<DigitalTwinConfig> {
+    const cacheKey = `${tenantId}:${jurisdictionCode}`;
+
+    try {
+      const rows = await db
+        .select()
+        .from(digitalTwinConfigs)
+        .where(eq(digitalTwinConfigs.configId, cacheKey));
+      if (rows.length > 0) {
+        return asType<DigitalTwinConfig>(rows[0].data);
+      }
+    } catch (error) {
+      logger.error(
+        '[JurisdictionConfig] Failed to retrieve config from database',
+        {
+          cacheKey,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          service: 'JurisdictionConfig',
+        },
+      );
+    }
+
+    const stateOverrides = TENANT_CONFIGS[jurisdictionCode] || {};
+    const config: DigitalTwinConfig = {
+      tenantId,
+      jurisdictionCode,
+      ...DEFAULT_DIGITAL_TWIN_CONFIG,
+      ...stateOverrides,
+    };
+
+    try {
+      await db
+        .insert(digitalTwinConfigs)
+        .values({
+          configId: cacheKey,
+          tenantId,
+          data: asRecord(config),
+        })
+        .onConflictDoUpdate({
+          target: digitalTwinConfigs.configId,
+          set: { data: asRecord(config), updatedAt: new Date() },
+        });
+    } catch (error) {
+      logger.error(
+        '[JurisdictionConfig] Failed to persist config to database',
+        {
+          cacheKey,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          service: 'JurisdictionConfig',
+        },
+      );
+    }
+
+    logger.info('[JurisdictionConfig] Configuration loaded', {
+      tenantId,
+      jurisdictionCode,
+      enabledPrograms: config.enabledPrograms,
+      enabledModules: config.enabledModules,
+      service: 'JurisdictionConfig',
+    });
+
+    return config;
+  }
+
+  async isModuleEnabled(
+    tenantId: string,
+    jurisdictionCode: string,
+    module: PlatformModule,
+  ): Promise<boolean> {
+    const config = await this.getConfig(tenantId, jurisdictionCode);
+    return config.enabledModules.includes(module);
+  }
+
+  async isProgramEnabled(
+    tenantId: string,
+    jurisdictionCode: string,
+    program: string,
+  ): Promise<boolean> {
+    const config = await this.getConfig(tenantId, jurisdictionCode);
+    return config.enabledPrograms.includes(program.toUpperCase());
+  }
+
+  async getEnabledPrograms(
+    tenantId: string,
+    jurisdictionCode: string,
+  ): Promise<string[]> {
+    const config = await this.getConfig(tenantId, jurisdictionCode);
+    return config.enabledPrograms;
+  }
+
+  async getEnabledModules(
+    tenantId: string,
+    jurisdictionCode: string,
+  ): Promise<PlatformModule[]> {
+    const config = await this.getConfig(tenantId, jurisdictionCode);
+    return config.enabledModules;
+  }
+
+  /**
+   * G-5 (Task #8809) — Jurisdiction parent chain lookup.
+   *
+   * Returns the parent jurisdiction code for a given jurisdiction code, or null
+   * if the jurisdiction has no parent (e.g. state agencies, federal, Navajo Nation).
+   *
+   * Enables the rules-engine dispatcher to walk the quasi-federal hierarchy:
+   *   NYC  → NY  (ADR-026 §local_district; NY SSL § 62)
+   *   PHL  → PA  (ADR-026 §municipal; PHL Home Rule Charter § 10-200)
+   *   PA   → null (state agencies have no parent)
+   *
+   * The column is populated by the rls-policies.sql schema repair block (G-5) and
+   * may be NULL for rows that pre-date the column addition.
+   */
+  async getParentJurisdiction(code: string): Promise<string | null> {
+    const rows = await db
+      .select({ parentJurisdictionCode: jurisdictions.parentJurisdictionCode })
+      .from(jurisdictions)
+      .where(eq(jurisdictions.code, code))
+      .limit(1);
+    return rows[0]?.parentJurisdictionCode ?? null;
+  }
+
+  /**
+   * G-5 (Task #8809) — Walk the full jurisdiction ancestry chain.
+   *
+   * Returns the ordered chain from the given jurisdiction up to the root.
+   * Example: 'NYC' → ['NYC', 'NY']
+   *          'PA'  → ['PA']
+   *
+   * Max depth guard (10) prevents infinite loops if a cycle is accidentally seeded.
+   */
+  async getJurisdictionAncestorChain(code: string): Promise<string[]> {
+    const chain: string[] = [];
+    let current: string | null = code;
+    let depth = 0;
+    const MAX_DEPTH = 10;
+    while (current !== null && depth < MAX_DEPTH) {
+      chain.push(current);
+      current = await this.getParentJurisdiction(current);
+      depth++;
+    }
+    return chain;
+  }
+}
+
+export const jurisdictionConfigService = new JurisdictionConfigService();
+export { JurisdictionConfigService };

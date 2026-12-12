@@ -1,0 +1,69 @@
+# State-Specific Z3 Rule Files — Index
+
+Each file encodes state-specific eligibility thresholds as Z3 SMT-LIB 2 axioms.
+All monetary comparisons use the cross-multiply integer-math pattern per ADR-006
+(no floating-point arithmetic in the solver layer).
+
+| File          | State          | Programs Covered           | Key CFR / State Authority                                                                                                                                                                                                      |
+| ------------- | -------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `al.rules.ts` | Alabama        | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF, ~20% FPL); 42 CFR 435 (Medicaid, non-expansion); Ala. Code §§ 38-8-1, 38-2-6, 22-6-1                                                                                              |
+| `ar.rules.ts` | Arkansas       | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF/TEA, ~17% FPL, 24-month state limit); 42 CFR 435.603 (Medicaid expansion 138% FPL); Ark. Code Ann. §§ 20-76-401, 20-77-107                                                         |
+| `az.rules.ts` | Arizona        | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF); 42 CFR 435.603 (Medicaid expansion)                                                                                                                                              |
+| `co.rules.ts` | Colorado       | SNAP, TANF, Medicaid       | 7 CFR 273.2(j) (SNAP BBCE 200% FPL); 45 CFR 260 (TANF/Colorado Works 130% FPL, 48-month state limit); 42 CFR 435.603 (Medicaid expansion); 9 CCR 2503-6                                                                        |
+| `de.rules.ts` | Delaware       | SNAP, TANF, Medicaid       | 7 CFR 273.2(j) (SNAP BBCE 200% FPL); 45 CFR 260 (TANF, ~17% FPL, 48-month state limit); 42 CFR 435.603 (Medicaid expansion); 16 Del. Admin. Code 3000                                                                          |
+| `ga.rules.ts` | Georgia        | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF, ~17% FPL); 42 CFR 435 (Medicaid Pathways, partial expansion ≤100% FPL with work requirement); OCGA §§ 49-4-185, 49-4-159                                                          |
+| `ky.rules.ts` | Kentucky       | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF/KTAP, ~56% FPL); 42 CFR 435.603 (Medicaid expansion 138% FPL); KRS §§ 205.177, 205.2005, 205.520                                                                                   |
+| `la.rules.ts` | Louisiana      | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF/FITAP, ~15% FPL, 24-month state limit); 42 CFR 435.603 (Medicaid expansion 2016); La. R.S. §§ 46:321, 46:231, 46:153                                                               |
+| `ma.rules.ts` | Massachusetts  | SNAP, TANF, Medicaid       | 7 CFR 273.2(j) (SNAP BBCE 200% FPL); 45 CFR 260 (TANF/TAFDC, ~115% FPL, 24-month state limit); 42 CFR 435.603 (MassHealth expansion 138% FPL); M.G.L. c. 118E; 106 CMR                                                         |
+| `md.rules.ts` | Maryland       | SNAP, TANF, Medicaid, OHEP | 7 CFR 273.2(j) (SNAP BBCE 200% FPL); 45 CFR 260 (TANF/TCA, 200% FPL, 60-month limit); 42 CFR 435.603 (Medicaid expansion 138% FPL); 42 U.S.C. § 8624 (OHEP/LIHEAP 60% SMI); COMAR 07.03.13.08, 07.03.03, 10.09.24.06, 07.01.10 |
+| `mn.rules.ts` | Minnesota      | SNAP, TANF, Medicaid       | 7 CFR 273.2(j) (SNAP BBCE 165% FPL); 45 CFR 260 (TANF/MFIP, ~74% FPL); 42 CFR 435.603 (Medical Assistance expansion 138% FPL); Minn. Stat. §§ 256J.24, 256B.055                                                                |
+| `mo.rules.ts` | Missouri       | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF/MWA, ~45% FPL); 42 CFR 435.603 (MO HealthNet expansion, effective 2021); 13 CSR 40-25.010; Mo. Const. Art. IV § 36b                                                                |
+| `nc.rules.ts` | North Carolina | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF/Work First, ~49% FPL, 24-month state limit); 42 CFR 435.603 (Medicaid expansion, effective Oct 2023); NCGS §§ 108A-27, 108A-54.3B                                                  |
+| `nj.rules.ts` | New Jersey     | SNAP, TANF, Medicaid       | 7 CFR 273.2(j) (SNAP BBCE 185% FPL); 45 CFR 260 (TANF/WorkFirst NJ, ~30% FPL); 42 CFR 435.603 (NJ FamilyCare expansion 138% FPL); N.J.A.C. 10:87-3, 10:90-3.2                                                                  |
+| `ny.rules.ts` | New York       | SNAP, TANF, Medicaid, CCDF | 7 CFR 273.2(j) (SNAP BBCE, three-tier: 200%/150%/130% FPL); 45 CFR 260 (TANF/Family Assistance); 42 CFR 435.603 (Medicaid expansion 138% FPL); 18 NYCRR § 387.14; NY SSL § 95                                                  |
+| `or.rules.ts` | Oregon         | SNAP, TANF, Medicaid       | 7 CFR 273.2(j) (SNAP BBCE 185% FPL); 45 CFR 260 (TANF/Oregon Works, ~60% FPL); 42 CFR 435.603 (Oregon Health Plan expansion 138% FPL); ORS 412.006; OAR 461-135-0570                                                           |
+| `sc.rules.ts` | South Carolina | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF/Family Independence, ~28% FPL, 24-month state limit); 42 CFR 435 (Medicaid, non-expansion); S.C. Code §§ 43-5-70, 43-5-380                                                         |
+| `tn.rules.ts` | Tennessee      | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF/Families First, ~17% FPL); 42 CFR 435 (TennCare, non-expansion); Tenn. Code Ann. §§ 71-3-124, 71-5-101                                                                             |
+| `wa.rules.ts` | Washington     | SNAP, TANF, Medicaid       | 7 CFR 273.2(j) (SNAP/Basic Food BBCE 200% FPL); 45 CFR 260 (TANF/WorkFirst, ~30% FPL); 42 CFR 435.603 (Apple Health expansion 138% FPL); WAC 388-489; RCW 74.08A                                                               |
+| `wi.rules.ts` | Wisconsin      | SNAP, TANF, Medicaid       | 7 CFR 273.2(j) (SNAP BBCE 200% FPL); 45 CFR 260 (TANF/Wisconsin Works, ~115% FPL); Wis. Stat. § 49.45 (BadgerCare Plus Section 1115 waiver, 100% FPL — not full expansion); Wis. Admin. Code DHS § 37.18                       |
+| `wv.rules.ts` | West Virginia  | SNAP, TANF, Medicaid       | 7 CFR 273 (SNAP, no BBCE); 45 CFR 260 (TANF/WV WORKS, ~35% FPL); 42 CFR 435.603 (Medicaid expansion 138% FPL); W. Va. Code §§ 9-3-1, 9-9-1, 9-5-17                                                                             |
+
+| `ca.rules.ts` | California | SNAP, TANF, Medicaid | 7 CFR 273.2(j) (CalFresh BBCE 200% FPL); 45 CFR 260 (CalWORKs, ~55% FPL, 60-month limit); 42 CFR 435.603 (Medi-Cal expansion 138% FPL); Welf. & Inst. Code §§ 11454, 14005.60; MPP § 63-402.212 |
+| `fl.rules.ts` | Florida | SNAP, TANF, Medicaid | 7 CFR 273.9 (SNAP, no BBCE, 130% FPL); 45 CFR 260 (TCA, 48-month state limit); 42 CFR 435.110 (Medicaid non-expansion, parents ~26% FPL); Fla. Stat. §§ 414.065, 409.906; Fla. Admin. Code § 65A-1.702 |
+| `oh.rules.ts` | Ohio | SNAP, TANF, Medicaid | 7 CFR 273.2(j) (SNAP BBCE 200% FPL, asset test waived OAC § 5101:4-2-07); 45 CFR 260 (OWF, 36-month state limit); 42 CFR 435.603 (Medicaid expansion 138% FPL); ORC §§ 5107.161, 5163.02; Ohio JFS 07200 |
+| `pa.rules.ts` | Pennsylvania | SNAP, TANF, Medicaid | 7 CFR 273.2(j) (SNAP BBCE 160% FPL); 45 CFR 260 (Cash Assistance, 185% FPL screen, 60-month limit); 42 CFR 435.603 (Medical Assistance expansion 138% FPL); 55 Pa. Code §§ 501.1, 153.44, 140.8 |
+| `tx.rules.ts` | Texas | SNAP, TANF, Medicaid | 7 CFR 273.9 (SNAP, no BBCE, 130% FPL); 45 CFR 260 (TANF, ~17% FPL, 60-month limit); 42 CFR 435.110 (Medicaid non-expansion, parents ~15% FPL); 1 Tex. Admin. Code §§ 354.1081, 372.303, 372.314 |
+| `ct.rules.ts` | Connecticut | SNAP, TANF, Medicaid | 7 CFR 273.2(j) (SNAP BBCE 185% FPL); 45 CFR 260 (TANF/TFA, ~30% FPL, 21-month state limit); 42 CFR 435.603 (HUSKY Health expansion 138% FPL); CGS §§ 17b-751b, 17b-112, 17b-261 |
+| `ia.rules.ts` | Iowa | SNAP, TANF, Medicaid | 7 CFR 273.2(j) (SNAP BBCE 160% FPL); 45 CFR 260 (TANF/FIP, ~21% FPL); 42 CFR 435.603 (Iowa Health and Wellness Plan expansion 138% FPL); Iowa Admin. Code r. 441-65.1; Iowa Code §§ 239B.2, 249A.3 |
+| `ks.rules.ts` | Kansas | SNAP, TANF, Medicaid | 7 CFR 273 (SNAP, no BBCE, 130% FPL); 45 CFR 260 (TANF/HOPE, ~38% FPL); 42 CFR 435.110 (KanCare, non-expansion; parents ~33% FPL); K.A.R. 30-4-44; K.S.A. §§ 39-709, 39-709c |
+| `ms.rules.ts` | Mississippi | SNAP, TANF, Medicaid | 7 CFR 273 (SNAP, no BBCE, 130% FPL); 45 CFR 260 (TANF, ~22% FPL, 24-month state limit); 42 CFR 435.110 (Medicaid, non-expansion; parents ~27% FPL); Miss. Admin. Code Pt.1 Ch.8; Miss. Code Ann. §§ 43-17-1, 43-13-117 |
+| `ne.rules.ts` | Nebraska | SNAP, TANF, Medicaid | 7 CFR 273 (SNAP, no BBCE, 130% FPL); 45 CFR 260 (TANF/Employment First, ~51% FPL); 42 CFR 435.603 (Heritage Health expansion 138% FPL, eff. Oct 2020); Neb. Admin. Code Title 477; Neb. Rev. Stat. §§ 68-1721, 68-1021 |
+| `nv.rules.ts` | Nevada | SNAP, TANF, Medicaid | 7 CFR 273.2(j) (SNAP BBCE 200% FPL); 45 CFR 260 (TANF/POWER, ~37% FPL); 42 CFR 435.603 (Nevada Medicaid expansion 138% FPL); NAC 422A.540; NRS §§ 422.3965, 422.270 |
+| `ok.rules.ts` | Oklahoma | SNAP, TANF, Medicaid | 7 CFR 273 (SNAP, no BBCE, 130% FPL); 45 CFR 260 (TANF, ~17% FPL); 42 CFR 435.603 (SoonerCare expansion 138% FPL, eff. Jul 2021); OAC 340:50-7-29; OAC 340:10-3-1; 63 O.S. §§ 5006, 5008.1 |
+
+## Municipal jurisdictions
+
+| File           | Jurisdiction        | Programs Covered                                                                                                                                                                               | Key Authority                                                                                                                                                              |
+| -------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nyc.rules.ts` | New York City       | nyc_snap (flat 200% FPL BBCE), nyc_sna (24-month cash limit), nyc_medicaid (138% FPL MAGI)                                                                                                     | NY SSL § 62 (HRA near-state autonomy); 7 CFR 273.2(j) (BBCE); NY SSL §§ 157–165; 42 CFR § 435.119                                                                          |
+| `chi.rules.ts` | Chicago/Cook County | CHI_UBR (400% FPL), CHI_CITYKEY (universal), CHI_EMERGENCY_AID (200% FPL + boolean), COOK_HOMEOWNER_EXEMPTION, COOK_SENIOR_EXEMPTION, COOK_SENIOR_FREEZE ($65k cap), COOK_DISABILITY_EXEMPTION | MCC §§ 11-12-565, 2-8-130, 2-200-010; 35 ILCS 200/15-168, 15-170, 15-172, 15-175. **Purely additive** — no IL state overrides. Solver falls back to IL for state programs. |
+
+## Canonical authoring-source location (ADR-066)
+
+> **These files are static data only.** The Z3 runtime solver does NOT import from this
+> directory — it reads axioms from the `formal_rules` database table at runtime.
+>
+> Lifecycle reconciliation code MUST import axiom data from
+> `api/db/authority/sources/axiomData/` (not from this directory), maintaining
+> the ADR-066 authority/engine boundary. Those files are the canonical typed
+> authoring sources; approved database publications remain runtime authority.
+>
+> Add new state source records under `api/db/authority/sources/axiomData/` and
+> register them in the lifecycle authority path. Do not add a runtime seed path.
+
+## Notes
+
+- **BBCE** = Broad-Based Categorical Eligibility (SNAP). States with BBCE raise the gross income limit above 130% FPL and eliminate the resource test.
+- **FPL** = Federal Poverty Level. Percentages reflect the income ceiling for initial program eligibility.
+- All dollar thresholds in the rule files use FY2026 figures exported from `ga.rules.ts` (`FY2026` constant).
+- The `StateAxiomSeed` type (defined in `ga.rules.ts`) is the shared interface for seeding axioms into the Z3 solver database.

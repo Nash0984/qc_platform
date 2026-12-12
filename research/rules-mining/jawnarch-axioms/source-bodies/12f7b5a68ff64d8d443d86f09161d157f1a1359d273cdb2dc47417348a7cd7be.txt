@@ -1,0 +1,246 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+/**
+ * Caseload Digital Twin Schema — Task #804
+ * ==========================================
+ * Tables for infrastructure simulation runs: snapshot generation,
+ * transaction replay, and chaos injection against a jurisdiction's
+ * caseload shape without touching live PII.
+ *
+ * Distinct from the policy microsimulation tables (policySimulations):
+ *   Policy sim    → "What happens if income limit changes?"
+ *   Caseload twin → "Does the system handle 5,000 concurrent determinations?"
+ *
+ * Three capabilities:
+ *   1. caseload_twin_snapshots  — named, isolated synthetic-household datasets
+ *      for a jurisdiction (production-representative topology, zero PII).
+ *      Snapshots decouple dataset creation from run execution.
+ *
+ *   2. caseload_twin_runs — one row per simulation run, linked optionally to a
+ *      snapshot (snapshotId) or a source run for true transaction replay
+ *      (replaySourceRunId).
+ *
+ *   3. caseload_twin_results — per-scenario outcome rows that form the replay
+ *      corpus; referencing a prior run's results enables deterministic replay.
+ */
+import {
+  pgTable,
+  serial,
+  varchar,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  real,
+  index,
+} from 'drizzle-orm/pg-core';
+import { jawnIeeSchema } from '../../../shared/schema/jawnIeeSchema';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import { programCodeEnum } from '../../../shared/schema/programs';
+
+export const twinRunStatusEnum = jawnIeeSchema.enum('twin_run_status_enum', [
+  'pending',
+  'running',
+  'completed',
+  'failed',
+]);
+
+export const twinRunModeEnum = jawnIeeSchema.enum('twin_run_mode_enum', [
+  'replay',
+  'chaos',
+  'load',
+]);
+
+/**
+ * Named snapshot of a jurisdiction's synthetic caseload topology.
+ *
+ * A snapshot stores a deterministically generated set of anonymised household
+ * facts (FPL-anchored, no real PII) that represent the expected distribution of
+ * a jurisdiction's active caseload.  Snapshots are:
+ *   - Isolated: created once, reused across many runs — no drift between runs.
+ *   - Auditable: full JSONB payload stored; reviewable without re-running code.
+ *   - Repeatable: a run linked to a snapshotId always exercises the same input.
+ *
+ * Downstream usage:
+ *   POST /run with snapshotId  → uses pre-generated households instead of
+ *                                re-generating at run time.
+ *   POST /run with mode=replay + replaySourceRunId → replays a prior run's
+ *                                recorded scenario sequence.
+ */
+export const caseloadTwinSnapshots = pgTable(
+  'caseload_twin_snapshots',
+  {
+    id: serial('id').primaryKey(),
+    snapshotId: varchar('snapshot_id', { length: 64 }).notNull().unique(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 16 }).notNull(),
+    label: varchar('label', { length: 255 }),
+    caseCount: integer('case_count').notNull(),
+    /**
+     * Array of generated household fact objects.  Each element matches the
+     * shape returned by generateSyntheticHousehold().  No real PII — all values
+     * are deterministically derived from FPL bands and USDA participation data.
+     * Shape: Array<{ householdSize, grossMonthlyIncomeCents, netMonthlyIncomeCents,
+     *   countableResourcesCents, hasElderlyMember, hasDisabledMember, hasDependent,
+     *   citizenshipStatus, stateOfResidence, isResident }>
+     */
+    householdsJson: jsonb('households_json').notNull(),
+    createdBy: varchar('created_by', { length: 255 }).notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_ct_snapshots_snapshot_id').on(t.snapshotId),
+    index('idx_ct_snapshots_jurisdiction').on(t.jurisdictionCode),
+    index('idx_ct_snapshots_created').on(t.createdAt),
+  ],
+);
+
+/**
+ * One infrastructure twin run — captures configuration, trigger metadata,
+ * and aggregate outcome for the admin dashboard.
+ *
+ * Run modes:
+ *   replay — re-execute a previously recorded scenario sequence.  Set
+ *            replaySourceRunId to replay from a past run's results corpus.
+ *   load   — generate fresh synthetic load (no historical sequence).
+ *   chaos  — inject real integration-boundary failures (typed errors thrown
+ *            at the integration boundary before the gateway call) to measure
+ *            failure isolation and system degradation.
+ */
+export const caseloadTwinRuns = pgTable(
+  'caseload_twin_runs',
+  {
+    id: serial('id').primaryKey(),
+    runId: varchar('run_id', { length: 64 }).notNull().unique(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 16 }).notNull(),
+    mode: twinRunModeEnum('mode').notNull().default('replay'),
+    status: twinRunStatusEnum('status').notNull().default('pending'),
+    triggeredBy: varchar('triggered_by', { length: 255 }).notNull(),
+    tenantId: varchar('tenant_id', { length: 255 }),
+
+    caseCount: integer('case_count').notNull().default(0),
+    concurrencyLevel: integer('concurrency_level').notNull().default(1),
+
+    /**
+     * Optional: snapshot used as the input household dataset for this run.
+     * When set, households are loaded from caseload_twin_snapshots instead
+     * of being generated fresh.  Enables repeatable, isolated test runs.
+     */
+    snapshotId: varchar('snapshot_id', { length: 64 }),
+
+    /**
+     * Optional: source run for transaction replay (mode=replay only).
+     * When set, the runner loads scenario parameters from that run's results
+     * (scenarioIndex, programCode, jurisdictionCode) and re-executes the same
+     * deterministic household sequence — true recorded-sequence replay.
+     */
+    replaySourceRunId: varchar('replay_source_run_id', { length: 64 }),
+
+    /**
+     * Chaos injection configuration (null for replay/load modes).
+     * Shape: { target: 'beacon' | 'calSAWS' | 'ndnh' | 'z3',
+     *          failureMode: 'timeout' | 'refused' | '5xx', injectRate: 0-1 }
+     *
+     * ChaosInjectionError is thrown at the integration boundary (before the
+     * gateway call) for selected scenarios — not annotated post hoc.
+     * error.code: ETIMEDOUT | ECONNREFUSED | HTTP_503
+     */
+    chaosConfig: jsonb('chaos_config'),
+
+    startedAt: timestamp('started_at'),
+    completedAt: timestamp('completed_at'),
+    durationMs: integer('duration_ms'),
+
+    totalDeterminations: integer('total_determinations').notNull().default(0),
+    successfulDeterminations: integer('successful_determinations')
+      .notNull()
+      .default(0),
+    failedDeterminations: integer('failed_determinations').notNull().default(0),
+
+    throughputDps: real('throughput_dps'),
+    medianZ3Ms: real('median_z3_ms'),
+    errorRate: real('error_rate'),
+
+    errorSummary: jsonb('error_summary'),
+    notes: varchar('notes', { length: 1024 }),
+
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_ct_runs_run_id').on(t.runId),
+    index('idx_ct_runs_jurisdiction').on(t.jurisdictionCode),
+    index('idx_ct_runs_status').on(t.status),
+    index('idx_ct_runs_created').on(t.createdAt),
+    index('idx_ct_runs_snapshot_id').on(t.snapshotId),
+    index('idx_ct_runs_replay_source').on(t.replaySourceRunId),
+  ],
+);
+
+/**
+ * Per-scenario results within a run. Each row represents one determination
+ * executed during the twin run.  These rows form the replay corpus: a future
+ * run with replaySourceRunId can load these tuples and re-execute them.
+ */
+export const caseloadTwinResults = pgTable(
+  'caseload_twin_results',
+  {
+    id: serial('id').primaryKey(),
+    runId: varchar('run_id', { length: 64 })
+      .notNull()
+      .references(() => caseloadTwinRuns.runId),
+
+    scenarioIndex: integer('scenario_index').notNull(),
+    programCode: programCodeEnum('program_code').notNull(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 16 }).notNull(),
+
+    determination: varchar('determination', { length: 32 }),
+    success: boolean('success').notNull().default(false),
+    errorCategory: varchar('error_category', { length: 64 }),
+    errorMessage: varchar('error_message', { length: 512 }),
+
+    processingMs: integer('processing_ms'),
+    z3ProofMs: integer('z3_proof_ms'),
+
+    /**
+     * True when a ChaosInjectionError was thrown for this scenario.
+     * The error was thrown at the integration boundary (ETIMEDOUT /
+     * ECONNREFUSED / HTTP_503) before the gateway was called.
+     */
+    chaosInjected: boolean('chaos_injected').notNull().default(false),
+    /**
+     * True when the gateway's internal rule-based fallback fired on a
+     * non-chaos scenario.  Recorded from result.symbolicLayer.ruleBasedFallback.
+     */
+    fallbackActivated: boolean('fallback_activated').notNull().default(false),
+
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_ct_results_run_id').on(t.runId),
+    index('idx_ct_results_success').on(t.success),
+    index('idx_ct_results_program').on(t.programCode),
+    index('idx_ct_results_chaos').on(t.chaosInjected),
+  ],
+);
+
+export type CaseloadTwinSnapshot = typeof caseloadTwinSnapshots.$inferSelect;
+export type InsertCaseloadTwinSnapshot =
+  typeof caseloadTwinSnapshots.$inferInsert;
+export type CaseloadTwinRun = typeof caseloadTwinRuns.$inferSelect;
+export type InsertCaseloadTwinRun = typeof caseloadTwinRuns.$inferInsert;
+export type CaseloadTwinResult = typeof caseloadTwinResults.$inferSelect;
+export type InsertCaseloadTwinResult = typeof caseloadTwinResults.$inferInsert;
+export type TwinRunStatus = (typeof twinRunStatusEnum.enumValues)[number];
+export type TwinRunMode = (typeof twinRunModeEnum.enumValues)[number];
+
+export const insertCaseloadTwinRunSchema = createInsertSchema(caseloadTwinRuns);
+export const selectCaseloadTwinRunSchema = createSelectSchema(caseloadTwinRuns);
+export const insertCaseloadTwinResultSchema =
+  createInsertSchema(caseloadTwinResults);
+export const selectCaseloadTwinResultSchema =
+  createSelectSchema(caseloadTwinResults);
+export const insertCaseloadTwinSnapshotSchema = createInsertSchema(
+  caseloadTwinSnapshots,
+);
+export const selectCaseloadTwinSnapshotSchema = createSelectSchema(
+  caseloadTwinSnapshots,
+);

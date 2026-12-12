@@ -1,0 +1,127 @@
+/**
+ * wa.rules.ts — Z3 SMT-LIB formal rules for Washington State (WA) benefit programs.
+ * Layer 2 rules for Task #6211 (closes GAP-JUR-002).
+ *
+ * POLICY NOTES
+ * ─────────────
+ * SNAP (Basic Food): Washington operates BBCE (Broad-Based Categorical Eligibility)
+ *   raising the gross income limit from 130% to 200% FPL. The resource test is
+ *   eliminated for BBCE households. Authority: WAC 388-489.
+ *
+ * TANF (WorkFirst): Washington WorkFirst payment standards are income-tested at
+ *   approximately 30% FPL (payment standard is the need standard used as income
+ *   ceiling). 60-month federal lifetime limit. Washington also has a 60-month
+ *   state-funded extension for non-custodial parents in some cases.
+ *   Authority: RCW 74.08A; WAC 388-478-0006.
+ *
+ * MEDICAID: Washington adopted full ACA Medicaid expansion in 2014 (Apple Health).
+ *   Adults 19-64 covered at 138% FPL MAGI. Children and pregnant women at higher
+ *   FPL thresholds. Authority: RCW 74.09; WAC 182-505-0100.
+ *
+ * @see server/db/seeds/seedZ3Axioms.ts
+ * @see server/domain/policyAndRules/adapters/jurisdictionRulesEngines.service.ts (WashingtonRulesEngine)
+ */
+
+import type {StateAxiomSeed} from './ga.rules';
+export {FY2026} from './ga.rules';
+import {FY2026} from './ga.rules';
+
+/**
+ * Washington State Z3 SMT-LIB axioms.
+ * Covers: wa_snap (2), wa_tanf (2), wa_medicaid (1).
+ */
+export const WA_AXIOMS: StateAxiomSeed[] = [
+  // ── WASHINGTON SNAP / BASIC FOOD (wa_snap) ───────────────────────────────
+  {
+    id: 'fr_wa_snap_gross_income_200fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'wa',
+    programCode: 'wa_snap',
+    ruleName:
+      'Washington Basic Food — Gross Income Test (200% FPL BBCE; WAC 388-489)',
+    description:
+      'Washington Basic Food (SNAP) gross monthly income test under broad-based categorical ' +
+      'eligibility (BBCE): income must not exceed 200% of the Federal Poverty Level. Washington ' +
+      'eliminated the federal 130% FPL floor via BBCE statewide, also waiving the resource test. ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 200 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel)))',
+    statutoryCitation: 'WAC 388-489-0001; 7 CFR 273.10(e)(1)(i)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_wa_snap_resource_waived_bbce',
+    tenantId: 'us',
+    jurisdictionCode: 'wa',
+    programCode: 'wa_snap',
+    ruleName:
+      'Washington Basic Food — Resource Test Waived under BBCE (WAC 388-489)',
+    description:
+      'Washington Basic Food BBCE policy waives the standard SNAP resource test for households ' +
+      'with income at or below 200% FPL. The Z3 axiom records the resource waiver without a ' +
+      'numeric bound. Encoded as a formal axiom for audit completeness.',
+    eligibilityDomain: 'resources',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert true)',
+    statutoryCitation: 'WAC 388-489-0001; 7 CFR 273.2(j)(2)(i)',
+    effectiveDate: FY2026,
+  },
+
+  // ── WASHINGTON TANF / WORKFIRST (wa_tanf) ────────────────────────────────
+  {
+    id: 'fr_wa_tanf_lifetime_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'wa',
+    programCode: 'wa_tanf',
+    ruleName: 'Washington WorkFirst — 60-Month Lifetime Limit (RCW 74.08A.010)',
+    description:
+      'Washington WorkFirst (TANF) countable months must not exceed 60 months over a lifetime, ' +
+      'conforming to the federal ceiling. RCW 74.08A.010 sets the state limit at 60 months.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= tanfCountableMonths 60))',
+    statutoryCitation: 'RCW 74.08A.010; WAC 388-478-0006; 45 CFR 264.0(b)(1)',
+    effectiveDate: FY2026,
+  },
+  {
+    id: 'fr_wa_tanf_income_30fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'wa',
+    programCode: 'wa_tanf',
+    ruleName:
+      'Washington WorkFirst — Income Screen (~30% FPL; WAC 388-478-0006)',
+    description:
+      'Washington WorkFirst payment standard income ceiling: gross monthly income must not ' +
+      'exceed approximately 30% of the Federal Poverty Level (based on the WorkFirst payment ' +
+      'standard table per WAC 388-478-0006 for a family of 3). ' +
+      'Integer cross-multiply per ADR-006: 100 × monthlyGrossIncome ≤ 30 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 30 federalPovertyLevel)))',
+    statutoryCitation: 'RCW 74.08A; WAC 388-478-0006; 45 CFR 260.30',
+    effectiveDate: FY2026,
+  },
+
+  // ── WASHINGTON MEDICAID / APPLE HEALTH (wa_medicaid) ─────────────────────
+  {
+    id: 'fr_wa_medicaid_magi_138fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'wa',
+    programCode: 'wa_medicaid',
+    ruleName:
+      'Washington Apple Health — MAGI Income Test (138% FPL; WAC 182-505-0100)',
+    description:
+      'Washington Apple Health (Medicaid) ACA expansion: MAGI must not exceed 138% of the ' +
+      'Federal Poverty Level. Washington adopted full ACA Medicaid expansion in 2014. ' +
+      'The 5% income disregard is folded into the 138% threshold per CMS guidance. ' +
+      'Integer cross-multiply per ADR-006: 100 × magiIncome ≤ 138 × federalPovertyLevel.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel)))',
+    statutoryCitation: 'RCW 74.09; WAC 182-505-0100; 42 CFR 435.603(d)(3)',
+    effectiveDate: FY2026,
+  },
+];

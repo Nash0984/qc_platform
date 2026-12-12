@@ -1,0 +1,24 @@
+import type { StateAxiomSeed } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const GA_WA_CO_NJ_DE_MA_NC_TN_AZ_TN_TANF_RULES: StateAxiomSeed[] = [
+  {
+    id: 'fr_tn_tanf_60_month_limit',
+    tenantId: 'us',
+    jurisdictionCode: 'tn',
+    programCode: 'tn_tanf',
+    ruleName:
+      'Tennessee Families First — Federal 60-Month Lifetime Limit (T.C.A. § 71-3-154)',
+    description:
+      'Tennessee Families First (TANF) conforms to the federal 60-month lifetime limit. ' +
+      'T.C.A. § 71-3-154 applies the federal ceiling (42 USC 608(a)(7)); Tennessee does not ' +
+      'impose a shorter state time limit for the Families First program. ' +
+      'Countable months tracked in TN DHS eligibility system.',
+    eligibilityDomain: 'time_limits',
+    ruleType: 'lifetime_limit',
+    z3Logic: '(assert (<= familiesFirstCountableMonths 60))',
+    statutoryCitation:
+      'T.C.A. § 71-3-154; T.C.A. § 71-3-124; 42 USC 608(a)(7); 45 CFR 264.0',
+    effectiveDate: FY2026,
+  },
+];

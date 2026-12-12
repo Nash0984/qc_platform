@@ -1,0 +1,316 @@
+/**
+ * getProgramParameter — jurisdiction-aware policy parameter resolver
+ * (Task #2935)
+ *
+ * Resolves a program parameter from the `program_parameters` table using
+ * jurisdiction-layer inheritance: city → county → state → federal.
+ *
+ * Returns the most-specific approved row whose effective_date ≤ the supplied
+ * policy date and expires_at is either null or after that date.
+ *
+ * Legal basis:
+ *   IRC § 7526A  — VITA income ceiling (program_code='VITA', key='income_limit_cents')
+ *   42 U.S.C. § 8624 — LIHEAP state SMI limits (program_code='LIHEAP', key='smi_4person_cents')
+ */
+
+import { db } from '../../api/db';
+import { programParameters } from './schema/policy.schema';
+import { and, eq, isNull, lte, or, gt, desc } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../api/shared/logger.service';
+import {
+  currentPolicyAsOf,
+  validatePolicyAsOf,
+  type PolicyAsOf,
+} from './policyAsOf';
+
+const logger = createLogger('programParameter.service');
+
+export interface ProgramParameterResult {
+  parameterId: number;
+  parameterKey: string;
+  asOfDate: string;
+  timeZone: string;
+  unit: string;
+  valueCents: number | null;
+  valuePercent: number | null;
+  valueText: string | null;
+  agiBasis: string | null;
+  statutoryCitation: string | null;
+  sourcePublication: string | null;
+  sourceDigest: string | null;
+  sourceUrl: string | null;
+  sourceQuote: string | null;
+  sourceRetrievedAt: Date | null;
+  authorityId: string | null;
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+  approvedByUserId: string | null;
+  approvedAt: Date | null;
+  effectiveDate: string;
+  expiresAt: string | null;
+  recordedAt: Date;
+  supersededAt: Date | null;
+  jurisdictionCode: string | null;
+  jurisdictionLayer: string;
+}
+
+const LAYER_PRIORITY: Record<string, number> = {
+  municipal: 4,
+  city: 4,
+  county: 3,
+  state: 2,
+  territory: 2,
+  tribal: 2,
+  federal: 1,
+};
+
+/**
+ * Resolve a parameter by descending jurisdiction specificity.
+ * Returns null if no approved, in-effect row is found.
+ */
+export async function getProgramParameter(
+  programCode: string,
+  parameterKey: string,
+  jurisdictionCode?: string | null,
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<ProgramParameterResult | null> {
+  const policyClock = validatePolicyAsOf(asOf);
+  try {
+    const rows = await db
+      .select()
+      .from(programParameters)
+      .where(
+        and(
+          eq(programParameters.programCode, programCode),
+          eq(programParameters.parameterKey, parameterKey),
+          eq(programParameters.status, 'approved'),
+          isNull(programParameters.supersededAt),
+          lte(programParameters.effectiveDate, policyClock.asOfDate),
+          or(
+            isNull(programParameters.expiresAt),
+            and(
+              gt(programParameters.expiresAt, policyClock.asOfDate),
+              gt(programParameters.expiresAt, programParameters.effectiveDate),
+            ),
+          ),
+        ),
+      )
+      .orderBy(
+        desc(sql`COALESCE(${programParameters.effectiveDate}, '1900-01-01')`),
+      );
+
+    if (!rows.length) return null;
+
+    const jurisdictionCandidates = jurisdictionCode
+      ? rows.filter(
+          (r) =>
+            r.jurisdictionCode === jurisdictionCode ||
+            r.jurisdictionCode === null ||
+            r.jurisdictionLayer === 'federal',
+        )
+      : rows.filter(
+          (r) =>
+            r.jurisdictionCode === null || r.jurisdictionLayer === 'federal',
+        );
+
+    if (!jurisdictionCandidates.length) return null;
+
+    for (const row of jurisdictionCandidates) {
+      if (!(row.jurisdictionLayer in LAYER_PRIORITY)) {
+        logger.warn(
+          '[getProgramParameter] UNKNOWN_JURISDICTION_LAYER — row retained but sorted to lowest priority',
+          {
+            jurisdictionLayer: row.jurisdictionLayer,
+            programCode,
+            parameterKey,
+            jurisdictionCode: row.jurisdictionCode ?? null,
+            action: 'UNKNOWN_JURISDICTION_LAYER',
+          },
+        );
+      }
+    }
+
+    const best = jurisdictionCandidates.sort(
+      (a, b) =>
+        (LAYER_PRIORITY[b.jurisdictionLayer] ?? 0) -
+        (LAYER_PRIORITY[a.jurisdictionLayer] ?? 0),
+    )[0];
+
+    return {
+      parameterId: best.id,
+      parameterKey: best.parameterKey,
+      asOfDate: policyClock.asOfDate,
+      timeZone: policyClock.timeZone,
+      unit: best.unit,
+      valueCents: best.valueCents,
+      valuePercent: best.valuePercent,
+      valueText: best.valueText,
+      agiBasis: best.agiBasis,
+      statutoryCitation: best.statutoryCitation,
+      sourcePublication: best.sourcePublication,
+      sourceDigest: best.sourceDigest,
+      sourceUrl: best.sourceUrl,
+      sourceQuote: best.sourceQuote,
+      sourceRetrievedAt: best.sourceRetrievedAt,
+      authorityId: best.authorityId,
+      reviewedBy: best.reviewedBy,
+      reviewedAt: best.reviewedAt,
+      approvedByUserId: best.approvedByUserId,
+      approvedAt: best.approvedAt,
+      effectiveDate: best.effectiveDate,
+      expiresAt: best.expiresAt,
+      recordedAt: best.recordedAt,
+      supersededAt: best.supersededAt,
+      jurisdictionCode: best.jurisdictionCode,
+      jurisdictionLayer: best.jurisdictionLayer,
+    };
+  } catch (err) {
+    logger.error('[getProgramParameter] DB error — resolution unavailable', {
+      programCode,
+      parameterKey,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    const unavailable = new Error(
+      `DATABASE_UNAVAILABLE: ${programCode}/${parameterKey} resolution failed ` +
+        `for ${policyClock.asOfDate} (${policyClock.timeZone}) — manualReviewRequired`,
+    );
+    Object.assign(unavailable, { code: 'DATABASE_UNAVAILABLE', cause: err });
+    throw unavailable;
+  }
+}
+
+/**
+ * Convenience wrapper that returns a cents value and fails closed when the
+ * authority row is unavailable.
+ */
+export async function getProgramParameterCents(
+  programCode: string,
+  parameterKey: string,
+  fallbackCents: number | undefined,
+  jurisdictionCode?: string | null,
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const result = await getProgramParameter(
+    programCode,
+    parameterKey,
+    jurisdictionCode,
+    asOf,
+  );
+  if (result?.valueCents != null) {
+    return result.valueCents;
+  }
+  const error = new Error(
+    `DATABASE_CONFIG_ERROR: no approved ${programCode}/${parameterKey} value for ` +
+      `${asOf?.asOfDate ?? 'unknown'} — manualReviewRequired`,
+  );
+  Object.assign(error, { code: 'DATABASE_CONFIG_ERROR', fallbackCents });
+  throw error;
+}
+
+/**
+ * Convenience wrapper that returns a percent value and fails closed when the
+ * authority row is unavailable.
+ *
+ * Example: getProgramParameterPercent('LIHEAP', 'income_limit_fpl_pct', 150, 'PA') → 150
+ */
+export async function getProgramParameterPercent(
+  programCode: string,
+  parameterKey: string,
+  fallbackPercent: number | undefined,
+  jurisdictionCode?: string | null,
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const result = await getProgramParameter(
+    programCode,
+    parameterKey,
+    jurisdictionCode,
+    asOf,
+  );
+  if (result?.valuePercent != null) {
+    return result.valuePercent;
+  }
+  const error = new Error(
+    `DATABASE_CONFIG_ERROR: no approved ${programCode}/${parameterKey} value for ` +
+      `${asOf?.asOfDate ?? 'unknown'} — manualReviewRequired`,
+  );
+  Object.assign(error, { code: 'DATABASE_CONFIG_ERROR', fallbackPercent });
+  throw error;
+}
+
+/**
+ * resolveEligibilityParameter — Fail-closed generic parameter resolver for
+ * eligibility engines.
+ *
+ * Reads from program_parameters with jurisdiction-layer inheritance
+ * (city → county → state → federal). Throws on DB unavailability or missing row,
+ * never silently falls back to a hardcoded default. This is the required pattern
+ * for all eligibility-determination call sites per the platform principle:
+ * "every eligibility threshold loaded from one database-backed source."
+ *
+ * Fail-closed contract (ADR-010):
+ *   - Row not found → throws DATABASE_CONFIG_ERROR
+ *   - DB unreachable → throws DATABASE_UNAVAILABLE
+ */
+export async function resolveEligibilityParameter(
+  programCode: string,
+  parameterKey: string,
+  jurisdictionCode?: string | null,
+  citation?: string,
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<ProgramParameterResult> {
+  const policyClock = validatePolicyAsOf(asOf);
+  let result: ProgramParameterResult | null;
+  try {
+    result = await getProgramParameter(
+      programCode,
+      parameterKey,
+      jurisdictionCode,
+      policyClock,
+    );
+  } catch (err) {
+    throw new Error(
+      `DATABASE_UNAVAILABLE: ${programCode}/${parameterKey} resolution failed for jurisdiction=${jurisdictionCode ?? 'federal'}. ` +
+        `(ADR-010 fail-closed) Cause: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  if (result == null) {
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: No approved ${programCode}/${parameterKey} found ` +
+        `for jurisdiction=${jurisdictionCode ?? 'federal'} as of ${policyClock.asOfDate} (${policyClock.timeZone}). ` +
+        `No controlled program-parameter publisher is currently registered; route this gap for manual review. ` +
+        `${citation ? `(${citation}) ` : ''}— ADR-010 fail-closed) — manualReviewRequired`,
+    );
+  }
+  return result;
+}
+
+/**
+ * resolveEligibilityParameterPercent — Fail-closed convenience wrapper returning
+ * only the percent value (integer, e.g. 130 for 130% FPL).
+ *
+ * Same fail-closed contract as resolveEligibilityParameter.
+ */
+export async function resolveEligibilityParameterPercent(
+  programCode: string,
+  parameterKey: string,
+  jurisdictionCode?: string | null,
+  citation?: string,
+  asOf: PolicyAsOf = currentPolicyAsOf(),
+): Promise<number> {
+  const result = await resolveEligibilityParameter(
+    programCode,
+    parameterKey,
+    jurisdictionCode,
+    citation,
+    asOf,
+  );
+  if (result.valuePercent == null) {
+    throw new Error(
+      `DATABASE_CONFIG_ERROR: ${programCode}/${parameterKey} row found but valuePercent is null. ` +
+        `Check seed data for this key. ` +
+        `${citation ? `(${citation}) ` : ''}— ADR-010 fail-closed) — manualReviewRequired`,
+    );
+  }
+  return result.valuePercent;
+}

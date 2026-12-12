@@ -1,0 +1,456 @@
+import { asyncHandler } from '../../middleware/errorHandler';
+import { Router, type NextFunction } from 'express';
+import { requirePermission, requirePlatformAdmin } from '../../middleware/auth';
+
+import { auditLogService } from '../../../compliance/audit/auditLog.service';
+import { adminConfigService } from '../../infrastructure/adminConfig.service';
+
+import { safeError } from '../../utils/safeErrorMessage';
+import { logger } from '../../shared/logger.service';
+
+import {
+  AdminFeatureFlagSchema,
+  AdminTaxEitcSchema,
+  AdminCTCSchema,
+  AdminStateCreditSchema,
+  routeLogger,
+} from './admin.utils';
+
+const router = Router();
+
+// T015-B: All flag rows for a given flagKey across all jurisdictions (admin use)
+/** @apiDoc { "title": "List Feature Flag by Key (All Jurisdictions)", "auth": "admin", "description": "Returns all jurisdiction-scoped rows for a given feature flag key. Query param: flagKey (required). Used for cross-jurisdiction flag visibility in the admin UI." } */
+router.get(
+  '/feature-flags/list',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const flagKey = String(req.query.flagKey || '');
+      if (!flagKey)
+        return res
+          .status(400)
+          .json({ error: 'flagKey query parameter is required' });
+      const rows = await adminConfigService.getAllFlagsByKey(flagKey);
+      res.json(rows);
+    } catch (error) {
+      routeLogger.error('Failed to fetch feature flag list', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+// T015: Feature Flags (confidence threshold)
+/** @apiDoc { "title": "Get Feature Flag", "auth": "admin", "description": "Returns a single feature flag record by key including metadata (threshold, etc.), enabled status, and jurisdiction scope. Requires admin:audit permission." } */
+router.get(
+  '/feature-flags/:flagKey',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const row = await adminConfigService.getFeatureFlagByKey(
+        String(req.params.flagKey),
+      );
+      if (!row)
+        return res.status(404).json({ error: 'Feature flag not found' });
+      res.json(row);
+    } catch (error) {
+      routeLogger.error('Failed to fetch feature flag', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Update Feature Flag", "auth": "platform_admin", "description": "Enables/disables a feature flag or updates its metadata. Emits FEATURE_FLAG_UPDATED audit event. Requires platform_master role.", "requestShape": { "enabled": "boolean (optional)", "metadata": "object (optional, e.g. { threshold: 0.7 })" } } */
+router.patch(
+  '/feature-flags/:flagKey',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _featureFlagParsed = AdminFeatureFlagSchema.safeParse(req.body);
+    if (!_featureFlagParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _featureFlagParsed.error.issues,
+      });
+    try {
+      const { metadata, enabled } = req.body;
+      // Validate threshold if updating confidence threshold flag
+      if (
+        req.params.flagKey === 'cross_enrollment_confidence_threshold' &&
+        metadata?.threshold !== undefined
+      ) {
+        const t = Number(metadata.threshold);
+        if (isNaN(t) || t < 0 || t > 1)
+          return res
+            .status(400)
+            .json({ error: 'threshold must be between 0.0 and 1.0' });
+      }
+      const updated = await adminConfigService.updateFeatureFlagByKey(
+        String(req.params.flagKey),
+        {
+          metadata: metadata ?? undefined,
+          enabled: enabled ?? undefined,
+          updatedBy: req.user?.id,
+        },
+      );
+      if (!updated)
+        return res.status(404).json({ error: 'Feature flag not found' });
+      await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'FEATURE_FLAG_UPDATED',
+          resource: 'feature_flags',
+          resourceId: String(req.params.flagKey),
+          details: req.body,
+          req,
+        });
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Failed to update feature flag', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+// T015-C: Per-jurisdiction feature flag toggle
+/** @apiDoc { "title": "Update Feature Flag for Jurisdiction", "auth": "platform_admin", "description": "Enables/disables or updates a feature flag for a specific jurisdiction. Takes precedence over the global flag value. Emits FEATURE_FLAG_UPDATED audit event. Requires platform_master role.", "requestShape": { "enabled": "boolean (optional)", "metadata": "object (optional)" } } */
+router.patch(
+  '/feature-flags/:flagKey/jurisdiction/:jurisdictionCode',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _parsed = AdminFeatureFlagSchema.safeParse(req.body);
+    if (!_parsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _parsed.error.issues,
+      });
+    try {
+      const { enabled, metadata } = req.body;
+      const updated =
+        await adminConfigService.updateFeatureFlagByKeyAndJurisdiction(
+          String(req.params.flagKey),
+          String(req.params.jurisdictionCode),
+          { enabled, metadata, updatedBy: req.user?.id },
+        );
+      if (!updated)
+        return res
+          .status(404)
+          .json({ error: 'Feature flag not found for that jurisdiction' });
+      await auditLogService.log({
+          userId: req.user?.id || 'system',
+          action: 'FEATURE_FLAG_UPDATED',
+          resource: 'feature_flags',
+          resourceId: `${String(req.params.flagKey)}:${String(req.params.jurisdictionCode)}`,
+          details: req.body,
+          req,
+        });
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Failed to update jurisdiction feature flag', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+// T016 + T-TAXCRED: Tax Parameters (EITC, CTC, State Credits)
+/** @apiDoc { "title": "List Tax Parameter Years", "auth": "admin", "description": "Returns all distinct tax years for which EITC configuration records exist. Used to populate year dropdowns in the tax parameters admin UI." } */
+router.get(
+  '/tax-parameters/years',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const eitcYears = await adminConfigService.getEITCYears();
+      res.json(eitcYears.map((r) => r));
+    } catch (error) {
+      routeLogger.error('Failed to fetch tax parameter years', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "List EITC Configuration", "auth": "admin", "description": "Returns Earned Income Tax Credit (EITC) configuration records for a given tax year. Includes income thresholds, credit rates, and phase-out parameters." } */
+router.get(
+  '/tax-parameters/eitc',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const year = req.query.year ? Number(req.query.year) : undefined;
+      const rows = await adminConfigService.getEITCConfig(year);
+      res.json({ success: true, data: rows, total: rows.length });
+    } catch (error) {
+      routeLogger.error('Failed to fetch EITC config', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "List CTC Configuration", "auth": "admin", "description": "Returns Child Tax Credit (CTC) configuration records for a given tax year, including credit amounts, refundable portions, and phase-out thresholds." } */
+router.get(
+  '/tax-parameters/ctc',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const year = req.query.year ? Number(req.query.year) : undefined;
+      const rows = await adminConfigService.getCTCConfig(year);
+      res.json({ success: true, data: rows, total: rows.length });
+    } catch (error) {
+      routeLogger.error('Failed to fetch CTC config', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "List State Tax Credits", "auth": "admin", "description": "Returns state-level tax credit configurations optionally filtered by jurisdiction. Includes state EITC/CTC variants and refundability status." } */
+router.get(
+  '/tax-parameters/state-credits',
+  requirePermission('admin:audit'),
+  asyncHandler(async (req, res, next: NextFunction) => {
+    try {
+      const _year = req.query.year ? Number(req.query.year) : undefined;
+      const jurisdiction = req.query.jurisdiction as string | undefined;
+      const rows = await adminConfigService.getStateTaxCredits(jurisdiction);
+      res.json({ success: true, data: rows, total: rows.length });
+    } catch (error) {
+      routeLogger.error('Failed to fetch state tax credits', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Create EITC Configuration", "auth": "platform_admin", "description": "Creates a new EITC configuration record for a tax year. Emits EITC_CONFIG_CREATED audit event. Requires platform_master role.", "requestShape": { "taxYear": "optional", "filingStatus": "optional", "maxEarnedIncome": "optional", "maxCredit": "optional", "phaseOutStart": "optional", "phaseOutEnd": "optional", "investmentIncomeLimit": "optional" } } */
+router.post(
+  '/tax-parameters/eitc',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _taxEitcCreateParsed = AdminTaxEitcSchema.safeParse(req.body);
+    if (!_taxEitcCreateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _taxEitcCreateParsed.error.issues,
+      });
+    try {
+      const inserted = await adminConfigService.createEITCConfig({
+        ...req.body,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'EITC_CONFIG_CREATED',
+          resource: 'tax_year_eitc_config',
+          resourceId: String(inserted.id),
+          details: req.body,
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminFeatureFlagsTaxParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.status(201).json(inserted);
+    } catch (error) {
+      routeLogger.error('Failed to create EITC config', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Update EITC Configuration", "auth": "platform_admin", "description": "Updates an existing EITC configuration record. Emits EITC_CONFIG_UPDATED audit event. Requires platform_master role.", "requestShape": { "taxYear": "optional", "filingStatus": "optional", "maxEarnedIncome": "optional", "maxCredit": "optional", "phaseOutStart": "optional", "phaseOutEnd": "optional", "investmentIncomeLimit": "optional" } } */
+router.patch(
+  '/tax-parameters/eitc/:id',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _taxEitcUpdateParsed = AdminTaxEitcSchema.safeParse(req.body);
+    if (!_taxEitcUpdateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _taxEitcUpdateParsed.error.issues,
+      });
+    try {
+      const updated = await adminConfigService.updateEITCConfig(
+        Number(req.params.id),
+        {
+          ...req.body,
+          updatedAt: new Date(),
+        },
+      );
+      if (!updated)
+        return res.status(404).json({ error: 'EITC config not found' });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'EITC_CONFIG_UPDATED',
+          resource: 'tax_year_eitc_config',
+          resourceId: String(req.params.id),
+          details: req.body,
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminFeatureFlagsTaxParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Failed to update EITC config', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Create CTC Configuration", "auth": "platform_admin", "description": "Creates a new Child Tax Credit (CTC) configuration record for a tax year. Emits CTC_CONFIG_CREATED audit event. Requires platform_master role.", "requestShape": { "taxYear": "optional", "filingStatus": "optional", "maxCreditPerChild": "optional", "phaseOutThreshold": "optional", "refundableLimit": "optional" } } */
+router.post(
+  '/tax-parameters/ctc',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _ctcCreateParsed = AdminCTCSchema.safeParse(req.body);
+    if (!_ctcCreateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _ctcCreateParsed.error.issues,
+      });
+    try {
+      const inserted = await adminConfigService.createCTCConfig({
+        ...req.body,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'CTC_CONFIG_CREATED',
+          resource: 'tax_year_ctc_config',
+          resourceId: String(inserted.id),
+          details: req.body,
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminFeatureFlagsTaxParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.status(201).json(inserted);
+    } catch (error) {
+      routeLogger.error('Failed to create CTC config', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Update CTC Configuration", "auth": "platform_admin", "description": "Updates an existing CTC configuration record. Emits CTC_CONFIG_UPDATED audit event. Requires platform_master role.", "requestShape": { "taxYear": "optional", "filingStatus": "optional", "maxCreditPerChild": "optional", "phaseOutThreshold": "optional", "refundableLimit": "optional" } } */
+router.patch(
+  '/tax-parameters/ctc/:id',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _ctcUpdateParsed = AdminCTCSchema.safeParse(req.body);
+    if (!_ctcUpdateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _ctcUpdateParsed.error.issues,
+      });
+    try {
+      const updated = await adminConfigService.updateCTCConfig(
+        Number(req.params.id),
+        {
+          ...req.body,
+          updatedAt: new Date(),
+        },
+      );
+      if (!updated)
+        return res.status(404).json({ error: 'CTC config not found' });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'CTC_CONFIG_UPDATED',
+          resource: 'tax_year_ctc_config',
+          resourceId: String(req.params.id),
+          details: req.body,
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminFeatureFlagsTaxParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.json(updated);
+    } catch (error) {
+      routeLogger.error('Failed to update CTC config', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+/** @apiDoc { "title": "Create State Tax Credit", "auth": "platform_admin", "description": "Creates a new state-level tax credit record. Emits STATE_CREDIT_CREATED audit event. Requires platform_master role.", "requestShape": { "taxYear": "optional", "state": "optional", "creditType": "optional", "creditAmount": "optional", "description": "optional" } } */
+router.post(
+  '/tax-parameters/state-credits',
+  requirePlatformAdmin,
+  asyncHandler(async (req, res, next: NextFunction) => {
+    const _stateCreditCreateParsed = AdminStateCreditSchema.safeParse(req.body);
+    if (!_stateCreditCreateParsed.success)
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid request body',
+        details: _stateCreditCreateParsed.error.issues,
+      });
+    try {
+      const inserted = await adminConfigService.createStateTaxCredit({
+        ...req.body,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'STATE_CREDIT_CREATED',
+          resource: 'state_tax_credits',
+          resourceId: String(inserted.id),
+          details: req.body,
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[adminFeatureFlagsTaxParams] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.status(201).json(inserted);
+    } catch (error) {
+      routeLogger.error('Failed to create state tax credit', {
+        error: safeError(error, 'Internal server error'),
+      });
+      next(error);
+    }
+  }),
+);
+
+export default router;

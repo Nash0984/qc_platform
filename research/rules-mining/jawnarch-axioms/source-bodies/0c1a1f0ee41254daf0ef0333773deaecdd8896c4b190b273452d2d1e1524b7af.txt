@@ -1,0 +1,246 @@
+/**
+ * Admin CRUD routes for community_resource_search_terms
+ *
+ * Allows program_admin and above to view and update the search terms used
+ * when querying findhelp.org / Open211 for community referrals after a
+ * benefit denial.  No code deploy required — changes take effect immediately.
+ *
+ * Base path (registered in adminRoutes.ts):
+ *   /api/admin/community-resource-search-terms
+ *
+ * GET    /                    — list all rows (active and inactive)
+ * GET    /:programCode        — get a single row by program code
+ * PUT    /:programCode        — upsert (create or replace) terms for a program
+ * DELETE /:programCode        — soft-delete (reverts to hardcoded fallback)
+ *
+ * Access: program_admin minimum (42 U.S.C. § 1320b-15 — state referral
+ * obligations; 45 CFR § 205.10 — adverse action notice requirements).
+ *
+ * ADR-002 (Database-Driven Configuration), ADR-028 (program-agency mapping
+ * DB pattern).
+ */
+
+import { Router, Request, Response } from 'express';
+import { z } from 'zod';
+import { eq } from 'drizzle-orm';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireMinimumRole } from '../middleware/auth';
+import { db } from '../db';
+import { communityResourceSearchTerms } from '../../integrations/state/schema/communityResourceSearchTerms.schema';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+
+const LOG_TAG = '[adminCommunityResourceSearchTerms]';
+
+const router = Router();
+
+router.use(requireMinimumRole('program_admin'));
+
+const UpsertSchema = z.object({
+  searchTerms: z
+    .array(z.string().min(1).max(200))
+    .min(1, 'At least one search term is required')
+    .max(20, 'No more than 20 search terms per program'),
+  notes: z.string().max(2000).optional().nullable(),
+});
+
+/**
+ * GET /api/admin/community-resource-search-terms
+ * Returns all rows ordered by program_code.
+ */
+/** @apiDoc {"title":"List Community Resource Search Terms","auth":"program_admin","description":"Returns all community_resource_search_terms rows ordered by program code."} */
+router.get(
+  '/',
+  asyncHandler(async (_req: Request, res: Response) => {
+    const rows = await db
+      .select()
+      .from(communityResourceSearchTerms)
+      .orderBy(communityResourceSearchTerms.programCode);
+    return res.json({ success: true, data: rows });
+  }),
+);
+
+/**
+ * GET /api/admin/community-resource-search-terms/:programCode
+ * Returns a single row by program code (case-insensitive).
+ */
+/** @apiDoc {"title":"Get Community Resource Search Terms","auth":"program_admin","description":"Returns the community_resource_search_terms row for the given program code."} */
+router.get(
+  '/:programCode',
+  asyncHandler(async (req: Request, res: Response) => {
+    const programCode = (
+      req.params as { programCode: string }
+    ).programCode.toUpperCase();
+    const rows = await db
+      .select()
+      .from(communityResourceSearchTerms)
+      .where(eq(communityResourceSearchTerms.programCode, programCode))
+      .limit(1);
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: `No search terms configured for program '${programCode}'. The hardcoded fallback is in use.`,
+      });
+    }
+    return res.json({ success: true, data: rows[0] });
+  }),
+);
+
+/**
+ * PUT /api/admin/community-resource-search-terms/:programCode
+ * Creates a new row or updates the existing row for the given program code.
+ * Changes take effect on the next community-resources query — no deploy needed.
+ */
+/** @apiDoc {"title":"Upsert Community Resource Search Terms","auth":"program_admin","description":"Creates or updates community referral search terms for a program code. Changes take effect immediately.","requestShape":{"searchTerms":"required","notes":"optional"}} */
+router.put(
+  '/:programCode',
+  asyncHandler(async (req: Request, res: Response) => {
+    const programCode = (
+      req.params as { programCode: string }
+    ).programCode.toUpperCase();
+
+    const parsed = UpsertSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ success: false, error: parsed.error.flatten() });
+    }
+    const body = parsed.data;
+
+    try {
+      const existing = await db
+        .select({ id: communityResourceSearchTerms.id })
+        .from(communityResourceSearchTerms)
+        .where(eq(communityResourceSearchTerms.programCode, programCode))
+        .limit(1);
+
+      let row;
+      const now = new Date();
+      const updatedBy = req.user?.id ?? 'admin';
+
+      if (existing.length > 0) {
+        const updated = await db
+          .update(communityResourceSearchTerms)
+          .set({
+            searchTerms: body.searchTerms,
+            notes: body.notes ?? null,
+            isActive: true,
+            updatedAt: now,
+            updatedBy,
+          })
+          .where(eq(communityResourceSearchTerms.programCode, programCode))
+          .returning();
+        row = updated[0];
+
+        await auditLogService.log({
+          action: 'COMMUNITY_RESOURCE_SEARCH_TERMS_UPDATED',
+          userId: req.user?.id,
+          resource: 'community_resource_search_terms',
+          resourceId: String(row?.id),
+          details: { programCode, searchTerms: body.searchTerms },
+        });
+
+        logger.info(`${LOG_TAG} Updated search terms for ${programCode}`, {
+          programCode,
+          termCount: body.searchTerms.length,
+        });
+
+        return res.json({ success: true, data: row });
+      } else {
+        const inserted = await db
+          .insert(communityResourceSearchTerms)
+          .values({
+            programCode,
+            searchTerms: body.searchTerms,
+            notes: body.notes ?? null,
+            isActive: true,
+            updatedBy,
+          })
+          .returning();
+        row = inserted[0];
+
+        await auditLogService.log({
+          action: 'COMMUNITY_RESOURCE_SEARCH_TERMS_CREATED',
+          userId: req.user?.id,
+          resource: 'community_resource_search_terms',
+          resourceId: String(row?.id),
+          details: { programCode, searchTerms: body.searchTerms },
+        });
+
+        logger.info(`${LOG_TAG} Created search terms for ${programCode}`, {
+          programCode,
+          termCount: body.searchTerms.length,
+        });
+
+        return res.status(201).json({ success: true, data: row });
+      }
+    } catch (err) {
+      const msg = safeError(
+        err,
+        'Failed to upsert community resource search terms',
+      );
+      logger.error(`${LOG_TAG} Upsert error`, { err: msg, programCode });
+      return res.status(500).json({ success: false, error: msg });
+    }
+  }),
+);
+
+/**
+ * DELETE /api/admin/community-resource-search-terms/:programCode
+ * Soft-deletes by setting is_active = false.  The service will fall back
+ * to the hardcoded constant for this program code until a new row is PUT.
+ */
+/** @apiDoc {"title":"Deactivate Community Resource Search Terms","auth":"program_admin","description":"Soft-deletes the search terms row for a program, reverting to the hardcoded fallback."} */
+router.delete(
+  '/:programCode',
+  asyncHandler(async (req: Request, res: Response) => {
+    const programCode = (
+      req.params as { programCode: string }
+    ).programCode.toUpperCase();
+
+    const existing = await db
+      .select({ id: communityResourceSearchTerms.id })
+      .from(communityResourceSearchTerms)
+      .where(eq(communityResourceSearchTerms.programCode, programCode))
+      .limit(1);
+
+    if (existing.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: `No search terms row found for program '${programCode}'.`,
+      });
+    }
+
+    await db
+      .update(communityResourceSearchTerms)
+      .set({
+        isActive: false,
+        updatedAt: new Date(),
+        updatedBy: req.user?.id ?? 'admin',
+      })
+      .where(eq(communityResourceSearchTerms.programCode, programCode));
+
+    await auditLogService.log({
+      action: 'COMMUNITY_RESOURCE_SEARCH_TERMS_DEACTIVATED',
+      userId: req.user?.id,
+      resource: 'community_resource_search_terms',
+      resourceId: String(existing[0]?.id),
+      details: { programCode },
+    });
+
+    logger.info(
+      `${LOG_TAG} Deactivated search terms for ${programCode} — hardcoded fallback now in use`,
+      {
+        programCode,
+      },
+    );
+
+    return res.json({
+      success: true,
+      message: `Search terms for '${programCode}' deactivated. Hardcoded fallback is now in use.`,
+    });
+  }),
+);
+
+export default router;

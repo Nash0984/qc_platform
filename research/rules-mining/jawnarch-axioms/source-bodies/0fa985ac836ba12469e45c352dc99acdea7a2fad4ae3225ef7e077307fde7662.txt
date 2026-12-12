@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  canonicalRuleEvaluationErrors,
+  isIndependentReviewer,
+  type CanonicalRacRule,
+} from './rulesAsCodeCanonical.validation';
+
+const completeRule: CanonicalRacRule = {
+  id: 'rule-1',
+  jurisdiction_code: 'US-DC',
+  program_code: 'SNAP',
+  domain: 'eligibility',
+  rule_type: 'eligibility',
+  owner_product: 'jawn_iee',
+  scope: 'jurisdiction_program',
+  rule_id: 'income-limit',
+  table_name: 'income-limit',
+  version: 1,
+  representation: 'zen',
+  content: { zenGraph: { nodes: [], edges: [] } },
+  effective_date: new Date('2025-01-01T00:00:00.000Z'),
+  expiration_date: null,
+  authority_id: 'authority-1',
+  source_digest: `sha256:${'a'.repeat(64)}`,
+  citation: '7 CFR 273.9',
+  source_identity: 'federal-register:2025-001',
+  source_locator: 'https://www.federalregister.gov/documents/2025/001',
+  formalization_revision: 'b'.repeat(40),
+  replay_evidence: {
+    fixtureId: 'fixture-1',
+    fixtureDigest: `sha256:${'c'.repeat(64)}`,
+    fixtureLocator: 'https://example.gov/fixtures/1',
+    solverConfigurationId: 'solver-v1',
+    approvedBy: 'independent-reviewer',
+    approvedAt: '2025-01-02T00:00:00.000Z',
+    expectedOutcomes: ['SAT'],
+  },
+  governing_sources: [
+    {
+      sourceIdentity: 'federal-register:2025-001',
+      locator: 'https://www.federalregister.gov/documents/2025/001',
+      authorityId: 'authority-1',
+      sha256: `sha256:${'d'.repeat(64)}`,
+      citation: '7 CFR 273.9',
+      sourceType: 'regulation',
+      role: 'establishes_requirement',
+      roleExplanation: 'Establishes the household income eligibility limit.',
+    },
+  ],
+  dependencies: [],
+  status: 'approved',
+  applicability: {},
+  validation_errors: null,
+  approved_by: 'independent-reviewer',
+  approved_at: new Date('2025-01-02T00:00:00.000Z'),
+  created_by: 'draft-author',
+};
+
+test('only independently identified reviewers may approve drafts', () => {
+  assert.equal(isIndependentReviewer('author-1', 'reviewer-2'), true);
+  assert.equal(isIndependentReviewer('author-1', 'author-1'), false);
+  assert.equal(isIndependentReviewer(' author-1 ', 'author-1'), false);
+});
+
+test('a complete approved canonical RAC row passes its runtime validation', () => {
+  assert.deepEqual(canonicalRuleEvaluationErrors(completeRule), []);
+});
+
+test('legacy approved row with null governing_sources cannot evaluate', () => {
+  const legacyRow = { ...completeRule, governing_sources: null };
+  const errors = canonicalRuleEvaluationErrors(legacyRow);
+
+  assert.ok(errors.some((error) => error.includes('requires at least one governing source')));
+});

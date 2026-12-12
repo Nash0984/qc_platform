@@ -1,0 +1,398 @@
+import { asyncHandler } from '../middleware/errorHandler';
+/**
+ * Claim Establishment Routes — BC-01 Gap #8
+ * ===========================================
+ * Two routers are exported:
+ *
+ *   claimCaseRouter  — mounted at app.use("/api/cases", requireAuth, ...)
+ *                      (CANONICAL_MIDDLEWARE_STEPS step 37)
+ *   claimRouter      — mounted at app.use("/api/claims", requireAuth, ...)
+ *                      (CANONICAL_MIDDLEWARE_STEPS step 38)
+ *
+ * Endpoints:
+ *   POST /api/cases/:caseId/claims
+ *     — Establish a formal overpayment claim from a processed change report.
+ *     — Guard: requireMinimumRole('eligibility_worker')
+ *
+ *   GET /api/cases/:caseId/claims
+ *     — List all overpayment claims for a case.
+ *     — Guard: requireMinimumRole('eligibility_worker')
+ *
+ *   POST /api/claims/:claimId/demand-letter
+ *     — Generate demand letter payload per 7 CFR § 273.18(d)(1).
+ *     — Guard: requireMinimumRole('eligibility_worker')
+ *
+ *   POST /api/claims/:claimId/repayment-plan
+ *     — Create monthly repayment plan per 7 CFR § 273.18(e)(3).
+ *     — Guard: requireMinimumRole('supervisor')
+ *
+ *   POST /api/claims/:claimId/ipv-referral
+ *     — Flag claim for IPV referral per 7 CFR § 273.16.
+ *     — Guard: requireMinimumRole('supervisor')
+ *
+ * Governing authority:
+ *   - 7 CFR § 273.18        — SNAP claim establishment and collection
+ *   - 7 CFR § 273.18(d)(1)  — Demand letter required content
+ *   - 7 CFR § 273.18(e)(3)  — Minimum monthly repayment installment
+ *   - 7 CFR § 273.16        — IPV referral
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { requireMinimumRole } from '../middleware/auth';
+import {
+  establishClaim,
+  generateDemandLetter,
+  createRepaymentPlan,
+  flagForIPVReferral,
+  getClaimsByCase,
+} from '../../cases/determinations/claimEstablishment.service';
+import { logger } from '../shared/logger.service';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+
+const LOG_TAG = '[ClaimEstablishment]';
+
+// ── Input validation schemas ──────────────────────────────────────────────────
+
+const EstablishClaimBody = z.object({
+  changeReportId: z.number().int().positive(),
+  claimCategory: z.enum([
+    'agency_error',
+    'inadvertent_household_error',
+    'intentional_program_violation',
+  ]),
+  claimPeriodStartDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
+  claimPeriodEndDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
+});
+
+const RepaymentPlanBody = z.object({
+  monthlyPaymentCents: z.number().int().positive(),
+});
+
+// ── Actor extraction helpers (no type-bypass casts) ──────────────────────────
+
+function extractActorId(user: unknown): string {
+  const u = user as { id?: string; claims?: { sub?: string } } | undefined;
+  return u?.claims?.sub ?? u?.id ?? 'unknown';
+}
+
+// ── claimCaseRouter — mounted at /api/cases (step 37) ────────────────────────
+
+export const claimCaseRouter = Router();
+
+// POST /api/cases/:caseId/claims — establish claim
+/** @apiDoc {"title":"Create Claim","auth":"min_role:eligibility_worker","description":"Creates a new claims record. Requires minimum eligibility_worker role.","requestShape":{"changeReportId":"required","claimCategory":"required","claimPeriodStartDate":"required","claimPeriodEndDate":"required"}} */
+claimCaseRouter.post(
+  '/:caseId/claims',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (!Number.isFinite(caseId) || caseId <= 0) {
+      res.status(400).json({
+        error: 'INVALID_CASE_ID',
+        detail: 'caseId must be a positive integer',
+      });
+      return;
+    }
+
+    const parsed = EstablishClaimBody.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: 'VALIDATION_ERROR', detail: parsed.error.flatten() });
+      return;
+    }
+
+    const actorId = extractActorId(req.user);
+    const actorRole =
+      (req.user as { role?: string } | undefined)?.role ?? 'unknown';
+
+    try {
+      const claim = await establishClaim({
+        changeReportId: parsed.data.changeReportId,
+        claimCategory: parsed.data.claimCategory,
+        claimPeriodStartDate: parsed.data.claimPeriodStartDate,
+        claimPeriodEndDate: parsed.data.claimPeriodEndDate,
+        caseId,
+        actorId,
+        actorRole,
+      });
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'SNAP_CLAIM_ESTABLISHED',
+          resource: 'snap_overpayment_claim',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[claimEstablishment] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      res.status(201).json(claim);
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+
+      if (msg.startsWith('CHANGE_REPORT_NOT_FOUND')) {
+        res.status(404).json({
+          error: 'CHANGE_REPORT_NOT_FOUND',
+          citation: '7 CFR § 273.18',
+        });
+        return;
+      }
+      if (msg.startsWith('CHANGE_REPORT_CASE_MISMATCH')) {
+        res.status(422).json({
+          error: 'CHANGE_REPORT_CASE_MISMATCH',
+          detail: 'changeReportId does not belong to the specified case.',
+          citation: '7 CFR § 273.18',
+        });
+        return;
+      }
+      if (msg.startsWith('CHANGE_REPORT_NOT_PROCESSED')) {
+        res.status(409).json({
+          error: 'CHANGE_REPORT_NOT_PROCESSED',
+          detail:
+            'Change report must have status=processed before establishing a claim.',
+          citation: '7 CFR § 273.18',
+        });
+        return;
+      }
+      if (msg.startsWith('NO_OVERPAYMENT_TO_ESTABLISH')) {
+        res.status(422).json({
+          error: 'NO_OVERPAYMENT_TO_ESTABLISH',
+          detail:
+            'Correct benefit amount ≥ issued amount — no overpayment exists.',
+          citation: '7 CFR § 273.18',
+        });
+        return;
+      }
+      if (msg.startsWith('TFP_MAX_NOT_FOUND')) {
+        res.status(500).json({
+          error: 'TFP_MAX_NOT_FOUND',
+          detail: msg,
+          citation: '7 CFR § 273.10',
+        });
+        return;
+      }
+      if (msg.startsWith('POLICY_DATA_MISSING')) {
+        // snap_deductions or snap_allotments rows are absent for the claim period.
+        // Operator must load authoritative policy rows before claims can be established.
+        res.status(422).json({
+          error: 'POLICY_DATA_MISSING',
+          detail: msg,
+          remediation:
+            'Load authoritative snap_deductions rows effective at the claim reportedAt date.',
+          citation: '7 CFR § 273.9',
+        });
+        return;
+      }
+
+      logger.error(`${LOG_TAG} POST /:caseId/claims failed`, {
+        caseId,
+        error: msg,
+      });
+      res
+        .status(500)
+        .json({ error: 'INTERNAL_ERROR', citation: '7 CFR § 273.18' });
+    }
+  }),
+);
+
+// GET /api/cases/:caseId/claims — list claims for a case
+/** @apiDoc {"title":"Get Claim","auth":"min_role:eligibility_worker","description":"Returns a single claims record by the provided identifier. Requires minimum eligibility_worker role."} */
+claimCaseRouter.get(
+  '/:caseId/claims',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    if (!Number.isFinite(caseId) || caseId <= 0) {
+      res.status(400).json({ error: 'INVALID_CASE_ID' });
+      return;
+    }
+
+    try {
+      const claims = await getClaimsByCase(caseId);
+      res.json({ caseId, count: claims.length, claims });
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+      logger.error(`${LOG_TAG} GET /:caseId/claims failed`, {
+        caseId,
+        error: msg,
+      });
+      res
+        .status(500)
+        .json({ error: 'DATABASE_ERROR', citation: '7 CFR § 273.18' });
+    }
+  }),
+);
+
+// ── claimRouter — mounted at /api/claims (step 38) ───────────────────────────
+
+export const claimRouter = Router();
+
+// POST /api/claims/:claimId/demand-letter
+/** @apiDoc {"title":"Create Demand Letter","auth":"min_role:eligibility_worker","description":"Creates a new demand letter record. Requires minimum eligibility_worker role."} */
+claimRouter.post(
+  '/:claimId/demand-letter',
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const claimId = parseInt(String(req.params.claimId), 10);
+    if (!Number.isFinite(claimId) || claimId <= 0) {
+      res.status(400).json({ error: 'INVALID_CLAIM_ID' });
+      return;
+    }
+
+    const actorId = extractActorId(req.user);
+
+    try {
+      const claim = await generateDemandLetter(claimId, actorId);
+      res.json(claim);
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+
+      if (msg.startsWith('CLAIM_NOT_FOUND')) {
+        res.status(404).json({ error: 'CLAIM_NOT_FOUND', claimId });
+        return;
+      }
+      if (msg.startsWith('INVALID_CLAIM_STATUS_FOR_DEMAND_LETTER')) {
+        res.status(409).json({
+          error: 'INVALID_CLAIM_STATUS',
+          detail: 'Demand letter requires claim status=established.',
+          citation: '7 CFR § 273.18(d)(1)',
+        });
+        return;
+      }
+
+      logger.error(`${LOG_TAG} POST /:claimId/demand-letter failed`, {
+        claimId,
+        error: msg,
+      });
+      res
+        .status(500)
+        .json({ error: 'INTERNAL_ERROR', citation: '7 CFR § 273.18(d)(1)' });
+    }
+  }),
+);
+
+// POST /api/claims/:claimId/repayment-plan
+/** @apiDoc {"title":"Create Repayment Plan","auth":"min_role:supervisor","description":"Creates a new repayment plan record. Requires minimum supervisor role.","requestShape":{"monthlyPaymentCents":"required"}} */
+claimRouter.post(
+  '/:claimId/repayment-plan',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const claimId = parseInt(String(req.params.claimId), 10);
+    if (!Number.isFinite(claimId) || claimId <= 0) {
+      res.status(400).json({ error: 'INVALID_CLAIM_ID' });
+      return;
+    }
+
+    const parsed = RepaymentPlanBody.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: 'VALIDATION_ERROR', detail: parsed.error.flatten() });
+      return;
+    }
+
+    const actorId = extractActorId(req.user);
+
+    try {
+      const claim = await createRepaymentPlan(
+        claimId,
+        parsed.data.monthlyPaymentCents,
+        actorId,
+      );
+      res.json(claim);
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+
+      if (msg.startsWith('CLAIM_NOT_FOUND')) {
+        res.status(404).json({ error: 'CLAIM_NOT_FOUND', claimId });
+        return;
+      }
+      if (msg.startsWith('REPAYMENT_BELOW_MINIMUM')) {
+        res.status(422).json({
+          error: 'REPAYMENT_BELOW_MINIMUM',
+          detail: 'Monthly payment must be ≥ $10 per 7 CFR § 273.18(e)(3).',
+          minimumCents: 1000,
+          citation: '7 CFR § 273.18(e)(3)',
+        });
+        return;
+      }
+      if (msg.startsWith('INVALID_CLAIM_STATUS_FOR_REPAYMENT')) {
+        res.status(409).json({
+          error: 'INVALID_CLAIM_STATUS',
+          detail: 'Repayment plan requires claim status=demand_letter_issued.',
+          citation: '7 CFR § 273.18(e)(3)',
+        });
+        return;
+      }
+
+      logger.error(`${LOG_TAG} POST /:claimId/repayment-plan failed`, {
+        claimId,
+        error: msg,
+      });
+      res
+        .status(500)
+        .json({ error: 'INTERNAL_ERROR', citation: '7 CFR § 273.18(e)(3)' });
+    }
+  }),
+);
+
+// POST /api/claims/:claimId/ipv-referral
+/** @apiDoc {"title":"Create Ipv Referral","auth":"min_role:supervisor","description":"Creates a new ipv referral record. Requires minimum supervisor role."} */
+claimRouter.post(
+  '/:claimId/ipv-referral',
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const claimId = parseInt(String(req.params.claimId), 10);
+    if (!Number.isFinite(claimId) || claimId <= 0) {
+      res.status(400).json({ error: 'INVALID_CLAIM_ID' });
+      return;
+    }
+
+    const actorId = extractActorId(req.user);
+
+    try {
+      const claim = await flagForIPVReferral(claimId, actorId);
+      res.json(claim);
+    } catch (err) {
+      const msg = safeError(err, 'Internal server error');
+
+      if (msg.startsWith('CLAIM_NOT_FOUND')) {
+        res.status(404).json({ error: 'CLAIM_NOT_FOUND', claimId });
+        return;
+      }
+      if (msg.startsWith('INVALID_CLAIM_CATEGORY_FOR_IPV')) {
+        res.status(422).json({
+          error: 'INVALID_CLAIM_CATEGORY_FOR_IPV',
+          detail:
+            'IPV referral requires claimCategory=intentional_program_violation.',
+          citation: '7 CFR § 273.16',
+        });
+        return;
+      }
+      if (msg.startsWith('INVALID_CLAIM_STATUS_FOR_IPV')) {
+        res.status(409).json({
+          error: 'INVALID_CLAIM_STATUS',
+          detail: 'IPV referral requires claim status=demand_letter_issued.',
+          citation: '7 CFR § 273.16',
+        });
+        return;
+      }
+
+      logger.error(`${LOG_TAG} POST /:claimId/ipv-referral failed`, {
+        claimId,
+        error: msg,
+      });
+      res
+        .status(500)
+        .json({ error: 'INTERNAL_ERROR', citation: '7 CFR § 273.16' });
+    }
+  }),
+);

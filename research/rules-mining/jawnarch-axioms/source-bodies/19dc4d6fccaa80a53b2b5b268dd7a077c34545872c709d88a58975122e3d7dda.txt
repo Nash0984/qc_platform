@@ -1,0 +1,141 @@
+/**
+ * Reproducible clock context for policy and benefit configuration lookups.
+ *
+ * Policy dates are calendar dates, not instants. Keep the date supplied by the
+ * caller intact when binding it to PostgreSQL; converting it through a UTC
+ * Date can move a boundary date across a local midnight.
+ */
+
+export interface PolicyAsOf {
+  asOfDate: string;
+  timeZone: string;
+}
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function policyDateError(code: string, message: string): Error {
+  const error = new Error(`${code}: ${message}`);
+  Object.assign(error, { code });
+  return error;
+}
+
+function assertCalendarDate(asOfDate: string): void {
+  const match = ISO_DATE.exec(asOfDate);
+  if (!match) {
+    throw policyDateError(
+      'POLICY_AS_OF_INVALID',
+      'asOfDate must be an ISO date (YYYY-MM-DD)',
+    );
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    candidate.getUTCFullYear() !== year ||
+    candidate.getUTCMonth() !== month - 1 ||
+    candidate.getUTCDate() !== day
+  ) {
+    throw policyDateError(
+      'POLICY_AS_OF_INVALID',
+      `asOfDate is not a calendar date: ${asOfDate}`,
+    );
+  }
+}
+
+function dateInTimeZone(now: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const values = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+/**
+ * Validate a caller-supplied policy clock.
+ *
+ * The optional `now` parameter is intentionally exposed for deterministic
+ * boundary tests and replay tools. Production callers should omit it.
+ */
+export function validatePolicyAsOf(
+  asOf: PolicyAsOf | null | undefined,
+  now: Date = new Date(),
+): PolicyAsOf {
+  if (!asOf?.asOfDate || !asOf.timeZone) {
+    throw policyDateError(
+      'POLICY_AS_OF_REQUIRED',
+      'asOfDate and timeZone are required for policy resolution',
+    );
+  }
+
+  assertCalendarDate(asOf.asOfDate);
+  try {
+    // Constructing the formatter is the portable IANA timezone validation.
+    new Intl.DateTimeFormat('en-CA', { timeZone: asOf.timeZone }).format(now);
+  } catch {
+    throw policyDateError(
+      'POLICY_TIMEZONE_INVALID',
+      `Unknown IANA timezone: ${asOf.timeZone}`,
+    );
+  }
+
+  if (asOf.asOfDate > dateInTimeZone(now, asOf.timeZone)) {
+    throw policyDateError(
+      'POLICY_AS_OF_FUTURE',
+      `asOfDate ${asOf.asOfDate} is in the future for timezone ${asOf.timeZone}`,
+    );
+  }
+
+  return { asOfDate: asOf.asOfDate, timeZone: asOf.timeZone };
+}
+
+/**
+ * Explicit adapter for non-replayable operational/reporting callers that do
+ * not yet receive a case clock. Binding determinations must pass a caller
+ * supplied PolicyAsOf instead.
+ */
+export function currentPolicyAsOf(
+  timeZone = 'UTC',
+  now: Date = new Date(),
+): PolicyAsOf {
+  try {
+    return validatePolicyAsOf(
+      { asOfDate: dateInTimeZone(now, timeZone), timeZone },
+      now,
+    );
+  } catch (error) {
+    if (error instanceof Error && (error as Error & { code?: string }).code)
+      throw error;
+    throw policyDateError(
+      'POLICY_TIMEZONE_INVALID',
+      `Unknown IANA timezone: ${timeZone}`,
+    );
+  }
+}
+
+export function validateEffectiveDateRange(
+  effectiveDate: string | null | undefined,
+  expirationDate?: string | null,
+): void {
+  if (!effectiveDate) {
+    throw policyDateError(
+      'POLICY_EFFECTIVE_DATE_MISSING',
+      'effective date is required',
+    );
+  }
+  assertCalendarDate(effectiveDate);
+  if (expirationDate == null) return;
+  assertCalendarDate(expirationDate);
+  if (expirationDate <= effectiveDate) {
+    throw policyDateError(
+      'POLICY_EFFECTIVE_DATE_REVERSED',
+      `expiration date ${expirationDate} must be after effective date ${effectiveDate}`,
+    );
+  }
+}

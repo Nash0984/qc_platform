@@ -1,0 +1,76 @@
+/**
+ * IEE-local executable model authority registry.
+ *
+ * These identities describe the code that is actually imported by the local
+ * dispatcher. `modelArtifactDigest` is SHA-256 of the tracked implementation
+ * source file, or a deterministic versioned source bundle when
+ * `implementationPaths` is present; it does not identify separately trained
+ * weights or a binary artifact. A database row can activate an identity, but
+ * cannot invent a version or source digest.
+ */
+export interface IeeModelIdentity {
+  programCode: string;
+  modelVersion: string;
+  /** Source-file or source-bundle digest; not a separately trained artifact. */
+  modelArtifactDigest: string;
+  implementationPath: string;
+  implementationPaths?: readonly string[];
+  jurisdictionScoped: boolean;
+}
+
+export const IEE_QC_MODEL_IDENTITIES: Readonly<Record<string, IeeModelIdentity>> = {
+  SNAP: {
+    programCode: 'SNAP',
+    modelVersion: 'snap_error_v5_giannella_source_pdf_46ac0d1',
+    modelArtifactDigest: 'd95fbf7d782e62ee151e1afe6ff42f6a919ddb4198fb0f3482d0ab8061a5f3df',
+    implementationPath: 'source/quality-control/prediction/snapErrorPrediction.service.ts',
+    implementationPaths: [
+      'source/quality-control/prediction/snapErrorPrediction.service.ts',
+      'source/quality-control/prediction/snapQcEligibilitySignal.ts',
+      'source/quality-control/prediction/snapQcFeatureVector.ts',
+      'source/quality-control/prediction/snapQcIncomeFeatures.ts',
+      'source/quality-control/prediction/snapQcTrees.ts',
+      'source/quality-control/prediction/featureEngineering.service.ts',
+      'source/api/routes/caseDataContract.routes.ts',
+      'source/api/routes/qcRegressionTrees.routes.ts',
+      'source/api/routes/misc.routes.ts',
+      'source/shared/qcRegressionTrees.ts',
+      'source/engine/hybrid/hybridGateway/index.ts',
+      'source/quality-control/prediction/fnsElementLookup.ts',
+      'source/quality-control/prediction/deriveErrorDirection.ts',
+      '../jawn-quality-control/source/ml/snapErrorPrediction.service.ts',
+      '../jawn-quality-control/source/ml/snapQcFeatureVector.ts',
+      '../jawn-quality-control/source/ml/snapQcTrees.ts',
+      '../jawn-quality-control/source/ml/featureEngineering.service.ts',
+      '../jawn-quality-control/source/ml/fnsElementLookup.ts',
+      '../jawn-quality-control/source/ml/deriveErrorDirection.ts',
+      '../jawn-quality-control/source/integrations/jawnApiCaseContract.ts',
+      '../jawn-quality-control/source/api/types.ts',
+      '../jawn-quality-control/source/api/qcEvaluator.ts',
+      '../jawn-quality-control/source/shared/qcRegressionTrees.ts',
+      '../jawn-quality-control/source/routes/qc.routes.ts',
+      '../jawn-quality-control/source/routes/predict.routes.ts',
+      '../../lib/snap-qc-model/package.json',
+      '../../lib/snap-qc-model/source/index.ts',
+      '../../lib/snap-qc-model/source/model.ts',
+      '../../lib/snap-qc-model/source/types.ts',
+      '../../lib/snap-qc-model/source/snapQcSourceTrees.json',
+    ],
+    jurisdictionScoped: true,
+  },
+  MEDICAID: { programCode: 'MEDICAID', modelVersion: 'medicaid_error_v1_perm_2022_2023', modelArtifactDigest: '1b08293409ba57c5b5c1028043247d3f2ebf0e1474f2d36a782be151923e58fb', implementationPath: 'source/quality-control/prediction/medicaidErrorPrediction.service.ts', jurisdictionScoped: true },
+  TANF: { programCode: 'TANF', modelVersion: 'tanf_error_v1_acf_2022_2023', modelArtifactDigest: '52e5b89a80a8ce3fc15d0b8f160b4f4b6ed7410606d8cf4c7908f1b6a78483ab', implementationPath: 'source/quality-control/prediction/tanfErrorPrediction.service.ts', jurisdictionScoped: true },
+  WIC: { programCode: 'WIC', modelVersion: 'wic_error_v1_fns_2024', modelArtifactDigest: 'e4ac224a354717c628cfdb434ea383e4bd9d3be5bc854068f456524a6d967e70', implementationPath: 'source/quality-control/prediction/wicErrorPrediction.service.ts', jurisdictionScoped: true },
+  LIHEAP: { programCode: 'LIHEAP', modelVersion: 'liheap_error_v1_acf_2024', modelArtifactDigest: '0647ce7986c7b44d36b0dbdebb90bde688fe512ddf3756dc574aeab44efe8782', implementationPath: 'source/quality-control/prediction/liheapErrorPrediction.service.ts', jurisdictionScoped: true },
+  SSI: { programCode: 'SSI', modelVersion: 'ssi_error_v1_ssa_2023', modelArtifactDigest: '25ab9b98959087df4e72f0a08e5c0835ce78b5532aa28dc00a77e4f264dabe2b', implementationPath: 'source/quality-control/prediction/ssiErrorPrediction.service.ts', jurisdictionScoped: true },
+  CCDF: { programCode: 'CCDF', modelVersion: 'ccdf_error_v1_acf_2024', modelArtifactDigest: '4fa42d80fb168f7773b71bada03fe2fef3e3b03a1af9255aa94d1de2a30f1ff9', implementationPath: 'source/quality-control/prediction/ccdfErrorPrediction.service.ts', jurisdictionScoped: true },
+  SECTION8: { programCode: 'SECTION8', modelVersion: 'section8_error_v1_hud_2024', modelArtifactDigest: 'f4d1e9ad8e94cb637070c88be380b59aee7fca6ccd023ac741b4367b1b86e5d7', implementationPath: 'source/quality-control/prediction/section8ErrorPrediction.service.ts', jurisdictionScoped: true },
+  EITC: { programCode: 'EITC', modelVersion: 'eitc_error_v1_irc_2024', modelArtifactDigest: '1623c2d82b3964114493db2e9b2b9154e48c20127dd1a6abfd8a3e21b94b5b62', implementationPath: 'source/quality-control/prediction/eitcErrorPrediction.service.ts', jurisdictionScoped: true },
+  VITA: { programCode: 'VITA', modelVersion: 'vita_error_v1_irs_vita_guidelines', modelArtifactDigest: 'cd3d49f7a25f51b656a99d8f84dd54040c7a899e40cfb9f6ca9e82523c2278e0', implementationPath: 'source/quality-control/prediction/vitaErrorPrediction.service.ts', jurisdictionScoped: true },
+  PHL: { programCode: 'PHL', modelVersion: 'phl_error_v1_opa_2024', modelArtifactDigest: 'f959383c051dfe9bea8d30fa7b562c3911b61cedbe26b00431e7c550f9558811', implementationPath: 'source/quality-control/prediction/phlCityErrorPrediction.service.ts', jurisdictionScoped: true },
+  SEBT: { programCode: 'SEBT', modelVersion: 'sebt_error_v1_fns_2024', modelArtifactDigest: '83f7a899bc58ae3a1a1b8c79f88ce4691c9f52b56b106e30067c23902bb4385f', implementationPath: 'source/quality-control/prediction/sebtErrorPrediction.service.ts', jurisdictionScoped: true },
+};
+
+export function getIeeModelIdentity(programCode: string): IeeModelIdentity | undefined {
+  return IEE_QC_MODEL_IDENTITIES[programCode.trim().toUpperCase()];
+}

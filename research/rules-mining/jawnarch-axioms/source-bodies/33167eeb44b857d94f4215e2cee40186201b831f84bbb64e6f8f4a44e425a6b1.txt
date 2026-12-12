@@ -1,0 +1,27 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_DC_CCDF_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_dc_ccdf_400fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'dc',
+    programCode: 'ccdf_dc',
+    ruleName: 'DC CCDF Income Test — 400% FPL (D.C. Mun. Regs. 29 § 5801)',
+    description:
+      'District of Columbia Child Care Subsidy Program (CCDF): household gross monthly income ' +
+      'must not exceed 400% of the Federal Poverty Level for the household size. DC uses ' +
+      '400% FPL — far above the 85% SMI federal ceiling and reflecting very high DC cost of ' +
+      'living. This is the highest income threshold among all 24 JAWN-configured jurisdictions. ' +
+      'The Z3 cross-multiply pattern avoids floating-point arithmetic (ADR-006): ' +
+      '100 × monthlyGrossIncome ≤ 400 × federalPovertyLevel. ' +
+      'Activity requirement applies per D.C. Mun. Regs. 29 § 5801.4.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 400 federalPovertyLevel)))',
+    statutoryCitation:
+      'D.C. Mun. Regs. 29 § 5801; D.C. Code § 4-410; DC OSSE CCDF State Plan FY2024-2025; 45 CFR 98.20',
+    effectiveDate: FY2026,
+  },
+];

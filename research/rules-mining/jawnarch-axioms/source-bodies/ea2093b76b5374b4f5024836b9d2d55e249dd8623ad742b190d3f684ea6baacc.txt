@@ -1,0 +1,55 @@
+import { createServer } from 'node:http';
+
+const service = 'jawn_iee-preview';
+const port = Number(process.env.PORT ?? 8080);
+const healthPaths = new Set(['/health', '/api/health', '/api/qc/health']);
+const pausedBody = JSON.stringify({
+  error: {
+    code: 'PERSISTENCE_PAUSED',
+    message:
+      'Data operations are paused while the persistence layer is being replaced. No data was changed.',
+  },
+});
+const healthBody = JSON.stringify({
+  status: 'unavailable',
+  service,
+  persistence: 'paused',
+});
+
+if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+  throw new Error(`${service} requires a valid PORT`);
+}
+
+const server = createServer((request, response) => {
+  const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
+  response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+
+  if (request.method === 'GET' && pathname === '/live') {
+    response.writeHead(200).end(JSON.stringify({ status: 'alive', service }));
+    return;
+  }
+  if (request.method === 'GET' && (healthPaths.has(pathname) || pathname === '/ready')) {
+    response.writeHead(503).end(healthBody);
+    return;
+  }
+  if (pathname === '/api' || pathname.startsWith('/api/')) {
+    response.writeHead(503).end(pausedBody);
+    return;
+  }
+  response
+    .writeHead(404)
+    .end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'Route not found.' } }));
+});
+
+server.listen(port, '0.0.0.0', () => {
+  console.info(JSON.stringify({ event: 'persistence_paused', service, port }));
+});
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, () => {
+    server.close(() => process.exit(0));
+    server.closeAllConnections();
+  });
+}

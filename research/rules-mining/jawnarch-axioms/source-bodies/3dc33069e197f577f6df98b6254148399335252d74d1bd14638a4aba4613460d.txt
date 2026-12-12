@@ -1,0 +1,29 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_GA_LIHEAP_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_ga_liheap_60smi',
+    tenantId: 'us',
+    jurisdictionCode: 'ga',
+    programCode: 'LIHEAP',
+    ruleName:
+      'GA LIHEAP Income Test — 60% State Median Income (GA DHS LIHEAP State Plan CY2025; OCGA § 49-4-19)',
+    description:
+      'Georgia Low Income Home Energy Assistance Program (LIHEAP): household gross monthly ' +
+      'income must not exceed 60% of the CY2025 Georgia State Median Income (SMI) for the ' +
+      'household size. Georgia DFCS adopted the 60% SMI alternative per GA DHS LIHEAP State ' +
+      'Plan CY2025 and OCGA § 49-4-19, consistent with 42 U.S.C. § 8624(b)(2). Cooling ' +
+      'assistance is more relevant than heating given the Georgia climate. County-level ' +
+      'Community Action Agencies administer locally. The Z3 cross-multiply pattern avoids ' +
+      'floating-point arithmetic (ADR-006): 100 × monthlyGrossIncome ≤ 60 × smiMonthlyCents. ' +
+      'smiMonthlyCents is injected at runtime by DerivedAssertionProvider. ' +
+      'Promoted from L1 → FULL by Task #6294.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic: '(assert (<= (* 100 monthlyGrossIncome) (* 60 smiMonthlyCents)))',
+    statutoryCitation:
+      'GA DHS LIHEAP State Plan CY2025; OCGA § 49-4-19; 42 U.S.C. § 8624(b)(2)',
+    effectiveDate: FY2026,
+  },
+];

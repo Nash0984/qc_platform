@@ -1,0 +1,134 @@
+/**
+ * seedPaPrograms — Pennsylvania-specific benefit_programs rows
+ *
+ * Seeds the four core Pennsylvania-jurisdiction programs (PA_SNAP, PA_TANF,
+ * PA_MEDICAID, PA_LIHEAP) that already have policy variables in
+ * seedPolicyVariables.ts and Z3 axioms in seedCaNyPaWaZ3Axioms.ts and
+ * seedMdPaZ3Axioms.ts — but were missing explicit benefit_programs rows.
+ * Without these rows, getEnabledBenefitProgramCodes() omits them entirely
+ * and the hybrid engine silently discards any Pennsylvania determination.
+ *
+ * Note: PA also has PA_CHIP (seedChipPrograms.ts) and PA_PACE
+ * (seedPhiladelphiaPrograms.ts). This seed also includes PA_EITC
+ * (formerly in seedMissingBenefitPrograms.ts).
+ *
+ * All inserts are idempotent (ON CONFLICT (code) DO UPDATE SET name, description).
+ * A post-insert assertProgramJurisdictions call guards against any ON CONFLICT
+ * regression that would silently persist jurisdiction='federal' for
+ * PA_-prefixed programs.
+ *
+ * Authorities:
+ *   PA_SNAP     — 55 Pa. Code § 501; 7 CFR 273.2(j); BBCE at 160% FPL
+ *   PA_TANF     — 55 Pa. Code § 153.44; 62 Pa. Stat. § 432
+ *   PA_MEDICAID — 55 Pa. Code § 140.8; 42 CFR 435.603; ACA § 1401
+ *   PA_LIHEAP   — 55 Pa. Code § 601.1; 42 U.S.C. § 8624; PA Act 58 of 1982
+ *   PA_EITC     — 72 P.S. § 7308
+ */
+
+import { db } from '../../infrastructure/database';
+import { benefitPrograms } from '../../../programs/catalog/benefitPrograms.schema';
+import { logger } from '../../shared/logger.service';
+import { assertProgramJurisdictions } from './seedUtils';
+
+interface BenefitProgramSeed {
+  code: string;
+  name: string;
+  description: string;
+  programType: string | null;
+}
+
+const PA_PROGRAMS: BenefitProgramSeed[] = [
+  {
+    code: 'PA_SNAP',
+    name: 'Pennsylvania SNAP (Food Stamps / Food Assistance)',
+    description:
+      'Pennsylvania Supplemental Nutrition Assistance Program. Broad-based categorical ' +
+      'eligibility (BBCE) at 160% FPL — higher than the federal 130% gross income test. ' +
+      'No asset test when BBCE applies. Monthly benefit based on household size and net income. ' +
+      'Administered by county CAOs under PA DHS supervision. ' +
+      '55 Pa. Code § 501; 7 CFR 273.2(j); 7 CFR 273.9(d)(6)(iii).',
+    programType: 'snap',
+  },
+  {
+    code: 'PA_TANF',
+    name: 'Pennsylvania Cash Assistance (CA / TANF)',
+    description:
+      'Pennsylvania Temporary Assistance for Needy Families (Cash Assistance program). ' +
+      'Income limit: gross income ≤ 185% FPL at application; ongoing eligibility reviewed monthly. ' +
+      'Lifetime limit: 60 countable months for adults (45 CFR 264.1). ' +
+      'Administered by county CAOs. Work requirements enforced through the RESET program. ' +
+      '55 Pa. Code § 153.44; 62 Pa. Stat. § 432; 45 CFR 264.0.',
+    programType: 'tanf',
+  },
+  {
+    code: 'PA_MEDICAID',
+    name: 'Pennsylvania Medical Assistance (Medicaid / HealthChoices)',
+    description:
+      'Pennsylvania Medical Assistance, including ACA expansion for adults at or below 138% FPL ' +
+      '(MAGI-based). Full Medicaid expansion adopted January 2015. ' +
+      '5% income disregard applies per 42 CFR 435.603(d)(3). Managed care delivery ' +
+      'through HealthChoices for most populations. ' +
+      '55 Pa. Code § 140.8; 42 CFR 435.603; ACA § 1401; Pa. Act 2014-131.',
+    programType: 'medicaid',
+  },
+  {
+    code: 'PA_LIHEAP',
+    name: 'Pennsylvania LIHEAP — Low Income Home Energy Assistance',
+    description:
+      'Pennsylvania Low Income Home Energy Assistance Program, administered by county CAOs ' +
+      'and community action agencies. Cash component: gross income ≤ 150% FPL for heating ' +
+      'and crisis assistance. Crisis component covers utility emergencies year-round. ' +
+      'Also covers cooling in some years. ' +
+      '55 Pa. Code § 601.1; 42 U.S.C. § 8624; Pa. Act 58 of 1982.',
+    programType: 'liheap',
+  },
+  {
+    code: 'PA_EITC',
+    name: 'Pennsylvania Earned Income Tax Credit',
+    description:
+      'Pennsylvania follows federal EITC eligibility for VITA referral and JAWN Z3 axiom augmentation. ' +
+      'PA EITC business tax credit (72 P.S. § 8906) is a separate program for businesses. ' +
+      'This row gates PA-specific TAX_EITC Z3 augmentation and VITA referral for PA EITC filers.',
+    programType: 'eitc',
+  },
+];
+
+export async function seedPaPrograms(): Promise<void> {
+  let inserted = 0;
+
+  for (const prog of PA_PROGRAMS) {
+    const rows = await db
+      .insert(benefitPrograms)
+      .values({
+        tenantId: 'us',
+        code: prog.code,
+        name: prog.name,
+        description: prog.description,
+        jurisdiction:
+          'pa' as (typeof benefitPrograms.$inferInsert)['jurisdiction'],
+        isActive: true,
+        programType:
+          prog.programType as (typeof benefitPrograms.$inferInsert)['programType'],
+        hasBenefitVerification: true,
+      })
+      .onConflictDoUpdate({
+        target: benefitPrograms.code,
+        set: {
+          name: prog.name,
+          description: prog.description,
+        },
+      })
+      .returning({ id: benefitPrograms.id });
+    if (rows.length > 0) inserted++;
+  }
+
+  logger.info(
+    `[seedPaPrograms] ${PA_PROGRAMS.length} PA_ program rows attempted, ` +
+      `${inserted} upserted (${PA_PROGRAMS.length - inserted} already present). ` +
+      `Programs: ${PA_PROGRAMS.map((p) => p.code).join(', ')}.`,
+  );
+
+  await assertProgramJurisdictions('seedPaPrograms', [
+    { prefix: 'PA_', expectedJurisdiction: 'pa' },
+  ]);
+}

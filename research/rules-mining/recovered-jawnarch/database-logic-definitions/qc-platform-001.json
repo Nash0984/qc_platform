@@ -1,0 +1,165 @@
+{
+  "sourceDatabase": "qcplatform",
+  "objects": [
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "access_changes",
+      "signature": "access_changes_basis_kind_check",
+      "definition": "CHECK (basis_kind = ANY (ARRAY['legal'::text, 'operational'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "access_changes",
+      "signature": "access_changes_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['proposed'::text, 'approved'::text, 'scheduled'::text, 'active'::text, 'rejected'::text, 'withdrawn'::text, 'superseded'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "access_review_items",
+      "signature": "access_review_decided",
+      "definition": "CHECK ((decision IS NULL) = (decided_by IS NULL) AND (decision IS NULL) = (decided_at IS NULL))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "access_review_items",
+      "signature": "access_review_items_decision_check",
+      "definition": "CHECK (decision = ANY (ARRAY['keep'::text, 'remove'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "access_review_items",
+      "signature": "access_review_not_self",
+      "definition": "CHECK (decided_by IS NULL OR decided_by <> user_id)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "access_reviews",
+      "signature": "access_reviews_scope_check",
+      "definition": "CHECK (scope = ANY (ARRAY['privileged'::text, 'standard'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "account_notices",
+      "signature": "account_notices_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['identity_linked'::text, 'identity_removed'::text, 'account_disabled'::text, 'account_enabled'::text, 'inactivity_warning'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "alert_actions",
+      "signature": "alert_actions_action_check",
+      "definition": "CHECK (action = ANY (ARRAY['acknowledge'::text, 'snooze'::text, 'escalate'::text, 'resolve'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "alert_emails",
+      "signature": "alert_emails_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['individual'::text, 'digest'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "alert_emails",
+      "signature": "alert_emails_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['sent'::text, 'failed'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "alert_preferences",
+      "signature": "alert_preferences_mode_check",
+      "definition": "CHECK (mode = ANY (ARRAY['individual'::text, 'digest'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "alert_rules",
+      "signature": "alert_rules_trigger_check",
+      "definition": "CHECK (trigger = ANY (ARRAY['days_to_deadline'::text, 'days_in_stage'::text, 'item_missing'::text, 'federal_return'::text, 'returned_mail'::text, 'plan_due_soon'::text, 'plan_overdue'::text, 'office_case_error_rate'::text, 'office_dollar_error_rate'::text, 'manual_changed'::text, 'hearing_decision_due'::text, 'hearing_compliance_due'::text, 'qa_correction_due'::text, 'qa_flag_list'::text, 'training_refresher'::text, 'model_accuracy'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "alerts",
+      "signature": "alerts_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['open'::text, 'acknowledged'::text, 'snoozed'::text, 'escalated'::text, 'resolved'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "alerts",
+      "signature": "alerts_subject_kind_check",
+      "definition": "CHECK (subject_kind = ANY (ARRAY['case'::text, 'plan'::text, 'office'::text, 'manual'::text, 'hearing'::text, 'qa_error'::text, 'qa_list'::text, 'training'::text, 'model'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "break_glass_requests",
+      "signature": "break_glass_requests_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['pending'::text, 'enabled'::text, 'expired'::text, 'closed'::text, 'cancelled'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "call_records",
+      "signature": "call_records_direction_check",
+      "definition": "CHECK (direction = ANY (ARRAY['inbound'::text, 'outbound'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "call_records",
+      "signature": "call_records_recording_consent_check",
+      "definition": "CHECK (recording_consent = ANY (ARRAY['given'::text, 'declined'::text, 'not_asked'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "call_records",
+      "signature": "call_records_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['ringing'::text, 'answered'::text, 'abandoned'::text, 'completed'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "callback_requests",
+      "signature": "callback_requests_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['pending'::text, 'claimed'::text, 'done'::text, 'cancelled'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "case_chat_facts",
+      "signature": "case_chat_facts_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['note'::text, 'contact'::text, 'household'::text, 'member'::text]))",
+      "redactionCount": 0
+    }
+  ]
+}

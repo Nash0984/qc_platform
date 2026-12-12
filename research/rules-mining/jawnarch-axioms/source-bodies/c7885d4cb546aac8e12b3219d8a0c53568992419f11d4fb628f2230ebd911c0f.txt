@@ -1,0 +1,26 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_MI_CCDF_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_mi_ccdf_150fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'mi',
+    programCode: 'ccdf_mi',
+    ruleName:
+      'MI CCDF Income Test — 150% FPL (Michigan CCDF State Plan; Mich. Admin. Code R400.5001)',
+    description:
+      'Michigan Great Start Scholarship (CCDF): household gross monthly income must not ' +
+      'exceed 150% of the Federal Poverty Level for the household size. Michigan uses 150% FPL. ' +
+      'The Z3 cross-multiply pattern avoids floating-point arithmetic (ADR-006): ' +
+      '100 × monthlyGrossIncome ≤ 150 × federalPovertyLevel. ' +
+      'Activity requirement: employment, job search, school, or training (MCL § 722.11a(2)).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 150 federalPovertyLevel)))',
+    statutoryCitation:
+      'Mich. Admin. Code R400.5001; MCL § 722.11a; Michigan CCDF State Plan FY2024-2025; 45 CFR 98.20',
+    effectiveDate: FY2026,
+  },
+];

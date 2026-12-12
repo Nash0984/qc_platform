@@ -1,0 +1,1234 @@
+import { EventEmitter } from 'events';
+import { logger } from '../../api/shared/logger.service';
+import {
+  type ResilienceConfig,
+  createResilienceConfig,
+} from '../../api/infrastructure/resilience.primitives';
+import {
+  marylandBeaconAdapter,
+  texasTIERSAdapter,
+  newYorkWMSAdapter,
+  floridaACCESSAdapter,
+  minnesotaMAXISAdapter,
+  washingtonACESAdapter,
+  pennsylvaniaCOMPASSAdapter,
+  ohioBenefitsAdapter,
+  maineACESAdapter,
+  missouriFAMISAdapter,
+  newJerseyTEPSAdapter,
+  newMexicoASPENAdapter,
+} from '../state/stateLegacySystem/registry';
+import {
+  coveredCaliforniaAdapter,
+  connectForHealthColoradoAdapter,
+  accessHealthCtAdapter,
+  dcHealthLinkAdapter,
+  yourHealthIdahoAdapter,
+  kynectAdapter,
+  massHealthConnectorAdapter,
+  marylandHealthConnectionAdapter,
+  coverMeAdapter,
+  mnsureAdapter,
+  getCoveredNjAdapter,
+  beWellnmAdapter,
+  nyStateOfHealthAdapter,
+  pennieAdapter,
+  healthSourceRiAdapter,
+  vermontHealthConnectAdapter,
+  waHealthplanfinderAdapter,
+} from '../../programs/aca/sbm/sbmRegistry';
+import { employmentVerificationService } from './employmentVerification.service';
+import { externalDataIntegrationService } from './externalDataIntegration.service';
+import { db } from '../../api/db';
+import { monitoringMetrics } from '../../users/auth/schema/platform.schema';
+import { getEnv } from '../../api/infrastructure/envConfig.service';
+import { castTo } from './../../api/utils/castTo.ts';
+
+// ── Re-export pure resilience primitives ─────────────────────────────────────
+// Consumers that only need the retry/circuit-breaker primitives should import
+// directly from '../../api/infrastructure/resilience.primitives' to keep their dependency graph clean.
+// These re-exports are kept for backward compatibility with routes and app.ts.
+export {
+  type CircuitBreakerState,
+  type ResilienceConfig,
+  createResilienceConfig,
+  isCircuitOpen,
+  recordFailure,
+  recordSuccess,
+  createAbortableRequest,
+  withRetry,
+} from '../../api/infrastructure/resilience.primitives';
+
+// ── Circuit-breaker state-change event bus ───────────────────────────────────
+// SSE routes subscribe to this emitter to push real-time updates to connected
+// platform-admin clients without polling.  'integrationStatusChanged' fires
+// whenever a circuit breaker opens or closes; listeners receive a full snapshot
+// from getAllIntegrationStatus() so the client can replace its cached view.
+export const integrationStatusEmitter = new EventEmitter();
+integrationStatusEmitter.setMaxListeners(100);
+
+// ── Circuit-breaker monitoring writes ────────────────────────────────────────
+// Prior to the resilience.primitives split, recordFailure / recordSuccess wrote
+// fire-and-forget rows to monitoringMetrics whenever a circuit breaker opened or
+// closed.  Those writes are restored here at the integration-health layer rather
+// than inside the primitive so that the primitive stays database-free.
+//
+// Usage: replace createResilienceConfig(...) with
+//        createResilienceConfigWithMonitoring(...) for any service that should
+//        write circuit-breaker events to the ops dashboard.
+
+function writeCircuitBreakerMetric(
+  event: 'circuit_breaker_open' | 'circuit_breaker_closed',
+  serviceName: string,
+  failures: number,
+): void {
+  db.insert(monitoringMetrics)
+    .values({
+      metricType: event,
+      metricValue: failures,
+      metadata: {
+        service: serviceName,
+        event,
+        timestamp: new Date().toISOString(),
+      },
+    })
+    .catch((err: unknown) => {
+      logger.warn(
+        `[integrationResilience] Failed to write circuit-breaker metric`,
+        {
+          service: serviceName,
+          event,
+          error: err,
+        },
+      );
+    });
+
+  integrationStatusEmitter.emit(
+    'integrationStatusChanged',
+    getAllIntegrationStatus(),
+  );
+}
+
+/**
+ * createResilienceConfigWithMonitoring
+ *
+ * Drop-in replacement for createResilienceConfig that attaches an
+ * onCircuitStateChange callback.  Whenever a circuit breaker transitions
+ * between open ↔ closed, a fire-and-forget row is written to monitoringMetrics
+ * so that ops dashboards and alerting queries have visibility into the event.
+ *
+ * The underlying resilience.primitives.ts remains database-free; the DB write
+ * lives entirely in this layer.
+ */
+export function createResilienceConfigWithMonitoring(
+  serviceName: string,
+  overrides?: Partial<
+    Omit<ResilienceConfig, 'serviceName' | 'onCircuitStateChange'>
+  >,
+): ResilienceConfig {
+  return {
+    ...createResilienceConfig(serviceName, overrides),
+    onCircuitStateChange(event, svc, failures) {
+      writeCircuitBreakerMetric(
+        event === 'open' ? 'circuit_breaker_open' : 'circuit_breaker_closed',
+        svc,
+        failures,
+      );
+    },
+  };
+}
+
+export interface IntegrationHealthStatus {
+  service: string;
+  mode: 'live' | 'stub';
+  circuitBreaker: 'closed' | 'open' | 'half-open';
+  failures: number;
+  lastSuccess: string | null;
+  lastFailure: string | null;
+  uptime: string;
+}
+
+export interface ExternalStubHealthReport {
+  service: string;
+  mode: 'stub' | 'live';
+  circuitBreakerState: 'closed' | 'open' | 'half-open';
+  consecutiveFailures: number;
+  lastAttemptTimestamp: string | null;
+  failureCount: number;
+  config: {
+    circuitBreakerThreshold: number;
+    circuitBreakerResetMs: number;
+    halfOpenAttempts: number;
+  };
+  failClosedBehavior: string;
+  requiredCredentials: string[];
+  requiredInfrastructure: string[];
+  /**
+   * The upstream API version this adapter targets (e.g. 'v2').
+   * Drawn from the adapter's versionMeta.targetApiVersion property.
+   * 'unknown' when versionMeta is not yet populated for this adapter.
+   */
+  targetApiVersion?: string;
+}
+
+const STANDARD_CIRCUIT_BREAKER_CONFIG = {
+  circuitBreakerThreshold: 5,
+  circuitBreakerResetMs: 60000,
+  halfOpenAttempts: 1,
+};
+
+const integrationRegistry = new Map<string, IntegrationHealthStatus>();
+
+export function registerIntegration(status: IntegrationHealthStatus): void {
+  integrationRegistry.set(status.service, status);
+}
+
+export function getIntegrationHealth(): Record<
+  string,
+  IntegrationHealthStatus
+> {
+  return Object.fromEntries(integrationRegistry);
+}
+
+export function registerKnownIntegrations(): void {
+  const stubs: Array<{ name: string; envKey: string }> = [
+    // ── State E&E system adapters ──────────────────────────────────────────
+    { name: 'BEACON (MD Eligibility — legacy)', envKey: 'BEACON_API_KEY' },
+    { name: 'MD THINK (MD Eligibility — current)', envKey: 'MD_THINK_API_KEY' },
+    { name: 'CalSAWS (CA Eligibility — OAuth)', envKey: 'CALSAWS_CLIENT_ID' },
+    { name: 'Illinois IES (IL Eligibility — SOAP)', envKey: 'IL_IES_API_KEY' },
+    { name: 'Texas TIERS (TX Eligibility — REST)', envKey: 'TX_TIERS_API_KEY' },
+    {
+      name: 'New York WMS (NY Eligibility — mainframe/REST)',
+      envKey: 'NY_WMS_API_KEY',
+    },
+    {
+      name: 'Florida ACCESS (FL Eligibility — REST)',
+      envKey: 'FL_ACCESS_API_KEY',
+    },
+    {
+      name: 'Minnesota MAXIS (MN Eligibility — mainframe/MIS)',
+      envKey: 'MN_MAXIS_API_KEY',
+    },
+    {
+      name: 'Washington ACES (WA Eligibility — OAuth)',
+      envKey: 'WA_ACES_CLIENT_ID',
+    },
+    {
+      name: 'Pennsylvania COMPASS (PA Eligibility — REST)',
+      envKey: 'PA_COMPASS_API_KEY',
+    },
+    {
+      name: 'Ohio Benefits (OH Eligibility — Salesforce/OAuth)',
+      envKey: 'OH_OB_CLIENT_ID',
+    },
+    {
+      name: 'Maine ACES (ME Eligibility — REST/mainframe)',
+      envKey: 'ME_ACES_API_KEY',
+    },
+    {
+      name: 'Missouri FAMIS (MO Eligibility — FAMIS-Connect/REST)',
+      envKey: 'MO_FAMIS_API_KEY',
+    },
+    {
+      name: 'New Jersey TEPS (NJ Eligibility — OAuth/NJ-CONNECT)',
+      envKey: 'NJ_TEPS_CLIENT_ID',
+    },
+    {
+      name: 'New Mexico ASPEN (NM Eligibility — REST/HSD Hub)',
+      envKey: 'NM_ASPEN_API_KEY',
+    },
+    // ── Federal / cross-state integrations ────────────────────────────────
+    {
+      name: 'Employment Verification (Equifax TWN)',
+      envKey: 'EQUIFAX_TWN_API_KEY',
+    },
+    { name: 'External Data (NDNH/Wage)', envKey: 'NDNH_API_KEY' },
+    { name: 'Ex-Parte Renewal', envKey: 'EX_PARTE_API_KEY' },
+    { name: 'Immigration Eligibility (SAVE/FDH)', envKey: 'SAVE_API_KEY' },
+    { name: 'E-File Queue (IRS MeF)', envKey: 'IRS_MEF_API_KEY' },
+    { name: 'JIRA QC Integration', envKey: 'JIRA_API_KEY' },
+    { name: 'Twilio Voice/SMS', envKey: 'TWILIO_ACCOUNT_SID' },
+    { name: 'Income Verification (FDSH/TWN)', envKey: 'FDSH_API_KEY' },
+    // ── High-traffic AI / comms / tax integrations ─────────────────────────
+    { name: 'Gemini AI (OCR/NLP)', envKey: 'GEMINI_API_KEY' },
+    {
+      name: 'LanguageLine (Interpreter Booking)',
+      envKey: 'LANGUAGELINE_API_KEY',
+    },
+    // ── State-Based Marketplace (SBM) SLCSP APIs ──────────────────────────
+    { name: 'Covered California SLCSP (CA SBM)', envKey: 'COVERED_CA_API_KEY' },
+    {
+      name: 'Connect for Health Colorado SLCSP (CO SBM)',
+      envKey: 'CO_C4H_API_KEY',
+    },
+    { name: 'Access Health CT SLCSP (CT SBM)', envKey: 'CT_AHC_API_KEY' },
+    { name: 'DC Health Link SLCSP (DC SBM)', envKey: 'DC_DHL_API_KEY' },
+    { name: 'Your Health Idaho SLCSP (ID SBM)', envKey: 'ID_YHI_API_KEY' },
+    { name: 'Kynect SLCSP (KY SBM)', envKey: 'KY_KYNECT_API_KEY' },
+    {
+      name: 'Massachusetts Health Connector SLCSP (MA SBM)',
+      envKey: 'MA_HC_API_KEY',
+    },
+    {
+      name: 'Maryland Health Connection SLCSP (MD SBM)',
+      envKey: 'MD_MHC_API_KEY',
+    },
+    { name: 'CoverME.gov SLCSP (ME SBM)', envKey: 'ME_COVERME_API_KEY' },
+    { name: 'MNsure SLCSP (MN SBM)', envKey: 'MN_MNSURE_API_KEY' },
+    { name: 'Get Covered NJ SLCSP (NJ SBM)', envKey: 'NJ_GCN_API_KEY' },
+    { name: 'beWellnm SLCSP (NM SBM)', envKey: 'NM_BEWELLNM_API_KEY' },
+    { name: 'NY State of Health SLCSP (NY SBM)', envKey: 'NY_SOH_API_KEY' },
+    { name: 'Pennie SLCSP (PA SBM)', envKey: 'PA_PENNIE_API_KEY' },
+    { name: 'HealthSource RI SLCSP (RI SBM)', envKey: 'RI_HSRI_API_KEY' },
+    { name: 'Vermont Health Connect SLCSP (VT SBM)', envKey: 'VT_VHC_API_KEY' },
+    {
+      name: 'Washington Healthplanfinder SLCSP (WA SBM)',
+      envKey: 'WA_HPF_API_KEY',
+    },
+  ];
+
+  // Typed live view — every stub.envKey above is enumerated in envConfig schema,
+  // so dynamic indexed access is still schema-backed, not a raw escape.
+  const env = castTo<Record<string, string | undefined>>(getEnv());
+  for (const stub of stubs) {
+    const isLive = !!env[stub.envKey];
+    registerIntegration({
+      service: stub.name,
+      mode: isLive ? 'live' : 'stub',
+      circuitBreaker: 'closed',
+      failures: 0,
+      lastSuccess: null,
+      lastFailure: null,
+      uptime: new Date().toISOString(),
+    });
+  }
+
+  const status = getAllIntegrationStatus();
+  logger.info(
+    `[integrations] Registered ${status.total} integrations (${status.live} live, ${status.stubbed} stubbed)`,
+    {
+      service: 'integrationResilience',
+    },
+  );
+}
+
+export function getAllIntegrationStatus(): {
+  total: number;
+  live: number;
+  stubbed: number;
+  circuitOpen: number;
+  services: Record<string, IntegrationHealthStatus>;
+} {
+  const services = getIntegrationHealth();
+  const entries = Object.values(services);
+  return {
+    total: entries.length,
+    live: entries.filter((s) => s.mode === 'live').length,
+    stubbed: entries.filter((s) => s.mode === 'stub').length,
+    circuitOpen: entries.filter((s) => s.circuitBreaker === 'open').length,
+    services,
+  };
+}
+
+export function getExternalStubHealth(
+  serviceName: string,
+): ExternalStubHealthReport | null {
+  switch (serviceName) {
+    case 'beacon': {
+      const connStatus = marylandBeaconAdapter.getConnectionStatus();
+      const available = marylandBeaconAdapter.isServiceAvailable();
+      return {
+        service: 'BEACON (MD Eligibility — MarylandBEACONAdapter)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: available ? 'closed' : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns manual review recommendation; blocks auto-approval in production without BEACON_API_KEY',
+        requiredCredentials: ['BEACON_API_KEY', 'BEACON_API_URL'],
+        requiredInfrastructure: [
+          'VPN to Maryland state network',
+          'Signed MOU with Maryland DHS',
+        ],
+      };
+    }
+    case 'employment': {
+      const status = employmentVerificationService.isServiceAvailable();
+      return {
+        service: 'Employment Verification (Equifax TWN)',
+        mode: getEnv().EQUIFAX_TWN_API_KEY ? 'live' : 'stub',
+        circuitBreakerState: status.equifaxTwn.circuitBreakerOpen
+          ? 'open'
+          : status.newHire.circuitBreakerOpen || status.ndnh.circuitBreakerOpen
+            ? 'open'
+            : 'closed',
+        consecutiveFailures: Math.max(
+          status.newHire.consecutiveFailures,
+          status.equifaxTwn.consecutiveFailures,
+          status.ndnh.consecutiveFailures,
+        ),
+        lastAttemptTimestamp: new Date().toISOString(),
+        failureCount:
+          status.equifaxTwn.consecutiveFailures +
+          status.newHire.consecutiveFailures +
+          status.ndnh.consecutiveFailures,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns empty employment records; flags case for manual verification',
+        requiredCredentials: [
+          'EQUIFAX_TWN_API_KEY',
+          'EQUIFAX_TWN_URL',
+          'NEW_HIRE_REGISTRY_URL',
+        ],
+        requiredInfrastructure: [
+          'Equifax data sharing agreement',
+          'DOL New Hire Registry access',
+        ],
+      };
+    }
+    case 'external-data': {
+      const status = externalDataIntegrationService.isServiceAvailable();
+      return {
+        service: 'External Data (NDNH/Wage)',
+        mode: 'stub',
+        circuitBreakerState:
+          status.wageRegistry.circuitBreakerOpen ||
+          status.employmentRegistry.circuitBreakerOpen
+            ? 'open'
+            : 'closed',
+        consecutiveFailures: Math.max(
+          status.wageRegistry.consecutiveFailures,
+          status.employmentRegistry.consecutiveFailures,
+          status.crossReference.consecutiveFailures,
+        ),
+        lastAttemptTimestamp: new Date().toISOString(),
+        failureCount:
+          status.wageRegistry.consecutiveFailures +
+          status.employmentRegistry.consecutiveFailures,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns unverified status; requires manual income/employment verification',
+        requiredCredentials: ['NDNH_API_KEY'],
+        requiredInfrastructure: [
+          'NDNH/State Wage Registry VPN',
+          'Federal data sharing agreement',
+        ],
+      };
+    }
+    case 'ex-parte': {
+      const env = getEnv();
+      const stubMode = env.VERIFICATION_STUB_MODE === 'true';
+      const fdshConfigured = Boolean(env.FDSH_API_URL && env.FDSH_API_KEY);
+      const exParteMode = stubMode || !fdshConfigured ? 'stub' : 'live';
+      return {
+        service: 'Ex-Parte Renewal',
+        mode: exParteMode,
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: new Date().toISOString(),
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'VERIFICATION_STUB_MODE=true blocks auto-approval; all cases routed to manual review',
+        requiredCredentials: [
+          'EX_PARTE_API_KEY',
+          'FDSH_API_KEY',
+          'FDSH_API_URL',
+        ],
+        requiredInfrastructure: [
+          'State wage database API',
+          'Federal Data Hub credentials',
+          'SSA SVES connection',
+        ],
+      };
+    }
+    case 'immigration': {
+      const saveConfigured = Boolean(getEnv().SAVE_API_KEY);
+      const immigrationMode = saveConfigured ? 'live' : 'stub';
+      return {
+        service: 'Immigration Eligibility (SAVE/FDH)',
+        mode: immigrationMode,
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: new Date().toISOString(),
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'SAVE_API_KEY absent → all immigration status checks fail closed (ineligible); VERIFICATION_STUB_MODE=true skips Z3 verification',
+        requiredCredentials: ['SAVE_API_KEY'],
+        requiredInfrastructure: [
+          'USCIS SAVE Database access',
+          'Federal Data Hub credentials',
+          'Signed MOU with DHS',
+        ],
+      };
+    }
+
+    // ── State E&E system adapters (new jurisdictions) ──────────────────────
+
+    case 'tx-tiers': {
+      const connStatus = texasTIERSAdapter.getConnectionStatus();
+      return {
+        service: 'Texas TIERS (TX Eligibility)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: texasTIERSAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns stub eligibility data in dev; fails closed in production without TX_TIERS_API_KEY',
+        requiredCredentials: ['TX_TIERS_API_URL', 'TX_TIERS_API_KEY'],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with TX HHSC',
+          'IP allowlisting on HHSC network',
+        ],
+      };
+    }
+
+    case 'ny-wms': {
+      const connStatus = newYorkWMSAdapter.getConnectionStatus();
+      return {
+        service: 'New York WMS (NY Eligibility — IBM z/OS mainframe)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: newYorkWMSAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: {
+          ...STANDARD_CIRCUIT_BREAKER_CONFIG,
+          circuitBreakerResetMs: 60000,
+        },
+        failClosedBehavior:
+          'Returns stub data in dev; fails closed in production without NY_WMS_API_KEY',
+        requiredCredentials: [
+          'NY_WMS_API_URL',
+          'NY_WMS_API_KEY',
+          'NY_WMS_DISTRICT_ID',
+        ],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with NY OTDA/DSS',
+          'NY State network peering or VPN',
+          'NYSHelps gateway access',
+        ],
+      };
+    }
+
+    case 'fl-access': {
+      const connStatus = floridaACCESSAdapter.getConnectionStatus();
+      return {
+        service: 'Florida ACCESS (FL Eligibility)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: floridaACCESSAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns stub eligibility data in dev; fails closed in production without FL_ACCESS_API_KEY',
+        requiredCredentials: ['FL_ACCESS_API_URL', 'FL_ACCESS_API_KEY'],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with Florida DCF',
+        ],
+      };
+    }
+
+    case 'mn-maxis': {
+      const connStatus = minnesotaMAXISAdapter.getConnectionStatus();
+      return {
+        service: 'Minnesota MAXIS (MN Eligibility — IBM CICS mainframe)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: minnesotaMAXISAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: {
+          ...STANDARD_CIRCUIT_BREAKER_CONFIG,
+          circuitBreakerResetMs: 60000,
+        },
+        failClosedBehavior:
+          'Returns stub data in dev; fails closed in production without MN_MAXIS_API_KEY',
+        requiredCredentials: [
+          'MN_MAXIS_API_URL',
+          'MN_MAXIS_API_KEY',
+          'MN_MAXIS_AGENCY_CODE',
+        ],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with MN DHS',
+          'MN.IT Services network access',
+          'MIS (MAXIS Interoperability Service) gateway credentials',
+        ],
+      };
+    }
+
+    case 'wa-aces': {
+      const connStatus = washingtonACESAdapter.getConnectionStatus();
+      return {
+        service: 'Washington ACES (WA Eligibility — OAuth 2.0)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: washingtonACESAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns stub eligibility data in dev; fails closed in production without WA_ACES_CLIENT_ID',
+        requiredCredentials: [
+          'WA_ACES_API_URL',
+          'WA_ACES_CLIENT_ID',
+          'WA_ACES_CLIENT_SECRET',
+        ],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with WA DSHS',
+          'WA state network peering or approved IP range',
+        ],
+      };
+    }
+
+    case 'pa-compass': {
+      const connStatus = pennsylvaniaCOMPASSAdapter.getConnectionStatus();
+      return {
+        service: 'Pennsylvania COMPASS (PA Eligibility)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: pennsylvaniaCOMPASSAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns stub eligibility data in dev; fails closed in production without PA_COMPASS_API_KEY',
+        requiredCredentials: ['PA_COMPASS_API_URL', 'PA_COMPASS_API_KEY'],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with PA DHS',
+          'Commonwealth network peering (CWOPA)',
+        ],
+      };
+    }
+
+    case 'oh-ob': {
+      const connStatus = ohioBenefitsAdapter.getConnectionStatus();
+      return {
+        service: 'Ohio Benefits (OH Eligibility — Salesforce/OAuth 2.0)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: ohioBenefitsAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns stub eligibility data in dev; fails closed in production without OH_OB_CLIENT_ID',
+        requiredCredentials: [
+          'OH_OB_API_URL',
+          'OH_OB_CLIENT_ID',
+          'OH_OB_CLIENT_SECRET',
+        ],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with Ohio ODJFS',
+        ],
+      };
+    }
+
+    case 'me-aces': {
+      const connStatus = maineACESAdapter.getConnectionStatus();
+      return {
+        service:
+          'Maine ACES (ME Eligibility — REST façade over COBOL mainframe)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: maineACESAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns stub eligibility data in dev; fails closed in production without ME_ACES_API_KEY',
+        requiredCredentials: ['ME_ACES_API_URL', 'ME_ACES_API_KEY'],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with Maine DHHS OFI',
+          'IP allowlisting on DHHS network perimeter',
+        ],
+      };
+    }
+
+    case 'mo-famis': {
+      const connStatus = missouriFAMISAdapter.getConnectionStatus();
+      return {
+        service:
+          'Missouri FAMIS (MO Eligibility — FAMIS-Connect REST gateway over IBM COBOL)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: missouriFAMISAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns stub eligibility data in dev; fails closed in production without MO_FAMIS_API_KEY',
+        requiredCredentials: ['MO_FAMIS_API_URL', 'MO_FAMIS_API_KEY'],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with Missouri DSS FSD',
+          'VPN tunnel to MO Statewide Technology infrastructure',
+        ],
+      };
+    }
+
+    case 'nj-teps': {
+      const connStatus = newJerseyTEPSAdapter.getConnectionStatus();
+      return {
+        service:
+          'New Jersey TEPS (NJ Eligibility — OAuth 2.0 / NJ-CONNECT gateway)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: newJerseyTEPSAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns stub eligibility data in dev; fails closed in production without NJ_TEPS_CLIENT_ID',
+        requiredCredentials: [
+          'NJ_TEPS_API_URL',
+          'NJ_TEPS_CLIENT_ID',
+          'NJ_TEPS_CLIENT_SECRET',
+        ],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with New Jersey DHS DFD',
+          'IP allowlisting on NJ DHS network boundary',
+          'OAuth 2.0 client registration in NJ API portal',
+        ],
+      };
+    }
+
+    case 'nm-aspen': {
+      const connStatus = newMexicoASPENAdapter.getConnectionStatus();
+      return {
+        service:
+          'New Mexico ASPEN (NM Eligibility — REST / NM HSD Integration Hub)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: newMexicoASPENAdapter.isServiceAvailable()
+          ? 'closed'
+          : 'open',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns stub eligibility data in dev; fails closed in production without NM_ASPEN_API_KEY',
+        requiredCredentials: ['NM_ASPEN_API_URL', 'NM_ASPEN_API_KEY'],
+        requiredInfrastructure: [
+          'Signed data-sharing agreement with New Mexico HSD ISD',
+          'Compliance with NM Sunshine Portal disclosure requirements',
+        ],
+      };
+    }
+
+    case 'slcsp': {
+      const env = getEnv();
+      const isLive = !!(env.SLCSP_API_URL && env.ACA_EXCHANGE_API_KEY);
+      return {
+        service: 'SLCSP Benchmark API (CMS Marketplace — 42 CFR § 155.310(b))',
+        mode: isLive ? 'live' : 'stub',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: new Date().toISOString(),
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns stub APTC estimates; families see illustrative numbers instead of live plan data. ' +
+          'CMS API keys expire every 60 days — renew at developer.cms.gov/marketplace-api/key-request.html',
+        requiredCredentials: ['SLCSP_API_URL', 'ACA_EXCHANGE_API_KEY'],
+        requiredInfrastructure: [
+          'CMS Marketplace API access (marketplace.api.healthcare.gov)',
+          'Valid ACA Exchange API key — expires every 60 days, replaced automatically by email',
+        ],
+      };
+    }
+
+    // ── State-Based Marketplace (SBM) SLCSP adapters ──────────────────────
+
+    case 'sbm-ca': {
+      const connStatus = coveredCaliforniaAdapter.getConnectionStatus();
+      return {
+        service: 'Covered California SLCSP (CA State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['COVERED_CA_API_URL', 'COVERED_CA_API_KEY'],
+        requiredInfrastructure: [
+          'Covered California partner API access agreement',
+          'API key from Covered California (coveredca.com/partners/technical)',
+        ],
+      };
+    }
+
+    case 'sbm-ny': {
+      const connStatus = nyStateOfHealthAdapter.getConnectionStatus();
+      return {
+        service: 'NY State of Health SLCSP (NY State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['NY_SOH_API_URL', 'NY_SOH_API_KEY'],
+        requiredInfrastructure: [
+          'NY State of Health partner API access agreement',
+          'API key from NY State of Health (info.nystateofhealth.ny.gov/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-co': {
+      const connStatus = connectForHealthColoradoAdapter.getConnectionStatus();
+      return {
+        service:
+          'Connect for Health Colorado SLCSP (CO State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['CO_C4H_API_URL', 'CO_C4H_API_KEY'],
+        requiredInfrastructure: [
+          'Connect for Health Colorado partner API access agreement',
+          'API key from Connect for Health Colorado (connectforhealthco.com/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-ct': {
+      const connStatus = accessHealthCtAdapter.getConnectionStatus();
+      return {
+        service: 'Access Health CT SLCSP (CT State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['CT_AHC_API_URL', 'CT_AHC_API_KEY'],
+        requiredInfrastructure: [
+          'Access Health CT partner API access agreement',
+          'API key from Access Health CT (accesshealthct.com/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-dc': {
+      const connStatus = dcHealthLinkAdapter.getConnectionStatus();
+      return {
+        service: 'DC Health Link SLCSP (DC State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['DC_DHL_API_URL', 'DC_DHL_API_KEY'],
+        requiredInfrastructure: [
+          'DC Health Link partner API access agreement',
+          'API key from DC Health Link (dchealthlink.com/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-id': {
+      const connStatus = yourHealthIdahoAdapter.getConnectionStatus();
+      return {
+        service: 'Your Health Idaho SLCSP (ID State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['ID_YHI_API_URL', 'ID_YHI_API_KEY'],
+        requiredInfrastructure: [
+          'Your Health Idaho partner API access agreement',
+          'API key from Your Health Idaho (yourhealthidaho.org/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-ky': {
+      const connStatus = kynectAdapter.getConnectionStatus();
+      return {
+        service: 'Kynect SLCSP (KY State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['KY_KYNECT_API_URL', 'KY_KYNECT_API_KEY'],
+        requiredInfrastructure: [
+          'Kynect partner API access agreement',
+          'API key from Kynect (kynect.ky.gov/developers)',
+        ],
+      };
+    }
+
+    case 'sbm-ma': {
+      const connStatus = massHealthConnectorAdapter.getConnectionStatus();
+      return {
+        service:
+          'Massachusetts Health Connector SLCSP (MA State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['MA_HC_API_URL', 'MA_HC_API_KEY'],
+        requiredInfrastructure: [
+          'Massachusetts Health Connector partner API access agreement',
+          'API key from MA Health Connector (mahealthconnector.org/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-md': {
+      const connStatus = marylandHealthConnectionAdapter.getConnectionStatus();
+      return {
+        service:
+          'Maryland Health Connection SLCSP (MD State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['MD_MHC_API_URL', 'MD_MHC_API_KEY'],
+        requiredInfrastructure: [
+          'Maryland Health Connection partner API access agreement',
+          'API key from Maryland Health Connection (marylandhealthconnection.gov/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-me': {
+      const connStatus = coverMeAdapter.getConnectionStatus();
+      return {
+        service: 'CoverME.gov SLCSP (ME State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['ME_COVERME_API_URL', 'ME_COVERME_API_KEY'],
+        requiredInfrastructure: [
+          'CoverME.gov partner API access agreement',
+          'API key from CoverME.gov (coverme.gov/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-mn': {
+      const connStatus = mnsureAdapter.getConnectionStatus();
+      return {
+        service: 'MNsure SLCSP (MN State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['MN_MNSURE_API_URL', 'MN_MNSURE_API_KEY'],
+        requiredInfrastructure: [
+          'MNsure partner API access agreement',
+          'API key from MNsure (mn.gov/dhs/mnsure/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-nj': {
+      const connStatus = getCoveredNjAdapter.getConnectionStatus();
+      return {
+        service: 'Get Covered NJ SLCSP (NJ State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['NJ_GCN_API_URL', 'NJ_GCN_API_KEY'],
+        requiredInfrastructure: [
+          'Get Covered NJ partner API access agreement',
+          'API key from Get Covered NJ (getcoverednj.gov/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-nm': {
+      const connStatus = beWellnmAdapter.getConnectionStatus();
+      return {
+        service: 'beWellnm SLCSP (NM State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['NM_BEWELLNM_API_URL', 'NM_BEWELLNM_API_KEY'],
+        requiredInfrastructure: [
+          'beWellnm partner API access agreement',
+          'API key from beWellnm (bewellnm.com/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-pa': {
+      const connStatus = pennieAdapter.getConnectionStatus();
+      return {
+        service: 'Pennie SLCSP (PA State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['PA_PENNIE_API_URL', 'PA_PENNIE_API_KEY'],
+        requiredInfrastructure: [
+          'Pennie partner API access agreement',
+          'API key from Pennie (pennie.com/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-ri': {
+      const connStatus = healthSourceRiAdapter.getConnectionStatus();
+      return {
+        service: 'HealthSource RI SLCSP (RI State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['RI_HSRI_API_URL', 'RI_HSRI_API_KEY'],
+        requiredInfrastructure: [
+          'HealthSource RI partner API access agreement',
+          'API key from HealthSource RI (healthsourceri.com/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-vt': {
+      const connStatus = vermontHealthConnectAdapter.getConnectionStatus();
+      return {
+        service: 'Vermont Health Connect SLCSP (VT State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['VT_VHC_API_URL', 'VT_VHC_API_KEY'],
+        requiredInfrastructure: [
+          'Vermont Health Connect partner API access agreement',
+          'API key from Vermont Health Connect (healthconnect.vermont.gov/partners)',
+        ],
+      };
+    }
+
+    case 'sbm-wa': {
+      const connStatus = waHealthplanfinderAdapter.getConnectionStatus();
+      return {
+        service:
+          'Washington Healthplanfinder SLCSP (WA State-Based Marketplace)',
+        mode: connStatus.stub ? 'stub' : 'live',
+        circuitBreakerState: 'closed',
+        consecutiveFailures: 0,
+        lastAttemptTimestamp: connStatus.lastCheck,
+        failureCount: 0,
+        config: STANDARD_CIRCUIT_BREAKER_CONFIG,
+        failClosedBehavior:
+          'Returns state-specific stub SLCSP estimate; applicants see disclaimer per 26 CFR § 1.36B-3(f)',
+        requiredCredentials: ['WA_HPF_API_URL', 'WA_HPF_API_KEY'],
+        requiredInfrastructure: [
+          'Washington Healthplanfinder partner API access agreement',
+          'API key from Washington Healthplanfinder (wahealthplanfinder.org/en/partners)',
+        ],
+      };
+    }
+
+    default:
+      return null;
+  }
+}
+
+/**
+ * Proactively verifies that the CMS Marketplace API key is still valid by
+ * making a lightweight GET /counties/by/zip/27360 probe.
+ *
+ * Returns 'unauthenticated' (and logs an admin-level error) if the API
+ * responds with 401, which indicates the ACA_EXCHANGE_API_KEY has expired.
+ * CMS keys expire every 60 days and must be rotated manually.
+ */
+export async function checkSlcspKeyAuthHealth(): Promise<{
+  status: 'ok' | 'unauthenticated' | 'skipped' | 'error';
+  message: string;
+  httpStatus?: number;
+}> {
+  const env = getEnv();
+  const apiUrl = env.SLCSP_API_URL;
+  const apiKey = env.ACA_EXCHANGE_API_KEY;
+
+  if (!apiUrl || !apiKey) {
+    return {
+      status: 'skipped',
+      message:
+        'SLCSP_API_URL or ACA_EXCHANGE_API_KEY not configured — SLCSP service running in stub mode',
+    };
+  }
+
+  try {
+    const probeUrl = `${apiUrl}/api/v1/counties/by/zip/27360?apikey=${encodeURIComponent(apiKey)}`;
+    const resp = await fetch(probeUrl, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (resp.status === 401) {
+      logger.error(
+        '[slcsp] ACA Exchange API key authentication FAILED (HTTP 401) — ' +
+          'key is likely expired. CMS keys expire every 60 days. ' +
+          'Renew at https://developer.cms.gov/marketplace-api/key-request.html ' +
+          'and update the ACA_EXCHANGE_API_KEY secret immediately. ' +
+          'Until renewed, SLCSP estimates will be stub/illustrative values.',
+        { service: 'slcsp', httpStatus: 401 },
+      );
+      return {
+        status: 'unauthenticated',
+        httpStatus: 401,
+        message:
+          'ACA_EXCHANGE_API_KEY returned 401 Unauthorized — CMS Marketplace API key may be expired (keys expire every 60 days). Renew at developer.cms.gov/marketplace-api/key-request.html',
+      };
+    }
+
+    logger.info(
+      `[slcsp] CMS Marketplace API key probe succeeded (HTTP ${resp.status})`,
+      {
+        service: 'slcsp',
+        httpStatus: resp.status,
+      },
+    );
+
+    return {
+      status: 'ok',
+      httpStatus: resp.status,
+      message: `CMS Marketplace API key is valid (HTTP ${resp.status})`,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    logger.warn(
+      '[slcsp] SLCSP API key health probe encountered a network error',
+      {
+        service: 'slcsp',
+        error: msg,
+      },
+    );
+    return {
+      status: 'error',
+      message: `SLCSP API probe failed: ${msg}`,
+    };
+  }
+}
+
+export function getAllExternalStubHealth(): Record<
+  string,
+  ExternalStubHealthReport
+> {
+  const services = [
+    // Federal / cross-state
+    'beacon',
+    'employment',
+    'external-data',
+    'ex-parte',
+    'immigration',
+    // ACA Marketplace / APTC
+    'slcsp',
+    // State E&E adapters
+    'tx-tiers',
+    'ny-wms',
+    'fl-access',
+    'mn-maxis',
+    'wa-aces',
+    'pa-compass',
+    'oh-ob',
+    'me-aces',
+    'mo-famis',
+    'nj-teps',
+    'nm-aspen',
+    // State-Based Marketplace (SBM) SLCSP adapters
+    'sbm-ca',
+    'sbm-ny',
+    'sbm-wa',
+  ];
+  const result: Record<string, ExternalStubHealthReport> = {};
+  for (const svc of services) {
+    const health = getExternalStubHealth(svc);
+    if (health) {
+      result[svc] = health;
+    }
+  }
+  return result;
+}

@@ -1,0 +1,175 @@
+import { createHash } from 'node:crypto';
+
+export const GOVERNING_SOURCE_ROLES = [
+  'establishes_requirement',
+  'implements_requirement',
+  'adds_or_changes_requirement',
+  'defines_procedure',
+  'interprets_requirement',
+  'authorizes_exception',
+] as const;
+
+export type GoverningSourceRole = (typeof GOVERNING_SOURCE_ROLES)[number];
+
+export type GoverningSource = {
+  sourceIdentity: string;
+  locator: string;
+  authorityId: string;
+  sha256: string;
+  citation: string;
+  sourceType: string;
+  role: GoverningSourceRole;
+  roleExplanation: string;
+};
+
+export function validateGoverningSources(
+  value: unknown,
+  context = 'Rules as Code',
+): GoverningSource[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`${context} requires at least one governing source.`);
+  }
+  const identities = new Set<string>();
+  return value.map((source, index) => {
+    if (!isRecord(source)) {
+      throw new Error(`${context} governing source ${index + 1} is malformed.`);
+    }
+    const fields = [
+      'sourceIdentity',
+      'authorityId',
+      'citation',
+      'sourceType',
+      'roleExplanation',
+    ] as const;
+    for (const field of fields) {
+      if (typeof source[field] !== 'string' || !source[field].trim()) {
+        throw new Error(
+          `${context} governing source ${index + 1} is missing ${field}.`,
+        );
+      }
+    }
+    const sourceIdentity = (source.sourceIdentity as string).trim();
+    if (identities.has(sourceIdentity)) {
+      throw new Error(`${context} has duplicate governing source identities.`);
+    }
+    identities.add(sourceIdentity);
+    if (
+      typeof source.locator !== 'string' ||
+      !isCredentialFreeHttpsUrl(source.locator)
+    ) {
+      throw new Error(
+        `${context} governing source ${sourceIdentity} requires a credential-free HTTPS locator.`,
+      );
+    }
+    if (
+      typeof source.sha256 !== 'string' ||
+      !/^sha256:[0-9a-f]{64}$/i.test(source.sha256)
+    ) {
+      throw new Error(
+        `${context} governing source ${sourceIdentity} requires a SHA-256 digest.`,
+      );
+    }
+    if (
+      typeof source.role !== 'string' ||
+      !GOVERNING_SOURCE_ROLES.includes(source.role as GoverningSourceRole)
+    ) {
+      throw new Error(
+        `${context} governing source ${sourceIdentity} requires an explicitly assigned controlled role.`,
+      );
+    }
+    const roleExplanation = (source.roleExplanation as string).trim();
+    if (roleExplanation.length < 12) {
+      throw new Error(
+        `${context} governing source ${sourceIdentity} requires a plain-language role explanation.`,
+      );
+    }
+    return {
+      sourceIdentity,
+      locator: source.locator.trim(),
+      authorityId: (source.authorityId as string).trim(),
+      sha256: source.sha256.trim().toLowerCase(),
+      citation: (source.citation as string).trim(),
+      sourceType: (source.sourceType as string).trim(),
+      role: source.role as GoverningSourceRole,
+      roleExplanation,
+    };
+  });
+}
+
+export function snapshotDigest(draft: Record<string, unknown>): string {
+  return createHash('sha256')
+    .update(JSON.stringify(stableValue(draft)))
+    .digest('hex');
+}
+
+export function draftSnapshotPayload(
+  draft: Record<string, unknown>,
+  governingSources?: unknown,
+): Record<string, unknown> {
+  const pick = (snake: string, camel: string) =>
+    Object.hasOwn(draft, snake) ? draft[snake] : draft[camel];
+  return {
+    id: pick('id', 'id'),
+    rule_set: pick('rule_set', 'ruleSet'),
+    rule_type: pick('rule_type', 'ruleType'),
+    owner_product: pick('owner_product', 'ownerProduct'),
+    domain: pick('domain', 'domain'),
+    scope: pick('scope', 'scope'),
+    jurisdiction_code: pick('jurisdiction_code', 'jurisdictionCode'),
+    program_code: pick('program_code', 'programCode'),
+    version: pick('version', 'version'),
+    representation: pick('representation', 'representation'),
+    source_identity: pick('source_identity', 'sourceIdentity'),
+    source_locator: pick('source_locator', 'sourceLocator'),
+    authority_id: pick('authority_id', 'authorityId'),
+    source_digest: pick('source_digest', 'sourceDigest'),
+    citation: pick('citation', 'citation'),
+    governing_sources:
+      governingSources === undefined
+        ? pick('governing_sources', 'governingSources')
+        : governingSources,
+    formalization_revision: pick(
+      'formalization_revision',
+      'formalizationRevision',
+    ),
+    replay_evidence: pick('replay_evidence', 'replayEvidence'),
+    effective_date: pick('effective_date', 'effectiveDate'),
+    expiration_date: pick('expiration_date', 'expirationDate'),
+    dependencies: pick('dependencies', 'dependencies'),
+    applicability: pick('applicability', 'applicability'),
+    payload: pick('payload', 'payload'),
+  };
+}
+
+function stableValue(value: unknown): unknown {
+  if (value instanceof Date) {
+    return Number.isNaN(value.valueOf()) ? String(value) : value.toISOString();
+  }
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, stableValue(value[key])]),
+    );
+  }
+  return value;
+}
+
+function isCredentialFreeHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      !!url.hostname &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

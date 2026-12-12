@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {
+  getFederalSsiBenefitRate,
+  ManualReviewRequiredError,
+} from '@workspace/policy-parameters';
+import {validatePolicyAsOf} from '../../engine/policy/policyAsOf';
+import {getSsiBenefitConfig} from './ssiBenefitConfig.service';
+
+const policyClock = {
+  asOfDate: '2026-10-22',
+  timeZone: 'America/New_York',
+};
+
+test('federal SSI configuration does not load unrelated programs or supplements', async () => {
+  let lookups = 0;
+  const config = await getSsiBenefitConfig('US', policyClock, async () => {
+    lookups++;
+    throw new Error(
+      'No jurisdiction supplement belongs to this federal request',
+    );
+  });
+  assert.equal(lookups, 0);
+  assert.equal(
+    config.federalBenefitRate,
+    getFederalSsiBenefitRate(false, '2026-10-22'),
+  );
+  assert.equal(config.stateSupplementIndividual, 0);
+  assert.equal(config.stateSupplementCouple, 0);
+});
+
+test('jurisdiction SSI supplements preserve exact cents, date, casing, and zero', async () => {
+  const requests: string[] = [];
+  const config = await getSsiBenefitConfig(
+    ' MD ',
+    policyClock,
+    async (program, key, jurisdiction, asOf) => {
+      requests.push(
+        `${program}:${key}:${jurisdiction}:${validatePolicyAsOf(asOf).asOfDate}`,
+      );
+      return key === 'state_supplement_individual_monthly_cents' ? 1234 : 0;
+    },
+  );
+  assert.equal(config.stateSupplementIndividual, 12.34);
+  assert.equal(config.stateSupplementCouple, 0);
+  assert.deepEqual(requests, [
+    'SSI:state_supplement_individual_monthly_cents:md:2026-10-22',
+    'SSI:state_supplement_couple_monthly_cents:md:2026-10-22',
+  ]);
+});
+
+test('missing SSI supplement propagates the standard error, not a zero fallback', async () => {
+  const missing = new ManualReviewRequiredError(
+    {
+      key: 'SSI.state_supplement_couple_monthly_cents',
+      jurisdictionCode: 'md',
+      asOfDate: '2026-10-22',
+    },
+    'missing',
+  );
+  await assert.rejects(
+    getSsiBenefitConfig('md', policyClock, async (_program, key) => {
+      if (key === 'state_supplement_couple_monthly_cents') throw missing;
+      return 0;
+    }),
+    error => error === missing,
+  );
+});
+
+test('SSI supplement lookups do not overlap on a request-pinned connection', async () => {
+  let activeQueries = 0;
+  let maximumQueries = 0;
+  await getSsiBenefitConfig('md', policyClock, async () => {
+    activeQueries++;
+    maximumQueries = Math.max(maximumQueries, activeQueries);
+    await Promise.resolve();
+    activeQueries--;
+    return 0;
+  });
+  assert.equal(maximumQueries, 1);
+});

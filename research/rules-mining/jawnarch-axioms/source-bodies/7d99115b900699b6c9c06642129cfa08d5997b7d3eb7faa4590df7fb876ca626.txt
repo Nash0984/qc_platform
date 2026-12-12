@@ -1,0 +1,66 @@
+// @control(NIST-800-53/AC-4): NYC jurisdiction record scopes eligibility workers to NYC HRA/DSS cases only; tenant isolation enforced at case-management layer
+// @control(7CFR/273.2-j): NYC SNAP BBCE — 200% FPL gross income test applied universally by HRA (no tier split), per NY SSL § 95 and 7 CFR 273.2(j)
+// @control(42CFR/431.10): NYC HRA is the local social-services district administering Medicaid under NY state plan per 42 CFR 431.10
+// @control(NYSSL/62): NYC is a single social-services district under NY SSL § 62, distinct from upstate county districts
+
+import type { JurisdictionRecord } from '../index';
+
+/**
+ * jurisdictions/municipal/NYC.ts
+ *
+ * New York City — Municipal jurisdiction configuration record.
+ *
+ * NYC operates at near-state autonomy. It is NOT a typical county or
+ * municipal jurisdiction. NYC HRA (Human Resources Administration) is the
+ * local social-services district for all five boroughs and exercises authority
+ * that in most states would be held at the state level.
+ *
+ * Administrative context:
+ *   NYC HRA / DSS administers SNAP, Medicaid, and Safety Net Assistance (SNA)
+ *   for all five boroughs. NYS DTF collects NYC personal income tax (NYC Admin
+ *   Code § 11-1701 et seq.) on behalf of the city.
+ *
+ * Key NYC-specific rules (see engine/policy/adapters/jurisdictionRulesEngines.service.ts — NycRulesEngine):
+ *   SNAP  — BBCE at 200% FPL universally (no tier split). Asset test eliminated.
+ *           (NY SSL § 95; 7 CFR 273.2(j); OTDA 16-ADM-06)
+ *   TANF  — SNA (Safety Net Assistance) replaces TANF for NYC residents.
+ *           Cash SNA: 24-month limit (18 NYCRR § 352.2); then non-cash SNA
+ *           (direct vendor payments) with no further time limit.
+ *           (NY SSL §§ 157–165; 18 NYCRR Part 352)
+ *   MEDICAID — Same MAGI thresholds as NY state (138% FPL adults, 154% children,
+ *              223% pregnant — NYS DOH GIS 24 MA/01), but HRA-administered locally.
+ *              (42 U.S.C. § 1396a; NY SSL § 366)
+ *   WIC   — Inherits NYRulesEngine unchanged (≤185% FPL; 7 CFR 246.7(d)(1))
+ *   LIHEAP — HEAP; 60% SMI threshold (N.Y. Soc. Serv. Law § 97; 18 NYCRR Part 393)
+ *            NYC inherits NY state HEAP rules unchanged.
+ *   CCDF / Section 8 / SSI — Federal calculators apply.
+ *
+ * External reference material:
+ *   NYC Opportunity's Benefits Screening API and Benefits/Programs Dataset are
+ *   relevant NYC screening references for comparison and conformance review.
+ *   They are not imported here and do not replace this jurisdiction's
+ *   database-backed policy records, Z3 eligibility authority, or human review.
+ *   See reports/nyc-existing-material-inventory.md for the dated evidence and
+ *   adoption constraints.
+ *
+ * Parent relationship:
+ *   NYC is a municipal sub-jurisdiction of NY state. Federal/state programs
+ *   (SNAP, Medicaid) route through NY state plan rules but with HRA-specific
+ *   overrides. NYC is a single social-services district under NY SSL § 62.
+ *
+ * *** STUB NOTE ***
+ * This file contains the minimal JurisdictionRecord required for registry lookup.
+ * See engine/policy/adapters/jurisdictionRulesEngines.service.ts (NycRulesEngine) for the
+ * authoritative runtime rules.
+ */
+
+/** Base JurisdictionRecord for New York City — level='municipal', parent='NY'. */
+export const record: JurisdictionRecord = {
+  id: 'jur_NYC',
+  code: 'NYC',
+  name: 'New York City',
+  level: 'municipal',
+  programModel: 'SNAP',
+  isActive: true,
+  parentCode: 'NY',
+};

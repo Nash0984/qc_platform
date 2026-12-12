@@ -1,0 +1,246 @@
+/**
+ * @deprecated Data moved to migration 0072_jurisdiction_profiles_tx_fl_oh_il.sql.
+ * This file is no longer registered in seed.ts. It is kept for standalone reference
+ * only for reference.
+ *
+ * seedTxFlOhIlJurisdictionProfiles — jurisdiction_profiles rows for TX, FL, OH, IL
+ * (Task #6281)
+ *
+ * Task #6224 added 'tx', 'fl', 'oh', 'il' to the jurisdiction PostgreSQL enum
+ * and Task #6281 adds the corresponding rows to the jurisdictions table
+ * and jurisdiction_configurations table
+ * (seedTier2Jurisdictions.ts — already seeded).
+ *
+ * This seed adds the matching jurisdiction_profiles rows so:
+ *   - eligibility workers can select TX/FL/OH/IL as a jurisdiction
+ *   - getJurisdictionProfilesWithPrograms() returns these jurisdictions
+ *   - admin jurisdiction-profile endpoints can manage them
+ *
+ * Regulatory citations:
+ *   TX: 1 Tex. Admin. Code §§ 366.3, 380.467 (SNAP/LIHEAP); Tex. Hum. Res. Code § 32.024 (Medicaid)
+ *   FL: Fla. Stat. §§ 409.9042 (Medicaid), 409.508 (LIHEAP), 414.065 (TANF); Fla. Admin. Code r. 65A-1.205
+ *   OH: ORC §§ 5101.51 (Medicaid), 5107.161 (TANF); Ohio Admin. Code §§ 5101:1-18-01, 5101:4-2-07
+ *   IL: 89 Ill. Adm. Code §§ 112.64 (TANF), 120.100 (Medicaid), 120.327 (LIHEAP)
+ *
+ * All rows set isActive=true so these jurisdictions are immediately operational.
+ * Idempotent: ON CONFLICT (jurisdiction_code) DO UPDATE re-syncs agency name and website.
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+import { JURISDICTION_CITATIONS } from '../authority/sources/citationData/jurisdiction-profiles.citations';
+
+const logger = createLogger('seedTxFlOhIlJurisdictionProfiles');
+
+interface JurisdictionProfileRow {
+  jurisdictionCode: string;
+  jurisdictionName: string;
+  abbreviation: string;
+  timezone: string;
+  region: string;
+  agencyName: string;
+  agencyAcronym: string;
+  agencyWebsite: string;
+  agencyPhone: string;
+  supportPhone: string;
+  supportEmail: string;
+  supportHours: string;
+  supportLanguages: string[];
+  policyManualUrl: string;
+  regulationsUrl: string;
+  hasLocalIncomeTax: boolean;
+  features: Record<string, unknown>;
+}
+const JURISDICTION_PROFILES: JurisdictionProfileRow[] = [
+  {
+    jurisdictionCode: 'TX',
+    jurisdictionName: 'Texas',
+    abbreviation: 'TX',
+    timezone: 'America/Chicago',
+    region: 'South',
+    agencyName: 'Texas Health and Human Services Commission',
+    agencyAcronym: 'HHSC',
+    agencyWebsite: 'https://www.hhs.texas.gov',
+    agencyPhone: '2-1-1',
+    supportPhone: '2-1-1',
+    supportEmail: 'accesstexas@hhs.texas.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20136pm CT',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl: 'https://www.hhs.texas.gov/laws-regulations/handbooks',
+    regulationsUrl: 'https://www.sos.state.tx.us/tac/index.shtml',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: true,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 165,
+    },
+  },
+  {
+    jurisdictionCode: 'FL',
+    jurisdictionName: 'Florida',
+    abbreviation: 'FL',
+    timezone: 'America/New_York',
+    region: 'South',
+    agencyName: 'Florida Department of Children and Families',
+    agencyAcronym: 'DCF',
+    agencyWebsite: 'https://www.myflorida.com/accessflorida',
+    agencyPhone: '1-866-762-2237',
+    supportPhone: '1-866-762-2237',
+    supportEmail: 'access@myflorida.com',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm ET',
+    supportLanguages: ['en', 'es', 'ht'],
+    policyManualUrl:
+      'https://www.myflfamilies.com/programs-and-services/access-florida',
+    regulationsUrl: 'https://www.flrules.org',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: true,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 200,
+    },
+  },
+  {
+    jurisdictionCode: 'OH',
+    jurisdictionName: 'Ohio',
+    abbreviation: 'OH',
+    timezone: 'America/New_York',
+    region: 'Midwest',
+    agencyName: 'Ohio Department of Job and Family Services',
+    agencyAcronym: 'DJFS',
+    agencyWebsite: 'https://benefits.ohio.gov',
+    agencyPhone: '1-866-244-0071',
+    supportPhone: '1-866-244-0071',
+    supportEmail: 'unemployment@jfs.ohio.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm ET',
+    supportLanguages: ['en', 'es'],
+    policyManualUrl: 'https://jfs.ohio.gov/staff/pams',
+    regulationsUrl: 'https://codes.ohio.gov/ohio-administrative-code',
+    hasLocalIncomeTax: true,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: true,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 130,
+    },
+  },
+  {
+    jurisdictionCode: 'IL',
+    jurisdictionName: 'Illinois',
+    abbreviation: 'IL',
+    timezone: 'America/Chicago',
+    region: 'Midwest',
+    agencyName: 'Illinois Department of Human Services',
+    agencyAcronym: 'DHS',
+    agencyWebsite: 'https://www.dhs.illinois.gov',
+    agencyPhone: '1-800-843-6154',
+    supportPhone: '1-800-843-6154',
+    supportEmail: 'dhs.illinois.gov',
+    supportHours: 'Monday\u2013Friday, 8am\u20135pm CT',
+    supportLanguages: ['en', 'es', 'pl'],
+    policyManualUrl: 'https://www.dhs.state.il.us/page.aspx?item=29738',
+    regulationsUrl:
+      'https://www.ilga.gov/commission/jcar/admincode/089/08900000sections.html',
+    hasLocalIncomeTax: false,
+    features: {
+      enableVita: true,
+      enableSms: false,
+      enableChat: true,
+      enableAppointments: true,
+      enableDocumentUpload: true,
+      snap_bbce_percent: 165,
+    },
+  },
+];
+
+export async function seedTxFlOhIlJurisdictionProfiles(): Promise<void> {
+  logger.info(
+    '[seedTxFlOhIlJurisdictionProfiles] Seeding jurisdiction_profiles for TX, FL, OH, IL...',
+  );
+
+  for (const row of JURISDICTION_PROFILES) {
+    await db.execute(sql`
+      INSERT INTO jurisdiction_profiles (
+        jurisdiction_code,
+        jurisdiction_name,
+        abbreviation,
+        timezone,
+        region,
+        agency_name,
+        agency_acronym,
+        agency_website,
+        agency_phone,
+        support_phone,
+        support_email,
+        support_hours,
+        support_languages,
+        policy_manual_url,
+        regulations_url,
+        has_local_income_tax,
+        features,
+        is_active,
+        jurisdiction_id,
+        created_at,
+        updated_at
+      )
+      VALUES (
+        ${row.jurisdictionCode},
+        ${row.jurisdictionName},
+        ${row.abbreviation},
+        ${row.timezone},
+        ${row.region},
+        ${row.agencyName},
+        ${row.agencyAcronym},
+        ${row.agencyWebsite},
+        ${row.agencyPhone},
+        ${row.supportPhone},
+        ${row.supportEmail},
+        ${row.supportHours},
+        ${row.supportLanguages}::text[],
+        ${row.policyManualUrl},
+        ${row.regulationsUrl},
+        ${row.hasLocalIncomeTax},
+        ${JSON.stringify({ ...row.features, ...JURISDICTION_CITATIONS[row.jurisdictionCode] })}::jsonb,
+        true,
+        ${row.jurisdictionCode},
+        NOW(),
+        NOW()
+      )
+      ON CONFLICT (jurisdiction_code) DO UPDATE
+        SET jurisdiction_id       = EXCLUDED.jurisdiction_id,
+            jurisdiction_name     = EXCLUDED.jurisdiction_name,
+            abbreviation          = EXCLUDED.abbreviation,
+            timezone              = EXCLUDED.timezone,
+            region                = EXCLUDED.region,
+            agency_name           = EXCLUDED.agency_name,
+            agency_acronym        = EXCLUDED.agency_acronym,
+            agency_website        = EXCLUDED.agency_website,
+            agency_phone          = EXCLUDED.agency_phone,
+            support_phone         = EXCLUDED.support_phone,
+            support_email         = EXCLUDED.support_email,
+            support_hours         = EXCLUDED.support_hours,
+            support_languages     = EXCLUDED.support_languages,
+            policy_manual_url     = EXCLUDED.policy_manual_url,
+            regulations_url       = EXCLUDED.regulations_url,
+            has_local_income_tax  = EXCLUDED.has_local_income_tax,
+            features              = EXCLUDED.features,
+            is_active             = true,
+            updated_at            = NOW()
+    `);
+    logger.info(
+      `[seedTxFlOhIlJurisdictionProfiles] Upserted jurisdiction_profiles for ${row.jurisdictionCode}`,
+    );
+  }
+
+  logger.info(
+    '[seedTxFlOhIlJurisdictionProfiles] Done — TX, FL, OH, IL jurisdiction_profiles rows upserted.',
+  );
+}

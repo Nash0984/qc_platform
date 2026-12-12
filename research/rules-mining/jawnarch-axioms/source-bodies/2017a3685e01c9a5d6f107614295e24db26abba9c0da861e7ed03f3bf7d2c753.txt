@@ -1,0 +1,716 @@
+/**
+ * Phone CTI Routes — IVR inbound call flow + screen-pop + callback queue
+ *
+ * Two exported routers with different auth:
+ *
+ *   phoneIvrRouter   — Twilio webhook routes (signature-verified by validateTwilioSignature
+ *                      at mount level in routes.ts; development bypasses validation).
+ *                      Mount at: /api/phone/ivr
+ *
+ *   phoneCtiRouter   — EligibilityWorker / supervisor REST + SSE routes (requireAuth).
+ *                      Mount at: /api/phone
+ *
+ * Architecture note — why a separate file from phone.routes.ts:
+ *   Legacy phone.routes.ts is mounted under requireAAL(2) (authenticated).
+ *   Twilio IVR webhooks must be mounted BEFORE requireAAL because Twilio sends
+ *   requests without a session cookie. Exporting two routers from one file
+ *   (phoneIvrRouter pre-auth + phoneCtiRouter post-auth) makes the auth split
+ *   explicit and avoids mixing unauthenticated webhook handlers into the legacy
+ *   authenticated phone router.
+ *
+ * Routes:
+ *   POST /api/phone/ivr/inbound             → TwiML <Say> + <Gather> (case number prompt)
+ *   POST /api/phone/ivr/gather              → TwiML <Enqueue> + screen-pop
+ *   POST /api/phone/ivr/enqueue-event       → Twilio queue status callback handler
+ *   POST /api/phone/ivr/dequeue-claim       → EligibilityWorker registers their workerId for a callSid
+ *                                              so the bridge screen-pop is targeted only to them
+ *   GET  /api/phone/screen-pop/stream       → SSE stream (eligibility worker auto-pops case on answer)
+ *   GET  /api/phone/callbacks               → paginated pending callbacks (supervisor+) with triage
+ *   POST /api/phone/callbacks/:id/complete  → mark callback completed
+ *   GET  /api/phone/callbacks/:id/brief     → get call brief for a specific callback (eligibility worker+)
+ *   GET  /api/phone/queue/depth             → real-time queue depth across skill queues
+ */
+
+import { createRequire } from 'module';
+import { Router, Request, Response } from 'express';
+import { safeError } from '../utils/safeErrorMessage';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth, requireMinimumRole } from '../middleware/auth';
+import { requireUserTenantScope } from '../middleware/explicitTenantScope';
+import { validateTwilioSignature } from '../middleware/twilioWebhook';
+import { getEnv } from '../infrastructure/envConfig.service';
+import {
+  handleInboundCall,
+  handleGatherResult,
+  handleEnqueueEvent,
+  handleLanguageSelect,
+  setCallWorker,
+  type InboundCallPayload,
+  type GatherPayload,
+  type EnqueueEventPayload,
+} from '../../communications/channels/ivrCallFlow.service';
+import {
+  addScreenPopClient,
+  emitQueueDepth,
+  removeScreenPopClient,
+  emitEnrichedScreenPop,
+  screenPopClientCount,
+} from '../../communications/channels/screenPop.service';
+import { db } from '../db';
+import { callbackRequests } from '../../communications/notices/schema/callbackRequests.schema';
+import { eq, and, desc, asc, sql } from 'drizzle-orm';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { logger } from '../shared/logger.service';
+import { maskPhone } from '../../shared/lib/piiMask';
+import type VoiceResponse from 'twilio/lib/twiml/VoiceResponse';
+
+const _require = createRequire(import.meta.url);
+
+function buildVoiceResponse(): VoiceResponse {
+  const twilio = _require('twilio') as {
+    twiml: { VoiceResponse: new () => VoiceResponse };
+  };
+  return new twilio.twiml.VoiceResponse();
+}
+
+// ── Utility: check Twilio vars are configured ──────────────────────────────
+
+function twilioConfigured(): boolean {
+  const env = getEnv();
+  return Boolean(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN);
+}
+
+/**
+ * Resolve a tenant ID from the Twilio "To" E.164 phone number.
+ *
+ * Strategy (in order):
+ *   1. Exact match against jurisdiction_offices.phone (strips non-digit characters for comparison).
+ *   2. Falls back to the TWILIO_PHONE_NUMBER env var → tenant_id mapping via the offices table.
+ *   3. Falls back to 'default' with a WARN so the operator knows mapping is missing.
+ *
+ * This prevents relying on an attacker-controlled query param or absent session to determine
+ * which tenant's case data is surfaced over the phone.
+ */
+async function _resolveTenantFromPhone(
+  toPhone: string | undefined,
+): Promise<string> {
+  if (!toPhone) return 'default';
+  try {
+    // Normalise to digits-only for comparison
+    const normalised = toPhone.replace(/\D/g, '');
+    const rows = await db.execute(
+      sql`SELECT tenant_id FROM jurisdiction_offices
+          WHERE regexp_replace(phone, '[^0-9]', '', 'g') = ${normalised}
+            AND is_active = true
+          LIMIT 1`,
+    );
+    const arr = (
+      Array.isArray(rows) ? rows : (rows as { rows: unknown[] }).rows
+    ) as Record<string, unknown>[];
+    if (arr.length > 0 && arr[0].tenant_id) {
+      return arr[0].tenant_id as string;
+    }
+  } catch (err) {
+    logger.warn(
+      '[IVR] Tenant-from-phone lookup error — falling back to default',
+      {
+        toNumberSuffix: maskPhone(toPhone),
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+  }
+  logger.warn('[IVR] No tenant mapping for Twilio To number — using default', {
+    toNumberSuffix: maskPhone(toPhone),
+  });
+  return 'default';
+}
+
+function twilioUnconfiguredResponse(res: Response): void {
+  res.status(503).json({ error: 'telephony_not_configured' });
+}
+
+// ── Router 1: Twilio IVR webhook routes ────────────────────────────────────
+
+export const phoneIvrRouter = Router();
+
+/**
+ * POST /api/phone/ivr/inbound
+ * Entry point for every inbound Twilio call. Returns TwiML greeting + <Gather>
+ * for the caller's 8-digit case number.
+ */
+/** @apiDoc {"title":"Create Inbound","auth":"none","description":"Creates a new inbound record. No authentication required."} */
+phoneIvrRouter.post(
+  '/inbound',
+  validateTwilioSignature,
+  asyncHandler(async (req: Request, res: Response) => {
+    if (!twilioConfigured()) {
+      twilioUnconfiguredResponse(res);
+      return;
+    }
+
+    const payload: InboundCallPayload = {
+      CallSid: (req.body?.CallSid as string) || '',
+      From: req.body?.From as string | undefined,
+      To: req.body?.To as string | undefined,
+    };
+
+    // Derive tenant from the Twilio "To" number via jurisdiction_offices DB mapping.
+    // This removes reliance on a query param that an external caller could forge.
+    const tenantId = await _resolveTenantFromPhone(payload.To);
+
+    const lang = (req.query.lang as string) || undefined;
+    const twiml = await handleInboundCall(payload, tenantId, lang);
+
+    auditLogService
+      .log({
+        userId: 'system',
+        action: 'IVR_INBOUND_CALL',
+        resource: 'phone_ivr_session',
+        details: { callSid: payload.CallSid, tenantId },
+      })
+      .catch((err) => {
+        logger.warn('[phoneCti] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    res.type('text/xml').send(twiml);
+  }),
+);
+
+/**
+ * POST /api/phone/ivr/language
+ * Handles the 1-digit language selection gather result.
+ * Redirects to /inbound with the lang param set so the case-number prompt
+ * is served in the chosen language.
+ */
+/** @apiDoc {"title":"Create Language","auth":"none","description":"Creates a new language record. No authentication required."} */
+phoneIvrRouter.post(
+  '/language',
+  validateTwilioSignature,
+  asyncHandler(async (req: Request, res: Response) => {
+    if (!twilioConfigured()) {
+      twilioUnconfiguredResponse(res);
+      return;
+    }
+    const callSid =
+      (req.body?.CallSid as string) || (req.query.callSid as string) || '';
+    const digits = (req.body?.Digits as string) || '';
+    const toPhone = req.body?.To as string | undefined;
+    const tenantId = await _resolveTenantFromPhone(toPhone);
+    const twiml = handleLanguageSelect(callSid, digits, tenantId);
+    res.type('text/xml').send(twiml);
+  }),
+);
+
+/**
+ * POST /api/phone/ivr/gather
+ * Processes DTMF digits from the caller.
+ * Looks up client_cases by client_identifier; on match, enqueues + emits SSE screen-pop.
+ */
+/** @apiDoc {"title":"Create Gather","auth":"none","description":"Creates a new gather record. No authentication required."} */
+phoneIvrRouter.post(
+  '/gather',
+  validateTwilioSignature,
+  asyncHandler(async (req: Request, res: Response) => {
+    if (!twilioConfigured()) {
+      twilioUnconfiguredResponse(res);
+      return;
+    }
+
+    const payload: GatherPayload = {
+      CallSid:
+        (req.body?.CallSid as string) || (req.query.callSid as string) || '',
+      Digits: req.body?.Digits as string | undefined,
+      From: req.body?.From as string | undefined,
+      intent: req.query.intent as string | undefined,
+    };
+
+    // Derive tenant from the Twilio "To" number — same strategy as /inbound.
+    const tenantId = await _resolveTenantFromPhone(
+      req.body?.To as string | undefined,
+    );
+
+    const twiml = await handleGatherResult(
+      payload,
+      tenantId,
+      emitEnrichedScreenPop,
+    );
+    res.type('text/xml').send(twiml);
+  }),
+);
+
+/**
+ * POST /api/phone/ivr/enqueue-event
+ * Twilio queue status callback. Updates call record; fires a targeted screen-pop
+ * to the specific eligibility worker when QueueResult=bridged.
+ */
+/** @apiDoc {"title":"Create Enqueue Event","auth":"none","description":"Creates a new enqueue event record. No authentication required."} */
+phoneIvrRouter.post(
+  '/enqueue-event',
+  validateTwilioSignature,
+  asyncHandler(async (req: Request, res: Response) => {
+    const payload: EnqueueEventPayload = {
+      CallSid: (req.body?.CallSid as string) || '',
+      QueueResult: req.body?.QueueResult as string | undefined,
+      QueuePosition: req.body?.QueuePosition as string | undefined,
+      QueueTime: req.body?.QueueTime as string | undefined,
+      DequeingCallSid: req.body?.DequeingCallSid as string | undefined,
+    };
+
+    // Re-emit screen-pop when QueueResult=bridged (call answered by a eligibility worker).
+    // Context is read from the durable callSid store populated at gather time.
+    // If setCallWorker was called before bridge, emitEnrichedScreenPop will target only that worker.
+    handleEnqueueEvent(payload, emitEnrichedScreenPop);
+
+    res.status(200).send('');
+  }),
+);
+
+/**
+ * POST /api/phone/ivr/dequeue-claim
+ * Called by a eligibility worker's softphone/browser when they accept a queued call.
+ * Associates the eligibility worker's app user ID with the call's context store so that
+ * the subsequent QueueResult=bridged screen-pop is delivered only to their SSE channel
+ * rather than broadcast to all connected eligibility workers in the tenant.
+ *
+ * Body: { callSid: string }
+ * Auth: requireAuth — eligibility worker must be logged in.
+ */
+/** @apiDoc {"title":"Create Dequeue Claim","auth":"user","description":"Creates a new dequeue claim record. Requires authentication."} */
+phoneIvrRouter.post(
+  '/dequeue-claim',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const callSid = (req.body?.callSid as string) || '';
+    const workerId = req.user?.id ?? '';
+
+    if (!callSid || !workerId) {
+      res
+        .status(400)
+        .json({ error: 'callSid and authenticated user required' });
+      return;
+    }
+
+    const claimed = setCallWorker(callSid, workerId);
+    if (!claimed) {
+      // Call may have already been bridged/cleared — not an error, just late
+      res.status(404).json({ error: 'call_not_found', callSid });
+      return;
+    }
+
+    logger.info(
+      '[IVR] EligibilityWorker claimed call for targeted screen-pop',
+      {
+        callSid,
+        workerId,
+      },
+    );
+    res.status(200).json({ ok: true, callSid, workerId });
+  }),
+);
+
+/**
+ * GET /api/phone/ivr/wait-music
+ * Hold TwiML served as the <Enqueue waitUrl>. Twilio calls this from its
+ * own infrastructure on each wait-loop iteration.
+ * Announces an estimated wait time derived from the current Twilio queue
+ * depth when QueuePosition and QueueTime are supplied as query params.
+ * Public — no session auth required.
+ */
+/** @apiDoc {"title":"List Wait Music","auth":"none","description":"Returns a list of wait music records in the Other domain. No authentication required."} */
+phoneIvrRouter.get('/wait-music', (req: Request, res: Response) => {
+  const twiml = buildVoiceResponse();
+
+  // Twilio passes QueuePosition and QueueTime on wait-loop callbacks
+  const position =
+    parseInt((req.query.QueuePosition as string) ?? '0', 10) || 0;
+  const queueTime = parseInt((req.query.QueueTime as string) ?? '0', 10) || 0;
+
+  let waitMsg: string;
+  if (position > 0) {
+    // Estimate: assume ~3 min per position ahead in queue
+    const estimatedMinutes = Math.max(1, Math.round(position * 3));
+    waitMsg =
+      position === 1
+        ? 'You are next in line. A eligibility worker will be with you shortly.'
+        : `You are number ${position} in line. Estimated wait time is approximately ${estimatedMinutes} minutes.`;
+  } else if (queueTime > 0) {
+    const waitedMinutes = Math.max(1, Math.round(queueTime / 60));
+    waitMsg = `Thank you for your patience. You have been holding for approximately ${waitedMinutes} minute${waitedMinutes !== 1 ? 's' : ''}. A eligibility worker will be with you shortly.`;
+  } else {
+    waitMsg =
+      'Thank you for calling. A eligibility worker will be with you shortly. Please continue to hold.';
+  }
+
+  twiml.say({ voice: 'Polly.Joanna', language: 'en-US' }, waitMsg);
+  res.type('text/xml').send(twiml.toString());
+});
+
+// ── Router 2: Authenticated CTI routes ────────────────────────────────────
+
+export const phoneCtiRouter = Router();
+
+/**
+ * GET /api/phone/screen-pop/stream
+ * Server-Sent Events endpoint. EligibilityWorker browsers subscribe here to receive
+ * real-time enriched screen-pop events when an identified caller enters their queue.
+ *
+ */
+/** @apiDoc {"title":"List Stream","auth":"user","description":"Returns a list of stream records in the Other domain. Requires authentication."} */
+phoneCtiRouter.get(
+  '/screen-pop/stream',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const workerId = req.user?.id ?? 'anonymous';
+    const tenantId = requireUserTenantScope(req, res);
+    if (!tenantId) return;
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    // Send a heartbeat comment every 25 s to prevent proxy timeouts
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(': heartbeat\n\n');
+      } catch {
+        clearInterval(heartbeat);
+      }
+    }, 25_000);
+
+    addScreenPopClient(tenantId, workerId, res);
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      removeScreenPopClient(tenantId, workerId, res);
+    });
+  }),
+);
+
+/** @apiDoc {"title":"List Health","auth":"min_role:supervisor","description":"Returns a list of health records in the Other domain. Requires minimum supervisor role."} */
+phoneCtiRouter.get(
+  '/screen-pop/health',
+  requireAuth,
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (_req: Request, res: Response) => {
+    res.json({
+      clients: screenPopClientCount(),
+    });
+  }),
+);
+
+/**
+ * GET /api/phone/callbacks
+ * Returns a paginated list of callback requests for the tenant.
+ * Ordered by priority_score DESC (most urgent first) then requested_at ASC.
+ * Requires supervisor role or above.
+ */
+/** @apiDoc {"title":"List Callbacks","auth":"min_role:supervisor","description":"Returns a list of callbacks records in the Other domain. Requires minimum supervisor role."} */
+phoneCtiRouter.get(
+  '/callbacks',
+  requireAuth,
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.user?.tenantId;
+    const page = Math.max(1, parseInt((req.query.page as string) || '1', 10));
+    const pageSize = Math.min(
+      100,
+      Math.max(1, parseInt((req.query.pageSize as string) || '25', 10)),
+    );
+    const statusFilter = (req.query.status as string) || 'pending';
+    const offset = (page - 1) * pageSize;
+
+    if (!tenantId) {
+      res.status(403).json({ error: 'tenant_required' });
+      return;
+    }
+
+    const rows = await db
+      .select()
+      .from(callbackRequests)
+      .where(
+        and(
+          eq(callbackRequests.tenantId, tenantId),
+          eq(callbackRequests.status, statusFilter),
+        ),
+      )
+      .orderBy(
+        desc(callbackRequests.priorityScore),
+        asc(callbackRequests.requestedAt),
+      )
+      .limit(pageSize)
+      .offset(offset);
+
+    // Strip phoneNumberHash from list response — raw hash is internal and
+    // must not be exposed to clients. Replace with a display-safe indicator.
+    const safeRows = rows.map(({ phoneNumberHash: _hash, ...rest }) => ({
+      ...rest,
+      maskedPhone: '***-***-****',
+    }));
+    res.json({ data: safeRows, page, pageSize });
+  }),
+);
+
+/**
+ * GET /api/phone/callbacks/:id/brief
+ * Returns the call brief for a specific callback request.
+ * Requires eligibility worker role or above.
+ */
+/** @apiDoc {"title":"Get Brief","auth":"min_role:eligibility_worker","description":"Returns a single brief record by the provided identifier. Requires minimum eligibility_worker role."} */
+phoneCtiRouter.get(
+  '/callbacks/:id/brief',
+  requireAuth,
+  requireMinimumRole('eligibility_worker'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = req.params.id as string;
+    const tenantId = req.user?.tenantId;
+
+    if (!tenantId) {
+      res.status(403).json({ error: 'tenant_required' });
+      return;
+    }
+
+    const rows = await db
+      .select()
+      .from(callbackRequests)
+      .where(
+        and(
+          eq(callbackRequests.id, id),
+          eq(callbackRequests.tenantId, tenantId),
+        ),
+      )
+      .limit(1);
+
+    if (rows.length === 0) {
+      res.status(404).json({ error: 'callback_not_found' });
+      return;
+    }
+
+    const cb = rows[0];
+    res.json({
+      id: cb.id,
+      aiBrief: cb.aiBrief,
+      intentSignal: cb.intentSignal,
+      priorityScore: cb.priorityScore,
+      programCode: cb.programCode,
+      suggestedQueue: cb.suggestedQueue,
+      callerHistoryCount: cb.callerHistoryCount,
+      briefGeneratedAt: cb.briefGeneratedAt,
+    });
+  }),
+);
+
+/**
+ * GET /api/phone/queue/depth
+ * Returns current pending callback counts per suggested queue.
+ */
+/** @apiDoc {"title":"List Depth","auth":"user","description":"Returns a list of depth records in the Other domain. Requires authentication."} */
+phoneCtiRouter.get(
+  '/queue/depth',
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.user?.tenantId;
+
+    if (!tenantId) {
+      res.status(403).json({ error: 'tenant_required' });
+      return;
+    }
+
+    const rows = await db
+      .select()
+      .from(callbackRequests)
+      .where(
+        and(
+          eq(callbackRequests.tenantId, tenantId),
+          eq(callbackRequests.status, 'pending'),
+        ),
+      );
+
+    // Aggregate by suggested_queue
+    const queueCounts: Record<string, number> = {};
+    for (const row of rows) {
+      const q = row.suggestedQueue ?? 'general';
+      queueCounts[q] = (queueCounts[q] ?? 0) + 1;
+    }
+
+    emitQueueDepth(tenantId, queueCounts);
+    res.json({ queues: queueCounts, total: rows.length });
+  }),
+);
+
+/**
+ * POST /api/phone/outbound/notify
+ * Initiates an outbound notification call via Twilio to a registered case phone number.
+ * Requires supervisor+ role. Phone number is resolved from the case record — callers
+ * never supply a raw E.164 number directly to prevent misuse.
+ * Fail-open: returns 503 when Twilio credentials are absent.
+ */
+/** @apiDoc {"title":"Create Notify","auth":"min_role:supervisor","description":"Creates a new notify record. Requires minimum supervisor role."} */
+phoneCtiRouter.post(
+  '/outbound/notify',
+  requireAuth,
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = req.user?.tenantId;
+    const eligibilityWorkerId = req.user?.id;
+
+    if (!tenantId) {
+      res.status(403).json({ error: 'tenant_required' });
+      return;
+    }
+
+    const env = getEnv();
+    if (
+      !env.TWILIO_ACCOUNT_SID ||
+      !env.TWILIO_AUTH_TOKEN ||
+      !env.TWILIO_PHONE_NUMBER
+    ) {
+      res.status(503).json({ error: 'telephony_not_configured' });
+      return;
+    }
+
+    const { caseId, message } = req.body as {
+      caseId?: string;
+      message?: string;
+    };
+    if (!caseId) {
+      res.status(400).json({ error: 'caseId_required' });
+      return;
+    }
+
+    // Resolve E.164 phone number from client_cases.phone_number (trusted, server-side only).
+    // The caller never supplies a raw phone number — it is read exclusively from the DB.
+    const casePhoneRows = await db.execute(
+      sql`SELECT phone_number FROM client_cases
+          WHERE id = ${caseId}
+            AND tenant_id = ${tenantId}
+            AND scheduled_for_deletion = false
+          LIMIT 1`,
+    );
+    const cArr = (
+      Array.isArray(casePhoneRows)
+        ? casePhoneRows
+        : (casePhoneRows as { rows: unknown[] }).rows
+    ) as Record<string, unknown>[];
+
+    if (cArr.length === 0 || !cArr[0].phone_number) {
+      res.status(404).json({ error: 'case_phone_not_found' });
+      return;
+    }
+    const toPhone = cArr[0].phone_number as string;
+
+    const { getTwilioClient } =
+      await import('../../communications/channels/twilioConfig.service');
+    const twilioClient = getTwilioClient();
+    if (!twilioClient) {
+      res.status(503).json({ error: 'telephony_not_configured' });
+      return;
+    }
+
+    const baseUrl = getEnv().APP_BASE_URL || '';
+    let callSid: string;
+    try {
+      const notifyTwiml = buildVoiceResponse();
+      notifyTwiml.say(
+        { voice: 'Polly.Joanna', language: 'en-US' },
+        message ??
+          'You have a message from the benefits office. Please call us back.',
+      );
+      notifyTwiml.hangup();
+
+      const call = await (
+        twilioClient as {
+          calls: {
+            create: (opts: Record<string, unknown>) => Promise<{ sid: string }>;
+          };
+        }
+      ).calls.create({
+        from: env.TWILIO_PHONE_NUMBER,
+        to: toPhone,
+        twiml: notifyTwiml.toString(),
+        statusCallback: `${baseUrl}/api/phone/ivr/enqueue-event`,
+        statusCallbackMethod: 'POST',
+      });
+      callSid = call.sid;
+    } catch (twilioErr) {
+      res.status(502).json({
+        error: 'outbound_call_failed',
+        detail: safeError(twilioErr, 'Outbound call failed'),
+      });
+      return;
+    }
+
+    auditLogService
+      .log({
+        userId: eligibilityWorkerId ?? 'system',
+        action: 'OUTBOUND_NOTIFICATION_CALL',
+        resource: 'phone_ivr_session',
+        details: { caseId, callSid, tenantId },
+      })
+      .catch((err) => {
+        logger.warn('[phoneCti] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    res.json({ callSid });
+  }),
+);
+
+/** @apiDoc {"title":"Create Complete","auth":"min_role:supervisor","description":"Creates a new complete record. Requires minimum supervisor role."} */
+phoneCtiRouter.post(
+  '/callbacks/:id/complete',
+  requireAuth,
+  requireMinimumRole('supervisor'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = req.params.id as string;
+    const eligibilityWorkerId = req.user?.id;
+    const tenantId = req.user?.tenantId;
+
+    if (!tenantId) {
+      res.status(403).json({ error: 'tenant_required' });
+      return;
+    }
+
+    const updated = await db
+      .update(callbackRequests)
+      .set({
+        status: 'completed',
+        eligibilityWorkerId: eligibilityWorkerId ?? null,
+        completedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(callbackRequests.id, id),
+          eq(callbackRequests.tenantId, tenantId),
+          eq(callbackRequests.status, 'pending'),
+        ),
+      )
+      .returning();
+
+    if (updated.length === 0) {
+      res
+        .status(404)
+        .json({ error: 'callback_not_found_or_already_completed' });
+      return;
+    }
+
+    auditLogService
+      .log({
+        userId: eligibilityWorkerId ?? 'system',
+        action: 'CALLBACK_REQUEST_COMPLETED',
+        resource: 'callback_requests',
+        details: { callbackId: id, tenantId },
+      })
+      .catch((err) => {
+        logger.warn('[phoneCti] operation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    res.json({ data: updated[0] });
+  }),
+);

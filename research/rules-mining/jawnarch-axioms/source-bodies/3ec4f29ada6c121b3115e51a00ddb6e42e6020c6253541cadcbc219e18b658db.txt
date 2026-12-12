@@ -1,0 +1,30 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_NC_CCDF_VARIANT_2_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_nc_ccdf_75smi_full',
+    tenantId: 'us',
+    jurisdictionCode: 'nc',
+    programCode: 'CCDF',
+    ruleName:
+      'NC CCDF Income Test — 75% SMI (NCGS § 110-85; NC DCDEE CCDF State Plan FY2024-2025)',
+    description:
+      'North Carolina Child Care Subsidy (CCDF): household gross monthly income must not ' +
+      'exceed 75% of the CY2025 North Carolina State Median Income (SMI) for the household ' +
+      'size. Source-verified against NCGS § 110-85 and the NC DCDEE CCDF State Plan ' +
+      'FY2024-2025 (ACF approval date 2024-09-30). NC sets 75% SMI — below the 85% SMI ' +
+      'federal ceiling (45 CFR 98.20). NC DCDEE administers at the county level. ' +
+      'The Z3 cross-multiply pattern avoids floating-point arithmetic (ADR-006): ' +
+      '100 × monthlyGrossIncome ≤ 75 × stateMedianIncome. ' +
+      'stateMedianIncome is injected at runtime by DerivedAssertionProvider. ' +
+      'Promoted from L1 (fr_nc_ccdf_75smi) → FULL by Task #6303.',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 75 stateMedianIncome)))',
+    statutoryCitation:
+      'NCGS § 110-85; NC DCDEE Child Care Subsidy CCDF State Plan FY2024-2025; 45 CFR 98.20',
+    effectiveDate: FY2026,
+  },
+];

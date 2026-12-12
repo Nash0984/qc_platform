@@ -1,0 +1,779 @@
+/**
+ * CaseLifecycleService — Authoritative transition authority for the JAWN case lifecycle.
+ *
+ * All case status writes MUST go through this service. Direct DB writes to `cases.status`
+ * bypass the machine and risk producing invalid state, breaking the audit trail, and
+ * silently corrupting the lifecycle record.
+ *
+ * Usage
+ * ─────
+ *   const result = await caseLifecycleService.transition(caseId, { type: "SUBMIT" }, ctx);
+ *   // result.previousState, result.nextState, result.auditLogId
+ *
+ * Guarantees
+ * ──────────
+ *   1. Invalid transitions throw `InvalidCaseTransitionError` — never silently write bad state.
+ *   2. Every transition writes an append-only audit log entry (repudiation prevention).
+ *   3. `lifecycle_version` tracks which machine version produced the current state.
+ *   4. CaseLifecycleModel is the sole transition authority. Legacy event callers
+ *      are handled by the thin caseMachine compatibility adapter.
+ *
+ * Legal basis: 7 CFR § 273.10 (SNAP certification); 7 CFR § 273.15 (fair hearings);
+ *              42 U.S.C. § 607–608 (TANF); 42 CFR §§ 431.800, 435.916 (Medicaid).
+ */
+
+import { and, eq, sql } from 'drizzle-orm';
+import { db, getTenantDb } from '../../api/db';
+import { cases } from './schema/eligibility.schema';
+import { auditLogs } from '../../compliance/audit/auditLog.schema';
+import { isPersistentLoggingEnabled } from '../../compliance/audit/persistentLogging';
+import { caseStateTransitions } from './schema/eligibility.schema';
+import { logger } from '../../api/shared/logger.service';
+import { assertLifecycleCommandAuthorized } from './lifecycleAuthorization';
+
+/** Drizzle transaction object type — extracted from db.transaction() callback signature. */
+export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+import {
+  caseMachine,
+  CASE_MACHINE_VERSION,
+  InvalidCaseTransitionError,
+  resolveNextState,
+  resolveNextStateForProgram,
+  validEventsFromState,
+  validEventsForProgram,
+  selectMachineForProgram,
+  type CaseMachineEvent,
+  type AnyMachineState,
+  type AnyMachineEventType,
+} from './caseMachine';
+
+// ── DB state mapping ─────────────────────────────────────────────────────────
+//
+// The machine uses canonical internal state names (task spec §3). These map to/from
+// the `case_status` pgEnum stored in the DB. Where names align (draft, submitted,
+// closed) no mapping is needed. Where they differ a bidirectional map is provided.
+//
+// Machine state           → DB case_status
+//   active                → approved           (semantically "certified & receiving benefits")
+//   flagged               → pending_hitl_review (Radar flag queues case for HITL)
+//   under_review          → under_review        (1:1)
+//   determined            → pending_supervisor_review (awaiting final approve/deny)
+//   redetermination_due   → pending_recertification
+//   pending_notice        → pending_notice      (1:1 — denial blocked; NOMI not confirmed)
+//   appeal                → appealed
+//   expired               → certification_expired
+//   -- TANF variant --
+//   sanctioned            → sanctioned          (1:1 — already in caseStatusEnum)
+//   time_limit_approaching → time_limit_approaching (1:1)
+//   time_limit_exhausted  → time_limit_exhausted  (1:1)
+//   -- Medicaid variant --
+//   ex_parte_renewal      → ex_parte_renewal    (1:1)
+//   perm_audit            → perm_audit          (1:1)
+//   coverage_gap          → coverage_gap        (1:1)
+//
+// Unmapped legacy DB statuses are read-only; the machine never writes them but
+// can read them during backfill/migration (mapped to nearest machine state).
+
+const MACHINE_TO_DB_STATUS: Record<AnyMachineState, string> = {
+  // ── Base states ──────────────────────────────────────────────────────────
+  draft: 'draft',
+  submitted: 'submitted',
+  active: 'approved',
+  flagged: 'pending_hitl_review',
+  under_review: 'under_review',
+  determined: 'pending_supervisor_review',
+  redetermination_due: 'pending_recertification',
+  pending_notice: 'pending_notice',
+  appeal: 'appealed',
+  closed: 'closed',
+  expired: 'certification_expired',
+  // ── TANF-specific ────────────────────────────────────────────────────────
+  sanctioned: 'sanctioned',
+  time_limit_approaching: 'time_limit_approaching',
+  time_limit_exhausted: 'time_limit_exhausted',
+  // ── Medicaid-specific ────────────────────────────────────────────────────
+  ex_parte_renewal: 'ex_parte_renewal',
+  perm_audit: 'perm_audit',
+  coverage_gap: 'coverage_gap',
+};
+
+const DB_STATUS_TO_MACHINE: Record<string, AnyMachineState> = {
+  // ── Base states ──────────────────────────────────────────────────────────
+  draft: 'draft',
+  submitted: 'submitted',
+  approved: 'active',
+  pending_hitl_review: 'flagged',
+  under_review: 'under_review',
+  pending_supervisor_review: 'determined',
+  pending_recertification: 'redetermination_due',
+  appealed: 'appeal',
+  closed: 'closed',
+  certification_expired: 'expired',
+  // ── TANF-specific ────────────────────────────────────────────────────────
+  sanctioned: 'sanctioned',
+  time_limit_approaching: 'time_limit_approaching',
+  time_limit_exhausted: 'time_limit_exhausted',
+  // ── Medicaid-specific ────────────────────────────────────────────────────
+  ex_parte_renewal: 'ex_parte_renewal',
+  perm_audit: 'perm_audit',
+  coverage_gap: 'coverage_gap',
+  // ── Machine-owned status ─────────────────────────────────────────────────
+  pending_notice: 'pending_notice',
+  // ── Legacy / unmapped statuses — nearest machine state for read purposes ─
+  denied: 'closed',
+  terminated: 'closed',
+  suspended: 'flagged',
+  pending_verification: 'submitted',
+  pending_interview: 'submitted',
+  renewal: 'redetermination_due',
+  voluntarily_withdrawn: 'closed',
+  hearing_requested: 'appeal',
+  hearing_scheduled: 'appeal',
+  hearing_held: 'appeal',
+  hearing_decided: 'appeal',
+  change_reported: 'active',
+};
+
+/**
+ * Map a DB `case_status` string to a machine state.
+ * Returns `null` if the DB value is unknown.
+ */
+export function dbStatusToMachineState(
+  dbStatus: string,
+): AnyMachineState | null {
+  return DB_STATUS_TO_MACHINE[dbStatus] ?? null;
+}
+
+/**
+ * Map a machine state to the DB `case_status` string to persist.
+ */
+export function machineStateToDbStatus(state: AnyMachineState): string {
+  return MACHINE_TO_DB_STATUS[state];
+}
+
+// ── Context ──────────────────────────────────────────────────────────────────
+
+export interface TransitionContext {
+  /** The user performing the transition (for audit log attribution). */
+  actorId: string;
+  /** Role asserted by the authenticated server-side authorization layer. */
+  actorRole?: string;
+  /** Optional free-text reason or note for the audit log. */
+  reason?: string;
+  /** Request trace ID — linked to the Z3 proof when applicable. */
+  traceId?: string;
+  /**
+   * Tenant the actor is operating under — REQUIRED.
+   *
+   * Pass the actor's tenant ID to enable the cross-tenant guard: the
+   * transition is rejected if the case belongs to a different tenant.
+   * Pass `null` ONLY for system-context jobs that are explicitly authorized
+   * to operate across tenants (sweeps, migrations, recovery). The case's own
+   * tenant is always recorded on the transition row for provenance.
+   */
+  tenantId: string | null;
+  /** Correlation ID linking this transition to the originating request/job. */
+  correlationId?: string;
+  /**
+   * Authorization context captured at transition time — actor role, the
+   * permission that authorized the write, etc. Stored verbatim (JSON).
+   */
+  authorizationContext?: Record<string, unknown>;
+}
+
+/** Thrown when a transition is attempted against a case owned by another tenant. */
+export class CrossTenantTransitionError extends Error {
+  constructor(
+    public readonly caseId: number,
+    public readonly actorTenantId: string,
+    public readonly caseTenantId: string | null,
+  ) {
+    super(
+      `Cross-tenant lifecycle transition rejected: case ${caseId} belongs to tenant '${caseTenantId}', actor context is tenant '${actorTenantId}'`,
+    );
+    this.name = 'CrossTenantTransitionError';
+  }
+}
+
+/**
+ * Privilege-separated, provenance-enforcing status write.
+ *
+ * `jawn_case_transition()` is a SECURITY DEFINER function owned by the
+ * NOLOGIN role `jawn_lifecycle_authority` (migration 0079). Inside it,
+ * `current_user` becomes the authority role — the ONLY context the
+ * `enforce_case_status_write_authority` trigger accepts for a status change.
+ * Application roles cannot impersonate it (`set_config` cannot alter
+ * `current_user`; the role cannot log in and is granted to no one), and
+ * PUBLIC EXECUTE is revoked on the function.
+ *
+ * Crucially the function is not a bare UPDATE: it locks the case row,
+ * verifies the expected prior status (optimistic check — prior state cannot
+ * be forged), appends the immutable case_state_transitions provenance row,
+ * and only then updates the status, all atomically. Even a principal that
+ * somehow obtains EXECUTE cannot produce a provenance-free status change.
+ */
+interface CaseTransitionWrite {
+  expectedPriorStatus: string;
+  newStatus: string;
+  eventType: string;
+  toState: string;
+  actorId: string;
+  tenantId: string | null;
+  reason: string | null;
+  traceId: string | null;
+  correlationId: string | null;
+  authorizationContext: Record<string, unknown>;
+  processingStatus: 'pending' | 'completed';
+}
+
+async function writeCaseTransition(
+  tx: DbTransaction,
+  caseId: number,
+  w: CaseTransitionWrite,
+): Promise<number | null> {
+  // Deliberate, transaction-scoped privilege escalation: EXECUTE on the
+  // authority function is granted only to jawn_lifecycle_invoker (SET-only
+  // membership, INHERIT FALSE). The function itself derives prior state,
+  // from_state, and tenant from the case row and stamps session_user, so the
+  // escalation grants the write PATH, never the ability to forge provenance.
+  await tx.execute(sql`SET LOCAL ROLE jawn_lifecycle_invoker`);
+  try {
+    const result = await tx.execute(sql`
+      SELECT jawn_iee.jawn_case_transition(
+        ${caseId},
+        ${w.eventType},
+        ${w.toState},
+        ${w.newStatus},
+        ${w.actorId},
+        ${w.tenantId},
+        ${w.reason},
+        ${w.traceId},
+        ${w.correlationId},
+        ${JSON.stringify(w.authorizationContext)}::jsonb,
+        ${Number(CASE_MACHINE_VERSION)},
+        ${w.processingStatus},
+        ${w.expectedPriorStatus}
+      ) AS transition_id
+    `);
+    const rows =
+      (result as unknown as { rows?: Array<{ transition_id: number }> }).rows ??
+      [];
+    return rows[0]?.transition_id ?? null;
+  } finally {
+    await tx.execute(sql`SET LOCAL ROLE jawn_iee_runtime`);
+  }
+}
+
+export interface TransitionResult {
+  caseId: number;
+  previousState: AnyMachineState;
+  nextState: AnyMachineState;
+  previousDbStatus: string;
+  nextDbStatus: string;
+  auditLogId: string | null;
+  /** ID of the case_state_transitions row written for this event. */
+  transitionEventId: number | null;
+}
+
+// ── Transaction type ─────────────────────────────────────────────────────────
+
+/**
+ * The Drizzle transaction object type — the `tx` argument passed into a
+ * `db.transaction(async (tx) => { … })` callback.
+ *
+ * Callers that need to write case status inside an existing transaction should
+ * pass their `tx` as the optional fourth argument to `transition()`. This
+ * ensures the status write, audit log, and event sourcing row all commit or
+ * roll back atomically with the surrounding work.
+ *
+ * Example:
+ *   await db.transaction(async (tx) => {
+ *     await tx.insert(eligibilityDeterminations).values({ … });
+ *     await caseLifecycleService.transition(caseId, { type: 'FLAG' }, ctx, tx);
+ *   });
+ */
+export type CaseLifecycleTx = Parameters<
+  Parameters<typeof db.transaction>[0]
+>[0];
+
+// ── Service ──────────────────────────────────────────────────────────────────
+
+export class CaseLifecycleService {
+  /**
+   * Transition a case to the next state determined by CaseLifecycleModel.
+   *
+   * Program-specific vocabularies that cannot be mapped safely to CaseStatus fail
+   * closed as unavailable; this service never invents a transition.
+   *
+   * Throws `InvalidCaseTransitionError` if the event is not valid from the
+   * case's current state. Throws if the case is not found.
+   *
+   * All writes are wrapped in a single DB transaction:
+   *   1. Read current state and program (SELECT … FOR UPDATE to prevent concurrent transitions)
+   *   2. Validate transition via the program-appropriate machine
+   *   3. Write new status + lifecycle_version
+   *   4. Append event-sourcing row + audit log entry
+   *
+   * @param externalTx - Optional Drizzle transaction. When provided, all writes
+   *   join the caller's transaction instead of opening a new one. Use this when
+   *   the status transition must be atomic with other DB writes (e.g. inserting
+   *   a determination record and advancing the case status in one operation).
+   */
+  async transition(
+    caseId: number,
+    event: CaseMachineEvent,
+    ctx: TransitionContext,
+    externalTx?: DbTransaction,
+  ): Promise<TransitionResult> {
+    assertLifecycleCommandAuthorized(ctx);
+    const execute = async (tx: DbTransaction): Promise<TransitionResult> => {
+      const [caseRow] = await tx
+        .select({
+          id: cases.id,
+          status: cases.status,
+          program: cases.program,
+          tenantId: cases.tenantId,
+        })
+        .from(cases)
+        .where(eq(cases.id, caseId))
+        .limit(1)
+        // Lock the case row for the duration of the transaction so concurrent
+        // transitions serialize: the second caller re-reads the committed
+        // status and is validated (or rejected) against it, keeping the
+        // transition stream faithfully replayable.
+        .for('update');
+
+      if (!caseRow) {
+        throw new Error(`Case ${caseId} not found`);
+      }
+
+      // A correlation ID is the command idempotency key.  Check it only after
+      // locking the case row so concurrent retries serialize and the second
+      // request observes the first committed transition.
+      if (ctx.correlationId) {
+        const [prior] = await tx
+          .select({
+            id: caseStateTransitions.id,
+            eventType: caseStateTransitions.eventType,
+            actorId: caseStateTransitions.actorId,
+            fromState: caseStateTransitions.fromState,
+            toState: caseStateTransitions.toState,
+            processingStatus: caseStateTransitions.processingStatus,
+          })
+          .from(caseStateTransitions)
+          .where(
+            and(
+              eq(caseStateTransitions.caseId, caseId),
+              eq(caseStateTransitions.correlationId, ctx.correlationId),
+            ),
+          )
+          .limit(1);
+        if (prior) {
+          if (prior.eventType !== event.type || prior.actorId !== ctx.actorId) {
+            throw new Error(
+              `Lifecycle idempotency key ${ctx.correlationId} was already used by a different actor or event`,
+            );
+          }
+          const previousDbStatus = prior.fromState;
+          const nextDbStatus = prior.toState;
+          const previousMachineState =
+            dbStatusToMachineState(previousDbStatus) ?? 'draft';
+          const nextMachineState =
+            dbStatusToMachineState(nextDbStatus) ?? previousMachineState;
+          return {
+            caseId,
+            previousState: previousMachineState,
+            nextState: nextMachineState,
+            previousDbStatus,
+            nextDbStatus,
+            auditLogId: null,
+            transitionEventId: prior.id,
+          };
+        }
+      }
+
+      // ── Cross-tenant guard ───────────────────────────────────────────────
+      if (
+        ctx.tenantId &&
+        caseRow.tenantId &&
+        ctx.tenantId !== caseRow.tenantId
+      ) {
+        throw new CrossTenantTransitionError(
+          caseId,
+          ctx.tenantId,
+          caseRow.tenantId,
+        );
+      }
+
+      const previousDbStatus = caseRow.status ?? 'draft';
+      const previousMachineState =
+        dbStatusToMachineState(previousDbStatus) ?? 'draft';
+      const program = caseRow.program ?? 'snap';
+
+      const nextMachineState = resolveNextStateForProgram(
+        program,
+        previousMachineState,
+        event.type,
+      );
+
+      if (nextMachineState === null) {
+        throw new InvalidCaseTransitionError(previousMachineState, event.type);
+      }
+
+      const nextDbStatus = machineStateToDbStatus(nextMachineState);
+
+      // Atomic provenance + status write (security-definer authority path).
+      // The event-sourcing row and status change happen inside ONE database
+      // function, so a provenance-free status change is impossible. If the
+      // process crashes after commit but before downstream caller logic
+      // completes, the event row has processingStatus = 'pending' and the
+      // recovery script (scripts/recover-stuck-cases.ts) re-drives it.
+      let transitionEventId: number | null = null;
+      try {
+        transitionEventId = await writeCaseTransition(tx, caseId, {
+          expectedPriorStatus: previousDbStatus,
+          newStatus: nextDbStatus,
+          eventType: event.type,
+          toState: nextMachineState,
+          actorId: ctx.actorId,
+          tenantId: ctx.tenantId ?? caseRow.tenantId ?? null,
+          reason: ctx.reason ?? event.reason ?? null,
+          traceId: ctx.traceId ?? null,
+          correlationId: ctx.correlationId ?? ctx.traceId ?? null,
+          authorizationContext: {
+            authorityPath: 'lifecycle_machine',
+            ...(ctx.authorizationContext ?? {}),
+          },
+          processingStatus: 'pending',
+        });
+      } catch (evtErr) {
+        // Failure rolls back the entire transaction — this is intentional.
+        logger.error(
+          '[CaseLifecycleService] jawn_case_transition failed — rolling back transition',
+          { caseId, event: event.type, error: evtErr },
+        );
+        throw evtErr;
+      }
+
+      await tx
+        .update(cases)
+        .set({
+          lifecycleVersion: CASE_MACHINE_VERSION,
+          updatedAt: new Date(),
+        })
+        .where(eq(cases.id, caseId));
+
+      let auditLogId: string | null = null;
+      if (isPersistentLoggingEnabled()) {
+        try {
+          const logId = crypto.randomUUID();
+          await tx.insert(auditLogs).values({
+            id: logId,
+            userId: ctx.actorId,
+            action: `case_lifecycle_transition:${event.type}`,
+            resource: 'case',
+            resourceId: String(caseId),
+            changesBefore: {
+              status: previousDbStatus,
+              machineState: previousMachineState,
+            },
+            changesAfter: {
+              status: nextDbStatus,
+              machineState: nextMachineState,
+              lifecycleVersion: CASE_MACHINE_VERSION,
+            },
+            details: {
+              event: event.type,
+              program,
+              reason: ctx.reason ?? event.reason ?? null,
+              traceId: ctx.traceId ?? null,
+              tenantId: ctx.tenantId ?? caseRow.tenantId ?? null,
+              correlationId: ctx.correlationId ?? ctx.traceId ?? null,
+              authorizationContext: {
+                authorityPath: 'lifecycle_machine',
+                ...(ctx.authorizationContext ?? {}),
+              },
+              machineVersion: CASE_MACHINE_VERSION,
+              transitionEventId,
+            },
+            stateTenantId: ctx.tenantId ?? caseRow.tenantId ?? null,
+            success: true,
+            entryHash: '',
+          });
+          auditLogId = logId;
+        } catch (auditErr) {
+          // Audit log failure must not block the transition — log and continue.
+          // The event sourcing row (above) is the recovery source of truth;
+          // the audit entry is supplemental.
+          logger.error(
+            '[CaseLifecycleService] Failed to write audit log for case lifecycle transition',
+            { caseId, event: event.type, program, error: auditErr },
+          );
+        }
+      }
+
+      return {
+        caseId,
+        previousState: previousMachineState,
+        nextState: nextMachineState,
+        previousDbStatus,
+        nextDbStatus,
+        auditLogId,
+        transitionEventId,
+      };
+    };
+
+    return externalTx ? execute(externalTx) : getTenantDb().transaction(execute);
+  }
+
+  /**
+   * Controlled-amendment path for case status writes that cannot be expressed
+   * as a machine event (legacy statuses such as `pending_verification`, data
+   * repair, GDPR erasure, adapter reconciliation).
+   *
+   * This is the ONLY sanctioned alternative to `transition()`. It:
+   *   1. Grants transaction-scoped DB write authority (the `cases` trigger
+   *      rejects status changes made any other way),
+   *   2. Updates `cases.status`,
+   *   3. Appends an immutable `case_state_transitions` row with
+   *      authorityPath = 'controlled_amendment' (actor, tenant, reason,
+   *      correlation ID, prior state, new state, authorization context),
+   *   4. Appends a supplemental audit log entry.
+   *
+   * A reason is mandatory — amendments without a recorded reason are rejected.
+   */
+  async amendStatus(
+    caseId: number,
+    newDbStatus: string,
+    ctx: TransitionContext & { reason: string },
+    options: {
+      extra?: Record<string, unknown>;
+      externalTx?: DbTransaction;
+    } = {},
+  ): Promise<TransitionResult> {
+    assertLifecycleCommandAuthorized(ctx);
+    if (!ctx.reason || !ctx.reason.trim()) {
+      throw new Error(
+        'amendStatus requires a non-empty reason for the amendment record',
+      );
+    }
+    const execute = async (tx: DbTransaction): Promise<TransitionResult> => {
+      const [caseRow] = await tx
+        .select({
+          id: cases.id,
+          status: cases.status,
+          program: cases.program,
+          tenantId: cases.tenantId,
+        })
+        .from(cases)
+        .where(eq(cases.id, caseId))
+        .limit(1)
+        .for('update');
+
+      if (!caseRow) throw new Error(`Case ${caseId} not found`);
+
+      if (
+        ctx.tenantId &&
+        caseRow.tenantId &&
+        ctx.tenantId !== caseRow.tenantId
+      ) {
+        throw new CrossTenantTransitionError(
+          caseId,
+          ctx.tenantId,
+          caseRow.tenantId,
+        );
+      }
+
+      const previousDbStatus = caseRow.status ?? 'draft';
+      const previousMachineState =
+        dbStatusToMachineState(previousDbStatus) ?? 'draft';
+      const nextMachineState = dbStatusToMachineState(newDbStatus);
+      if (!nextMachineState) {
+        throw new InvalidCaseTransitionError(
+          previousMachineState,
+          newDbStatus as AnyMachineEventType,
+        );
+      }
+
+      const authorizationContext = {
+        authorityPath: 'controlled_amendment',
+        ...(ctx.authorizationContext ?? {}),
+      };
+
+      const transitionEventId = await writeCaseTransition(tx, caseId, {
+        expectedPriorStatus: previousDbStatus,
+        newStatus: newDbStatus,
+        eventType: 'STATUS_AMENDMENT',
+        toState: newDbStatus,
+        actorId: ctx.actorId,
+        tenantId: ctx.tenantId ?? caseRow.tenantId ?? null,
+        reason: ctx.reason,
+        traceId: ctx.traceId ?? null,
+        correlationId: ctx.correlationId ?? ctx.traceId ?? null,
+        authorizationContext,
+        processingStatus: 'completed',
+      });
+
+      if (options.extra && Object.keys(options.extra).length > 0) {
+        await tx
+          .update(cases)
+          .set({ ...(options.extra ?? {}) })
+          .where(eq(cases.id, caseId));
+      }
+
+      let auditLogId: string | null = null;
+      if (isPersistentLoggingEnabled()) {
+        try {
+          const logId = crypto.randomUUID();
+          await tx.insert(auditLogs).values({
+            id: logId,
+            userId: ctx.actorId,
+            action: 'case_status_amendment',
+            resource: 'case',
+            resourceId: String(caseId),
+            changesBefore: { status: previousDbStatus },
+            changesAfter: { status: newDbStatus },
+            details: {
+              reason: ctx.reason,
+              traceId: ctx.traceId ?? null,
+              tenantId: ctx.tenantId ?? caseRow.tenantId ?? null,
+              correlationId: ctx.correlationId ?? ctx.traceId ?? null,
+              authorizationContext,
+              transitionEventId,
+            },
+            stateTenantId: ctx.tenantId ?? caseRow.tenantId ?? null,
+            success: true,
+            entryHash: '',
+          });
+          auditLogId = logId;
+        } catch (auditErr) {
+          logger.error(
+            '[CaseLifecycleService] Failed to write audit log for status amendment',
+            {
+              caseId,
+              error: auditErr,
+            },
+          );
+        }
+      }
+
+      return {
+        caseId,
+        previousState: previousMachineState,
+        nextState: nextMachineState,
+        previousDbStatus,
+        nextDbStatus: newDbStatus,
+        auditLogId,
+        transitionEventId,
+      };
+    };
+
+    return options.externalTx
+      ? execute(options.externalTx)
+      : getTenantDb().transaction(execute);
+  }
+
+  /**
+   * Mark a transition event as completed after downstream processing succeeds.
+   *
+   * Callers should invoke this after all post-transition side effects have
+   * completed (e.g. Radar scan queued, notice generated, email sent).
+   * This is what flips the recovery sentinel from `pending` → `completed`.
+   *
+   * @param transitionEventId - The `transitionEventId` returned by `transition()`
+   */
+  async markTransitionCompleted(transitionEventId: number): Promise<void> {
+    await db
+      .update(caseStateTransitions)
+      .set({ processingStatus: 'completed', resolvedAt: new Date() })
+      .where(eq(caseStateTransitions.id, transitionEventId));
+  }
+
+  /**
+   * Mark a transition event as failed (used by the recovery script after
+   * exhausting retries).
+   */
+  async markTransitionFailed(transitionEventId: number): Promise<void> {
+    await db
+      .update(caseStateTransitions)
+      .set({ processingStatus: 'failed', resolvedAt: new Date() })
+      .where(eq(caseStateTransitions.id, transitionEventId));
+  }
+
+  /**
+   * Read the current machine state for a case without performing any transition.
+   */
+  async currentState(caseId: number): Promise<AnyMachineState> {
+    const [row] = await db
+      .select({ status: cases.status })
+      .from(cases)
+      .where(eq(cases.id, caseId))
+      .limit(1);
+
+    if (!row) throw new Error(`Case ${caseId} not found`);
+
+    return dbStatusToMachineState(row.status ?? 'draft') ?? 'draft';
+  }
+
+  /**
+   * Returns all events that can legally be sent from a case's current state,
+   * using the program-appropriate machine.
+   */
+  async validEvents(caseId: number): Promise<AnyMachineEventType[]> {
+    const [row] = await db
+      .select({ status: cases.status, program: cases.program })
+      .from(cases)
+      .where(eq(cases.id, caseId))
+      .limit(1);
+
+    if (!row) throw new Error(`Case ${caseId} not found`);
+
+    const state = dbStatusToMachineState(row.status ?? 'draft') ?? 'draft';
+    const program = row.program ?? 'snap';
+    return validEventsForProgram(program, state);
+  }
+}
+
+export const caseLifecycleService = new CaseLifecycleService();
+
+// ── Utility: derive event from (fromDbStatus, toDbStatus) ────────────────────
+
+/**
+ * Find the event that transitions a case from one DB status to another through
+ * the CaseLifecycleModel-backed compatibility adapter.
+ *
+ * Useful when migrating code that has (fromState, toState) pairs to the event-based
+ * lifecycle service. Returns `null` if no single event covers the transition (may
+ * require a multi-step transition or a new machine state).
+ *
+ * @param fromDbStatus - Current DB `case_status` value
+ * @param toDbStatus   - Target DB `case_status` value
+ * @param program      - The case program (defaults to 'snap' for backward compat)
+ */
+export function findEventForTransition(
+  fromDbStatus: string,
+  toDbStatus: string,
+  program = 'snap',
+): AnyMachineEventType | null {
+  const fromMachineState = dbStatusToMachineState(fromDbStatus);
+  const toMachineState = dbStatusToMachineState(toDbStatus);
+
+  if (!fromMachineState || !toMachineState) return null;
+  if (fromMachineState === toMachineState) return null;
+
+  const events = validEventsForProgram(program, fromMachineState);
+  for (const eventType of events) {
+    if (
+      resolveNextStateForProgram(program, fromMachineState, eventType) ===
+      toMachineState
+    ) {
+      return eventType;
+    }
+  }
+
+  return null;
+}
+
+// ── Re-exports for callers that use the old single-machine API ────────────────
+
+export { resolveNextState, validEventsFromState, caseMachine };

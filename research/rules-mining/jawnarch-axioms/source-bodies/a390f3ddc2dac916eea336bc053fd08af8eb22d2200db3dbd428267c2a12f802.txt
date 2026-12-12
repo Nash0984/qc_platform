@@ -1,0 +1,110 @@
+/**
+ * Public contracts for EligibilityEngineFacade.
+ *
+ * Extracted into a separate file so both `facade.ts` (implementor) and
+ * `facadeRegistry.ts` (IoC bridge) can import these types without creating
+ * a circular dependency.
+ *
+ * Import chain is strictly one-way:
+ *   facadeTypes.ts  →  hybridGateway/types, neuroSymbolicEngine/types
+ *   facadeRegistry  →  facadeTypes
+ *   facade.ts       →  facadeRegistry + facadeTypes + everything else
+ *   rulesEngine     →  facadeRegistry (never facade.ts)
+ */
+import type {
+  HouseholdFactsInput,
+  HybridVerificationResult,
+} from '../hybridGateway/types';
+import type { EngineResult } from '../neuroSymbolicEngine/types';
+import type { SnapPolicyReview } from '../neuroSymbolicEngine/policyAvailability';
+import type { ParameterBindingSnapshot } from '../../../cases/determinations/schema/parameterBinding.schema';
+
+export interface AdvisoryScreeningRequest {
+  caseId: string;
+  jurisdictionCode: string;
+  programCode: string;
+  householdFacts: HouseholdFactsInput;
+  options?: {
+    tenantId?: string;
+    triggeredBy?: string;
+    skipNeuralExtraction?: boolean;
+    householdProfileId?: string;
+    stateCodeHint?: string;
+    skipBenefitVerification?: boolean;
+  };
+}
+
+export interface AdjudicationRequest {
+  caseId: string;
+  jurisdictionCode: string;
+  programCode: string;
+  householdFacts: HouseholdFactsInput;
+  options?: {
+    tenantId?: string;
+    triggeredBy?: string;
+    skipNeuralExtraction?: boolean;
+    stubSources?: string[];
+    householdProfileId?: string;
+  };
+}
+
+export interface AdvisoryScreeningResult {
+  contract: 'advisory_screening';
+  engineResult: EngineResult;
+}
+
+export interface AdjudicationResult {
+  contract: 'adjudication';
+  gatewayResult: HybridVerificationResult;
+  /** Program-parameter provenance, kept separate from the Rules-as-Code proof. */
+  parameterBindingSnapshot: ParameterBindingSnapshot;
+  /**
+   * The proof identifiers and citations written by the adjudication gateway.
+   * Advisory screenings intentionally do not expose this contract.
+   */
+  policyProof: PersistedPolicyProofMetadata;
+}
+
+export interface PersistedPolicyProofMetadata {
+  gatewayRunId: string;
+  solverRunId: string;
+  statutoryCitations: string[];
+  auditLogId?: string;
+}
+
+export interface AdvisoryScreeningFailure {
+  contract: 'advisory_screening_failure';
+  circuit_tripped: true;
+  determination: 'pending_review';
+  reason: string;
+  caseId: string;
+  jurisdictionCode: string;
+  programCode: string;
+}
+
+export interface AdjudicationFailure {
+  contract: 'adjudication_failure';
+  circuit_tripped: true;
+  determination: 'pending_review';
+  reason: string;
+  policyReview?: SnapPolicyReview;
+  caseId: string;
+  jurisdictionCode: string;
+  programCode: string;
+}
+
+export type AdvisoryScreeningResponse =
+  AdvisoryScreeningResult | AdvisoryScreeningFailure;
+export type AdjudicationResponse = AdjudicationResult | AdjudicationFailure;
+
+export interface AdvisoryScreeningServiceOptions {
+  wave?: 1 | 2 | 3;
+  callerName?: string;
+  legacyFn?: () => Promise<AdvisoryScreeningResponse>;
+}
+
+export interface AdjudicationServiceOptions {
+  wave?: 1 | 2 | 3;
+  callerName?: string;
+  legacyFn?: () => Promise<AdjudicationResponse>;
+}

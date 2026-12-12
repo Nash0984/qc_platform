@@ -1,0 +1,100 @@
+/**
+ * regulationReference.service.ts
+ *
+ * Delegates regulatory reference lookups directly to database-backed limits.
+ */
+
+import { databaseDrivenLimitsService } from '../../programs/medicaid/databaseDrivenLimits.service';
+import type {
+  FPLResult,
+  SNAPIncomeLimitResult,
+  MedicaidIncomeLimitResult,
+  SMIThresholdResult,
+} from '../../programs/medicaid/databaseDrivenLimits.service';
+import { getProgramParameterCentsExact } from './programParameter.service';
+
+export const regulationReference = {
+  async getFPL(
+    year: number,
+    householdSize: number,
+    region: string,
+    asOfDate?: string,
+  ): Promise<FPLResult> {
+    return databaseDrivenLimitsService.getFPL(
+      year,
+      householdSize,
+      region,
+      asOfDate,
+    );
+  },
+
+  async getSNAPIncomeLimits(
+    householdSize: number,
+    jurisdictionCode: string,
+    asOfDate?: string,
+  ): Promise<SNAPIncomeLimitResult> {
+    return databaseDrivenLimitsService.getSNAPIncomeLimits(
+      householdSize,
+      jurisdictionCode,
+      asOfDate,
+    );
+  },
+
+  async getMedicaidIncomeLimits(
+    category: string,
+    householdSize: number,
+    jurisdictionCode: string,
+  ): Promise<MedicaidIncomeLimitResult> {
+    return databaseDrivenLimitsService.getMedicaidIncomeLimits(
+      category,
+      householdSize,
+      jurisdictionCode,
+    );
+  },
+
+  async getFPLAtPercent(
+    year: number,
+    householdSize: number,
+    percent: number,
+    region: string,
+    asOfDate?: string,
+  ): Promise<number> {
+    return databaseDrivenLimitsService.getFPLAtPercent(
+      year,
+      householdSize,
+      percent,
+      region,
+      asOfDate,
+    );
+  },
+
+  async getSMIThreshold(
+    jurisdictionCode: string,
+    householdSize: number,
+    asOfDate: string,
+  ): Promise<SMIThresholdResult> {
+    return databaseDrivenLimitsService.getSMIThreshold(
+      jurisdictionCode,
+      householdSize,
+      asOfDate,
+    );
+  },
+
+  async getLIHEAPIncomeLimitCents(
+    jurisdictionCode: string,
+    householdSize: number,
+    asOfDate: string,
+  ): Promise<number> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(asOfDate)) {
+      throw new Error(
+        'MANUAL_REVIEW_REQUIRED: an ISO policy date is required for LIHEAP parameters.',
+      );
+    }
+    return getProgramParameterCentsExact(
+      'LIHEAP',
+      `smi_${householdSize}person_cents`,
+      jurisdictionCode,
+      { asOfDate, timeZone: 'UTC' },
+    );
+  },
+};

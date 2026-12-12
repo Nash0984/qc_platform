@@ -1,0 +1,121 @@
+/**
+ * policyManualCitations.service — extracts embedded citations from
+ * `manual_sections.content` prose and cross-references them against the
+ * `program_jurisdiction_citations` registry.
+ *
+ * ADR-081 follow-up #2: `manual_sections` prose could *cite* structured
+ * registry rows, not become one. This is additive metadata extraction at
+ * read time — no schema merge, no new column, no migration. The manual
+ * sections seed (`seedManualSections.ts`) embeds citations as a free-text
+ * "Authority: ..." line at the top of each section's `content`; this
+ * service parses that line and, where a matching row exists in
+ * `program_jurisdiction_citations`, returns its authoritative `codeUrl` so
+ * the portal can render a verified clickable link instead of a
+ * pattern-guessed one.
+ *
+ * Task #10534 — Make policy manual citations clickable and auditable.
+ */
+import { and, eq } from 'drizzle-orm';
+import { getDb } from '../../api/infrastructure/database';
+import { programJurisdictionCitations } from '../../shared/citations/schema';
+
+export interface ExtractedManualCitation {
+  /** The citation text exactly as it appears in the "Authority:" line. */
+  text: string;
+  /** Authoritative URL, only present when a registry row matched. */
+  codeUrl: string | null;
+  /** Whether the URL (if any) came from the DB registry or is unresolved. */
+  source: 'registry' | 'unresolved';
+  /** The registry row's own citation text, when matched (for audit display). */
+  registryCitationText: string | null;
+}
+
+/**
+ * Extract the individual citation tokens from a manual section's "Authority:"
+ * line. Sections seeded by seedManualSections.ts place this line immediately
+ * below the section header, e.g.:
+ *   "Authority: 7 CFR 273.4; Food and Nutrition Act of 2008 § 6(f); 8 U.S.C. § 1641"
+ * Multiple citations on the line are separated by ';'.
+ */
+export function extractAuthorityCitations(
+  content: string | null | undefined,
+): string[] {
+  if (!content) return [];
+  const authorityLine = content
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => /^Authority:/i.test(l));
+  if (!authorityLine) return [];
+
+  const raw = authorityLine.replace(/^Authority:\s*/i, '').trim();
+  return raw
+    .split(';')
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0);
+}
+
+/** Strip everything but letters/digits for a loose, punctuation-insensitive comparison. */
+function normalizeForMatch(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Decide whether a manual-section citation token and a registry row's
+ * citationText refer to the same authority, using a loose substring
+ * comparison (registry text is often a subset or superset of the manual's
+ * free-text citation, e.g. registry "7 CFR § 273.1" vs manual "7 CFR 273.1").
+ */
+function citationsLooselyMatch(
+  manualText: string,
+  registryText: string,
+): boolean {
+  const a = normalizeForMatch(manualText);
+  const b = normalizeForMatch(registryText);
+  if (!a || !b) return false;
+  return a.includes(b) || b.includes(a);
+}
+
+/**
+ * Extract the "Authority:" citations from a manual section's content and
+ * cross-reference each one against `program_jurisdiction_citations` for the
+ * given program. Rows with no registry match are still returned (with
+ * `codeUrl: null`) so the portal can fall back to pattern-based linking.
+ */
+export async function resolveManualSectionCitations(
+  content: string | null | undefined,
+  programCode: string | undefined,
+): Promise<ExtractedManualCitation[]> {
+  const tokens = extractAuthorityCitations(content);
+  if (tokens.length === 0) return [];
+
+  let registryRows: Array<{ citationText: string; codeUrl: string }> = [];
+  if (programCode) {
+    registryRows = await getDb()
+      .select({
+        citationText: programJurisdictionCitations.citationText,
+        codeUrl: programJurisdictionCitations.codeUrl,
+      })
+      .from(programJurisdictionCitations)
+      .where(
+        and(
+          eq(
+            programJurisdictionCitations.programCode,
+            programCode.toUpperCase(),
+          ),
+          eq(programJurisdictionCitations.isActive, true),
+        ),
+      );
+  }
+
+  return tokens.map((text): ExtractedManualCitation => {
+    const match = registryRows.find((r) =>
+      citationsLooselyMatch(text, r.citationText),
+    );
+    return {
+      text,
+      codeUrl: match?.codeUrl ?? null,
+      source: match ? 'registry' : 'unresolved',
+      registryCitationText: match?.citationText ?? null,
+    };
+  });
+}

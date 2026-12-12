@@ -1,0 +1,1030 @@
+/**
+ * jawn-iee.case-read.1.0.0
+ *
+ * The only machine-to-machine read surface that jawn_qc may use for API-owned
+ * case data.  The authenticated API key is the authority for tenant scope;
+ * request data can narrow that scope but can never widen it.
+ */
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { and, desc, eq, isNull, or } from 'drizzle-orm';
+import {
+  caseDataContractHeadersSchema,
+  caseDataContractRequestSchema,
+  caseDataContractResponseEnvelopeSchema,
+  JAWN_IEE_CASE_CONTRACT_PROVENANCE,
+  JAWN_IEE_CASE_CONTRACT_SCOPE,
+  JAWN_IEE_CASE_CONTRACT_VERSION,
+  isCrossProductContractApproved,
+  type CaseDataContractRequest,
+} from '@workspace/domain-contracts';
+import {
+  projectSnapQcSourceFeatures,
+} from '@workspace/snap-qc-model';
+import type {
+  SnapQcFeatureVector,
+} from '@workspace/snap-qc-model';
+import { getTenantDb } from '../db';
+import { cases, caseEvents, caseActivityEvents, caseLifecycleEvents, caseStateTransitions, eligibilityDeterminations } from '../../cases/determinations/schema/eligibility.schema';
+import { households, householdMembers } from '../../cases/determinations/schema/household.schema';
+import { incomeRecords } from '../../programs/snap/schema/benefits.schema';
+import { requireApiKey, trackApiUsage } from '../middleware/apiKeyAuth';
+
+export {
+  JAWN_IEE_CASE_CONTRACT_PROVENANCE,
+  JAWN_IEE_CASE_CONTRACT_SCOPE,
+  JAWN_IEE_CASE_CONTRACT_VERSION,
+} from '@workspace/domain-contracts';
+
+const router = Router();
+
+type CaseReadRequest = CaseDataContractRequest;
+type CaseRow = typeof cases.$inferSelect;
+
+type ContractCase = {
+  caseId: string;
+  programCode: string;
+  jurisdictionCode: string;
+  countyCode?: string;
+  householdSize: number;
+  householdMembers: Array<Record<string, unknown>>;
+  grossMonthlyIncomeCents: number;
+  netMonthlyIncomeCents?: number;
+  incomeRecords: Array<Record<string, unknown>>;
+  benefitIssuances: Array<Record<string, unknown>>;
+  shelterCostCents?: number;
+  dependentCareCostCents?: number;
+  medicalExpenseCents?: number;
+  assetTotalCents?: number;
+  status: string;
+  certificationStartDate?: string;
+  certificationEndDate?: string;
+  applicationDate?: string;
+  determinationDate?: string;
+  determinationOutcome?: 'eligible' | 'ineligible' | 'pending';
+  workerRecord?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+};
+
+type ContractCaseOutcome = {
+  caseId: string;
+  determinationId: string;
+  programCode: string;
+  outcome: 'eligible' | 'ineligible' | 'pending';
+  determinationType?: string;
+  confidenceScore?: number;
+  humanReviewRequired?: boolean;
+  humanApproved?: boolean;
+  humanReviewedAt?: string;
+  cfrCitation?: string;
+  createdAt?: string;
+  benefitAmountCents?: number;
+};
+
+type ContractCaseHistoryEvent = {
+  caseId: string;
+  eventId: string;
+  eventType: string;
+  source:
+    'case_state_transition' | 'case_lifecycle' | 'case_event' | 'case_activity';
+  occurredAt: string;
+  fromStatus?: string;
+  toStatus?: string;
+  actorId?: string;
+  actorRole?: string;
+  reason?: string;
+  description?: string;
+  traceId?: string;
+  metadata?: Record<string, unknown>;
+};
+
+type SnapFeatureProjection = {
+  caseId: string;
+  programCode: string;
+  jurisdictionCode: string;
+  lastActionMessage?: string | null;
+  benefitAmountCents?: number | null;
+  fnsElements?: Array<{
+    code: string;
+    probability: number;
+    description?: string;
+    citation?: string;
+  }>;
+  featureVector: {
+    jurisdictionCode: string;
+    unitMode: 'dollar_per_person';
+    earned_by_hh_size: number;
+    unearned_by_hh_size: number;
+    deductions_by_hh_size: number;
+    gross_by_hh_size: number;
+    shelter_expenses: number;
+    shelter_to_gross_income_ratio: number;
+    rawben_rel_max: number;
+    utilities: 0 | 1 | 2;
+    cert_HH_size_FS_n: number;
+    children_j: number;
+    cat_stig: 0 | 1;
+    utilities_dollars?: number;
+    snapQcSourceFeatures: SnapQcFeatureVector;
+  };
+};
+
+function asIsoDate(value: unknown): string | undefined {
+  if (
+    !value ||
+    !(
+      value instanceof Date ||
+      typeof value === 'string' ||
+      typeof value === 'number'
+    )
+  ) {
+    return undefined;
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+function normalizeStatus(status: string): ContractCase['status'] {
+  if (['approved', 'renewal'].includes(status)) return 'active';
+  if (['suspended', 'sanctioned'].includes(status)) return 'suspended';
+  if (
+    ['closed', 'denied', 'terminated', 'voluntarily_withdrawn'].includes(status)
+  )
+    return 'closed';
+  if (status === 'certification_expired') return 'expired';
+  return 'pending';
+}
+
+function normalizeProgram(program: string): string {
+  return program.toUpperCase();
+}
+
+function toNumber(value: unknown, fallback = 0): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function applicationField(
+  applicationData: unknown,
+  ...keys: string[]
+): unknown {
+  const parsedApplicationData =
+    typeof applicationData === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(applicationData) as unknown;
+          } catch {
+            return undefined;
+          }
+        })()
+      : applicationData;
+  if (!parsedApplicationData || typeof parsedApplicationData !== 'object')
+    return undefined;
+  const record = parsedApplicationData as Record<string, unknown>;
+  for (const key of keys) {
+    if (record[key] !== undefined && record[key] !== null) return record[key];
+  }
+  return undefined;
+}
+
+function applicationRecord(applicationData: unknown): Record<string, unknown> {
+  if (typeof applicationData === 'string') {
+    try {
+      const parsed = JSON.parse(applicationData) as unknown;
+      return parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+  return applicationData && typeof applicationData === 'object'
+    ? (applicationData as Record<string, unknown>)
+    : {};
+}
+
+function getCaseIdentifier(input: Record<string, unknown>): string {
+  const value = input.caseId ?? input.caseNumber ?? input.clientIdentifier;
+  return typeof value === 'string' || typeof value === 'number'
+    ? String(value).trim()
+    : '';
+}
+
+async function findCaseRow(request: CaseReadRequest): Promise<CaseRow | null> {
+  const input = request.input;
+  const caseIdentifier = getCaseIdentifier(input);
+  const numericCaseId = caseIdentifier ? Number(caseIdentifier) : NaN;
+
+  const caseWhere = caseIdentifier
+    ? and(
+        eq(cases.tenantId, request.tenantId),
+        isNull(cases.deletedAt),
+        Number.isInteger(numericCaseId) && numericCaseId > 0
+          ? eq(cases.id, numericCaseId)
+          : or(
+              eq(cases.caseNumber, caseIdentifier),
+              eq(cases.clientIdentifier, caseIdentifier),
+            ),
+      )
+    : and(eq(cases.tenantId, request.tenantId), isNull(cases.deletedAt));
+
+  const rows = await getTenantDb()
+    .select()
+    .from(cases)
+    .where(caseWhere)
+    .orderBy(desc(cases.createdAt))
+    .limit(1);
+  return (rows[0] as CaseRow | undefined) ?? null;
+}
+
+function benefitIssuanceSource(applicationData: unknown): {
+  present: boolean;
+  records: unknown[];
+} {
+  const application = applicationRecord(applicationData);
+  const sourceKeys = [
+    'benefitIssuances',
+    'benefit_issuances',
+    'paymentHistory',
+    'payment_history',
+    'payments',
+  ];
+  const sourceKey = sourceKeys.find((key) => application[key] !== undefined);
+  if (!sourceKey) return { present: false, records: [] };
+  return {
+    present: true,
+    records: Array.isArray(application[sourceKey])
+      ? application[sourceKey]
+      : [],
+  };
+}
+function benefitIssuancesForCase(
+  caseRow: CaseRow,
+  tenantId: string,
+): Array<Record<string, unknown>> {
+  const persistedSource = benefitIssuanceSource(caseRow.applicationData);
+  if (persistedSource.present) {
+    return persistedSource.records
+      .map((record) =>
+        benefitIssuanceFromPersistedRecord(record, caseRow, tenantId),
+      )
+      .filter((record): record is Record<string, unknown> => record !== null);
+  }
+
+  const amountDollars =
+    caseRow.benefitAmount == null ? NaN : Number(caseRow.benefitAmount);
+  const issuedAt = asIsoDate(
+    caseRow.effectiveDate ??
+      caseRow.determinationDate ??
+      caseRow.certificationStartDate,
+  );
+  const periodStart = asIsoDate(
+    caseRow.effectiveDate ?? caseRow.certificationStartDate,
+  );
+  const periodEnd = asIsoDate(
+    caseRow.expirationDate ?? caseRow.certificationEndDate,
+  );
+
+  // A benefit amount without an authoritative issuance/effective period is not
+  // enough to create an issuance record. In particular, never turn a missing
+  // amount into a fabricated zero-dollar issuance.
+  if (
+    !Number.isFinite(amountDollars) ||
+    !issuedAt ||
+    !periodStart ||
+    !periodEnd ||
+    amountDollars <= 0
+  ) {
+    return [];
+  }
+
+  return [
+    {
+      caseId: String(caseRow.id),
+      programCode: normalizeProgram(String(caseRow.program)),
+      benefitAmountCents: Math.round(amountDollars * 100),
+      issuedAt,
+      periodStart,
+      periodEnd,
+    },
+  ];
+}
+
+async function readCase(
+  request: CaseReadRequest,
+  knownCaseRow?: CaseRow | null,
+): Promise<ContractCase | null> {
+  const input = request.input;
+  const caseRow =
+    knownCaseRow === undefined ? await findCaseRow(request) : knownCaseRow;
+  if (!caseRow) return null;
+
+  const householdRows = await getTenantDb()
+    .select()
+    .from(households)
+    .where(
+      and(
+        eq(households.id, caseRow.householdId),
+        eq(households.tenantId, request.tenantId),
+        isNull(households.deletedAt),
+      ),
+    )
+    .limit(1);
+  const household = householdRows[0];
+
+  const memberRows = await getTenantDb()
+    .select()
+    .from(householdMembers)
+    .where(
+      and(
+        eq(householdMembers.householdId, caseRow.householdId),
+        or(
+          eq(householdMembers.tenantId, request.tenantId),
+          isNull(householdMembers.tenantId),
+        ),
+        isNull(householdMembers.deletedAt),
+      ),
+    );
+
+  const incomeRows = await getTenantDb()
+    .select()
+    .from(incomeRecords)
+    .where(
+      and(
+        eq(incomeRecords.caseId, caseRow.id),
+        eq(incomeRecords.tenantId, request.tenantId),
+      ),
+    );
+
+  const applicationData = caseRow.applicationData;
+  const householdSize = toNumber(
+    caseRow.householdSize ??
+      household?.householdSize ??
+      applicationField(applicationData, 'householdSize'),
+    memberRows.length || 1,
+  );
+  const grossMonthlyIncomeCents = toNumber(
+    household?.totalMonthlyIncome ??
+      applicationField(
+        applicationData,
+        'grossMonthlyIncomeCents',
+        'grossMonthlyIncome',
+        'monthlyIncome',
+      ),
+  );
+
+  return {
+    caseId: String(caseRow.id),
+    programCode: normalizeProgram(String(caseRow.program)),
+    jurisdictionCode: String(
+      caseRow.jurisdictionCode ?? household?.jurisdictionId ?? 'US',
+    ),
+    countyCode: (applicationField(applicationData, 'countyCode', 'county') ??
+      undefined) as string | undefined,
+    householdSize,
+    householdMembers: memberRows.map((member) => ({
+      personId: String(member.id),
+      firstName: member.firstName ?? undefined,
+      lastName: member.lastName ?? undefined,
+      relationshipToHead: member.relationship,
+      isCitizen: member.isCitizen ?? undefined,
+      isDisabled: member.hasDisability ?? undefined,
+      isStudent: member.isStudent ?? undefined,
+    })),
+    grossMonthlyIncomeCents,
+    netMonthlyIncomeCents:
+      toNumber(
+        applicationField(
+          applicationData,
+          'netMonthlyIncomeCents',
+          'netMonthlyIncome',
+        ),
+        undefined as unknown as number,
+      ) || undefined,
+    incomeRecords: incomeRows.map((income) => ({
+      source: income.sourceType,
+      grossAmountCents: income.amount,
+      frequency: income.frequency,
+      verified: Boolean(
+        income.verifiedVia && income.verifiedVia !== 'SELF_REPORTED',
+      ),
+    })),
+    benefitIssuances: benefitIssuancesForCase(caseRow, request.tenantId),
+    shelterCostCents:
+      toNumber(
+        applicationField(applicationData, 'shelterCostCents', 'rentOrMortgage'),
+        undefined as unknown as number,
+      ) || undefined,
+    dependentCareCostCents:
+      toNumber(
+        applicationField(
+          applicationData,
+          'dependentCareCostCents',
+          'childcareExpenses',
+        ),
+        undefined as unknown as number,
+      ) || undefined,
+    medicalExpenseCents:
+      toNumber(
+        applicationField(
+          applicationData,
+          'medicalExpenseCents',
+          'medicalExpenses',
+        ),
+        undefined as unknown as number,
+      ) || undefined,
+    assetTotalCents: household?.totalAssets ?? undefined,
+    status: normalizeStatus(String(caseRow.status)),
+    certificationStartDate: asIsoDate(caseRow.certificationStartDate),
+    certificationEndDate: asIsoDate(caseRow.certificationEndDate),
+    applicationDate: asIsoDate(caseRow.submittedAt ?? caseRow.createdAt),
+    determinationDate: asIsoDate(caseRow.determinationDate),
+    determinationOutcome:
+      caseRow.status === 'approved'
+        ? 'eligible'
+        : ['denied', 'terminated'].includes(caseRow.status)
+          ? 'ineligible'
+          : 'pending',
+    workerRecord: caseRow.assignedEligibilityWorkerId
+      ? { workerId: caseRow.assignedEligibilityWorkerId }
+      : undefined,
+    metadata: {
+      source: 'jawn_iee.cases',
+      operation: request.operation,
+      caseNumber: caseRow.caseNumber,
+      clientIdentifier: caseRow.clientIdentifier,
+      verificationStatus: caseRow.verificationStatus,
+    },
+  };
+}
+
+function outcomeFromEligibility(
+  isEligible: boolean | null,
+): ContractCaseOutcome['outcome'] {
+  return isEligible === true
+    ? 'eligible'
+    : isEligible === false
+      ? 'ineligible'
+      : 'pending';
+}
+
+async function readCaseOutcomes(
+  request: CaseReadRequest,
+): Promise<ContractCaseOutcome[]> {
+  const caseRow = await findCaseRow(request);
+  if (!caseRow) return [];
+
+  const rows = await getTenantDb()
+    .select()
+    .from(eligibilityDeterminations)
+    .where(
+      and(
+        eq(eligibilityDeterminations.caseId, caseRow.id),
+        isNull(eligibilityDeterminations.deletedAt),
+      ),
+    )
+    .orderBy(desc(eligibilityDeterminations.createdAt));
+
+  return rows.map((row) => ({
+    caseId: String(caseRow.id),
+    determinationId: String(row.id),
+    programCode: normalizeProgram(String(row.program)),
+    outcome: outcomeFromEligibility(row.isEligible),
+    determinationType: row.determinationType ?? undefined,
+    confidenceScore: (() => {
+      const score =
+        row.confidenceScore == null ? NaN : Number(row.confidenceScore);
+      return Number.isFinite(score) ? score : undefined;
+    })(),
+    humanReviewRequired: row.humanReviewRequired ?? undefined,
+    humanApproved: row.humanApproved ?? undefined,
+    humanReviewedAt: asIsoDate(row.humanReviewedAt),
+    cfrCitation: row.cfrCitation ?? undefined,
+    createdAt: asIsoDate(row.createdAt),
+    benefitAmountCents: (() => {
+      const result = row.benefitCalculationResult;
+      if (!result || typeof result !== 'object') return undefined;
+      const centsAmount = applicationField(
+        result,
+        'benefitAmountCents',
+        'benefit_amount_cents',
+      );
+      const dollarsAmount = applicationField(result, 'benefitAmount');
+      const amount = centsAmount ?? dollarsAmount;
+      const numericAmount = Number(amount);
+      if (!Number.isFinite(numericAmount)) return undefined;
+      return centsAmount !== undefined
+        ? Math.round(numericAmount)
+        : Math.round(numericAmount * 100);
+    })(),
+  }));
+}
+
+async function readCaseHistory(
+  request: CaseReadRequest,
+): Promise<ContractCaseHistoryEvent[]> {
+  const caseRow = await findCaseRow(request);
+  if (!caseRow) return [];
+  const caseId = String(caseRow.id);
+
+  const [transitions, lifecycle, events, activity] = await Promise.all([
+    getTenantDb()
+      .select()
+      .from(caseStateTransitions)
+      .where(
+        and(
+          eq(caseStateTransitions.caseId, caseRow.id),
+          eq(caseStateTransitions.tenantId, request.tenantId),
+        ),
+      ),
+    getTenantDb()
+      .select()
+      .from(caseLifecycleEvents)
+      .where(eq(caseLifecycleEvents.caseId, caseRow.id)),
+    getTenantDb()
+      .select()
+      .from(caseEvents)
+      .where(
+        and(
+          eq(caseEvents.caseId, caseId),
+          eq(caseEvents.tenantId, request.tenantId),
+        ),
+      ),
+    getTenantDb()
+      .select()
+      .from(caseActivityEvents)
+      .where(eq(caseActivityEvents.caseId, caseId)),
+  ]);
+
+  // Keep the projection tenant-bound even if a source table contains stale or
+  // mis-scoped rows. Lifecycle and activity records do not carry tenant_id, so
+  // their case-id restriction is the tenant boundary established by
+  // findCaseRow above.
+  const scopedTransitions = transitions.filter(
+    (event) =>
+      String(event.caseId) === caseId && event.tenantId === request.tenantId,
+  );
+  const scopedLifecycle = lifecycle.filter(
+    (event) => String(event.caseId) === caseId,
+  );
+  const scopedEvents = events.filter(
+    (event) =>
+      String(event.caseId) === caseId && event.tenantId === request.tenantId,
+  );
+  const scopedActivity = activity.filter(
+    (event) => String(event.caseId) === caseId,
+  );
+
+  const history: ContractCaseHistoryEvent[] = [
+    ...scopedTransitions.map((event) => ({
+      caseId,
+      eventId: `case-state-transition:${event.id}`,
+      eventType: event.eventType,
+      source: 'case_state_transition' as const,
+      occurredAt:
+        asIsoDate(event.createdAt) ??
+        (() => {
+          throw new Error(
+            'case state transition is missing its authoritative timestamp',
+          );
+        })(),
+      fromStatus: event.fromState,
+      toStatus: event.toState,
+      actorId: event.actorId,
+      reason: event.reason ?? undefined,
+      traceId: event.traceId ?? undefined,
+      metadata: event.authorizationContext
+        ? (event.authorizationContext as Record<string, unknown>)
+        : undefined,
+    })),
+    ...scopedLifecycle.map((event) => ({
+      caseId,
+      eventId: `case-lifecycle:${event.id}`,
+      eventType: event.checkpointType,
+      source: 'case_lifecycle' as const,
+      occurredAt:
+        asIsoDate(event.actualDate ?? event.expectedDate ?? event.createdAt) ??
+        (() => {
+          throw new Error(
+            'case lifecycle event is missing its authoritative timestamp',
+          );
+        })(),
+      actorId: event.completedBy ?? undefined,
+      description: event.notes ?? undefined,
+      metadata: event.metadata
+        ? (event.metadata as Record<string, unknown>)
+        : undefined,
+    })),
+    ...scopedEvents.map((event) => ({
+      caseId,
+      eventId: `case-event:${event.id}`,
+      eventType: event.eventType,
+      source: 'case_event' as const,
+      occurredAt:
+        asIsoDate(event.createdAt) ??
+        (() => {
+          throw new Error('case event is missing its authoritative timestamp');
+        })(),
+      fromStatus: event.previousStatus ?? undefined,
+      toStatus: event.newStatus ?? undefined,
+      actorId: event.actorId ?? undefined,
+      actorRole: event.actorRole ?? undefined,
+      description: event.description ?? undefined,
+      traceId: event.traceId ?? undefined,
+      metadata: event.metadata
+        ? (event.metadata as Record<string, unknown>)
+        : undefined,
+    })),
+    ...scopedActivity.map((event) => ({
+      caseId,
+      eventId: `case-activity:${event.id}`,
+      eventType: event.eventType,
+      source: 'case_activity' as const,
+      occurredAt:
+        asIsoDate(event.occurredAt ?? event.createdAt) ??
+        (() => {
+          throw new Error(
+            'case activity event is missing its authoritative timestamp',
+          );
+        })(),
+      actorId: event.navigatorId,
+      metadata: event.eventData
+        ? (event.eventData as Record<string, unknown>)
+        : undefined,
+    })),
+  ];
+
+  return history.sort((left, right) =>
+    right.occurredAt.localeCompare(left.occurredAt),
+  );
+}
+
+function readNumber(
+  record: Record<string, unknown>,
+  keys: string[],
+  fallback: number,
+): number {
+  for (const key of keys) {
+    const value = Number(record[key]);
+    if (Number.isFinite(value)) return value;
+  }
+  return fallback;
+}
+
+function buildSnapFeatureProjection(
+  caseRow: CaseRow,
+  fullCase: ContractCase,
+): SnapFeatureProjection | null {
+  if (fullCase.programCode.toUpperCase() !== 'SNAP') return null;
+  const applicationData = applicationRecord(caseRow.applicationData);
+  const suppliedVector = applicationData['featureVector'];
+  const vector =
+    suppliedVector && typeof suppliedVector === 'object'
+      ? (suppliedVector as Record<string, unknown>)
+      : {};
+  if (vector['unitMode'] === 'ratio') {
+    throw new Error('SNAP_QC_FEATURE_UNIT_MISMATCH');
+  }
+  const householdSize = Math.max(1, fullCase.householdSize);
+  const earnedSources = new Set([
+    'wages',
+    'earned',
+    'employment',
+    'payroll',
+    'self_employment',
+  ]);
+  const incomeRecords = fullCase.incomeRecords as Array<{
+    source: string;
+    grossAmountCents: number;
+  }>;
+  const earnedCents = incomeRecords
+    .filter((income) => earnedSources.has(income.source.toLowerCase()))
+    .reduce((sum, income) => sum + income.grossAmountCents, 0);
+  const unearnedCents = fullCase.grossMonthlyIncomeCents - earnedCents;
+  const deductionsCents =
+    (fullCase.shelterCostCents ?? 0) +
+    (fullCase.dependentCareCostCents ?? 0) +
+    (fullCase.medicalExpenseCents ?? 0);
+  const grossDollars = fullCase.grossMonthlyIncomeCents / 100;
+  const suppliedUtilities = readNumber(vector, ['utilities'], NaN);
+  const utilitiesDollars = readNumber(
+    vector,
+    ['utilities_dollars', 'utilitiesDollars'],
+    readNumber(applicationData, ['utilitiesDollars', 'utilityExpenses'], 0),
+  );
+  const rawBenefitAmountCents =
+    caseRow.benefitAmount == null ? NaN : Number(caseRow.benefitAmount) * 100;
+  const benefitAmountCents = Number.isFinite(rawBenefitAmountCents)
+    ? Math.round(rawBenefitAmountCents)
+    : null;
+  const maximumBenefitCents = readNumber(
+    applicationData,
+    ['maxBenefitAmountCents', 'maximumBenefitAmountCents'],
+    0,
+  );
+  const children = fullCase.householdMembers.filter((member) =>
+    ['child', 'son', 'daughter', 'foster_child'].includes(
+      String(member.relationshipToHead ?? '').toLowerCase(),
+    ),
+  ).length;
+  const featureVector = {
+    jurisdictionCode: fullCase.jurisdictionCode,
+    unitMode: 'dollar_per_person' as const,
+    earned_by_hh_size: readNumber(
+      vector,
+      ['earned_by_hh_size'],
+      earnedCents / 100 / householdSize,
+    ),
+    unearned_by_hh_size: readNumber(
+      vector,
+      ['unearned_by_hh_size'],
+      unearnedCents / 100 / householdSize,
+    ),
+    deductions_by_hh_size: readNumber(
+      vector,
+      ['deductions_by_hh_size'],
+      deductionsCents / 100 / householdSize,
+    ),
+    gross_by_hh_size: readNumber(
+      vector,
+      ['gross_by_hh_size'],
+      grossDollars / householdSize,
+    ),
+    shelter_expenses: readNumber(
+      vector,
+      ['shelter_expenses'],
+      (fullCase.shelterCostCents ?? 0) / 100,
+    ),
+    shelter_to_gross_income_ratio: readNumber(
+      vector,
+      ['shelter_to_gross_income_ratio'],
+      grossDollars > 0
+        ? (fullCase.shelterCostCents ?? 0) / 100 / grossDollars
+        : 0,
+    ),
+    rawben_rel_max: readNumber(
+      vector,
+      ['rawben_rel_max'],
+      maximumBenefitCents > 0 && benefitAmountCents != null
+        ? benefitAmountCents / maximumBenefitCents
+        : 0,
+    ),
+    utilities: (suppliedUtilities === 1 || suppliedUtilities === 2
+      ? suppliedUtilities
+      : utilitiesDollars > 0
+        ? 1
+        : 0) as 0 | 1 | 2,
+    cert_HH_size_FS_n: readNumber(vector, ['cert_HH_size_FS_n'], householdSize),
+    children_j: readNumber(
+      vector,
+      ['children_j'],
+      readNumber(applicationData, ['childrenCount'], children),
+    ),
+    cat_stig: (readNumber(
+      vector,
+      ['cat_stig'],
+      applicationData['categoricalEligibility'] === true ? 1 : 0,
+    ) > 0
+      ? 1
+      : 0) as 0 | 1,
+    ...(utilitiesDollars > 0 ? { utilities_dollars: utilitiesDollars } : {}),
+    snapQcSourceFeatures: projectSnapQcSourceFeatures(applicationData),
+  };
+
+  const fnsElements =
+    applicationData['fnsElements'] ?? applicationData['fns310Elements'];
+  const normalizedFnsElements = Array.isArray(fnsElements)
+    ? fnsElements.map((element) => {
+        if (!element || typeof element !== 'object') {
+          throw new Error(
+            'SNAP feature projection contains an invalid FNS element',
+          );
+        }
+        const rawElement = element as Record<string, unknown>;
+        const probability = Number(rawElement['probability']);
+        if (
+          typeof rawElement['code'] !== 'string' ||
+          !Number.isFinite(probability)
+        ) {
+          throw new Error(
+            'SNAP feature projection contains an invalid FNS element',
+          );
+        }
+        return {
+          code: rawElement['code'],
+          probability,
+          ...(typeof rawElement['description'] === 'string'
+            ? { description: rawElement['description'] }
+            : {}),
+          ...(typeof rawElement['citation'] === 'string'
+            ? { citation: rawElement['citation'] }
+            : {}),
+        };
+      })
+    : undefined;
+  return {
+    caseId: String(caseRow.id),
+    programCode: fullCase.programCode,
+    jurisdictionCode: fullCase.jurisdictionCode,
+    lastActionMessage: (() => {
+      const value = applicationField(
+        applicationData,
+        'lastActionMessage',
+        'lam_code',
+      );
+      return value == null ? null : String(value);
+    })(),
+    benefitAmountCents,
+    fnsElements: normalizedFnsElements,
+    featureVector,
+  };
+}
+
+router.post(
+  '/read',
+  requireApiKey(JAWN_IEE_CASE_CONTRACT_SCOPE),
+  trackApiUsage(),
+  async (req: Request, res: Response) => {
+    if (!isCrossProductContractApproved('jawn.iee.case-data-read.v1')) {
+      res.status(503).json({
+        error: 'CASE_DATA_CONTRACT_UNAVAILABLE',
+        message: 'The cross-product case-data contract is not approved',
+      });
+      return;
+    }
+    const contractHeaders = {
+      version: req.get('X-JAWN-Contract-Version'),
+      provenance: req.get('X-JAWN-Contract-Provenance'),
+      scope: req.get('X-JAWN-Contract-Scope'),
+    };
+    if (
+      !caseDataContractHeadersSchema.safeParse({
+        contractVersion: contractHeaders.version,
+        provenance: contractHeaders.provenance,
+        scope: contractHeaders.scope,
+      }).success
+    ) {
+      res.status(412).json({
+        error: 'CASE_DATA_CONTRACT_MISMATCH',
+        message:
+          'The requested contract version, provenance, or scope is not supported',
+      });
+      return;
+    }
+
+    const parsed = caseDataContractRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'INVALID_CASE_DATA_REQUEST',
+        message: 'operation, tenantId, and a valid input object are required',
+        issues: parsed.error.issues,
+      });
+      return;
+    }
+
+    const request = parsed.data;
+    const authenticatedTenantId = req.apiTenantId;
+    if (!authenticatedTenantId) {
+      res.status(403).json({
+        error: 'FORBIDDEN',
+        message: 'The case-data API key is not bound to a tenant',
+      });
+      return;
+    }
+    if (request.tenantId !== authenticatedTenantId) {
+      res.status(403).json({
+        error: 'TENANT_SCOPE_MISMATCH',
+        message: 'tenantId must match the tenant bound to the API key',
+      });
+      return;
+    }
+
+    try {
+      let data: unknown;
+      if (request.operation === 'fetch_case_outcomes') {
+        data = await readCaseOutcomes(request);
+      } else if (request.operation === 'fetch_case_history') {
+        data = await readCaseHistory(request);
+      } else {
+        const caseRow =
+          request.operation === 'fetch_case_features'
+            ? await findCaseRow(request)
+            : undefined;
+        const fullCase = await readCase(request, caseRow);
+        const projection = request.input.projection;
+        data =
+          request.operation === 'fetch_case_features'
+            ? fullCase &&
+              caseRow &&
+              buildSnapFeatureProjection(caseRow, fullCase)
+            : fullCase && projection === 'qc_identity'
+              ? {
+                  caseId: fullCase.caseId,
+                  programCode: fullCase.programCode,
+                  jurisdictionCode: fullCase.jurisdictionCode,
+                }
+              : fullCase && projection === 'household'
+              ? fullCase.householdMembers
+              : fullCase && projection === 'income_records'
+                ? fullCase.incomeRecords
+                : fullCase && projection === 'benefit_issuances'
+                  ? fullCase.benefitIssuances
+                  : projection === 'worker'
+                    ? (fullCase?.workerRecord ?? null)
+                    : fullCase;
+      }
+      res.json(
+        caseDataContractResponseEnvelopeSchema.parse({
+          contractVersion: JAWN_IEE_CASE_CONTRACT_VERSION,
+          provenance: JAWN_IEE_CASE_CONTRACT_PROVENANCE,
+          tenantId: authenticatedTenantId,
+          data,
+        }),
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === 'SNAP_QC_FEATURE_UNIT_MISMATCH'
+      ) {
+        res.status(422).json({
+          error: 'SNAP_QC_FEATURE_UNIT_MISMATCH',
+          message:
+            'SNAP QC monetary features must use monthly dollars per household member',
+        });
+        return;
+      }
+      res.status(503).json({
+        error: 'CASE_DATA_UNAVAILABLE',
+        message: 'The API-owned case-data source is unavailable',
+      });
+    }
+  },
+);
+
+export default router;
+
+function benefitIssuanceFromPersistedRecord(
+  value: unknown,
+  caseRow: CaseRow,
+  tenantId: string,
+): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+
+  const record = value as Record<string, unknown>;
+  const persistedCaseId = record.caseId ?? record.case_id;
+  if (
+    persistedCaseId !== undefined &&
+    String(persistedCaseId) !== String(caseRow.id)
+  ) {
+    return null;
+  }
+  const persistedTenantId = record.tenantId ?? record.tenant_id;
+  if (
+    persistedTenantId !== undefined &&
+    String(persistedTenantId) !== tenantId
+  ) {
+    return null;
+  }
+
+  const amountCents =
+    record.benefitAmountCents ??
+    record.amountCents ??
+    record.paymentAmountCents;
+  const amountDollars =
+    record.benefitAmount ?? record.amount ?? record.paymentAmount;
+  const parsedAmountCents =
+    amountCents !== undefined
+      ? Number(amountCents)
+      : Number(amountDollars) * 100;
+  const issuedAt = asIsoDate(
+    record.issuedAt ??
+      record.issued_at ??
+      record.paymentDate ??
+      record.payment_date,
+  );
+  const periodStart = asIsoDate(record.periodStart ?? record.period_start);
+  const periodEnd = asIsoDate(record.periodEnd ?? record.period_end);
+  const programCode = String(
+    record.programCode ?? record.program ?? caseRow.program ?? '',
+  ).trim();
+
+  if (
+    !Number.isFinite(parsedAmountCents) ||
+    parsedAmountCents <= 0 ||
+    !issuedAt ||
+    !periodStart ||
+    !periodEnd ||
+    !programCode
+  ) {
+    return null;
+  }
+
+  return {
+    caseId: String(caseRow.id),
+    programCode: normalizeProgram(programCode),
+    benefitAmountCents: Math.round(parsedAmountCents),
+    issuedAt,
+    periodStart,
+    periodEnd,
+  };
+}

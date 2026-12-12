@@ -1,0 +1,267 @@
+/**
+ * phiGuard.ts — PHI-minimization allowlist for Docassemble fact bundles
+ *
+ * ADR-060 § 3: Data flows ONE direction only (JAWN → Docassemble).
+ * This guard enforces the allowlist of permitted fields before any payload
+ * leaves JAWN's trust boundary. Any field NOT on the allowlist is stripped.
+ *
+ * HIPAA 45 CFR § 164.514(b) — De-identification standard
+ * MARS-E 2.2 AC-4 — Information Flow Enforcement
+ *
+ * Prohibited (never transmitted — see ADR-060 § 3):
+ *   - Full legal name
+ *   - Social Security Number
+ *   - Date of birth
+ *   - Exact income amounts
+ *   - Medical records / disability documentation
+ *   - Raw case_id integer (predictable; leaks case volume)
+ *   - Address / location data
+ */
+
+export interface DocassembleFactBundle {
+  schemaVersion: '1.0';
+  jawnCaseRef: string;
+  tenantCode: string;
+  programCode: string;
+  determinationOutcome: 'DENIED' | 'REDUCED' | 'TERMINATED';
+  denialReasonPlain: string;
+  cfr_citation: string;
+  z3ProofId: string;
+  noticeIssuedDate: string;
+  appealDeadline: string;
+  aidPaidPendingEligible: boolean;
+  jurisdictionCode: string;
+  hearingDocketId?: string;
+  primaryLanguageCode: string;
+  interpreterRequested: boolean;
+  authorizedRepType?:
+    | 'attorney'
+    | 'paralegal'
+    | 'cbo_worker'
+    | 'legal_aid_worker'
+    | 'family_member'
+    | 'other';
+}
+
+const ALLOWED_KEYS: ReadonlySet<string> = new Set([
+  'schemaVersion',
+  'jawnCaseRef',
+  'tenantCode',
+  'programCode',
+  'determinationOutcome',
+  'denialReasonPlain',
+  'cfr_citation',
+  'z3ProofId',
+  'noticeIssuedDate',
+  'appealDeadline',
+  'aidPaidPendingEligible',
+  'jurisdictionCode',
+  'hearingDocketId',
+  'primaryLanguageCode',
+  'interpreterRequested',
+  'authorizedRepType',
+]);
+
+/**
+ * enforcePhiAllowlist — strips any key not in the ADR-060 § 3 allowlist.
+ *
+ * Returns a new object containing only permitted keys.
+ * Throws if any required field is missing after filtering.
+ */
+export function enforcePhiAllowlist(
+  raw: Record<string, unknown>,
+): DocassembleFactBundle {
+  const filtered: Record<string, unknown> = {};
+  for (const key of ALLOWED_KEYS) {
+    if (key in raw) {
+      filtered[key] = raw[key];
+    }
+  }
+
+  const required: (keyof DocassembleFactBundle)[] = [
+    'schemaVersion',
+    'jawnCaseRef',
+    'tenantCode',
+    'programCode',
+    'determinationOutcome',
+    'denialReasonPlain',
+    'cfr_citation',
+    'z3ProofId',
+    'noticeIssuedDate',
+    'appealDeadline',
+    'aidPaidPendingEligible',
+    'jurisdictionCode',
+    'primaryLanguageCode',
+    'interpreterRequested',
+  ];
+
+  const missing = required.filter((k) => !(k in filtered));
+  if (missing.length > 0) {
+    throw new Error(
+      `PHI guard: missing required fields: ${missing.join(', ')}`,
+    );
+  }
+
+  // safe: `filtered` has been validated to contain all required DocassembleFactBundle fields above
+  return filtered as unknown as DocassembleFactBundle;
+}
+
+/**
+ * stripProhibitedKeys — removes any key known to carry PHI/PII even if
+ * the caller did not include it in the allowlist check.
+ *
+ * Use as a defense-in-depth layer before enforcePhiAllowlist.
+ */
+const PROHIBITED_PATTERNS = [
+  /ssn/i,
+  /social.?security/i,
+  /date.?of.?birth/i,
+  /\bdob\b/i,
+  /first.?name/i,
+  /last.?name/i,
+  /full.?name/i,
+  /address/i,
+  /street/i,
+  /zip.?code/i,
+  /phone.?number/i,
+  /exact.?income/i,
+  /gross.?income/i,
+  /net.?income/i,
+  /medical.?record/i,
+  /disability/i,
+  /diagnosis/i,
+  /case.?id$/i,
+];
+
+export function stripProhibitedKeys(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const isProhibited = PROHIBITED_PATTERNS.some((p) => p.test(key));
+    if (!isProhibited) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+/**
+ * sanitizeBundle — full pipeline: strip prohibited then enforce allowlist.
+ */
+export function sanitizeBundle(
+  raw: Record<string, unknown>,
+): DocassembleFactBundle {
+  const stripped = stripProhibitedKeys(raw);
+  return enforcePhiAllowlist(stripped);
+}
+
+// ---------------------------------------------------------------------------
+// Tax / LITC fact bundle — IRC § 6103 / IRS Pub 1075 §4.2 compliant
+// ---------------------------------------------------------------------------
+
+/**
+ * DocassembleTaxFactBundle — LITC tax dispute referral bundle
+ *
+ * FTI GATE (IRC § 6103 / IRS Pub 1075 §4.2 — MANDATORY):
+ * Federal tax information (FTI) carries criminal penalties for unauthorised disclosure.
+ * This bundle contains NO FTI-derived values:
+ *   - maxStatutoryPenaltyPerChild is the FIXED statutory rate (IRC §6695(g): $650/child).
+ *     It is NOT computed from any return data — never derived from qualifying-child count.
+ *   - form8867GapDescription is structural only (e.g. "EITC qualifying child documentation gap")
+ *     — never includes income amounts, credit figures, or tax return data.
+ *   - No income amounts, withholding figures, credits, or any return-derived field.
+ *
+ * The endpoint building this bundle MUST verify vitaToBenefitsConsent before
+ * construction. Return 403 FTI_CONSENT_REQUIRED if consent is absent.
+ */
+export interface DocassembleTaxFactBundle {
+  schemaVersion: '1.0';
+  bundleType: 'tax_litc';
+  jawnCaseRef: string;
+  tenantCode: string;
+  ircCitation: string;
+  eitcIssueType:
+    'QUALIFYING_CHILD' | 'EARNED_INCOME' | 'FILING_STATUS' | 'PREPARER_PENALTY';
+  form8867GapDescription: string;
+  /**
+   * maxStatutoryPenaltyPerChild — FIXED statutory rate per IRC §6695(g).
+   * Always 650. NOT computed from taxpayer data — using a computed value would
+   * be FTI disclosure. The number of qualifying children claimed is FTI.
+   */
+  maxStatutoryPenaltyPerChild: 650;
+  taxYear: number;
+  z3ProofId: string;
+  primaryLanguageCode: string;
+}
+
+const TAX_BUNDLE_ALLOWED_KEYS: ReadonlySet<string> = new Set([
+  'schemaVersion',
+  'bundleType',
+  'jawnCaseRef',
+  'tenantCode',
+  'ircCitation',
+  'eitcIssueType',
+  'form8867GapDescription',
+  'maxStatutoryPenaltyPerChild',
+  'taxYear',
+  'z3ProofId',
+  'primaryLanguageCode',
+]);
+
+const TAX_BUNDLE_REQUIRED: (keyof DocassembleTaxFactBundle)[] = [
+  'schemaVersion',
+  'bundleType',
+  'jawnCaseRef',
+  'tenantCode',
+  'ircCitation',
+  'eitcIssueType',
+  'form8867GapDescription',
+  'maxStatutoryPenaltyPerChild',
+  'taxYear',
+  'z3ProofId',
+  'primaryLanguageCode',
+];
+
+/** FTI-prohibited patterns — these must never appear in a tax bundle */
+const FTI_PROHIBITED_PATTERNS = [
+  /income/i,
+  /withhold/i,
+  /credit.?amount/i,
+  /refund/i,
+  /agi/i,
+  /adjusted.?gross/i,
+  /qualifying.?child.?count/i,
+  /number.?of.?children/i,
+  /penalty.?computed/i,
+  /estimated.?penalty/i,
+  ...PROHIBITED_PATTERNS,
+];
+
+export function sanitizeTaxBundle(
+  raw: Record<string, unknown>,
+): DocassembleTaxFactBundle {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const isFtiProhibited = FTI_PROHIBITED_PATTERNS.some((p) => p.test(key));
+    if (!isFtiProhibited && TAX_BUNDLE_ALLOWED_KEYS.has(key)) {
+      result[key] = value;
+    }
+  }
+
+  const missing = TAX_BUNDLE_REQUIRED.filter((k) => !(k in result));
+  if (missing.length > 0) {
+    throw new Error(
+      `Tax PHI guard: missing required fields: ${missing.join(', ')}`,
+    );
+  }
+
+  if (result['maxStatutoryPenaltyPerChild'] !== 650) {
+    throw new Error(
+      'Tax PHI guard: maxStatutoryPenaltyPerChild must be the fixed statutory rate 650 (IRC §6695(g)). ' +
+        'Computed penalty figures are FTI and must not be transmitted.',
+    );
+  }
+
+  return result as unknown as DocassembleTaxFactBundle;
+}

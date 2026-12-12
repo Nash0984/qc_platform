@@ -1,0 +1,35 @@
+/**
+ * Lifeline federal policy constants — FCC Lifeline Broadband & Phone Subsidy.
+ *
+ * These are the single source of truth for Lifeline income eligibility thresholds
+ * across the entire JAWN codebase. All engine files, conformance services, and
+ * calculation modules must import from here rather than define inline constants.
+ *
+ * Corresponding program_parameters seeds are in:
+ *   api/db/authority/sources/seedProgramParameters.ts  (keys: LIFELINE/income_limit_fpl_pct,
+ *     LIFELINE/monthly_benefit_cents)
+ *
+ * Statutory basis:
+ *   47 U.S.C. § 254(b)        — Universal service fund authorization
+ *   47 CFR § 54.409(a)(1)     — Income-based eligibility: at or below 135% FPL
+ *   47 CFR § 54.409(a)(2)     — Adjunct eligibility via SNAP, Medicaid, SSI,
+ *                               FPHA, Veterans Pension
+ *   47 CFR § 54.403(a)(1)     — Monthly benefit amount: $9.25/month
+ *
+ * ACP (Affordable Connectivity Program) ended June 1, 2024; Lifeline continues
+ * under FCC WC Docket No. 11-42.
+ */
+
+/**
+ * Lifeline income eligibility limit — 135% of the federal poverty level.
+ *
+ * A household is income-eligible for Lifeline if its gross annual income is
+ * at or below 135% of the applicable federal poverty guideline.
+ *
+ * Adjunct eligibility (47 CFR § 54.409(a)(2)) also applies: households enrolled
+ * in SNAP, Medicaid, SSI, Federal Public Housing Assistance, or Veterans Pension
+ * qualify regardless of income.
+ *
+ * 47 CFR § 54.409(a)(1); 47 U.S.C. § 254(b).
+ */
+export const LIFELINE_INCOME_FPL_PCT = 135;

@@ -1,0 +1,576 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  date,
+  serial,
+  index,
+  numeric,
+} from 'drizzle-orm/pg-core';
+import { cases, benefitFreezeRecords } from './eligibility.schema';
+import { programCodeEnum } from '../../../shared/schema/programs';
+import { documents } from '../../../documents/schema/documents.schema';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { referralPartners } from './referralPartners.schema';
+import { STATUTORY_CITATIONS } from '../../../shared/citations/cfrCitationConstants';
+import { jawnIeeSchema } from '../../../shared/schema/jawnIeeSchema';
+
+/**
+ * Fair Hearing Docket Management — BC-01 Gap #2
+ *
+ * Four-table schema governing the end-to-end legal appeal lifecycle.
+ * Statutory authority: 7 CFR § 273.15 (SNAP), 42 CFR § 431.200–431.246 (Medicaid),
+ *                      24 CFR § 982.555 (Section 8)
+ *
+ * Integer-Cents Mandate: ALL benefit amounts stored as integer cents (priorBenefitAmountCents).
+ * No float-dollar arithmetic anywhere in this schema or its services.
+ *
+ * Security Mandate: adverse_action_notices persists notice metadata server-side at
+ * generation time. Client-supplied notice dates are NEVER trusted. All statutory window
+ * computations read from this table exclusively.
+ */
+
+export const fairHearingRequestStatusEnum = jawnIeeSchema.enum(
+  'fair_hearing_request_status',
+  ['PENDING', 'SCHEDULED', 'HELD', 'DECIDED', 'WITHDRAWN'],
+);
+
+export const hearingOutcomeEnum = jawnIeeSchema.enum('hearing_outcome', [
+  'AGENCY_AFFIRMED',
+  'AGENCY_REVERSED',
+  'REMANDED',
+]);
+
+/**
+ * adverse_action_notices — Server-side notice persistence anchor
+ *
+ * Written at the moment a notice is generated (via persistAdverseActionNotice()).
+ * The intake service looks up by (noticeId, caseId) — both must match — to prevent
+ * cross-case notice injection. All dates used in the Aid Paid Pending statutory window
+ * computation come from this table; no client-supplied dates are ever trusted.
+ *
+ * Security: noticeId is a nanoid() generated server-side. Clients submit only the
+ * opaque ID string; the dates live here, server-controlled.
+ *
+ * Statutory authority: 7 CFR § 273.15 — Aid Paid Pending, 10-day window
+ */
+export const adverseActionNotices = pgTable(
+  'adverse_action_notices',
+  {
+    id: varchar('id', { length: 128 }).primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    caseId: integer('case_id')
+      .references(() => cases.id)
+      .notNull(),
+    determinationId: varchar('determination_id', { length: 128 }),
+    programCode: programCodeEnum('program_code').notNull(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }),
+    effectiveDate: timestamp('effective_date').notNull(),
+    appealDeadline: timestamp('appeal_deadline').notNull(),
+    issuedAt: timestamp('issued_at').notNull().defaultNow(),
+    z3TraceId: varchar('z3_trace_id', { length: 128 }),
+    statutoryCitation: varchar('statutory_citation', { length: 128 }).default(
+      STATUTORY_CITATIONS.SNAP_ADVERSE_ACTION_NOTICES,
+    ),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_aan_case').on(table.caseId),
+    index('idx_aan_issued').on(table.issuedAt),
+  ],
+);
+
+/**
+ * fair_hearing_requests — Appeal lifecycle record
+ * Created when a citizen submits an appeal against an adverse action notice.
+ * The 10-day statutory window (7 CFR § 273.15) is evaluated server-side at creation time
+ * by reading adverse_action_notices.issuedAt — never from client-supplied dates.
+ */
+export const fairHearingRequests = pgTable(
+  'fair_hearing_requests',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    caseId: integer('case_id')
+      .references(() => cases.id)
+      .notNull(),
+    noticeId: varchar('notice_id', { length: 256 }).notNull(),
+    docketId: varchar('docket_id', { length: 64 }).references(
+      () => benefitFreezeRecords.docketId,
+    ),
+    status: fairHearingRequestStatusEnum('status').notNull().default('PENDING'),
+    priorBenefitAmountCents: integer('prior_benefit_amount_cents')
+      .notNull()
+      .default(0),
+    isWithinWindow: boolean('is_within_window').notNull(),
+    statutoryWindowDays: integer('statutory_window_days').notNull().default(10),
+    appealDeadline: timestamp('appeal_deadline').notNull(),
+    requestDate: timestamp('request_date').notNull().defaultNow(),
+    requestedBy: varchar('requested_by', { length: 256 }).notNull(),
+    programCode: programCodeEnum('program_code'),
+    statutoryCitation: varchar('statutory_citation', { length: 128 }).default(
+      STATUTORY_CITATIONS.SNAP_FAIR_HEARING,
+    ),
+    /**
+     * cfr_citation — G-2 (Task #8809)
+     * Machine-queryable CFR citation for audit dashboards.
+     * Populated from `statutory_citation` at migration time; kept in sync on writes.
+     * Enables: SELECT cfr_citation, COUNT(*) FROM fair_hearing_requests GROUP BY cfr_citation
+     */
+    cfrCitation: text('cfr_citation'),
+    // BCP-47 language code for interpreter service requested at appeal filing time.
+    // Statutory authority: 7 CFR § 273.15(h) — free interpreter services at all hearing stages.
+    interpreterLanguageCode: varchar('interpreter_language_code', {
+      length: 10,
+    }),
+    interpreterRequested: boolean('interpreter_requested')
+      .notNull()
+      .default(false),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_fhr_case').on(table.caseId),
+    index('idx_fhr_docket').on(table.docketId),
+    index('idx_fhr_status').on(table.status),
+  ],
+);
+
+/**
+ * hearing_dockets — ALJ scheduling record
+ * Created by POST /api/fair-hearing/docket/:requestId/schedule (program_admin + AAL-2).
+ * One-to-one with fair_hearing_requests. Must exist before a decision can be recorded.
+ * Creation drives FSM transition hearing_requested → hearing_scheduled via requestTransition().
+ *
+ * record_of_hearing_document_id — nullable FK → documents.id
+ *   Set via POST /api/fair-hearing/docket/:docketId/record after hearing is held.
+ *   Stores a FK to the document intelligence pipeline, not a raw URL.
+ *   Statutory authority: 7 CFR § 273.15(k) — written summary / audio record of hearing.
+ *
+ * interpreter_requested / interpreter_language / interpreter_accommodation_type
+ *   Set via POST /api/fair-hearing/:requestId/interpreter-request.
+ *   Statutory authority: 7 CFR § 273.15(h) — interpreter services provided free of charge.
+ */
+export const hearingDockets = pgTable(
+  'hearing_dockets',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    hearingRequestId: integer('hearing_request_id')
+      .references(() => fairHearingRequests.id)
+      .notNull(),
+    caseId: integer('case_id')
+      .references(() => cases.id)
+      .notNull(),
+    aljUserId: varchar('alj_user_id', { length: 256 }),
+    scheduledTimestamp: timestamp('scheduled_timestamp'),
+    meetingLink: varchar('meeting_link', { length: 512 }),
+    status: varchar('status', { length: 50 }).notNull().default('pending'),
+    notes: text('notes'),
+    scheduledByUserId: varchar('scheduled_by_user_id', { length: 256 }),
+    recordOfHearingDocumentId: varchar('record_of_hearing_document_id', {
+      length: 256,
+    }).references(() => documents.id),
+    interpreterRequested: boolean('interpreter_requested')
+      .notNull()
+      .default(false),
+    interpreterLanguage: varchar('interpreter_language', { length: 64 }),
+    interpreterAccommodationType: varchar('interpreter_accommodation_type', {
+      length: 64,
+    }),
+    continuanceCount: integer('continuance_count').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_hd_request').on(table.hearingRequestId),
+    index('idx_hd_case').on(table.caseId),
+    index('idx_hd_status').on(table.status),
+  ],
+);
+
+/**
+ * hearing_decisions — Decision record
+ * Recorded after the hearing is held via POST /api/fair-hearing/docket/:id/decision.
+ * Outcome triggers double FSM transition: hearing_held → hearing_decided → approved|closed
+ * via requestTransition(), followed by fairHearingService.resolveHearingDocket() to lift freeze.
+ */
+export const hearingDecisions = pgTable(
+  'hearing_decisions',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    hearingDocketId: integer('hearing_docket_id')
+      .references(() => hearingDockets.id)
+      .notNull(),
+    caseId: integer('case_id')
+      .references(() => cases.id)
+      .notNull(),
+    outcome: hearingOutcomeEnum('outcome').notNull(),
+    decisionText: text('decision_text'),
+    /**
+     * remandEvidenceDescription — populated only for REMANDED outcomes.
+     * Describes the specific evidence gap or procedural deficiency the ALJ found
+     * that requires corrective agency action before a new determination can issue.
+     */
+    remandEvidenceDescription: text('remand_evidence_description'),
+    decidedBy: varchar('decided_by', { length: 256 }).notNull(),
+    decidedAt: timestamp('decided_at').notNull().defaultNow(),
+    complianceDeadlineDate: date('compliance_deadline_date'),
+    z3ProofTraceId: varchar('z3_proof_trace_id', { length: 128 }),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_hdec_docket').on(table.hearingDocketId),
+    index('idx_hdec_case').on(table.caseId),
+    index('idx_hdec_outcome').on(table.outcome),
+  ],
+);
+
+/**
+ * hearing_continuances — Continuance request log
+ *
+ * Each row represents one continuance request (grant or denial).
+ * The aggregate count of granted continuances for a docket is tracked in
+ * hearing_dockets.continuance_count for fast cap-checks. The cap itself comes
+ * from hearing_program_config.max_continuances.
+ *
+ * Statutory authority: 7 CFR § 273.15(i) — postponement of hearing.
+ * Separation of duties: same user who scheduled the docket may NOT grant a continuance
+ * (enforced in the route handler via hearingDockets.scheduledByUserId).
+ */
+export const hearingContinuances = pgTable(
+  'hearing_continuances',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    docketId: integer('docket_id')
+      .references(() => hearingDockets.id)
+      .notNull(),
+    requestedByRole: varchar('requested_by_role', { length: 64 }).notNull(),
+    requestedByUserId: varchar('requested_by_user_id', {
+      length: 256,
+    }).notNull(),
+    reason: text('reason').notNull(),
+    granted: boolean('granted').notNull().default(false),
+    newScheduledDate: timestamp('new_scheduled_date'),
+    grantedByUserId: varchar('granted_by_user_id', { length: 256 }),
+    denialReason: text('denial_reason'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [index('idx_hc_docket').on(table.docketId)],
+);
+
+/**
+ * hearing_interpreter_requests — Interpreter service requests
+ *
+ * Persisted when a party requests an interpreter per 7 CFR § 273.15(h).
+ * A notification to the assigned hearing officer is triggered on creation.
+ * The hearing_dockets.interpreter_requested flag is set to true and the language
+ * is denormalized there for fast header-badge rendering.
+ */
+export const hearingInterpreterRequests = pgTable(
+  'hearing_interpreter_requests',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    docketId: integer('docket_id')
+      .references(() => hearingDockets.id)
+      .notNull(),
+    requestedByUserId: varchar('requested_by_user_id', {
+      length: 256,
+    }).notNull(),
+    language: varchar('language', { length: 64 }).notNull(),
+    accommodationType: varchar('accommodation_type', { length: 64 })
+      .notNull()
+      .default('in_person'),
+    notificationSentAt: timestamp('notification_sent_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [index('idx_hir_docket').on(table.docketId)],
+);
+
+/**
+ * hearing_compliance_deadlines — Post-decision corrective action tracker
+ *
+ * Created automatically when an ALJ records AGENCY_REVERSED or REMANDED.
+ * due_date = decision_date + 30 days (7 CFR § 273.15(j)).
+ * The daily hearingComplianceDeadlineCheck job queries overdue rows and creates
+ * supervisorAlerts entries for each one.
+ *
+ * Composite index (due_date, completed_at) supports the daily job query:
+ *   WHERE due_date < NOW() AND completed_at IS NULL
+ */
+export const hearingComplianceDeadlines = pgTable(
+  'hearing_compliance_deadlines',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    hearingDecisionId: integer('hearing_decision_id')
+      .references(() => hearingDecisions.id)
+      .notNull(),
+    docketId: integer('docket_id')
+      .references(() => hearingDockets.id)
+      .notNull(),
+    caseId: integer('case_id')
+      .references(() => cases.id)
+      .notNull(),
+    outcome: varchar('outcome', { length: 32 }).notNull(),
+    dueDate: timestamp('due_date').notNull(),
+    completedAt: timestamp('completed_at'),
+    completedBy: varchar('completed_by', { length: 256 }),
+    notes: text('notes'),
+    alertCreatedAt: timestamp('alert_created_at'),
+    statutoryCitation: varchar('statutory_citation', { length: 128 }).default(
+      STATUTORY_CITATIONS.SNAP_FAIR_HEARING_REHEARING,
+    ),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_hcd_docket').on(table.docketId),
+    index('idx_hcd_case').on(table.caseId),
+    index('idx_hcd_due_completed').on(table.dueDate, table.completedAt),
+  ],
+);
+
+/**
+ * hearing_authorized_representatives — Authorized Representative designations
+ *
+ * Allows an appellant to designate an attorney, CBO worker, legal aid advocate,
+ * or trusted family/community member to act on their behalf in a fair hearing.
+ *
+ * Statutory authority:
+ *   - 7 CFR § 273.2(e)(2) — right to be represented by authorized representative
+ *   - 42 CFR § 431.206(b)(4) — Medicaid right to representation at hearings
+ *   - 45 CFR § 205.10(a)(5) — right to representation in fair hearings
+ *
+ * Security: repType/orgType are enums to prevent injection. The authDocId links
+ * to the documents pipeline for signed authorization letters. isVerified is
+ * set by staff (eligibility_worker+), never by the client.
+ */
+export const hearingAuthorizedRepresentatives = pgTable(
+  'hearing_authorized_representatives',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    hearingRequestId: integer('hearing_request_id')
+      .references(() => fairHearingRequests.id)
+      .notNull(),
+    caseId: integer('case_id')
+      .references(() => cases.id)
+      .notNull(),
+    // Who the representative is
+    repName: varchar('rep_name', { length: 256 }).notNull(),
+    repType: varchar('rep_type', { length: 64 }).notNull().default('other'),
+    // attorney | paralegal | cbo_worker | legal_aid_worker | family_member | community_member | other
+    orgName: varchar('org_name', { length: 256 }),
+    orgType: varchar('org_type', { length: 64 }),
+    // legal_aid_society | community_based_org | law_firm | nonprofit | government | other
+    phone: varchar('phone', { length: 30 }),
+    email: varchar('email', { length: 256 }),
+    // Authorization scope granted to the representative
+    authorizationScope: varchar('authorization_scope', { length: 64 }).notNull(),
+    // read_only | limited_representation | full_representation
+    // Signed authorization letter — FK to document intelligence pipeline
+    authDocId: varchar('auth_doc_id', { length: 256 }).references(
+      () => documents.id,
+    ),
+    // isVerified: set TRUE by staff after reviewing authorization letter; never by client
+    isVerified: boolean('is_verified').notNull().default(false),
+    verifiedByUserId: varchar('verified_by_user_id', { length: 256 }),
+    verifiedAt: timestamp('verified_at'),
+    // Who designated this rep (the appellant or a eligibility worker acting on their behalf)
+    designatedBy: varchar('designated_by', { length: 256 }).notNull(),
+    designatedAt: timestamp('designated_at').notNull().defaultNow(),
+    revokedAt: timestamp('revoked_at'),
+    revokedByUserId: varchar('revoked_by_user_id', { length: 256 }),
+    notes: text('notes'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_har_request').on(table.hearingRequestId),
+    index('idx_har_case').on(table.caseId),
+    index('idx_har_verified').on(table.isVerified),
+  ],
+);
+
+export type AdverseActionNoticeRecord =
+  typeof adverseActionNotices.$inferSelect;
+export type InsertAdverseActionNoticeRecord =
+  typeof adverseActionNotices.$inferInsert;
+export type FairHearingRequest = typeof fairHearingRequests.$inferSelect;
+export type InsertFairHearingRequest = typeof fairHearingRequests.$inferInsert;
+export type HearingDocket = typeof hearingDockets.$inferSelect;
+export type InsertHearingDocket = typeof hearingDockets.$inferInsert;
+export type HearingDecision = typeof hearingDecisions.$inferSelect;
+export type InsertHearingDecision = typeof hearingDecisions.$inferInsert;
+export type HearingContinuance = typeof hearingContinuances.$inferSelect;
+export type InsertHearingContinuance = typeof hearingContinuances.$inferInsert;
+export type HearingInterpreterRequest =
+  typeof hearingInterpreterRequests.$inferSelect;
+export type InsertHearingInterpreterRequest =
+  typeof hearingInterpreterRequests.$inferInsert;
+export type HearingComplianceDeadline =
+  typeof hearingComplianceDeadlines.$inferSelect;
+export type InsertHearingComplianceDeadline =
+  typeof hearingComplianceDeadlines.$inferInsert;
+export type HearingAuthorizedRepresentative =
+  typeof hearingAuthorizedRepresentatives.$inferSelect;
+export type InsertHearingAuthorizedRepresentative =
+  typeof hearingAuthorizedRepresentatives.$inferInsert;
+
+// ---------------------------------------------------------------------------
+// hearing_referral_consents — Applicant consent before PHI leaves JAWN boundary
+// ---------------------------------------------------------------------------
+
+export const referralConsentStatusEnum = jawnIeeSchema.enum('referral_consent_status', [
+  'ACTIVE',
+  'REVOKED',
+]);
+
+/**
+ * hearing_referral_consents — DB-backed applicant consent for legal aid data sharing
+ *
+ * An active (non-revoked) row is required before the docassemble-bundle endpoint
+ * will transmit any case facts to a partner organisation (ADR-060 § 5).
+ *
+ * consent_version is the semver string of the consent notice text that was displayed
+ * when the applicant consented. Used to detect if re-consent is needed after a
+ * material change to the consent language.
+ *
+ * Statutory authority: HIPAA 45 CFR § 164.514(b); MARS-E 2.2 AC-4
+ */
+export const hearingReferralConsents = pgTable(
+  'hearing_referral_consents',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    hearingRequestId: integer('hearing_request_id')
+      .references(() => fairHearingRequests.id)
+      .notNull(),
+    consentedAt: timestamp('consented_at').notNull().defaultNow(),
+    consentVersion: varchar('consent_version', { length: 32 })
+      .notNull()
+      .default('1.0.0'),
+    revokedAt: timestamp('revoked_at'),
+    createdByUserId: varchar('created_by_user_id', { length: 256 }).notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_hrc_request').on(table.hearingRequestId),
+    index('idx_hrc_tenant').on(table.tenantId),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// hearing_partner_outcomes — Tracks bundle transmission + acceptance lifecycle
+// ---------------------------------------------------------------------------
+
+export const partnerAcceptanceStatusEnum = jawnIeeSchema.enum('partner_acceptance_status', [
+  'PENDING',
+  'ACCEPTED',
+  'REFERRED_ELSEWHERE',
+  'NO_RESPONSE',
+  'ACCEPTED_LATE',
+]);
+
+/**
+ * hearing_partner_outcomes — Record of every bundle sent to a referral partner
+ *
+ * One row per bundle transmission. acceptance_status is updated by:
+ *   - POST /partner-outcome/:outcomeId/acceptance (partner HMAC webhook)
+ *   - litcNoResponseFollowup daily job (PENDING → NO_RESPONSE after 72h)
+ */
+export const hearingPartnerOutcomes = pgTable(
+  'hearing_partner_outcomes',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    hearingRequestId: integer('hearing_request_id')
+      .references(() => fairHearingRequests.id)
+      .notNull(),
+    partnerOrgId: varchar('partner_org_id', { length: 36 }).references(
+      () => referralPartners.id,
+    ),
+    bundleSentAt: timestamp('bundle_sent_at').notNull().defaultNow(),
+    acceptanceStatus: partnerAcceptanceStatusEnum('acceptance_status')
+      .notNull()
+      .default('PENDING'),
+    acceptanceLoggedAt: timestamp('acceptance_logged_at'),
+    outcomeLoggedAt: timestamp('outcome_logged_at'),
+    partnerRef: varchar('partner_ref', { length: 256 }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_hpo_request').on(table.hearingRequestId),
+    index('idx_hpo_partner').on(table.partnerOrgId),
+    index('idx_hpo_status').on(table.acceptanceStatus),
+    index('idx_hpo_bundle_sent').on(table.bundleSentAt),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// rule_calibration_flags — Policy feedback loop: reversal rates → rule review
+// ---------------------------------------------------------------------------
+
+export const calibrationDispositionEnum = jawnIeeSchema.enum('calibration_disposition', [
+  'CONFIRM_RULE',
+  'ESCALATE_TO_RaC',
+  'FALSE_POSITIVE',
+]);
+
+/**
+ * rule_calibration_flags — Denial rules with high reversal rates flagged for review
+ *
+ * Automatically populated by the POST /docket/:docketId/decision handler when
+ * AGENCY_REVERSED rate > 20% over trailing 90 days (sample_size ≥ 5).
+ *
+ * A policy analyst reviews each flag and sets disposition:
+ *   CONFIRM_RULE    — rule is correct; reversals were case-specific
+ *   ESCALATE_TO_RaC — rule needs revision; escalated to rules-as-code authoring
+ *   FALSE_POSITIVE  — data anomaly; flag dismissed
+ *
+ * Deduplication: upsert skips if disposition IS NULL (already under review).
+ */
+export const ruleCalibrationFlags = pgTable(
+  'rule_calibration_flags',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id').references(() => tenants.id),
+    formalRuleId: varchar('formal_rule_id', { length: 128 }),
+    cfrCitation: text('cfr_citation').notNull(),
+    trailing90dReversalRate: numeric('trailing_90d_reversal_rate', {
+      precision: 5,
+      scale: 4,
+    }).notNull(),
+    sampleSize: integer('sample_size').notNull(),
+    firstFlaggedAt: timestamp('first_flagged_at').notNull().defaultNow(),
+    reviewedByUserId: varchar('reviewed_by_user_id', { length: 256 }),
+    disposition: calibrationDispositionEnum('disposition'),
+    reviewedAt: timestamp('reviewed_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_rcf_citation').on(table.cfrCitation),
+    index('idx_rcf_disposition').on(table.disposition),
+    index('idx_rcf_tenant').on(table.tenantId),
+  ],
+);
+
+export type HearingReferralConsent =
+  typeof hearingReferralConsents.$inferSelect;
+export type InsertHearingReferralConsent =
+  typeof hearingReferralConsents.$inferInsert;
+export type HearingPartnerOutcome = typeof hearingPartnerOutcomes.$inferSelect;
+export type InsertHearingPartnerOutcome =
+  typeof hearingPartnerOutcomes.$inferInsert;
+export type RuleCalibrationFlag = typeof ruleCalibrationFlags.$inferSelect;
+export type InsertRuleCalibrationFlag =
+  typeof ruleCalibrationFlags.$inferInsert;

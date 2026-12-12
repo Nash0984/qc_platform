@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {ManualReviewRequiredError} from '@workspace/policy-parameters';
+import {calculateFederalChildTaxCredit} from './federalChildTaxCredit';
+
+test('federal CTC uses the requested effective year and non-joint threshold', () => {
+  assert.deepEqual(
+    calculateFederalChildTaxCredit({
+      adjustedGrossIncomeCents: 20_000_001,
+      filingStatus: 'single',
+      numberOfQualifyingChildren: 1,
+      taxYear: 2025,
+    }),
+    {
+      totalCreditCents: 215_000,
+      refundableCreditLimitCents: 170_000,
+      phaseOutApplied: true,
+      phaseOutReductionCents: 5_000,
+    },
+  );
+});
+
+test('federal CTC uses the joint threshold and per-child parameters', () => {
+  assert.deepEqual(
+    calculateFederalChildTaxCredit({
+      adjustedGrossIncomeCents: 40_000_001,
+      filingStatus: 'married_joint',
+      numberOfQualifyingChildren: 2,
+      taxYear: 2025,
+    }),
+    {
+      totalCreditCents: 435_000,
+      refundableCreditLimitCents: 340_000,
+      phaseOutApplied: true,
+      phaseOutReductionCents: 5_000,
+    },
+  );
+});
+
+test('a missing CTC tax year stops calculation for manual review', () => {
+  assert.throws(
+    () =>
+      calculateFederalChildTaxCredit({
+        adjustedGrossIncomeCents: 10_000_000,
+        filingStatus: 'single',
+        numberOfQualifyingChildren: 1,
+        taxYear: 2099,
+      }),
+    ManualReviewRequiredError,
+  );
+});
+
+test('invalid CTC facts and filing statuses stop for manual review', () => {
+  assert.throws(
+    () =>
+      calculateFederalChildTaxCredit({
+        adjustedGrossIncomeCents: -1,
+        filingStatus: 'single',
+        numberOfQualifyingChildren: 1,
+        taxYear: 2025,
+      }),
+    ManualReviewRequiredError,
+  );
+  assert.throws(
+    () =>
+      calculateFederalChildTaxCredit({
+        adjustedGrossIncomeCents: 10_000_000,
+        filingStatus: 'unknown',
+        numberOfQualifyingChildren: 1,
+        taxYear: 2025,
+      }),
+    ManualReviewRequiredError,
+  );
+});

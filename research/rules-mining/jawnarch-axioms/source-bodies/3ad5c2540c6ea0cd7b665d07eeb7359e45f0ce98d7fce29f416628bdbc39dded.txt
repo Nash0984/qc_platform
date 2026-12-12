@@ -1,0 +1,93 @@
+import { caseOwnershipService } from '../../cases/determinations/caseOwnership.service';
+import { policyQueryAuditsRepository } from '../repositories/policy.repository';
+
+export interface CasePolicyAnswerAudit {
+  caseId: number;
+  traceId: string;
+  userId: string;
+  userRole: string;
+  programCode: string;
+  jurisdiction: string;
+  question: string;
+  response: string;
+  citations: unknown[];
+  sessionId?: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  responseTimeMs?: number;
+}
+
+export interface CasePolicyVerificationAudit {
+  caseId: number;
+  traceId: string;
+  userId: string;
+  verified: boolean;
+  constraints: unknown;
+  explanations: unknown;
+}
+
+export async function assertApplicantCaseAccess(
+  userId: string,
+  caseId: number,
+): Promise<void> {
+  if (!userId || !Number.isSafeInteger(caseId) || caseId <= 0) {
+    throw new Error('CASE_ACCESS_DENIED');
+  }
+
+  const result = await caseOwnershipService.verifyClientCaseAccess(
+    userId,
+    caseId,
+  );
+  if (!result.authorized) {
+    throw new Error('CASE_ACCESS_DENIED');
+  }
+}
+
+export async function recordCasePolicyAnswer(
+  audit: CasePolicyAnswerAudit,
+): Promise<void> {
+  await assertApplicantCaseAccess(audit.userId, audit.caseId);
+
+  const rows = await policyQueryAuditsRepository.logAudit({
+    traceId: audit.traceId,
+    userId: audit.userId,
+    userRole: audit.userRole,
+    caseId: String(audit.caseId),
+    programCode: audit.programCode,
+    jurisdiction: audit.jurisdiction,
+    question: audit.question,
+    response: audit.response,
+    citations: JSON.stringify(audit.citations),
+    z3Verified: false,
+    z3Constraints: JSON.stringify({status: 'awaiting_tax_verification'}),
+    z3Explanations: JSON.stringify([]),
+    hasEligibilityAuthority: false,
+    sessionId: audit.sessionId ?? null,
+    ipAddress: audit.ipAddress ?? null,
+    userAgent: audit.userAgent ?? null,
+    responseTimeMs: audit.responseTimeMs ?? null,
+  });
+
+  if (rows.length !== 1) {
+    throw new Error('CASE_POLICY_AUDIT_UNAVAILABLE');
+  }
+}
+
+export async function recordCasePolicyVerification(
+  audit: CasePolicyVerificationAudit,
+): Promise<void> {
+  await assertApplicantCaseAccess(audit.userId, audit.caseId);
+
+  const updated = await policyQueryAuditsRepository.updateVerification({
+    traceId: audit.traceId,
+    caseId: String(audit.caseId),
+    userId: audit.userId,
+    z3Verified: audit.verified,
+    z3Constraints: JSON.stringify(audit.constraints),
+    z3Explanations: JSON.stringify(audit.explanations),
+  });
+
+  if (!updated) {
+    throw new Error('CASE_POLICY_AUDIT_NOT_FOUND');
+  }
+}

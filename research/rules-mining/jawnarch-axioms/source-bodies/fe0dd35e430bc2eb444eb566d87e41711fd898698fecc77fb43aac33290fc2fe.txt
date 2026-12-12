@@ -1,0 +1,28 @@
+import type { LiheapCcdfAxiom } from './ruleTypes';
+import { FY2026 } from './ruleTypes';
+
+export const LIHEAP_CCDF_AZ_CCDF_RULES: LiheapCcdfAxiom[] = [
+  {
+    id: 'fr_az_ccdf_100fpl',
+    tenantId: 'us',
+    jurisdictionCode: 'az',
+    programCode: 'ccdf_az',
+    ruleName:
+      'AZ CCDF Income Test — 100% FPL @needs-research (A.R.S. § 46-803) [MOST RESTRICTIVE]',
+    description:
+      'Arizona Child Care Assistance (CCDF): household gross monthly income estimated at not ' +
+      'exceeding 100% of the Federal Poverty Level for the household size. AZ has the most ' +
+      'restrictive CCDF income threshold among all 24 JAWN-configured jurisdictions — ' +
+      'significantly below the 85% SMI federal ceiling. @needs-research — verify against ' +
+      'direct AZ DES CCDF State Plan FY2024-2025 before production use. ' +
+      'This axiom provides L1 SCREEN-level coverage; full Z3 adapter pending. ' +
+      '100 × monthlyGrossIncome ≤ 100 × federalPovertyLevel (ADR-006 integer cross-multiply).',
+    eligibilityDomain: 'income',
+    ruleType: 'eligibility_test',
+    z3Logic:
+      '(assert (<= (* 100 monthlyGrossIncome) (* 100 federalPovertyLevel)))',
+    statutoryCitation:
+      'A.R.S. § 46-803; AZ DES CCDF State Plan FY2024-2025 @needs-research; 45 CFR 98.20',
+    effectiveDate: FY2026,
+  },
+];

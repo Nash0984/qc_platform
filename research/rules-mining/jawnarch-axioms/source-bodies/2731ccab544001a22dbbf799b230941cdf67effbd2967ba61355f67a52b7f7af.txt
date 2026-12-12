@@ -1,0 +1,705 @@
+import { Router, Request, Response } from 'express';
+import { asyncHandler } from '../../../middleware/errorHandler';
+import { requireAuth, requireRole } from '../../../middleware/auth';
+import { auditLogService } from '../../../../compliance/audit/auditLog.service';
+import { caseDataService } from '../../../../cases/determinations/caseData.service';
+import { householdService } from '../../../../cases/households/household.service';
+import {
+  findRequestTenantCase,
+  getUserId,
+  FEDERAL_DEFAULTS,
+} from '../casework.utils';
+import { eq, and, desc, sql } from 'drizzle-orm';
+import {
+  cases,
+  eligibilityDeterminations,
+} from '../../../../cases/determinations/schema/eligibility.schema';
+import { logger } from '../../../shared/logger.service';
+import { eligibilityEngineFacade } from '../../../../engine/hybrid/eligibilityEngine/facade';
+import { decryptDOB } from '../../../../compliance/pii/piiFieldEncryption.service';
+
+const router = Router({ mergeParams: true });
+
+function makeJurisdictionProgramsHandler(
+  programCodes: readonly string[],
+  jurisdictionPrefix: string,
+): Parameters<typeof asyncHandler>[0] {
+  // Derive the expected two-letter state code from the prefix (e.g. 'ga_' → 'GA').
+  // Computed once per handler factory invocation, not per request.
+  const expectedStateCode = jurisdictionPrefix.slice(0, 2).toUpperCase();
+
+  return async (req: Request, res: Response) => {
+    // ── Cross-jurisdiction API guard (Task #6341) ──────────────────────────
+    // Enforce that the calling tenant's jurisdiction matches this route's
+    // jurisdiction prefix.
+    //
+    // Exemptions:
+    //   • Tenant with no jurisdictionCode — unprovisioned / federal fall-through
+    //   • Tenant with jurisdictionCode === 'US' — federal/HHS platform tenant; has
+    //     cross-state scope by design (all demo.* staff accounts are here)
+    //
+    // All other tenants (specific state or city jurisdictions) may only access
+    // the route whose two-letter jurisdiction code matches their own jurisdictionCode.
+    // A GA-tenant user calling /wa-programs receives 403 here before any DB
+    // query is executed.
+    //
+    // This is the server-layer complement to the UI isolation guard tested in
+    // golden28 suite 28-B / 28-E.  Both layers must agree; the server layer is
+    // authoritative.
+    const tenantStateCode = req.tenant?.tenant?.jurisdictionCode;
+
+    if (
+      tenantStateCode &&
+      tenantStateCode !== 'US' &&
+      tenantStateCode.toUpperCase() !== expectedStateCode
+    ) {
+      return res.status(403).json({
+        success: false,
+        error: `Cross-jurisdiction access denied: tenant jurisdiction '${tenantStateCode}' may not access '${expectedStateCode}' program data`,
+      });
+    }
+    // ── End cross-jurisdiction guard ───────────────────────────────────────
+
+    const caseId = parseInt(String(req.params.caseId));
+    if (isNaN(caseId)) {
+      return res.status(400).json({ success: false, error: 'Invalid caseId' });
+    }
+
+    const db = req.rlsDb;
+    if (!db || !(await findRequestTenantCase(req, caseId))) {
+      return res.status(404).json({ success: false, error: 'Case not found' });
+    }
+
+    const rows = await db
+      .select({
+        id: eligibilityDeterminations.id,
+        program: eligibilityDeterminations.program,
+        isEligible: eligibilityDeterminations.isEligible,
+        cfrCitation: eligibilityDeterminations.cfrCitation,
+        statutoryCitations: eligibilityDeterminations.statutoryCitations,
+        z3VerificationResult: eligibilityDeterminations.z3VerificationResult,
+        neuroSymbolicTrace: eligibilityDeterminations.neuroSymbolicTrace,
+        humanReviewRequired: eligibilityDeterminations.humanReviewRequired,
+        humanApproved: eligibilityDeterminations.humanApproved,
+        confidenceScore: eligibilityDeterminations.confidenceScore,
+        createdAt: eligibilityDeterminations.createdAt,
+      })
+      .from(eligibilityDeterminations)
+      .where(
+        and(
+          eq(eligibilityDeterminations.caseId, caseId),
+          sql`${eligibilityDeterminations.program}::text LIKE ${jurisdictionPrefix + '%'}`,
+          sql`${eligibilityDeterminations.deletedAt} IS NULL`,
+        ),
+      )
+      .orderBy(desc(eligibilityDeterminations.createdAt));
+
+    const latestByProgram = new Map<string, (typeof rows)[number]>();
+    for (const row of rows) {
+      if (!latestByProgram.has(row.program)) {
+        latestByProgram.set(row.program, row);
+      }
+    }
+
+    const results = programCodes.map((code) => {
+      const det = latestByProgram.get(code);
+      if (!det) {
+        return { programCode: code, status: 'not_yet_determined' as const };
+      }
+
+      let eligibilityStatus:
+        'eligible' | 'ineligible' | 'pending_review' | 'not_yet_determined';
+      if (det.humanReviewRequired && !det.humanApproved) {
+        eligibilityStatus = 'pending_review';
+      } else if (det.isEligible === true) {
+        eligibilityStatus = 'eligible';
+      } else if (det.isEligible === false) {
+        eligibilityStatus = 'ineligible';
+      } else {
+        eligibilityStatus = 'not_yet_determined';
+      }
+
+      const z3Result = det.z3VerificationResult as Record<
+        string,
+        unknown
+      > | null;
+      const traceSummary: string =
+        (z3Result?.summary as string | undefined) ||
+        (z3Result?.verificationStatus as string | undefined) ||
+        '';
+
+      const symbolicLayer = z3Result?.symbolicLayer as
+        Record<string, unknown> | undefined;
+      const rawViolations: unknown[] = Array.isArray(symbolicLayer?.violations)
+        ? (symbolicLayer?.violations as unknown[])
+        : [];
+      const violations = rawViolations
+        .map((v) => {
+          const viol = v as Record<string, unknown>;
+          return {
+            ruleId: String(viol.ruleId ?? ''),
+            ruleName: String(viol.ruleName ?? ''),
+            eligibilityDomain: String(viol.eligibilityDomain ?? ''),
+            statutoryCitation: String(viol.statutoryCitation ?? ''),
+            explanation: String(viol.explanation ?? ''),
+          };
+        })
+        .filter((v) => v.ruleId !== '' || v.explanation !== '');
+
+      const citations: string[] = Array.isArray(det.statutoryCitations)
+        ? (det.statutoryCitations as string[]).filter(Boolean)
+        : [];
+      if (det.cfrCitation && !citations.includes(det.cfrCitation)) {
+        citations.unshift(det.cfrCitation);
+      }
+
+      const rulesAsCodeCtx = z3Result?.rulesAsCodeContext as
+        Record<string, unknown> | undefined;
+      const benefitAmountCents: number | null =
+        typeof rulesAsCodeCtx?.benefitAmountCents === 'number'
+          ? rulesAsCodeCtx.benefitAmountCents
+          : null;
+
+      return {
+        programCode: code,
+        determinationId: det.id,
+        status: eligibilityStatus,
+        traceSummary,
+        violations,
+        primaryCitation: citations[0] ?? null,
+        allCitations: citations,
+        humanReviewRequired: det.humanReviewRequired ?? false,
+        confidenceScore: det.confidenceScore
+          ? Number(det.confidenceScore)
+          : null,
+        determinedAt: det.createdAt,
+        benefitAmountCents,
+      };
+    });
+
+    return res.json({ success: true, data: results, caseId });
+  };
+}
+
+const ELIGIBILITY_WORKER_ROLES = [
+  'eligibility_worker',
+  'supervisor',
+  'program_admin',
+  'jurisdiction_admin',
+  'qc_reviewer',
+  'municipal_eligibility_worker',
+  'municipal_navigator',
+] as const;
+
+/**
+ * GET /api/cases/:caseId/va-programs
+ *
+ * Returns the most recent eligibility determination per Virginia state program
+ * (va_snap, va_tanf, va_medicaid, va_liheap, va_ccdf) for the given case.
+ * Includes §4001 Medicaid callout data via the work-requirements API.
+ *
+ * Task #5392 — Extend §4001 Medicaid callout to VA eligibility worker panel
+ */
+const VA_PROGRAM_CODES = [
+  'va_snap',
+  'va_tanf',
+  'va_medicaid',
+  'va_liheap',
+  'va_ccdf',
+] as const;
+
+/** @apiDoc {"title":"Get Va Program","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns a single va programs record by the provided identifier. Requires ELIGIBILITY_WORKER_ROLES role."} */
+router.get(
+  '/:caseId/va-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(VA_PROGRAM_CODES, 'va_')),
+);
+
+/**
+ * GET /api/cases/:caseId/ca-programs
+ *
+ * Returns the most recent eligibility determination per California state program
+ * (ca_calfresh, ca_calworks, ca_medi_cal, ca_heap, ca_ccdf) for the given case.
+ * Includes §4001 Medicaid callout data via the work-requirements API.
+ *
+ * Task #5392 — Extend §4001 Medicaid callout to CA eligibility worker panel
+ */
+const CA_PROGRAM_CODES = [
+  'ca_snap',
+  'ca_tanf',
+  'ca_medicaid',
+  'ca_liheap',
+  'ca_ccdf',
+] as const;
+
+/** @apiDoc {"title":"Get Ca Program","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns a single ca programs record by the provided identifier. Requires ELIGIBILITY_WORKER_ROLES role."} */
+router.get(
+  '/:caseId/ca-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(CA_PROGRAM_CODES, 'ca_')),
+);
+
+/**
+ * GET /api/cases/:caseId/dc-programs
+ *
+ * Returns the most recent eligibility determination per DC program
+ * (dc_snap, dc_tanf, dc_medicaid, dc_liheap, dc_ccdf) for the given case.
+ * Includes §4001 Medicaid callout data via the work-requirements API.
+ *
+ * Task #5392 — Extend §4001 Medicaid callout to DC eligibility worker panel
+ */
+const DC_PROGRAM_CODES = [
+  'dc_snap',
+  'dc_tanf',
+  'dc_medicaid',
+  'dc_liheap',
+  'dc_ccdf',
+] as const;
+
+/** @apiDoc {"title":"Get Dc Program","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns a single dc programs record by the provided identifier. Requires ELIGIBILITY_WORKER_ROLES role."} */
+router.get(
+  '/:caseId/dc-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(DC_PROGRAM_CODES, 'dc_')),
+);
+
+/**
+ * GET /api/cases/:caseId/ut-programs
+ *
+ * Returns the most recent eligibility determination per Utah state program
+ * (ut_snap, ut_tanf, ut_medicaid, ut_heat, ut_ccdf) for the given case.
+ * Includes §4001 Medicaid callout data via the work-requirements API.
+ *
+ * Task #5392 — Extend §4001 Medicaid callout to UT eligibility worker panel
+ */
+const UT_PROGRAM_CODES = [
+  'ut_snap',
+  'ut_tanf',
+  'ut_medicaid',
+  'ut_heat',
+  'ut_ccdf',
+] as const;
+
+/** @apiDoc {"title":"Get Ut Program","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns a single ut programs record by the provided identifier. Requires ELIGIBILITY_WORKER_ROLES role."} */
+router.get(
+  '/:caseId/ut-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(UT_PROGRAM_CODES, 'ut_')),
+);
+
+/**
+ * GET /api/cases/:caseId/in-programs
+ *
+ * Returns the most recent eligibility determination per Indiana state program
+ * (in_snap, in_tanf, in_medicaid, in_eap, in_ccdf) for the given case.
+ * Includes §4001 Medicaid callout data via the work-requirements API.
+ *
+ * Task #5392 — Extend §4001 Medicaid callout to IN eligibility worker panel
+ */
+const IN_PROGRAM_CODES = [
+  'in_snap',
+  'in_tanf',
+  'in_medicaid',
+  'in_eap',
+  'in_ccdf',
+] as const;
+
+/** @apiDoc {"title":"Get In Program","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns a single in programs record by the provided identifier. Requires ELIGIBILITY_WORKER_ROLES role."} */
+router.get(
+  '/:caseId/in-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(IN_PROGRAM_CODES, 'in_')),
+);
+
+/**
+ * GET /api/cases/:caseId/nm-programs
+ *
+ * Returns the most recent eligibility determination per New Mexico state program
+ * (nm_snap, nm_tanf, nm_medicaid, nm_liheap, nm_ccdf) for the given case.
+ * Includes §4001 Medicaid callout data via the work-requirements API.
+ *
+ * Task #5392 — Extend §4001 Medicaid callout to NM eligibility worker panel
+ */
+const NM_PROGRAM_CODES = [
+  'nm_snap',
+  'nm_tanf',
+  'nm_medicaid',
+  'nm_liheap',
+  'nm_ccdf',
+] as const;
+
+/** @apiDoc {"title":"Get Nm Program","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns a single nm programs record by the provided identifier. Requires ELIGIBILITY_WORKER_ROLES role."} */
+router.get(
+  '/:caseId/nm-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(NM_PROGRAM_CODES, 'nm_')),
+);
+
+/**
+ * GET /api/cases/:caseId/tx-programs
+ *
+ * Returns the most recent eligibility determination per Texas state program
+ * (tx_snap, tx_tanf, tx_medicaid, tx_liheap, tx_wic) for the given case.
+ * TANF = Texas Works; LIHEAP = CEAP (Comprehensive Energy Assistance Program).
+ *
+ * Task #6223 — Add TX to eligibility worker UI
+ */
+const TX_PROGRAM_CODES = [
+  'tx_snap',
+  'tx_tanf',
+  'tx_medicaid',
+  'tx_liheap',
+  'tx_wic',
+] as const;
+
+/** @apiDoc {"title":"Get Tx Program","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns the most recent eligibility determination per Texas state program for the given case. Requires ELIGIBILITY_WORKER_ROLES role."} */
+router.get(
+  '/:caseId/tx-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(TX_PROGRAM_CODES, 'tx_')),
+);
+
+/**
+ * GET /api/cases/:caseId/fl-programs
+ *
+ * Returns the most recent eligibility determination per Florida state program
+ * (fl_snap, fl_tanf, fl_medicaid, fl_liheap, fl_wic) for the given case.
+ * TANF = TCA (Temporary Cash Assistance); 48-month state time limit (Fla. Stat. § 414.065).
+ *
+ * Task #6223 — Add FL to eligibility worker UI
+ */
+const FL_PROGRAM_CODES = [
+  'fl_snap',
+  'fl_tanf',
+  'fl_medicaid',
+  'fl_liheap',
+  'fl_wic',
+] as const;
+
+/** @apiDoc {"title":"Get Fl Program","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns the most recent eligibility determination per Florida state program for the given case. Requires ELIGIBILITY_WORKER_ROLES role."} */
+router.get(
+  '/:caseId/fl-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(FL_PROGRAM_CODES, 'fl_')),
+);
+
+/**
+ * GET /api/cases/:caseId/oh-programs
+ *
+ * Returns the most recent eligibility determination per Ohio state program
+ * (oh_snap, oh_tanf, oh_medicaid, oh_liheap, oh_wic) for the given case.
+ * TANF = OWF (Ohio Works First); 36-month state time limit (ORC § 5107.161).
+ * LIHEAP = HEAP (Home Energy Assistance Program).
+ *
+ * Task #6223 — Add OH to eligibility worker UI
+ */
+const OH_PROGRAM_CODES = [
+  'oh_snap',
+  'oh_tanf',
+  'oh_medicaid',
+  'oh_liheap',
+  'oh_wic',
+] as const;
+
+/** @apiDoc {"title":"Get Oh Program","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns the most recent eligibility determination per Ohio state program for the given case. Requires ELIGIBILITY_WORKER_ROLES role."} */
+router.get(
+  '/:caseId/oh-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(OH_PROGRAM_CODES, 'oh_')),
+);
+
+/**
+ * GET /api/cases/:caseId/il-programs
+ *
+ * Returns the most recent eligibility determination per Illinois state program
+ * (il_snap, il_tanf, il_medicaid, il_liheap, il_wic) for the given case.
+ * SNAP BBCE at 165% FPL (305 ILCS 5/11-16.1).
+ * TANF = 60-month federal limit; no shorter IL time limit (89 Ill. Adm. Code § 112.64).
+ *
+ * Task #6223 — Add IL to eligibility worker UI
+ */
+const IL_PROGRAM_CODES = [
+  'il_snap',
+  'il_tanf',
+  'il_medicaid',
+  'il_liheap',
+  'il_wic',
+] as const;
+
+/** @apiDoc {"title":"Get Il Program","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns the most recent eligibility determination per Illinois state program for the given case. Requires ELIGIBILITY_WORKER_ROLES role."} */
+router.get(
+  '/:caseId/il-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(IL_PROGRAM_CODES, 'il_')),
+);
+
+/**
+ * GET /api/cases/:caseId/ga-programs
+ * GET /api/cases/:caseId/wa-programs
+ * GET /api/cases/:caseId/co-programs
+ * GET /api/cases/:caseId/nj-programs
+ * GET /api/cases/:caseId/de-programs
+ * GET /api/cases/:caseId/ma-programs
+ * GET /api/cases/:caseId/nc-programs
+ * GET /api/cases/:caseId/tn-programs
+ * GET /api/cases/:caseId/az-programs
+ *
+ * Returns the most recent eligibility determination per program for each of the
+ * 9 Task #6244 jurisdictions (GA, WA, CO, NJ, DE, MA, NC, TN, AZ).
+ *
+ * Each state has 3 core program codes (snap, tanf, medicaid) seeded by the
+ * Task #6234 Z3 axiom seed (seedZ3Axioms.ts). Programs with no row return a
+ * synthetic "not_yet_determined" entry so the UI renders all programs uniformly.
+ *
+ * Task #6244 — Wire 9 new state engines into the household-level eligibility API
+ */
+const GA_PROGRAM_CODES = ['ga_snap', 'ga_tanf', 'ga_medicaid'] as const;
+const WA_PROGRAM_CODES = ['wa_snap', 'wa_tanf', 'wa_medicaid'] as const;
+const CO_PROGRAM_CODES = ['co_snap', 'co_tanf', 'co_medicaid'] as const;
+const NJ_PROGRAM_CODES = ['nj_snap', 'nj_tanf', 'nj_medicaid'] as const;
+const DE_PROGRAM_CODES = ['de_snap', 'de_tanf', 'de_medicaid'] as const;
+const MA_PROGRAM_CODES = ['ma_snap', 'ma_tanf', 'ma_medicaid'] as const;
+const NC_PROGRAM_CODES = ['nc_snap', 'nc_tanf', 'nc_medicaid'] as const;
+const TN_PROGRAM_CODES = ['tn_snap', 'tn_tanf', 'tn_medicaid'] as const;
+const AZ_PROGRAM_CODES = ['az_snap', 'az_tanf', 'az_medicaid'] as const;
+
+/** @apiDoc {"title":"Get Ga Programs","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns Georgia state program determinations (SNAP, TANF, Medicaid) for a case."} */
+router.get(
+  '/:caseId/ga-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(GA_PROGRAM_CODES, 'ga_')),
+);
+
+/** @apiDoc {"title":"Get Wa Programs","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns Washington state program determinations (Basic Food, WorkFirst, Apple Health) for a case."} */
+router.get(
+  '/:caseId/wa-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(WA_PROGRAM_CODES, 'wa_')),
+);
+
+/** @apiDoc {"title":"Get Co Programs","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns Colorado state program determinations (SNAP, Colorado Works, Health First Colorado) for a case."} */
+router.get(
+  '/:caseId/co-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(CO_PROGRAM_CODES, 'co_')),
+);
+
+/** @apiDoc {"title":"Get Nj Programs","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns New Jersey state program determinations (SNAP, WorkFirst NJ, FamilyCare) for a case."} */
+router.get(
+  '/:caseId/nj-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(NJ_PROGRAM_CODES, 'nj_')),
+);
+
+/** @apiDoc {"title":"Get De Programs","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns Delaware state program determinations (SNAP, TANF, Diamond State Health Plan) for a case."} */
+router.get(
+  '/:caseId/de-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(DE_PROGRAM_CODES, 'de_')),
+);
+
+/** @apiDoc {"title":"Get Ma Programs","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns Massachusetts state program determinations (SNAP, TAFDC, MassHealth) for a case."} */
+router.get(
+  '/:caseId/ma-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(MA_PROGRAM_CODES, 'ma_')),
+);
+
+/** @apiDoc {"title":"Get Nc Programs","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns North Carolina state program determinations (SNAP, Work First, NC Medicaid) for a case."} */
+router.get(
+  '/:caseId/nc-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(NC_PROGRAM_CODES, 'nc_')),
+);
+
+/** @apiDoc {"title":"Get Tn Programs","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns Tennessee state program determinations (SNAP, Families First, TennCare) for a case."} */
+router.get(
+  '/:caseId/tn-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(TN_PROGRAM_CODES, 'tn_')),
+);
+
+/** @apiDoc {"title":"Get Az Programs","auth":"role:ELIGIBILITY_WORKER_ROLES","description":"Returns Arizona state program determinations (SNAP, EMPOWER, AHCCCS) for a case."} */
+router.get(
+  '/:caseId/az-programs',
+  requireAuth,
+  requireRole(...ELIGIBILITY_WORKER_ROLES),
+  asyncHandler(makeJurisdictionProgramsHandler(AZ_PROGRAM_CODES, 'az_')),
+);
+
+/**
+ * POST /api/cases/:caseId/programs/:programCode/eligibility/rerun
+ *
+ * Triggers a fresh hybrid-gateway eligibility determination for the specified
+ * program against the case's current household facts. The result is persisted
+ * to eligibility_determinations by verifyEligibility() and the calling UI can
+ * invalidate its cache to reflect the new result.
+ *
+ * Design rationale: generic endpoint (not PHL-only) so any jurisdiction's
+ * program panel can re-trigger the gateway without a separate route per state.
+ * PhlCityProgramsPanel calls this for each of the 7 phl_* programs; other
+ * jurisdiction UIs can use the same surface in the future.
+ *
+ * Auth: write-capable roles only — excludes qc_reviewer, navigator, and all
+ * read-only roles per task specification (eligibility_worker or above).
+ *
+ * Compliance: household income and assets read from DB; no PII in response.
+ * Audit: gateway writes its own audit trail to neuro_symbolic_audit_logs.
+ *
+ * Task #2714 — Re-run eligibility from PHL city programs panel.
+ */
+/** @apiDoc {"title":"Create Rerun","auth":"role-restricted","description":"Creates a new rerun record. Requires appropriate role."} */
+router.post(
+  '/:caseId/programs/:programCode/eligibility/rerun',
+  requireAuth,
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+    'jurisdiction_admin',
+    'municipal_eligibility_worker',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const caseId = parseInt(String(req.params.caseId), 10);
+    const programCode = String(req.params.programCode);
+
+    if (isNaN(caseId) || caseId <= 0) {
+      return res.status(400).json({ success: false, error: 'Invalid caseId' });
+    }
+    if (!(await findRequestTenantCase(req, caseId))) {
+      return res.status(404).json({ success: false, error: 'Case not found' });
+    }
+    if (!programCode || programCode.length < 2) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'Invalid programCode' });
+    }
+
+    const userId = getUserId(req);
+    const jurisdictionCode =
+      req.tenant?.tenant?.jurisdictionCode ??
+      req.tenant?.tenant?.jurisdictionCode ??
+      FEDERAL_DEFAULTS.jurisdictionCode;
+    const tenantId = req.user?.tenantId ?? undefined;
+
+    // Load the case to resolve householdId.
+    const caseData = await caseDataService.getByIdForRequestTenant(caseId);
+    if (!caseData) {
+      return res.status(404).json({ success: false, error: 'Case not found' });
+    }
+
+    const householdId = caseData.householdId as number | undefined;
+    if (!householdId) {
+      return res.status(422).json({
+        success: false,
+        error:
+          'Case has no linked household — cannot run eligibility determination',
+      });
+    }
+
+    // Load household aggregate facts (income and assets are stored in cents — ADR-006).
+    const householdRecord =
+      await householdService.getByIdForRequestTenant(householdId);
+    const members =
+      await householdService.getMembersByHouseholdForRequestTenant(householdId);
+
+    const grossMonthlyIncomeCents = Number(
+      householdRecord?.totalMonthlyIncome ?? 0,
+    );
+    const countableResourcesCents = Number(householdRecord?.totalAssets ?? 0);
+    const householdSize =
+      householdRecord?.householdSize ?? (members.length || 1);
+
+    // Derive member-level booleans for the Z3 fact set.
+    const hasElderlyMember = members.some((m) => {
+      const dob = m.dateOfBirthEncrypted
+        ? decryptDOB(m.dateOfBirthEncrypted)
+        : null;
+      if (!dob) return false;
+      const age = Math.floor(
+        (Date.now() - new Date(dob).getTime()) / (1000 * 60 * 60 * 24 * 365.25),
+      );
+      return age >= 60;
+    });
+    const hasDisabledMember = members.some((m) => m.hasDisability === true);
+    const headMember = members.find((m) => m.isHeadOfHousehold) ?? members[0];
+    const citizenshipStatus = headMember?.citizenshipStatus ?? 'us_citizen';
+
+    const householdFacts = {
+      grossMonthlyIncomeCents,
+      countableResourcesCents,
+      householdSize,
+      hasElderlyMember,
+      hasDisabledMember,
+      citizenshipStatus,
+      isResident: true,
+    };
+
+    logger.info('[eligibility/rerun] Triggering gateway determination', {
+      caseId,
+      programCode,
+      jurisdictionCode,
+      triggeredBy: userId,
+    });
+
+    const gatewayResult = await eligibilityEngineFacade.runDetermination(
+      String(caseId),
+      jurisdictionCode,
+      programCode,
+      householdFacts,
+      {
+        householdId,
+        tenantId,
+        triggeredBy: `eligibility_worker_rerun:${userId}`,
+      },
+    );
+
+    auditLogService
+      .log({
+        userId,
+        action: 'ELIGIBILITY_RERUN_TRIGGERED',
+        resource: 'eligibility_determination',
+        resourceId: String(caseId),
+        details: {
+          caseId,
+          programCode,
+          jurisdictionCode,
+          determination: gatewayResult.decision?.determination,
+          gatewayRunId: gatewayResult.gatewayRunId,
+        },
+      })
+      .catch((err) => logger.error('Audit log write failed', { err }));
+
+    return res.status(200).json({
+      success: true,
+      caseId,
+      programCode,
+      determination: gatewayResult.decision?.determination,
+      gatewayRunId: gatewayResult.gatewayRunId,
+      humanReviewRequired:
+        gatewayResult.decision?.determination === 'needs_review',
+    });
+  }),
+);
+
+/** @apiDoc {"title":"Delete Document","auth":"role-restricted","description":"Permanently removes the documents record identified by the path parameter. Requires appropriate role."} */
+
+export default router;

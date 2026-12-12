@@ -1,0 +1,147 @@
+import { Router, Request, Response } from 'express';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAuth } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import { taxReturnService } from '../../programs/vita/taxReturn.service';
+
+const logger = createLogger('taxFiling');
+const router = Router();
+
+router.use(requireAuth);
+
+const submitSchema = z.object({
+  taxYear: z.number().int().min(2000).max(2100),
+  formData: z.record(z.unknown()).default({}),
+  preparerId: z.string().optional(),
+});
+
+/** @apiDoc {"title":"List ","auth":"user","description":"Returns a list of taxfiling records in the VITA / Tax domain. No authentication required."} */
+router.get(
+  '/',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId)
+        return res
+          .status(401)
+          .json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
+      const rows = await taxReturnService.getUserTaxReturns(userId);
+      res.json(rows);
+    } catch (error) {
+      logger.error('Failed to list tax filings', {
+        error: safeError(error, 'Internal error'),
+      });
+      res.status(500).json({
+        error: 'Failed to retrieve filings',
+        code: 'DATA_FETCH_ERROR',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Submit","auth":"user","description":"Submits the submit for processing. Requires authentication.","requestShape":{"taxYear":"required","formData":"required","preparerId":"required"}} */
+router.post(
+  '/submit',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId)
+        return res
+          .status(401)
+          .json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
+
+      const parse = submitSchema.safeParse(req.body);
+      if (!parse.success) {
+        return res
+          .status(400)
+          .json({ error: 'Validation failed', details: parse.error.issues });
+      }
+
+      const { taxYear, formData, preparerId } = parse.data;
+
+      const created = await taxReturnService.createFederalReturn({
+        userId,
+        taxYear,
+        formData: formData as Record<string, unknown>,
+        metadata: preparerId ? { preparerId } : {},
+        efileStatus: 'pending',
+      });
+
+      auditLogService
+        .log({
+          userId,
+          action: 'TAX_FILING_SUBMITTED',
+          resource: 'tax_return',
+          req,
+        })
+        .catch((err) => {
+          logger.warn('[taxFiling] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      logger.info('Tax filing submitted', {
+        returnId: created?.id,
+        userId,
+        taxYear,
+      });
+
+      res.status(201).json({
+        returnId: created?.id,
+        taxYear,
+        efileStatus: 'pending',
+        message: 'Tax filing submitted successfully.',
+      });
+    } catch (error) {
+      logger.error('Failed to submit tax filing', {
+        error: safeError(error, 'Internal error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to submit filing', code: 'SUBMIT_ERROR' });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Get Statu","auth":"user","description":"Returns a single status record by the provided identifier. No authentication required."} */
+router.get(
+  '/:returnId/status',
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId)
+        return res
+          .status(401)
+          .json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
+
+      const returnId = String(req.params['returnId'] ?? '');
+      const row = await taxReturnService.getFederalTaxReturnById(returnId);
+
+      if (!row || (row as Record<string, unknown>)['userId'] !== userId) {
+        return res
+          .status(404)
+          .json({ error: 'Filing not found', code: 'NOT_FOUND' });
+      }
+
+      const r = row as Record<string, unknown>;
+      res.json({
+        returnId: r['id'],
+        taxYear: r['taxYear'],
+        efileStatus: r['efileStatus'],
+        status: r['status'],
+      });
+    } catch (error) {
+      logger.error('Failed to fetch filing status', {
+        error: safeError(error, 'Internal error'),
+      });
+      res
+        .status(500)
+        .json({ error: 'Failed to retrieve status', code: 'DATA_FETCH_ERROR' });
+    }
+  }),
+);
+
+export default router;

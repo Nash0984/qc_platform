@@ -1,0 +1,283 @@
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { z } from 'zod';
+import { asyncHandler } from '../middleware/errorHandler';
+import { requireAdmin } from '../middleware/auth';
+import { createLogger } from '../shared/logger.service';
+
+const logger = createLogger('library');
+const router = Router();
+
+const TTL_90_DAYS_SECONDS = 90 * 24 * 60 * 60;
+
+export interface LibraryEntry {
+  label: string;
+  type: 'slide' | 'document';
+  previewUrl?: string;
+  href?: string;
+  meta?: string;
+}
+
+const LibraryEntrySchema = z.object({
+  label: z.string().min(1, 'label is required'),
+  type: z.enum(['slide', 'document']),
+  previewUrl: z.string().optional(),
+  href: z.string().optional(),
+  meta: z.string().optional(),
+});
+
+const VALID_KEY_RE = /^(slide|doc)-\S+$/;
+
+const KV_URL = process.env.REPLIT_DB_URL;
+
+async function kvListKeys(prefix: string): Promise<string[]> {
+  if (!KV_URL) return [];
+  try {
+    const res = await fetch(`${KV_URL}?prefix=${encodeURIComponent(prefix)}`);
+    if (!res.ok) return [];
+    const text = await res.text();
+    return text.trim() ? text.trim().split('\n').filter(Boolean) : [];
+  } catch (err) {
+    logger.warn('KV key list failed', { prefix, error: String(err) });
+    return [];
+  }
+}
+
+async function kvGet(key: string): Promise<string | null> {
+  if (!KV_URL) return null;
+  try {
+    const res = await fetch(`${KV_URL}/${encodeURIComponent(key)}`);
+    if (!res.ok) return null;
+    return await res.text();
+  } catch (err) {
+    logger.warn('KV get failed', { key, error: String(err) });
+    return null;
+  }
+}
+
+async function kvSet(
+  key: string,
+  value: string,
+  ttlSeconds: number,
+): Promise<boolean> {
+  if (!KV_URL) return false;
+  try {
+    const url = `${KV_URL}?ex=${ttlSeconds}`;
+    const body = `${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+    return res.ok;
+  } catch (err) {
+    logger.warn('KV set failed', { key, error: String(err) });
+    return false;
+  }
+}
+
+async function kvDelete(key: string): Promise<boolean> {
+  if (!KV_URL) return false;
+  try {
+    const res = await fetch(`${KV_URL}/${encodeURIComponent(key)}`, {
+      method: 'DELETE',
+    });
+    return res.ok;
+  } catch (err) {
+    logger.warn('KV delete failed', { key, error: String(err) });
+    return false;
+  }
+}
+
+/**
+ * GET /api/library/entries
+ * Returns all library entries from the Replit KV store.
+ * Query params:
+ *   ?type=slide        — only slide-* keys
+ *   ?type=document     — only doc-* keys
+ *   (omit)             — both slide-* and doc-* keys
+ *
+ * Response: { entries: Record<string, LibraryEntry>, kvAvailable: boolean }
+ *
+ * No auth required — entries contain only preview URLs, not user data.
+ */
+router.get(
+  '/entries',
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    if (!KV_URL) {
+      res.json({ entries: {}, kvAvailable: false });
+      return;
+    }
+
+    const type = req.query['type'] as string | undefined;
+    const prefixes =
+      type === 'slide'
+        ? ['slide-']
+        : type === 'document'
+          ? ['doc-']
+          : ['slide-', 'doc-'];
+
+    const entries: Record<string, LibraryEntry> = {};
+
+    for (const prefix of prefixes) {
+      const keys = await kvListKeys(prefix);
+      await Promise.all(
+        keys.map(async (key) => {
+          const raw = await kvGet(key);
+          if (!raw) return;
+          try {
+            entries[key] = JSON.parse(raw) as LibraryEntry;
+          } catch {
+            logger.warn('Library KV entry is not valid JSON', { key });
+          }
+        }),
+      );
+    }
+
+    res.json({ entries, kvAvailable: true });
+  }),
+);
+
+/**
+ * POST /api/library/entries/:key
+ * Create a new library entry (or overwrite an existing one). Admin-gated.
+ * Semantically equivalent to PUT; provided for REST completeness.
+ * Validates the request body against LibraryEntry schema before writing.
+ * Applies a 90-day TTL so stale entries self-expire.
+ *
+ * Key constraints: must match slide-<suffix> or doc-<suffix>.
+ * Response: { success: true, key, entry: LibraryEntry }
+ */
+router.post(
+  '/entries/:key',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const key = String(req.params['key'] ?? '');
+
+    if (!VALID_KEY_RE.test(key)) {
+      res.status(400).json({
+        error: 'Invalid key',
+        message: 'Key must match slide-<suffix> or doc-<suffix>',
+      });
+      return;
+    }
+
+    const parsed = LibraryEntrySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(422).json({
+        error: 'Validation failed',
+        details: parsed.error.issues,
+      });
+      return;
+    }
+
+    if (!KV_URL) {
+      res.status(503).json({ error: 'KV store unavailable' });
+      return;
+    }
+
+    const ok = await kvSet(
+      key,
+      JSON.stringify(parsed.data),
+      TTL_90_DAYS_SECONDS,
+    );
+    if (!ok) {
+      res.status(502).json({ error: 'KV write failed' });
+      return;
+    }
+
+    logger.info('Library entry created', { key, type: parsed.data.type });
+    res.status(201).json({ success: true, key, entry: parsed.data });
+  }),
+);
+
+/**
+ * PUT /api/library/entries/:key
+ * Create or update a single library entry. Admin-gated, rate-limited at the router level.
+ * Validates the request body against LibraryEntry schema before writing.
+ * Applies a 90-day TTL so stale entries self-expire.
+ *
+ * Key constraints: must match slide-<suffix> or doc-<suffix>.
+ * Response: { success: true, key, entry: LibraryEntry }
+ */
+router.put(
+  '/entries/:key',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const key = String(req.params['key'] ?? '');
+
+    if (!VALID_KEY_RE.test(key)) {
+      res.status(400).json({
+        error: 'Invalid key',
+        message: 'Key must match slide-<suffix> or doc-<suffix>',
+      });
+      return;
+    }
+
+    const parsed = LibraryEntrySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(422).json({
+        error: 'Validation failed',
+        details: parsed.error.issues,
+      });
+      return;
+    }
+
+    if (!KV_URL) {
+      res.status(503).json({ error: 'KV store unavailable' });
+      return;
+    }
+
+    const ok = await kvSet(
+      key,
+      JSON.stringify(parsed.data),
+      TTL_90_DAYS_SECONDS,
+    );
+    if (!ok) {
+      res.status(502).json({ error: 'KV write failed' });
+      return;
+    }
+
+    logger.info('Library entry upserted', { key, type: parsed.data.type });
+    res.status(200).json({ success: true, key, entry: parsed.data });
+  }),
+);
+
+/**
+ * DELETE /api/library/entries/:key
+ * Remove a single library entry from the KV store. Admin-gated.
+ *
+ * Key constraints: must match slide-<suffix> or doc-<suffix>.
+ * Response: { success: true, key }
+ */
+router.delete(
+  '/entries/:key',
+  requireAdmin,
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const key = String(req.params['key'] ?? '');
+
+    if (!VALID_KEY_RE.test(key)) {
+      res.status(400).json({
+        error: 'Invalid key',
+        message: 'Key must match slide-<suffix> or doc-<suffix>',
+      });
+      return;
+    }
+
+    if (!KV_URL) {
+      res.status(503).json({ error: 'KV store unavailable' });
+      return;
+    }
+
+    const ok = await kvDelete(key);
+    if (!ok) {
+      res.status(502).json({ error: 'KV delete failed' });
+      return;
+    }
+
+    logger.info('Library entry deleted', { key });
+    res.status(200).json({ success: true, key });
+  }),
+);
+
+export default router;

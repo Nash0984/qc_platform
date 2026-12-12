@@ -1,0 +1,687 @@
+// @adr ADR-025
+// @adr ADR-025b
+// @adr ADR-041
+// @adr ADR-048
+import { asyncHandler } from '../middleware/errorHandler';
+import { Router, type Request, type Response } from 'express';
+import { createLogger } from '../shared/logger.service';
+import { requireRole } from '../middleware/auth';
+import {
+  attachExecutionContext,
+  requireExecutionContext,
+} from '../middleware/executionContext';
+import {
+  listAbawdVerifications,
+  createAbawdVerification,
+  updateAbawdVerification,
+  performSwicaWageCrossmatch,
+  buildDefaultQuarterRange,
+} from '../../programs/snap/abawdVerification.service';
+import { dsaTemplatesService } from '../../compliance/dsa/dsaTemplates.service';
+import { dataGovernanceService } from '../../compliance/reporting/dataGovernance.service';
+import crypto from 'crypto';
+
+const routeLogger = createLogger('abawd-verifications');
+
+import { z } from 'zod';
+import { safeError } from '../utils/safeErrorMessage';
+import { explicitTenantScopeId } from '../middleware/explicitTenantScope';
+import { auditLogService } from '../../compliance/audit/auditLog.service';
+import {
+  isFnsEtActivityCode,
+  FNS_ET_CODE_LIST,
+} from '../../shared/constants/fnsEtActivityCodes';
+
+const AbawdVerificationsPostSchema = z.object({
+  clientCaseId: z.string(),
+  exemptionType: z.string().optional(),
+  exemptionStatus: z.string().optional(),
+  verificationMethod: z.string().optional(),
+  verificationNotes: z.string().optional(),
+  expirationDate: z.string().optional(),
+  renewalRequired: z.boolean().optional(),
+  /**
+   * Two-letter state code used for SWICA wage cross-match (7 CFR 273.24(b)(2)).
+   * When provided together with `ssn`, the system attempts an automatic wage
+   * cross-match before routing to eligibility worker review.
+   */
+  jurisdictionCode: z.string().length(2).optional(),
+  /**
+   * Encrypted or masked SSN for SWICA lookup.
+   * Never logged.  Passed only to the state-specific SWICA adapter.
+   * Omit if the caller cannot safely transmit this value.
+   */
+  ssn: z.string().optional(),
+  /**
+   * Optional quarter range for the SWICA look-back window.
+   * Defaults to the three most recent completed quarters when omitted.
+   */
+  quarterStart: z
+    .string()
+    .regex(/^\d{4}Q[1-4]$/)
+    .optional(),
+  quarterEnd: z
+    .string()
+    .regex(/^\d{4}Q[1-4]$/)
+    .optional(),
+});
+
+const AbawdVerificationsPutSchema = z.object({
+  exemptionStatus: z.string().optional(),
+  exemptionType: z.string().optional(),
+  verificationNotes: z.string().optional(),
+});
+
+const AbawdCertificateSchema = z.object({
+  participantName: z.string(),
+  participantCaseId: z.string(),
+  jurisdictionCode: z.string().max(3),
+  activityTypeCode: z.string().refine(isFnsEtActivityCode, {
+    message: `Invalid E&T activity code. Must be one of: ${FNS_ET_CODE_LIST.join(', ')} (7 CFR 273.7(d)(1))`,
+  }),
+  activityDescription: z.string(),
+  hoursCertified: z.number().positive(),
+  periodStartDate: z.string(),
+  periodEndDate: z.string(),
+  certifyingOfficialName: z.string(),
+  certifyingOfficialTitle: z.string(),
+  certifyingAgencyName: z.string(),
+  stateCitationCode: z.string().default('MD Code, Human Services § 5-101'),
+  federalCitationCode: z.string().default('7 CFR 273.24'),
+  z3TraceId: z.string().optional(),
+  saveRecord: z.boolean().default(true),
+});
+
+const router = Router();
+
+router.use(attachExecutionContext);
+
+/**
+ * Allowlist sanitizer for SWICA cross-match response.
+ *
+ * Ensures only explicitly mapped fields from the service return value are
+ * serialised. Prevents accidental echo-back if the service adds a new field
+ * that contains PII (e.g. SSN or raw wage details).
+ *
+ * Regulatory basis: IRS Pub 1075 §9.3.16.6 / 7 CFR 273.2(f)(8)(i).
+ */
+const SWICA_CROSSMATCH_SAFE_FIELDS = new Set<string>([
+  'verificationStatus',
+  'wageCrossmatchStub',
+  'totalHoursReported',
+  'jurisdictionCode',
+  'quarterRange',
+  'wageRecords',
+  'employerNames',
+  'hasZ3WageAssertions',
+  'z3WageAssertionCount',
+]);
+
+function sanitizeSwicaCrossmatchResponse(
+  raw: unknown,
+): Record<string, unknown> {
+  const safe: Record<string, unknown> = {};
+  if (raw === null || typeof raw !== 'object') return safe;
+  const obj = raw as Record<string, unknown>;
+  for (const key of SWICA_CROSSMATCH_SAFE_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      safe[key] = obj[key];
+    }
+  }
+  return safe;
+}
+
+function mapAbawdStatus(
+  row: Record<string, unknown>,
+): 'exempt' | 'compliant' | 'non-compliant' | 'pending' {
+  if (row.isExempt) return 'exempt';
+  const code = (
+    (row.abawdStatusCode as string | undefined) || ''
+  ).toLowerCase();
+  const status = ((row.abawdStatus as string | undefined) || '').toLowerCase();
+  if (code === 'co' || status.includes('compliant')) return 'compliant';
+  if (
+    code === 'nc' ||
+    status.includes('non-compliant') ||
+    status.includes('noncompliant')
+  )
+    return 'non-compliant';
+  if (code === 'ex' || status.includes('exempt')) return 'exempt';
+  return 'pending';
+}
+
+function mapToAbawdCase(row: Record<string, unknown>) {
+  const now = new Date();
+  const lastVerification =
+    (row.effectiveBeginDate as string | undefined) ||
+    (row.createdAt as Date | undefined)?.toISOString().split('T')[0] ||
+    now.toISOString().split('T')[0];
+  const nextDue = new Date(lastVerification);
+  nextDue.setMonth(nextDue.getMonth() + 3);
+
+  return {
+    id: String(row.id),
+    caseNumber: row.caseNumber || `ABAWD-${row.id}`,
+    clientName: `Client ${row.caseNumber || row.id}`,
+    county: row.tenantId || 'Unknown',
+    workRequirementStatus: mapAbawdStatus(row),
+    monthsRemaining: row.workRequirementMonthsRemaining ?? 0,
+    lastVerificationDate: lastVerification,
+    nextVerificationDue: nextDue.toISOString().split('T')[0],
+    exemptionType: row.exemptionReason || row.exemptionReasonCode || undefined,
+    programEnrollments: ['SNAP'],
+    workActivityType: row.workProgram || 'Not specified',
+    hoursThisMonth: row.workHoursPerWeek
+      ? Math.round((row.workHoursPerWeek as number) * 4.33)
+      : 0,
+    etProvider: null,
+    clientCaseId: row.caseNumber || `ABAWD-${row.id}`,
+    exemptionStatus: row.isExempt
+      ? 'verified'
+      : mapAbawdStatus(row) === 'pending'
+        ? 'pending'
+        : 'verified',
+    verificationMethod: 'database_check',
+    verifiedBy: 'system',
+    verificationDate: lastVerification,
+    expirationDate: row.exemptionStartDate
+      ? (() => {
+          const d = new Date(row.exemptionStartDate as string);
+          d.setFullYear(d.getFullYear() + 1);
+          return d.toISOString().split('T')[0];
+        })()
+      : undefined,
+    renewalRequired: !row.isExempt,
+    verificationNotes: row.workProgram
+      ? `Work program: ${row.workProgram}`
+      : undefined,
+    createdAt:
+      (row.createdAt as Date | undefined)?.toISOString() || now.toISOString(),
+    updatedAt:
+      (row.updatedAt as Date | undefined)?.toISOString() || now.toISOString(),
+  };
+}
+
+/** @apiDoc {"title":"List ","auth":"role-restricted","description":"Returns a list of abawdverifications records in the Other domain. Requires appropriate role."} */
+router.get(
+  '/',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const rows = await listAbawdVerifications();
+      const result = rows.map(mapToAbawdCase);
+      res.json(result);
+    } catch (error) {
+      routeLogger.error('Error fetching ABAWD verifications', {
+        action: 'fetchAbawdVerifications',
+        route: '/api/abawd-verifications',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch work requirement verifications',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Generate ABAWD Work Certificate","auth":"role-restricted","description":"Generates an official ABAWD work participation certificate (7 CFR 273.24) from the DSA template engine, optionally persisting the record."} */
+router.post(
+  '/certificate',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const parsed = AbawdCertificateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request',
+          details: parsed.error.issues,
+        });
+      }
+
+      const submissionId = crypto.randomUUID();
+      const certificationDate = new Date().toISOString().slice(0, 10);
+
+      const payload = dsaTemplatesService.generateAbawdWorkCertificateTemplate({
+        ...parsed.data,
+        submissionId,
+        certificationDate,
+      });
+
+      let savedId: number | null = null;
+      let agreementCode: string | null = null;
+
+      if (parsed.data.saveRecord) {
+        const tenantId = explicitTenantScopeId(
+          requireExecutionContext().tenantId,
+        );
+        if (!tenantId) {
+          return res.status(403).json({
+            success: false,
+            error: 'Tenant context is required to save this agreement',
+            code: 'TENANT_SCOPE_REQUIRED',
+          });
+        }
+        try {
+          const saved = await dataGovernanceService.createDataSharingAgreement({
+            tenantId,
+            agreementName: payload.agreementName,
+            agreementType: 'ABAAWDWorkCertificate',
+            sourceAgency: parsed.data.certifyingAgencyName,
+            destinationAgency: 'FNS / SNAP State Agency',
+            dataCategories: payload.metadata.dataCategories,
+            legalAuthority: payload.metadata.legalAuthority,
+            effectiveDate: payload.metadata.effectiveDate,
+            expirationDate: payload.metadata.expirationDate,
+            generatedFromTemplate: true,
+            templateType: 'ABAAWDWorkCertificate',
+            templateVariables: parsed.data as Record<string, unknown>,
+            documentContent: payload.markdownContent,
+            counterparty: parsed.data.participantName,
+            orgId: parsed.data.participantCaseId,
+            createdBy: (req as Request & { user?: { id: string } }).user?.id,
+          });
+          savedId = saved.id;
+          agreementCode = saved.agreementCode;
+
+          await dataGovernanceService.updateDataSharingAgreement(savedId, {
+            status: 'ACTIVE',
+          });
+        } catch (saveErr) {
+          routeLogger.warn('Failed to save ABAWD certificate record', {
+            error: saveErr,
+          });
+        }
+      }
+
+      await auditLogService
+        .logSensitiveAccess(
+          String(
+            (req as Request & { user?: { id: string } }).user?.id ??
+              'eligibility-worker',
+          ),
+          'abawd_certificate',
+          'certificate_generated',
+          ['abawd_work_activity', 'participant_case'],
+          req,
+        )
+        .catch((err) => {
+          routeLogger.warn('[abawdVerifications] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      return res.status(201).json({
+        success: true,
+        data: {
+          submissionId,
+          agreementCode: agreementCode || payload.agreementCode,
+          savedId,
+          certificateMarkdown: payload.markdownContent,
+          metadata: payload.metadata,
+          participantName: parsed.data.participantName,
+          participantCaseId: parsed.data.participantCaseId,
+          hoursCertified: parsed.data.hoursCertified,
+          activityTypeCode: parsed.data.activityTypeCode,
+          periodStartDate: parsed.data.periodStartDate,
+          periodEndDate: parsed.data.periodEndDate,
+          certificationDate,
+          legalCitation: `${parsed.data.federalCitationCode}; ${parsed.data.stateCitationCode}`,
+        },
+      });
+    } catch (error) {
+      routeLogger.error('Error generating ABAWD certificate', {
+        error: safeError(error, 'Internal server error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to generate work participation certificate',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Create ","auth":"role-restricted","description":"Creates a new abawdverifications record. Performs automatic SWICA wage cross-match (7 CFR 273.24(b)(2)) when jurisdictionCode + ssn are supplied; routes to manual review when stub data is returned.","requestShape":{"clientCaseId":"required","jurisdictionCode":"optional — enables SWICA cross-match","ssn":"optional — masked/encrypted SSN for SWICA lookup (never logged)","exemptionType":"optional","exemptionStatus":"optional","verificationMethod":"optional","verificationNotes":"optional","expirationDate":"optional","renewalRequired":"optional","quarterStart":"optional — YYYYQN format","quarterEnd":"optional — YYYYQN format"}} */
+router.post(
+  '/',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const _parsed0 = AbawdVerificationsPostSchema.safeParse(req.body);
+      if (!_parsed0.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed0.error.issues,
+        });
+      const {
+        clientCaseId,
+        exemptionType,
+        exemptionStatus,
+        jurisdictionCode,
+        ssn,
+        quarterStart,
+        quarterEnd,
+      } = _parsed0.data;
+
+      if (!clientCaseId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'clientCaseId is required' });
+      }
+
+      // ── SWICA Wage Cross-Match (7 CFR 273.24(b)(2)) ──────────────────────────
+      // Attempt an automatic wage cross-match when the caller supplies both
+      // jurisdictionCode and ssn.  The cross-match determines the initial verification
+      // status of the record without requiring eligibility worker manual attestation:
+      //
+      //   auto_verified      → abawdStatusCode = 'CO' (compliant)
+      //   insufficient_hours → abawdStatusCode = 'NC' (non-compliant)
+      //   manual_review      → abawdStatusCode = 'PE' (pending — stub data)
+      //   no_adapter         → abawdStatusCode = 'PE' (pending — no state integration)
+      //   not attempted      → abawdStatusCode derived from request body as before
+      //
+      // The cross-match result is included in the response under `swicaCrossmatch`
+      // so the caller (portal or upstream pipeline) can react accordingly.
+      let swicaCrossmatch: Awaited<
+        ReturnType<typeof performSwicaWageCrossmatch>
+      > | null = null;
+
+      if (jurisdictionCode && ssn) {
+        const quarterRange =
+          quarterStart && quarterEnd
+            ? { startQuarter: quarterStart, endQuarter: quarterEnd }
+            : buildDefaultQuarterRange();
+
+        try {
+          swicaCrossmatch = await performSwicaWageCrossmatch({
+            ssn,
+            jurisdictionCode: jurisdictionCode,
+            caseId: parseInt(clientCaseId, 10) || 0,
+            quarterRange,
+          });
+
+          routeLogger.info('SWICA wage cross-match complete', {
+            jurisdictionCode,
+            caseId: clientCaseId,
+            verificationStatus: swicaCrossmatch.verificationStatus,
+            wageCrossmatchStub: swicaCrossmatch.wageCrossmatchStub,
+            totalHoursReported: swicaCrossmatch.totalHoursReported,
+          });
+        } catch (swicaErr) {
+          // Non-fatal: SWICA lookup failure degrades to pending/manual review.
+          routeLogger.warn(
+            'SWICA wage cross-match failed — proceeding with manual review',
+            {
+              jurisdictionCode,
+              caseId: clientCaseId,
+              error: safeError(swicaErr, 'SWICA lookup error'),
+            },
+          );
+        }
+      }
+
+      // ── Derive ABAWD status from cross-match result ───────────────────────────
+      let abawdStatusCode: string;
+      let abawdStatus: string;
+
+      if (swicaCrossmatch) {
+        switch (swicaCrossmatch.verificationStatus) {
+          case 'auto_verified':
+            abawdStatusCode = 'CO';
+            abawdStatus = 'Compliant';
+            break;
+          case 'insufficient_hours':
+            abawdStatusCode = 'NC';
+            abawdStatus = 'Non-Compliant';
+            break;
+          case 'manual_review':
+          case 'no_adapter':
+          default:
+            abawdStatusCode = 'PE';
+            abawdStatus = 'Pending';
+        }
+      } else {
+        // No SWICA data — derive from request body fields as before.
+        const isExemptFallback =
+          exemptionStatus === 'verified' || exemptionType !== undefined;
+        abawdStatusCode = isExemptFallback ? 'EX' : 'PE';
+        abawdStatus = isExemptFallback ? 'Exempt' : 'Pending';
+      }
+
+      const isExempt = abawdStatusCode === 'EX';
+      const ctx = requireExecutionContext();
+
+      const inserted = await createAbawdVerification({
+        tenantId: ctx.tenantId,
+        individualId: clientCaseId,
+        caseNumber: clientCaseId,
+        abawdStatusCode,
+        abawdStatus,
+        isAbawd: true,
+        isExempt,
+        exemptionReasonCode: exemptionType || null,
+        exemptionReason: exemptionType || null,
+        exemptionStartDate: new Date().toISOString().split('T')[0],
+        workRequirementMonthsRemaining: 36,
+        workRequirementMonthsUsed: 0,
+        effectiveBeginDate: new Date().toISOString().split('T')[0],
+      } as Parameters<typeof createAbawdVerification>[0]);
+
+      auditLogService
+        .log({
+          userId: req.user?.id || 'system',
+          action: 'ABAWD_VERIFICATION_CREATED',
+          resource: 'abawd_verification',
+          req,
+        })
+        .catch((err) => {
+          routeLogger.warn('[abawdVerifications] operation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+
+      const responseBody: Record<string, unknown> = mapToAbawdCase(inserted);
+
+      if (swicaCrossmatch) {
+        responseBody.swicaCrossmatch = {
+          verificationStatus: swicaCrossmatch.verificationStatus,
+          wageCrossmatchStub: swicaCrossmatch.wageCrossmatchStub,
+          totalHoursReported: swicaCrossmatch.totalHoursReported,
+          jurisdictionCode: swicaCrossmatch.jurisdictionCode,
+          quarterRange: swicaCrossmatch.quarterRange,
+          wageRecordCount: swicaCrossmatch.wageRecords.length,
+          hasZ3WageAssertions: swicaCrossmatch.z3WageAssertions !== null,
+          z3WageAssertionCount: swicaCrossmatch.z3WageAssertions?.length ?? 0,
+        };
+      }
+
+      res.status(201).json(sanitizeSwicaCrossmatchResponse(responseBody));
+    } catch (error) {
+      routeLogger.error('Error creating ABAWD verification', {
+        action: 'createAbawdVerification',
+        route: '/api/abawd-verifications',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to create work requirement verification',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"Replace ","auth":"role-restricted","description":"Replaces the abawdverifications record identified by the path parameter. Requires appropriate role.","requestShape":{"exemptionStatus":"required","exemptionType":"required","verificationNotes":"required"}} */
+router.put(
+  '/:id',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const idParam = req.params.id;
+      const id = parseInt(Array.isArray(idParam) ? idParam[0] : idParam);
+      if (isNaN(id)) {
+        return res.status(400).json({ success: false, error: 'Invalid ID' });
+      }
+
+      const updates: Record<string, unknown> = {};
+      const _parsed1 = AbawdVerificationsPutSchema.safeParse(req.body);
+      if (!_parsed1.success)
+        return res.status(422).json({
+          success: false,
+          error: 'Invalid request body',
+          details: _parsed1.error.issues,
+        });
+      const {
+        exemptionStatus,
+        exemptionType,
+        verificationNotes: _verificationNotes,
+      } = req.body;
+
+      if (exemptionStatus !== undefined) {
+        const isExempt = exemptionStatus === 'verified';
+        updates.isExempt = isExempt;
+        updates.abawdStatusCode = isExempt
+          ? 'EX'
+          : exemptionStatus === 'denied'
+            ? 'NC'
+            : 'PE';
+        updates.abawdStatus = isExempt
+          ? 'Exempt'
+          : exemptionStatus === 'denied'
+            ? 'Non-Compliant'
+            : 'Pending';
+      }
+
+      if (exemptionType !== undefined) {
+        updates.exemptionReasonCode = exemptionType;
+        updates.exemptionReason = exemptionType;
+      }
+
+      if (Object.keys(updates).length === 0) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'No valid update fields provided' });
+      }
+
+      updates.updatedAt = new Date();
+
+      const updated = await updateAbawdVerification(id, updates);
+
+      if (!updated) {
+        return res.status(404).json({
+          success: false,
+          error: 'Work requirement verification not found',
+        });
+      }
+
+      res.json(mapToAbawdCase(updated));
+    } catch (error) {
+      routeLogger.error('Error updating ABAWD verification', {
+        action: 'updateAbawdVerification',
+        route: '/api/abawd-verifications/:id',
+        error: safeError(error, 'Internal server error'),
+      });
+      res.status(500).json({
+        success: false,
+        error: 'Failed to update work requirement verification',
+      });
+    }
+  }),
+);
+
+/** @apiDoc {"title":"SWICA Wage Cross-Match for ABAWD Case","auth":"role-restricted","description":"Runs a SWICA wage cross-match for the given ABAWD case and returns structured wage evidence including verification status, total hours reported, quarter range, and employer names. All SWICA adapters in this environment are stubs per 7 CFR 273.24(b)(2). Role-gated to eligibility worker and supervisor roles.","requestShape":{"jurisdictionCode":"optional query param — two-letter state code; defaults to MD"}} */
+router.get(
+  '/:id/swica-crossmatch',
+  requireRole(
+    'eligibility_worker',
+    'supervisor',
+    'program_admin',
+  ),
+  asyncHandler(async (req: Request, res: Response) => {
+    const idParam = req.params.id;
+    const rawState = req.query.jurisdictionCode as string | undefined;
+    if (!rawState) {
+      return res.status(400).json({
+        success: false,
+        error: 'jurisdictionCode query parameter is required',
+      });
+    }
+    const jurisdictionCode = rawState.trim().toUpperCase().slice(0, 3);
+
+    const caseId = parseInt(Array.isArray(idParam) ? idParam[0] : idParam, 10);
+    if (isNaN(caseId)) {
+      return res.status(400).json({ success: false, error: 'Invalid case ID' });
+    }
+
+    const quarterRange = buildDefaultQuarterRange();
+
+    try {
+      const result = await performSwicaWageCrossmatch({
+        ssn: 'SWICA_STUB',
+        jurisdictionCode: jurisdictionCode,
+        caseId,
+        quarterRange,
+      });
+
+      const employerNames = [
+        ...new Set(
+          result.wageRecords.map((r) => r.employerName).filter(Boolean),
+        ),
+      ];
+
+      routeLogger.info('SWICA cross-match panel lookup', {
+        caseId,
+        jurisdictionCode,
+        verificationStatus: result.verificationStatus,
+        wageCrossmatchStub: result.wageCrossmatchStub,
+        totalHoursReported: result.totalHoursReported,
+      });
+
+      return res.json({
+        verificationStatus: result.verificationStatus,
+        wageCrossmatchStub: result.wageCrossmatchStub,
+        totalHoursReported: result.totalHoursReported,
+        jurisdictionCode: result.jurisdictionCode,
+        quarterRange: result.quarterRange,
+        wageRecords: result.wageRecords.map((r) => ({
+          employerName: r.employerName,
+          quarterYear: r.quarterYear,
+          wagesEarned: r.wagesEarned,
+          hoursWorked: r.hoursWorked ?? 0,
+          stub: r.stub,
+        })),
+        employerNames,
+        hasZ3WageAssertions: result.z3WageAssertions !== null,
+      });
+    } catch (error) {
+      routeLogger.error('SWICA cross-match panel lookup failed', {
+        caseId,
+        jurisdictionCode,
+        error: safeError(error, 'SWICA lookup error'),
+      });
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to fetch SWICA cross-match data',
+      });
+    }
+  }),
+);
+
+export default router;

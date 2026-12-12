@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  getLifecycleOperation,
+  LifecycleError,
+  lifecycleManifest,
+} from './lifecycle';
+
+test('non-RAC reference publication remains explicitly unresolved', () => {
+  for (const id of ['benefit-programs', 'program-parameters'] as const) {
+    const domain = lifecycleManifest.referenceDomains.find(
+      (candidate) => candidate.id === id,
+    );
+    assert.ok(domain);
+    assert.match(domain.handler, /unresolved/u);
+  }
+  assert.throws(
+    () => getLifecycleOperation('db:reference:reconcile'),
+    (error: unknown) =>
+      error instanceof LifecycleError && error.code === 'UNKNOWN_OPERATION',
+  );
+});

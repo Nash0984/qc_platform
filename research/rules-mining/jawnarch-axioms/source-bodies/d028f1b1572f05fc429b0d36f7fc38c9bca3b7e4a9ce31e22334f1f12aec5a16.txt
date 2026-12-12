@@ -1,0 +1,6 @@
+-- Application reads only. Publication authority, row policies, and ownership
+-- remain unchanged.
+GRANT SELECT ON TABLE
+  jawn_iee.benefit_programs,
+  jawn_iee.rac_rules
+  TO jawn_iee_runtime;

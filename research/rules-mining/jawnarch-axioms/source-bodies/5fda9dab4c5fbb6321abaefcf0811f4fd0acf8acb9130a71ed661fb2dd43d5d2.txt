@@ -1,0 +1,43 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { rm } from 'node:fs/promises';
+
+const artifactDir = path.dirname(fileURLToPath(import.meta.url));
+
+async function buildAll() {
+  const distDir = path.resolve(artifactDir, 'dist');
+  await rm(distDir, { recursive: true, force: true });
+
+  await build({
+    entryPoints: [path.resolve(artifactDir, 'source/api/index.ts')],
+    platform: 'node',
+    // Externalize all node_modules — they are loaded at runtime from the
+    // installed package directory. This matches the original JAWN esbuild
+    // strategy and avoids bundling native/WASM packages that can't be bundled.
+    packages: 'external',
+    bundle: true,
+    format: 'esm',
+    minify: true,
+    splitting: true,
+    sourcemap: 'linked',
+    outdir: distDir,
+    outExtension: { '.js': '.mjs' },
+    logLevel: 'info',
+    // Make CJS-only packages (e.g. express v4) work inside an ESM output file.
+    banner: {
+      js: `import { createRequire as __bannerCrReq } from 'node:module';
+import __bannerPath from 'node:path';
+import __bannerUrl from 'node:url';
+globalThis.require = __bannerCrReq(import.meta.url);
+globalThis.__filename = __bannerUrl.fileURLToPath(import.meta.url);
+globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
+`,
+    },
+  });
+}
+
+buildAll().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

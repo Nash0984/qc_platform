@@ -1,0 +1,44 @@
+import type { Request, Response } from 'express';
+
+/**
+ * Normalize a tenant identifier supplied by an authenticated product context.
+ * This deliberately has no product, jurisdiction, or "default" fallback.
+ */
+export function explicitTenantScopeId(
+  tenantId: string | null | undefined,
+): string | undefined {
+  const normalized = tenantId?.trim();
+  return normalized || undefined;
+}
+
+export function requireUserTenantScope(
+  req: Request,
+  res: Response,
+): string | undefined {
+  const tenantId = explicitTenantScopeId(req.user?.tenantId);
+  if (!tenantId) {
+    res.status(403).json({
+      success: false,
+      error: 'Tenant context is required for this operation',
+      code: 'TENANT_SCOPE_REQUIRED',
+    });
+    return undefined;
+  }
+  return tenantId;
+}
+
+export function requireResolvedTenantScope(
+  req: Request,
+  res: Response,
+): string | undefined {
+  const tenantId = explicitTenantScopeId(req.tenant?.tenant.id);
+  if (!tenantId) {
+    res.status(403).json({
+      success: false,
+      error: 'Resolved tenant context is required for this operation',
+      code: 'TENANT_SCOPE_REQUIRED',
+    });
+    return undefined;
+  }
+  return tenantId;
+}

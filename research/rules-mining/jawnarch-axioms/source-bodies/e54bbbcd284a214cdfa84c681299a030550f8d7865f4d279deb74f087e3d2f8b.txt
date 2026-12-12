@@ -1,0 +1,79 @@
+/**
+ * jargonTerms.service.ts
+ *
+ * Single DB-backed source of truth for jargon enforcement rules.
+ *
+ * Replaces the retired KNOWN_BAD hardcoded array that previously lived in
+ * api/routes/utils/jargonRules.ts.  All enforcement paths (the /jargon-rules
+ * API endpoint, the notice-generation jargon scanner, and future consumers)
+ * call getJargonRules() here.  Admin writes via POST /api/plain-language/dictionary
+ * go directly to plain_language_dictionary — the same table this service reads —
+ * so newly added terms are enforced without a code deploy.
+ *
+ */
+
+import { db } from '../../api/db';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../api/shared/logger.service';
+
+const log = createLogger('jargonTerms');
+
+export interface JargonRule {
+  term: string;
+  reason: string;
+  plainAlt: string;
+  severity: 'error' | 'warning';
+}
+
+/**
+ * Returns jargon enforcement rules only for the given tenant. No cross-tenant
+ * or global fallback is used.
+ */
+export async function getJargonRules(tenantId: string): Promise<JargonRule[]> {
+  try {
+    const result = await db.execute(sql`
+      SELECT complex_term, plain_alternative, usage_context, severity
+      FROM plain_language_dictionary
+      WHERE tenant_id = ${tenantId}
+        AND is_active = true
+      ORDER BY complex_term
+    `);
+
+    const seenTerms = new Set<string>();
+    const rules: JargonRule[] = [];
+
+    for (const row of result.rows) {
+      const r = row as Record<string, unknown>;
+      const lowerTerm = (r.complex_term as string).toLowerCase();
+      if (seenTerms.has(lowerTerm)) continue;
+      seenTerms.add(lowerTerm);
+
+      rules.push({
+        term: r.complex_term as string,
+        reason:
+          (r.usage_context as string | null) ??
+          'Plain language alternative required',
+        plainAlt: r.plain_alternative as string,
+        severity: ((r.severity as string | null) ?? 'warning') as
+          'error' | 'warning',
+      });
+    }
+
+    return rules;
+  } catch (err) {
+    log.error('Failed to load jargon rules from DB — returning empty list', {
+      tenantId,
+      err: String(err),
+    });
+    return [];
+  }
+}
+
+/**
+ * Returns just the plain term strings for simple membership checks.
+ * Useful for lightweight "does this text contain jargon?" guards.
+ */
+export async function getJargonTerms(tenantId: string): Promise<string[]> {
+  const rules = await getJargonRules(tenantId);
+  return rules.map((r) => r.term);
+}

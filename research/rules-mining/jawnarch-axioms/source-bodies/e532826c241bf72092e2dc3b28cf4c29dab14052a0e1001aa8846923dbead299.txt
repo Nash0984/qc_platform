@@ -1,0 +1,480 @@
+/**
+ * Seed: public_notice_templates
+ *
+ * Populates plain-language notice explainer content for all 11 JAWN jurisdictions:
+ * US (federal fallback), MD, UT, IN, MI, PA, PHL, VA, CA, DC, NM.
+ *
+ * 7 notice types per jurisdiction:
+ *   APPROVAL, DENIAL, RECERTIFICATION, REDUCTION, TERMINATION,
+ *   VERIFICATION_REQUEST, NOMI
+ *
+ * All entries are idempotent (ON CONFLICT (jurisdiction_code, notice_type) DO UPDATE SET
+    title = EXCLUDED.title,
+    body_html = EXCLUDED.body_html,
+    is_active = EXCLUDED.is_active,
+    updated_at = EXCLUDED.updated_at via unique check on
+ * jurisdiction_code + notice_type).
+ */
+
+import { db } from '../../infrastructure/database';
+import { sql } from 'drizzle-orm';
+import { createLogger } from '../../shared/logger.service';
+import { JURISDICTION_CONTACTS_MAP } from '../../config/jurisdictionContacts';
+
+const logger = createLogger('seedPublicNoticeTemplates');
+
+interface NoticeEntry {
+  jurisdictionCode: string;
+  noticeType: string;
+  noticeCode: string;
+  plainLanguageTitle: string;
+  whatItMeans: string;
+  whatToDoNext: string;
+  importantDeadlines: {
+    deadlines: Array<{ description: string; daysFrom: number }>;
+  };
+  appealRights: string;
+  appealHotline: string;
+  sortOrder: number;
+}
+
+function buildJurisdictionNotices(params: {
+  code: string;
+  agency: string;
+  hotline: string;
+  appealDays: number;
+  codePrefix: string;
+  cashProgram: string;
+  appealWindowNote?: string;
+}): NoticeEntry[] {
+  const { code, agency, hotline, appealDays, codePrefix, appealWindowNote } =
+    params;
+  const window = appealWindowNote || `within ${appealDays} days of this notice`;
+  return [
+    {
+      jurisdictionCode: code,
+      noticeType: 'APPROVAL',
+      noticeCode: `${codePrefix}-APPR`,
+      plainLanguageTitle: 'Your Benefits Were Approved',
+      whatItMeans: `Your application for benefits has been reviewed and approved by ${agency}. You will begin receiving benefits as described in this notice. The amount is based on your household size, income, and allowable deductions.`,
+      whatToDoNext:
+        'Your benefits will begin on the date shown in this notice. Report any changes in income, household size, or address within 10 days to avoid overpayments or an interruption of benefits.',
+      importantDeadlines: {
+        deadlines: [
+          {
+            description: 'Report changes to your household within 10 days',
+            daysFrom: 10,
+          },
+          { description: 'Renewal due', daysFrom: 180 },
+        ],
+      },
+      appealRights: `If you disagree with the benefit amount, you have the right to request a fair hearing ${window}. Contact your local office or call ${hotline}.`,
+      appealHotline: hotline,
+      sortOrder: 1,
+    },
+    {
+      jurisdictionCode: code,
+      noticeType: 'DENIAL',
+      noticeCode: `${codePrefix}-DENY`,
+      plainLanguageTitle: 'Your Application Was Denied',
+      whatItMeans: `After reviewing your application, ${agency} was unable to approve your benefits at this time. The specific reason is listed in your notice. Common reasons include income exceeding the limit, missing documents, or not meeting program requirements.`,
+      whatToDoNext:
+        'Read the denial reason carefully. If you believe the decision is wrong, you can request a fair hearing. If you were denied for missing documents, you may be able to reapply with the correct information.',
+      importantDeadlines: {
+        deadlines: [
+          { description: 'Request a fair hearing', daysFrom: appealDays },
+          { description: 'Reapply if circumstances change', daysFrom: 30 },
+        ],
+      },
+      appealRights: `You have the right to request a fair hearing ${window}. During the hearing, you can present evidence and have someone represent you. Call ${hotline} to request a hearing.`,
+      appealHotline: hotline,
+      sortOrder: 2,
+    },
+    {
+      jurisdictionCode: code,
+      noticeType: 'RECERTIFICATION',
+      noticeCode: `${codePrefix}-RECERT`,
+      plainLanguageTitle: 'Time to Renew Your Benefits',
+      whatItMeans: `Your current benefit period with ${agency} is ending soon. You need to complete a renewal to continue receiving benefits. This is a routine process that happens periodically to verify your eligibility.`,
+      whatToDoNext:
+        'Complete and return the renewal form before the deadline. You may need to provide updated proof of income, identity, and household information. You can submit documents online, by mail, or in person.',
+      importantDeadlines: {
+        deadlines: [
+          { description: 'Return renewal form', daysFrom: 30 },
+          { description: 'Complete interview if required', daysFrom: 30 },
+        ],
+      },
+      appealRights: `If your benefits are reduced or terminated after renewal, you may request a fair hearing ${window}. If you request a hearing before your current benefit approval period ends, benefits may continue pending the hearing.`,
+      appealHotline: hotline,
+      sortOrder: 3,
+    },
+    {
+      jurisdictionCode: code,
+      noticeType: 'REDUCTION',
+      noticeCode: `${codePrefix}-REDUC`,
+      plainLanguageTitle: 'Your Benefits Are Being Reduced',
+      whatItMeans: `Your benefit amount from ${agency} is being lowered. This could be due to a change in your income, household size, or a program rule change. The new amount and effective date are listed in your notice.`,
+      whatToDoNext:
+        'Review the reason for the reduction. If you reported a change, verify the information is correct. If you did not report a change and believe this is an error, contact your eligibility worker immediately.',
+      importantDeadlines: {
+        deadlines: [
+          {
+            description: 'Request a fair hearing to continue current benefits',
+            daysFrom: 10,
+          },
+          { description: 'Request a fair hearing', daysFrom: appealDays },
+        ],
+      },
+      appealRights: `You may request a fair hearing ${window}. IMPORTANT: If you request a hearing within 10 days of this notice, your benefits may continue at the current amount until the hearing decision. Call ${hotline}.`,
+      appealHotline: hotline,
+      sortOrder: 4,
+    },
+    {
+      jurisdictionCode: code,
+      noticeType: 'TERMINATION',
+      noticeCode: `${codePrefix}-TERM`,
+      plainLanguageTitle: 'Your Benefits Are Being Stopped',
+      whatItMeans: `Your benefits from ${agency} will end on the date shown in this notice. This may be due to exceeding income limits, not completing your renewal, moving out of the coverage area, or other eligibility changes.`,
+      whatToDoNext:
+        'Read the reason carefully. If you believe this is an error, contact your eligibility worker immediately. You may also request a fair hearing to dispute this decision.',
+      importantDeadlines: {
+        deadlines: [
+          {
+            description: 'Request a fair hearing to continue current benefits',
+            daysFrom: 10,
+          },
+          { description: 'Request a fair hearing', daysFrom: appealDays },
+        ],
+      },
+      appealRights: `You may request a fair hearing ${window}. If you request a hearing within 10 days of this notice, your benefits may continue until the hearing decision. Call ${hotline}.`,
+      appealHotline: hotline,
+      sortOrder: 5,
+    },
+    {
+      jurisdictionCode: code,
+      noticeType: 'VERIFICATION_REQUEST',
+      noticeCode: `${codePrefix}-VERIF`,
+      plainLanguageTitle: 'We Need More Information From You',
+      whatItMeans: `${agency} needs additional documents or information to process your application or continue your benefits. The specific items needed are listed in your notice.`,
+      whatToDoNext: `Gather the requested documents and submit them before the deadline. You can submit by mail, fax, online upload, or in person at your local office. Call ${hotline} if you cannot get a document.`,
+      importantDeadlines: {
+        deadlines: [
+          { description: 'Submit requested documents', daysFrom: 10 },
+        ],
+      },
+      appealRights: `If your application is denied or benefits are reduced because of missing documents, you may request a fair hearing ${window}. Call ${hotline}.`,
+      appealHotline: hotline,
+      sortOrder: 6,
+    },
+    {
+      jurisdictionCode: code,
+      noticeType: 'NOMI',
+      noticeCode: `${codePrefix}-NOMI`,
+      plainLanguageTitle: 'Notice of Missed Interview',
+      whatItMeans: `You missed a scheduled interview for your benefits application or renewal with ${agency}. An interview is required to complete processing of your case.`,
+      whatToDoNext: `Contact your local ${agency} office immediately to reschedule. If you had a good reason for missing the interview (illness, work conflict, transportation), explain this when you call ${hotline}. Your application may be denied if you do not reschedule.`,
+      importantDeadlines: {
+        deadlines: [
+          {
+            description: 'Contact office to reschedule interview',
+            daysFrom: 10,
+          },
+        ],
+      },
+      appealRights: `If your case is closed due to a missed interview, you may request a fair hearing ${window}. Call ${hotline}.`,
+      appealHotline: hotline,
+      sortOrder: 7,
+    },
+  ];
+}
+
+/**
+ * Generates a SNAP_APPROVAL notice entry for a jurisdiction.
+ *
+ * SNAP delivers benefits via Electronic Benefits Transfer (EBT) card. The
+ * "watch for your EBT card" language is correct for SNAP but must never
+ * appear in APPROVAL notices for programs that do not use EBT cards
+ * (Medicaid, TANF, LIHEAP, LIHEAP/OHEP, Section 8, etc.).
+ *
+ * The generic APPROVAL template produced by buildJurisdictionNotices uses
+ * program-neutral language; this helper produces the SNAP-specific variant
+ * under the dedicated SNAP_APPROVAL notice type.
+ *
+ * Authority: 7 CFR § 273.10(f) (SNAP approval notice requirements).
+ */
+function buildSnapApprovalNotice(params: {
+  code: string;
+  agency: string;
+  hotline: string;
+  appealDays: number;
+  codePrefix: string;
+  appealWindowNote?: string;
+}): NoticeEntry {
+  const { code, agency, hotline, appealDays, codePrefix, appealWindowNote } =
+    params;
+  const window = appealWindowNote || `within ${appealDays} days of this notice`;
+  return {
+    jurisdictionCode: code,
+    noticeType: 'SNAP_APPROVAL',
+    noticeCode: `${codePrefix}-SNAP-APPR`,
+    plainLanguageTitle: 'Your SNAP Food Benefits Were Approved',
+    whatItMeans: `Your application for SNAP food benefits has been reviewed and approved by ${agency}. You will begin receiving benefits as described in this notice. The amount is based on your household size, income, and allowable deductions.`,
+    whatToDoNext:
+      'Watch for your EBT card in the mail within 7–10 business days. If you already have an EBT card, your SNAP benefits will be loaded on the date shown. Report any changes in income, household size, or address within 10 days.',
+    importantDeadlines: {
+      deadlines: [
+        {
+          description: 'Report changes to your household within 10 days',
+          daysFrom: 10,
+        },
+        { description: 'Renewal due', daysFrom: 180 },
+      ],
+    },
+    appealRights: `If you disagree with the benefit amount, you have the right to request a fair hearing ${window}. Contact your local office or call ${hotline}.`,
+    appealHotline: hotline,
+    sortOrder: 1,
+  };
+}
+
+export const ALL_NOTICES: NoticeEntry[] = [
+  // US — Federal fallback (7 CFR Part 273; 45 CFR Part 205)
+  ...buildJurisdictionNotices({
+    code: 'US',
+    agency: JURISDICTION_CONTACTS_MAP['US'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['US'].hotline,
+    appealDays: 90,
+    codePrefix: 'FNS',
+    cashProgram: 'TANF',
+  }),
+
+  // Maryland — DHS (COMAR 07.03.17; 90-day SNAP appeal window)
+  ...buildJurisdictionNotices({
+    code: 'MD',
+    agency: JURISDICTION_CONTACTS_MAP['MD'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['MD'].hotline,
+    appealDays: 90,
+    codePrefix: 'DHS',
+    cashProgram: 'TCA',
+  }),
+
+  // Utah — DWS (UAC R986; 90-day SNAP appeal window)
+  ...buildJurisdictionNotices({
+    code: 'UT',
+    agency: JURISDICTION_CONTACTS_MAP['UT'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['UT'].hotline,
+    appealDays: 90,
+    codePrefix: 'DWS',
+    cashProgram: 'FEP',
+  }),
+
+  // Indiana — FSSA/DFR (IAC Title 470; 90-day SNAP appeal window)
+  ...buildJurisdictionNotices({
+    code: 'IN',
+    agency: JURISDICTION_CONTACTS_MAP['IN'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['IN'].hotline,
+    appealDays: 90,
+    codePrefix: 'DFR',
+    cashProgram: 'TANF',
+  }),
+
+  // Michigan — MDHHS (MAC R 400.3001; 90-day SNAP appeal window)
+  ...buildJurisdictionNotices({
+    code: 'MI',
+    agency: JURISDICTION_CONTACTS_MAP['MI'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['MI'].hotline,
+    appealDays: 90,
+    codePrefix: 'MDHHS',
+    cashProgram: 'FIP',
+  }),
+
+  // Pennsylvania — DHS (55 Pa. Code § 275.3; 30-day SNAP appeal window for adverse actions)
+  ...buildJurisdictionNotices({
+    code: 'PA',
+    agency: JURISDICTION_CONTACTS_MAP['PA'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['PA'].hotline,
+    appealDays: 30,
+    codePrefix: 'PA-DHS',
+    cashProgram: 'TANF',
+    appealWindowNote: 'within 30 days of this notice (PA 55 Pa. Code § 275.1)',
+  }),
+
+  // Philadelphia — DHS city office (55 Pa. Code § 275.1; 30-day appeal window same as PA)
+  ...buildJurisdictionNotices({
+    code: 'PHL',
+    agency: JURISDICTION_CONTACTS_MAP['PHL'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['PHL'].hotline,
+    appealDays: 30,
+    codePrefix: 'PHL-DHS',
+    cashProgram: 'PA Cash Assistance',
+    appealWindowNote: 'within 30 days of this notice (PA 55 Pa. Code § 275.1)',
+  }),
+
+  // Virginia — DSS (22 VAC 40-601; 90-day SNAP appeal window)
+  ...buildJurisdictionNotices({
+    code: 'VA',
+    agency: JURISDICTION_CONTACTS_MAP['VA'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['VA'].hotline,
+    appealDays: 90,
+    codePrefix: 'VA-DSS',
+    cashProgram: 'TANF',
+  }),
+
+  // California — CDSS (MPP Division 63; 90-day CalFresh/SNAP appeal window)
+  ...buildJurisdictionNotices({
+    code: 'CA',
+    agency: JURISDICTION_CONTACTS_MAP['CA'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['CA'].hotline,
+    appealDays: 90,
+    codePrefix: 'CF',
+    cashProgram: 'CalWORKs',
+  }),
+
+  // DC — DHS (D.C. Code § 4-261.01; 90-day appeal window)
+  ...buildJurisdictionNotices({
+    code: 'DC',
+    agency: JURISDICTION_CONTACTS_MAP['DC'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['DC'].hotline,
+    appealDays: 90,
+    codePrefix: 'DC-DHS',
+    cashProgram: 'TANF',
+  }),
+
+  // New Mexico — HSD (NMAC 8.139.400; 90-day SNAP appeal window)
+  ...buildJurisdictionNotices({
+    code: 'NM',
+    agency: JURISDICTION_CONTACTS_MAP['NM'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['NM'].hotline,
+    appealDays: 90,
+    codePrefix: 'NM-HSD',
+    cashProgram: 'TANF',
+  }),
+
+  // ── SNAP_APPROVAL entries (EBT card language — SNAP only) ──────────────────
+  // The generic APPROVAL template is program-neutral. These SNAP_APPROVAL entries
+  // carry the EBT card delivery language that is specific to SNAP (7 CFR § 273.10(f)).
+  buildSnapApprovalNotice({
+    code: 'US',
+    agency: JURISDICTION_CONTACTS_MAP['US'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['US'].hotline,
+    appealDays: 90,
+    codePrefix: 'FNS',
+  }),
+  buildSnapApprovalNotice({
+    code: 'MD',
+    agency: JURISDICTION_CONTACTS_MAP['MD'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['MD'].hotline,
+    appealDays: 90,
+    codePrefix: 'DHS',
+  }),
+  buildSnapApprovalNotice({
+    code: 'UT',
+    agency: JURISDICTION_CONTACTS_MAP['UT'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['UT'].hotline,
+    appealDays: 90,
+    codePrefix: 'DWS',
+  }),
+  buildSnapApprovalNotice({
+    code: 'IN',
+    agency: JURISDICTION_CONTACTS_MAP['IN'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['IN'].hotline,
+    appealDays: 90,
+    codePrefix: 'DFR',
+  }),
+  buildSnapApprovalNotice({
+    code: 'MI',
+    agency: JURISDICTION_CONTACTS_MAP['MI'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['MI'].hotline,
+    appealDays: 90,
+    codePrefix: 'MDHHS',
+  }),
+  buildSnapApprovalNotice({
+    code: 'PA',
+    agency: JURISDICTION_CONTACTS_MAP['PA'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['PA'].hotline,
+    appealDays: 30,
+    codePrefix: 'PA-DHS',
+    appealWindowNote: 'within 30 days of this notice (PA 55 Pa. Code § 275.3)',
+  }),
+  buildSnapApprovalNotice({
+    code: 'PHL',
+    agency: JURISDICTION_CONTACTS_MAP['PHL'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['PHL'].hotline,
+    appealDays: 30,
+    codePrefix: 'PHL-DHS',
+    appealWindowNote: 'within 30 days of this notice (PA 55 Pa. Code § 275.3)',
+  }),
+  buildSnapApprovalNotice({
+    code: 'VA',
+    agency: JURISDICTION_CONTACTS_MAP['VA'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['VA'].hotline,
+    appealDays: 90,
+    codePrefix: 'VA-DSS',
+  }),
+  buildSnapApprovalNotice({
+    code: 'CA',
+    agency: JURISDICTION_CONTACTS_MAP['CA'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['CA'].hotline,
+    appealDays: 90,
+    codePrefix: 'CF',
+  }),
+  buildSnapApprovalNotice({
+    code: 'DC',
+    agency: JURISDICTION_CONTACTS_MAP['DC'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['DC'].hotline,
+    appealDays: 90,
+    codePrefix: 'DC-DHS',
+  }),
+  buildSnapApprovalNotice({
+    code: 'NM',
+    agency: JURISDICTION_CONTACTS_MAP['NM'].agencyAbbreviation,
+    hotline: JURISDICTION_CONTACTS_MAP['NM'].hotline,
+    appealDays: 90,
+    codePrefix: 'NM-HSD',
+  }),
+];
+
+export async function seedPublicNoticeTemplates(): Promise<void> {
+  logger.info(
+    '[seed] seedPublicNoticeTemplates — inserting notice templates for 11 jurisdictions',
+  );
+
+  for (const entry of ALL_NOTICES) {
+    await db.execute(sql`
+      INSERT INTO public_notice_templates (
+        jurisdiction_code, notice_type, notice_code,
+        plain_language_title, what_it_means, what_to_do_next,
+        important_deadlines, appeal_rights, appeal_hotline,
+        sort_order, is_active, created_at, updated_at
+      ) VALUES (
+        ${entry.jurisdictionCode},
+        ${entry.noticeType},
+        ${entry.noticeCode},
+        ${entry.plainLanguageTitle},
+        ${entry.whatItMeans},
+        ${entry.whatToDoNext},
+        ${JSON.stringify(entry.importantDeadlines)}::jsonb,
+        ${entry.appealRights},
+        ${entry.appealHotline},
+        ${entry.sortOrder},
+        true,
+        NOW(),
+        NOW()
+      )
+      ON CONFLICT (jurisdiction_code, notice_type) DO UPDATE SET
+        notice_code = EXCLUDED.notice_code,
+        plain_language_title = EXCLUDED.plain_language_title,
+        what_it_means = EXCLUDED.what_it_means,
+        what_to_do_next = EXCLUDED.what_to_do_next,
+        important_deadlines = EXCLUDED.important_deadlines,
+        appeal_rights = EXCLUDED.appeal_rights,
+        appeal_hotline = EXCLUDED.appeal_hotline,
+        sort_order = EXCLUDED.sort_order,
+        is_active = EXCLUDED.is_active,
+        updated_at = NOW()
+    `);
+  }
+
+  logger.info(
+    `[seed] seedPublicNoticeTemplates — complete (${ALL_NOTICES.length} rows attempted, idempotent)`,
+  );
+}

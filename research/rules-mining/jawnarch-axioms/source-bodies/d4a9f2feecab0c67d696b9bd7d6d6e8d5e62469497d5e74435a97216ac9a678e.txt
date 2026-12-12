@@ -1,0 +1,176 @@
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  serial,
+  uuid,
+  index,
+  date,
+} from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { jurisdictionEnum } from '../../../shared/schema/enums';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { jurisdictions } from '../../../users/auth/schema/jurisdictions.schema';
+import { LEGAL_CITATIONS } from '../../../shared/citations/cfrCitationConstants';
+
+export const incomeLimits = pgTable(
+  'income_limits',
+  {
+    id: serial('id').primaryKey(),
+    year: integer('year').notNull(),
+    householdSize: integer('household_size').notNull(),
+    fplAmount: integer('fpl_amount').notNull(), // cents — monthly FPL amount
+    snap130Percent: integer('snap_130_percent'), // cents
+    snap200Percent: integer('snap_200_percent'), // cents
+    medicaid138Percent: integer('medicaid_138_percent'), // cents
+    jurisdictionCode: varchar('jurisdiction_code', { length: 2 }),
+    legalCitation: varchar('legal_citation', { length: 255 }).default(
+      LEGAL_CITATIONS.SNAP_INCOME_LIMITS,
+    ),
+    fiscalYear: integer('fiscal_year'),
+    oscalControlIds: text('oscal_control_ids')
+      .array()
+      .default(sql`'{}'::text[]`),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_income_limits_year').on(table.year),
+    index('idx_income_limits_household').on(table.householdSize),
+  ],
+);
+
+export const federalPovertyLevels = pgTable(
+  'federal_poverty_levels',
+  {
+    id: serial('id').primaryKey(),
+    year: integer('year').notNull(),
+    householdSize: integer('household_size').notNull(),
+    annualAmount: integer('annual_amount').notNull(), // cents
+    monthlyAmount: integer('monthly_amount').notNull(), // cents
+    jurisdiction: jurisdictionEnum('jurisdiction').default('us'),
+    effectiveDate: timestamp('effective_date').notNull(),
+    expirationDate: timestamp('expiration_date'),
+    source: varchar('source', { length: 200 }),
+    fiscalYear: integer('fiscal_year'),
+    oscalControlIds: text('oscal_control_ids')
+      .array()
+      .default(sql`'{}'::text[]`),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_fpl_year').on(table.year),
+    index('idx_fpl_household_size').on(table.householdSize),
+  ],
+);
+
+export const snapAssetLimits = pgTable(
+  'snap_asset_limits',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 10 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    fiscalYear: integer('fiscal_year').notNull().default(2024),
+    category: varchar('category', { length: 50 }).notNull(),
+    assetLimit: integer('asset_limit').notNull(),
+    cfrCitation: varchar('cfr_citation', { length: 100 }),
+    description: text('description'),
+    oscalControlIds: text('oscal_control_ids')
+      .array()
+      .default(sql`'{}'::text[]`),
+    effectiveDate: date('effective_date').notNull(),
+    expirationDate: date('expiration_date'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_snap_asset_tenant').on(table.tenantId),
+    index('idx_snap_asset_category').on(table.category),
+  ],
+);
+
+export const ssiProgramLimits = pgTable(
+  'ssi_program_limits',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 10 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    fiscalYear: integer('fiscal_year').notNull().default(2024),
+    limitType: varchar('limit_type', { length: 50 }).notNull(),
+    individualAmount: integer('individual_amount').notNull(),
+    coupleAmount: integer('couple_amount'),
+    description: text('description'),
+    cfrCitation: varchar('cfr_citation', { length: 100 }),
+    oscalControlIds: text('oscal_control_ids')
+      .array()
+      .default(sql`'{}'::text[]`),
+    effectiveDate: date('effective_date').notNull(),
+    expirationDate: date('expiration_date'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_ssi_limits_tenant').on(table.tenantId),
+    index('idx_ssi_limits_type').on(table.limitType),
+  ],
+);
+
+export const incomeRecords = pgTable(
+  'income_records',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    caseId: integer('case_id').notNull(),
+    sourceType: text('source_type').notNull(),
+    amount: integer('amount').notNull(), // cents
+    frequency: text('frequency').notNull(),
+    verifiedVia: text('verified_via').notNull(),
+    isDiscrepant: boolean('is_discrepant').default(false),
+    z3TraceId: text('z3_trace_id'),
+    tenantId: varchar('tenant_id', { length: 255 })
+      .notNull()
+      .references(() => tenants.id),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_income_case').on(table.caseId),
+    index('idx_income_source').on(table.sourceType),
+    index('idx_income_discrepant').on(table.isDiscrepant),
+    index('idx_income_records_tenant_id').on(table.tenantId),
+  ],
+);
+
+export type IncomeLimit = typeof incomeLimits.$inferSelect;
+export type InsertIncomeLimit = typeof incomeLimits.$inferInsert;
+
+export type FederalPovertyLevel = typeof federalPovertyLevels.$inferSelect;
+export type InsertFederalPovertyLevel =
+  typeof federalPovertyLevels.$inferInsert;
+
+export type SnapAssetLimit = typeof snapAssetLimits.$inferSelect;
+export type InsertSnapAssetLimit = typeof snapAssetLimits.$inferInsert;
+
+export type SSIProgramLimit = typeof ssiProgramLimits.$inferSelect;
+export type InsertSSIProgramLimit = typeof ssiProgramLimits.$inferInsert;
+
+export type IncomeRecord = typeof incomeRecords.$inferSelect;
+export type InsertIncomeRecord = typeof incomeRecords.$inferInsert;

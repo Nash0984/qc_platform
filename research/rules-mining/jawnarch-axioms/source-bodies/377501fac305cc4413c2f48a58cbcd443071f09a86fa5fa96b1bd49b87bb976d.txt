@@ -1,0 +1,133 @@
+/**
+ * Blind Index Startup Check Orchestrator
+ *
+ * Encapsulates the pre-check → backfill → post-check → alert flow that runs
+ * during server startup to ensure every household_members row carrying encrypted
+ * PII also has the required HMAC blind indexes.
+ *
+ * Extracted from server/index.ts to allow unit testing of the conditional
+ * notifyBlindIndexGap() call without importing the full server startup module.
+ *
+ * Fail-open contract: the function never throws. Any DB error is returned in
+ * the result so the caller can log it and invoke notifyStartupFailure().
+ *
+ * Compliance:
+ *   IRS Publication 1075 §9.3.16.6 — FTI must be encrypted at rest
+ *   OWASP ASVS 4.0 §8.3.4 — blind indexes for searchable encrypted fields
+ */
+
+import {
+  runBlindIndexIntegrityCheck,
+  runBlindIndexBackfill,
+} from '../../api/jobs/handlers/blindIndexIntegrityCheck.handler';
+import { notifyBlindIndexGap } from './blindIndexStartupAlert.service';
+import { createLogger } from '../../api/shared/logger.service';
+
+const startupLogger = createLogger('startup');
+
+export interface BlindIndexStartupResult {
+  /** True when all rows had valid blind indexes before any backfill was attempted. */
+  initiallyClean: boolean;
+  /** True when the post-backfill re-check confirmed zero remaining gaps. */
+  postBackfillClean: boolean;
+  /**
+   * Number of DOB blind index gaps remaining after the backfill.
+   * 0 when initiallyClean=true (no backfill was run).
+   */
+  remainingDobGaps: number;
+  /**
+   * Number of SSN blind index gaps remaining after the backfill.
+   * 0 when initiallyClean=true (no backfill was run).
+   */
+  remainingSsnGaps: number;
+  /** Set when a DB or handler error prevented the check from completing. */
+  error?: Error;
+}
+
+/**
+ * Run the full blind index startup check:
+ *   1. Pre-check for missing indexes.
+ *   2. If gaps are found, run the backfill.
+ *   3. Post-backfill re-check.
+ *   4. If gaps remain after backfill, fire the ops Slack alert.
+ *
+ * Never throws — DB errors are captured and returned in `result.error`.
+ */
+export async function runBlindIndexStartupCheck(): Promise<BlindIndexStartupResult> {
+  try {
+    const preCheck = await runBlindIndexIntegrityCheck();
+
+    if (preCheck.missingDobIndex === 0 && preCheck.missingSsnIndex === 0) {
+      startupLogger.info(
+        '[startup] Blind index integrity OK — all household_members rows have valid indexes',
+      );
+      return {
+        initiallyClean: true,
+        postBackfillClean: true,
+        remainingDobGaps: 0,
+        remainingSsnGaps: 0,
+      };
+    }
+
+    startupLogger.warn(
+      '[startup] BLIND INDEX INTEGRITY: gaps found — attempting auto-repair backfill',
+      {
+        dobGapCount: preCheck.missingDobIndex,
+        ssnGapCount: preCheck.missingSsnIndex,
+      },
+    );
+
+    const backfillResult = await runBlindIndexBackfill();
+    startupLogger.info('[startup] Blind index backfill complete', {
+      repairedDobCount: backfillResult.repairedDobIndex,
+      repairedSsnCount: backfillResult.repairedSsnIndex,
+      failedRows: backfillResult.failedRows,
+    });
+
+    const postCheck = await runBlindIndexIntegrityCheck();
+    const totalGapsRemaining =
+      postCheck.missingDobIndex + postCheck.missingSsnIndex;
+
+    if (totalGapsRemaining === 0) {
+      startupLogger.info(
+        '[startup] post-backfill check: 0 gaps remaining — blind index integrity OK',
+      );
+      return {
+        initiallyClean: false,
+        postBackfillClean: true,
+        remainingDobGaps: 0,
+        remainingSsnGaps: 0,
+      };
+    }
+
+    startupLogger.warn(
+      '[startup] post-backfill check: gaps still unresolved — manual intervention required',
+      {
+        dobGapCount: postCheck.missingDobIndex,
+        ssnGapCount: postCheck.missingSsnIndex,
+        totalGapCount: totalGapsRemaining,
+      },
+    );
+
+    notifyBlindIndexGap(postCheck.missingDobIndex, postCheck.missingSsnIndex);
+
+    return {
+      initiallyClean: false,
+      postBackfillClean: false,
+      remainingDobGaps: postCheck.missingDobIndex,
+      remainingSsnGaps: postCheck.missingSsnIndex,
+    };
+  } catch (err) {
+    const error = err as Error;
+    startupLogger.error('[startup] Blind index startup check failed', {
+      error: error.message,
+    });
+    return {
+      initiallyClean: false,
+      postBackfillClean: false,
+      remainingDobGaps: 0,
+      remainingSsnGaps: 0,
+      error,
+    };
+  }
+}

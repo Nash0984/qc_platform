@@ -1,0 +1,440 @@
+/**
+ * Platform Documentation Service
+ *
+ * Database-first configuration for JAWN platform documentation.
+ * Stores all content for the Rules as Code page and platform explanations.
+ *
+ * This service provides structured content that can be easily modified
+ * without touching React components. Ready for database backing when needed.
+ */
+
+import { RULES_AS_CODE_REFERENCE } from '@workspace/domain-contracts';
+
+export interface DocumentationSection {
+  sectionKey: string;
+  sectionTitle: string;
+  sectionSubtitle?: string;
+  sectionOrder: number;
+  contentType: 'text' | 'list' | 'steps' | 'grid' | 'reference' | 'callout';
+  content: Record<string, unknown>;
+  styleVariant: 'default' | 'highlight' | 'warning' | 'info' | 'success';
+  iconName?: string;
+}
+
+export interface PlatformDocumentationConfig {
+  pageTitle: string;
+  pageSubtitle: string;
+  version: string;
+  lastUpdated: string;
+  sections: DocumentationSection[];
+}
+
+/**
+ * Complete JAWN Platform Documentation Configuration
+ * Explains everything about how the platform works
+ */
+export const PLATFORM_DOCUMENTATION: PlatformDocumentationConfig = {
+  pageTitle: 'Rules as Code',
+  pageSubtitle:
+    'Transparent, verifiable, and legally grounded benefit determinations',
+  version: '8.0.0',
+  lastUpdated: '2026-02-07',
+  sections: [
+    {
+      sectionKey: 'platform_overview',
+      sectionTitle: 'JAWN Technical Architecture',
+      sectionSubtitle: 'Joint Access Welfare Network',
+      sectionOrder: 0,
+      contentType: 'text',
+      styleVariant: 'highlight',
+      iconName: 'Scale',
+      content: {
+        description:
+          'How we transform complex statutory language into transparent, verifiable, and legally grounded eligibility determinations.',
+        tagline: 'JAWN Technical Architecture',
+      },
+    },
+    {
+      sectionKey: 'neuro_symbolic',
+      sectionTitle: 'The Neuro-Symbolic Approach',
+      sectionSubtitle:
+        'A hybrid architecture combining neural networks with formal symbolic reasoning',
+      sectionOrder: 1,
+      contentType: 'grid',
+      styleVariant: 'default',
+      iconName: 'BrainCircuit',
+      content: {
+        description:
+          'JAWN employs a three-layer hybrid architecture where AI provides conversational explanations grounded by deterministic formal proofs. Every AI answer is anchored to a Z3 verification result and statutory citation — never just an AI opinion.',
+        layers: [
+          {
+            title: 'Neural Layer — AI Reads & Explains',
+            icon: 'BrainCircuit',
+            colorClass: 'amber',
+            description:
+              'Google Gemini reads documents, extracts facts, and generates plain-English explanations. The AI translates complex legal requirements into language applicants and eligibility workers can understand — but it never makes the legal determination.',
+          },
+          {
+            title: 'Symbolic Layer — the Z3 Solver Checks It',
+            icon: 'Scale',
+            colorClass: 'emerald',
+            description:
+              'The Z3 Theorem Prover (Microsoft Research) is the sole decision-maker. It formally verifies extracted facts against encoded statutes and returns SAT (meets requirements) or UNSAT (does not) with a complete proof trace and violation details.',
+          },
+          {
+            title: 'Grounded Response — Conversational + Deterministic',
+            icon: 'MessageSquare',
+            colorClass: 'blue',
+            description:
+              'Users receive a conversational AI explanation backed by mathematical proof. Every answer cites the exact statute, shows the Z3 verification result, and can be independently audited. The AI makes it understandable — the theorem prover makes it legally defensible.',
+          },
+        ],
+        whyItMatters:
+          "Unlike systems that rely solely on AI, every JAWN answer is formally verified. The AI provides human-readable explanations anchored to Z3 deterministic proofs. This 'Glass Box' approach means decisions can be audited, challenged, and traced to specific statutory text — making them legally defensible and mathematically provable.",
+      },
+    },
+    {
+      sectionKey: 'pipeline',
+      sectionTitle: 'Policy-to-Code Pipeline',
+      sectionSubtitle:
+        'Transforming official statutory documents into executable logic',
+      sectionOrder: 2,
+      contentType: 'steps',
+      styleVariant: 'default',
+      iconName: 'FileText',
+      content: {
+        description:
+          'We transform official statutory documents into executable logic through a rigorous, multi-stage process with human oversight at every step.',
+        steps: [
+          {
+            number: 1,
+            title: 'Upload',
+            description:
+              'Official statutory documents (federal regulations, state policy manuals, agency guidance) are uploaded in their original form.',
+            highlight: false,
+          },
+          {
+            number: 2,
+            title: 'Segment',
+            description:
+              'AI extracts discrete rule fragments from lengthy documents, identifying eligibility criteria, income limits, and procedural requirements.',
+            highlight: false,
+          },
+          {
+            number: 3,
+            title: 'Extract (Z3 Formalization)',
+            description:
+              'Each rule fragment is translated into formal Z3 logic expressions that can be mathematically verified and executed.',
+            highlight: false,
+          },
+          {
+            number: 4,
+            title: 'Human Approval',
+            description:
+              'Policy administrators must review and approve every formal rule before it becomes active in the system. No automated rule deployment.',
+            highlight: true,
+            badge: 'Required',
+          },
+        ],
+      },
+    },
+    {
+      sectionKey: 'compliance',
+      sectionTitle: 'Federal Compliance: Human-in-the-Loop Mandate',
+      sectionSubtitle:
+        'Critical compliance feature for eligibility determinations',
+      sectionOrder: 3,
+      contentType: 'callout',
+      styleVariant: 'warning',
+      iconName: 'Gavel',
+      content: {
+        alert: {
+          title: 'Critical Compliance Feature',
+          message:
+            'Federal law and agency regulations require that all eligibility determinations must be made by a qualified human eligibility-worker. AI and automated systems may assist with data gathering and analysis, but cannot make final eligibility decisions.',
+        },
+        safeguards: {
+          title: 'Built-In Safeguards',
+          icon: 'Shield',
+          items: [
+            'Every decision requires human review queue',
+            'EligibilityWorker approval before any action',
+            'Complete audit trail with trace IDs',
+          ],
+        },
+        accessControl: {
+          title: 'Access Control',
+          icon: 'Lock',
+          description:
+            'Human-in-the-loop checks are hardwired as a foundational compliance feature. Only System Administrators or Security Officers with explicit authorization can modify these settings.',
+        },
+      },
+    },
+    {
+      sectionKey: 'dual_engine',
+      sectionTitle: 'Dual Hybrid Engine Architecture',
+      sectionSubtitle: "The technical foundation of JAWN's verification system",
+      sectionOrder: 4,
+      contentType: 'grid',
+      styleVariant: 'info',
+      iconName: 'Cpu',
+      content: {
+        description:
+          "JAWN's dual-engine architecture ensures every AI-generated explanation is grounded by a deterministic Z3 proof. Users get conversational answers backed by mathematical verification — never unverified AI output.",
+        components: [
+          {
+            title: 'Gemini 2.5 Flash',
+            provider: 'Google',
+            role: 'Neural Perception',
+            capabilities: [
+              'Document text extraction',
+              'Multimodal image/PDF analysis',
+              'Natural language understanding',
+              'Structured data conversion',
+            ],
+            limitations: [
+              'Never makes eligibility decisions',
+              'Fact extraction only',
+            ],
+          },
+          {
+            title: 'Z3 SMT Solver',
+            provider: 'Microsoft Research',
+            role: 'Formal Verification',
+            capabilities: [
+              'Satisfiability checking',
+              'Constraint solving',
+              'Proof generation',
+              'Policy compliance verification',
+            ],
+            guarantees: [
+              'Mathematical proof of correctness',
+              'Complete audit trail',
+            ],
+          },
+        ],
+        racLayer: {
+          title: 'Rules-as-Code Layer',
+          description: RULES_AS_CODE_REFERENCE.definition,
+        },
+      },
+    },
+    {
+      sectionKey: 'academic',
+      sectionTitle: 'Academic Verification',
+      sectionSubtitle: 'Supported by extensive academic research',
+      sectionOrder: 5,
+      contentType: 'reference',
+      styleVariant: 'default',
+      iconName: 'GraduationCap',
+      content: {
+        description:
+          "The 'Rules as Code' approach is supported by extensive academic research and has been adopted by governments worldwide.",
+        references: [
+          {
+            title: 'Z3 Theorem Prover',
+            description:
+              'Developed by Microsoft Research, Z3 is a state-of-the-art satisfiability modulo theories (SMT) solver used in formal verification of software and hardware systems.',
+            url: 'https://github.com/Z3Prover/z3',
+            urlLabel: 'Microsoft Research - Z3 Project',
+          },
+          {
+            title: 'Rules as Code Movement',
+            description: RULES_AS_CODE_REFERENCE.definition,
+            url: RULES_AS_CODE_REFERENCE.url,
+            urlLabel: RULES_AS_CODE_REFERENCE.source,
+          },
+          {
+            title: 'Neuro-Symbolic AI',
+            description:
+              'Research combining neural networks with symbolic reasoning for more transparent, reliable, and explainable AI systems in high-stakes domains.',
+            url: 'https://arxiv.org/abs/2012.05876',
+            urlLabel: 'Neurosymbolic AI: The 3rd Wave (MIT-IBM)',
+          },
+        ],
+      },
+    },
+    {
+      sectionKey: 'policy_sources',
+      sectionTitle: 'Policy Sources',
+      sectionSubtitle: 'Authoritative sources for formal rules',
+      sectionOrder: 6,
+      contentType: 'grid',
+      styleVariant: 'default',
+      iconName: 'Building2',
+      content: {
+        description:
+          'Our formal rules are derived exclusively from authoritative sources:',
+        sources: [
+          {
+            type: 'Federal',
+            label: 'Code of Federal Regulations (CFR)',
+            colorClass: 'blue',
+          },
+          {
+            type: 'State',
+            label: 'Maryland COMAR Regulations',
+            colorClass: 'emerald',
+          },
+          {
+            type: 'Agency',
+            label: 'USDA FNS Policy Guidance',
+            colorClass: 'amber',
+          },
+          {
+            type: 'Policy',
+            label: 'Maryland DHS Policy Manuals',
+            colorClass: 'slate',
+          },
+        ],
+      },
+    },
+    {
+      sectionKey: 'programs_supported',
+      sectionTitle: 'Benefit Programs Supported',
+      sectionSubtitle: 'Comprehensive coverage across major welfare programs',
+      sectionOrder: 7,
+      contentType: 'list',
+      styleVariant: 'success',
+      iconName: 'Heart',
+      content: {
+        description:
+          'JAWN provides eligibility determination support for the following programs:',
+        programs: [
+          {
+            name: 'SNAP',
+            fullName: 'Supplemental Nutrition Assistance Program',
+            icon: 'Utensils',
+          },
+          {
+            name: 'Medicaid',
+            fullName: 'Medical Assistance',
+            icon: 'Stethoscope',
+          },
+          {
+            name: 'TANF',
+            fullName: 'Temporary Assistance for Needy Families',
+            icon: 'Users',
+          },
+          {
+            name: 'LIHEAP',
+            fullName: 'Low Income Home Energy Assistance Program',
+            icon: 'Zap',
+          },
+          {
+            name: 'SSI',
+            fullName: 'Supplemental Security Income',
+            icon: 'Shield',
+          },
+          {
+            name: 'VITA',
+            fullName: 'Volunteer Income Tax Assistance',
+            icon: 'Calculator',
+          },
+        ],
+        jurisdictions: {
+          primary: 'Maryland',
+          multiState: ['Utah', 'Indiana', 'Michigan'],
+          federal: 'All 50 states via FNS 310',
+        },
+      },
+    },
+    {
+      sectionKey: 'compliance_frameworks',
+      sectionTitle: 'Compliance Framework Coverage',
+      sectionSubtitle: 'Meeting federal, state, and industry standards',
+      sectionOrder: 8,
+      contentType: 'list',
+      styleVariant: 'info',
+      iconName: 'CheckCircle2',
+      content: {
+        description: 'JAWN adheres to the following compliance frameworks:',
+        frameworks: [
+          {
+            code: 'FNS 7 CFR 272.1',
+            name: 'SNAP Program Administration',
+            category: 'Federal',
+          },
+          {
+            code: '42 CFR 431',
+            name: 'Medicaid Program Administration',
+            category: 'Federal',
+          },
+          {
+            code: 'IRS Pub 1075',
+            name: 'Tax Information Security',
+            category: 'Federal',
+          },
+          {
+            code: 'HIPAA',
+            name: 'Health Information Privacy',
+            category: 'Federal',
+          },
+          {
+            code: 'NIST 800-53',
+            name: 'Security Controls',
+            category: 'Federal',
+          },
+          {
+            code: 'GDPR',
+            name: 'Data Protection (EU)',
+            category: 'International',
+          },
+          { code: 'MD DoIT', name: 'Maryland IT Standards', category: 'State' },
+          {
+            code: 'MD AI Policy',
+            name: 'Maryland AI Guidelines',
+            category: 'State',
+          },
+          {
+            code: 'Section 508',
+            name: 'Accessibility Standards',
+            category: 'Federal',
+          },
+          {
+            code: 'WCAG 2.1 AA',
+            name: 'Web Content Accessibility',
+            category: 'Industry',
+          },
+        ],
+      },
+    },
+    {
+      sectionKey: 'admin_cta',
+      sectionTitle: 'For Policy Administrators',
+      sectionSubtitle: 'Access the Policy Authoring Portal',
+      sectionOrder: 9,
+      contentType: 'callout',
+      styleVariant: 'highlight',
+      iconName: 'Users',
+      content: {
+        description:
+          'Authorized staff can access the Policy Authoring Portal to manage the transformation of new statutory documents into executable rules. All changes require human approval and are fully audited.',
+        ctaText: 'Staff Login',
+        ctaPath: '/auth',
+      },
+    },
+  ],
+};
+
+/**
+ * Get all platform documentation sections
+ */
+export function getPlatformDocumentation(): PlatformDocumentationConfig {
+  return PLATFORM_DOCUMENTATION;
+}
+
+/**
+ * Get a specific section by key
+ */
+export function getDocumentationSection(
+  sectionKey: string,
+): DocumentationSection | undefined {
+  return PLATFORM_DOCUMENTATION.sections.find(
+    (s) => s.sectionKey === sectionKey,
+  );
+}
+
+/**
+ * Get sections filtered by content type
+ */
