@@ -69,26 +69,26 @@ source or capability is absent.
 
 ## November 17: saved GitHub observations
 
-The `repository-census/` directory preserves responses from this research pass:
+The repository census files were removed from the tree in PR #260 because they
+listed private repositories. Earlier commits in git history still contain them.
+The findings from this pass are summarized below; the raw responses are not kept
+in the repository.
 
-- `owned-repositories.json`: complete recursive file trees for all eight
-  repositories returned by the authenticated GitHub account's repository list.
-  Every tree response reported `truncated: false`. Includes exact commits,
-  file paths, Git object identities, sizes and artifact-root candidates.
-- `owned-branches.json`: branch names and commit identities for those eight
-  repositories. Branch enumeration is not branch-content inspection.
-- `external-references.json`: metadata, current revisions, tree counts and
-  previously cited revisions for 15 external repository references found in
-  the existing local research. Fourteen resolved; `giannella/snap` returned
-  HTTP 404. Full external tree payloads were not saved in this pass, so these
-  summaries must not be presented as preserved external file catalogs.
-- `checkpoint.json`: machine-readable limits, confirmed revision differences,
-  working integration path and next steps.
+- Eight owned repositories: full recursive file trees, all `truncated: false`,
+  with exact commits, file paths, Git object identities, sizes and artifact-root
+  candidates.
+- Eight owned repositories: branch names and commit identities. Branch enumeration
+  is not branch-content inspection.
+- 15 external repository references: metadata, current revisions, tree counts and
+  previously cited revisions. Fourteen resolved; `giannella/snap` returned HTTP 404.
+  Full external tree payloads were not saved, so these summaries must not be
+  presented as preserved external file catalogs.
+- Limits, confirmed revision differences, the working integration path and next
+  steps were recorded in the machine-readable checkpoint file, which is also removed.
 
-These files preserve discovery evidence. They do not contain newly reconciled
-rule bodies and have **not yet been incorporated into the frozen corpus
-snapshot or its downloadable archive**. No corpus totals change because this
-checkpoint exists.
+These findings do not contain newly reconciled rule bodies and have **not yet been
+incorporated into the frozen corpus snapshot or its downloadable archive**. No corpus
+totals change because this checkpoint exists.
 
 ## What is known
 
@@ -108,7 +108,7 @@ this does not count as reading their application code.
 Current GitHub heads for JAWNarch, JAWNmono1, og2 and ogqc1 match the saved
 corpus repository revisions. QC Platform, income-verification-screens and
 apsllccode have advanced. Exact path/object comparisons were performed for
-those three; their counts are saved in `checkpoint.json`.
+those three; their counts were recorded in the removed `checkpoint.json` and are no longer kept in the repository (see git history).
 
 The local QC Platform checkout is on `fix/verification-formatting`, not main.
 At this checkpoint it had four main-only commits and nine workspace-only
