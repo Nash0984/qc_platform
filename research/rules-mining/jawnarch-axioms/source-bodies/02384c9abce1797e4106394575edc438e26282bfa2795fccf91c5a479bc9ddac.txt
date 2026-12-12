@@ -1,9 +1,0 @@
-# TANF — Temporary Assistance for Needy Families
-
-**Governing agency:** HHS Administration for Children and Families (ACF)
-**Key statute / CFR:** Social Security Act Title IV-A (42 U.S.C. § 601 et seq.); 45 CFR 260–265
-
-This directory computes TANF eligibility using state-specific income ceilings and payment
-standards, enforces the federal 60-month lifetime limit and any shorter state-imposed limits,
-and applies work-participation requirements. State-specific TANF income ceilings and time-limit
-rules are encoded as Z3 axioms in `engine/z3/stateRules/`.

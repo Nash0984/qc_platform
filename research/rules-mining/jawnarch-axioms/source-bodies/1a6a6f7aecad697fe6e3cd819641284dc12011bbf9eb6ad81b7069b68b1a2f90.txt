@@ -1,2 +1,0 @@
-/** New York State rule sources; database publication uses Rules as Code. */
-export { NY_AXIOMS } from '../authority/sources/axiomData/ny.rules';
