@@ -92,7 +92,9 @@ npx --no-install playwright-core install chromium >/dev/null
 # tesseract (English and Spanish) and poppler-utils (pdftoppm): the wage-image and mailroom tests call them
 # (server/domain/documents/wage_extraction.ts, server/domain/mailroom/neural_reader.ts). The package names match the Dockerfile.
 # Without tesseract, test/case_evidence_review.test.ts "one monthly QC figure" fails with status "unavailable".
-if ! command -v tesseract >/dev/null || ! command -v pdftoppm >/dev/null || [ ! -e /usr/share/tesseract-ocr/5/tessdata/spa.traineddata ]; then
+tesseract_langs="$(tesseract --list-langs 2>/dev/null || true)"
+if ! command -v tesseract >/dev/null || ! command -v pdftoppm >/dev/null ||
+  ! grep -qx eng <<<"$tesseract_langs" || ! grep -qx spa <<<"$tesseract_langs"; then
   as_root=()
   [ "$(id -u)" = 0 ] || as_root=(sudo)
   "${as_root[@]}" apt-get update -qq
