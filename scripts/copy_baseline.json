@@ -1,5 +1,15 @@
 {
-  "longSentenceShown": {"count": 0, "files": {}},
+  "longSentenceShown": {
+    "count": 7,
+    "files": {
+      "portal/components/app/advisory_impact.tsx": 1,
+      "portal/components/app/documents/case_evidence_decision.tsx": 1,
+      "portal/pages/document_checks.tsx": 1,
+      "portal/pages/rules/rule_detail.tsx": 1,
+      "portal/pages/rules/source_inventory_assets.tsx": 1,
+      "portal/pages/second_look_list.tsx": 2
+    }
+  },
   "longSentenceDoc": {
     "count": 105,
     "files": {

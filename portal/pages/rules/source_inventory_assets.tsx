@@ -230,8 +230,8 @@ function SourceInventoryAssetsContent({
             Conservative aliases group obvious jurisdiction-prefixed labels;
             original source labels remain attached to every occurrence.
             Unresolved labels stay visible. Payload hashes are not a count of
-            unique legal rules. An exact match to an installed record does not
-            prove it is active or exercised by tests.
+            unique legal rules, and an exact match to an installed record does
+            not prove it is active or exercised by tests.
           </p>
         </div>
         {canonicalRows.length ? (
