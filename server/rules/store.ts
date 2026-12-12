@@ -9,7 +9,10 @@
  * Data handled: none - rule records only.
  * Access: enforced by caller; this file does no permission check.
  */
-import {referenceDataPath} from '../reference_data_storage/reference_data_location.js';
+import {
+  referenceDataPath,
+  referenceDataRoot,
+} from '../reference_data_storage/reference_data_location.js';
 import {readFileSync, readdirSync} from 'node:fs';
 import type {Db} from '../db/client.js';
 import {q} from '../db/client.js';
@@ -32,6 +35,7 @@ interface SavedSourceOccurrenceIndex {
 }
 
 let savedSourceOccurrenceIndex: SavedSourceOccurrenceIndex | undefined;
+let savedSourceOccurrenceRoot: string | undefined;
 
 /** Adds exact saved branch/revision lineage to versioned rules that point at captured source files. */
 function savedSourceOccurrences(rule: RuleRecord): RuleRecord {
@@ -40,6 +44,10 @@ function savedSourceOccurrences(rule: RuleRecord): RuleRecord {
     return rule;
   const [sourcePath] = origin.locator.split('#', 1);
   if (!sourcePath) return rule;
+  if (savedSourceOccurrenceRoot !== referenceDataRoot()) {
+    savedSourceOccurrenceIndex = undefined;
+    savedSourceOccurrenceRoot = referenceDataRoot();
+  }
   savedSourceOccurrenceIndex ??= JSON.parse(
     readFileSync(
       referenceDataPath(

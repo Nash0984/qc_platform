@@ -9,7 +9,10 @@
  * Access: pure projection; installation remains behind rule-change proposal and approval routes.
  */
 import {readFileSync} from 'node:fs';
-import {referenceDataPath} from '../reference_data_storage/reference_data_location.js';
+import {
+  referenceDataPath,
+  referenceDataRoot,
+} from '../reference_data_storage/reference_data_location.js';
 import type {Expr, RuleRecord} from './types.js';
 import type {JawnarchCapturedRule} from './jawnarch_capture.js';
 
@@ -30,18 +33,26 @@ interface CorrectionDefinition {
   correction: string;
 }
 
-let definitionsCache: CorrectionDefinition[] | undefined;
-/** The corrections file is read on first use, so a start-up that moved the reference data to the cache folder is seen. */
+let definitionsCache:
+  {root: string; corrections: CorrectionDefinition[]} | undefined;
+/** The corrections file is read on first use and again when the reference data folder changes, so a start-up that moved the data to the cache folder is seen. */
 function definitions(): CorrectionDefinition[] {
-  definitionsCache ??= (
-    JSON.parse(
-      readFileSync(
-        referenceDataPath('research/rules-mining/tax-rule-corrections.json'),
-        'utf8',
-      ),
-    ) as {corrections: CorrectionDefinition[]}
-  ).corrections;
-  return definitionsCache;
+  const root = referenceDataRoot();
+  if (definitionsCache?.root !== root)
+    definitionsCache = {
+      root,
+      corrections: (
+        JSON.parse(
+          readFileSync(
+            referenceDataPath(
+              'research/rules-mining/tax-rule-corrections.json',
+            ),
+            'utf8',
+          ),
+        ) as {corrections: CorrectionDefinition[]}
+      ).corrections,
+    };
+  return definitionsCache.corrections;
 }
 
 function recordFromUnavailableCapture(
