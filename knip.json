@@ -20,6 +20,7 @@
     "shfmt",
     "reuse",
     "openssl",
+    "mkfifo",
     "nix",
     "tesseract",
     "pg_config",

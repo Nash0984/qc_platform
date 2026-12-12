@@ -62,6 +62,9 @@ export const isAccessibleUswdsSystemColor = (value: string) =>
 /** A 24-hour clock time "HH:MM". Matches "08:00" and "23:59"; rejects "24:00", "8:00" and "08:60".
  * https://regex101.com/?flavor=javascript&regex=%5E%28%5B01%5D%5Cd%7C2%5B0-3%5D%29%3A%5B0-5%5D%5Cd%24&flags=gm&testString=08%3A00%0A23%3A59%0A24%3A00%0A8%3A00%0A08%3A60 */
 const CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Seconds the reference data download may take before it is stopped. */
+const REFERENCE_DATA_DOWNLOAD_SECONDS = 600;
 /** A six-digit hex color, any letter case. Matches "#1a4480" and "#1A4480"; rejects "#fff" and "1a4480".
  * https://regex101.com/?flavor=javascript&regex=%5E%23%5B0-9a-f%5D%7B6%7D%24&flags=gim&testString=%231a4480%0A%231A4480%0A%23fff%0A1a4480 */
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -777,6 +780,42 @@ export const AgencyConfigSchema = z.object({
     .max(100)
     .refine(a => new Set(a).size === a.length, 'List each host once')
     .default([]),
+  /**
+   * Where the large reference files (`analysis/`, `research/`, `settings/screening/`, `settings/sources/`) are read from.
+   * `repo` (the default) reads the copy in the repository, so nothing changes. `bucket` (refused until start-up is wired to the loader) downloads one archive from an S3 compatible bucket at
+   * start-up (give up after `timeoutSeconds`), checks every file against `settings/reference_data_manifest.json`, and keeps the verified copy in `cacheDir`. The bucket host
+   * must be on `outboundHosts`; the bucket credentials come from AWS_ENDPOINT_URL_S3, AWS_REGION, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+   * No federal program rule applies: this is a storage choice, and the default keeps the files where they are.
+   */
+  referenceDataStorage: z
+    .object({
+      source: z.enum(['repo', 'bucket']).default('repo'),
+      bucket: z
+        .string()
+        .regex(
+          /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/,
+          'Use 3 to 63 lower case letters, digits, dots or hyphens, starting and ending with a letter or digit, such as qc-reference-data',
+        )
+        .optional(),
+      cacheDir: z.string().min(1).optional(),
+      timeoutSeconds: z
+        .number()
+        .int()
+        .min(1)
+        .max(3600)
+        .default(REFERENCE_DATA_DOWNLOAD_SECONDS),
+    })
+    .refine(
+      v => v.source !== 'bucket' || (v.bucket && v.cacheDir),
+      'Set bucket and cacheDir when source is bucket',
+    )
+    // The loader is built and tested, but start-up does not call it yet and the readers still use the repository copy.
+    // Until a later change wires it in, a deployment that asks for the bucket would silently keep reading the repository, so it is refused.
+    .refine(
+      v => v.source !== 'bucket',
+      'Bucket storage is not switched on yet. Use source repo.',
+    )
+    .default({source: 'repo', timeoutSeconds: REFERENCE_DATA_DOWNLOAD_SECONDS}),
   /** The local break-glass administrator. Both values are the state's choice; there is no default. */
   breakGlass: z
     .object({

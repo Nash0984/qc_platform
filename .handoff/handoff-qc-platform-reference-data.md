@@ -14,16 +14,19 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 6. Your first reply: at most 5 lines covering the goal, the current state, and the next step (section 11). Mention any files from section 13 that were not attached. Ask the questions in section 12 if there are any. End with "Ready to continue with <next step>?" Then wait for the user's go.
 
 ## 1. Mission
+
 - **Goal:** Move reference data out of the qc_platform git repo into Neon object storage, with a loader that verifies checksums. Find every reader of the data first (step 1 in section 11).
 - **Done looks like:** The repo holds rule code and small fixtures only. The server loads reference data from the bucket, verified by SHA-256. `npm run test:fast`, `npm run typecheck` and `npm run verify` pass on main.
 - **Why it matters / context:** The data is about 212 MB across 3,151 files. The owner wants screaming architecture: files named for what they do, not large mixed files. Git history is treated as a leak risk for private-repository metadata.
 
 ## 2. About the user (as relevant to this work)
+
 - Graham O'Neill, sole developer and owner of `Nash0984/qc_platform`. Says "I'm the only one here": no coordination with other people is needed.
 - Works from a Claude Code cloud session on `/home/user/qc_platform`. Uses GitHub, Replit, Neon, Railway, Google Drive.
 - Asks for direct answers. Wants a clarifying question before a detailed answer when the request is ambiguous.
 
 ## 3. Style & communication
+
 - **Language:** English.
 - **Tone:** Direct. Plain words. No filler.
 - **Reply length:** Short. Chat replies at most 150 words unless a document or walkthrough is asked for.
@@ -32,6 +35,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 - **Avoid:** Em dashes and en dashes. "I" as a sentence subject. Announcing actions before doing them. Closing offers. "X, not Y" constructions. Slogans.
 
 ## 4. Hard rules (word for word)
+
 1. "Ask clarifying questions before giving detailed answers." (user preference, stated at the start of the chat)
 2. "Commit or push only when the user asks." (CLAUDE.md, Git section; the stop hook asks for commit and push of untracked files, which is a standing environment instruction)
 3. PRs open as draft. Never merge a PR without the owner's own instruction.
@@ -44,30 +48,33 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 10. The full operating rules (29) and the corrections log (54 rows) are in `.handoff/handoff-qc-platform.md`, sections 4 and 5. Read them before work. This file keeps only the rules and corrections from the reference-data chat.
 
 ## 5. Corrections log
-| # | Claude did | The user wanted |
-|---|---|---|
-| 1 | Called `research/` "generated" | Correct it: dev tools under `tools/dev/` write parts of `research/`, and `server/rules/inventory.ts` reads parts at runtime. |
-| 2 | Picked a 1,000-line threshold for "large files" without saying it was arbitrary | State that the cutoff was a choice. Ask for the threshold. |
-| 3 | Reported only the first error per failing test file | Read each failing file's cause. Result: 41 test files fail, grouped by cause (see section 8). |
-| 4 | Said "six Neon projects" | Five projects. Corrected in the handoff (PR #263, merged). |
-| 5 | Said the docs fix was on `main` without checking | Check the merge commit and file content before saying it is fixed. |
-| 6 | Reported a stop-hook task as done without evidence | Show changed files, commands run, results, and next step. |
-| 7 | Said "Wraplet" would be checked | No record of Wraplet was found. The owner does not know what it is (2026-12-12), so it is dropped. |
+
+| #   | Claude did                                                                      | The user wanted                                                                                                              |
+| --- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Called `research/` "generated"                                                  | Correct it: dev tools under `tools/dev/` write parts of `research/`, and `server/rules/inventory.ts` reads parts at runtime. |
+| 2   | Picked a 1,000-line threshold for "large files" without saying it was arbitrary | State that the cutoff was a choice. Ask for the threshold.                                                                   |
+| 3   | Reported only the first error per failing test file                             | Read each failing file's cause. Result: 41 test files fail, grouped by cause (see section 8).                                |
+| 4   | Said "six Neon projects"                                                        | Five projects. Corrected in the handoff (PR #263, merged).                                                                   |
+| 5   | Said the docs fix was on `main` without checking                                | Check the merge commit and file content before saying it is fixed.                                                           |
+| 6   | Reported a stop-hook task as done without evidence                              | Show changed files, commands run, results, and next step.                                                                    |
+| 7   | Said "Wraplet" would be checked                                                 | No record of Wraplet was found. The owner does not know what it is (2026-12-12), so it is dropped.                           |
 
 ## 6. Decisions
-| Decision | Why |
-|---|---|
-| Reference data leaves the repo for object storage (Neon bucket). Rule JSON in `settings/rules/` stays in the repo. | Owner wants no large data in git. Rule files are the engine's inputs. |
-| Use one archive object plus a manifest of per-file SHA-256. | The Neon presign tool needs one call per object. A per-file upload would need about 3,150 calls. |
-| Census files (`research/rules-inventory/repository-census/`) removed from the tree. | They list private repositories. |
-| Purge the census from git history with `git filter-repo`, then force-push. | Owner's choice, 2026-12-12: "Purge the census history". |
-| Google Drive copy dropped. | Owner's choice, 2026-12-12: "Don't worry about the drive upload". |
+
+| Decision                                                                                                            | Why                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reference data leaves the repo for object storage (Neon bucket). Rule JSON in `settings/rules/` stays in the repo.  | Owner wants no large data in git. Rule files are the engine's inputs.                                                                                                                     |
+| Use one archive object plus a manifest of per-file SHA-256.                                                         | The Neon presign tool needs one call per object. A per-file upload would need about 3,150 calls.                                                                                          |
+| Census files (`research/rules-inventory/repository-census/`) removed from the tree.                                 | They list private repositories.                                                                                                                                                           |
+| Purge the census from git history with `git filter-repo`, then force-push.                                          | Owner's choice, 2026-12-12: "Purge the census history".                                                                                                                                   |
+| Google Drive copy dropped.                                                                                          | Owner's choice, 2026-12-12: "Don't worry about the drive upload".                                                                                                                         |
 | Server reads the bucket with the branch S3 credentials (`AWS_*` env vars) held as a server secret. Code only reads. | Owner agreed to the recommendation, 2026-12-12. The Neon object storage skill says presigned URLs are for sharing with browsers. The skill does not say the credentials can be read-only. |
-| Wraplet dropped from the open list. | Owner does not know what it is, 2026-12-12. Reopen if it turns up. |
-| Revert first, then move. | `main` went red when #258 removed data. Reverting restored green. |
-| Neon, not Cloudflare R2 or Google Drive, for the bucket. | Owner's choice: "Neon". |
+| Wraplet dropped from the open list.                                                                                 | Owner does not know what it is, 2026-12-12. Reopen if it turns up.                                                                                                                        |
+| Revert first, then move.                                                                                            | `main` went red when #258 removed data. Reverting restored green.                                                                                                                         |
+| Neon, not Cloudflare R2 or Google Drive, for the bucket.                                                            | Owner's choice: "Neon".                                                                                                                                                                   |
 
 ## 7. Changed / rejected
+
 - Remove the data and find the readers → revert and move the data properly (#258 merged, reverted by #259).
 - 1,000-line threshold for big files → full list of files over 1,000 lines, with research and data files counted separately (see section 8).
 - Per-file upload to Google Drive → dropped by the owner, 2026-12-12. The connector caps uploads near 7 MB. Five files exceed that.
@@ -77,50 +84,53 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 
 ## 8. Data & facts (exact)
 
-| Item | Value |
-|---|---|
-| Repo | `Nash0984/qc_platform`, local `/home/user/qc_platform` |
-| `main` head | `16a925ed` after the history rewrite of 2026-12-12 (was `09a87f7`) |
-| `npm run test:fast` on `main` | 1,280 tests, 1,275 pass, 0 fail, exit 0 (run on `fd7383a` and `3e896b8`) |
-| `npm run typecheck` on revert branch | exit 0, 0 errors |
-| Reference data on `main` (fd7383a onward, census excluded) | `research/` 2,928 files, 126,768,921 bytes; `settings/sources/` 161 files, 74,509,966 bytes; `settings/screening/` 10 files, 4,242,864 bytes; `analysis/` 52 files, 6,566,007 bytes. Total 3,151 files, 212,087,758 bytes (212.1 MB) |
-| Archive | `reference-data-2026-12-12.tar.gz`, 79,022,937 bytes, SHA-256 `7ffc4a1e3bc80dcd46469aff1b29d497927439240e12764f6167ec87e0a52e11` |
-| Per-file checksums | 3,151 lines in `/tmp/claude-0/s/930168734113/scratchpad/SHA256SUMS`, built from `git archive main` at the time of the upload. Matches the 3,151 files on main. The four census files were already removed, so none are missing. May be cleared; regenerate from `git archive main` |
-| Neon bucket | `qc-platform-reference-data`, private, in project `holy-grass-96741258` (`qc-platform`), branch `br-weathered-breeze-bbm7tfs1` (main), created 2026-12-12 17:17:12 UTC |
-| Neon upload | HTTP 200 for the archive object `reference-data-2026-12-12.tar.gz`. Presigned URL expired 2026-12-12 18:19:06 UTC |
-| Drive limit | About 7 MB per upload through the connector |
-| Drive folder | `qc_platform reference data, 2026-12-12`, id `1huN5NOEPeJxMhDMCpWYeqO-jF8VpmGH_`, contains `sources.json` only |
-| Files over 7 MB | `registry-rules.json` 24,926,344; `source-occurrences.json` 13,177,774; `workbook-z3-axioms-ae6da139aef0.json` 10,306,176; `portable-corpus-index.json` 8,835,641; `va-snap-manual-2025-10.pdf` 8,147,430 |
-| Census | 4 files, 8 repos marked private. Removed by PR #260 (merge `43b96b4`). Still in history until the purge is pushed (section 10). Not in the archive or the checksum list |
-| Failing-test causes before revert (41 files) | 27 files: missing `research/rules-mining/tax-rule-corrections.json`. 9 files: missing `research/rules-mining/jawnarch-axioms/source-occurrences.json`. 1 file: `settings/screening/giannella-snap-qc/MANIFEST.json`. Others: `settings/sources/fns-245-with-instructions.txt`, `settings/sources/manifest.json`, `registry-rules.json` |
-| Replit apps (6) | community-partner-verification-reporting-portal `31041c3b-6bb1-43af-9d68-99e2e7e36a7c` (2026-12-12); qc_platform `28f5b2dc-f89a-414c-aa06-63ba88302227` (2026-12-11); jawnarch `3855e926-7544-4cae-93b9-5aa23f10343f` (2026-12-10); jawn_the_younger `8a0a40f7-e955-431d-9eae-2d975eca6adc` (2026-12-09); tax-benefits-policy-system `34ff58e1-1295-43b1-960b-221d3f7b75e6` (2026-12-05); apsllccode `428a3ba1-dcc9-414c-a74c-7e6dfdb67832` (2026-11-24) |
-| Neon projects (5) | qc-platform `holy-grass-96741258`; tax-roundtable-site `green-darkness-84186847`; qc-platform-railway `misty-star-37051748`; tax-benefits-policy-system `divine-tooth-29053730`; community-partner-verification-reporting-portal `polished-wave-33906205`. Org `org-sweet-boat-76512101` |
-| Inventory results, 2026-12-12 | Neon: the 4 other projects have 0 storage buckets on their default branches (`tax-roundtable-site` `br-icy-breeze-amjzce8d`; `qc-platform-railway` `br-patient-heart-av9v0qpb`; `tax-benefits-policy-system` `br-polished-dew-bbzzk2gb`; `community-partner-verification-reporting-portal` `br-calm-sky-bb2k8ce0`). Replit: 6 apps listed at the top level, plus the `data/` folders of 2 and `research/` and `archive/` of jawnarch. File sizes and contents were not read. `jawn_the_younger` `data/` holds `platform.db-shm` and `platform.db-wal`. The `qc_platform` app `data/` holds `.devkey` (not read) |
-| Stale references still on `main` | `analysis/jawnarch/harvest/portfolio-analytics-roadmap.json` (lines 93, 94, 442, 447, 452, 457, 462); `research/rules-mining/outside-name-removals-2026-12-06.json` (line 429). Logged in `.handoff/backlog.md`, not edited here, because the first is harvested data |
-| Repo convention | Server `Fastify 5` on PGlite 0.5 (`DATABASE_URL`); `QCP_DATA_KEY`; `docs/railway.md` lists server settings. Deploy target evidence: `docs/cloud-run.md` and `docs/railway.md` |
+| Item                                                       | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repo                                                       | `Nash0984/qc_platform`, local `/home/user/qc_platform`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `main` head                                                | `16a925ed` after the history rewrite of 2026-12-12 (was `09a87f7`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `npm run test:fast` on `main`                              | 1,280 tests, 1,275 pass, 0 fail, exit 0 (run on `fd7383a` and `3e896b8`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `npm run typecheck` on revert branch                       | exit 0, 0 errors                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Reference data on `main` (fd7383a onward, census excluded) | `research/` 2,928 files, 126,768,921 bytes; `settings/sources/` 161 files, 74,509,966 bytes; `settings/screening/` 10 files, 4,242,864 bytes; `analysis/` 52 files, 6,566,007 bytes. Total 3,151 files, 212,087,758 bytes (212.1 MB)                                                                                                                                                                                                                                                                                                                                                                            |
+| Archive                                                    | `reference-data-2026-12-12.tar.gz`, 79,022,937 bytes, SHA-256 `7ffc4a1e3bc80dcd46469aff1b29d497927439240e12764f6167ec87e0a52e11`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Per-file checksums                                         | 3,151 lines in `/tmp/claude-0/s/930168734113/scratchpad/SHA256SUMS`, built from `git archive main` at the time of the upload. Matches the 3,151 files on main. The four census files were already removed, so none are missing. May be cleared; regenerate from `git archive main`                                                                                                                                                                                                                                                                                                                              |
+| Neon bucket                                                | `qc-platform-reference-data`, private, in project `holy-grass-96741258` (`qc-platform`), branch `br-weathered-breeze-bbm7tfs1` (main), created 2026-12-12 17:17:12 UTC                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Neon upload                                                | HTTP 200 for the archive object `reference-data-2026-12-12.tar.gz`. Presigned URL expired 2026-12-12 18:19:06 UTC                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Drive limit                                                | About 7 MB per upload through the connector                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Drive folder                                               | `qc_platform reference data, 2026-12-12`, id `1huN5NOEPeJxMhDMCpWYeqO-jF8VpmGH_`, contains `sources.json` only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Files over 7 MB                                            | `registry-rules.json` 24,926,344; `source-occurrences.json` 13,177,774; `workbook-z3-axioms-ae6da139aef0.json` 10,306,176; `portable-corpus-index.json` 8,835,641; `va-snap-manual-2025-10.pdf` 8,147,430                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Census                                                     | 4 files, 8 repos marked private. Removed by PR #260 (merge `43b96b4`). Still in history until the purge is pushed (section 10). Not in the archive or the checksum list                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Failing-test causes before revert (41 files)               | 27 files: missing `research/rules-mining/tax-rule-corrections.json`. 9 files: missing `research/rules-mining/jawnarch-axioms/source-occurrences.json`. 1 file: `settings/screening/giannella-snap-qc/MANIFEST.json`. Others: `settings/sources/fns-245-with-instructions.txt`, `settings/sources/manifest.json`, `registry-rules.json`                                                                                                                                                                                                                                                                          |
+| Replit apps (6)                                            | community-partner-verification-reporting-portal `31041c3b-6bb1-43af-9d68-99e2e7e36a7c` (2026-12-12); qc_platform `28f5b2dc-f89a-414c-aa06-63ba88302227` (2026-12-11); jawnarch `3855e926-7544-4cae-93b9-5aa23f10343f` (2026-12-10); jawn_the_younger `8a0a40f7-e955-431d-9eae-2d975eca6adc` (2026-12-09); tax-benefits-policy-system `34ff58e1-1295-43b1-960b-221d3f7b75e6` (2026-12-05); apsllccode `428a3ba1-dcc9-414c-a74c-7e6dfdb67832` (2026-11-24)                                                                                                                                                        |
+| Neon projects (5)                                          | qc-platform `holy-grass-96741258`; tax-roundtable-site `green-darkness-84186847`; qc-platform-railway `misty-star-37051748`; tax-benefits-policy-system `divine-tooth-29053730`; community-partner-verification-reporting-portal `polished-wave-33906205`. Org `org-sweet-boat-76512101`                                                                                                                                                                                                                                                                                                                        |
+| Inventory results, 2026-12-12                              | Neon: the 4 other projects have 0 storage buckets on their default branches (`tax-roundtable-site` `br-icy-breeze-amjzce8d`; `qc-platform-railway` `br-patient-heart-av9v0qpb`; `tax-benefits-policy-system` `br-polished-dew-bbzzk2gb`; `community-partner-verification-reporting-portal` `br-calm-sky-bb2k8ce0`). Replit: 6 apps listed at the top level, plus the `data/` folders of 2 and `research/` and `archive/` of jawnarch. File sizes and contents were not read. `jawn_the_younger` `data/` holds `platform.db-shm` and `platform.db-wal`. The `qc_platform` app `data/` holds `.devkey` (not read) |
+| Stale references still on `main`                           | `analysis/jawnarch/harvest/portfolio-analytics-roadmap.json` (lines 93, 94, 442, 447, 452, 457, 462); `research/rules-mining/outside-name-removals-2026-12-06.json` (line 429). Logged in `.handoff/backlog.md`, not edited here, because the first is harvested data                                                                                                                                                                                                                                                                                                                                           |
+| Repo convention                                            | Server `Fastify 5` on PGlite 0.5 (`DATABASE_URL`); `QCP_DATA_KEY`; `docs/railway.md` lists server settings. Deploy target evidence: `docs/cloud-run.md` and `docs/railway.md`                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## 9. People, terms & names
+
 - **People:** Graham O'Neill: owner and sole developer.
 - **Terms & nicknames:** "census" = `research/rules-inventory/repository-census/`. "Reference data" = `research/`, `settings/sources/`, `settings/screening/`, `analysis/`. "Rule JSON" = `settings/rules/`. "Screaming architecture" = files named for the job they do, not large mixed files.
 - **Names in use:** `server/rules/tax_rule_corrections.ts`, `server/rules/inventory.ts`, `server/routes/rules.ts`, `tools/dev/*`, `scripts/test_tier.sh`, `npm run test:fast`, `RESEARCH-CHECKPOINT.md`, `local-source-review-queue.json`, `.handoff/`.
 
 ## 10. Work state
-| Item | Status | Version / location | Notes |
-|---|---|---|---|
-| Revert of #258 | Final | PR #259, merged, `967d611` | Restores the four folders; tests green |
-| Census removal | Final, in tree | PR #260, merged, `43b96b4` | Still in history until the purge is pushed |
-| Census history purge | Pushed | `main` `09a87f7` → `16a925ed` and 7 `claude/*` branches, 2026-12-12; a fresh clone shows 0 census commits on branches | `refs/pull/*` (267) still reach 6 census commits. Only GitHub Support can remove them. The owner sends that request |
-| Census doc pointer fixes | Final | PR #261 and #262, merged | Checkpoint and queue corrected |
-| Handoff for storage and inventory | Final | `.handoff/handoff-2026-12-12-storage-and-inventory.md`, PR #263, merged `3e896b8` | Neon count corrected to five |
-| Neon bucket and archive | Uploaded on Neon | bucket `qc-platform-reference-data`, object `reference-data-2026-12-12.tar.gz` | Uploaded. Not yet read by any code |
-| Loader and manifest | Not started | none | Needs bucket read credential decision |
-| Repo copies deletion | Not started | none | After loader passes tests |
-| Google Drive copy | Dropped | folder `1huN5NOEPeJxMhDMCpWYeqO-jF8VpmGH_`, `sources.json` only | Owner dropped the rest, 2026-12-12 |
-| Replit inventory | Done, listing only | 6 app IDs in section 8 | Files and sizes not read. `.devkey` in the `qc_platform` app logged in `.handoff/backlog.md` |
-| Neon inventory (other 4 projects) | Done | 4 project IDs in section 8 | 0 buckets in each |
-| Wraplet | Unknown | none | Owner does not know what it is. No record found in any tool, repo or doc |
+
+| Item                              | Status             | Version / location                                                                                                    | Notes                                                                                                               |
+| --------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Revert of #258                    | Final              | PR #259, merged, `967d611`                                                                                            | Restores the four folders; tests green                                                                              |
+| Census removal                    | Final, in tree     | PR #260, merged, `43b96b4`                                                                                            | Still in history until the purge is pushed                                                                          |
+| Census history purge              | Pushed             | `main` `09a87f7` → `16a925ed` and 7 `claude/*` branches, 2026-12-12; a fresh clone shows 0 census commits on branches | `refs/pull/*` (267) still reach 6 census commits. Only GitHub Support can remove them. The owner sends that request |
+| Census doc pointer fixes          | Final              | PR #261 and #262, merged                                                                                              | Checkpoint and queue corrected                                                                                      |
+| Handoff for storage and inventory | Final              | `.handoff/handoff-2026-12-12-storage-and-inventory.md`, PR #263, merged `3e896b8`                                     | Neon count corrected to five                                                                                        |
+| Neon bucket and archive           | Uploaded on Neon   | bucket `qc-platform-reference-data`, object `reference-data-2026-12-12.tar.gz`                                        | Uploaded. Not yet read by any code                                                                                  |
+| Loader and manifest               | Not started        | none                                                                                                                  | Needs bucket read credential decision                                                                               |
+| Repo copies deletion              | Not started        | none                                                                                                                  | After loader passes tests                                                                                           |
+| Google Drive copy                 | Dropped            | folder `1huN5NOEPeJxMhDMCpWYeqO-jF8VpmGH_`, `sources.json` only                                                       | Owner dropped the rest, 2026-12-12                                                                                  |
+| Replit inventory                  | Done, listing only | 6 app IDs in section 8                                                                                                | Files and sizes not read. `.devkey` in the `qc_platform` app logged in `.handoff/backlog.md`                        |
+| Neon inventory (other 4 projects) | Done               | 4 project IDs in section 8                                                                                            | 0 buckets in each                                                                                                   |
+| Wraplet                           | Unknown            | none                                                                                                                  | Owner does not know what it is. No record found in any tool, repo or doc                                            |
 
 ## 11. Next steps
+
 1. **Next action:** Find every reader of the reference data in the repo: `grep -rn` for `research/`, `settings/sources/`, `settings/screening/`, `analysis/` in `server/`, `portal/`, `scripts/`, `tools/`, `test/`, `docs/`. Write the list into section 8 of this file.
 2. Ask GitHub Support to remove the cached census objects and the `refs/pull/*` copies. The owner sends the request.
 3. Name the loader files and settings with the owner (new names need approval), then write the loader with `agent-engineering:deliver-change`.
@@ -130,14 +140,17 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 7. Fix the stale references listed in section 8 in the phase that owns each file. Entries are in `.handoff/backlog.md`.
 
 ## 12. Open questions ⚠️
+
 - Is the 2026-10-23 count of 12 Neon projects (see `.handoff/closed_questions.md`) from another account? The org lists 5 today.
 - Does the `.devkey` file in the `qc_platform` Replit app hold a live key? The owner decides whether to rotate it.
 - Is the archive layout (one tar.gz plus manifest) acceptable, or should each file be its own object?
 
 ## 13. Re-attach checklist
+
 - [ ] `.handoff/handoff-qc-platform.md`: this file, for the new chat. Saved in the repo under `.handoff/`.
 - [ ] `/tmp/claude-0/s/930168734113/scratchpad/SHA256SUMS`: per-file checksums. May be cleared; regenerate from `git archive main` if so.
 - [ ] `/tmp/claude-0/s/930168734113/scratchpad/reference-data.tar.gz`: the archive. Also in the Neon bucket.
 
 ---
+
 <sub>Audit: 13/13 sections · 9 rules (29 in `handoff-qc-platform.md`) · 7 corrections (54 there) · 26 data points · secrets removed: yes (no presigned URL or key written here) · generated by active-memory</sub>
