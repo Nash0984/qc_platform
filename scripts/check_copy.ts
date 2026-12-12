@@ -9,10 +9,11 @@
  * Data handled: reads portal source files and docs pages only; reports file names and the first words of a hit, never personal data.
  * Access: run by a developer, the test suite or CI from the repository root; needs read access (write access to the baseline with --write-baseline) and no credentials. Options: --root DIR (default the current folder), --baseline FILE (default scripts/copy_baseline.json under the root).
  */
-import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
-import {join, relative, resolve, sep} from 'node:path';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
+import {join} from 'node:path';
 import {format, resolveConfig} from 'prettier';
 import ts from 'typescript';
+import {runGuard} from './ratchet.js';
 import {
   MAX_SENTENCE_WORDS,
   sentences,
@@ -69,7 +70,7 @@ const INLINE_TAGS = new Set([
   'Link',
 ]);
 /** A string in code that reads as a sentence: it starts with a capital letter and has a space. Class lists and identifiers never do. */
-const SENTENCE_LIKE = /^[A-Z][^\n]* [^\n]*[.!?]$/;
+const SENTENCE_LIKE = /^[A-Z][^\n]*[.!?]$/;
 /** Pages and folders kept out of the docs checks, each with the reason. */
 const DOCS_EXEMPT = new Map([
   [
@@ -86,7 +87,24 @@ const exempt = (file: string) =>
     k.endsWith('/') ? file.startsWith(k) : file === k,
   );
 /** A quoted word is being named, as this standard names the words to avoid, so it does not count as used. */
-const QUOTED = /"[^"\n]*"|“[^”\n]*”/g;
+function withoutQuoted(text: string): string {
+  let out = '';
+  let quoted = '';
+  let close: string | null = null;
+  for (const ch of text) {
+    if (close === null) {
+      if (ch === '"') close = '"';
+      else if (ch === '“') close = '”';
+      else out += ch;
+    } else if (ch === close) {
+      close = null;
+      quoted = '';
+      out += ' ';
+    } else quoted += ch;
+  }
+  // A quote that never closes is not a quotation, so its text still counts.
+  return out + quoted;
+}
 const WORDS_TO_AVOID =
   /\b(?:e\.g\.|i\.e\.|etc\.|simply|just)(?=\W|$)|\bclick here\b/gi;
 
@@ -122,7 +140,7 @@ function walk(root: string, dir: string, keep: (name: string) => boolean) {
     }
   };
   visit(dir);
-  return out.sort();
+  return out.sort((a, b) => a.localeCompare(b));
 }
 
 /** Long sentences in the text a screen shows. components/ui keeps its authors' text (REUSE.toml). */
@@ -190,7 +208,8 @@ function scanShown(root: string, counts: Counts) {
         (ts.isStringLiteral(node) ||
           ts.isNoSubstitutionTemplateLiteral(node)) &&
         !ts.isJsxAttribute(node.parent) &&
-        SENTENCE_LIKE.test(node.text.trim())
+        SENTENCE_LIKE.test(node.text.trim()) &&
+        node.text.trim().includes(' ')
       )
         check(node.text);
       ts.forEachChild(node, visit);
@@ -236,7 +255,7 @@ export function paragraphs(markdown: string): string[] {
         .replace(/`[^`]*`/g, 'Code')
         .replace(/\*\*|__/g, '')
         .replace(/(?<![\w*])[*_](?=\S)|(?<=\S)[*_](?![\w*])/g, '')
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/\[([^[\]]*)\]\([^()\s]*\)/g, '$1')
         .trim(),
     );
   });
@@ -254,8 +273,7 @@ function scanDocs(root: string, counts: Counts) {
       for (const s of sentences(paragraph))
         if (wordCount(s) > MAX_SENTENCE_WORDS)
           add(counts, 'longSentenceDoc', file, s);
-      const found =
-        paragraph.replace(QUOTED, ' ').match(WORDS_TO_AVOID)?.length ?? 0;
+      const found = withoutQuoted(paragraph).match(WORDS_TO_AVOID)?.length ?? 0;
       if (found) add(counts, 'wordToAvoidDoc', file, paragraph, found);
     }
   }
@@ -310,45 +328,16 @@ export async function baselineText(counts: Counts): Promise<string> {
   return format(JSON.stringify(saved), {...options, parser: 'json'});
 }
 
-function option(args: string[], name: string): string | undefined {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
-}
-
-async function main(args: string[]) {
-  const root = resolve(option(args, '--root') ?? '.');
-  const baselineFile = resolve(
-    option(args, '--baseline') ?? join(root, 'scripts/copy_baseline.json'),
-  );
-  const counts = scan(root);
-  if (args.includes('--write-baseline')) {
-    writeFileSync(baselineFile, await baselineText(counts));
-    console.log(
-      `check:copy: wrote ${relative(process.cwd(), baselineFile).split(sep).join('/')}`,
-    );
-    return;
-  }
-  if (!existsSync(baselineFile)) {
-    console.error(
-      `check:copy: no baseline at ${baselineFile}. Create it with npm run check:copy -- --write-baseline.`,
-    );
-    process.exit(1);
-  }
-  const baseline = JSON.parse(readFileSync(baselineFile, 'utf8')) as Baseline;
-  const {failures, reminder} = compare(counts, baseline);
-  if (failures.length) {
-    for (const f of failures) console.error(f);
-    console.error(
-      `check:copy: ${failures.length} file(s) above the baseline. Fix the text, or ask the owner before raising the baseline.`,
-    );
-    process.exit(1);
-  }
-  if (reminder) console.log(reminder);
-  const total = Object.values(counts).reduce((n, c) => n + c.count, 0);
-  console.log(
-    `check:copy: ok (${total} hits over ${Object.keys(CATEGORIES).length} checks, none above the baseline)`,
-  );
-}
+const guard = {
+  name: 'check:copy',
+  baselineFile: 'scripts/copy_baseline.json',
+  unit: 'file(s)',
+  scan,
+  compare,
+  baselineText,
+  summary: (counts: Counts) =>
+    `ok (${Object.values(counts).reduce((n, c) => n + c.count, 0)} hits over ${Object.keys(CATEGORIES).length} checks, none above the baseline)`,
+};
 
 if (process.argv[1]?.endsWith('check_copy.ts'))
-  await main(process.argv.slice(2));
+  await runGuard(guard, process.argv.slice(2));
