@@ -57,7 +57,7 @@ as missing. The receipt and build manifest record dependency and code digests.
 The checked-in pool is
 `settings/screening/snap-public-reference/usda-snap-qc-public-fy2022-fy2024-2026-12-04.json`.
 Its SHA-256 is
-`8856348c689854ac729a7a79b8014e2476ff4c0c782b71b41ac6306928dfebca`.
+`8b8e1fd43249cf84133f06f3e55a72880663410203ed1af7f2de75fa90ed9967`.
 It contains 945 templates, not an approved national model. Raw public rows
 and normalized Parquet stay in ignored generated storage, outside tenant
 databases and Git. No tenant data goes to research services.

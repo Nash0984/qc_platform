@@ -277,6 +277,9 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   );
   assert.equal(mismatched.status, 409);
 
+  const sampleCountBefore = await e.db.query<{n: number}>(
+    'SELECT count(*)::int AS n FROM sample_list',
+  );
   const analyzed = await e.call(
     analystSession,
     'POST',
@@ -295,6 +298,14 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   );
   assert.equal(body(analyzed).result.allocationAttested, true);
   assert.equal(body(analyzed).result.comparison.riskDifference, -1);
+  const sampleCountAfter = await e.db.query<{n: number}>(
+    'SELECT count(*)::int AS n FROM sample_list',
+  );
+  assert.equal(
+    sampleCountAfter.rows[0].n,
+    sampleCountBefore.rows[0].n,
+    'running an impact analysis must leave the federal QC sample unchanged',
+  );
 
   const report = await e.call(
     analystSession,
@@ -392,4 +403,128 @@ test('expired approval verification returns the step-up contract without authori
     [id],
   );
   assert.equal(stored.rows[0].status, 'submitted');
+});
+
+test('refuses to run the registered impact analysis before the approved follow-up period closes', async () => {
+  const e = await apiEnv();
+  const actor = async (name: string, roles: string[]) =>
+    createTestActor(e, {name, roles});
+  const preparer = await actor('Open followup preparer', ['system_admin']);
+  const director = await actor('Open followup approver', ['qc_director']);
+  const allocationVerifier = await actor('Open followup verifier', [
+    'system_admin',
+  ]);
+  const attester = await actor('Open followup attester', ['system_admin']);
+  const analyst = await actor('Open followup analyst', ['system_admin']);
+  const [
+    preparerSession,
+    directorSession,
+    allocationSession,
+    attesterSession,
+    analystSession,
+  ] = await Promise.all([
+    preparer.signIn(),
+    director.signIn(),
+    allocationVerifier.signIn(),
+    attester.signIn(),
+    analyst.signIn(),
+  ]);
+
+  const now = new Date();
+  const futureYear = now.getUTCFullYear() + 1;
+  const openProtocol = {
+    ...protocol,
+    baseline: {start: `${futureYear}-01`, end: `${futureYear}-02`},
+    followup: {start: `${futureYear}-03`, end: `${futureYear}-04`},
+  };
+  const create = await e.call(
+    preparerSession,
+    'POST',
+    '/api/second-look/impact/studies',
+    openProtocol,
+  );
+  assert.equal(create.status, 200, JSON.stringify(create.json));
+  const id = body(create).id;
+  assert.equal(
+    (
+      await e.call(
+        preparerSession,
+        'POST',
+        `/api/second-look/impact/studies/${id}/submit`,
+        {},
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await e.call(
+        directorSession,
+        'POST',
+        `/api/second-look/impact/studies/${id}/decision`,
+        {
+          approve: true,
+          authorizationReference: 'DATA-USE-APPROVAL-OPEN',
+          note: 'Authorized study whose follow-up period has not yet closed.',
+        },
+      )
+    ).status,
+    200,
+  );
+  const records = ['ot1', 'ot2', 'oc1', 'oc2'].map((value, index) => ({
+    caseKey: hash(value),
+    assignmentUnitKey: hash(value),
+    arm: index < 2 ? 'advisory_available' : 'usual_practice',
+    period: 'followup',
+    caseMonth: `${futureYear}-03`,
+    qcError: index >= 2,
+    advisoryFlag: 'flagged',
+    reviewMinutes: 10,
+    processingDelayDays: 2,
+    burdenValue: 1,
+    requiredAssistanceAvailable: true,
+    subgroupValues: {},
+  }));
+  const allocation = await e.call(
+    allocationSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/attest-allocation`,
+    {
+      sourceReference: 'OPEN-ALLOCATION-1',
+      randomizationVerified: true,
+      records: records.map(({caseKey, assignmentUnitKey, arm}) => ({
+        caseKey,
+        assignmentUnitKey,
+        arm,
+      })),
+    },
+  );
+  assert.equal(allocation.status, 200, JSON.stringify(allocation.json));
+  const attested = await e.call(
+    attesterSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/attest`,
+    {
+      sourceReference: 'OPEN-QC-1',
+      blindedClosedQc: true,
+      records: records.map(({caseKey, caseMonth, qcError}) => ({
+        caseKey,
+        caseMonth,
+        qcError,
+      })),
+    },
+  );
+  assert.equal(attested.status, 200, JSON.stringify(attested.json));
+  const early = await e.call(
+    analystSession,
+    'POST',
+    `/api/second-look/impact/studies/${id}/analyze`,
+    {
+      attestationId: body(attested).id,
+      allocationAttestationId: body(allocation).id,
+      records,
+    },
+  );
+  assert.equal(early.status, 409);
+  assert.equal(body(early).error, 'followup_not_closed');
 });

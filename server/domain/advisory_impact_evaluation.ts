@@ -82,6 +82,9 @@ export interface AdvisoryImpactResult {
     errors: number;
     missingQcOutcomes: number;
     errorRate: Interval;
+    meanReviewMinutes: number | null;
+    meanProcessingDelayDays: number | null;
+    meanBurdenValue: number | null;
   };
   comparison: {
     advisoryAvailable: ImpactArmSummary;
@@ -232,7 +235,7 @@ export function evaluateAdvisoryImpact(
   options: {
     blindedQcAttested: boolean;
     allocationAttested: boolean;
-    digestSeed: string;
+    digestSeed?: string;
   },
 ): AdvisoryImpactResult {
   if (!options.blindedQcAttested || !options.allocationAttested)
@@ -254,6 +257,9 @@ export function evaluateAdvisoryImpact(
         errors: 0,
         missingQcOutcomes: 0,
         errorRate: wilson(0, 0),
+        meanReviewMinutes: null,
+        meanProcessingDelayDays: null,
+        meanBurdenValue: null,
       },
       comparison: {
         advisoryAvailable: summarize([]),
@@ -278,7 +284,7 @@ export function evaluateAdvisoryImpact(
   const baseline = summarize(baselineRows);
   const t = summarize(treatment);
   const c = summarize(control);
-  const assistanceFailures = followup.filter(
+  const assistanceFailures = rows.filter(
     r => !r.requiredAssistanceAvailable,
   ).length;
   const countTargetMet =
@@ -383,6 +389,9 @@ export function evaluateAdvisoryImpact(
       errors: baseline.errors,
       missingQcOutcomes: baseline.missingQcOutcomes,
       errorRate: baseline.errorRate,
+      meanReviewMinutes: baseline.meanReviewMinutes,
+      meanProcessingDelayDays: baseline.meanProcessingDelayDays,
+      meanBurdenValue: baseline.meanBurdenValue,
     },
     comparison: {
       advisoryAvailable: t,

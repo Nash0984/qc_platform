@@ -178,7 +178,7 @@
     "impact": {
       "measured": false,
       "required_design": "An agency-approved, pre-registered comparison of advisory availability with normal policy checking, ideally randomized outside federal QC sample selection, with independent blinded outcome assessment. Preserve normal assistance and deadlines in both groups. Specify the primary outcome, review capacity, baseline period, power, clustering, subgroup checks, operational delay and intention-to-treat analysis before rollout.",
-      "prohibited_claims": "Public benchmarks, simulations, worker responses, test fixtures and unadjusted before/after trends do not prove real-world error reduction."
+      "prohibited_claims": "Public benchmarks, simulations, worker responses, and unadjusted before/after trends do not establish an agency's deployed error reduction."
     },
     "evidence_basis": [
       {
@@ -207,7 +207,7 @@
         "adopted_control": "Do not substitute assumed review time, correction rates or LLM accuracy for measured operational effects."
       }
     ],
-    "sha256": "0f26f532aa83540735b13d906e8d3f5d014be9398b38c69f57dcc928c83f85e5"
+    "sha256": "fbfc8f01083e31e564e837a102c0db86a1a7b1b5daca2e0deeb077675d889ab0"
   },
   "modelCard": {
     "kind": "second_look_learned_rules",

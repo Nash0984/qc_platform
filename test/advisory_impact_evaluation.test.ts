@@ -52,9 +52,9 @@ function records(): ImpactOutcomeRow[] {
       caseMonth: '2026-01',
       qcError: i < 2,
       advisoryFlag: 'unavailable',
-      reviewMinutes: null,
-      processingDelayDays: null,
-      burdenValue: null,
+      reviewMinutes: 6 + i,
+      processingDelayDays: 1 + i,
+      burdenValue: 0.5 + i * 0.25,
       requiredAssistanceAvailable: true,
       subgroupValues: {},
     });
@@ -99,6 +99,9 @@ test('reports a directional reduction only when outcomes and assignment support 
   assert.equal(result.baseline.assigned, 4);
   assert.equal(result.baseline.errors, 2);
   assert.equal(result.baseline.errorRate.estimate, 0.5);
+  assert.equal(result.baseline.meanReviewMinutes, 7.5);
+  assert.equal(result.baseline.meanProcessingDelayDays, 2.5);
+  assert.equal(result.baseline.meanBurdenValue, 0.875);
   assert.equal(
     result.subgroups.every(g => g.support === 'below_minimum'),
     true,
@@ -233,4 +236,43 @@ test('uniform equal case outcomes do not imply a difference', () => {
   });
   assert.equal(result.status, 'inconclusive');
   assert.equal(result.comparison.exactRandomizationPValue, 1);
+});
+
+test('reports approved subgroup error rates once minimum case support is met', () => {
+  const subgroupProtocol: ImpactProtocolForAnalysis = {
+    ...protocol,
+    subgroupPlans: [
+      {
+        dimension: 'household_size',
+        allowedValues: ['1', '4+'],
+        minimumCases: 20,
+        lawfulBasisReference: 'SUBGROUP-PLAN-1',
+      },
+    ],
+  };
+  const result = evaluateAdvisoryImpact(subgroupProtocol, records(), {
+    blindedQcAttested: true,
+    allocationAttested: true,
+    digestSeed: key('subgroups'),
+  });
+  assert.equal(result.subgroups.length, 2);
+  for (const group of result.subgroups) {
+    assert.equal(group.support, 'available');
+    assert.ok((group.cases ?? 0) >= 20);
+    assert.equal(group.advisoryErrorRate, 0);
+    assert.equal(group.usualErrorRate, 1);
+  }
+});
+
+test('does not support an effect when required assistance was unavailable during baseline', () => {
+  const rows = records();
+  rows.find(r => r.period === 'baseline')!.requiredAssistanceAvailable = false;
+  const result = evaluateAdvisoryImpact(protocol, rows, {
+    blindedQcAttested: true,
+    allocationAttested: true,
+    digestSeed: key('baseline-assistance'),
+  });
+  assert.equal(result.status, 'not_measured');
+  assert.equal(result.comparison.requiredAssistanceFailures, 1);
+  assert.match(result.interpretation, /invalid for an effect claim/);
 });

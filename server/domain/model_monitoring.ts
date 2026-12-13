@@ -127,7 +127,7 @@ export class ModelMonitoringService {
     options: {
       blindedQcAttested: boolean;
       allocationAttested: boolean;
-      digestSeed: string;
+      digestSeed?: string;
     },
   ): AdvisoryImpactResult {
     return evaluateAdvisoryImpact(protocol, rows, options);

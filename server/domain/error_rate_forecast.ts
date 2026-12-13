@@ -205,6 +205,13 @@ export function forecastErrorRate(
   const w = months.slice(-WINDOW[best.method]);
   const n = w.reduce((s, m) => s + m.cases, 0);
   const k = w.reduce((s, m) => s + m.errors, 0);
+  if (n === 0)
+    return {
+      ...none(
+        'No closed cases in the selected forecast window. No forecast is made.',
+      ),
+      scores,
+    };
   const rates = w.filter(m => m.cases > 0).map(m => m.errors / m.cases);
   const weak = best.periods <= WEAK_PERIODS;
   return {

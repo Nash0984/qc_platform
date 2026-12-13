@@ -248,8 +248,7 @@ export class SecondLookService {
     this.policy = new Policy(cfg);
   }
 
-  /** Facts the case record carries beyond the FNS-380 inputs. Empty until the case-record plumbing supplies them; each missing one makes only its own feature unavailable. */
-  /** Facts beyond calc(), read from the case's canonical IEE record when it carries one. A case without one (or with an unreadable one) supplies none, so only the features that need them are unavailable: never defaulted. */
+  /** Facts beyond calc(), read from the case's IEE record when it carries one. A case without one (or with an unreadable one) supplies none, so only the features that need them are unavailable: never defaulted. */
   protected certFacts(data: unknown): CertFacts {
     // One definition of the certified facts, shared with the labelled-case loader so training and scoring read the same inputs.
     return certFactsOf(data ?? {});
@@ -1131,8 +1130,8 @@ export class SecondLookService {
       this.db,
       `
       SELECT w.arm, (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
-      FROM second_look_worklist w WHERE w.run_id=$1`,
-      [runId],
+      FROM second_look_worklist w WHERE w.run_id=$1 AND w.agency_id=$2`,
+      [runId, this.cfg.agencyId],
     );
     const arm = (a: 'flagged' | 'comparison') => {
       const g = rows.filter(r => r.arm === a);

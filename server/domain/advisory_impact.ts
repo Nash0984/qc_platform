@@ -113,7 +113,15 @@ const studyProtocolSchema = z
         message:
           'Minimum detectable reduction must be below the baseline error rate',
       });
+    const seenDimensions = new Set<string>();
     for (const [index, plan] of v.subgroupPlans.entries()) {
+      if (seenDimensions.has(plan.dimension))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['subgroupPlans', index, 'dimension'],
+          message: 'A subgroup dimension can be planned only once',
+        });
+      seenDimensions.add(plan.dimension);
       if (new Set(plan.allowedValues).size !== plan.allowedValues.length)
         ctx.addIssue({
           code: 'custom',
@@ -201,7 +209,7 @@ interface AssignmentAttestationRow {
 const parsedJson = <T>(value: T | string): T =>
   typeof value === 'string' ? (JSON.parse(value) as T) : value;
 
-function canonicalRows(rows: readonly ImpactOutcomeRow[]): string {
+function normalizedImpactRows(rows: readonly ImpactOutcomeRow[]): string {
   return JSON.stringify(
     [...rows]
       .sort((a, b) => a.caseKey.localeCompare(b.caseKey))
@@ -227,7 +235,7 @@ function canonicalRows(rows: readonly ImpactOutcomeRow[]): string {
 }
 
 export function impactRowsDigest(rows: readonly ImpactOutcomeRow[]): string {
-  return createHash('sha256').update(canonicalRows(rows)).digest('hex');
+  return createHash('sha256').update(normalizedImpactRows(rows)).digest('hex');
 }
 
 function impactOutcomeDigest(
@@ -300,6 +308,7 @@ export class AdvisoryImpactService {
     private readonly cfg: AgencyConfig,
     private readonly audit: Audit,
     private readonly monitoring: ModelMonitoringService,
+    private readonly now: () => Date = () => new Date(),
   ) {
     this.policy = new Policy(cfg);
   }
@@ -632,10 +641,10 @@ export class AdvisoryImpactService {
           );
         const allocationAttester = await one<{attested_by: string}>(
           tx,
-          'SELECT attested_by FROM advisory_impact_assignment_attestations WHERE study_id=$1 AND agency_id=$2 ORDER BY attested_at DESC LIMIT 1',
-          [id, this.cfg.agencyId],
+          'SELECT attested_by FROM advisory_impact_assignment_attestations WHERE study_id=$1 AND agency_id=$2 AND attested_by=$3 LIMIT 1',
+          [id, this.cfg.agencyId, p.id],
         );
-        if (allocationAttester?.attested_by === p.id)
+        if (allocationAttester)
           throw new DomainError(
             'forbidden',
             'the allocation reviewer cannot attest the QC outcome file',
@@ -754,10 +763,10 @@ export class AdvisoryImpactService {
           );
         const priorQcAttestation = await one<{attested_by: string}>(
           tx,
-          'SELECT attested_by FROM advisory_impact_attestations WHERE study_id=$1 AND agency_id=$2 ORDER BY attested_at DESC LIMIT 1',
-          [id, this.cfg.agencyId],
+          'SELECT attested_by FROM advisory_impact_attestations WHERE study_id=$1 AND agency_id=$2 AND attested_by=$3 LIMIT 1',
+          [id, this.cfg.agencyId, p.id],
         );
-        if (priorQcAttestation?.attested_by === p.id)
+        if (priorQcAttestation)
           throw new DomainError(
             'forbidden',
             'the QC outcome attester cannot verify the assignment file',
@@ -816,10 +825,18 @@ export class AdvisoryImpactService {
   ): Promise<{id: string; result: AdvisoryImpactResult}> {
     await this.mustConfigure(p, 'second_look.impact.analyze');
     const study = await this.row(id);
-    if (study.status !== 'authorized')
+    if (study.status !== 'authorized' || !study.authorization_reference?.trim())
       throw new DomainError(
         'study_not_authorized',
-        'The study must be authorized before outcome data can be analyzed',
+        'The study must be authorized with a documented lawful basis before outcome data can be analyzed',
+        409,
+      );
+    const protocol = parsedJson(study.protocol);
+    const currentMonth = this.now().toISOString().slice(0, 7);
+    if (currentMonth <= protocol.followup.end)
+      throw new DomainError(
+        'followup_not_closed',
+        `Follow-up period ending ${protocol.followup.end} must close before running the registered impact analysis`,
         409,
       );
     const attestation = await one<AttestationRow>(
@@ -857,7 +874,7 @@ export class AdvisoryImpactService {
         'the protocol preparer, authorizer, QC attester, allocation verifier, and analyst must be separate',
       );
     const records = rowsSchema.parse(input.records) as ImpactOutcomeRow[];
-    this.validateRows(parsedJson(study.protocol), records);
+    this.validateRows(protocol, records);
     const outcomeRecords = records
       .filter(r => r.qcError !== null)
       .map(r => ({
@@ -894,7 +911,7 @@ export class AdvisoryImpactService {
       );
     const sourceSha256 = impactRowsDigest(records);
     const result = this.monitoring.evaluateImpact(
-      parsedJson(study.protocol),
+      protocol,
       records,
       {
         blindedQcAttested: attestation.blinded_closed_qc,
