@@ -16,7 +16,10 @@ import {chromium, type CDPSession, type Page} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import {verifyRepeatPdfPreviews} from './pdf_preview_repeat.js';
+import {
+  verifyCloseDuringPdfLoad,
+  verifyRepeatPdfPreviews,
+} from './pdf_preview_repeat.js';
 import {LanguageAccessService} from '../server/domain/language_access.js';
 import {LetterService} from '../server/domain/letters.js';
 import {
@@ -256,6 +259,9 @@ test(
     let repeatPreview: Awaited<
       ReturnType<typeof verifyRepeatPdfPreviews>
     > | null = null;
+    let closeDuringLoad: Awaited<
+      ReturnType<typeof verifyCloseDuringPdfLoad>
+    > | null = null;
     let complete = false;
     const median = (values: number[]) =>
       [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -305,7 +311,11 @@ test(
                   };
                 }),
               ),
-            samples: [...samples, ...(repeatPreview ? [{repeatPreview}] : [])],
+            samples: [
+              ...samples,
+              ...(repeatPreview ? [{repeatPreview}] : []),
+              ...(closeDuringLoad ? [{closeDuringLoad}] : []),
+            ],
             errors,
           },
           null,
@@ -547,6 +557,8 @@ test(
         }
       }
       repeatPreview = await verifyRepeatPdfPreviews(context, fixtures);
+      save();
+      closeDuringLoad = await verifyCloseDuringPdfLoad(context, fixtures);
       save();
       await context.close();
       assert.deepEqual(errors, []);

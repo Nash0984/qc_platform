@@ -202,6 +202,8 @@ function PdfViewer({url, title, filename, onClose}: Props) {
           {!failed && file && reader && (
             <reader.Document
               file={file}
+              // Keep loading and worker disposal in React-PDF's effect lifecycle so closing mid-load releases the worker immediately.
+              suspense={false}
               loading={<Loading />}
               error={
                 <p role="alert" className="p-4">
