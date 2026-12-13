@@ -31,7 +31,9 @@ interface StudyProtocol {
   eligiblePopulation: string;
   originalInputSnapshotReference: string;
   comparison: 'advisory_available_vs_usual_practice';
-  analysisMethod: 'fisher_exact_complete_case_randomization';
+  analysisMethod:
+    | 'fisher_exact_complete_case_randomization'
+    | 'cluster_permutation_complete_randomization';
   assignmentUnit: AssignmentUnit;
   randomizationMethod: 'randomized';
   spilloverPlan: string;
@@ -610,7 +612,10 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
     eligiblePopulation: draft.eligiblePopulation.trim(),
     originalInputSnapshotReference: draft.originalInputSnapshotReference.trim(),
     comparison: 'advisory_available_vs_usual_practice',
-    analysisMethod: 'fisher_exact_complete_case_randomization',
+    analysisMethod:
+      draft.assignmentUnit === 'case'
+        ? 'fisher_exact_complete_case_randomization'
+        : 'cluster_permutation_complete_randomization',
     assignmentUnit: draft.assignmentUnit as AssignmentUnit,
     randomizationMethod: 'randomized',
     spilloverPlan: draft.spilloverPlan.trim(),
@@ -1236,10 +1241,12 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
                 </li>
                 <li>
                   Directional analysis: two-sided Fisher exact test for complete
-                  case-randomized outcomes with fixed arm counts.
-                  Cluster-randomized or incomplete outcomes are summarized
-                  without directional claims; no effect-size confidence interval
-                  is estimated.
+                  case-randomized outcomes, or two-sided assignment-unit
+                  permutation test for complete worker-team or office
+                  cluster-randomized outcomes with fixed arm unit counts.
+                  Incomplete outcomes or studies below planned targets are
+                  summarized without directional claims; no effect-size
+                  confidence interval is estimated.
                 </li>
                 <li>
                   Primary outcome: independent counted QC error; assessment is

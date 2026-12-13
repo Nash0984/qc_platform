@@ -7,6 +7,7 @@
  * @remarks Data handled: opaque case and assignment-unit keys in memory; only aggregate results are returned. No row-level outcome is retained.
  * Access: pure computation; callers require an authorized study and a separate blinded closed-QC attestation.
  */
+import {createHash} from 'node:crypto';
 import {wilson, type Interval} from '../../shared/wilson.js';
 
 export type ImpactArm = 'advisory_available' | 'usual_practice';
@@ -188,6 +189,174 @@ function exactCasePValue(t: ImpactArmSummary, c: ImpactArmSummary): number {
   return Math.min(1, total);
 }
 
+const EXACT_CLUSTER_PERMUTATION_LIMIT = 200_000;
+const MONTE_CARLO_CLUSTER_PERMUTATIONS = 20_000;
+
+interface ClusterOutcome {
+  unitKey: string;
+  assigned: number;
+  errors: number;
+}
+
+interface ClusterPermutationResult {
+  pValue: number;
+  method: 'exact' | 'monte_carlo';
+  permutations: number;
+}
+
+function summarizeClusters(
+  rows: readonly ImpactOutcomeRow[],
+): Map<string, ClusterOutcome> {
+  const map = new Map<string, ClusterOutcome>();
+  for (const r of rows) {
+    const existing = map.get(r.assignmentUnitKey);
+    const err = r.qcError ? 1 : 0;
+    if (existing) {
+      existing.assigned++;
+      existing.errors += err;
+    } else {
+      map.set(r.assignmentUnitKey, {
+        unitKey: r.assignmentUnitKey,
+        assigned: 1,
+        errors: err,
+      });
+    }
+  }
+  return map;
+}
+
+function boundedBinomial(n: number, k: number, limit: number): number | null {
+  const r = Math.min(k, n - k);
+  let count = 1;
+  for (let i = 1; i <= r; i++) {
+    count = (count * (n - r + i)) / i;
+    if (count > limit) return null;
+  }
+  return Math.round(count);
+}
+
+function deterministicRng(seedMaterial: string): () => number {
+  const digest = createHash('sha256').update(seedMaterial).digest();
+  let a = digest.readUInt32BE(0);
+  let b = digest.readUInt32BE(4);
+  let c = digest.readUInt32BE(8);
+  let d = digest.readUInt32BE(12);
+  const next = (): number => {
+    a >>>= 0;
+    b >>>= 0;
+    c >>>= 0;
+    d >>>= 0;
+    const t = (a + b) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    d = (d + 1) | 0;
+    const res = (t + d) | 0;
+    c = (c + res) | 0;
+    return (res >>> 0) / 4_294_967_296;
+  };
+  for (let i = 0; i < 12; i++) next();
+  return next;
+}
+
+/**
+ * Two-sided assignment-unit permutation test for complete cluster-randomized
+ * outcomes, conditional on fixed arm cluster counts. Enumerates all cluster
+ * re-assignments when C(M, M_T) <= EXACT_CLUSTER_PERMUTATION_LIMIT; otherwise
+ * uses a deterministic Monte Carlo sample with the Phipson & Smyth (+1/+1)
+ * exact-validity correction.
+ */
+function clusterPermutationPValue(
+  treatmentClusters: readonly ClusterOutcome[],
+  controlClusters: readonly ClusterOutcome[],
+  observedRiskDifference: number,
+  digestSeed?: string,
+): ClusterPermutationResult {
+  const clusters = [...treatmentClusters, ...controlClusters].sort((a, b) =>
+    a.unitKey.localeCompare(b.unitKey),
+  );
+  const totalClusters = clusters.length;
+  const treatmentCount = treatmentClusters.length;
+  const controlCount = controlClusters.length;
+  const pickCount = Math.min(treatmentCount, controlCount);
+  const errorsArr = clusters.map(cl => cl.errors);
+  const assignedArr = clusters.map(cl => cl.assigned);
+  const totalErrors = errorsArr.reduce((a, b) => a + b, 0);
+  const totalAssigned = assignedArr.reduce((a, b) => a + b, 0);
+  const threshold = Math.abs(observedRiskDifference) - 1e-12;
+
+  const exactTotal = boundedBinomial(
+    totalClusters,
+    pickCount,
+    EXACT_CLUSTER_PERMUTATION_LIMIT,
+  );
+  if (exactTotal !== null) {
+    let extreme = 0;
+    const walk = (
+      start: number,
+      remaining: number,
+      sumErrors: number,
+      sumAssigned: number,
+    ): void => {
+      if (remaining === 0) {
+        const diff = Math.abs(
+          sumErrors / sumAssigned -
+            (totalErrors - sumErrors) / (totalAssigned - sumAssigned),
+        );
+        if (diff >= threshold) extreme++;
+        return;
+      }
+      const maxStart = totalClusters - remaining;
+      for (let i = start; i <= maxStart; i++) {
+        walk(
+          i + 1,
+          remaining - 1,
+          sumErrors + errorsArr[i],
+          sumAssigned + assignedArr[i],
+        );
+      }
+    };
+    walk(0, pickCount, 0, 0);
+    return {
+      pValue: Math.min(1, extreme / exactTotal),
+      method: 'exact',
+      permutations: exactTotal,
+    };
+  }
+
+  const seedMaterial = [
+    digestSeed ?? '',
+    String(treatmentCount),
+    String(controlCount),
+    ...clusters.map(cl => `${cl.unitKey}:${cl.errors}:${cl.assigned}`),
+  ].join('|');
+  const rng = deterministicRng(seedMaterial);
+  const indices = Array.from({length: totalClusters}, (_, i) => i);
+  let extreme = 0;
+  for (let draw = 0; draw < MONTE_CARLO_CLUSTER_PERMUTATIONS; draw++) {
+    let sumErrors = 0;
+    let sumAssigned = 0;
+    for (let i = 0; i < pickCount; i++) {
+      const j = i + Math.floor(rng() * (totalClusters - i));
+      const tmp = indices[i];
+      indices[i] = indices[j];
+      indices[j] = tmp;
+      sumErrors += errorsArr[indices[i]];
+      sumAssigned += assignedArr[indices[i]];
+    }
+    const diff = Math.abs(
+      sumErrors / sumAssigned -
+        (totalErrors - sumErrors) / (totalAssigned - sumAssigned),
+    );
+    if (diff >= threshold) extreme++;
+  }
+  return {
+    pValue: Math.min(1, (extreme + 1) / (MONTE_CARLO_CLUSTER_PERMUTATIONS + 1)),
+    method: 'monte_carlo',
+    permutations: MONTE_CARLO_CLUSTER_PERMUTATIONS,
+  };
+}
+
 function subgroupSummaries(
   rows: readonly ImpactOutcomeRow[],
   plans: ImpactProtocolForAnalysis['subgroupPlans'],
@@ -298,8 +467,10 @@ export function evaluateAdvisoryImpact(
       ? null
       : t.errorRate.estimate - c.errorRate.estimate;
   // Never turn a degenerate within-arm bootstrap into evidence of an effect.
-  // Cluster-randomized or incomplete datasets remain descriptive until a
-  // suitable registered assignment-unit analysis is available.
+  // Case-randomized studies use Fisher's exact test; cluster-randomized studies
+  // (worker_team and office) use an assignment-unit permutation test when
+  // outcomes are complete, clusters are disjoint across arms, and planned
+  // outcome and cluster targets pass.
   const caseInferenceSupported =
     protocol.assignmentUnit === 'case' &&
     followup.every(r => r.assignmentUnitKey === r.caseKey) &&
@@ -310,7 +481,41 @@ export function evaluateAdvisoryImpact(
     c.assigned > 0 &&
     t.missingQcOutcomes === 0 &&
     c.missingQcOutcomes === 0;
-  const exactPValue = caseInferenceSupported ? exactCasePValue(t, c) : null;
+
+  let clusterPermutation: ClusterPermutationResult | null = null;
+  if (
+    (protocol.assignmentUnit === 'worker_team' ||
+      protocol.assignmentUnit === 'office') &&
+    countTargetMet &&
+    clusterTargetMet &&
+    t.assigned > 0 &&
+    c.assigned > 0 &&
+    t.missingQcOutcomes === 0 &&
+    c.missingQcOutcomes === 0 &&
+    riskDifference !== null
+  ) {
+    const treatmentClusters = summarizeClusters(treatment);
+    const controlClusters = summarizeClusters(control);
+    const unitsDisjoint = [...treatmentClusters.keys()].every(
+      unitKey => !controlClusters.has(unitKey),
+    );
+    if (
+      unitsDisjoint &&
+      treatmentClusters.size > 0 &&
+      controlClusters.size > 0
+    ) {
+      clusterPermutation = clusterPermutationPValue(
+        [...treatmentClusters.values()],
+        [...controlClusters.values()],
+        riskDifference,
+        options.digestSeed,
+      );
+    }
+  }
+
+  const exactPValue = caseInferenceSupported
+    ? exactCasePValue(t, c)
+    : (clusterPermutation?.pValue ?? null);
   const missingBounds =
     t.assigned === 0 || c.assigned === 0
       ? null
@@ -333,14 +538,24 @@ export function evaluateAdvisoryImpact(
     'Outcomes are summarized, but the pre-registered support requirements are not met. No effect claim is made.';
   if (supported) {
     status = 'inconclusive';
+    const unitLabel =
+      protocol.assignmentUnit === 'worker_team'
+        ? 'worker-team'
+        : protocol.assignmentUnit === 'office'
+          ? 'office'
+          : 'case';
+    const methodPhrase =
+      protocol.assignmentUnit === 'case'
+        ? 'the two-sided Fisher exact test'
+        : clusterPermutation?.method === 'monte_carlo'
+          ? `the two-sided assignment-unit permutation test (${clusterPermutation.permutations} deterministic Monte Carlo cluster re-assignments)`
+          : `the two-sided exact assignment-unit permutation test (${clusterPermutation?.permutations ?? 0} cluster assignments)`;
     if (missingBounds.high < 0 && exactPValue <= protocol.power.alpha) {
       status = 'reduction_supported';
-      interpretation =
-        'The complete case-randomized comparison supports a reduction under the two-sided Fisher exact test. This is not an effect-size confidence interval.';
+      interpretation = `The complete ${unitLabel}-randomized comparison supports a reduction under ${methodPhrase}. This is not an effect-size confidence interval.`;
     } else if (missingBounds.low > 0 && exactPValue <= protocol.power.alpha) {
       status = 'increase_supported';
-      interpretation =
-        'The complete case-randomized comparison supports an increase under the two-sided Fisher exact test. This is not an effect-size confidence interval.';
+      interpretation = `The complete ${unitLabel}-randomized comparison supports an increase under ${methodPhrase}. This is not an effect-size confidence interval.`;
     } else {
       interpretation =
         'The outcomes do not establish a directional effect under the pre-registered analysis and conservative missing-outcome bounds.';
@@ -355,10 +570,14 @@ export function evaluateAdvisoryImpact(
     'The allocation file is matched to a separate reviewer’s randomization attestation; the software does not reproduce the random draw or independently verify source records.',
     'Model flags, staff corrections, and case dispositions are not QC error labels.',
     'The primary comparison is intention-to-treat by assigned arm; baseline measures are descriptive only.',
-    'Directional inference uses a two-sided Fisher exact test only for complete case-randomized outcomes with fixed arm counts. No risk-difference confidence interval is estimated.',
-    'Cluster assignments and missing QC outcomes receive descriptive summaries only; no directional effect is claimed without a suitable assignment-unit analysis.',
+    'Directional inference uses a two-sided Fisher exact test for complete case-randomized outcomes, or a two-sided assignment-unit permutation test for complete worker-team or office cluster-randomized outcomes with fixed arm unit counts. No risk-difference confidence interval is estimated.',
+    'Incomplete QC outcomes or studies below planned outcome or cluster targets receive descriptive summaries only; no directional effect is claimed.',
     'Randomization inference does not repair non-random assignment, spillover, or a changed federal QC sample.',
   ];
+  if (clusterPermutation?.method === 'monte_carlo')
+    caveats.push(
+      `Cluster randomization p-value was estimated from ${clusterPermutation.permutations} deterministic Monte Carlo cluster re-assignments (with the observed assignment included in numerator and denominator) because exact enumeration exceeded ${EXACT_CLUSTER_PERMUTATION_LIMIT} combinations.`,
+    );
   if (!countTargetMet)
     caveats.push(
       'The planned number of closed QC outcomes per arm was not reached.',

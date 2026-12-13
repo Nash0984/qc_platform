@@ -33,7 +33,10 @@ const studyProtocolSchema = z
     eligiblePopulation: z.string().trim().min(10).max(2000),
     originalInputSnapshotReference: referenceCode,
     comparison: z.literal('advisory_available_vs_usual_practice'),
-    analysisMethod: z.literal('fisher_exact_complete_case_randomization'),
+    analysisMethod: z.enum([
+      'fisher_exact_complete_case_randomization',
+      'cluster_permutation_complete_randomization',
+    ]),
     assignmentUnit: z.enum(['case', 'worker_team', 'office']),
     randomizationMethod: z.literal('randomized'),
     spilloverPlan: z.string().trim().min(10).max(2000),
@@ -112,6 +115,26 @@ const studyProtocolSchema = z
         path: ['power', 'minimumDetectableReduction'],
         message:
           'Minimum detectable reduction must be below the baseline error rate',
+      });
+    if (
+      v.assignmentUnit === 'case' &&
+      v.analysisMethod !== 'fisher_exact_complete_case_randomization'
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['analysisMethod'],
+        message:
+          'Case-level studies must use fisher_exact_complete_case_randomization',
+      });
+    if (
+      v.assignmentUnit !== 'case' &&
+      v.analysisMethod !== 'cluster_permutation_complete_randomization'
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['analysisMethod'],
+        message:
+          'Cluster-level studies must use cluster_permutation_complete_randomization',
       });
     const seenDimensions = new Set<string>();
     for (const [index, plan] of v.subgroupPlans.entries()) {

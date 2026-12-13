@@ -528,3 +528,177 @@ test('refuses to run the registered impact analysis before the approved follow-u
   assert.equal(early.status, 409);
   assert.equal(body(early).error, 'followup_not_closed');
 });
+
+test('cluster-randomized worker_team and office studies validate analysisMethod and run assignment-unit permutation inference', async () => {
+  const e = await apiEnv();
+  const actor = async (name: string, roles: string[]) =>
+    createTestActor(e, {name, roles});
+  const preparer = await actor('Cluster preparer', ['system_admin']);
+  const director = await actor('Cluster approver', ['qc_director']);
+  const allocationVerifier = await actor('Cluster allocation verifier', [
+    'system_admin',
+  ]);
+  const attester = await actor('Cluster QC attester', ['system_admin']);
+  const analyst = await actor('Cluster analyst', ['system_admin']);
+  const [
+    preparerSession,
+    directorSession,
+    allocationSession,
+    attesterSession,
+    analystSession,
+  ] = await Promise.all([
+    preparer.signIn(),
+    director.signIn(),
+    allocationVerifier.signIn(),
+    attester.signIn(),
+    analyst.signIn(),
+  ]);
+
+  const mismatchedMethod = await e.call(
+    preparerSession,
+    'POST',
+    '/api/second-look/impact/studies',
+    {
+      ...protocol,
+      assignmentUnit: 'worker_team',
+      analysisMethod: 'fisher_exact_complete_case_randomization',
+    },
+  );
+  assert.equal(
+    mismatchedMethod.status,
+    400,
+    'cluster-level studies must reject case-level analysisMethod',
+  );
+
+  const runClusterStudy = async (
+    assignmentUnit: 'worker_team' | 'office',
+    clustersPerArm: number,
+  ) => {
+    const clusterProtocol = {
+      ...protocol,
+      title: `${assignmentUnit} cluster impact trial (${clustersPerArm})`,
+      assignmentUnit,
+      analysisMethod: 'cluster_permutation_complete_randomization',
+      power: {
+        ...protocol.power,
+        plannedOutcomeCountPerArm: clustersPerArm * 2,
+        minimumClustersPerArm: clustersPerArm,
+      },
+    };
+    const created = await e.call(
+      preparerSession,
+      'POST',
+      '/api/second-look/impact/studies',
+      clusterProtocol,
+    );
+    assert.equal(created.status, 200, JSON.stringify(created.json));
+    const studyId = body(created).id;
+    assert.equal(
+      (
+        await e.call(
+          preparerSession,
+          'POST',
+          `/api/second-look/impact/studies/${studyId}/submit`,
+          {},
+        )
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await e.call(
+          directorSession,
+          'POST',
+          `/api/second-look/impact/studies/${studyId}/decision`,
+          {
+            approve: true,
+            authorizationReference: `CLUSTER-AUTH-${assignmentUnit}-${clustersPerArm}`,
+            note: 'Authorized cluster-randomized impact study.',
+          },
+        )
+      ).status,
+      200,
+    );
+    const records = [];
+    for (const arm of ['advisory_available', 'usual_practice'] as const) {
+      for (let u = 0; u < clustersPerArm; u++) {
+        const unitKey = hash(`${assignmentUnit}-${clustersPerArm}-${arm}-${u}`);
+        for (let c = 0; c < 3; c++) {
+          records.push({
+            caseKey: hash(
+              `${assignmentUnit}-${clustersPerArm}-${arm}-${u}-case-${c}`,
+            ),
+            assignmentUnitKey: unitKey,
+            arm,
+            period: 'followup',
+            caseMonth: '2026-03',
+            qcError: arm === 'usual_practice',
+            advisoryFlag: c % 2 ? 'flagged' : 'not_flagged',
+            reviewMinutes: 8 + c,
+            processingDelayDays: 1,
+            burdenValue: 1,
+            requiredAssistanceAvailable: true,
+            subgroupValues: {},
+          });
+        }
+      }
+    }
+    const allocation = await e.call(
+      allocationSession,
+      'POST',
+      `/api/second-look/impact/studies/${studyId}/attest-allocation`,
+      {
+        sourceReference: `CLUSTER-ALLOC-${assignmentUnit}-${clustersPerArm}`,
+        randomizationVerified: true,
+        records: records.map(({caseKey, assignmentUnitKey, arm}) => ({
+          caseKey,
+          assignmentUnitKey,
+          arm,
+        })),
+      },
+    );
+    assert.equal(allocation.status, 200, JSON.stringify(allocation.json));
+    const attested = await e.call(
+      attesterSession,
+      'POST',
+      `/api/second-look/impact/studies/${studyId}/attest`,
+      {
+        sourceReference: `CLUSTER-QC-${assignmentUnit}-${clustersPerArm}`,
+        blindedClosedQc: true,
+        records: records.map(({caseKey, caseMonth, qcError}) => ({
+          caseKey,
+          caseMonth,
+          qcError,
+        })),
+      },
+    );
+    assert.equal(attested.status, 200, JSON.stringify(attested.json));
+    const analyzed = await e.call(
+      analystSession,
+      'POST',
+      `/api/second-look/impact/studies/${studyId}/analyze`,
+      {
+        attestationId: body(attested).id,
+        allocationAttestationId: body(allocation).id,
+        records,
+      },
+    );
+    assert.equal(analyzed.status, 200, JSON.stringify(analyzed.json));
+    return body(analyzed).result;
+  };
+
+  const supportedTeam = await runClusterStudy('worker_team', 4);
+  assert.equal(supportedTeam.status, 'reduction_supported');
+  assert.ok(
+    Math.abs(supportedTeam.comparison.exactRandomizationPValue - 2 / 70) <
+      1e-10,
+  );
+  assert.equal(supportedTeam.comparison.riskDifference, -1);
+
+  const smallOffice = await runClusterStudy('office', 3);
+  assert.equal(smallOffice.status, 'inconclusive');
+  assert.ok(
+    Math.abs(smallOffice.comparison.exactRandomizationPValue - 2 / 20) < 1e-10,
+  );
+  assert.equal(smallOffice.comparison.riskDifference, -1);
+});

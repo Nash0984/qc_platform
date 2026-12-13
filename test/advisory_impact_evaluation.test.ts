@@ -195,7 +195,10 @@ test('six uniformly separated cases remain inconclusive at five percent', () => 
   assert.equal(result.comparison.riskDifferenceInterval, null);
 });
 
-for (const units of [2, 3]) {
+for (const [units, expectedPValue] of [
+  [2, 2 / 6],
+  [3, 2 / 20],
+] as const) {
   test(`${units} uniform clusters per arm never gain false certainty from many cases`, () => {
     const rows = records()
       .filter(r => r.period === 'followup')
@@ -216,8 +219,11 @@ for (const units of [2, 3]) {
         digestSeed: key('cluster'),
       },
     );
-    assert.equal(result.status, 'not_measured');
-    assert.equal(result.comparison.exactRandomizationPValue, null);
+    assert.equal(result.status, 'inconclusive');
+    assert.ok(
+      Math.abs(result.comparison.exactRandomizationPValue! - expectedPValue) <
+        1e-10,
+    );
     assert.equal(result.comparison.riskDifferenceInterval, null);
     assert.equal(
       result.measured,
@@ -226,6 +232,173 @@ for (const units of [2, 3]) {
     );
   });
 }
+
+for (const assignmentUnit of ['worker_team', 'office'] as const) {
+  test(`supports exact assignment-unit permutation inference for ${assignmentUnit} studies once targets pass`, () => {
+    const rows = records()
+      .filter(r => r.period === 'followup')
+      .map((r, i) => ({
+        ...r,
+        assignmentUnitKey: key(`${assignmentUnit}-${r.arm}-unit-${i % 4}`),
+      }));
+    const result = evaluateAdvisoryImpact(
+      {
+        ...protocol,
+        assignmentUnit,
+        power: {
+          ...protocol.power,
+          plannedOutcomeCountPerArm: 10,
+          minimumClustersPerArm: 4,
+        },
+      },
+      rows,
+      {
+        blindedQcAttested: true,
+        allocationAttested: true,
+        digestSeed: key(`${assignmentUnit}-reduction`),
+      },
+    );
+    // Out of C(8, 4) = 70 cluster assignments, exactly 2 separate the 4 vs 4 uniform clusters.
+    assert.equal(result.status, 'reduction_supported');
+    assert.ok(
+      Math.abs(result.comparison.exactRandomizationPValue! - 2 / 70) < 1e-10,
+    );
+    assert.equal(result.comparison.riskDifference, -1);
+    assert.equal(result.comparison.riskDifferenceInterval, null);
+    assert.match(result.interpretation, /assignment-unit permutation test/);
+  });
+}
+
+test('office cluster-randomized study supports an increase when advisory arm has higher errors', () => {
+  const rows = records()
+    .filter(r => r.period === 'followup')
+    .map((r, i) => ({
+      ...r,
+      assignmentUnitKey: key(`office-inc-${r.arm}-unit-${i % 4}`),
+      qcError: r.arm === 'advisory_available',
+    }));
+  const result = evaluateAdvisoryImpact(
+    {
+      ...protocol,
+      assignmentUnit: 'office',
+      power: {
+        ...protocol.power,
+        plannedOutcomeCountPerArm: 10,
+        minimumClustersPerArm: 4,
+      },
+    },
+    rows,
+    {
+      blindedQcAttested: true,
+      allocationAttested: true,
+      digestSeed: key('office-increase'),
+    },
+  );
+  assert.equal(result.status, 'increase_supported');
+  assert.ok(
+    Math.abs(result.comparison.exactRandomizationPValue! - 2 / 70) < 1e-10,
+  );
+  assert.equal(result.comparison.riskDifference, 1);
+  assert.match(result.interpretation, /office-randomized comparison supports an increase/);
+});
+
+test('cluster-randomized studies leave p-value null when cluster or outcome targets fail or outcomes are missing', () => {
+  const baseRows = records()
+    .filter(r => r.period === 'followup')
+    .map((r, i) => ({
+      ...r,
+      assignmentUnitKey: key(`team-short-${r.arm}-unit-${i % 4}`),
+    }));
+  const tooFewClusters = evaluateAdvisoryImpact(
+    {
+      ...protocol,
+      assignmentUnit: 'worker_team',
+      power: {...protocol.power, minimumClustersPerArm: 5},
+    },
+    baseRows,
+    {
+      blindedQcAttested: true,
+      allocationAttested: true,
+      digestSeed: key('too-few-clusters'),
+    },
+  );
+  assert.equal(tooFewClusters.status, 'not_measured');
+  assert.equal(tooFewClusters.comparison.exactRandomizationPValue, null);
+  assert.equal(tooFewClusters.comparison.minimumClusterCountMet, false);
+
+  const missingRows = baseRows.map((r, i) =>
+    i === 0 ? {...r, qcError: null} : r,
+  );
+  const incomplete = evaluateAdvisoryImpact(
+    {
+      ...protocol,
+      assignmentUnit: 'worker_team',
+      power: {...protocol.power, minimumClustersPerArm: 4},
+    },
+    missingRows,
+    {
+      blindedQcAttested: true,
+      allocationAttested: true,
+      digestSeed: key('incomplete-cluster'),
+    },
+  );
+  assert.equal(incomplete.status, 'not_measured');
+  assert.equal(incomplete.comparison.exactRandomizationPValue, null);
+});
+
+test('large cluster counts use deterministic Monte Carlo permutation independent of row order', () => {
+  const rows: ImpactOutcomeRow[] = [];
+  for (const arm of ['advisory_available', 'usual_practice'] as const) {
+    for (let u = 0; u < 11; u++) {
+      const unitKey = key(`mc-office-${arm}-${u}`);
+      for (let c = 0; c < 3; c++) {
+        rows.push({
+          caseKey: key(`mc-case-${arm}-${u}-${c}`),
+          assignmentUnitKey: unitKey,
+          arm,
+          period: 'followup',
+          caseMonth: '2026-03',
+          qcError: arm === 'usual_practice',
+          advisoryFlag: 'flagged',
+          reviewMinutes: 10,
+          processingDelayDays: 2,
+          burdenValue: 1,
+          requiredAssistanceAvailable: true,
+          subgroupValues: {},
+        });
+      }
+    }
+  }
+  const largeProtocol: ImpactProtocolForAnalysis = {
+    ...protocol,
+    assignmentUnit: 'office',
+    power: {
+      ...protocol.power,
+      plannedOutcomeCountPerArm: 20,
+      minimumClustersPerArm: 10,
+    },
+  };
+  const first = evaluateAdvisoryImpact(largeProtocol, rows, {
+    blindedQcAttested: true,
+    allocationAttested: true,
+    digestSeed: key('mc-seed'),
+  });
+  const reversed = evaluateAdvisoryImpact(largeProtocol, [...rows].reverse(), {
+    blindedQcAttested: true,
+    allocationAttested: true,
+    digestSeed: key('mc-seed'),
+  });
+  assert.equal(first.status, 'reduction_supported');
+  assert.ok(first.comparison.exactRandomizationPValue! > 0);
+  assert.ok(first.comparison.exactRandomizationPValue! < 0.05);
+  assert.equal(
+    first.comparison.exactRandomizationPValue,
+    reversed.comparison.exactRandomizationPValue,
+  );
+  assert.ok(
+    first.caveats.some(c => c.includes('deterministic Monte Carlo')),
+  );
+});
 
 test('uniform equal case outcomes do not imply a difference', () => {
   const rows = records().map(r => ({...r, qcError: false}));
