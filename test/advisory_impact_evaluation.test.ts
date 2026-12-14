@@ -81,6 +81,86 @@ function records(): ImpactOutcomeRow[] {
   return out;
 }
 
+interface ClusterFixture {
+  unitKey: string;
+  outcomes: readonly boolean[];
+}
+
+function clusterRows(
+  treatmentClusters: readonly ClusterFixture[],
+  controlClusters: readonly ClusterFixture[],
+): ImpactOutcomeRow[] {
+  return (
+    [
+      ['advisory_available', treatmentClusters],
+      ['usual_practice', controlClusters],
+    ] as const
+  ).flatMap(([arm, clusters]) =>
+    clusters.flatMap(cluster =>
+      cluster.outcomes.map((qcError, caseIndex) => ({
+        caseKey: key(`${arm}-${cluster.unitKey}-${caseIndex}`),
+        assignmentUnitKey: key(cluster.unitKey),
+        arm,
+        period: 'followup',
+        caseMonth: '2026-03',
+        qcError,
+        advisoryFlag: 'unavailable',
+        reviewMinutes: null,
+        processingDelayDays: null,
+        burdenValue: null,
+        requiredAssistanceAvailable: true,
+        subgroupValues: {},
+      })),
+    ),
+  );
+}
+
+function bruteForceClusterPermutationPValue(
+  treatmentClusters: readonly ClusterFixture[],
+  controlClusters: readonly ClusterFixture[],
+): number {
+  const clusters = [...treatmentClusters, ...controlClusters];
+  const treatmentCount = treatmentClusters.length;
+  const assigned = (selected: readonly number[]) =>
+    selected.reduce(
+      (total, index) => total + clusters[index].outcomes.length,
+      0,
+    );
+  const errors = (selected: readonly number[]) =>
+    selected.reduce(
+      (total, index) => total + clusters[index].outcomes.filter(Boolean).length,
+      0,
+    );
+  const riskDifference = (selected: readonly number[]) => {
+    const selectedSet = new Set(selected);
+    const complement = clusters.flatMap((_, index) =>
+      selectedSet.has(index) ? [] : [index],
+    );
+    return (
+      errors(selected) / assigned(selected) -
+      errors(complement) / assigned(complement)
+    );
+  };
+  const observed = riskDifference(
+    Array.from({length: treatmentCount}, (_, index) => index),
+  );
+  let extreme = 0;
+  let total = 0;
+  const enumerate = (start: number, selected: number[]): void => {
+    if (selected.length === treatmentCount) {
+      total++;
+      if (Math.abs(riskDifference(selected)) >= Math.abs(observed) - 1e-12)
+        extreme++;
+      return;
+    }
+    const remaining = treatmentCount - selected.length;
+    for (let index = start; index <= clusters.length - remaining; index++)
+      enumerate(index + 1, [...selected, index]);
+  };
+  enumerate(0, []);
+  return extreme / total;
+}
+
 test('reports a directional reduction only when outcomes and assignment support meet the plan', () => {
   const result = evaluateAdvisoryImpact(protocol, records(), {
     blindedQcAttested: true,
@@ -276,6 +356,129 @@ for (const assignmentUnit of ['worker_team', 'office'] as const) {
     assert.match(result.interpretation, /assignment-unit permutation test/);
   });
 }
+
+test('cluster permutation p-value matches brute force with unequal caseloads', () => {
+  const treatmentClusters: ClusterFixture[] = [
+    {unitKey: 'unequal-treatment-small', outcomes: [true]},
+    {unitKey: 'unequal-treatment-medium', outcomes: [false, false]},
+    {
+      unitKey: 'unequal-treatment-large',
+      outcomes: [false, false, false, false],
+    },
+  ];
+  const controlClusters: ClusterFixture[] = [
+    {unitKey: 'unequal-control-small', outcomes: [true]},
+    {unitKey: 'unequal-control-medium', outcomes: [true, true, false]},
+    {
+      unitKey: 'unequal-control-large',
+      outcomes: [true, true, true, true, false],
+    },
+  ];
+  const result = evaluateAdvisoryImpact(
+    {
+      ...protocol,
+      assignmentUnit: 'worker_team',
+      power: {
+        ...protocol.power,
+        plannedOutcomeCountPerArm: 7,
+        minimumClustersPerArm: 3,
+      },
+    },
+    clusterRows(treatmentClusters, controlClusters),
+    {
+      blindedQcAttested: true,
+      allocationAttested: true,
+      digestSeed: key('unequal-caseloads'),
+    },
+  );
+
+  assert.equal(result.comparison.minimumClusterCountMet, true);
+  assert.equal(result.comparison.outcomeCountTargetMet, true);
+  assert.equal(
+    result.comparison.exactRandomizationPValue,
+    bruteForceClusterPermutationPValue(treatmentClusters, controlClusters),
+  );
+  assert.equal(result.comparison.exactRandomizationPValue, 6 / 20);
+});
+
+test('cluster permutation p-value matches brute force with unequal arm cluster counts', () => {
+  const treatmentClusters: ClusterFixture[] = [
+    {unitKey: 'asymmetric-treatment-small', outcomes: [true]},
+    {
+      unitKey: 'asymmetric-treatment-large',
+      outcomes: [false, false, false, false],
+    },
+  ];
+  const controlClusters: ClusterFixture[] = [
+    {unitKey: 'asymmetric-control-one', outcomes: [true, true]},
+    {unitKey: 'asymmetric-control-two', outcomes: [false, false, false]},
+    {
+      unitKey: 'asymmetric-control-three',
+      outcomes: [true, true, true, true, false],
+    },
+    {unitKey: 'asymmetric-control-four', outcomes: [false]},
+  ];
+  const result = evaluateAdvisoryImpact(
+    {
+      ...protocol,
+      assignmentUnit: 'office',
+      power: {
+        ...protocol.power,
+        plannedOutcomeCountPerArm: 5,
+        minimumClustersPerArm: 2,
+      },
+    },
+    clusterRows(treatmentClusters, controlClusters),
+    {
+      blindedQcAttested: true,
+      allocationAttested: true,
+      digestSeed: key('asymmetric-cluster-counts'),
+    },
+  );
+
+  assert.equal(result.comparison.minimumClusterCountMet, true);
+  assert.equal(result.comparison.outcomeCountTargetMet, true);
+  assert.equal(
+    result.comparison.exactRandomizationPValue,
+    bruteForceClusterPermutationPValue(treatmentClusters, controlClusters),
+  );
+  assert.equal(result.comparison.exactRandomizationPValue, 8 / 15);
+});
+
+test('does not run cluster inference when an assignment unit appears in both arms', () => {
+  const treatmentClusters: ClusterFixture[] = [
+    {unitKey: 'shared-unit', outcomes: [true, false]},
+    {unitKey: 'treatment-unit-two', outcomes: [false, false]},
+    {unitKey: 'treatment-unit-three', outcomes: [false, true]},
+  ];
+  const controlClusters: ClusterFixture[] = [
+    {unitKey: 'shared-unit', outcomes: [false, false]},
+    {unitKey: 'control-unit-two', outcomes: [true, true]},
+    {unitKey: 'control-unit-three', outcomes: [false, true]},
+  ];
+  const result = evaluateAdvisoryImpact(
+    {
+      ...protocol,
+      assignmentUnit: 'worker_team',
+      power: {
+        ...protocol.power,
+        plannedOutcomeCountPerArm: 1,
+        minimumClustersPerArm: 3,
+      },
+    },
+    clusterRows(treatmentClusters, controlClusters),
+    {
+      blindedQcAttested: true,
+      allocationAttested: true,
+      digestSeed: key('split-assignment-unit'),
+    },
+  );
+
+  assert.equal(result.comparison.outcomeCountTargetMet, true);
+  assert.equal(result.comparison.minimumClusterCountMet, true);
+  assert.equal(result.comparison.exactRandomizationPValue, null);
+  assert.equal(result.status, 'not_measured');
+});
 
 test('office cluster-randomized study supports an increase when advisory arm has higher errors', () => {
   const rows = records()
