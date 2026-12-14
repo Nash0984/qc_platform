@@ -161,6 +161,45 @@ function bruteForceClusterPermutationPValue(
   return extreme / total;
 }
 
+function bruteForceFisherPValue(
+  treatmentOutcomes: readonly boolean[],
+  controlOutcomes: readonly boolean[],
+): number {
+  const outcomes = [...treatmentOutcomes, ...controlOutcomes];
+  const treatmentCount = treatmentOutcomes.length;
+  const observedErrors = treatmentOutcomes.filter(Boolean).length;
+  const allocationsByTreatmentErrors = new Map<number, number>();
+  let totalAllocations = 0;
+  const enumerate = (
+    start: number,
+    selected: number,
+    treatmentErrors: number,
+  ): void => {
+    if (selected === treatmentCount) {
+      totalAllocations++;
+      allocationsByTreatmentErrors.set(
+        treatmentErrors,
+        (allocationsByTreatmentErrors.get(treatmentErrors) ?? 0) + 1,
+      );
+      return;
+    }
+    const remaining = treatmentCount - selected;
+    for (let index = start; index <= outcomes.length - remaining; index++)
+      enumerate(
+        index + 1,
+        selected + 1,
+        treatmentErrors + Number(outcomes[index]),
+      );
+  };
+  enumerate(0, 0, 0);
+
+  const observedAllocations = allocationsByTreatmentErrors.get(observedErrors)!;
+  const asOrLessLikely = [...allocationsByTreatmentErrors.values()]
+    .filter(allocations => allocations <= observedAllocations)
+    .reduce((sum, allocations) => sum + allocations, 0);
+  return asOrLessLikely / totalAllocations;
+}
+
 test('reports a directional reduction only when outcomes and assignment support meet the plan', () => {
   const result = evaluateAdvisoryImpact(protocol, records(), {
     blindedQcAttested: true,
@@ -278,6 +317,68 @@ test('six uniformly separated cases remain inconclusive at five percent', () => 
   assert.equal(result.status, 'inconclusive');
   assert.equal(result.comparison.riskDifferenceInterval, null);
 });
+
+for (const {label, treatmentOutcomes, controlOutcomes, expectedPValue} of [
+  {
+    label: 'one treated error with 3:5 arms',
+    treatmentOutcomes: [true, false, false],
+    controlOutcomes: [false, false, false, false, false],
+    expectedPValue: 3 / 8,
+  },
+  {
+    label: 'two treated errors with 4:7 arms',
+    treatmentOutcomes: [true, true, false, false],
+    controlOutcomes: [false, false, false, false, false, false, false],
+    expectedPValue: 6 / 55,
+  },
+  {
+    label: 'two control errors with 4:7 arms',
+    treatmentOutcomes: [false, false, false, false],
+    controlOutcomes: [true, true, false, false, false, false, false],
+    expectedPValue: 27 / 55,
+  },
+]) {
+  test(`case Fisher p-value matches enumerated assignments: ${label}`, () => {
+    const armOutcomes: readonly (readonly [
+      ImpactOutcomeRow['arm'],
+      readonly boolean[],
+    ])[] = [
+      ['advisory_available', treatmentOutcomes],
+      ['usual_practice', controlOutcomes],
+    ];
+    const rows: ImpactOutcomeRow[] = armOutcomes.flatMap(([arm, outcomes]) =>
+      outcomes.map((qcError, index) => {
+        const caseKey = key(`${arm}-${index}`);
+        return {
+          caseKey,
+          assignmentUnitKey: caseKey,
+          arm,
+          period: 'followup' as const,
+          caseMonth: '2026-03',
+          qcError,
+          advisoryFlag: 'unavailable' as const,
+          reviewMinutes: null,
+          processingDelayDays: null,
+          burdenValue: null,
+          requiredAssistanceAvailable: true,
+          subgroupValues: {},
+        };
+      }),
+    );
+    const result = evaluateAdvisoryImpact(protocol, rows, {
+      blindedQcAttested: true,
+      allocationAttested: true,
+    });
+    const expected = bruteForceFisherPValue(treatmentOutcomes, controlOutcomes);
+
+    assert.equal(expected, expectedPValue);
+    assert.equal(result.randomizationInference.method, 'fisher_exact');
+    assert.ok(
+      Math.abs(result.comparison.exactRandomizationPValue! - expected) < 1e-12,
+      `expected ${expected}, received ${result.comparison.exactRandomizationPValue}`,
+    );
+  });
+}
 
 for (const [units, expectedPValue] of [
   [2, 2 / 6],

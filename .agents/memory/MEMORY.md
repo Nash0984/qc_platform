@@ -39,6 +39,7 @@
 - [Integrated policy manual and chat target](qc-policy-manual-chat-target.md) — The owner requires modern, technically strong manual/chat and an aspirational edge over Anthropic and Code for America.
 - [White-label product purpose](white-label-product-purpose.md) — Turn the owner's public-benefit expertise into configurable software agencies can use across their real requirements.
 - [Safe date validation](date-validation.md) — Guard date conversion before ISO formatting so malformed input produces validation errors, not server failures.
+- [Case-level Fisher reference](case-level-fisher-reference.md) — Validate two-sided Fisher p-values by enumerating fixed-size case assignments and summing allocations no more likely than observed.
 - [GitHub write ordering](github-connector-write-order.md) — Serialize cross-repository writes; inspect actual remote state before retrying partial failures.
 - [Cloudflare build-log completeness](cloudflare-pages-build-logs.md) — A 1,000-line response can stop before the failure despite reporting the same total; verify the log reaches the end.
 - [Browser measurement isolation](browser-measurement-isolation.md) — Run paired timing samples without competing checks; theme application alone does not prove the app is ready.
