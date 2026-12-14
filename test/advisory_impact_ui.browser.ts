@@ -256,6 +256,9 @@ test('impact screen is accessible through a signed-in session and fits common sc
     await resultSummary.getByText('2 worker teams').first().waitFor();
     await resultSummary.getByText('Outcome count: passed').waitFor();
     await resultSummary.getByText('Minimum units per arm: passed').waitFor();
+    await page
+      .getByText(/not the probability that an effect is real/)
+      .waitFor();
     assert.equal(
       await page
         .getByRole('button', {name: 'Save preregistered protocol'})
@@ -269,25 +272,84 @@ test('impact screen is accessible through a signed-in session and fits common sc
       'impact-unit',
       'form controls can receive keyboard focus',
     );
-    for (const width of [390, 768, 1280]) {
-      await page.setViewportSize({width, height: 900});
-      const expectedColumns = width < 640 ? 1 : width < 1280 ? 2 : 3;
-      assert.equal(
-        await resultSummary.evaluate(
-          element =>
-            element.ownerDocument.defaultView
-              ?.getComputedStyle(element)
-              .gridTemplateColumns.split(' ').length,
-        ),
-        expectedColumns,
-        `impact summary should use ${expectedColumns} columns at ${width}px`,
-      );
-      assert.ok(
-        await page.evaluate<boolean>(
-          'document.documentElement.scrollWidth <= innerWidth + 1',
-        ),
-        `impact screen should fit ${width}px without horizontal scrolling`,
-      );
+    let forcedStatus:
+      'reduction_supported' | 'increase_supported' | 'not_measured' | null =
+      null;
+    await page.route('**/api/second-look/impact/studies', async route => {
+      const response = await e.app.inject({
+        method: 'GET',
+        url: '/api/second-look/impact/studies',
+        headers: await route.request().allHeaders(),
+      });
+      assert.equal(response.statusCode, 200, response.body);
+      const studies = response.json() as Array<{
+        latestRun?: {result?: {status: string}};
+      }>;
+      if (forcedStatus) {
+        for (const study of studies) {
+          if (study.latestRun?.result)
+            study.latestRun.result.status = forcedStatus;
+        }
+      }
+      await route.fulfill({
+        status: response.statusCode,
+        contentType: 'application/json',
+        body: JSON.stringify(studies),
+      });
+    });
+    const statusCases = [
+      {
+        status: null,
+        label: 'Inconclusive',
+        explanation:
+          'The analysis did not establish whether advisory access changed counted error risk. This does not mean there was no effect.',
+      },
+      {
+        status: 'reduction_supported' as const,
+        label: 'Reduction supported',
+        explanation:
+          'The pre-registered analysis supports lower counted error risk with advisory access. This is evidence about direction, not proof or an estimate of effect size.',
+      },
+      {
+        status: 'increase_supported' as const,
+        label: 'Increase supported',
+        explanation:
+          'The pre-registered analysis supports higher counted error risk with advisory access. This is evidence about direction, not proof or an estimate of effect size.',
+      },
+      {
+        status: 'not_measured' as const,
+        label: 'Not measured',
+        explanation:
+          'The study did not meet the pre-registered requirements for a directional analysis. This is not evidence that there was no effect.',
+      },
+    ];
+    for (const testCase of statusCases) {
+      forcedStatus = testCase.status;
+      await page.reload();
+      await resultSummary.getByText(testCase.label, {exact: true}).waitFor();
+      await resultSummary
+        .getByText(testCase.explanation, {exact: true})
+        .waitFor();
+      for (const width of [390, 768, 1280]) {
+        await page.setViewportSize({width, height: 900});
+        const expectedColumns = width < 640 ? 1 : width < 1280 ? 2 : 3;
+        assert.equal(
+          await resultSummary.evaluate(
+            element =>
+              element.ownerDocument.defaultView
+                ?.getComputedStyle(element)
+                .gridTemplateColumns.split(' ').length,
+          ),
+          expectedColumns,
+          `impact summary should use ${expectedColumns} columns at ${width}px`,
+        );
+        assert.ok(
+          await page.evaluate<boolean>(
+            'document.documentElement.scrollWidth <= innerWidth + 1',
+          ),
+          `impact screen should fit ${width}px without horizontal scrolling`,
+        );
+      }
     }
     assert.deepEqual(pageErrors, []);
     await context.close();

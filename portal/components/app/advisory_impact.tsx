@@ -236,6 +236,21 @@ function impactStatusLabel(status: AdvisoryImpactResult['status']): string {
   }
 }
 
+function impactStatusExplanation(
+  status: AdvisoryImpactResult['status'],
+): string {
+  switch (status) {
+    case 'not_measured':
+      return 'The study did not meet the pre-registered requirements for a directional analysis. This is not evidence that there was no effect.';
+    case 'inconclusive':
+      return 'The analysis did not establish whether advisory access changed counted error risk. This does not mean there was no effect.';
+    case 'reduction_supported':
+      return 'The pre-registered analysis supports lower counted error risk with advisory access. This is evidence about direction, not proof or an estimate of effect size.';
+    case 'increase_supported':
+      return 'The pre-registered analysis supports higher counted error risk with advisory access. This is evidence about direction, not proof or an estimate of effect size.';
+  }
+}
+
 function randomizationMethodLabel(
   result: AdvisoryImpactResult,
   assignmentUnit: AssignmentUnit,
@@ -1894,7 +1909,10 @@ function StudyCard({
                 Analysis completed{' '}
                 {new Date(study.latestRun.analyzedAt).toLocaleDateString()}.
                 Negative risk difference means fewer counted errors with
-                advisory access; it does not by itself prove an effect.
+                advisory access. The randomization p-value describes how unusual
+                a result this extreme would be if advisory access had no effect
+                under the study&apos;s assignment method; it is not the
+                probability that an effect is real.
               </p>
               <p className="text-sm text-muted-foreground">
                 QC source:{' '}
@@ -1916,6 +1934,9 @@ function StudyCard({
                 <dd className="mt-1 font-medium">
                   {impactStatusLabel(study.latestRun.result.status)}
                 </dd>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {impactStatusExplanation(study.latestRun.result.status)}
+                </p>
               </div>
               <div className="min-w-0">
                 <dt className="text-sm font-semibold">Risk difference</dt>
