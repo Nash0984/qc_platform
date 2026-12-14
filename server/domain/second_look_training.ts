@@ -28,7 +28,11 @@ import {
   type BacktestResult,
   type LabelledCase,
 } from './second_look_backtest.js';
-import {fairnessReport} from './second_look_fairness.js';
+import {fairnessReport, type FairnessReport} from './second_look_fairness.js';
+import {
+  evaluateConformalCalibration,
+  type CalibrationEvaluation,
+} from './conformal_calibration.js';
 import {learnRules, TRAIN_LIMITS, type ModelCard} from './second_look_train.js';
 import {capacityAnalysis} from './second_look_capacity.js';
 import {publishLearned} from './second_look_publish.js';
@@ -184,6 +188,8 @@ export interface TrainingRun {
       metrics: TrainingMetrics;
     } | null;
     fairness: ReturnType<typeof fairnessReport> | null;
+    fairnessAll?: FairnessReport[];
+    calibration?: CalibrationEvaluation;
     capacity?: ReturnType<typeof capacityAnalysis>;
   };
   skipped: LabelledSet['skipped'];
@@ -345,6 +351,89 @@ export class SecondLookTrainingService {
         'no permission to inspect training references',
       );
     return loadPublicHypotheses().source;
+  }
+
+  /** Pre-flight readiness check: counts eligible closed QC reviews by year, household-size stratum, and FNS-380-1 element without mutating state. */
+  async readiness(
+    p: Principal,
+    input: {fromMonth?: string; toMonth?: string} = {},
+  ) {
+    if (
+      p.kind !== 'human' ||
+      !this.policy.hasAny(p, [
+        'second_look:train',
+        'second_look:configure',
+        'second_look:read',
+      ])
+    )
+      return this.deny(
+        p,
+        'second_look.training.readiness',
+        'no permission to inspect training readiness',
+      );
+    if (
+      (input.fromMonth && !MONTH.test(input.fromMonth)) ||
+      (input.toMonth && !MONTH.test(input.toMonth))
+    )
+      throw new DomainError(
+        'bad_month',
+        'fromMonth and toMonth must be YYYY-MM.',
+        400,
+      );
+    const errorLabel = this.cfg.qcSafeguards?.errorLabel ?? 'fns';
+    const labelled = await this.load(this.db, this.cfg.agencyId, this.qc, {
+      fromMonth: input.fromMonth,
+      toMonth: input.toMonth,
+      errorLabel,
+    });
+    const split = splitTrainingYears(labelled.cases);
+    const years = [...new Set(labelled.cases.map(c => c.month.slice(0, 4)))]
+      .sort()
+      .map(year => {
+        const rows = labelled.cases.filter(c => c.month.slice(0, 4) === year);
+        return {
+          year,
+          nCases: rows.length,
+          nErrors: countErrors(rows),
+          strata: {
+            '1': rows.filter(c => stratum(c) === '1').length,
+            '2-3': rows.filter(c => stratum(c) === '2-3').length,
+            '4+': rows.filter(c => stratum(c) === '4+').length,
+          },
+        };
+      });
+    const knownElementCases = labelled.cases.filter(elementOutcomeKnown);
+    const elementSummary = ELEMENT_CODES.map(el => {
+      const errors = knownElementCases.filter(
+        c => elementLabel(c, el.code).error,
+      ).length;
+      return {
+        code: el.code,
+        name: el.name,
+        nKnown: knownElementCases.length,
+        nErrors: errors,
+      };
+    });
+    const elementsWithErrors = elementSummary
+      .filter(e => e.nErrors > 0)
+      .sort((a, b) => b.nErrors - a.nErrors);
+    return {
+      ready: !split.reason,
+      missingRequirements: split.reason ? split.reason.split('; ') : [],
+      totalEligibleCases: labelled.cases.length,
+      totalErrors: countErrors(labelled.cases),
+      years,
+      split: {
+        trainYears: split.trainYears ?? [],
+        validationYear: split.validationYear ?? null,
+        evaluationYear: split.evaluationYear ?? null,
+      },
+      minimums: TRAINING_MINIMUMS,
+      elementsTotal: ELEMENT_CODES.length,
+      elementsWithKnownErrors: elementsWithErrors.length,
+      topElements: elementsWithErrors.slice(0, 10),
+      skipped: labelled.skipped,
+    };
   }
 
   private async deny(
@@ -570,6 +659,19 @@ export class SecondLookTrainingService {
           ? e.message.slice(0, 500)
           : 'The existing evidence checks could not be completed. Ask an administrator to review the server logs.';
     }
+    const groupDimensions = [
+      ...new Set(
+        split.evaluation.flatMap(c => (c.groups ? Object.keys(c.groups) : [])),
+      ),
+    ].sort();
+    const fairnessAll = groupDimensions.map(dim =>
+      fairnessReport(split.evaluation, evalIndex, dim),
+    );
+    const calibration = evaluateConformalCalibration(
+      split.validation,
+      split.evaluation,
+      evalIndex,
+    );
     const evaluation = {
       year: split.evaluationYear!,
       nCases: split.evaluation.length,
@@ -577,6 +679,8 @@ export class SecondLookTrainingService {
       candidate: metrics(evalBacktest),
       approvedBaseline,
       fairness: evaluationFairness,
+      fairnessAll,
+      calibration,
       capacity: capacityAnalysis(split.evaluation, list),
     };
     await this.db.query(

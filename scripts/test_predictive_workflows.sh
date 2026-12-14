@@ -18,7 +18,9 @@ env -u DATABASE_URL -u DATABASE_URL_DIRECT -u TEST_DATABASE_URL -u TEST_DATABASE
   test/public_qc_reference.test.ts test/public_qc_hypotheses.test.ts \
   test/second_look_routes.test.ts test/second_look_learned_end_to_end.test.ts \
   test/labelled_cases.verify.test.ts test/pre_approval.test.ts \
-  test/model_monitoring.test.ts test/ml_modules.test.ts \
+  test/model_monitoring.test.ts test/model_drift.test.ts \
+  test/conformal_calibration.test.ts test/qc_calibration_digest.test.ts \
+  test/ml_modules.test.ts \
   test/review_intake_forecast.test.ts
 npm run --silent ml:test
 # Browser and embedded-database suites intentionally run one after the other.

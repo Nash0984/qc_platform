@@ -20,6 +20,13 @@ type Forecast = {
   | {
       status: 'forecast';
       estimate: number;
+      predictionInterval?: {
+        level: number;
+        low: number;
+        high: number;
+        residuals: number;
+        note: string;
+      } | null;
       methodLabel: string;
       meanAbsoluteError: number;
       comparisons: number;
@@ -49,6 +56,15 @@ export function ReviewIntakeForecast() {
               <p>
                 <strong>{count.format(data.estimate)} new QC reviews</strong>{' '}
                 expected in {fmtM(data.forMonth)}.
+                {data.predictionInterval && (
+                  <>
+                    {' '}
+                    (Empirical{' '}
+                    {Math.round(data.predictionInterval.level * 100)}% interval:{' '}
+                    {count.format(data.predictionInterval.low)} to{' '}
+                    {count.format(data.predictionInterval.high)} reviews.)
+                  </>
+                )}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Method: {data.methodLabel}. In the comparison used to choose

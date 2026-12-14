@@ -22,6 +22,7 @@ import {
 } from '../domain/state_review_report.js';
 import {forecastErrorRate} from '../domain/error_rate_forecast.js';
 import {reviewIntakeForecast} from '../domain/review_intake_forecast.js';
+import {generateAgencyQcCalibrationDigest} from '../domain/qc_calibration_digest.js';
 import {
   federalAgreement,
   federalAgreementCsv,
@@ -99,6 +100,54 @@ export function registerAnalyticsRoutes(h: Hub): void {
       notOfficial:
         'A planning estimate from past months. It is not the official payment error rate.',
     };
+  });
+  // Aggregate FNS-380-1 closed-QC error-cluster digest (optional HMAC-SHA256 attestation for downstream intake calibration).
+  app.get('/api/reports/qc-calibration-digest', async req => {
+    const p = await principalOf(req);
+    const allowed =
+      p.kind === 'human' &&
+      (auth.policy.has(p, 'analytics:read:state') ||
+        auth.policy.has(p, 'second_look:configure'));
+    if (!allowed) {
+      await audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'report.qc_calibration_digest',
+        resourceType: 'report',
+        outcome: 'deny',
+      });
+      throw new AuthError('forbidden', 'Not permitted', 403);
+    }
+    const params = z
+      .object({
+        from: z
+          .string()
+          .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+          .optional(),
+        to: z
+          .string()
+          .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+          .optional(),
+      })
+      .parse(req.query ?? {});
+    const digest = await generateAgencyQcCalibrationDigest(d.db, d.cfg, qc, {
+      fromMonth: params.from,
+      toMonth: params.to,
+    });
+    await audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'report.qc_calibration_digest',
+      resourceType: 'report',
+      outcome: 'success',
+      detail: {
+        clusters: digest.clusters.length,
+        totalClosedReviews: digest.totalClosedReviews,
+        signed: digest.signed,
+        clustersSha256: digest.clustersSha256,
+      },
+    });
+    return digest;
   });
   // State review results by month and county office, from finished Active reviews only (X-15.1). Same numbers and same access rules as /api/analytics.
   app.get('/api/reports/review-results', async req => {

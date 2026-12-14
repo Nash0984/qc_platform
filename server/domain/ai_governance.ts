@@ -88,6 +88,10 @@ const EvidenceLinkSchema = z
       'second_look_training',
       'second_look_setting',
       'second_look_monitoring',
+      'advisory_impact_study',
+      'error_rate_forecast',
+      'review_intake_forecast',
+      'qc_calibration_digest',
       'policy_chat_settings',
       'policy_chat_output_checks',
       'policy_chat_audit',
@@ -1435,6 +1439,20 @@ export class AiGovernanceService {
       modelMonitoring: {
         linked: linkedSet.has('second_look_monitoring:'),
         report: monitoring,
+      },
+      predictiveAnalytics: {
+        linked: {
+          advisoryImpactStudy: linkedSet.has('advisory_impact_study:'),
+          errorRateForecast: linkedSet.has('error_rate_forecast:'),
+          reviewIntakeForecast: linkedSet.has('review_intake_forecast:'),
+          qcCalibrationDigest: linkedSet.has('qc_calibration_digest:'),
+        },
+        endpoints: {
+          errorRateForecast: '/api/reports/error-rate-forecast',
+          reviewIntakeForecast: '/api/reports/review-intake-forecast',
+          qcCalibrationDigest: '/api/reports/qc-calibration-digest',
+        },
+        note: 'Operational forecasts, impact studies, and signed FNS-380-1 calibration digests are linked here as aggregate governance evidence.',
       },
       policyChat: {
         linked: {

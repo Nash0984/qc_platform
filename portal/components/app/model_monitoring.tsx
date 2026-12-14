@@ -92,6 +92,42 @@ export function ModelMonitoring() {
               ))}
             </ul>
           )}
+          <div className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
+            {m.retrainingTrigger && (
+              <p>
+                <b>Retraining status ({m.retrainingTrigger.recommendation.replace('_', ' ')}):</b>{' '}
+                {m.retrainingTrigger.note}
+              </p>
+            )}
+            {m.outcomeStarvation && m.outcomeStarvation.level !== 'not_applicable' && (
+              <p>
+                <b>Outcome feedback ({m.outcomeStarvation.level}):</b>{' '}
+                {m.outcomeStarvation.note}
+              </p>
+            )}
+            {m.recallDrift && (
+              <p>
+                <b>Recall drift ({m.recallDrift.level}):</b> {m.recallDrift.note}
+              </p>
+            )}
+            {m.flagRateDrift && (
+              <p>
+                <b>Flag-rate drift ({m.flagRateDrift.level}):</b>{' '}
+                {m.flagRateDrift.note}
+              </p>
+            )}
+            {m.featureDrift && (
+              <p>
+                <b>Input feature drift ({m.featureDrift.level}):</b>{' '}
+                {m.featureDrift.note}
+              </p>
+            )}
+            {m.ongoingFairness && (
+              <p>
+                <b>Ongoing subgroup fairness:</b> {m.ongoingFairness.note}
+              </p>
+            )}
+          </div>
         </Panel>
       ))}
     </div>

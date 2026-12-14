@@ -27,6 +27,17 @@ import {
   type ImpactOutcomeRow,
   type ImpactProtocolForAnalysis,
 } from './closed_qc_model_evaluation.js';
+import {
+  classifyFlagRateDrift,
+  classifyRecallDrift,
+  detectOutcomeStarvation,
+  evaluateRetrainingTrigger,
+  type FeatureDriftSummary,
+  type MetricDriftAssessment,
+  type OngoingFairnessSummary,
+  type OutcomeStarvationAssessment,
+  type RetrainingTrigger,
+} from './model_drift.js';
 
 export interface VersionMonitoring {
   version: number;
@@ -42,6 +53,12 @@ export interface VersionMonitoring {
   unknownElementOutcomes: number;
   statedPrecision: number | null;
   months: MonthHealth[];
+  recallDrift: MetricDriftAssessment;
+  flagRateDrift: MetricDriftAssessment;
+  featureDrift: FeatureDriftSummary;
+  outcomeStarvation: OutcomeStarvationAssessment;
+  ongoingFairness: OngoingFairnessSummary;
+  retrainingTrigger: RetrainingTrigger;
 }
 
 /** Fewest flagged cases with a final QC result in a month before the month is judged. Fewer is a thin sample. */
@@ -220,7 +237,11 @@ export class ModelMonitoringService {
       rules_sha256: string | null;
       roles: string;
       decided_at: Date | string;
-      backtest: {precision?: {estimate?: number | null}} | null;
+      backtest: {
+        precision?: {estimate?: number | null};
+        recall?: {estimate?: number | null};
+        flagRate?: {estimate?: number | null};
+      } | null;
     }>(
       this.db,
       `SELECT s.version, s.element_code, s.list_file, s.status, s.roles, s.decided_at, e.rules_sha256, e.backtest
@@ -246,11 +267,55 @@ export class ModelMonitoringService {
           r.elements.some(e => e.candidateFile === s.list_file),
       );
       const year = run?.evaluation.year;
-      const unlinked = await one<{n: number}>(
-        this.db,
-        'SELECT count(*)::int AS n FROM preapproval_flags WHERE agency_id=$1 AND list_file=$2 AND list_sha256=$3',
-        [this.cfg.agencyId, s.list_file, s.rules_sha256],
-      );
+      const [unlinked, livePreds] = await Promise.all([
+        one<{n: number}>(
+          this.db,
+          'SELECT count(*)::int AS n FROM preapproval_flags WHERE agency_id=$1 AND list_file=$2 AND list_sha256=$3',
+          [this.cfg.agencyId, s.list_file, s.rules_sha256],
+        ),
+        one<{n: number}>(
+          this.db,
+          'SELECT count(*)::int AS n FROM second_look_predictions WHERE agency_id=$1 AND list_file=$2 AND list_sha256=$3',
+          [this.cfg.agencyId, s.list_file, s.rules_sha256],
+        ),
+      ]);
+      const btObj =
+        typeof s.backtest === 'string'
+          ? (JSON.parse(s.backtest) as {
+              precision?: {estimate?: number | null};
+              recall?: {estimate?: number | null};
+              flagRate?: {estimate?: number | null};
+            })
+          : s.backtest;
+      const statedPrecision = btObj?.precision?.estimate ?? null;
+      const statedRecall = btObj?.recall?.estimate ?? null;
+      const statedFlagRate = btObj?.flagRate?.estimate ?? null;
+      const approvedIso = new Date(s.decided_at).toISOString();
+      const liveCount = (livePreds?.n ?? 0) + (unlinked?.n ?? 0);
+      const emptyFeatureDrift: FeatureDriftSummary = {
+        level: 'insufficient_data',
+        baselineCases: 0,
+        recentCases: 0,
+        featuresChecked: 0,
+        warningFeatures: [],
+        alertFeatures: [],
+        features: [],
+        note: 'Unmeasured: no baseline and later closed QC cohorts available for feature drift.',
+      };
+      const emptyOngoingFairness: OngoingFairnessSummary = {
+        dimensionsChecked: 0,
+        flaggedDimensions: [],
+        reports: [],
+        note: 'Unmeasured: no later closed QC cases available for ongoing fairness monitoring.',
+      };
+      const initialStarvation = detectOutcomeStarvation({
+        status: s.status,
+        approvedAt: approvedIso,
+        livePredictions: liveCount,
+        closedOutcomes: 0,
+      });
+      const initialRecallDrift = classifyRecallDrift(null, statedRecall);
+      const initialFlagDrift = classifyFlagRateDrift(null, statedFlagRate);
       const result: VersionMonitoring = {
         version: s.version,
         elementCode: s.element_code,
@@ -263,8 +328,21 @@ export class ModelMonitoringService {
         metrics: null,
         unlinkedPreapprovalFlags: unlinked?.n ?? 0,
         unknownElementOutcomes: 0,
-        statedPrecision: s.backtest?.precision?.estimate ?? null,
+        statedPrecision,
         months: [],
+        recallDrift: initialRecallDrift,
+        flagRateDrift: initialFlagDrift,
+        featureDrift: emptyFeatureDrift,
+        outcomeStarvation: initialStarvation,
+        ongoingFairness: emptyOngoingFairness,
+        retrainingTrigger: evaluateRetrainingTrigger({
+          latestPrecisionLevel: null,
+          recallDrift: initialRecallDrift,
+          flagRateDrift: initialFlagDrift,
+          featureDrift: emptyFeatureDrift,
+          outcomeStarvation: initialStarvation,
+          ongoingFairness: emptyOngoingFairness,
+        }),
       };
       if (year && s.rules_sha256) {
         try {
@@ -277,7 +355,7 @@ export class ModelMonitoringService {
               rulesSha256: s.rules_sha256,
               roles: s.roles.split(',') as ('core' | 'buffer')[],
               elementCode: s.element_code,
-              approvedAt: new Date(s.decided_at).toISOString(),
+              approvedAt: approvedIso,
             },
           );
           if (!later) {
@@ -301,6 +379,30 @@ export class ModelMonitoringService {
               };
             });
           }
+          result.recallDrift = classifyRecallDrift(later.metrics, statedRecall);
+          result.flagRateDrift = classifyFlagRateDrift(
+            later.metrics,
+            statedFlagRate,
+          );
+          result.featureDrift = later.featureDrift;
+          result.ongoingFairness = later.ongoingFairness;
+          result.outcomeStarvation = detectOutcomeStarvation({
+            status: s.status,
+            approvedAt: approvedIso,
+            livePredictions: liveCount,
+            closedOutcomes: later.metrics.nScored,
+          });
+          const latestJudged = result.months
+            .filter(m => m.level !== 'thin')
+            .at(-1);
+          result.retrainingTrigger = evaluateRetrainingTrigger({
+            latestPrecisionLevel: latestJudged?.level ?? null,
+            recallDrift: result.recallDrift,
+            flagRateDrift: result.flagRateDrift,
+            featureDrift: result.featureDrift,
+            outcomeStarvation: result.outcomeStarvation,
+            ongoingFairness: result.ongoingFairness,
+          });
           result.measured = result.metrics.nScored > 0;
           result.note = result.measured
             ? 'Retrospective evaluation on later closed random QC reviews, not linked worker corrections. Sample uncertainty is not a prediction guarantee.'
@@ -365,13 +467,39 @@ export class ModelMonitoringService {
     let raised = 0;
     for (const model of r.models) {
       if (model.status !== 'active') continue;
+      const scope = `${model.elementCode ?? 'general'}:${model.version}:${model.rulesSha256}`;
+      const label = model.elementCode
+        ? `Element ${model.elementCode}`
+        : 'General model';
       const latest = model.months.filter(m => m.level !== 'thin').at(-1);
-      if (!latest || !['warning', 'alert'].includes(latest.level)) continue;
-      raised += await this.alerts.raiseModel(
-        `${model.elementCode ?? 'general'}:${model.version}:${model.rulesSha256}:${latest.month}:${latest.level}`,
-        `${model.elementCode ? `Element ${model.elementCode}` : 'General model'} QC outcome monitoring`,
-        `${latest.note} Retrospective closed-QC evaluation of approved version ${model.version}. No automatic activation or retraining.`,
-      );
+      if (latest && ['warning', 'alert'].includes(latest.level)) {
+        raised += await this.alerts.raiseModel(
+          `${scope}:${latest.month}:${latest.level}`,
+          `${label} QC outcome monitoring`,
+          `${latest.note} Retrospective closed-QC evaluation of approved version ${model.version}. No automatic activation or retraining.`,
+        );
+      }
+      if (model.featureDrift.level === 'alert') {
+        raised += await this.alerts.raiseModel(
+          `${scope}:feature_drift:alert`,
+          `${label} SNAP input drift alert`,
+          `${model.featureDrift.note} Review recent certified inputs before relying on version ${model.version}.`,
+        );
+      }
+      if (model.recallDrift.level === 'alert') {
+        raised += await this.alerts.raiseModel(
+          `${scope}:recall_drift:alert`,
+          `${label} recall drift alert`,
+          `${model.recallDrift.note} Consider collecting new closed QC reviews for retraining.`,
+        );
+      }
+      if (model.outcomeStarvation.level === 'alert') {
+        raised += await this.alerts.raiseModel(
+          `${scope}:outcome_starvation:alert`,
+          `${label} outcome starvation alert`,
+          model.outcomeStarvation.note,
+        );
+      }
     }
     if (
       r.latest &&

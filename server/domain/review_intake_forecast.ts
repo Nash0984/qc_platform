@@ -10,19 +10,39 @@
 import type {Db} from '../db/client.js';
 import {q} from '../db/client.js';
 import {todayYmd} from './deadlines.js';
+import {
+  empiricalPredictionInterval,
+  type PredictionInterval,
+} from './error_rate_forecast.js';
 
 interface MonthCount {
   month: string;
   count: number;
 }
-const methods = [
-  {id: 'last_month', label: 'Last full month', window: 1},
-  {id: 'mean_3', label: 'Average of the last three full months', window: 3},
-] as const;
-const LOOKBACK = 18;
+type IntakeMethodId =
+  | 'last_month'
+  | 'mean_3'
+  | 'damped_trend'
+  | 'seasonal_naive';
+const methods: readonly {id: IntakeMethodId; label: string; window: number}[] =
+  [
+    {id: 'last_month', label: 'Last full month', window: 1},
+    {id: 'mean_3', label: 'Average of the last three full months', window: 3},
+    {
+      id: 'damped_trend',
+      label: 'Damped linear trend (Holt, fitted on agency history)',
+      window: 4,
+    },
+    {
+      id: 'seasonal_naive',
+      label: 'Same calendar month last year (seasonal naive)',
+      window: 12,
+    },
+  ];
+const LOOKBACK = 24;
 const LEAD = 2; // Forecast next calendar month from the last complete month.
 const MIN_COMPARISONS = 3;
-const SHARED_WINDOW = Math.max(...methods.map(m => m.window));
+const SHARED_WINDOW = 3;
 
 function offsetMonth(month: string, offset: number): string {
   const [year, number] = month.split('-').map(Number);
@@ -30,14 +50,57 @@ function offsetMonth(month: string, offset: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
+function predictDampedTrendCount(
+  months: readonly MonthCount[],
+  cutoff: number,
+  lead: number,
+): number | null {
+  if (cutoff < 3) return null;
+  const series = months.slice(0, cutoff).map(m => m.count);
+  const phi = 0.85;
+  let bestSse = Infinity;
+  let bestLevel = series[series.length - 1];
+  let bestTrend = 0;
+  for (const alpha of [0.2, 0.4, 0.6, 0.8]) {
+    for (const beta of [0.05, 0.15, 0.3]) {
+      let level = series[0];
+      let trend = series[1] - series[0];
+      let sse = 0;
+      for (let t = 1; t < series.length; t++) {
+        const pred = Math.max(0, level + phi * trend);
+        const err = series[t] - pred;
+        sse += err * err;
+        const prevLevel = level;
+        level = alpha * series[t] + (1 - alpha) * (level + phi * trend);
+        trend = beta * (level - prevLevel) + (1 - beta) * phi * trend;
+      }
+      if (sse < bestSse) {
+        bestSse = sse;
+        bestLevel = level;
+        bestTrend = trend;
+      }
+    }
+  }
+  let dampingSum = 0;
+  for (let h = 1; h <= lead; h++) dampingSum += phi ** h;
+  return Math.max(0, Math.round(bestLevel + dampingSum * bestTrend));
+}
+
 function predict(
   months: readonly MonthCount[],
   cutoff: number,
-  window: number,
-) {
-  const recent = months.slice(cutoff - window, cutoff);
+  method: {id: IntakeMethodId; window: number},
+): number | null {
+  if (method.id === 'damped_trend')
+    return predictDampedTrendCount(months, cutoff, LEAD);
+  if (method.id === 'seasonal_naive') {
+    const idx = cutoff - (12 - (LEAD - 1));
+    return idx >= 0 && idx < cutoff ? months[idx].count : null;
+  }
+  if (cutoff < method.window) return null;
+  const recent = months.slice(cutoff - method.window, cutoff);
   return Math.round(
-    recent.reduce((total, month) => total + month.count, 0) / window,
+    recent.reduce((total, month) => total + month.count, 0) / method.window,
   );
 }
 
@@ -81,25 +144,50 @@ export function forecastReviewIntake(
       fullMonthsNeeded: firstTarget + MIN_COMPARISONS,
     };
 
-  const scores = methods.map(method => {
-    let absoluteError = 0;
-    for (let target = firstTarget; target < history.length; target++) {
-      const estimate = predict(history, target - LEAD + 1, method.window);
-      absoluteError += Math.abs(estimate - history[target].count);
-    }
-    return {...method, meanAbsoluteError: absoluteError / comparisons};
-  });
+  const scores = methods
+    .map(method => {
+      const residuals: number[] = [];
+      for (let target = firstTarget; target < history.length; target++) {
+        const estimate = predict(history, target - LEAD + 1, method);
+        if (estimate === null) continue;
+        residuals.push(Math.abs(estimate - history[target].count));
+      }
+      const nextEstimate = predict(history, history.length, method);
+      if (residuals.length < MIN_COMPARISONS || nextEstimate === null)
+        return null;
+      const meanAbsoluteError =
+        residuals.reduce((s, r) => s + r, 0) / residuals.length;
+      return {
+        ...method,
+        meanAbsoluteError,
+        residuals,
+        estimate: nextEstimate,
+      };
+    })
+    .filter((s): s is NonNullable<typeof s> => s !== null);
   const best = [...scores].sort(
     (a, b) => a.meanAbsoluteError - b.meanAbsoluteError || a.window - b.window,
   )[0];
+  const rawPi = empiricalPredictionInterval(best.estimate, best.residuals, {
+    min: 0,
+    max: Number.POSITIVE_INFINITY,
+  });
+  const predictionInterval: PredictionInterval | null = rawPi
+    ? {
+        ...rawPi,
+        low: Math.floor(rawPi.low),
+        high: Math.ceil(rawPi.high),
+      }
+    : null;
   return {
     ...base,
     status: 'forecast' as const,
-    estimate: predict(history, history.length, best.window),
+    estimate: best.estimate,
+    predictionInterval,
     method: best.id,
     methodLabel: best.label,
     meanAbsoluteError: best.meanAbsoluteError,
-    comparisons,
+    comparisons: best.residuals.length,
     scores: scores.map(({id, label, meanAbsoluteError}) => ({
       id,
       label,

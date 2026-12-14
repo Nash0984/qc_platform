@@ -244,6 +244,13 @@ export function registerSecondLookRoutes(
   app.get('/api/second-look/training/reference', async req =>
     d.training.publicReference(await d.principalOf(req)),
   );
+  app.get('/api/second-look/training/readiness', async req => {
+    const q = (req.query ?? {}) as {fromMonth?: string; toMonth?: string};
+    return d.training.readiness(await d.principalOf(req), {
+      fromMonth: typeof q.fromMonth === 'string' ? q.fromMonth : undefined,
+      toMonth: typeof q.toMonth === 'string' ? q.toMonth : undefined,
+    });
+  });
   app.post('/api/second-look/training', async req =>
     d.training.request(
       await d.principalOf(req),
