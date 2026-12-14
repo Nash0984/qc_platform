@@ -195,6 +195,163 @@
         "snippet": "equal to or greater than 6 percent but less than 8 percent",
         "tier": 0
       }
+    },
+    {
+      "sourceVersionSha256": "5e5d82c9f614bd3e57b612c578aa851bf1d3e842b16663de630c0e0f3d4ce4d7",
+      "relatedSourceVersions": [
+        "5ec0248f0130f0051e83e7de0885e5c69eae85353dc42af5710a536df9a9e5eb"
+      ],
+      "sourceReview": {
+        "checkedAt": "2026-12-14",
+        "checkedBy": "Replit Agent; direct primary-source review, not human approval"
+      },
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "24cfr982.503",
+          "documentType": "regulation",
+          "citation": "24 CFR 982.503",
+          "url": "https://www.ecfr.gov/current/title-24/subtitle-B/chapter-IX/subchapter-C/part-982/subpart-K/section-982.503",
+          "role": "defines_procedure",
+          "roleExplanation": "Defines the PHA payment-standard schedule supplied as a case fact; this predicate does not choose a PHA schedule."
+        },
+        {
+          "id": "24cfr5.628",
+          "documentType": "regulation",
+          "citation": "24 CFR 5.628",
+          "url": "https://www.ecfr.gov/current/title-24/subtitle-A/part-5/subpart-F/section-5.628",
+          "role": "defines_procedure",
+          "roleExplanation": "Defines total tenant payment, including the whole-dollar rounding applied before this predicate receives it."
+        },
+        {
+          "id": "hud_2024_hcv_rule",
+          "documentType": "final rule",
+          "citation": "89 FR 38302 (May 7, 2024; effective June 6, 2024)",
+          "url": "https://www.govinfo.gov/content/pkg/FR-2024-05-07/html/2024-08601.htm",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Confirms the verified section edition used for the payment-standard family-selection condition from June 6, 2024."
+        }
+      ],
+      "reason": "Replaces the empty captured body with the §982.505(b) comparison. It checks a reported monthly housing-assistance payment against the lower of the family payment standard less total tenant payment and gross rent less total tenant payment. The inputs are explicit whole-cent facts: the PHA-selected family payment standard after applying the family/dwelling-size and designated-area provisions in §982.505(c)(1)-(2), gross rent, total tenant payment already determined under §5.628, and the reported payment. The rule does not invent a missing tenant contribution, choose a PHA schedule, calculate total tenant payment, or decide eligibility; absent inputs remain missing evidence. The 2024-06-06 start is the reviewed section-edition boundary, not a claim that paragraph (b)'s formula first took effect that day; older periods need their own dated evidence.",
+      "payload": {
+        "id": "fr_fed_section8_payment_standard",
+        "jurisdictionCode": "US",
+        "programCode": "SECTION_8",
+        "ruleName": "Section 8 monthly housing-assistance payment formula",
+        "description": "Checks the reported monthly housing-assistance payment against 24 CFR 982.505(b). Bind section8FamilyPaymentStandardCents to the PHA-selected amount for the family after applying §982.505(c)(1)-(2), including the applicable designated-area amount; section8GrossRentCents to the applicable monthly gross rent; section8TotalTenantPaymentCents to the amount already determined under §5.628; and section8ReportedHousingAssistancePaymentCents to the reported monthly payment. The PHA schedule and total tenant payment are not derived here. Every amount is whole cents; missing facts are not zero.",
+        "ruleType": "benefit_calculation",
+        "effectiveDate": "2024-06-06",
+        "expirationDate": null,
+        "eligibilityDomain": "benefit_calculation",
+        "statutoryCitation": "24 CFR 982.505(a), (b), and (c)(1)-(2); 24 CFR 5.628",
+        "z3Logic": "(assert (= section8ReportedHousingAssistancePaymentCents (min (- section8FamilyPaymentStandardCents section8TotalTenantPaymentCents) (- section8GrossRentCents section8TotalTenantPaymentCents))))"
+      },
+      "source": {
+        "citation": "24 CFR 982.505(a), (b), and (c)(1)-(2)",
+        "url": "https://www.ecfr.gov/current/title-24/subtitle-B/chapter-IX/subchapter-C/part-982/subpart-K/section-982.505",
+        "snippet": "(a) A payment standard is used to calculate the monthly housing assistance payment for a family. The payment standard is the maximum monthly subsidy payment. (b) The PHA shall pay a monthly housing assistance payment on behalf of the family that is equal to the lower of: (1) The payment standard for the family minus the total tenant payment; or (2) The gross rent minus the total tenant payment. (c)(1) The payment standard for the family is the lower of the payment standard amount for the family unit size or the payment standard amount for the size of the dwelling unit rented by the family. (c)(2) If the PHA has established a separate payment standard amount for a designated part of an FMR area in accordance with § 982.503 (including an exception payment standard amount as determined in accordance with § 982.503(d)), and the dwelling unit is located in such designated part, the PHA must use the appropriate payment standard amount for such designated part to calculate the payment standard for the family.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "1ecff11a9a40ee3712b1e8bf8e4e401788efd2830e5a9d69916a8b892c729b59",
+      "relatedSourceVersions": [],
+      "sourceReview": {
+        "checkedAt": "2026-12-14",
+        "checkedBy": "Replit Agent; direct primary-source review, not human approval"
+      },
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "7cfr246.2",
+          "documentType": "regulation",
+          "citation": "7 CFR 246.2",
+          "url": "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-A/part-246/section-246.2",
+          "role": "defines_procedure",
+          "roleExplanation": "Defines a competent professional authority and the allowed basis for the WIC nutritional-risk determination."
+        },
+        {
+          "id": "wic_2026_effective_edition",
+          "documentType": "final rule",
+          "citation": "Federal Register document 2026-22679 (November 6, 2026; effective December 7, 2026)",
+          "url": "https://www.federalregister.gov/documents/2026/11/06/2026-22679/special-supplemental-nutrition-program-for-women-infants-and-children-wic-online-ordering-and",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Confirms the current §246.7 edition date; its delivery change does not alter the risk condition encoded here."
+        }
+      ],
+      "reason": "Replaces the citation-only row with a limited nutritional-risk predicate under current §246.7(c)(1) and (e). A documented risk determination by a competent professional authority satisfies the ordinary path. The distinct statutory presumptive path is limited to an income-eligible pregnant woman for days 0 through 60 after certification. A failed presumption after day 60 is not treated as an adverse final WIC decision; other program requirements and human review remain separate. The 2026-12-07 start identifies the reviewed §246.7 edition boundary; it does not claim paragraphs (c) or (e) first took effect that day or establish earlier applicability.",
+      "payload": {
+        "id": "fr_fed_wic_nutritional_risk",
+        "jurisdictionCode": "US",
+        "programCode": "WIC",
+        "ruleName": "WIC nutritional-risk condition",
+        "description": "This partial predicate is true when a competent professional authority has documented nutritional risk under 7 CFR 246.7(e), or when an income-eligible pregnant woman is within the up-to-60-day presumptive period in §246.7(e)(1)(v). The documented determination fact may include permitted referral, breastfeeding-dyad, infant, or regression pathways. The presumptive exception requires an income-eligibility fact and a nonnegative whole number of calendar days since certification, from 0 through 60 inclusive. This is not a complete WIC decision; missing facts remain missing evidence.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2026-12-07",
+        "expirationDate": null,
+        "eligibilityDomain": "eligibility",
+        "statutoryCitation": "7 CFR 246.7(c)(1), (e), and (e)(1)(v); 7 CFR 246.2",
+        "z3Logic": "(assert (or wicNutritionalRiskDocumentedByCompetentProfessionalAuthority (and wicPregnantWoman wicIncomeEligible (>= wicPresumptiveCertificationDays 0) (<= wicPresumptiveCertificationDays 60))))"
+      },
+      "source": {
+        "citation": "7 CFR 246.7(c)(1), (e), and (e)(1)(v)",
+        "url": "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-A/part-246/subpart-C/section-246.7",
+        "snippet": "(e) To be certified as eligible for the Program, applicants who meet the Program's eligibility standards specified in paragraph (c) of this section must be determined to be at nutritional risk. A competent professional authority on the staff of the local agency shall determine if a person is at nutritional risk through a medical and/or nutritional assessment. This determination may be based on referral data submitted by a competent professional authority not on the staff of the local agency. Except as stated in paragraph (e)(1)(v) of this section, at least one determination of nutritional risk must be documented at the time of certification. (e)(1)(v) A pregnant woman who meets the income eligibility standards may be considered presumptively eligible to participate in the program, and may be certified immediately without an evaluation of nutritional risk for a period up to 60 days. A nutritional risk evaluation of such woman shall be completed not later than 60 days after the woman is certified for participation.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "95a09d929e70dea5e26c03c6b9122913b72018388dff3de4fcfd27afef542e57",
+      "relatedSourceVersions": [],
+      "sourceReview": {
+        "checkedAt": "2026-12-14",
+        "checkedBy": "Replit Agent; direct primary-source review, not human approval"
+      },
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "7cfr246.2",
+          "documentType": "regulation",
+          "citation": "7 CFR 246.2",
+          "url": "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-A/part-246/section-246.2",
+          "role": "defines_procedure",
+          "roleExplanation": "Defines categorical eligibility and the age and status limits for WIC participant categories."
+        },
+        {
+          "id": "wic_2026_effective_edition",
+          "documentType": "final rule",
+          "citation": "Federal Register document 2026-22679 (November 6, 2026; effective December 7, 2026)",
+          "url": "https://www.federalregister.gov/documents/2026/11/06/2026-22679/special-supplemental-nutrition-program-for-women-infants-and-children-wic-online-ordering-and",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Confirms the current §246.7 edition date; its delivery change does not alter the category condition encoded here."
+        }
+      ],
+      "reason": "Replaces the citation-only row with the category component of current §246.7(c)(1), corrected from the captured paragraph (b) citation. The category facts are defined under §246.2: pregnant women, postpartum women through six months after pregnancy termination, breastfeeding women up to one year postpartum, infants under one year, and children from their first birthday until before their fifth birthday. This check does not determine residence, income, nutritional risk, or overall WIC eligibility. The 2026-12-07 start identifies the reviewed §246.7 edition boundary; it does not claim paragraph (c) first took effect that day or establish earlier applicability.",
+      "payload": {
+        "id": "fr_fed_wic_participant_category",
+        "jurisdictionCode": "US",
+        "programCode": "WIC",
+        "ruleName": "WIC participant-category condition",
+        "description": "True when at least one confirmed category fact applies under 7 CFR 246.2: pregnant woman, postpartum woman within six months after pregnancy termination, breastfeeding woman up to one year postpartum, infant under one year, or child from the first birthday until before the fifth birthday. The category facts must be derived from documented case facts; this partial predicate does not establish residence, income, nutritional risk, or complete WIC eligibility.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2026-12-07",
+        "expirationDate": null,
+        "eligibilityDomain": "eligibility",
+        "statutoryCitation": "7 CFR 246.7(c)(1); 7 CFR 246.2",
+        "z3Logic": "(assert (or wicPregnantWoman wicPostpartumWoman wicBreastfeedingWoman wicInfant wicChild))"
+      },
+      "source": {
+        "citation": "7 CFR 246.7(c)(1); 7 CFR 246.2",
+        "url": "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-A/part-246/subpart-C/section-246.7",
+        "snippet": "(c)(1) To qualify for the Program, infants, children, and pregnant, postpartum, and breastfeeding women must: (i) Reside within the jurisdiction of the State (except for Indian State agencies). Indian State agencies may establish a similar requirement. All State agencies may determine a service area for any local agency, and may require that an applicant reside within the service area. However, the State agency may not use length of residency as an eligibility requirement. (ii) Meet the income criteria specified in paragraph (d) of this section. (iii) Meet the nutritional risk criteria specified in paragraph (e) of this section.",
+        "tier": 0
+      }
     }
   ]
 }

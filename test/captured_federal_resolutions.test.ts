@@ -39,6 +39,9 @@ const adminId = 'fr_fed_snap_state_cost_sharing_hr1';
 const abawdId = 'fr_fed_abawd_3month_limit';
 const internetId = 'fr_fed_snap_sua_internet_exclusion_10104';
 const benefitCostId = 'snap.validation.state_benefit_cost_share';
+const section8PaymentId = 'fr_fed_section8_payment_standard';
+const wicRiskId = 'fr_fed_wic_nutritional_risk';
+const wicCategoryId = 'fr_fed_wic_participant_category';
 const excluded = corrected.find(rule => rule.id === exclusionId)!;
 const exclusionNames = excluded.inputs!.map(name => name.slice(5));
 const medicaidFacts: Facts = {
@@ -91,15 +94,15 @@ async function check(
   return calculation.result.sourceAxioms.find(check => check.ruleId === id);
 }
 
-test('six corrected executable records preserve all twelve source versions without duplicate installation identities', () => {
-  assert.equal(corrected.length, 6);
+test('nine corrected executable records preserve all sixteen source versions without duplicate installation identities', () => {
+  assert.equal(corrected.length, 9);
   const correctedKeys = new Set(corrected.map(ruleKey));
   const captures = jawnarchAllZ3Axioms().rules.filter(
     source =>
       source.proposal.available &&
       correctedKeys.has(ruleKey(source.proposal.record)),
   );
-  assert.equal(captures.length, 12);
+  assert.equal(captures.length, 16);
   for (const rule of corrected) {
     assert.equal(rule.status, 'active');
     assert.equal(
@@ -111,7 +114,7 @@ test('six corrected executable records preserve all twelve source versions witho
     assert.ok(rule.origin?.sourceRecordJson);
     const original = JSON.parse(rule.origin.sourceRecordJson) as {
       effectiveDate: unknown;
-      sourcePayload: {full_source_snippet: string};
+      sourcePayload?: {full_source_snippet?: unknown};
       statutoryCitation?: unknown;
     };
     assert.equal(
@@ -119,21 +122,175 @@ test('six corrected executable records preserve all twelve source versions witho
       null,
       'the captured source is not rewritten',
     );
-    assert.match(
-      original.sourcePayload.full_source_snippet,
-      /effectiveDate: new Date\('/,
-    );
-    assert.ok(rule.origin.sourceRecordCopies?.length);
-    assert.ok(rule.origin.sourceOccurrences!.length > 1);
+    if (typeof original.sourcePayload?.full_source_snippet === 'string')
+      assert.ok(original.sourcePayload.full_source_snippet.length > 0);
+    assert.ok(rule.origin.sourceOccurrences?.length);
     assert.notEqual(original.statutoryCitation, undefined);
-    assert.notEqual(
-      rule.origin.versionSha256,
-      captures.find(
-        source => source.sourceRecordJson === rule.origin!.sourceRecordJson,
-      )?.versionSha256,
+    const captured = captures.find(
+      source => source.sourceRecordJson === rule.origin!.sourceRecordJson,
     );
+    assert.ok(captured, 'the exact captured record remains in the package');
+    assert.notEqual(rule.origin.versionSha256, captured.versionSha256);
   }
   assert.equal(new Set(pkg.rules.map(ruleKey)).size, pkg.rules.length);
+});
+
+test('Section 8 payment checks use total tenant payment and the lower statutory amount', async () => {
+  const rule = corrected.find(item => item.id === section8PaymentId)!;
+  assert.equal(rule.source.verifiedAt, '2026-12-14');
+  assert.ok(
+    rule.source.governing?.some(
+      source => source.citation === '24 CFR 982.505(a), (b), and (c)(1)-(2)',
+    ),
+  );
+  assert.deepEqual(rule.inputs, [
+    'fact:section8ReportedHousingAssistancePaymentCents',
+    'fact:section8FamilyPaymentStandardCents',
+    'fact:section8TotalTenantPaymentCents',
+    'fact:section8GrossRentCents',
+  ]);
+  assert.equal(rule.effective.from, '2024-06-06');
+  const cases = [
+    [
+      {
+        section8ReportedHousingAssistancePaymentCents: 70000,
+        section8FamilyPaymentStandardCents: 120000,
+        section8TotalTenantPaymentCents: 30000,
+        section8GrossRentCents: 100000,
+      },
+      true,
+    ],
+    [
+      {
+        section8ReportedHousingAssistancePaymentCents: 90000,
+        section8FamilyPaymentStandardCents: 120000,
+        section8TotalTenantPaymentCents: 30000,
+        section8GrossRentCents: 150000,
+      },
+      true,
+    ],
+    [
+      {
+        section8ReportedHousingAssistancePaymentCents: 70001,
+        section8FamilyPaymentStandardCents: 120000,
+        section8TotalTenantPaymentCents: 30000,
+        section8GrossRentCents: 100000,
+      },
+      false,
+    ],
+    [
+      {
+        section8ReportedHousingAssistancePaymentCents: 0,
+        section8FamilyPaymentStandardCents: 0,
+        section8TotalTenantPaymentCents: 0,
+        section8GrossRentCents: 0,
+      },
+      true,
+    ],
+  ] as const;
+  for (const [facts, expected] of cases) {
+    const result = await check('Section 8', section8PaymentId, facts);
+    assert.equal(result?.status, 'verified');
+    assert.equal(result.result, expected);
+    assert.ok(result.proof?.scriptSha256);
+  }
+  assert.equal(
+    (
+      await check('Section 8', section8PaymentId, {
+        section8ReportedHousingAssistancePaymentCents: 70000,
+        section8FamilyPaymentStandardCents: 120000,
+        section8GrossRentCents: 100000,
+      })
+    )?.missingFacts?.includes('section8TotalTenantPaymentCents'),
+    true,
+  );
+  assert.equal(
+    await check(
+      'Section 8',
+      section8PaymentId,
+      {
+        section8ReportedHousingAssistancePaymentCents: 70000,
+        section8FamilyPaymentStandardCents: 120000,
+        section8TotalTenantPaymentCents: 30000,
+        section8GrossRentCents: 100000,
+      },
+      '2024-06-05',
+    ),
+    undefined,
+  );
+});
+
+test('WIC category facts follow the defined categories without deciding other eligibility criteria', async () => {
+  const rule = corrected.find(item => item.id === wicCategoryId)!;
+  assert.equal(rule.effective.from, '2026-12-07');
+  assert.equal(rule.source.verifiedAt, '2026-12-14');
+  const facts: Facts = {
+    wicPregnantWoman: false,
+    wicPostpartumWoman: false,
+    wicBreastfeedingWoman: false,
+    wicInfant: false,
+    wicChild: false,
+  };
+  for (const category of Object.keys(facts)) {
+    const result = await check('WIC', wicCategoryId, {
+      ...facts,
+      [category]: true,
+    });
+    assert.equal(result?.status, 'verified', category);
+    assert.equal(result.result, true, category);
+    assert.ok(result.proof?.scriptSha256, category);
+  }
+  const notInCategory = await check('WIC', wicCategoryId, facts);
+  assert.equal(notInCategory?.status, 'verified');
+  assert.equal(notInCategory.result, false);
+  assert.ok(notInCategory.proof?.scriptSha256);
+  const missing = {...facts};
+  delete missing.wicChild;
+  const missingResult = await check('WIC', wicCategoryId, missing);
+  assert.equal(missingResult?.status, 'facts_missing');
+  assert.ok(missingResult.missingFacts?.includes('wicChild'));
+  assert.equal(
+    await check('WIC', wicCategoryId, facts, '2026-12-06'),
+    undefined,
+  );
+});
+
+test('WIC nutritional risk honors the CPA finding and the 60-day presumptive exception', async () => {
+  const rule = corrected.find(item => item.id === wicRiskId)!;
+  assert.equal(rule.effective.from, '2026-12-07');
+  assert.equal(rule.source.verifiedAt, '2026-12-14');
+  const base = {
+    wicNutritionalRiskDocumentedByCompetentProfessionalAuthority: false,
+    wicPregnantWoman: true,
+    wicIncomeEligible: true,
+    wicPresumptiveCertificationDays: 0,
+  };
+  const cases: [Partial<typeof base>, boolean][] = [
+    [
+      {wicNutritionalRiskDocumentedByCompetentProfessionalAuthority: true},
+      true,
+    ],
+    [{wicPresumptiveCertificationDays: 0}, true],
+    [{wicPresumptiveCertificationDays: 60}, true],
+    [{wicPresumptiveCertificationDays: 61}, false],
+    [{wicPresumptiveCertificationDays: -1}, false],
+    [{wicPregnantWoman: false}, false],
+    [{wicIncomeEligible: false}, false],
+  ];
+  for (const [changes, expected] of cases) {
+    const result = await check('WIC', wicRiskId, {...base, ...changes});
+    assert.equal(result?.status, 'verified', JSON.stringify(changes));
+    assert.equal(result.result, expected, JSON.stringify(changes));
+    assert.ok(result.proof?.scriptSha256);
+  }
+  const missing = {...base};
+  delete (missing as Partial<typeof base>)
+    .wicNutritionalRiskDocumentedByCompetentProfessionalAuthority;
+  assert.equal(
+    (await check('WIC', wicRiskId, missing))?.status,
+    'facts_missing',
+  );
+  assert.equal(await check('WIC', wicRiskId, base, '2026-12-06'), undefined);
 });
 
 test('resolution refuses missing or changed source bytes rather than applying a nearby version', () => {

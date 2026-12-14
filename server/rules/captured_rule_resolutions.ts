@@ -43,6 +43,13 @@ const resolutionSchema = z
           relatedSourceVersions: z
             .array(z.string().regex(/^[a-f0-9]{64}$/))
             .max(100),
+          sourceReview: z
+            .object({
+              checkedAt: z.iso.date(),
+              checkedBy: z.string().min(1).max(200),
+            })
+            .strict()
+            .optional(),
           kind: z.enum(['test', 'computation', 'validation']),
           documentType: z.string().min(1).max(40),
           governingRole: z.enum(GOVERNING_ROLES),
@@ -137,6 +144,7 @@ export function resolveCapturedRules(
         `Policy resolution has no exact captured source: ${resolution.sourceVersionSha256}`,
       );
     const payload = resolution.payload;
+    const sourceReview = resolution.sourceReview ?? data.sourceReview;
     const jurisdiction = String(payload.jurisdictionCode).toUpperCase();
     if (!currentJurisdictions().has(jurisdiction)) {
       for (const source of originals)
@@ -224,8 +232,8 @@ export function resolveCapturedRules(
         documentType: resolution.documentType,
         url: resolution.source.url,
         readOnline: true,
-        retrievedAt: data.sourceReview.checkedAt,
-        reviewedBy: data.sourceReview.checkedBy,
+        retrievedAt: sourceReview.checkedAt,
+        reviewedBy: sourceReview.checkedBy,
         role: resolution.governingRole,
         roleExplanation: resolution.reason,
       },
@@ -235,8 +243,8 @@ export function resolveCapturedRules(
         documentType: source.documentType,
         url: source.url,
         readOnline: true,
-        retrievedAt: data.sourceReview.checkedAt,
-        reviewedBy: data.sourceReview.checkedBy,
+        retrievedAt: sourceReview.checkedAt,
+        reviewedBy: sourceReview.checkedBy,
         role: source.role,
         roleExplanation: source.roleExplanation,
       })),
@@ -257,8 +265,8 @@ export function resolveCapturedRules(
         snippetHash: createHash('sha256')
           .update(resolution.source.snippet)
           .digest('hex'),
-        verifiedAt: data.sourceReview.checkedAt,
-        verifiedBy: data.sourceReview.checkedBy,
+        verifiedAt: sourceReview.checkedAt,
+        verifiedBy: sourceReview.checkedBy,
         governing,
       },
       origin: {
