@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {createTestActor} from './actor_fixture.js';
@@ -18,6 +19,9 @@ import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {installRuleFixture} from './rule_fixture.js';
 import {readRuleFiles} from '../server/rules/store.js';
 import {cpSync} from 'node:fs';
+
+const hash = (value: string) =>
+  createHash('sha256').update(value).digest('hex');
 
 test('impact screen is accessible through a signed-in session and fits common screen widths', async () => {
   const e = await apiEnv(c => {
@@ -41,6 +45,165 @@ test('impact screen is accessible through a signed-in session and fits common sc
   });
   await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, admin.email);
   const session = await admin.signIn();
+  const preparer = await createTestActor(e, {
+    name: 'Impact study preparer',
+    roles: ['system_admin'],
+  });
+  const approver = await createTestActor(e, {
+    name: 'Impact study approver',
+    roles: ['qc_director'],
+  });
+  const allocationVerifier = await createTestActor(e, {
+    name: 'Impact assignment verifier',
+    roles: ['system_admin'],
+  });
+  const qcAttester = await createTestActor(e, {
+    name: 'Impact QC attester',
+    roles: ['system_admin'],
+  });
+  const [preparerSession, approverSession, allocationSession, qcSession] =
+    await Promise.all([
+      preparer.signIn(),
+      approver.signIn(),
+      allocationVerifier.signIn(),
+      qcAttester.signIn(),
+    ]);
+  const protocol = {
+    title: 'Browser-verified cluster impact trial',
+    workflow: 'Compare advisory availability with usual practice.',
+    eligiblePopulation: 'Closed eligible cases in the approved trial months.',
+    originalInputSnapshotReference: 'BROWSER-IMPACT-INPUT',
+    comparison: 'advisory_available_vs_usual_practice',
+    analysisMethod: 'cluster_permutation_complete_randomization',
+    assignmentUnit: 'worker_team',
+    randomizationMethod: 'randomized',
+    spilloverPlan: 'Record any sharing across team assignments.',
+    primaryOutcome: 'independent_counted_qc_error',
+    outcomeDefinition: 'Any counted error found in blinded random QC.',
+    blindedQcAssessment: true,
+    baseline: {start: '2026-01', end: '2026-02'},
+    followup: {start: '2026-03', end: '2026-04'},
+    power: {
+      baselineErrorRate: 0.1,
+      minimumDetectableReduction: 0.02,
+      alpha: 0.05,
+      targetPower: 0.8,
+      plannedOutcomeCountPerArm: 4,
+      minimumClustersPerArm: 2,
+      method: 'Pre-registered two-proportion calculation',
+    },
+    reviewCapacity: {
+      plannedCasesPerWeek: 40,
+      plannedReviewerHoursPerWeek: 8,
+    },
+    measures: {
+      burdenDefinition: 'Additional staff review time per eligible case.',
+      burdenUnit: 'minutes per case',
+      processingDelayDefinition: 'Calendar days from intake to disposition.',
+      reviewTimeDefinition: 'Minutes of additional advisory review.',
+      missingOutcomePlan: 'Retain assigned cases and report missing bounds.',
+    },
+    subgroupPlans: [],
+    preserveFederalQcSample: true,
+    preserveRequiredAssistance: true,
+  };
+  const created = await e.call(
+    preparerSession,
+    'POST',
+    '/api/second-look/impact/studies',
+    protocol,
+  );
+  assert.equal(created.status, 200, JSON.stringify(created.json));
+  const studyId = (created.json as {id: string}).id;
+  assert.equal(
+    (
+      await e.call(
+        preparerSession,
+        'POST',
+        `/api/second-look/impact/studies/${studyId}/submit`,
+        {},
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await e.call(
+        approverSession,
+        'POST',
+        `/api/second-look/impact/studies/${studyId}/decision`,
+        {
+          approve: true,
+          authorizationReference: 'BROWSER-IMPACT-AUTH',
+          note: 'Approved for the isolated browser fixture.',
+        },
+      )
+    ).status,
+    200,
+  );
+  const records = [];
+  for (const arm of ['advisory_available', 'usual_practice'] as const) {
+    for (let team = 0; team < 2; team++) {
+      const unitKey = hash(`${arm}-team-${team}`);
+      for (let caseNumber = 0; caseNumber < 2; caseNumber++) {
+        records.push({
+          caseKey: hash(`${arm}-team-${team}-case-${caseNumber}`),
+          assignmentUnitKey: unitKey,
+          arm,
+          period: 'followup',
+          caseMonth: '2026-03',
+          qcError: arm === 'usual_practice',
+          advisoryFlag: 'not_flagged',
+          reviewMinutes: 5,
+          processingDelayDays: 1,
+          burdenValue: 1,
+          requiredAssistanceAvailable: true,
+          subgroupValues: {},
+        });
+      }
+    }
+  }
+  const allocation = await e.call(
+    allocationSession,
+    'POST',
+    `/api/second-look/impact/studies/${studyId}/attest-allocation`,
+    {
+      sourceReference: 'BROWSER-IMPACT-ALLOCATION',
+      randomizationVerified: true,
+      records: records.map(({caseKey, assignmentUnitKey, arm}) => ({
+        caseKey,
+        assignmentUnitKey,
+        arm,
+      })),
+    },
+  );
+  assert.equal(allocation.status, 200, JSON.stringify(allocation.json));
+  const attested = await e.call(
+    qcSession,
+    'POST',
+    `/api/second-look/impact/studies/${studyId}/attest`,
+    {
+      sourceReference: 'BROWSER-IMPACT-QC',
+      blindedClosedQc: true,
+      records: records.map(({caseKey, caseMonth, qcError}) => ({
+        caseKey,
+        caseMonth,
+        qcError,
+      })),
+    },
+  );
+  assert.equal(attested.status, 200, JSON.stringify(attested.json));
+  const analyzed = await e.call(
+    session,
+    'POST',
+    `/api/second-look/impact/studies/${studyId}/analyze`,
+    {
+      attestationId: (attested.json as {id: string}).id,
+      allocationAttestationId: (allocation.json as {id: string}).id,
+      records,
+    },
+  );
+  assert.equal(analyzed.status, 200, JSON.stringify(analyzed.json));
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
@@ -80,6 +243,19 @@ test('impact screen is accessible through a signed-in session and fits common sc
     await impactTab.focus();
     await page.keyboard.press('Enter');
     await page.getByRole('heading', {name: 'Advisory impact'}).waitFor();
+    const resultSummary = page.getByLabel('Impact result summary');
+    await resultSummary.waitFor();
+    await resultSummary.getByText('Inconclusive', {exact: true}).waitFor();
+    const renderedSummary = await resultSummary.innerText();
+    assert.ok(
+      renderedSummary.includes('-100 percentage points'),
+      renderedSummary,
+    );
+    await resultSummary.getByText('0.333').waitFor();
+    await resultSummary.getByText('Exact cluster permutation').waitFor();
+    await resultSummary.getByText('2 worker teams').first().waitFor();
+    await resultSummary.getByText('Outcome count: passed').waitFor();
+    await resultSummary.getByText('Minimum units per arm: passed').waitFor();
     assert.equal(
       await page
         .getByRole('button', {name: 'Save preregistered protocol'})
@@ -95,6 +271,17 @@ test('impact screen is accessible through a signed-in session and fits common sc
     );
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({width, height: 900});
+      const expectedColumns = width < 640 ? 1 : width < 1280 ? 2 : 3;
+      assert.equal(
+        await resultSummary.evaluate(
+          element =>
+            element.ownerDocument.defaultView
+              ?.getComputedStyle(element)
+              .gridTemplateColumns.split(' ').length,
+        ),
+        expectedColumns,
+        `impact summary should use ${expectedColumns} columns at ${width}px`,
+      );
       assert.ok(
         await page.evaluate<boolean>(
           'document.documentElement.scrollWidth <= innerWidth + 1',

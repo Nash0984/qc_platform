@@ -92,6 +92,10 @@ test('reports a directional reduction only when outcomes and assignment support 
   assert.ok(result.comparison.exactRandomizationPValue! < 0.05);
   assert.equal(result.comparison.riskDifferenceInterval, null);
   assert.equal(result.comparison.riskDifference, -1);
+  assert.deepEqual(result.randomizationInference, {
+    method: 'fisher_exact',
+    permutations: null,
+  });
   assert.equal(result.comparison.outcomeCountTargetMet, true);
   assert.equal(result.comparison.minimumClusterCountMet, true);
   assert.equal(result.comparison.advisoryAvailable.assigned, 25);
@@ -265,6 +269,10 @@ for (const assignmentUnit of ['worker_team', 'office'] as const) {
     );
     assert.equal(result.comparison.riskDifference, -1);
     assert.equal(result.comparison.riskDifferenceInterval, null);
+    assert.deepEqual(result.randomizationInference, {
+      method: 'cluster_permutation_exact',
+      permutations: 70,
+    });
     assert.match(result.interpretation, /assignment-unit permutation test/);
   });
 }
@@ -299,7 +307,10 @@ test('office cluster-randomized study supports an increase when advisory arm has
     Math.abs(result.comparison.exactRandomizationPValue! - 2 / 70) < 1e-10,
   );
   assert.equal(result.comparison.riskDifference, 1);
-  assert.match(result.interpretation, /office-randomized comparison supports an increase/);
+  assert.match(
+    result.interpretation,
+    /office-randomized comparison supports an increase/,
+  );
 });
 
 test('cluster-randomized studies leave p-value null when cluster or outcome targets fail or outcomes are missing', () => {
@@ -391,13 +402,15 @@ test('large cluster counts use deterministic Monte Carlo permutation independent
   assert.equal(first.status, 'reduction_supported');
   assert.ok(first.comparison.exactRandomizationPValue! > 0);
   assert.ok(first.comparison.exactRandomizationPValue! < 0.05);
+  assert.deepEqual(first.randomizationInference, {
+    method: 'cluster_permutation_monte_carlo',
+    permutations: 20_000,
+  });
   assert.equal(
     first.comparison.exactRandomizationPValue,
     reversed.comparison.exactRandomizationPValue,
   );
-  assert.ok(
-    first.caveats.some(c => c.includes('deterministic Monte Carlo')),
-  );
+  assert.ok(first.caveats.some(c => c.includes('deterministic Monte Carlo')));
 });
 
 test('uniform equal case outcomes do not imply a difference', () => {

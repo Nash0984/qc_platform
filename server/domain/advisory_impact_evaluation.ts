@@ -74,6 +74,14 @@ export interface AdvisoryImpactResult {
     | 'reduction_supported'
     | 'increase_supported';
   interpretation: string;
+  randomizationInference: {
+    method:
+      | 'unavailable'
+      | 'fisher_exact'
+      | 'cluster_permutation_exact'
+      | 'cluster_permutation_monte_carlo';
+    permutations: number | null;
+  };
   outcomeSource: 'independently_attested_closed_random_qc';
   blindedQcAttested: true;
   allocationAttested: true;
@@ -417,6 +425,7 @@ export function evaluateAdvisoryImpact(
       status: 'not_measured',
       interpretation:
         'No eligible records were supplied; no effect is measured.',
+      randomizationInference: {method: 'unavailable', permutations: null},
       outcomeSource: 'independently_attested_closed_random_qc',
       blindedQcAttested: true,
       allocationAttested: true,
@@ -516,6 +525,17 @@ export function evaluateAdvisoryImpact(
   const exactPValue = caseInferenceSupported
     ? exactCasePValue(t, c)
     : (clusterPermutation?.pValue ?? null);
+  const randomizationInference = caseInferenceSupported
+    ? {method: 'fisher_exact' as const, permutations: null}
+    : clusterPermutation
+      ? {
+          method:
+            clusterPermutation.method === 'monte_carlo'
+              ? ('cluster_permutation_monte_carlo' as const)
+              : ('cluster_permutation_exact' as const),
+          permutations: clusterPermutation.permutations,
+        }
+      : {method: 'unavailable' as const, permutations: null};
   const missingBounds =
     t.assigned === 0 || c.assigned === 0
       ? null
@@ -599,6 +619,7 @@ export function evaluateAdvisoryImpact(
     measured: t.qcOutcomes + c.qcOutcomes > 0,
     status,
     interpretation,
+    randomizationInference,
     outcomeSource: 'independently_attested_closed_random_qc',
     blindedQcAttested: true,
     allocationAttested: true,
