@@ -187,12 +187,24 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
       'utf8',
     ),
   ) as Record<string, unknown>;
-  const readiness = new Map(
-    jawnarchAllZ3Axioms().rules.map(rule => [
-      rule.versionSha256,
-      rule.proposal.available,
-    ]),
-  );
+  const readiness = new Map<string, boolean>();
+  for (const rule of jawnarchAllZ3Axioms().rules) {
+    readiness.set(rule.versionSha256, rule.proposal.available);
+    for (const copy of rule.sourceRecordCopies ?? []) {
+      try {
+        const copyPayload = JSON.parse(copy.payloadJson) as Record<
+          string,
+          unknown
+        >;
+        readiness.set(
+          capturedRuleVersionHash(copyPayload),
+          rule.proposal.available,
+        );
+      } catch {
+        // Ignore unparseable copy JSON; primary versionSha256 remains indexed.
+      }
+    }
+  }
   const registryRows: CapturedSourceRow[] = registrySource.rules.map(row => {
     const payload = row.payload;
     const sourceKey = row.sourceKey;

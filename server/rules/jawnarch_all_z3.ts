@@ -11,11 +11,13 @@
  * every source payload and occurrence remains attached as provenance.
  */
 import {
+  capturedRuleVersionHash,
   jawnarchCapturedAxioms,
   type JawnarchCapturedRule,
 } from './jawnarch_capture.js';
 import {jawnarchWorkbookZ3Axioms} from './jawnarch_workbook_capture.js';
 import {applyTaxRuleCorrections} from './tax_rule_corrections.js';
+import {canonicalJson} from './inventory.js';
 import type {
   RuleRecord,
   RuleSourceCopy,
@@ -101,8 +103,17 @@ function mergeVersion(rules: JawnarchCapturedRule[]): JawnarchCapturedRule {
   const copies = [...copiesByKey.values()];
   const occurrences = sourceOccurrences(rules);
   const proposalStatuses = new Set(rules.map(rule => rule.proposal.available));
+  const onlyMissingDateDiff =
+    proposalStatuses.size > 1 &&
+    rules.every(
+      rule =>
+        rule.proposal.available ||
+        rule.proposal.reason.startsWith(
+          'The captured source has no effective start date.',
+        ),
+    );
   const proposal =
-    proposalStatuses.size > 1
+    proposalStatuses.size > 1 && !onlyMissingDateDiff
       ? {
           available: false as const,
           reason:
@@ -146,6 +157,73 @@ function mergeVersion(rules: JawnarchCapturedRule[]): JawnarchCapturedRule {
   };
 }
 
+function executableSignature(record: RuleRecord): string {
+  return canonicalJson({
+    id: record.id,
+    program: record.program,
+    jurisdiction: record.jurisdiction,
+    kind: record.kind,
+    from: record.effective.from,
+    to: record.effective.to ?? null,
+    inputs: [...(record.inputs ?? [])].sort(),
+    expr: record.expr ?? null,
+  });
+}
+
+function linkRecoveredWorkbookCopies(
+  rules: JawnarchCapturedRule[],
+): JawnarchCapturedRule[] {
+  const registryByVersion = new Map<string, number>();
+  const registryByExec = new Map<string, number>();
+  const result = [...rules];
+
+  for (let i = 0; i < result.length; i++) {
+    const rule = result[i];
+    if (
+      rule.sourceFamily !== 'registry_z3' &&
+      rule.sourceFamily !== 'registry_and_workbook_z3'
+    )
+      continue;
+    registryByVersion.set(rule.versionSha256, i);
+    if (rule.proposal.available) {
+      const sig = executableSignature(rule.proposal.record);
+      if (!registryByExec.has(sig)) registryByExec.set(sig, i);
+    }
+  }
+
+  const mergedOut = new Set<number>();
+  for (let i = 0; i < result.length; i++) {
+    const rule = result[i];
+    if (
+      rule.sourceFamily !== 'workbook_z3' ||
+      !rule.proposal.available ||
+      !rule.sourceRecordJson ||
+      !rule.proposal.record.notes?.includes(
+        'recovered from unanimous captured source constant',
+      )
+    )
+      continue;
+    const payload = JSON.parse(rule.sourceRecordJson) as Record<
+      string,
+      unknown
+    >;
+    if (payload.effectiveDate !== null && payload.effectiveDate !== undefined)
+      continue;
+    const recoveredHash = capturedRuleVersionHash({
+      ...payload,
+      effectiveDate: rule.proposal.record.effective.from,
+    });
+    const targetIndex =
+      registryByVersion.get(recoveredHash) ??
+      registryByExec.get(executableSignature(rule.proposal.record));
+    if (targetIndex === undefined) continue;
+    result[targetIndex] = mergeVersion([result[targetIndex], rule]);
+    mergedOut.add(i);
+  }
+
+  return result.filter((_, index) => !mergedOut.has(index));
+}
+
 function load(): CombinedCapture {
   if (cached && cachedTree === currentJurisdictions()) return cached;
   const registry = jawnarchCapturedAxioms();
@@ -156,17 +234,17 @@ function load(): CombinedCapture {
     group.push(rule);
     grouped.set(rule.versionSha256, group);
   }
-  const rules = applyTaxRuleCorrections(
-    resolveCapturedRules([...grouped.values()].map(mergeVersion)),
+  const rules = linkRecoveredWorkbookCopies(
+    applyTaxRuleCorrections(
+      resolveCapturedRules([...grouped.values()].map(mergeVersion)),
+    ),
   ).sort((a, b) =>
     `${a.canonicalProgram ?? a.program ?? ''}|${a.canonicalJurisdiction ?? a.jurisdiction ?? ''}|${a.ruleId ?? ''}|${a.versionSha256}`.localeCompare(
       `${b.canonicalProgram ?? b.program ?? ''}|${b.canonicalJurisdiction ?? b.jurisdiction ?? ''}|${b.ruleId ?? ''}|${b.versionSha256}`,
     ),
   );
-  const linkedVersionGroups = [...grouped.values()].filter(
-    group =>
-      group.some(rule => rule.sourceFamily === 'registry_z3') &&
-      group.some(rule => rule.sourceFamily === 'workbook_z3'),
+  const linkedVersionGroups = rules.filter(
+    rule => rule.sourceFamily === 'registry_and_workbook_z3',
   ).length;
   cached = {
     registryRuleVersions: registry.rules.length,

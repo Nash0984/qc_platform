@@ -2,38 +2,75 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Verifies registry and workbook Z3 versions merge without losing sources.
+ * @file Verifies registry and workbook Z3 versions merge without losing sources,
+ * recovers unambiguous captured constants as data, and preserves exact unresolved gaps.
  * @module jawnarch_all_z3.test
  * @remarks
- * Data handled: captured public policy source records. No database writes.
+ * Data handled: captured public policy source records and fabricated test facts. No database writes.
  * Access: test-only source readers; no application sessions or hosted data.
  */
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
+import {after, test} from 'node:test';
 import {
   jawnarchAllZ3Axiom,
   jawnarchAllZ3Axioms,
 } from '../server/rules/jawnarch_all_z3.js';
+import {jawnarchPolicyPackage} from '../server/rules/jawnarch_policy_package.js';
+import {
+  inspectCapturedZ3Rule,
+  compileCapturedZ3Rule,
+} from '../server/rules/captured_z3.js';
+import {
+  capturedSourceConstants,
+  resolveLogicTemplateTokens,
+} from '../server/rules/captured_source_constants.js';
+import {
+  calculateProgramRules,
+  type ProgramRuleFacts,
+} from '../server/domain/case_eligibility.js';
+import {RuleSet} from '../server/rules/ruleset.js';
+import {stopSolver} from '../server/rules/solve.js';
+import type {Facts} from '../server/rules/types.js';
+
+after(stopSolver);
+
+function confirmedFacts(facts: Facts): ProgramRuleFacts {
+  return Object.fromEntries(
+    Object.entries(facts).map(([name, value]) => {
+      assert.ok(typeof value === 'boolean' || typeof value === 'number');
+      return [
+        name,
+        {
+          value,
+          unit:
+            typeof value === 'boolean'
+              ? 'confirmed boolean'
+              : 'source-defined count or whole cents',
+        },
+      ];
+    }),
+  );
+}
 
 test('registry and workbook source versions share the governed proposal path', () => {
   const capture = jawnarchAllZ3Axioms();
   assert.equal(capture.registryRuleVersions, 584);
   assert.equal(capture.workbookRuleVersions, 565);
-  assert.equal(capture.linkedVersionGroups, 107);
-  assert.equal(capture.rules.length, 1042);
+  assert.equal(capture.linkedVersionGroups, 484);
+  assert.equal(capture.rules.length, 665);
   assert.equal(
     capture.rules.filter(rule => rule.proposal.available).length,
-    438,
+    442,
   );
   assert.equal(
     capture.rules.filter(rule => !rule.proposal.available).length,
-    604,
+    223,
   );
   assert.equal(capture.branchCount, 47);
   assert.equal(capture.revisionCount, 46);
 });
 
-test('linked versions retain both original source payloads and occurrences', () => {
+test('linked versions retain both original source payloads and occurrences without mutating captured bytes', () => {
   const capture = jawnarchAllZ3Axioms();
   const linked = capture.rules.find(
     rule => rule.sourceFamily === 'registry_and_workbook_z3',
@@ -50,4 +87,228 @@ test('linked versions retain both original source payloads and occurrences', () 
   assert.ok(linked.sourceRecordJson);
   assert.ok(linked.sourceRecordCopies?.[0]?.payloadJson);
   assert.equal(jawnarchAllZ3Axiom(linked.captureId), linked);
+
+  const chiDoc = capture.rules.find(
+    rule => rule.ruleId === 'fr_chi_emergency_aid_documented_emergency',
+  );
+  assert.ok(chiDoc);
+  assert.equal(chiDoc.sourceFamily, 'registry_and_workbook_z3');
+  assert.equal(chiDoc.proposal.available, true);
+  assert.equal(chiDoc.sourceRecordCopies?.length, 1);
+  const wbCopy = JSON.parse(chiDoc.sourceRecordCopies![0].payloadJson) as {
+    effectiveDate: unknown;
+  };
+  assert.equal(
+    wbCopy.effectiveDate,
+    null,
+    'recovered workbook copy retains its original captured null effectiveDate',
+  );
+});
+
+test('captured source constants parse unanimous dates and integers as data and surface conflicts explicitly', () => {
+  const constants = capturedSourceConstants();
+  assert.equal(constants.unanimousDates.get('FY2026')?.value, '2025-10-01');
+  assert.equal(constants.unanimousDates.get('MD_FY2026')?.value, '2025-10-01');
+  assert.equal(constants.unanimousDates.get('FED_FY2026')?.value, '2025-10-01');
+  assert.equal(
+    constants.unanimousIntegers.get('FEDERAL_EITC_AGI_CEILING_CENTS')?.value,
+    5989900,
+  );
+  assert.deepEqual(
+    constants.conflictingIntegers.get('JURISDICTION_EITC_TAX_YEAR'),
+    [2024, 2025],
+  );
+
+  const resolved = resolveLogicTemplateTokens(
+    '(assert (<= adjustedGrossIncome ${FEDERAL_EITC_AGI_CEILING_CENTS}))',
+  );
+  assert.equal(resolved.logic, '(assert (<= adjustedGrossIncome 5989900))');
+  assert.equal(resolved.conflictingConstant, null);
+  assert.equal(resolved.resolvedConstants.length, 1);
+
+  const capture = jawnarchAllZ3Axioms();
+  const unavailable = capture.rules.filter(rule => !rule.proposal.available);
+  const byReason = new Map<string, number>();
+  for (const rule of unavailable) {
+    if (!rule.proposal.available) {
+      byReason.set(
+        rule.proposal.reason,
+        (byReason.get(rule.proposal.reason) ?? 0) + 1,
+      );
+    }
+  }
+  assert.equal(
+    byReason.get(
+      'The captured source has no effective start date. A test date cannot fill that legal evidence gap.',
+    ),
+    205,
+  );
+  assert.equal(
+    byReason.get(
+      'The captured source references tax-year constant "JURISDICTION_EITC_TAX_YEAR", which has conflicting definitions across captured revisions (2024, 2025).',
+    ),
+    15,
+  );
+  assert.equal(byReason.get('The captured rule has no Z3 logic field.'), 3);
+  assert.equal(
+    unavailable.some(
+      rule =>
+        !rule.proposal.available &&
+        rule.proposal.reason.includes('token this tester does not support'),
+    ),
+    false,
+    'unanimous template tokens are resolved as data instead of failing as unsupported tokens',
+  );
+});
+
+test('bare boolean assertions compile cleanly while non-boolean assertions still fail', () => {
+  const baseDetail = {
+    occurrenceId: 'a'.repeat(64),
+    sourceId: 'test',
+    locator: 'test.ts#0',
+    sourceSha256: null,
+    jsonPointer: '/payload',
+    capturedValueJsonPointer: '',
+    contentSha256: 'b'.repeat(64),
+    capturedValueSha256: 'b'.repeat(64),
+    capturedValueIsSourceRecord: false,
+    policyPayloadIsCapturedValue: true,
+    sourceDocumentMetadata: {},
+    sourceRecord: {representation: 'z3'},
+    capturedValue: {
+      id: 'fr_test_bool_assertion',
+      jurisdictionCode: 'US',
+      programCode: 'SNAP',
+      ruleName: 'Boolean assertion check',
+      statutoryCitation: '7 CFR 273.1',
+      effectiveDate: '2025-10-01',
+      z3Logic: '(assert documentedEmergency)',
+    },
+    policyPayload: {
+      id: 'fr_test_bool_assertion',
+      jurisdictionCode: 'US',
+      programCode: 'SNAP',
+      ruleName: 'Boolean assertion check',
+      statutoryCitation: '7 CFR 273.1',
+      effectiveDate: '2025-10-01',
+      z3Logic: '(assert documentedEmergency)',
+    },
+    citationFields: [],
+    logicFields: [],
+  };
+  const preview = inspectCapturedZ3Rule(baseDetail);
+  assert.deepEqual(preview.inputTypes, {documentedEmergency: 'boolean'});
+  const compiled = compileCapturedZ3Rule(baseDetail, '2025-10-01');
+  assert.deepEqual(compiled.rule.expr, {fact: 'documentedEmergency'});
+
+  for (const invalidLogic of [
+    '(assert 5)',
+    '(assert (+ count 1))',
+    '(declare-const documentedEmergency Int) (assert documentedEmergency)',
+  ]) {
+    assert.throws(() =>
+      inspectCapturedZ3Rule({
+        ...baseDetail,
+        capturedValue: {...baseDetail.capturedValue, z3Logic: invalidLogic},
+        policyPayload: {...baseDetail.policyPayload, z3Logic: invalidLogic},
+      }),
+    );
+  }
+});
+
+test('newly recovered executable rules evaluate and solve with actual program fact bindings', async () => {
+  const pkg = jawnarchPolicyPackage();
+  assert.equal(pkg.accounting.active, 374);
+  assert.equal(pkg.accounting.draft, 78);
+  assert.equal(pkg.accounting.unresolved.length, 223);
+
+  const set = new RuleSet(pkg.rules);
+
+  const chiPass = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'CHI', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'Chicago emergency aid',
+    confirmedFacts({documentedEmergency: true}),
+  );
+  const chiCheckPass = chiPass.result.sourceAxioms.find(
+    item => item.ruleId === 'fr_chi_emergency_aid_documented_emergency',
+  );
+  assert.equal(chiCheckPass?.status, 'verified');
+  assert.equal(chiCheckPass?.result, true);
+  assert.ok(chiCheckPass?.proof?.scriptSha256);
+
+  const chiFail = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'CHI', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'Chicago emergency aid',
+    confirmedFacts({documentedEmergency: false}),
+  );
+  const chiCheckFail = chiFail.result.sourceAxioms.find(
+    item => item.ruleId === 'fr_chi_emergency_aid_documented_emergency',
+  );
+  assert.equal(chiCheckFail?.status, 'verified');
+  assert.equal(chiCheckFail?.result, false);
+
+  const paLiheapPass = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'PA', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'LIHEAP',
+    confirmedFacts({grossIncomeCents: 300000, smiMonthlyCents: 500000}),
+  );
+  const paCheck = paLiheapPass.result.sourceAxioms.find(
+    item => item.ruleId === 'fr_pa_liheap_income_60smi',
+  );
+  assert.equal(paCheck?.status, 'verified');
+  assert.equal(paCheck?.result, true);
+  assert.ok(paCheck?.proof?.scriptSha256);
+
+  const wicAdjunct = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'US', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'WIC',
+    confirmedFacts({
+      receives_medicaid: true,
+      receives_snap: false,
+      receives_tanf: false,
+      wic_adjunct_eligible: true,
+    }),
+  );
+  const wicCheck = wicAdjunct.result.sourceAxioms.find(
+    item => item.ruleId === 'fr_us_wic_adjunct_eligible_categorical',
+  );
+  assert.equal(wicCheck?.status, 'verified');
+  assert.equal(wicCheck?.result, true);
+
+  const eitcChildless = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'US', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'Earned Income Tax Credit',
+    confirmedFacts({
+      taxpayer_age: 30,
+      earned_income_cents: 1200000,
+      agi_cents: 1200000,
+      childless_agi_phaseout_cents: 1859100,
+      eitc_childless_eligible: true,
+    }),
+  );
+  const eitcCheck = eitcChildless.result.sourceAxioms.find(
+    item => item.ruleId === 'fr_us_eitc_childless_eligible_workers_gate',
+  );
+  assert.equal(eitcCheck?.status, 'verified');
+  assert.equal(eitcCheck?.result, true);
 });
