@@ -1979,6 +1979,17 @@ function StudyCard({
                     }
                     assignmentUnit={study.protocol.assignmentUnit}
                   />
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Closed QC outcomes:{' '}
+                    {study.latestRun.result.comparison.advisoryAvailable.qcOutcomes.toLocaleString(
+                      'en-US',
+                    )}{' '}
+                    of{' '}
+                    {study.protocol.power.plannedOutcomeCountPerArm.toLocaleString(
+                      'en-US',
+                    )}{' '}
+                    planned
+                  </p>
                 </dd>
               </div>
               <div className="min-w-0">
@@ -1990,6 +2001,17 @@ function StudyCard({
                     }
                     assignmentUnit={study.protocol.assignmentUnit}
                   />
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Closed QC outcomes:{' '}
+                    {study.latestRun.result.comparison.usualPractice.qcOutcomes.toLocaleString(
+                      'en-US',
+                    )}{' '}
+                    of{' '}
+                    {study.protocol.power.plannedOutcomeCountPerArm.toLocaleString(
+                      'en-US',
+                    )}{' '}
+                    planned
+                  </p>
                 </dd>
               </div>
               <div className="min-w-0 sm:col-span-2 xl:col-span-3">

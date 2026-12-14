@@ -204,6 +204,29 @@ test('impact screen is accessible through a signed-in session and fits common sc
     },
   );
   assert.equal(analyzed.status, 200, JSON.stringify(analyzed.json));
+  const analysisResult = (
+    analyzed.json as {
+      result: {
+        comparison: {
+          advisoryAvailable: {qcOutcomes: number};
+          usualPractice: {qcOutcomes: number};
+        };
+      };
+    }
+  ).result;
+  assert.equal(analysisResult.comparison.advisoryAvailable.qcOutcomes, 4);
+  assert.equal(analysisResult.comparison.usualPractice.qcOutcomes, 4);
+  const plannedOutcomeCount = protocol.power.plannedOutcomeCountPerArm;
+  const armOutcomeCounts = [
+    {
+      term: 'Advisory access arm',
+      observed: analysisResult.comparison.advisoryAvailable.qcOutcomes,
+    },
+    {
+      term: 'Usual practice arm',
+      observed: analysisResult.comparison.usualPractice.qcOutcomes,
+    },
+  ];
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
@@ -259,6 +282,16 @@ test('impact screen is accessible through a signed-in session and fits common sc
     await page
       .getByText(/not the probability that an effect is real/)
       .waitFor();
+    for (const arm of armOutcomeCounts) {
+      const countText = resultSummary
+        .getByText(arm.term, {exact: true})
+        .locator('xpath=following-sibling::dd[1]')
+        .getByText(
+          `Closed QC outcomes: ${arm.observed.toLocaleString('en-US')} of ${plannedOutcomeCount.toLocaleString('en-US')} planned`,
+          {exact: true},
+        );
+      assert.equal(await countText.count(), 1, arm.term);
+    }
     assert.equal(
       await page
         .getByRole('button', {name: 'Save preregistered protocol'})
@@ -349,6 +382,34 @@ test('impact screen is accessible through a signed-in session and fits common sc
           ),
           `impact screen should fit ${width}px without horizontal scrolling`,
         );
+        for (const arm of armOutcomeCounts) {
+          const countText = resultSummary
+            .getByText(arm.term, {exact: true})
+            .locator('xpath=following-sibling::dd[1]')
+            .getByText(
+              `Closed QC outcomes: ${arm.observed.toLocaleString('en-US')} of ${plannedOutcomeCount.toLocaleString('en-US')} planned`,
+              {exact: true},
+            );
+          assert.ok(
+            await countText.isVisible(),
+            `${arm.term} counts at ${width}px`,
+          );
+          const bounds = await countText.boundingBox();
+          assert.ok(
+            bounds,
+            `${arm.term} counts have a visible box at ${width}px`,
+          );
+          assert.ok(
+            bounds.x + bounds.width <= width + 1,
+            `${arm.term} counts fit within ${width}px`,
+          );
+          assert.ok(
+            await countText.evaluate(
+              element => element.scrollWidth <= element.clientWidth + 1,
+            ),
+            `${arm.term} counts are not clipped at ${width}px`,
+          );
+        }
       }
     }
     assert.deepEqual(pageErrors, []);
