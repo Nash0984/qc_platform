@@ -6,7 +6,7 @@
  * @module routes/analytics
  * @remarks
  * Data handled: Counts and rates; the coaching view shows workload and rework per reviewer and never error counts per reviewer (QC Policy Memo 16-02).
- * Access: analytics scope is checked in the policy; the coaching view needs coaching:read:unit, and the statewide view needs coaching:read:state.
+ * Access: analytics scope is checked in the policy; the coaching view needs coaching:read:unit, and the statewide view needs coaching:read:state; the QC calibration digest export needs analytics:read:state or second_look:configure and enforces post-transmission scope for post-transmission-only roles.
  */
 import {type Hub} from './hub.js';
 import {todayYmd} from '../domain/deadlines.js';
@@ -133,6 +133,7 @@ export function registerAnalyticsRoutes(h: Hub): void {
     const digest = await generateAgencyQcCalibrationDigest(d.db, d.cfg, qc, {
       fromMonth: params.from,
       toMonth: params.to,
+      releasedOnly: auth.policy.postTransmissionOnly(p),
     });
     await audit.append({
       actorId: p.id,

@@ -72,7 +72,7 @@ import {AssuranceService} from './domain/assurance.js';
 import {NotificationService} from './domain/notify/service.js';
 import {AlertService} from './domain/alerts.js';
 import {ModelMonitoringService} from './domain/model_monitoring.js';
-import {AdvisoryImpactService} from './domain/advisory_impact.js';
+import {PilotImpactService} from './domain/pilot_impact.js';
 import {AiGovernanceService} from './domain/ai_governance.js';
 import {registerAiGovernanceRoutes} from './routes/ai_governance.js';
 import {LanguageAccessService} from './domain/language_access.js';
@@ -631,7 +631,7 @@ function registerFeatureRoutes(
     ),
     listDir: secondLookDir,
     monitoring: secondLookMonitoring,
-    impact: new AdvisoryImpactService(d.db, d.cfg, audit, secondLookMonitoring),
+    impact: new PilotImpactService(d.db, d.cfg, audit, secondLookMonitoring),
     principalOf,
   });
   registerPreApprovalRoutes(app, {svc: c.preApproval, principalOf});

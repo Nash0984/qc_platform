@@ -456,7 +456,7 @@ test('newly recovered executable rules evaluate and solve with actual program fa
       solverTimeoutMs: 2000,
     },
     'Child Tax Credit',
-    confirmedFacts({numberOfQualifyingChildren: 1}),
+    confirmedFacts({qualifyingChildrenUnderAge6: 1}),
   );
   const yctcPassCheck = yctcPass.result.sourceAxioms.find(
     item => item.ruleId === 'fr_state_ca_tax_ctc_yctc_qualifying_child',
@@ -472,7 +472,10 @@ test('newly recovered executable rules evaluate and solve with actual program fa
       solverTimeoutMs: 2000,
     },
     'Child Tax Credit',
-    confirmedFacts({numberOfQualifyingChildren: 0}),
+    confirmedFacts({
+      numberOfQualifyingChildren: 1,
+      qualifyingChildrenUnderAge6: 0,
+    }),
   );
   const yctcFailCheck = yctcFail.result.sourceAxioms.find(
     item => item.ruleId === 'fr_state_ca_tax_ctc_yctc_qualifying_child',

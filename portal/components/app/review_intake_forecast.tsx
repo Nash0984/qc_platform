@@ -59,9 +59,8 @@ export function ReviewIntakeForecast() {
                 {data.predictionInterval && (
                   <>
                     {' '}
-                    (Empirical{' '}
-                    {Math.round(data.predictionInterval.level * 100)}% interval:{' '}
-                    {count.format(data.predictionInterval.low)} to{' '}
+                    (Empirical {Math.round(data.predictionInterval.level * 100)}
+                    % interval: {count.format(data.predictionInterval.low)} to{' '}
                     {count.format(data.predictionInterval.high)} reviews.)
                   </>
                 )}

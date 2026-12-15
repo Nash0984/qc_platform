@@ -9,6 +9,7 @@
  * - Empirical-Bayes (m-estimate) shrinkage toward each household-size stratum's base error rate so small rules never yield overconfident 0/1 scores.
  * - Inductive Conformal Prediction (Shafer & Vovk, 2008; Angelopoulos & Bates, 2021): distribution-free finite-sample marginal coverage >= 1 - alpha on exchangeable cases.
  * Data handled: aggregate counts and probability summaries only; no case identifiers or household data leave this module.
+ * Access: none - pure computation; callers enforce agency-scoped model training and monitoring permissions.
  */
 import type {LabelledCase} from './second_look_backtest.js';
 import {secondLookIndexed, type RuleIndex} from './second_look_rules.js';
@@ -27,7 +28,8 @@ export interface CalibratedScore {
   /** Conformal prediction set guaranteeing coverage >= 1 - alpha under exchangeability. */
   predictionSet: ('error' | 'no_error')[];
   /** Plain-language uncertainty tier: confident_error, confident_clean, uncertain, or unavailable. */
-  uncertainty: 'confident_error' | 'confident_clean' | 'uncertain' | 'unavailable';
+  uncertainty:
+    'confident_error' | 'confident_clean' | 'uncertain' | 'unavailable';
 }
 
 export interface Calibrator {
@@ -115,8 +117,7 @@ export function fitConformalCalibrator(
 
   const stratumBaseRates: Record<string, number> = {};
   for (const [st, {n, err}] of stratumCounts) {
-    stratumBaseRates[st] =
-      (err + 5 * globalBaseRate) / (n + 5);
+    stratumBaseRates[st] = (err + 5 * globalBaseRate) / (n + 5);
   }
 
   const bucketProbabilities: Record<string, number> = {};
@@ -141,11 +142,10 @@ export function fitConformalCalibrator(
       nonconformity.push(1 - pTrue);
     }
     nonconformity.sort((a, b) => a - b);
-    const k = Math.min(
-      nonconformity.length - 1,
-      Math.max(0, Math.ceil((1 - alpha) * (nonconformity.length + 1)) - 1),
-    );
-    quantile = nonconformity[k];
+    const rank = Math.ceil((1 - alpha) * (nonconformity.length + 1));
+    // Finite-sample coverage >= 1 - alpha requires rank <= n; otherwise leave quantile null so every case routes as uncertain.
+    if (rank <= nonconformity.length)
+      quantile = nonconformity[Math.max(0, rank - 1)];
   }
 
   return {
@@ -190,7 +190,7 @@ export function scoreCalibratedCase(
   const set: ('error' | 'no_error')[] = [];
   if (1 - pError <= calibrator.quantile) set.push('error');
   if (pError <= calibrator.quantile) set.push('no_error');
-  if (set.length === 0) set.push(pError >= 0.5 ? 'error' : 'no_error');
+  if (set.length === 0) set.push('error', 'no_error');
 
   const uncertainty =
     set.length === 2
@@ -242,7 +242,9 @@ export function evaluateConformalCalibration(
     nScored > 0
       ? bins.reduce(
           (sum, b) =>
-            b.n > 0 ? sum + (b.n / nScored) * Math.abs(b.pSum / b.n - b.ySum / b.n) : sum,
+            b.n > 0
+              ? sum + (b.n / nScored) * Math.abs(b.pSum / b.n - b.ySum / b.n)
+              : sum,
           0,
         )
       : null;

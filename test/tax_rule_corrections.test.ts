@@ -252,8 +252,14 @@ test('tax correction predicates keep their year, scope, and exact one-cent bound
   }
   const yctcChild = record('fr_state_ca_tax_ctc_yctc_qualifying_child', 2025);
   assert.ok(yctcChild);
-  assert.equal(check(yctcChild, {numberOfQualifyingChildren: 1}), true);
-  assert.equal(check(yctcChild, {numberOfQualifyingChildren: 0}), false);
+  assert.equal(check(yctcChild, {qualifyingChildrenUnderAge6: 1}), true);
+  assert.equal(
+    check(yctcChild, {
+      numberOfQualifyingChildren: 1,
+      qualifyingChildrenUnderAge6: 0,
+    }),
+    false,
+  );
 });
 
 test('the correction import proposes, approves, persists, repeats safely, and replays archived rules', async () => {

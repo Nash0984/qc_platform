@@ -10,7 +10,7 @@
  */
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
-import {readdir, stat} from 'node:fs/promises';
+import {lstat, readdir, stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {comparePaths, REFERENCE_DATA_ROOTS} from './reference_manifest.js';
 
@@ -54,13 +54,42 @@ async function walk(dir: string, relative: string, out: ReferenceEntries) {
   }
 }
 
+/** Checks each component from `root` to `folder` with `lstat` so a symlinked root or parent directory is rejected instead of followed by `readdir`. */
+async function checkRootFolder(
+  root: string,
+  folder: string,
+  out: ReferenceEntries,
+): Promise<boolean> {
+  const parts = folder.split('/');
+  let current = root;
+  let rel = '';
+  for (const part of parts) {
+    current = join(current, part);
+    rel = rel ? `${rel}/${part}` : part;
+    let info;
+    try {
+      info = await lstat(current);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw e;
+    }
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      out.others.push(rel);
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Every entry under the reference data folders of `root`, split into regular files and everything else. A folder that does not exist adds nothing. */
 export async function listReferenceEntries(
   root: string,
 ): Promise<ReferenceEntries> {
   const out: ReferenceEntries = {files: [], others: []};
-  for (const folder of REFERENCE_DATA_ROOTS)
-    await walk(join(root, folder), folder, out);
+  for (const folder of REFERENCE_DATA_ROOTS) {
+    if (await checkRootFolder(root, folder, out))
+      await walk(join(root, folder), folder, out);
+  }
   out.files.sort(comparePaths);
   out.others.sort(comparePaths);
   return out;

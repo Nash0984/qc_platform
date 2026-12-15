@@ -14,17 +14,14 @@ import {loadLabelledCases} from './labelled_cases.js';
 import {elementLabel, elementOutcomeKnown} from './second_look_elements.js';
 import {backtest} from './second_look_backtest.js';
 import {indexRules, loadDeliveredList} from './second_look_rules.js';
-import {
-  evaluateFeatureDrift,
-  evaluateOngoingFairness,
-} from './model_drift.js';
+import {evaluateFeatureDrift, evaluateOngoingFairness} from './model_drift.js';
 import {DomainError} from './errors.js';
 export {
-  evaluateAdvisoryImpact,
-  type AdvisoryImpactResult,
+  evaluatePilotImpact,
+  type PilotImpactResult,
   type ImpactOutcomeRow,
   type ImpactProtocolForAnalysis,
-} from './advisory_impact_evaluation.js';
+} from './pilot_impact_evaluation.js';
 
 export async function evaluateClosedQcVersion(
   db: Db,

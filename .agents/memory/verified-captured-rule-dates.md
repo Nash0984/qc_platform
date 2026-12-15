@@ -3,8 +3,8 @@ name: Verified captured-rule dates
 description: Owner-confirmed source review and date decisions for captured policy rules.
 ---
 
-Treat governing dates and policy content in the captured-rule resolution records as already verified by the owner. When work is specifically about runtime boundaries, use those records to test the evaluator's behavior; do not repeat source review or treat the dates as open questions.
+The owner confirmed the captured-rule governing dates and policy content as of 2026-12-14. For runtime boundary tests, exercise the shared rules evaluator at the recorded effective start date and immediately before it; re-verify against primary sources whenever sources change, a discrepancy appears, or an audit/review asks for it.
 
-**Why:** The owner stated that the rule material and dates have already been verified and clarified that the requested work concerns the executable boundary checks.
+**Why:** The owner confirmed the initial source review on 2026-12-14 while still expecting independent verification whenever source material or runtime behavior is in doubt.
 
-**How to apply:** Add or run focused tests through the shared rules evaluator at the recorded effective start date and immediately before it. Reopen source verification only if the owner requests it or a concrete runtime contradiction appears.
+**How to apply:** Use the recorded dates as the baseline for boundary tests, and re-check primary sources if anything conflicts with them or when reviewing policy changes.

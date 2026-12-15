@@ -95,19 +95,24 @@ export function ModelMonitoring() {
           <div className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
             {m.retrainingTrigger && (
               <p>
-                <b>Retraining status ({m.retrainingTrigger.recommendation.replace('_', ' ')}):</b>{' '}
+                <b>
+                  Retraining status (
+                  {m.retrainingTrigger.recommendation.replace('_', ' ')}):
+                </b>{' '}
                 {m.retrainingTrigger.note}
               </p>
             )}
-            {m.outcomeStarvation && m.outcomeStarvation.level !== 'not_applicable' && (
-              <p>
-                <b>Outcome feedback ({m.outcomeStarvation.level}):</b>{' '}
-                {m.outcomeStarvation.note}
-              </p>
-            )}
+            {m.outcomeStarvation &&
+              m.outcomeStarvation.level !== 'not_applicable' && (
+                <p>
+                  <b>Outcome feedback ({m.outcomeStarvation.level}):</b>{' '}
+                  {m.outcomeStarvation.note}
+                </p>
+              )}
             {m.recallDrift && (
               <p>
-                <b>Recall drift ({m.recallDrift.level}):</b> {m.recallDrift.note}
+                <b>Recall drift ({m.recallDrift.level}):</b>{' '}
+                {m.recallDrift.note}
               </p>
             )}
             {m.flagRateDrift && (

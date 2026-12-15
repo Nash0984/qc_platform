@@ -14,9 +14,7 @@ import {Button} from '@/components/ui/button';
 import {ErrorBox, Loading, Panel} from './bits';
 import {CheckRow} from './form';
 
-type PackageEndpoint =
-  | '/api/policy-package'
-  | '/api/captured-policy-package';
+type PackageEndpoint = '/api/policy-package' | '/api/captured-policy-package';
 
 export function PolicyPackageImport({
   onInstalled,
@@ -68,8 +66,8 @@ export function PolicyPackageImport({
                 <p>{data.active} rules would be active after import.</p>
                 <p>{data.draft} rules would remain drafts.</p>
                 <p>
-                  {data.unresolved} unresolved source versions are withheld
-                  from this package.
+                  {data.unresolved} unresolved source versions are withheld from
+                  this package.
                 </p>
                 {data.sourceVersionsResolved !== undefined && (
                   <p>
@@ -79,8 +77,8 @@ export function PolicyPackageImport({
                 )}
                 {data.reusedEducationRules !== undefined && (
                   <p>
-                    {data.reusedEducationRules} packaged education-credit
-                    rules are also included.
+                    {data.reusedEducationRules} packaged education-credit rules
+                    are also included.
                   </p>
                 )}
               </div>

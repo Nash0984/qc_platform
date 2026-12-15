@@ -1,11 +1,11 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 -- SPDX-License-Identifier: LicenseRef-Proprietary
--- @file Adds agency-local advisory impact protocols and aggregate-only outcome records.
--- @module db/033_advisory_impact_studies
+-- @file Adds agency-local pilot impact protocols and aggregate-only outcome records.
+-- @module db/033_pilot_impact_studies
 -- @remarks Data handled: preregistration metadata, source digests, and aggregate evaluation results; no case rows.
 -- Access: qcp_app is restricted to the agency bound to its database login; submitted protocols and results are immutable.
 
-CREATE TABLE advisory_impact_studies (
+CREATE TABLE pilot_impact_studies (
   id text PRIMARY KEY,
   agency_id text NOT NULL,
   protocol jsonb NOT NULL,
@@ -24,10 +24,10 @@ CREATE TABLE advisory_impact_studies (
       OR (status IN ('authorized','rejected') AND submitted_at IS NOT NULL AND decided_by IS NOT NULL AND decided_at IS NOT NULL)),
   CHECK (status <> 'authorized' OR (authorization_reference IS NOT NULL AND length(btrim(authorization_reference)) BETWEEN 3 AND 160))
 );
-CREATE INDEX advisory_impact_studies_agency_status
-  ON advisory_impact_studies (agency_id, status, created_at DESC);
+CREATE INDEX pilot_impact_studies_agency_status
+  ON pilot_impact_studies (agency_id, status, created_at DESC);
 
-CREATE TABLE advisory_impact_attestations (
+CREATE TABLE pilot_impact_attestations (
   id text PRIMARY KEY,
   agency_id text NOT NULL,
   study_id text NOT NULL,
@@ -37,35 +37,35 @@ CREATE TABLE advisory_impact_attestations (
   blinded_closed_qc boolean NOT NULL CHECK (blinded_closed_qc),
   attested_by text NOT NULL REFERENCES users(id),
   attested_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (study_id, agency_id) REFERENCES advisory_impact_studies(id, agency_id),
+  FOREIGN KEY (study_id, agency_id) REFERENCES pilot_impact_studies(id, agency_id),
   UNIQUE (study_id, agency_id, source_sha256)
 );
-CREATE INDEX advisory_impact_attestations_study
-  ON advisory_impact_attestations (agency_id, study_id, attested_at DESC);
+CREATE INDEX pilot_impact_attestations_study
+  ON pilot_impact_attestations (agency_id, study_id, attested_at DESC);
 
-CREATE TABLE advisory_impact_runs (
+CREATE TABLE pilot_impact_runs (
   id text PRIMARY KEY,
   agency_id text NOT NULL,
   study_id text NOT NULL,
-  attestation_id text NOT NULL REFERENCES advisory_impact_attestations(id),
+  attestation_id text NOT NULL REFERENCES pilot_impact_attestations(id),
   source_sha256 text NOT NULL CHECK (source_sha256 ~ '^[0-9a-f]{64}$'),
   aggregate_result jsonb NOT NULL,
   analyzed_by text NOT NULL REFERENCES users(id),
   analyzed_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (study_id, agency_id) REFERENCES advisory_impact_studies(id, agency_id),
+  FOREIGN KEY (study_id, agency_id) REFERENCES pilot_impact_studies(id, agency_id),
   UNIQUE (study_id, agency_id, source_sha256)
 );
-CREATE INDEX advisory_impact_runs_study
-  ON advisory_impact_runs (agency_id, study_id, analyzed_at DESC);
+CREATE INDEX pilot_impact_runs_study
+  ON pilot_impact_runs (agency_id, study_id, analyzed_at DESC);
 
-CREATE FUNCTION advisory_impact_study_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION pilot_impact_study_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
-    RAISE EXCEPTION 'advisory impact studies cannot be deleted';
+    RAISE EXCEPTION 'pilot impact studies cannot be deleted';
   END IF;
   IF NEW.id <> OLD.id OR NEW.agency_id <> OLD.agency_id
      OR NEW.created_by <> OLD.created_by OR NEW.created_at <> OLD.created_at THEN
-    RAISE EXCEPTION 'advisory impact study identity cannot be changed';
+    RAISE EXCEPTION 'pilot impact study identity cannot be changed';
   END IF;
   IF OLD.status = 'draft' THEN
     IF NEW.status NOT IN ('draft','submitted') THEN
@@ -103,30 +103,30 @@ BEGIN
     END IF;
     RETURN NEW;
   END IF;
-  RAISE EXCEPTION 'decided advisory impact studies are immutable';
+  RAISE EXCEPTION 'decided pilot impact studies are immutable';
 END $$;
-CREATE TRIGGER advisory_impact_study_guard
-  BEFORE UPDATE OR DELETE ON advisory_impact_studies
-  FOR EACH ROW EXECUTE FUNCTION advisory_impact_study_guard();
+CREATE TRIGGER pilot_impact_study_guard
+  BEFORE UPDATE OR DELETE ON pilot_impact_studies
+  FOR EACH ROW EXECUTE FUNCTION pilot_impact_study_guard();
 
-CREATE FUNCTION advisory_impact_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION pilot_impact_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
 END $$;
-CREATE TRIGGER advisory_impact_attestations_append_only
-  BEFORE UPDATE OR DELETE ON advisory_impact_attestations
-  FOR EACH ROW EXECUTE FUNCTION advisory_impact_append_only();
-CREATE TRIGGER advisory_impact_runs_append_only
-  BEFORE UPDATE OR DELETE ON advisory_impact_runs
-  FOR EACH ROW EXECUTE FUNCTION advisory_impact_append_only();
+CREATE TRIGGER pilot_impact_attestations_append_only
+  BEFORE UPDATE OR DELETE ON pilot_impact_attestations
+  FOR EACH ROW EXECUTE FUNCTION pilot_impact_append_only();
+CREATE TRIGGER pilot_impact_runs_append_only
+  BEFORE UPDATE OR DELETE ON pilot_impact_runs
+  FOR EACH ROW EXECUTE FUNCTION pilot_impact_append_only();
 
 DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY[
-    'advisory_impact_studies',
-    'advisory_impact_attestations',
-    'advisory_impact_runs'
+    'pilot_impact_studies',
+    'pilot_impact_attestations',
+    'pilot_impact_runs'
   ] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format(

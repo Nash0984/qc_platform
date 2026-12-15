@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Pre-registers and analyzes agency-authorized advisory impact studies without retaining row-level outcomes.
- * @module domain/advisory_impact
+ * @file Pre-registers and analyzes agency-authorized pilot impact studies without retaining row-level outcomes.
+ * @module domain/pilot_impact
  * @remarks Data handled: study design, data-use references, digests, and aggregate outcomes. Opaque case rows exist only in memory during attestation and analysis.
  * Access: second_look:configure to prepare, attest, or analyze; second_look:read or second_look:configure to view; HG-10 with a separate human decision to authorize.
  */
@@ -14,9 +14,9 @@ import type {AgencyConfig} from '../config.js';
 import {one, q, type Db} from '../db/client.js';
 import {DomainError} from './errors.js';
 import {
-  type AdvisoryImpactResult,
+  type PilotImpactResult,
   type ImpactOutcomeRow,
-} from './advisory_impact_evaluation.js';
+} from './pilot_impact_evaluation.js';
 import type {ModelMonitoringService} from './model_monitoring.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 
@@ -305,7 +305,7 @@ export interface ImpactStudyView {
     attestationId: string;
     allocationAttestationId: string;
     analyzedAt: string;
-    result: AdvisoryImpactResult;
+    result: PilotImpactResult;
   } | null;
   attestations: {
     id: string;
@@ -323,7 +323,7 @@ export interface ImpactStudyView {
   }[];
 }
 
-export class AdvisoryImpactService {
+export class PilotImpactService {
   private readonly policy: Policy;
 
   constructor(
@@ -347,7 +347,7 @@ export class AdvisoryImpactService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'advisory_impact_study',
+      resourceType: 'pilot_impact_study',
       resourceId: id,
       outcome: 'deny',
       detail: {reason: why},
@@ -365,14 +365,14 @@ export class AdvisoryImpactService {
         p,
         action,
         undefined,
-        'no permission to manage advisory impact studies',
+        'no permission to manage pilot impact studies',
       );
   }
 
   private async row(id: string): Promise<StudyRow> {
     const r = await one<StudyRow>(
       this.db,
-      'SELECT * FROM advisory_impact_studies WHERE id=$1 AND agency_id=$2',
+      'SELECT * FROM pilot_impact_studies WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
     );
     if (!r) throw new DomainError('not_found', 'Study not found', 404);
@@ -388,23 +388,23 @@ export class AdvisoryImpactService {
         p,
         'second_look.impact.read',
         undefined,
-        'no permission to read advisory impact studies',
+        'no permission to read pilot impact studies',
       );
     const studies = await q<StudyRow>(
       this.db,
-      'SELECT * FROM advisory_impact_studies WHERE agency_id=$1 ORDER BY created_at DESC,id',
+      'SELECT * FROM pilot_impact_studies WHERE agency_id=$1 ORDER BY created_at DESC,id',
       [this.cfg.agencyId],
     );
     const views: ImpactStudyView[] = [];
     for (const s of studies) {
       const attestations = await q<AttestationRow>(
         this.db,
-        'SELECT * FROM advisory_impact_attestations WHERE study_id=$1 AND agency_id=$2 ORDER BY attested_at DESC,id',
+        'SELECT * FROM pilot_impact_attestations WHERE study_id=$1 AND agency_id=$2 ORDER BY attested_at DESC,id',
         [s.id, this.cfg.agencyId],
       );
       const allocationAttestations = await q<AssignmentAttestationRow>(
         this.db,
-        'SELECT * FROM advisory_impact_assignment_attestations WHERE study_id=$1 AND agency_id=$2 ORDER BY attested_at DESC,id',
+        'SELECT * FROM pilot_impact_assignment_attestations WHERE study_id=$1 AND agency_id=$2 ORDER BY attested_at DESC,id',
         [s.id, this.cfg.agencyId],
       );
       const run = await one<{
@@ -413,10 +413,10 @@ export class AdvisoryImpactService {
         attestation_id: string;
         allocation_attestation_id: string;
         analyzed_at: Date | string;
-        aggregate_result: AdvisoryImpactResult | string;
+        aggregate_result: PilotImpactResult | string;
       }>(
         this.db,
-        'SELECT id,source_sha256,attestation_id,allocation_attestation_id,analyzed_at,aggregate_result FROM advisory_impact_runs WHERE study_id=$1 AND agency_id=$2 ORDER BY analyzed_at DESC,id LIMIT 1',
+        'SELECT id,source_sha256,attestation_id,allocation_attestation_id,analyzed_at,aggregate_result FROM pilot_impact_runs WHERE study_id=$1 AND agency_id=$2 ORDER BY analyzed_at DESC,id LIMIT 1',
         [s.id, this.cfg.agencyId],
       );
       views.push({
@@ -477,14 +477,14 @@ export class AdvisoryImpactService {
       .digest('hex');
     const id = randomUUID();
     await this.db.query(
-      'INSERT INTO advisory_impact_studies (id,agency_id,protocol,protocol_sha256,created_by) VALUES ($1,$2,$3::jsonb,$4,$5)',
+      'INSERT INTO pilot_impact_studies (id,agency_id,protocol,protocol_sha256,created_by) VALUES ($1,$2,$3::jsonb,$4,$5)',
       [id, this.cfg.agencyId, protocolText, protocolSha256, p.id],
     );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
       action: 'second_look.impact.create',
-      resourceType: 'advisory_impact_study',
+      resourceType: 'pilot_impact_study',
       resourceId: id,
       outcome: 'success',
       detail: {protocolSha256},
@@ -503,7 +503,7 @@ export class AdvisoryImpactService {
         'only the person who prepared the protocol can submit it',
       );
     const updated = await this.db.query(
-      "UPDATE advisory_impact_studies SET status='submitted',submitted_at=now() WHERE id=$1 AND agency_id=$2 AND status='draft'",
+      "UPDATE pilot_impact_studies SET status='submitted',submitted_at=now() WHERE id=$1 AND agency_id=$2 AND status='draft'",
       [id, this.cfg.agencyId],
     );
     if (!updated.affectedRows)
@@ -516,7 +516,7 @@ export class AdvisoryImpactService {
       actorId: p.id,
       actorRoles: p.roles,
       action: 'second_look.impact.submit',
-      resourceType: 'advisory_impact_study',
+      resourceType: 'pilot_impact_study',
       resourceId: id,
       outcome: 'success',
       detail: {protocolSha256: r.protocol_sha256},
@@ -567,7 +567,7 @@ export class AdvisoryImpactService {
       : null;
     const status = input.approve ? 'authorized' : 'rejected';
     const updated = await this.db.query(
-      'UPDATE advisory_impact_studies SET status=$3,decided_by=$4,decided_at=now(),authorization_reference=$5,decision_note=$6 WHERE id=$1 AND agency_id=$2 AND status=$7',
+      'UPDATE pilot_impact_studies SET status=$3,decided_by=$4,decided_at=now(),authorization_reference=$5,decision_note=$6 WHERE id=$1 AND agency_id=$2 AND status=$7',
       [id, this.cfg.agencyId, status, p.id, reference, note, 'submitted'],
     );
     if (!updated.affectedRows)
@@ -580,7 +580,7 @@ export class AdvisoryImpactService {
       actorId: p.id,
       actorRoles: p.roles,
       action: 'second_look.impact.decide',
-      resourceType: 'advisory_impact_study',
+      resourceType: 'pilot_impact_study',
       resourceId: id,
       outcome: 'success',
       detail: {
@@ -647,7 +647,7 @@ export class AdvisoryImpactService {
       await this.db.transaction(async tx => {
         const current = await one<StudyRow>(
           tx,
-          'SELECT * FROM advisory_impact_studies WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+          'SELECT * FROM pilot_impact_studies WHERE id=$1 AND agency_id=$2 FOR UPDATE',
           [id, this.cfg.agencyId],
         );
         if (current?.status !== 'authorized')
@@ -664,7 +664,7 @@ export class AdvisoryImpactService {
           );
         const allocationAttester = await one<{attested_by: string}>(
           tx,
-          'SELECT attested_by FROM advisory_impact_assignment_attestations WHERE study_id=$1 AND agency_id=$2 AND attested_by=$3 LIMIT 1',
+          'SELECT attested_by FROM pilot_impact_assignment_attestations WHERE study_id=$1 AND agency_id=$2 AND attested_by=$3 LIMIT 1',
           [id, this.cfg.agencyId, p.id],
         );
         if (allocationAttester)
@@ -674,7 +674,7 @@ export class AdvisoryImpactService {
             403,
           );
         await tx.query(
-          'INSERT INTO advisory_impact_attestations (id,agency_id,study_id,source_sha256,source_reference,record_count,blinded_closed_qc,attested_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+          'INSERT INTO pilot_impact_attestations (id,agency_id,study_id,source_sha256,source_reference,record_count,blinded_closed_qc,attested_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
           [
             attestationId,
             this.cfg.agencyId,
@@ -702,7 +702,7 @@ export class AdvisoryImpactService {
       actorId: p.id,
       actorRoles: p.roles,
       action: 'second_look.impact.attest',
-      resourceType: 'advisory_impact_study',
+      resourceType: 'pilot_impact_study',
       resourceId: id,
       outcome: 'success',
       detail: {sourceSha256, recordCount: records.length},
@@ -769,7 +769,7 @@ export class AdvisoryImpactService {
       await this.db.transaction(async tx => {
         const current = await one<StudyRow>(
           tx,
-          'SELECT * FROM advisory_impact_studies WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+          'SELECT * FROM pilot_impact_studies WHERE id=$1 AND agency_id=$2 FOR UPDATE',
           [id, this.cfg.agencyId],
         );
         if (current?.status !== 'authorized')
@@ -786,7 +786,7 @@ export class AdvisoryImpactService {
           );
         const priorQcAttestation = await one<{attested_by: string}>(
           tx,
-          'SELECT attested_by FROM advisory_impact_attestations WHERE study_id=$1 AND agency_id=$2 AND attested_by=$3 LIMIT 1',
+          'SELECT attested_by FROM pilot_impact_attestations WHERE study_id=$1 AND agency_id=$2 AND attested_by=$3 LIMIT 1',
           [id, this.cfg.agencyId, p.id],
         );
         if (priorQcAttestation)
@@ -796,7 +796,7 @@ export class AdvisoryImpactService {
             403,
           );
         await tx.query(
-          'INSERT INTO advisory_impact_assignment_attestations (id,agency_id,study_id,source_sha256,source_reference,record_count,randomization_verified,attested_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+          'INSERT INTO pilot_impact_assignment_attestations (id,agency_id,study_id,source_sha256,source_reference,record_count,randomization_verified,attested_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
           [
             attestationId,
             this.cfg.agencyId,
@@ -829,7 +829,7 @@ export class AdvisoryImpactService {
       actorId: p.id,
       actorRoles: p.roles,
       action: 'second_look.impact.attest_allocation',
-      resourceType: 'advisory_impact_study',
+      resourceType: 'pilot_impact_study',
       resourceId: id,
       outcome: 'success',
       detail: {sourceSha256, recordCount: assignments.length},
@@ -845,7 +845,7 @@ export class AdvisoryImpactService {
       allocationAttestationId: string;
       records: unknown;
     },
-  ): Promise<{id: string; result: AdvisoryImpactResult}> {
+  ): Promise<{id: string; result: PilotImpactResult}> {
     await this.mustConfigure(p, 'second_look.impact.analyze');
     const study = await this.row(id);
     if (study.status !== 'authorized' || !study.authorization_reference?.trim())
@@ -864,7 +864,7 @@ export class AdvisoryImpactService {
       );
     const attestation = await one<AttestationRow>(
       this.db,
-      'SELECT * FROM advisory_impact_attestations WHERE id=$1 AND study_id=$2 AND agency_id=$3',
+      'SELECT * FROM pilot_impact_attestations WHERE id=$1 AND study_id=$2 AND agency_id=$3',
       [input.attestationId, id, this.cfg.agencyId],
     );
     if (!attestation)
@@ -875,7 +875,7 @@ export class AdvisoryImpactService {
       );
     const allocationAttestation = await one<AssignmentAttestationRow>(
       this.db,
-      'SELECT * FROM advisory_impact_assignment_attestations WHERE id=$1 AND study_id=$2 AND agency_id=$3',
+      'SELECT * FROM pilot_impact_assignment_attestations WHERE id=$1 AND study_id=$2 AND agency_id=$3',
       [input.allocationAttestationId, id, this.cfg.agencyId],
     );
     if (!allocationAttestation)
@@ -933,18 +933,14 @@ export class AdvisoryImpactService {
         409,
       );
     const sourceSha256 = impactRowsDigest(records);
-    const result = this.monitoring.evaluateImpact(
-      protocol,
-      records,
-      {
-        blindedQcAttested: attestation.blinded_closed_qc,
-        allocationAttested: allocationAttestation.randomization_verified,
-        digestSeed: sourceSha256,
-      },
-    );
+    const result = this.monitoring.evaluateImpact(protocol, records, {
+      blindedQcAttested: attestation.blinded_closed_qc,
+      allocationAttested: allocationAttestation.randomization_verified,
+      digestSeed: sourceSha256,
+    });
     const runId = randomUUID();
     await this.db.query(
-      'INSERT INTO advisory_impact_runs (id,agency_id,study_id,attestation_id,allocation_attestation_id,source_sha256,aggregate_result,analyzed_by) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)',
+      'INSERT INTO pilot_impact_runs (id,agency_id,study_id,attestation_id,allocation_attestation_id,source_sha256,aggregate_result,analyzed_by) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)',
       [
         runId,
         this.cfg.agencyId,
@@ -960,7 +956,7 @@ export class AdvisoryImpactService {
       actorId: p.id,
       actorRoles: p.roles,
       action: 'second_look.impact.analyze',
-      resourceType: 'advisory_impact_study',
+      resourceType: 'pilot_impact_study',
       resourceId: id,
       outcome: 'success',
       detail: {

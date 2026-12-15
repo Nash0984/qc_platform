@@ -385,6 +385,7 @@ export class SecondLookTrainingService {
       fromMonth: input.fromMonth,
       toMonth: input.toMonth,
       errorLabel,
+      releasedOnly: this.policy.postTransmissionOnly(p),
     });
     const split = splitTrainingYears(labelled.cases);
     const years = [...new Set(labelled.cases.map(c => c.month.slice(0, 4)))]
@@ -667,9 +668,11 @@ export class SecondLookTrainingService {
     const fairnessAll = groupDimensions.map(dim =>
       fairnessReport(split.evaluation, evalIndex, dim),
     );
+    // Split the untouched evaluation cohort into disjoint calibration and test halves so conformal calibration never reuses validation labels seen by learnRules.
+    const calCut = Math.floor(split.evaluation.length / 2);
     const calibration = evaluateConformalCalibration(
-      split.validation,
-      split.evaluation,
+      split.evaluation.slice(0, calCut),
+      split.evaluation.slice(calCut),
       evalIndex,
     );
     const evaluation = {

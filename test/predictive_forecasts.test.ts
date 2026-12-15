@@ -44,7 +44,10 @@ test('calendar gaps, zero-error months, stale history and horizon comparisons ar
       '2025-12',
     ]),
   );
-  assert.ok(zero.predictionInterval, 'five residuals yield an empirical prediction interval');
+  assert.ok(
+    zero.predictionInterval,
+    'five residuals yield an empirical prediction interval',
+  );
   assert.equal(zero.predictionInterval.low, 0);
   assert.equal(zero.predictionInterval.high, 0);
   assert.equal(
@@ -211,7 +214,10 @@ test('data-driven seasonal naive and damped trend win when history exhibits seas
   assert.equal(seasonal.method, 'seasonal_naive');
   assert.ok(seasonal.predictionInterval);
   assert.equal(seasonal.predictionInterval.residuals, 7);
-  assert.equal(seasonal.scores.find(s => s.method === 'seasonal_naive')?.meanAbsoluteError, 0);
+  assert.equal(
+    seasonal.scores.find(s => s.method === 'seasonal_naive')?.meanAbsoluteError,
+    0,
+  );
 
   // 12 months with a steady upward trend: damped_trend should beat flat moving averages.
   const trendHistory = Array.from({length: 12}, (_, i) => ({

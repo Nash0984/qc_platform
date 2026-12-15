@@ -112,7 +112,7 @@
       "portal/pages/ai_governance.*",
       "portal/pages/alerts.tsx",
       "portal/pages/notifications.tsx",
-      "portal/components/app/advisory_impact.tsx",
+      "portal/components/app/pilot_impact.tsx",
       "portal/components/app/program_rule_facts.tsx",
       "portal/components/app/case_eligibility_replay.tsx",
       "portal/components/app/model_monitoring.tsx"

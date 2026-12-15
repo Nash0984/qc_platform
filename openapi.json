@@ -874,7 +874,32 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
-                    "conflicts": {"type": "array", "items": {"type": "string"}}
+                    "conflicts": {"type": "array", "items": {"type": "string"}},
+                    "active": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "draft": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "unresolved": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "sourceVersionsResolved": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "reusedEducationRules": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
                   },
                   "required": ["digest", "total", "missing", "conflicts"],
                   "additionalProperties": false
@@ -908,7 +933,171 @@
     "/api/policy-package/import": {
       "post": {
         "operationId": "policyPackage.import",
-        "summary": "Explicitly import missing delivered policy records without overwriting agency rules",
+        "summary": "Explicitly import the delivered policy package without overwriting agency rules",
+        "tags": ["rules"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+                },
+                "required": ["digest"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "inserted": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+                  },
+                  "required": ["inserted", "digest"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"},
+                    "detail": {}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"},
+                    "detail": {}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/captured-policy-package": {
+      "get": {
+        "operationId": "capturedPolicyPackage.preview",
+        "summary": "Preview the captured rules package as the software owner",
+        "tags": ["rules"],
+        "security": [{"session": []}, {"serviceKey": []}],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "missing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "conflicts": {"type": "array", "items": {"type": "string"}},
+                    "active": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "draft": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "unresolved": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "sourceVersionsResolved": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "reusedEducationRules": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["digest", "total", "missing", "conflicts"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"},
+                    "detail": {}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/captured-policy-package/import": {
+      "post": {
+        "operationId": "capturedPolicyPackage.import",
+        "summary": "Explicitly import the captured rules package without overwriting agency rules",
         "tags": ["rules"],
         "requestBody": {
           "required": true,
@@ -2836,6 +3025,18 @@
         "security": [{"session": []}, {"serviceKey": []}]
       }
     },
+    "/api/reports/qc-calibration-digest": {
+      "get": {
+        "tags": ["reports"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
     "/api/reports/review-results": {
       "get": {
         "tags": ["reports"],
@@ -4153,6 +4354,10 @@
                             "second_look_training",
                             "second_look_setting",
                             "second_look_monitoring",
+                            "pilot_impact_study",
+                            "error_rate_forecast",
+                            "review_intake_forecast",
+                            "qc_calibration_digest",
                             "policy_chat_settings",
                             "policy_chat_output_checks",
                             "policy_chat_audit",
@@ -4343,6 +4548,10 @@
                             "second_look_training",
                             "second_look_setting",
                             "second_look_monitoring",
+                            "pilot_impact_study",
+                            "error_rate_forecast",
+                            "review_intake_forecast",
+                            "qc_calibration_digest",
                             "policy_chat_settings",
                             "policy_chat_output_checks",
                             "policy_chat_audit",
@@ -6964,7 +7173,7 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
-    "/api/second-look/impact/studies": {
+    "/api/second-look/pilot-impact/studies": {
       "get": {
         "tags": ["screening"],
         "responses": {
@@ -6986,7 +7195,7 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
-    "/api/second-look/impact/studies/{id}/submit": {
+    "/api/second-look/pilot-impact/studies/{id}/submit": {
       "post": {
         "tags": ["screening"],
         "parameters": [
@@ -7007,7 +7216,7 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
-    "/api/second-look/impact/studies/{id}/decision": {
+    "/api/second-look/pilot-impact/studies/{id}/decision": {
       "post": {
         "tags": ["screening"],
         "parameters": [
@@ -7028,7 +7237,7 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
-    "/api/second-look/impact/studies/{id}/attest": {
+    "/api/second-look/pilot-impact/studies/{id}/attest": {
       "post": {
         "tags": ["screening"],
         "parameters": [
@@ -7049,7 +7258,7 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
-    "/api/second-look/impact/studies/{id}/attest-allocation": {
+    "/api/second-look/pilot-impact/studies/{id}/attest-allocation": {
       "post": {
         "tags": ["screening"],
         "parameters": [
@@ -7070,7 +7279,7 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
-    "/api/second-look/impact/studies/{id}/analyze": {
+    "/api/second-look/pilot-impact/studies/{id}/analyze": {
       "post": {
         "tags": ["screening"],
         "parameters": [
@@ -7136,6 +7345,18 @@
       }
     },
     "/api/second-look/training/reference": {
+      "get": {
+        "tags": ["screening"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/second-look/training/readiness": {
       "get": {
         "tags": ["screening"],
         "responses": {

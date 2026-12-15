@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Preregister and review agency-local advisory impact studies.
- * @module components/app/advisory_impact
+ * @file Preregister and review agency-local pilot impact studies.
+ * @module components/app/pilot_impact
  * @remarks
  * Data handled: opaque study and assignment keys, QC labels, and aggregate outcome summaries. Upload files are read for one request and are not retained by the component.
  * Access: second_look:configure or second_look:read; the server enforces permissions.
@@ -96,7 +96,7 @@ interface ImpactArmResult {
   qcOutcomes: number;
   clusters: number;
 }
-interface AdvisoryImpactResult {
+interface PilotImpactResult {
   [key: string]: unknown;
   status:
     | 'not_measured'
@@ -140,7 +140,7 @@ interface Study {
     attestationId: string;
     allocationAttestationId: string;
     analyzedAt: string;
-    result: AdvisoryImpactResult;
+    result: PilotImpactResult;
   } | null;
   attestations: {
     id: string;
@@ -223,7 +223,7 @@ function fieldLabel(key: string): string {
     .replace(/\b\w/g, letter => letter.toUpperCase());
 }
 
-function impactStatusLabel(status: AdvisoryImpactResult['status']): string {
+function impactStatusLabel(status: PilotImpactResult['status']): string {
   switch (status) {
     case 'not_measured':
       return 'Not measured';
@@ -236,9 +236,7 @@ function impactStatusLabel(status: AdvisoryImpactResult['status']): string {
   }
 }
 
-function impactStatusExplanation(
-  status: AdvisoryImpactResult['status'],
-): string {
+function impactStatusExplanation(status: PilotImpactResult['status']): string {
   switch (status) {
     case 'not_measured':
       return 'The study did not meet the pre-registered requirements for a directional analysis. This is not evidence that there was no effect.';
@@ -252,7 +250,7 @@ function impactStatusExplanation(
 }
 
 function randomizationMethodLabel(
-  result: AdvisoryImpactResult,
+  result: PilotImpactResult,
   assignmentUnit: AssignmentUnit,
 ): string {
   const method = result.randomizationInference?.method;
@@ -280,7 +278,7 @@ function randomizationMethodLabel(
 }
 
 function randomizationPermutationCount(
-  result: AdvisoryImpactResult,
+  result: PilotImpactResult,
 ): number | null {
   const count = result.randomizationInference?.permutations;
   return typeof count === 'number' && Number.isSafeInteger(count)
@@ -590,9 +588,9 @@ function AggregateValue({value, depth = 0}: {value: unknown; depth?: number}) {
   );
 }
 
-export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
+export function PilotImpact({canConfigure}: {canConfigure: boolean}) {
   const stepUp = useStepUp();
-  const studies = useApi<Study[]>('/api/second-look/impact/studies');
+  const studies = useApi<Study[]>('/api/second-look/pilot-impact/studies');
   const [draft, setDraft] = useState<ProtocolDraft>(emptyDraft);
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState('');
@@ -798,7 +796,7 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
     await runAction('create', async () => {
       const result = await api<{id: string; protocolSha256: string}>(
         'POST',
-        '/api/second-look/impact/studies',
+        '/api/second-look/pilot-impact/studies',
         buildProtocol(),
       );
       setCreatedId(result.id);
@@ -813,7 +811,7 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
     runAction(`submit-${study.id}`, async () => {
       await api(
         'POST',
-        `/api/second-look/impact/studies/${encodeURIComponent(study.id)}/submit`,
+        `/api/second-look/pilot-impact/studies/${encodeURIComponent(study.id)}/submit`,
         {},
       );
       setActionMessage('Protocol submitted for separate approval.');
@@ -828,7 +826,7 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
       await stepUp(() =>
         api(
           'POST',
-          `/api/second-look/impact/studies/${encodeURIComponent(study.id)}/decision`,
+          `/api/second-look/pilot-impact/studies/${encodeURIComponent(study.id)}/decision`,
           {
             approve,
             ...(approve
@@ -871,7 +869,7 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
             recordCount: number;
           }>(
             'POST',
-            `/api/second-look/impact/studies/${encodeURIComponent(study.id)}/attest`,
+            `/api/second-look/pilot-impact/studies/${encodeURIComponent(study.id)}/attest`,
             {
               sourceReference: (sources[study.id] ?? '').trim(),
               blindedClosedQc: true,
@@ -904,7 +902,7 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
             recordCount: number;
           }>(
             'POST',
-            `/api/second-look/impact/studies/${encodeURIComponent(study.id)}/attest-allocation`,
+            `/api/second-look/pilot-impact/studies/${encodeURIComponent(study.id)}/attest-allocation`,
             {
               sourceReference: (allocationSources[study.id] ?? '').trim(),
               randomizationVerified: true,
@@ -938,9 +936,9 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
         const file = analyzeFileRefs.current[study.id]?.files?.[0];
         await readJsonAndSend(file, async value => {
           const records = validateRows(value);
-          await api<{id: string; result: AdvisoryImpactResult}>(
+          await api<{id: string; result: PilotImpactResult}>(
             'POST',
-            `/api/second-look/impact/studies/${encodeURIComponent(study.id)}/analyze`,
+            `/api/second-look/pilot-impact/studies/${encodeURIComponent(study.id)}/analyze`,
             {attestationId, allocationAttestationId, records},
           );
           setActionMessage(
@@ -965,7 +963,9 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
         <p className="text-sm font-semibold uppercase tracking-[0.12em] text-muted-foreground">
           Agency-local SNAP QC · evaluation protocol
         </p>
-        <h1 className="text-3xl font-bold tracking-tight">Advisory impact</h1>
+        <h1 className="text-3xl font-bold tracking-tight">
+          Pilot impact studies
+        </h1>
         <p className="max-w-3xl text-base text-muted-foreground">
           Preregister a randomized comparison, then measure counted QC errors
           using independent blinded closed-QC outcomes. An agency effectiveness
@@ -1368,13 +1368,11 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
                   practice.
                 </li>
                 <li>
-                  Directional analysis: two-sided Fisher exact test for complete
-                  case-randomized outcomes, or two-sided assignment-unit
-                  permutation test for complete worker-team or office
-                  cluster-randomized outcomes with fixed arm unit counts.
-                  Incomplete outcomes or studies below planned targets are
-                  summarized without directional claims; no effect-size
-                  confidence interval is estimated.
+                  Directional analysis uses a two-sided Fisher exact test for
+                  case-randomized studies. Worker-team and office studies use a
+                  two-sided permutation test with fixed arm counts. Incomplete
+                  or under-target studies are summarized without directional
+                  claims.
                 </li>
                 <li>
                   Primary outcome: independent counted QC error; assessment is
@@ -1681,11 +1679,10 @@ function StudyCard({
             className="space-y-5 border-t border-border pt-4"
           >
             <p className="rounded-md border border-border p-3 text-sm">
-              No directional result is possible until a separate reviewer
-              verifies the follow-up assignment file, an independent reviewer
-              attests blinded closed-random-QC labels, and a different analyst
-              matches both files. The software checks the file digests and
-              separation of duties.
+              Three separate people must complete this step before any
+              directional result is produced. One verifies the assignment file,
+              another attests blinded closed-QC labels, and a third matches both
+              files. The software checks file digests and separation of duties.
             </p>
             {canConfigure && (
               <>
@@ -1909,10 +1906,9 @@ function StudyCard({
                 Analysis completed{' '}
                 {new Date(study.latestRun.analyzedAt).toLocaleDateString()}.
                 Negative risk difference means fewer counted errors with
-                advisory access. The randomization p-value describes how unusual
-                a result this extreme would be if advisory access had no effect
-                under the study&apos;s assignment method; it is not the
-                probability that an effect is real.
+                advisory access. The p-value shows how unusual this result would
+                be if advisory access had no effect. It is not the probability
+                that an effect is real.
               </p>
               <p className="text-sm text-muted-foreground">
                 QC source:{' '}

@@ -3,7 +3,7 @@
 
 /**
  * @file Verifies the agency impact evaluator keeps assignment denominators, reports missingness and capacity outcomes, suppresses unsupported groups, and never treats unavailable assistance as a valid effect study.
- * @module advisory_impact_evaluation.test
+ * @module pilot_impact_evaluation.test
  * @remarks Data handled: isolated fabricated study records with opaque keys; no agency data.
  * Access: none - pure evaluation tests.
  */
@@ -11,10 +11,10 @@ import {createHash} from 'node:crypto';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  evaluateAdvisoryImpact,
+  evaluatePilotImpact,
   type ImpactOutcomeRow,
   type ImpactProtocolForAnalysis,
-} from '../server/domain/advisory_impact_evaluation.js';
+} from '../server/domain/pilot_impact_evaluation.js';
 
 const key = (value: string) => createHash('sha256').update(value).digest('hex');
 
@@ -201,7 +201,7 @@ function bruteForceFisherPValue(
 }
 
 test('reports a directional reduction only when outcomes and assignment support meet the plan', () => {
-  const result = evaluateAdvisoryImpact(protocol, records(), {
+  const result = evaluatePilotImpact(protocol, records(), {
     blindedQcAttested: true,
     allocationAttested: true,
     digestSeed: key('source'),
@@ -240,7 +240,7 @@ test('keeps missing outcomes in the assigned denominator and reports conservativ
   rows.find(
     r => r.period === 'followup' && r.arm === 'advisory_available',
   )!.qcError = null;
-  const result = evaluateAdvisoryImpact(protocol, rows, {
+  const result = evaluatePilotImpact(protocol, rows, {
     blindedQcAttested: true,
     allocationAttested: true,
     digestSeed: key('missing'),
@@ -261,7 +261,7 @@ test('does not support an effect when required assistance was unavailable', () =
   rows.find(
     r => r.period === 'followup' && r.arm === 'advisory_available',
   )!.requiredAssistanceAvailable = false;
-  const result = evaluateAdvisoryImpact(protocol, rows, {
+  const result = evaluatePilotImpact(protocol, rows, {
     blindedQcAttested: true,
     allocationAttested: true,
     digestSeed: key('assistance'),
@@ -275,7 +275,7 @@ test('does not support an effect when required assistance was unavailable', () =
 test('refuses analysis without an independent blinded closed-QC attestation', () => {
   assert.throws(
     () =>
-      evaluateAdvisoryImpact(protocol, records(), {
+      evaluatePilotImpact(protocol, records(), {
         blindedQcAttested: false,
         allocationAttested: true,
         digestSeed: key('unblinded'),
@@ -287,7 +287,7 @@ test('refuses analysis without an independent blinded closed-QC attestation', ()
 test('refuses effect analysis without a separate allocation attestation', () => {
   assert.throws(
     () =>
-      evaluateAdvisoryImpact(protocol, records(), {
+      evaluatePilotImpact(protocol, records(), {
         blindedQcAttested: true,
         allocationAttested: false,
         digestSeed: key('unverified-allocation'),
@@ -302,7 +302,7 @@ test('six uniformly separated cases remain inconclusive at five percent', () => 
     ...rows.filter(r => r.arm === 'advisory_available').slice(0, 3),
     ...rows.filter(r => r.arm === 'usual_practice').slice(0, 3),
   ];
-  const result = evaluateAdvisoryImpact(
+  const result = evaluatePilotImpact(
     {
       ...protocol,
       power: {...protocol.power, plannedOutcomeCountPerArm: 3},
@@ -365,7 +365,7 @@ for (const {label, treatmentOutcomes, controlOutcomes, expectedPValue} of [
         };
       }),
     );
-    const result = evaluateAdvisoryImpact(protocol, rows, {
+    const result = evaluatePilotImpact(protocol, rows, {
       blindedQcAttested: true,
       allocationAttested: true,
     });
@@ -391,7 +391,7 @@ for (const [units, expectedPValue] of [
         ...r,
         assignmentUnitKey: key(`${r.arm}-cluster-${i % units}`),
       }));
-    const result = evaluateAdvisoryImpact(
+    const result = evaluatePilotImpact(
       {
         ...protocol,
         assignmentUnit: 'worker_team',
@@ -426,7 +426,7 @@ for (const assignmentUnit of ['worker_team', 'office'] as const) {
         ...r,
         assignmentUnitKey: key(`${assignmentUnit}-${r.arm}-unit-${i % 4}`),
       }));
-    const result = evaluateAdvisoryImpact(
+    const result = evaluatePilotImpact(
       {
         ...protocol,
         assignmentUnit,
@@ -475,7 +475,7 @@ test('cluster permutation p-value matches brute force with unequal caseloads', (
       outcomes: [true, true, true, true, false],
     },
   ];
-  const result = evaluateAdvisoryImpact(
+  const result = evaluatePilotImpact(
     {
       ...protocol,
       assignmentUnit: 'worker_team',
@@ -519,7 +519,7 @@ test('cluster permutation p-value matches brute force with unequal arm cluster c
     },
     {unitKey: 'asymmetric-control-four', outcomes: [false]},
   ];
-  const result = evaluateAdvisoryImpact(
+  const result = evaluatePilotImpact(
     {
       ...protocol,
       assignmentUnit: 'office',
@@ -557,7 +557,7 @@ test('does not run cluster inference when an assignment unit appears in both arm
     {unitKey: 'control-unit-two', outcomes: [true, true]},
     {unitKey: 'control-unit-three', outcomes: [false, true]},
   ];
-  const result = evaluateAdvisoryImpact(
+  const result = evaluatePilotImpact(
     {
       ...protocol,
       assignmentUnit: 'worker_team',
@@ -589,7 +589,7 @@ test('office cluster-randomized study supports an increase when advisory arm has
       assignmentUnitKey: key(`office-inc-${r.arm}-unit-${i % 4}`),
       qcError: r.arm === 'advisory_available',
     }));
-  const result = evaluateAdvisoryImpact(
+  const result = evaluatePilotImpact(
     {
       ...protocol,
       assignmentUnit: 'office',
@@ -624,7 +624,7 @@ test('cluster-randomized studies leave p-value null when cluster or outcome targ
       ...r,
       assignmentUnitKey: key(`team-short-${r.arm}-unit-${i % 4}`),
     }));
-  const tooFewClusters = evaluateAdvisoryImpact(
+  const tooFewClusters = evaluatePilotImpact(
     {
       ...protocol,
       assignmentUnit: 'worker_team',
@@ -644,7 +644,7 @@ test('cluster-randomized studies leave p-value null when cluster or outcome targ
   const missingRows = baseRows.map((r, i) =>
     i === 0 ? {...r, qcError: null} : r,
   );
-  const incomplete = evaluateAdvisoryImpact(
+  const incomplete = evaluatePilotImpact(
     {
       ...protocol,
       assignmentUnit: 'worker_team',
@@ -693,12 +693,12 @@ test('large cluster counts use deterministic Monte Carlo permutation independent
       minimumClustersPerArm: 10,
     },
   };
-  const first = evaluateAdvisoryImpact(largeProtocol, rows, {
+  const first = evaluatePilotImpact(largeProtocol, rows, {
     blindedQcAttested: true,
     allocationAttested: true,
     digestSeed: key('mc-seed'),
   });
-  const reversed = evaluateAdvisoryImpact(largeProtocol, [...rows].reverse(), {
+  const reversed = evaluatePilotImpact(largeProtocol, [...rows].reverse(), {
     blindedQcAttested: true,
     allocationAttested: true,
     digestSeed: key('mc-seed'),
@@ -719,7 +719,7 @@ test('large cluster counts use deterministic Monte Carlo permutation independent
 
 test('uniform equal case outcomes do not imply a difference', () => {
   const rows = records().map(r => ({...r, qcError: false}));
-  const result = evaluateAdvisoryImpact(protocol, rows, {
+  const result = evaluatePilotImpact(protocol, rows, {
     blindedQcAttested: true,
     allocationAttested: true,
     digestSeed: key('equal'),
@@ -740,7 +740,7 @@ test('reports approved subgroup error rates once minimum case support is met', (
       },
     ],
   };
-  const result = evaluateAdvisoryImpact(subgroupProtocol, records(), {
+  const result = evaluatePilotImpact(subgroupProtocol, records(), {
     blindedQcAttested: true,
     allocationAttested: true,
     digestSeed: key('subgroups'),
@@ -757,7 +757,7 @@ test('reports approved subgroup error rates once minimum case support is met', (
 test('does not support an effect when required assistance was unavailable during baseline', () => {
   const rows = records();
   rows.find(r => r.period === 'baseline')!.requiredAssistanceAvailable = false;
-  const result = evaluateAdvisoryImpact(protocol, rows, {
+  const result = evaluatePilotImpact(protocol, rows, {
     blindedQcAttested: true,
     allocationAttested: true,
     digestSeed: key('baseline-assistance'),

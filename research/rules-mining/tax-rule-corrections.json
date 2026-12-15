@@ -189,10 +189,10 @@
       "taxYear": 2025,
       "title": "California YCTC qualifying young child requirement",
       "description": "Checks only that the TY2025 California Young Child Tax Credit filer has at least one qualifying child under age 6 at year-end. Maximum TY2025 credit is $1,189 (phases out above $27,425 and completely at $32,901). Zero-or-less earned-income filers may qualify if net losses and wages do not exceed $35,640. Does not decide CalEITC eligibility or calculate a credit.",
-      "inputs": ["fact:numberOfQualifyingChildren"],
+      "inputs": ["fact:qualifyingChildrenUnderAge6"],
       "expr": {
         "op": "gt",
-        "args": [{"fact": "numberOfQualifyingChildren"}, 0]
+        "args": [{"fact": "qualifyingChildrenUnderAge6"}, 0]
       },
       "source": {
         "citation": "Cal. Rev. & Tax. Code § 17052.1; California FTB Form 3514 Instructions (2025), Step 8",
