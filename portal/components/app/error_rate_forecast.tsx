@@ -18,6 +18,13 @@ export interface Forecast {
   forMonth: string;
   rate: number | null;
   range: {low: number; high: number} | null;
+  predictionInterval?: {
+    level: number;
+    low: number;
+    high: number;
+    residuals: number;
+    note: string;
+  } | null;
   methodLabel: string | null;
   evidence: 'weak' | 'some' | 'none';
   evidenceNote: string;
@@ -34,6 +41,15 @@ export function ForecastNotes({data}: {data: Forecast}) {
         {formatRate(data.range?.high)}. This measures sample uncertainty, not
         the range of next month’s rate.
       </p>
+      {data.predictionInterval && (
+        <p>
+          Empirical {Math.round(data.predictionInterval.level * 100)}% future
+          prediction interval: {formatRate(data.predictionInterval.low)} to{' '}
+          {formatRate(data.predictionInterval.high)} (from{' '}
+          {data.predictionInterval.residuals} out-of-sample rolling-origin
+          months).
+        </p>
+      )}
       <p>
         Method: {data.methodLabel}. Chosen by the smallest mean absolute error
         on the same past target months, including zero-error months. Incomplete

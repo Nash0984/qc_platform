@@ -2,8 +2,8 @@
   "note": "Written by npm run videos:render-platform. recordedFrom is the commit the clip was recorded from.",
   "clips": {
     "01-overview": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -76,8 +76,8 @@
       }
     },
     "02-reviewer-submission": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -143,8 +143,8 @@
       }
     },
     "03-supervisory-clearance": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -210,8 +210,8 @@
       }
     },
     "04-casework": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -274,8 +274,8 @@
       }
     },
     "05-policy": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -359,8 +359,8 @@
       }
     },
     "06-quality": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -418,8 +418,8 @@
       }
     },
     "07-performance": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -481,8 +481,8 @@
       }
     },
     "08-administration": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/account_notices.tsx": "d238b3866ebe097cd69562e73d306d0d262864fbdad0012fef4999860002f7a2",
@@ -549,11 +549,11 @@
       }
     },
     "09-integrations-ai": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/advisory_impact.tsx": "f9772eebc75e219875f1a23f7d96976f10fbcf184a6a80c10e18876158410542",
+        "portal/components/app/advisory_impact.tsx": "3597c48830349b8c26e801def4020c64db3946776b6c5f6c7c0d945846ffa1a5",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/case_eligibility_replay.tsx": "cc66076dd219f6f79d5b656b608bb7fb28171c8da7269d5c4caf22934d3770d4",
@@ -613,8 +613,8 @@
       }
     },
     "10-reviewer-work-queue": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -690,8 +690,8 @@
       }
     },
     "11-policy-reader": {
-      "recordedFrom": "d621044eecc4d8d4c76f83c29bd441df4bb3eab4",
-      "recordedOn": "2026-12-12",
+      "recordedFrom": "54e100a7bedc4c625040c8879b63bc540a83377d",
+      "recordedOn": "2026-12-14",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -704,7 +704,7 @@
         "portal/components/app/sign_in_frame.css": "1fce4ebf626c03b74a47625cd4b149db81b96fd6aa74840983f22e1e9e4697f1",
         "portal/components/app/sign_in_frame.tsx": "dcb43c5697666262b9a784f821272b885fa23c1c90536d80de892bc7bd066814",
         "portal/components/app/workspace.css": "dfaf26b720755b5ab67de0f5e1a88dc82f2da09dde71fe0a79290e46c72d0391",
-        "portal/components/pdf_viewer.tsx": "5363a0e31a68fec02361eaed1f34a72a9ed1d911dce73fb8fd9fc9e1de7b761d",
+        "portal/components/pdf_viewer.tsx": "f0b77f93e573a5205fae49c9daf21c04e3d4cdc02b356c21db73a29cb4aeb349",
         "portal/design-systems/apply.ts": "4f21417eefc797cb974062d827cbe370588672810c2b751b8c844f10639a7d5e",
         "portal/design-systems/harbor.css": "6475deded7b16b6f85b4133a79100df4e98a7f107569603fec9ffe0fc755cf9b",
         "portal/design-systems/qc-standard.css": "ce5821148b080b6b256752948adecba00fa0e1f970d5684e3d1380d8720ed845",

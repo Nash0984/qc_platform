@@ -49,4 +49,41 @@ export interface VersionMonitoring {
     confusion: Confusion;
     precision: {estimate: number | null};
   } | null;
+  recallDrift?: {
+    level: string;
+    stated: number | null;
+    sampleSize: number;
+    note: string;
+  };
+  flagRateDrift?: {
+    level: string;
+    stated: number | null;
+    sampleSize: number;
+    note: string;
+  };
+  featureDrift?: {
+    level: string;
+    baselineCases: number;
+    recentCases: number;
+    warningFeatures: string[];
+    alertFeatures: string[];
+    note: string;
+  };
+  outcomeStarvation?: {
+    level: string;
+    activeDays: number;
+    livePredictions: number;
+    closedOutcomes: number;
+    note: string;
+  };
+  ongoingFairness?: {
+    dimensionsChecked: number;
+    flaggedDimensions: string[];
+    note: string;
+  };
+  retrainingTrigger?: {
+    recommendation: 'none' | 'review' | 'retrain_recommended';
+    reasons: string[];
+    note: string;
+  };
 }

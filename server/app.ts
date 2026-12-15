@@ -422,6 +422,7 @@ async function createCoreServices(d: Deps) {
     today,
     d.documentScanner,
   );
+  await new DocumentRequirementService(d.db, d.cfg, docSvc).seedDefaults();
   registerAccountWatchRoutes(app, {watch, principalOf});
   startBackground(app, {
     db: d.db,

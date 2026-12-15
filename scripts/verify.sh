@@ -88,6 +88,7 @@ if [ "$part" != tests ]; then
   step "headers" 60 npm run --silent check:headers
   step "scripts-listed" 60 npm run --silent check:scripts
   step "portal-ui" 60 npm run --silent check:ui
+  step "copy" 60 npm run --silent check:copy
   step "site-map" 60 npm run --silent check:sitemap
   step "doc-links" 120 npm run --silent check:links
   for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {

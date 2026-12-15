@@ -9,6 +9,12 @@ Treat model classifications, counts and citations as proposals, not evidence of 
 
 **How to apply:** Bind each proposal to exact source bytes and pointers; verify one-to-one coverage and source-relative citation bounds mechanically. Compute counts from actual arrays, not model summaries or source-declared totals. Use small keyed review batches, retain rejected attempts, and inspect the actual behavior of ambiguous computations before accepting a category. Complete input delivery or valid accounting does not establish policy correctness, whole-file inspection or jurisdiction coverage. Reuse existing hash-matched reviews rather than rereading unchanged content.
 
+When policy resolutions in one collection are reviewed at different times, keep review dates on each resolution and use the collection date only for older records without their own date.
+
+**Why:** Changing a shared review date for one new resolution would falsely claim that unchanged older sources were rechecked.
+
+**How to apply:** Preserve prior review metadata when adding source-bound corrections; set the per-resolution date only when its cited evidence was actually read again.
+
 Reconcile earlier material against the app's rule format before declaring a rollout complete. Use file size, extension, and naming/content patterns to find older material at scale, but keep exact content matches, same-key variants, and unresolved candidates separate.
 
 **Why:** The owner requires a backward pass so existing evidence is not lost as new rule records are created. The same size or format can conceal different content, and the original program label can conflict with the rule itself.

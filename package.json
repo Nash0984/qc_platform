@@ -67,6 +67,7 @@
     "admin:first": "bash scripts/first_admin.sh",
     "check:scripts": "tsx scripts/check_scripts.ts",
     "check:ui": "tsx scripts/check_portal_ui.ts",
+    "check:copy": "tsx scripts/check_copy.ts",
     "lint": "npm run --silent check:scripts && npm run --silent check:links && npm run --silent lint:py && npm run --silent lint:sh && npm run --silent lint:dead && npm run --silent format:check && npm run --silent check:api && npm run --silent lint:api",
     "lint:py": "ruff check . && ruff format --check .",
     "lint:sh": "shellcheck scripts/*.sh .claude/hooks/session-start.sh && shfmt -d scripts/*.sh .claude/hooks/session-start.sh",
@@ -80,6 +81,8 @@
     "rules:jawnarch:extract": "node --import tsx tools/dev/extract_jawnarch_rules.ts",
     "rules:jawnarch:ontology": "node --import tsx tools/dev/extract_jawnarch_ontology.ts",
     "rules:jawnarch:install": "node --import tsx scripts/install_jawnarch_axioms.ts",
+    "rules:captured:operator-import": "tsx scripts/install_captured_policy_operator.ts",
+    "reference:manifest": "git ls-files -z | tsx scripts/build_reference_manifest.ts",
     "rules:corpus": "nix shell github:NixOS/nixpkgs/nixos-26.05#tesseract --command python3 -I tools/dev/unify_rules_corpus.py",
     "rules:compressed:reconcile": "node tools/dev/reconcile_compressed_sources.mjs",
     "rules:units:test": "node --import tsx --test test/rules.corpus_units.test.ts",
@@ -137,6 +140,7 @@
     "@fastify/type-provider-zod": "^1.0.3",
     "@node-saml/node-saml": "^5.2.0",
     "@simplewebauthn/server": "^14.0.3",
+    "aws4fetch": "^1.0.20",
     "fastify": "^5.12.7",
     "jose": "^6.2.14",
     "nodemailer": "^10.3.1",
@@ -150,6 +154,7 @@
     "qrcode": "^1.5.4",
     "re2js": "^2.9.0",
     "sharp": "^0.35.5",
+    "tar": "^8.1.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {

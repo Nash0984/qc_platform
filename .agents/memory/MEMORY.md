@@ -27,6 +27,7 @@
 - [Build before documentation](build-before-documentation.md) — Implement and verify confirmed product changes before producing reports or plans about them.
 - [Proportionate engineering controls](proportionate-engineering-controls.md) — Use only evidence-based controls tied to real technical, security, legal, or operational risk; avoid artificial gates.
 - [Rule bodies as data](rule-bodies-as-data.md) — Keep rules versioned and reviewable; consult rules, documents, notices, and authoring portals when finding policy.
+- [Verified captured-rule dates](verified-captured-rule-dates.md) — Treat owner-confirmed captured rule dates and source reviews as settled; boundary-test their runtime behavior without reopening source verification.
 - [Tax-rule year coverage](tax-rule-year-coverage.md) — Import all tax years represented in source material; preserve year-specific rules, parameters, and historical applicability.
 - [Separate Medicaid and CHIP identity](medicaid-chip-separation.md) — Keep Medicaid and CHIP as distinct programs in labels, rules, and data.
 - [Independent QC payment evidence](independent-qc-payment-evidence.md) — Keep authorization, observed issuance, and human decisions distinct when connecting review to resolution.
@@ -39,6 +40,7 @@
 - [Integrated policy manual and chat target](qc-policy-manual-chat-target.md) — The owner requires modern, technically strong manual/chat and an aspirational edge over Anthropic and Code for America.
 - [White-label product purpose](white-label-product-purpose.md) — Turn the owner's public-benefit expertise into configurable software agencies can use across their real requirements.
 - [Safe date validation](date-validation.md) — Guard date conversion before ISO formatting so malformed input produces validation errors, not server failures.
+- [Case-level Fisher reference](case-level-fisher-reference.md) — Validate two-sided Fisher p-values by enumerating fixed-size case assignments and summing allocations no more likely than observed.
 - [GitHub write ordering](github-connector-write-order.md) — Serialize cross-repository writes; inspect actual remote state before retrying partial failures.
 - [Cloudflare build-log completeness](cloudflare-pages-build-logs.md) — A 1,000-line response can stop before the failure despite reporting the same total; verify the log reaches the end.
 - [Browser measurement isolation](browser-measurement-isolation.md) — Run paired timing samples without competing checks; theme application alone does not prove the app is ready.

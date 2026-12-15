@@ -232,8 +232,8 @@ export class PreApprovalService {
     const {lists, digest} = approved;
     const had = await one<{id: string; n_flags: number; n_unchecked: number}>(
       this.db,
-      'SELECT id, n_flags, n_unchecked FROM preapproval_runs WHERE extract_id=$1 AND lists_sha256=$2',
-      [ex.id, digest],
+      'SELECT id, n_flags, n_unchecked FROM preapproval_runs WHERE agency_id=$1 AND extract_id=$2 AND lists_sha256=$3',
+      [this.cfg.agencyId, ex.id, digest],
     );
     if (had)
       return {
@@ -254,7 +254,7 @@ export class PreApprovalService {
     );
     const indexed = lists.map(l => ({
       l,
-      idx: indexRules(l.list, ['core', 'buffer']),
+      idx: indexRules(l.list, approved.roles[l.code]),
     }));
     const offices = new Map<string, string>();
     for (const u of await q<{staff_ref: string; office: string}>(
@@ -504,7 +504,10 @@ export class PreApprovalService {
         })),
       }),
     );
-    return {lists, digest};
+    const roles = Object.fromEntries(
+      lists.map(l => [l.code, active[l.code].roles]),
+    );
+    return {lists, digest, roles};
   }
 
   /**
@@ -531,7 +534,7 @@ export class PreApprovalService {
       if (
         await settings.evidence.passing(
           l.file,
-          'core,buffer',
+          active.rolesText,
           l.list.fileSha256,
           now,
         )

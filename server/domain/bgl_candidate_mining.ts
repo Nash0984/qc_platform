@@ -107,9 +107,10 @@ export async function mineBglCandidates(
         `${unstratified} of ${cases.length} training cases have no usable household size, which is more than the ${Math.round(limits.maxExcludedShare * 100)} percent allowed. Fix the household size on those cases and run the analysis again.`,
         400,
       );
+    const pythonBin = process.env.ML_PYTHON?.trim() || 'python3';
     const output = await new Promise<string>((resolve, reject) => {
       const child = execFile(
-        'python3',
+        pythonBin,
         ['-I', join(packageRoot(), 'ml_pipeline/bgl_candidate_mining.py')],
         {
           timeout: 300_000,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Verifies sequential saved-letter previews reuse viewer assets and release their PDF workers.
+ * @file Verifies sequential saved-letter previews reuse viewer assets, release their PDF workers, and stay reliable when closed during loading.
  * @module pdf_preview_repeat
  * @remarks Data handled: isolated letter fixtures and asset measurements only.
  * Access: browser-test helper; caller supplies a real signed-in browser context.
@@ -11,12 +11,14 @@ import assert from 'node:assert/strict';
 import type {BrowserContext, Page} from 'playwright-core';
 import {BASE_URL} from './support.js';
 
+const PDF_WORKER_PATTERN = /pdf\.worker.*\.mjs(?:[?#]|$)/i;
+
 async function waitForPdfWorkerCount(page: Page, count: number) {
   const workerUrls = () =>
     page
       .workers()
       .map(worker => worker.url())
-      .filter(url => /pdf\.worker.*\.mjs(?:[?#]|$)/i.test(url));
+      .filter(url => PDF_WORKER_PATTERN.test(url));
   const deadline = Date.now() + 10_000;
   let urls = workerUrls();
   while (urls.length !== count && Date.now() < deadline) {
@@ -29,6 +31,60 @@ async function waitForPdfWorkerCount(page: Page, count: number) {
     `Expected ${count} active PDF workers; found ${urls.length}: ${urls.join(', ')}`,
   );
   return urls;
+}
+
+async function assertRenderedLetterPreview(
+  page: Page,
+  fixture: {reviewNo: string; household: string; pageCount: number},
+  excludedHousehold?: string,
+) {
+  await page
+    .getByRole('heading', {
+      name: `Request for documents for case ${fixture.reviewNo}`,
+      exact: true,
+    })
+    .waitFor();
+  await page.locator('.react-pdf__Page__canvas').waitFor({state: 'visible'});
+  const textLayer = page.locator('.react-pdf__Page__textContent');
+  await textLayer.waitFor({state: 'visible'});
+  const text = await textLayer.innerText();
+  assert.ok(text.includes(fixture.household));
+  if (excludedHousehold)
+    assert.equal(
+      text.includes(excludedHousehold),
+      false,
+      'Rendered preview must not display text from the abandoned letter',
+    );
+  const toolbar = page.getByRole('toolbar');
+  for (const name of [
+    'Go to the previous page',
+    'Go to the next page',
+    'Make it smaller',
+    'Make it larger',
+    'Download the PDF',
+    'Print the PDF',
+  ])
+    await toolbar.getByRole('button', {name}).waitFor();
+  for (const name of ['Download the PDF', 'Print the PDF'])
+    assert.equal(await toolbar.getByRole('button', {name}).isEnabled(), true);
+  await page
+    .getByText(`Page 1 of ${fixture.pageCount}`, {exact: true})
+    .waitFor();
+  await page.evaluate(
+    'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+  );
+  await page.waitForLoadState('networkidle');
+}
+
+async function closePreviewAndWaitForWorkers(page: Page, reviewNo: string) {
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('heading', {
+      name: `Request for documents for case ${reviewNo}`,
+      exact: true,
+    })
+    .waitFor({state: 'hidden'});
+  await waitForPdfWorkerCount(page, 0);
 }
 
 export async function verifyRepeatPdfPreviews(
@@ -83,40 +139,7 @@ export async function verifyRepeatPdfPreviews(
           exact: true,
         })
         .click();
-      await page
-        .getByRole('heading', {
-          name: `Request for documents for case ${fixture.reviewNo}`,
-          exact: true,
-        })
-        .waitFor();
-      await page
-        .locator('.react-pdf__Page__canvas')
-        .waitFor({state: 'visible'});
-      const textLayer = page.locator('.react-pdf__Page__textContent');
-      await textLayer.waitFor({state: 'visible'});
-      assert.ok((await textLayer.innerText()).includes(fixture.household));
-      const toolbar = page.getByRole('toolbar');
-      for (const name of [
-        'Go to the previous page',
-        'Go to the next page',
-        'Make it smaller',
-        'Make it larger',
-        'Download the PDF',
-        'Print the PDF',
-      ])
-        await toolbar.getByRole('button', {name}).waitFor();
-      for (const name of ['Download the PDF', 'Print the PDF'])
-        assert.equal(
-          await toolbar.getByRole('button', {name}).isEnabled(),
-          true,
-        );
-      await page
-        .getByText(`Page 1 of ${fixture.pageCount}`, {exact: true})
-        .waitFor();
-      await page.evaluate(
-        'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
-      );
-      await page.waitForLoadState('networkidle');
+      await assertRenderedLetterPreview(page, fixture);
       return page.evaluate(() =>
         performance
           .getEntriesByType('resource')
@@ -136,16 +159,8 @@ export async function verifyRepeatPdfPreviews(
           ),
       );
     };
-    const closeAndVerify = async (reviewNo: string) => {
-      await page.keyboard.press('Escape');
-      await page
-        .getByRole('heading', {
-          name: `Request for documents for case ${reviewNo}`,
-          exact: true,
-        })
-        .waitFor({state: 'hidden'});
-      await waitForPdfWorkerCount(page, 0);
-    };
+    const closeAndVerify = (reviewNo: string) =>
+      closePreviewAndWaitForWorkers(page, reviewNo);
 
     await page.evaluate(() => performance.clearResourceTimings());
     phase = 'first';
@@ -196,6 +211,143 @@ export async function verifyRepeatPdfPreviews(
       assetReuse,
       networkResponses,
       activePdfWorkersAfterEachClose: 0,
+      errors,
+    };
+  } finally {
+    await cdp.detach();
+    await page.close();
+  }
+}
+
+export async function verifyCloseDuringPdfLoad(
+  context: BrowserContext,
+  fixtures: {
+    letterId: string;
+    reviewNo: string;
+    household: string;
+    pageCount: number;
+  }[],
+) {
+  assert.equal(fixtures.length, 2);
+  const [replacement, abandoned] = fixtures;
+  const page = await context.newPage();
+  const errors: string[] = [];
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('response', response => {
+    if (response.status() >= 400)
+      errors.push(`${response.status()} ${new URL(response.url()).pathname}`);
+  });
+  try {
+    await page.goto(`${BASE_URL}/#/letters`);
+    await page.getByRole('heading', {name: 'Letters', exact: true}).waitFor();
+    await page.getByRole('tab', {name: 'Mailed letters'}).click();
+    const previewButton = (reviewNo: string) =>
+      page.getByRole('button', {
+        name: `View the Request for documents for case ${reviewNo} (PDF)`,
+        exact: true,
+      });
+    await previewButton(abandoned.reviewNo).waitFor();
+    await previewButton(replacement.reviewNo).waitFor();
+
+    // 1. Close while the authenticated PDF HTTP fetch is still in flight.
+    await cdp.send('Network.setCacheDisabled', {cacheDisabled: true});
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 2000,
+      downloadThroughput: 50_000,
+      uploadThroughput: 50_000,
+      connectionType: 'cellular3g',
+    });
+    const abandonedPdfPath = `/api/letters/${abandoned.letterId}/letter.pdf`;
+    const fetchStarted = page.waitForRequest(
+      req => new URL(req.url()).pathname === abandonedPdfPath,
+    );
+    const fetchAborted = page.waitForEvent(
+      'requestfailed',
+      req => new URL(req.url()).pathname === abandonedPdfPath,
+    );
+    await previewButton(abandoned.reviewNo).click();
+    await Promise.all([
+      page
+        .getByRole('heading', {
+          name: `Request for documents for case ${abandoned.reviewNo}`,
+          exact: true,
+        })
+        .waitFor(),
+      fetchStarted,
+    ]);
+    assert.equal(
+      await page.locator('.react-pdf__Page__canvas').isVisible(),
+      false,
+      'Expected preview to close before the fetched PDF rendered',
+    );
+    await closePreviewAndWaitForWorkers(page, abandoned.reviewNo);
+    const failedRequest = await fetchAborted;
+    assert.equal(
+      failedRequest.failure()?.errorText,
+      'net::ERR_ABORTED',
+      'Expected in-flight PDF fetch to abort when the preview closed',
+    );
+
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+      connectionType: 'none',
+    });
+    await cdp.send('Network.setCacheDisabled', {cacheDisabled: false});
+
+    await previewButton(replacement.reviewNo).click();
+    await assertRenderedLetterPreview(page, replacement, abandoned.household);
+    const afterFetchAbortWorkerUrls = await waitForPdfWorkerCount(page, 1);
+    await closePreviewAndWaitForWorkers(page, replacement.reviewNo);
+
+    // 2. Close after React-PDF starts a document worker, while PDF rendering is still in progress.
+    await cdp.send('Emulation.setCPUThrottlingRate', {rate: 6});
+    const abandonedWorkerPromise = page.waitForEvent('worker', worker =>
+      PDF_WORKER_PATTERN.test(worker.url()),
+    );
+    await previewButton(abandoned.reviewNo).click();
+    const abandonedWorker = await abandonedWorkerPromise;
+    const abandonedWorkerExited = new Promise<void>(resolve =>
+      abandonedWorker.once('close', () => resolve()),
+    );
+    assert.equal(
+      await page.locator('.react-pdf__Page__canvas').isVisible(),
+      false,
+      'Expected preview to close while the PDF document worker was still loading',
+    );
+    await closePreviewAndWaitForWorkers(page, abandoned.reviewNo);
+    await abandonedWorkerExited;
+
+    await cdp.send('Emulation.setCPUThrottlingRate', {rate: 1});
+    await previewButton(replacement.reviewNo).click();
+    await assertRenderedLetterPreview(page, replacement, abandoned.household);
+    const afterWorkerAbortWorkerUrls = await waitForPdfWorkerCount(page, 1);
+    await closePreviewAndWaitForWorkers(page, replacement.reviewNo);
+
+    assert.deepEqual(errors, []);
+    return {
+      authenticatedSession: true,
+      abandonedReviewNo: abandoned.reviewNo,
+      replacementReviewNo: replacement.reviewNo,
+      closeDuringFetch: {
+        abortedErrorText: failedRequest.failure()?.errorText ?? null,
+        replacementActivePdfWorkers: afterFetchAbortWorkerUrls,
+        activePdfWorkersAfterClose: 0,
+      },
+      closeDuringWorkerLoad: {
+        abandonedWorkerUrl: abandonedWorker.url(),
+        abandonedWorkerExited: true,
+        replacementActivePdfWorkers: afterWorkerAbortWorkerUrls,
+        activePdfWorkersAfterClose: 0,
+      },
       errors,
     };
   } finally {

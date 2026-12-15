@@ -83,5 +83,7 @@ from prevented errors and retain ordinary human review and escalation.
 
 A before/after difference alone is vulnerable to changed case mix, policy,
 staffing and sample composition. A public benchmark, assumed correction
-rate, test fixture or completed corrective-action plan is not a substitute
-for this design. No such agency field evaluation was performed here.
+rate or completed corrective-action plan does not establish a deployed
+agency's causal impact on its own. Isolated test records may be used to
+exercise and verify the evaluation workflow locally, while agency-specific
+effectiveness claims require an authorized agency study.

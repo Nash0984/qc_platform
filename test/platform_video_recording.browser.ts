@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Records platform walkthroughs through the application using isolated example data. Each walkthrough starts on the sign-in screen and signs in with a password and a passkey held by a Chrome DevTools Protocol virtual authenticator.
+ * @file Records platform walkthroughs through the application using isolated example data. The overview clip starts on the sign-in screen and signs in with a password and a passkey held by a Chrome DevTools Protocol virtual authenticator; the remaining clips sign in off-camera through the same real authentication flow and start recording on the signed-in portal.
  * @module platform_video_recording.browser
  * @see https://chromedevtools.github.io/devtools-protocol/tot/WebAuthn/
  * @remarks
@@ -54,7 +54,7 @@ interface Clip {
   chapters: Chapter[];
   errors: string[];
   duration: number;
-  /** Seconds of video before the sign-in screen first shows; the export cuts them. */
+  /** Seconds of video before the first recorded screen shows; the export cuts them. */
   lead: number;
   /** The commit the portal was recorded from, so the freshness check can tell when the clip is out of date. */
   recordedFrom: string;
@@ -182,7 +182,7 @@ test(
           JSON.stringify(
             {
               scope:
-                'Actual built portal and real Fastify authorization in disposable storage. Every clip starts at the sign-in screen and signs in with a password and a passkey. Workspace tours are not proof that every action was completed. Case handoff actions have explicit persisted-state checks.',
+                'Actual built portal and real Fastify authorization in disposable storage. The overview clip shows full password-and-passkey sign-in; the remaining clips sign in off-camera through the same real authentication path and start on the signed-in portal. Workspace tours are not proof that every action was completed. Case handoff actions have explicit persisted-state checks.',
               transport:
                 'In-process Fastify request transport; no production data, TLS or external integration claims.',
               clips,
@@ -273,12 +273,12 @@ test(
       await registerPasskey(scenario.emails.reviewerOne);
       await registerPasskey(scenario.emails.supervisor);
       await registerPasskey(scenario.emails.director);
-      // The new system administrator registers a passkey on camera, so none is made here.
+      await registerPasskey(adminEmail);
       async function record(
         id: string,
         title: string,
         role: string,
-        opening: {title: string; detail: string},
+        opening: {title: string; detail: string} | null,
         journey: (
           page: Page,
           chapter: (
@@ -353,9 +353,9 @@ test(
         await page.goto(BASE_URL);
         const emailBox = page.getByLabel('Email', {exact: true});
         await emailBox.waitFor();
-        // Let the sign-in screen paint before the clip starts, so the video has no blank first frame.
+        // Let the first visible screen paint before the clip starts, so the video has no blank first frame.
         await page.waitForTimeout(300);
-        const started = Date.now();
+        let started = Date.now();
         const clip: Clip = {
           id,
           title,
@@ -389,6 +389,11 @@ test(
           shows?: ReturnType<Page['locator']>,
         ) => {
           await page.waitForTimeout(SETTLE);
+          // A caption never starts over a page that is still loading: wait for the loading text to go, and fail if it stays.
+          await page
+            .getByText('Loading...', {exact: true})
+            .first()
+            .waitFor({state: 'hidden', timeout: 20_000});
           // The narration only describes what is on screen: scroll until the named element is fully visible first.
           // With an action, the element may appear only after it, so the scroll waits for the action.
           if (shows && !action) await bringIntoView(page, shows);
@@ -419,37 +424,50 @@ test(
           if (remaining > 0) await page.waitForTimeout(remaining);
         };
         try {
-          await humanClick(page, emailBox);
-          await page.keyboard.type(email, {delay: 35});
-          await humanClick(page, page.getByLabel('Password', {exact: true}));
-          await page.keyboard.type(scenario.password, {delay: 35});
-          await humanClick(
-            page,
-            page.getByRole('button', {name: 'Sign in', exact: true}),
-          );
-          if (role === 'system_admin') {
-            const register = page.getByRole('button', {
-              name: /^(Register a passkey or security key|Set up a security key or passkey)$/,
-            });
-            await register.waitFor();
-            await page.waitForTimeout(1200);
-            await humanClick(page, register);
-          } else {
+          if (opening) {
+            await humanClick(page, emailBox);
+            await page.keyboard.type(email, {delay: 35});
+            await humanClick(page, page.getByLabel('Password', {exact: true}));
+            await page.keyboard.type(scenario.password, {delay: 35});
+            await humanClick(
+              page,
+              page.getByRole('button', {name: 'Sign in', exact: true}),
+            );
             await keyButton(page).waitFor();
             await page.waitForTimeout(1200);
             await humanClick(page, keyButton(page));
+            await page
+              .getByRole('navigation', {name: 'Main', exact: true})
+              .waitFor();
+            // The sign-in caption runs from the first frame until the signed-in screen appears, so it never sits over the home page.
+            clip.chapters.push({
+              at: 0,
+              until: (Date.now() - started) / MS_PER_SECOND,
+              title: opening.title,
+              detail: opening.detail,
+            });
+            await poster();
+          } else {
+            await emailBox.fill(email);
+            await page
+              .getByLabel('Password', {exact: true})
+              .fill(scenario.password);
+            await page
+              .getByRole('button', {name: 'Sign in', exact: true})
+              .click();
+            await keyButton(page).waitFor();
+            await keyButton(page).click();
+            await page
+              .getByRole('navigation', {name: 'Main', exact: true})
+              .waitFor();
+            await page
+              .getByText('Loading...', {exact: true})
+              .first()
+              .waitFor({state: 'hidden', timeout: 20_000});
+            await page.waitForTimeout(300);
+            started = Date.now();
+            clip.lead = (started - opened) / 1000;
           }
-          await page
-            .getByRole('navigation', {name: 'Main', exact: true})
-            .waitFor();
-          // The sign-in caption runs from the first frame until the signed-in screen appears, so it never sits over the home page.
-          clip.chapters.push({
-            at: 0,
-            until: (Date.now() - started) / MS_PER_SECOND,
-            title: opening.title,
-            detail: opening.detail,
-          });
-          await poster();
           await journey(page, chapter);
           // The passkey's signature count rises with each use; carry the new count into the next recording.
           const {credentials} = await cdp.send('WebAuthn.getCredentials', {
@@ -664,11 +682,7 @@ test(
         '02-reviewer-submission',
         'A reviewer finishes a case and sends it on',
         'qc_reviewer',
-        {
-          title: 'A quality control reviewer signs in',
-          detail:
-            'A password first, then a passkey. A reviewer sees only their own cases.',
-        },
+        null,
         async (page, chapter) => {
           await chapter(
             'Start from the home page',
@@ -743,11 +757,7 @@ test(
         '03-supervisory-clearance',
         "A supervisor clears a reviewer's case",
         'qc_supervisor',
-        {
-          title: 'A quality control supervisor signs in',
-          detail:
-            'A password first, then a passkey. A supervisor clears the cases reviewers send.',
-        },
+        null,
         async (page, chapter) => {
           await visit(page, 'review');
           await chapter(
@@ -792,10 +802,7 @@ test(
         '04-casework',
         'A supervisor runs the casework day',
         'qc_supervisor',
-        {
-          title: 'A quality control supervisor signs in',
-          detail: 'A password first, then a passkey.',
-        },
+        null,
         async (page, chapter) => {
           await tell(page, chapter, [
             {
@@ -836,10 +843,7 @@ test(
         '05-policy',
         'A reviewer checks policy before deciding',
         'qc_reviewer',
-        {
-          title: 'A quality control reviewer signs in',
-          detail: 'A password first, then a passkey.',
-        },
+        null,
         async (page, chapter) => {
           await tell(page, chapter, [
             {
@@ -864,10 +868,7 @@ test(
         '06-quality',
         'A director checks that reviews are accurate',
         'qc_director',
-        {
-          title: 'A quality control director signs in',
-          detail: 'A password first, then a passkey.',
-        },
+        null,
         async (page, chapter) => {
           await tell(page, chapter, [
             {
@@ -904,10 +905,7 @@ test(
         '07-performance',
         'A director prepares the monthly report',
         'qc_director',
-        {
-          title: 'A quality control director signs in',
-          detail: 'A password first, then a passkey.',
-        },
+        null,
         async (page, chapter) => {
           await tell(page, chapter, [
             {
@@ -950,11 +948,7 @@ test(
         '08-administration',
         "A new system administrator's first day",
         'system_admin',
-        {
-          title: 'A new system administrator signs in for the first time',
-          detail:
-            'Sign in with a password, then register a passkey for next time.',
-        },
+        null,
         async (page, chapter) => {
           await tell(page, chapter, [
             {
@@ -995,10 +989,7 @@ test(
         '09-integrations-ai',
         'A director checks connections and AI governance',
         'qc_director',
-        {
-          title: 'A quality control director signs in',
-          detail: 'A password first, then a passkey.',
-        },
+        null,
         async (page, chapter) => {
           await tell(page, chapter, [
             {
@@ -1025,11 +1016,7 @@ test(
         '10-reviewer-work-queue',
         'A reviewer works through assigned cases',
         'qc_reviewer',
-        {
-          title: 'A quality control reviewer signs in',
-          detail:
-            'A password first, then a passkey. A reviewer sees only their own cases.',
-        },
+        null,
         async (page, chapter) => {
           await visit(page, 'my-tasks');
           await chapter(
@@ -1074,10 +1061,7 @@ test(
         '11-policy-reader',
         'A reviewer reads the policy behind a rule',
         'qc_reviewer',
-        {
-          title: 'A quality control reviewer signs in',
-          detail: 'A password first, then a passkey.',
-        },
+        null,
         async (page, chapter) => {
           await visit(page, 'manual');
           await chapter(

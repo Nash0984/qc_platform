@@ -9,6 +9,8 @@ Playwright's downloaded headless Chromium may not start in a Nix workspace becau
 
 **How to apply:** Keep the application allowlist unchanged. Resolve a Nix-provided Chromium executable in the parent shell before launching tests, then pass its absolute path through the existing browser override. Do not run `nix shell` inside the restricted browser child: missing Nix environment configuration can make it attempt an unwritable store and fail with a misleading browser-closed error. A resolved Nix Chromium passed the local synthetic manual, account, handoff, rules, reviewer, permissions, and owner browser suites. This does not guarantee compatibility with every Chromium release: Playwright recommends its matched bundled browser. CI's `playwright-core install --with-deps chromium` uses conventional system libraries and should remain the matched-browser check.
 
+In this workspace, a Nix package query returned a store path that was not materialized; the installed Replit tool launcher resolved to the usable browser executable.
+
 When adding mobile checks to a desktop role scenario, return to the desktop viewport before continuing with desktop-only controls. Inspect at least one recorded control and its result rather than assuming a browser evaluation supplied it.
 
 **Why:** A correctly collapsed mobile menu can hide the control the rest of a desktop test expects. A browser evaluation that returns `undefined` can also silently omit report fields.

@@ -31,7 +31,9 @@ interface StudyProtocol {
   eligiblePopulation: string;
   originalInputSnapshotReference: string;
   comparison: 'advisory_available_vs_usual_practice';
-  analysisMethod: 'fisher_exact_complete_case_randomization';
+  analysisMethod:
+    | 'fisher_exact_complete_case_randomization'
+    | 'cluster_permutation_complete_randomization';
   assignmentUnit: AssignmentUnit;
   randomizationMethod: 'randomized';
   spilloverPlan: string;
@@ -90,7 +92,36 @@ interface ImpactAllocationRow {
   arm: 'advisory_available' | 'usual_practice';
 }
 
-type AdvisoryImpactResult = Record<string, unknown>;
+interface ImpactArmResult {
+  qcOutcomes: number;
+  clusters: number;
+}
+interface AdvisoryImpactResult {
+  [key: string]: unknown;
+  status:
+    | 'not_measured'
+    | 'inconclusive'
+    | 'reduction_supported'
+    | 'increase_supported';
+  interpretation: string;
+  comparison: {
+    advisoryAvailable: ImpactArmResult;
+    usualPractice: ImpactArmResult;
+    riskDifference: number | null;
+    exactRandomizationPValue: number | null;
+    outcomeCountTargetMet: boolean;
+    minimumClusterCountMet: boolean;
+  };
+  randomizationInference?: {
+    method:
+      | 'unavailable'
+      | 'fisher_exact'
+      | 'cluster_permutation_exact'
+      | 'cluster_permutation_monte_carlo';
+    permutations: number | null;
+  };
+  caveats?: string[];
+}
 interface Study {
   id: string;
   status: 'draft' | 'submitted' | 'authorized' | 'rejected';
@@ -190,6 +221,105 @@ function fieldLabel(key: string): string {
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, letter => letter.toUpperCase());
+}
+
+function impactStatusLabel(status: AdvisoryImpactResult['status']): string {
+  switch (status) {
+    case 'not_measured':
+      return 'Not measured';
+    case 'inconclusive':
+      return 'Inconclusive';
+    case 'reduction_supported':
+      return 'Reduction supported';
+    case 'increase_supported':
+      return 'Increase supported';
+  }
+}
+
+function impactStatusExplanation(
+  status: AdvisoryImpactResult['status'],
+): string {
+  switch (status) {
+    case 'not_measured':
+      return 'The study did not meet the pre-registered requirements for a directional analysis. This is not evidence that there was no effect.';
+    case 'inconclusive':
+      return 'The analysis did not establish whether advisory access changed counted error risk. This does not mean there was no effect.';
+    case 'reduction_supported':
+      return 'The pre-registered analysis supports lower counted error risk with advisory access. This is evidence about direction, not proof or an estimate of effect size.';
+    case 'increase_supported':
+      return 'The pre-registered analysis supports higher counted error risk with advisory access. This is evidence about direction, not proof or an estimate of effect size.';
+  }
+}
+
+function randomizationMethodLabel(
+  result: AdvisoryImpactResult,
+  assignmentUnit: AssignmentUnit,
+): string {
+  const method = result.randomizationInference?.method;
+  if (method === 'fisher_exact') return 'Fisher exact randomization test';
+  if (method === 'cluster_permutation_exact')
+    return 'Exact cluster permutation';
+  if (method === 'cluster_permutation_monte_carlo')
+    return 'Monte Carlo cluster permutation';
+  if (
+    method === 'unavailable' ||
+    result.comparison.exactRandomizationPValue === null
+  )
+    return 'Not available';
+
+  // Older saved runs predate structured method metadata. Their analysis
+  // narrative still records whether the cluster calculation used Monte Carlo.
+  if (assignmentUnit === 'case') return 'Fisher exact randomization test';
+  if (
+    result.caveats?.some(caveat =>
+      caveat.includes('deterministic Monte Carlo cluster re-assignments'),
+    )
+  )
+    return 'Monte Carlo cluster permutation';
+  return 'Exact cluster permutation';
+}
+
+function randomizationPermutationCount(
+  result: AdvisoryImpactResult,
+): number | null {
+  const count = result.randomizationInference?.permutations;
+  return typeof count === 'number' && Number.isSafeInteger(count)
+    ? count
+    : null;
+}
+
+function formatRiskDifference(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return 'Not available';
+  const points = new Intl.NumberFormat('en-US', {
+    maximumFractionDigits: 1,
+    signDisplay: 'always',
+  }).format(value * 100);
+  return `${points} percentage points`;
+}
+
+function formatPValue(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return 'Not available';
+  return value < 0.001 ? '<0.001' : value.toFixed(3);
+}
+
+function AssignmentCount({
+  count,
+  assignmentUnit,
+}: {
+  count: number;
+  assignmentUnit: AssignmentUnit;
+}) {
+  const unit =
+    assignmentUnit === 'worker_team'
+      ? 'worker teams'
+      : assignmentUnit === 'office'
+        ? 'offices'
+        : 'cases';
+  return (
+    <span>
+      {count} {unit}
+    </span>
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -610,7 +740,10 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
     eligiblePopulation: draft.eligiblePopulation.trim(),
     originalInputSnapshotReference: draft.originalInputSnapshotReference.trim(),
     comparison: 'advisory_available_vs_usual_practice',
-    analysisMethod: 'fisher_exact_complete_case_randomization',
+    analysisMethod:
+      draft.assignmentUnit === 'case'
+        ? 'fisher_exact_complete_case_randomization'
+        : 'cluster_permutation_complete_randomization',
     assignmentUnit: draft.assignmentUnit as AssignmentUnit,
     randomizationMethod: 'randomized',
     spilloverPlan: draft.spilloverPlan.trim(),
@@ -1236,10 +1369,12 @@ export function AdvisoryImpact({canConfigure}: {canConfigure: boolean}) {
                 </li>
                 <li>
                   Directional analysis: two-sided Fisher exact test for complete
-                  case-randomized outcomes with fixed arm counts.
-                  Cluster-randomized or incomplete outcomes are summarized
-                  without directional claims; no effect-size confidence interval
-                  is estimated.
+                  case-randomized outcomes, or two-sided assignment-unit
+                  permutation test for complete worker-team or office
+                  cluster-randomized outcomes with fixed arm unit counts.
+                  Incomplete outcomes or studies below planned targets are
+                  summarized without directional claims; no effect-size
+                  confidence interval is estimated.
                 </li>
                 <li>
                   Primary outcome: independent counted QC error; assessment is
@@ -1774,7 +1909,10 @@ function StudyCard({
                 Analysis completed{' '}
                 {new Date(study.latestRun.analyzedAt).toLocaleDateString()}.
                 Negative risk difference means fewer counted errors with
-                advisory access; it does not by itself prove an effect.
+                advisory access. The randomization p-value describes how unusual
+                a result this extreme would be if advisory access had no effect
+                under the study&apos;s assignment method; it is not the
+                probability that an effect is real.
               </p>
               <p className="text-sm text-muted-foreground">
                 QC source:{' '}
@@ -1787,7 +1925,121 @@ function StudyCard({
                 )?.sourceReference ?? 'reference unavailable'}
               </p>
             </div>
-            <AggregateValue value={study.latestRun.result} />
+            <dl
+              aria-label="Impact result summary"
+              className="grid min-w-0 gap-3 rounded-md border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3"
+            >
+              <div className="min-w-0">
+                <dt className="text-sm font-semibold">Analysis status</dt>
+                <dd className="mt-1 font-medium">
+                  {impactStatusLabel(study.latestRun.result.status)}
+                </dd>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {impactStatusExplanation(study.latestRun.result.status)}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-sm font-semibold">Risk difference</dt>
+                <dd className="mt-1 font-medium">
+                  {formatRiskDifference(
+                    study.latestRun.result.comparison.riskDifference,
+                  )}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-sm font-semibold">Randomization p-value</dt>
+                <dd className="mt-1 font-medium">
+                  {formatPValue(
+                    study.latestRun.result.comparison.exactRandomizationPValue,
+                  )}
+                </dd>
+                <p className="mt-1 break-words text-sm text-muted-foreground">
+                  {randomizationMethodLabel(
+                    study.latestRun.result,
+                    study.protocol.assignmentUnit,
+                  )}
+                  {randomizationPermutationCount(study.latestRun.result) !==
+                    null &&
+                    ` · ${randomizationPermutationCount(study.latestRun.result)!.toLocaleString('en-US')} assignments`}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-sm font-semibold">Assignment unit</dt>
+                <dd className="mt-1">
+                  {fieldLabel(study.protocol.assignmentUnit)}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-sm font-semibold">Advisory access arm</dt>
+                <dd className="mt-1">
+                  <AssignmentCount
+                    count={
+                      study.latestRun.result.comparison.advisoryAvailable
+                        .clusters
+                    }
+                    assignmentUnit={study.protocol.assignmentUnit}
+                  />
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Closed QC outcomes:{' '}
+                    {study.latestRun.result.comparison.advisoryAvailable.qcOutcomes.toLocaleString(
+                      'en-US',
+                    )}{' '}
+                    of{' '}
+                    {study.protocol.power.plannedOutcomeCountPerArm.toLocaleString(
+                      'en-US',
+                    )}{' '}
+                    planned
+                  </p>
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-sm font-semibold">Usual practice arm</dt>
+                <dd className="mt-1">
+                  <AssignmentCount
+                    count={
+                      study.latestRun.result.comparison.usualPractice.clusters
+                    }
+                    assignmentUnit={study.protocol.assignmentUnit}
+                  />
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Closed QC outcomes:{' '}
+                    {study.latestRun.result.comparison.usualPractice.qcOutcomes.toLocaleString(
+                      'en-US',
+                    )}{' '}
+                    of{' '}
+                    {study.protocol.power.plannedOutcomeCountPerArm.toLocaleString(
+                      'en-US',
+                    )}{' '}
+                    planned
+                  </p>
+                </dd>
+              </div>
+              <div className="min-w-0 sm:col-span-2 xl:col-span-3">
+                <dt className="text-sm font-semibold">Planned targets</dt>
+                <dd className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                  <span>
+                    Outcome count:{' '}
+                    {study.latestRun.result.comparison.outcomeCountTargetMet
+                      ? 'passed'
+                      : 'not met'}
+                  </span>
+                  <span>
+                    Minimum units per arm:{' '}
+                    {study.latestRun.result.comparison.minimumClusterCountMet
+                      ? 'passed'
+                      : 'not met'}
+                  </span>
+                </dd>
+              </div>
+            </dl>
+            <details>
+              <summary className="min-h-11 cursor-pointer py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                Full aggregate analysis details
+              </summary>
+              <div className="pt-2">
+                <AggregateValue value={study.latestRun.result} />
+              </div>
+            </details>
             <p className="break-all text-xs text-muted-foreground">
               Analyzed source digest: {study.latestRun.sourceSha256}
             </p>

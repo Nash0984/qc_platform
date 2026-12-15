@@ -319,6 +319,22 @@ export class DocumentService {
       detail,
     });
   }
+  /** Writes a success audit row for a document action the system takes on its own, with no person behind it (the start-up seed of default requirements). */
+  logSystem(
+    action: string,
+    rid: string | undefined,
+    detail: Record<string, unknown>,
+  ) {
+    return this.audit.append({
+      actorId: 'system',
+      actorRoles: [],
+      action,
+      resourceType: 'document',
+      resourceId: rid,
+      outcome: 'success',
+      detail,
+    });
+  }
   /** Denies unless a person holds `perm`. Also used by the requirement and retention services. */
   human(p: Principal, perm: string, action: string) {
     if (p.kind !== 'human' || !this.policy.has(p, perm))

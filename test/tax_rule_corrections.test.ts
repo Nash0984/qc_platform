@@ -197,6 +197,63 @@ test('tax correction predicates keep their year, scope, and exact one-cent bound
     check(caleitc, {adjustedGrossIncome: 3195001}, '2024-12-31'),
     false,
   );
+
+  // Verify all 15 resolved TY2025 state EITC & CalYCTC corrections
+  assert.equal(corrections.length, 21);
+  for (const st of ['dc', 'in', 'md', 'mi', 'nm', 'pa', 'va']) {
+    const stateAgi = record(`fr_state_${st}_tax_eitc_agi_ceiling`, 2025);
+    assert.ok(stateAgi, `missing TY2025 AGI ceiling for ${st}`);
+    assert.equal(
+      check(stateAgi, {
+        adjustedGrossIncome: 6155499,
+        filingStatus: 'single',
+        qualifyingChildCount: 3,
+      }),
+      true,
+    );
+    assert.equal(
+      check(stateAgi, {
+        adjustedGrossIncome: 6155500,
+        filingStatus: 'single',
+        qualifyingChildCount: 3,
+      }),
+      false,
+    );
+    assert.equal(
+      check(stateAgi, {
+        adjustedGrossIncome: 6867499,
+        filingStatus: 'married_joint',
+        qualifyingChildCount: 3,
+      }),
+      true,
+    );
+    assert.equal(
+      check(stateAgi, {
+        adjustedGrossIncome: 6867500,
+        filingStatus: 'married_joint',
+        qualifyingChildCount: 3,
+      }),
+      false,
+    );
+    assert.equal(
+      check(stateAgi, {
+        adjustedGrossIncome: 90000000,
+        filingStatus: 'single',
+        qualifyingChildCount: 2,
+      }),
+      true,
+    );
+  }
+  for (const st of ['ca', 'dc', 'in', 'md', 'nm', 'pa', 'va']) {
+    const stateEarned = record(`fr_state_${st}_tax_eitc_earned_income`, 2025);
+    assert.ok(stateEarned, `missing TY2025 earned income rule for ${st}`);
+    assert.equal(check(stateEarned, {earnedIncome: 1}), true);
+    assert.equal(check(stateEarned, {earnedIncome: 0}), false);
+  }
+  const yctcChild = record('fr_state_ca_tax_ctc_yctc_qualifying_child', 2025);
+  assert.ok(yctcChild);
+  assert.equal(check(yctcChild, {numberOfQualifyingChildren: 1}), true);
+  assert.equal(check(yctcChild, {numberOfQualifyingChildren: 0}), false);
 });
 
 test('the correction import proposes, approves, persists, repeats safely, and replays archived rules', async () => {
@@ -267,7 +324,11 @@ test('the correction import proposes, approves, persists, repeats safely, and re
   );
   assert.equal(loaded.status, 200, JSON.stringify(loaded.json));
   const bundle = loaded.json as {rules: RuleRecord[]; limitation: string};
-  assert.equal(bundle.rules.length, 6);
+  assert.equal(
+    bundle.rules.length,
+    19,
+    'returns all corrections whose jurisdiction is in the installed jurisdiction tree (21 total minus 2 IN rules)',
+  );
   assert.match(bundle.limitation, /does not install rules/);
 
   const selected = [

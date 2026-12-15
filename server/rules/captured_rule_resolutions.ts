@@ -43,6 +43,13 @@ const resolutionSchema = z
           relatedSourceVersions: z
             .array(z.string().regex(/^[a-f0-9]{64}$/))
             .max(100),
+          sourceReview: z
+            .object({
+              checkedAt: z.iso.date(),
+              checkedBy: z.string().min(1).max(200),
+            })
+            .strict()
+            .optional(),
           kind: z.enum(['test', 'computation', 'validation']),
           documentType: z.string().min(1).max(40),
           governingRole: z.enum(GOVERNING_ROLES),
@@ -61,7 +68,9 @@ const resolutionSchema = z
             )
             .default([]),
           reason: z.string().min(12).max(2000),
-          payload: z.record(z.string(), z.unknown()),
+          effectiveDate: z.iso.date().optional(),
+          expirationDate: z.iso.date().nullable().optional(),
+          payload: z.record(z.string(), z.unknown()).optional(),
           references: z.record(z.string(), z.string()).optional(),
           source: z
             .object({
@@ -72,7 +81,11 @@ const resolutionSchema = z
             })
             .strict(),
         })
-        .strict(),
+        .strict()
+        .refine(
+          item => Boolean(item.payload) !== Boolean(item.effectiveDate),
+          'Each policy resolution must provide either a replacement payload or a source-verified effectiveDate.',
+        ),
     ),
   })
   .strict();
@@ -95,6 +108,31 @@ export function resolveCapturedRules(
   const byVersion = new Map(rules.map(rule => [rule.versionSha256, rule]));
   const resolved = new Map<string, JawnarchCapturedRule>();
   for (const resolution of data.resolutions) {
+    const original = byVersion.get(resolution.sourceVersionSha256);
+    if (!original?.sourceRecordJson || !original.sourcePayloadSha256)
+      throw new Error(
+        `Policy resolution has no exact captured source: ${resolution.sourceVersionSha256}`,
+      );
+    const originalCapturedPayload = JSON.parse(
+      original.sourceRecordJson,
+    ) as Record<string, unknown>;
+    const payload: Record<string, unknown> = resolution.payload
+      ? resolution.payload
+      : {
+          ...originalCapturedPayload,
+          effectiveDate: resolution.effectiveDate,
+          ...(resolution.expirationDate !== undefined
+            ? {expirationDate: resolution.expirationDate}
+            : {}),
+        };
+    const expectedRuleId =
+      resolution.replacesRuleId ?? String(payload.id ?? '');
+    const expectedJurisdiction = String(
+      payload.jurisdictionCode ?? original.jurisdiction ?? '',
+    ).toUpperCase();
+    const expectedProgram = String(
+      payload.programCode ?? original.program ?? '',
+    ).toLowerCase();
     const versions = [
       resolution.sourceVersionSha256,
       ...resolution.relatedSourceVersions,
@@ -118,26 +156,41 @@ export function resolveCapturedRules(
         capturedRuleVersionHash(capturedPayload) !== version
       )
         throw new Error(`Policy resolution source bytes changed: ${version}`);
+      const isRelatedCopy = version !== resolution.sourceVersionSha256;
       if (
-        (resolution.replacesRuleId ?? resolution.payload.id) !==
-          source.ruleId ||
-        String(resolution.payload.jurisdictionCode).toUpperCase() !==
-          source.jurisdiction?.toUpperCase() ||
-        String(resolution.payload.programCode).toLowerCase() !==
-          source.program?.toLowerCase()
+        expectedRuleId !== source.ruleId ||
+        (source.jurisdiction != null &&
+          expectedJurisdiction !== source.jurisdiction.toUpperCase()) ||
+        (!isRelatedCopy && source.jurisdiction == null) ||
+        (source.program != null &&
+          expectedProgram !== source.program.toLowerCase()) ||
+        (!isRelatedCopy && source.program == null)
       )
         throw new Error(
           'A policy resolution cannot silently change its source rule, program or jurisdiction.',
         );
+      if (!resolution.payload && isRelatedCopy) {
+        const primaryLogic = String(
+          originalCapturedPayload.z3Logic ??
+            originalCapturedPayload.z3_logic ??
+            originalCapturedPayload.logic ??
+            '',
+        ).trim();
+        const relatedLogic = String(
+          capturedPayload.z3Logic ??
+            capturedPayload.z3_logic ??
+            capturedPayload.logic ??
+            '',
+        ).trim();
+        if (primaryLogic !== relatedLogic)
+          throw new Error(
+            `An effectiveDate-only resolution cannot overwrite differing Z3 logic on related source version ${version}; provide an explicit reviewed payload.`,
+          );
+      }
       return source;
     });
-    const original = byVersion.get(resolution.sourceVersionSha256);
-    if (!original?.sourceRecordJson || !original.sourcePayloadSha256)
-      throw new Error(
-        `Policy resolution has no exact captured source: ${resolution.sourceVersionSha256}`,
-      );
-    const payload = resolution.payload;
-    const jurisdiction = String(payload.jurisdictionCode).toUpperCase();
+    const sourceReview = resolution.sourceReview ?? data.sourceReview;
+    const jurisdiction = expectedJurisdiction;
     if (!currentJurisdictions().has(jurisdiction)) {
       for (const source of originals)
         resolved.set(source.versionSha256, {
@@ -224,8 +277,8 @@ export function resolveCapturedRules(
         documentType: resolution.documentType,
         url: resolution.source.url,
         readOnline: true,
-        retrievedAt: data.sourceReview.checkedAt,
-        reviewedBy: data.sourceReview.checkedBy,
+        retrievedAt: sourceReview.checkedAt,
+        reviewedBy: sourceReview.checkedBy,
         role: resolution.governingRole,
         roleExplanation: resolution.reason,
       },
@@ -235,8 +288,8 @@ export function resolveCapturedRules(
         documentType: source.documentType,
         url: source.url,
         readOnline: true,
-        retrievedAt: data.sourceReview.checkedAt,
-        reviewedBy: data.sourceReview.checkedBy,
+        retrievedAt: sourceReview.checkedAt,
+        reviewedBy: sourceReview.checkedBy,
         role: source.role,
         roleExplanation: source.roleExplanation,
       })),
@@ -257,8 +310,8 @@ export function resolveCapturedRules(
         snippetHash: createHash('sha256')
           .update(resolution.source.snippet)
           .digest('hex'),
-        verifiedAt: data.sourceReview.checkedAt,
-        verifiedBy: data.sourceReview.checkedBy,
+        verifiedAt: sourceReview.checkedAt,
+        verifiedBy: sourceReview.checkedBy,
         governing,
       },
       origin: {

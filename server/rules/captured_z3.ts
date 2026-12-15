@@ -15,6 +15,11 @@ import type {CapturedRuleSourceDetail} from './inventory.js';
 import {canonicalProgramOf, type CanonicalProgramMapping} from './inventory.js';
 import type {Expr, RuleRecord} from './types.js';
 import {currentJurisdictions} from './jurisdictions.js';
+import {
+  recoverSnippetEffectiveDate,
+  recoverSnippetTaxYear,
+  resolveLogicTemplateTokens,
+} from './captured_source_constants.js';
 
 export type SourceFactType = 'number' | 'boolean' | 'string';
 
@@ -27,6 +32,10 @@ export interface CapturedZ3RulePreview {
   sourceEffectiveFrom: string | null;
   sourceEffectiveTo: string | null;
   sourceTaxYear: number | null;
+  recoveredEffectiveDateConstant?: string;
+  recoveredLogicConstants?: {name: string; value: number}[];
+  conflictingEffectiveDateConstant?: {name: string; values: string[]};
+  conflictingTaxYearConstant?: {name: string; values: number[]};
   inputTypes: Record<string, SourceFactType>;
   sourceId: string;
   locator: string;
@@ -121,6 +130,63 @@ function sourceLogic(
   if (typeof value === 'string') return value.trim();
   if (Array.isArray(value)) return value.map(item => (item as string).trim());
   return null;
+}
+
+function resolvedSourceLogic(
+  record: Record<string, unknown>,
+  payload: Record<string, unknown>,
+): {
+  logic: string | string[];
+  resolvedConstants: {name: string; value: number}[];
+} | null {
+  const raw = sourceLogic(record, payload);
+  if (!raw) return null;
+  const resolved = new Map<string, number>();
+  const resolveOne = (entry: string): string => {
+    const result = resolveLogicTemplateTokens(entry);
+    if (result.conflictingConstant)
+      throw new CapturedZ3RuleError(
+        `The captured logic references "${result.conflictingConstant.name}", which has conflicting source definitions (${result.conflictingConstant.values.join(', ')}).`,
+      );
+    for (const item of result.resolvedConstants)
+      resolved.set(item.name, item.value);
+    return result.logic;
+  };
+  const logic = Array.isArray(raw) ? raw.map(resolveOne) : resolveOne(raw);
+  return {
+    logic,
+    resolvedConstants: [...resolved.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, value]) => ({name, value})),
+  };
+}
+
+function sourceSnippets(
+  record: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  detail: CapturedRuleSourceDetail,
+): string[] {
+  const snippets: string[] = [];
+  const pushFrom = (candidate: unknown) => {
+    if (!isObject(candidate)) return;
+    const nested = own(candidate, 'sourcePayload');
+    if (isObject(nested)) {
+      const snippet = own(nested, 'full_source_snippet');
+      if (typeof snippet === 'string' && snippet.trim()) snippets.push(snippet);
+    }
+    const direct = own(candidate, 'full_source_snippet');
+    if (typeof direct === 'string' && direct.trim()) snippets.push(direct);
+  };
+  pushFrom(payload);
+  pushFrom(record);
+  for (const copy of detail.sourceRecordCopies ?? []) {
+    try {
+      pushFrom(JSON.parse(copy.payloadJson));
+    } catch {
+      // Malformed copy JSON cannot supply recovered constants.
+    }
+  }
+  return snippets;
 }
 
 function sourceDate(
@@ -592,7 +658,7 @@ function inferTypes(
       'The captured logic contains a rule expression this tester cannot type.',
     );
   };
-  if (infer(expression) !== 'boolean')
+  if (infer(expression, 'boolean') !== 'boolean')
     throw new CapturedZ3RuleError(
       'The captured assertions do not produce a true/false result.',
     );
@@ -703,7 +769,7 @@ export function inspectCapturedZ3Rule(
   const sourceJurisdiction = sourceJurisdictionCode(wrapper, payload);
   const title = sourceRuleTitle(wrapper, payload);
   const citation = sourceCitation(wrapper, payload, title);
-  const logic = sourceLogic(wrapper, payload);
+  const logicInfo = resolvedSourceLogic(wrapper, payload);
   if (!ruleId || !/^[a-z][a-z0-9_.]{2,100}$/.test(ruleId))
     throw new CapturedZ3RuleError(
       'The captured rule identifier does not match the engine format.',
@@ -723,11 +789,59 @@ export function inspectCapturedZ3Rule(
     throw new CapturedZ3RuleError(
       'The captured rule has no usable citation field.',
     );
-  if (!logic)
+  if (!logicInfo)
     throw new CapturedZ3RuleError('The captured rule has no Z3 logic field.');
-  const sourceEffectiveFrom = sourceDate(wrapper, payload, 'effectiveDate');
+  let sourceEffectiveFrom = sourceDate(wrapper, payload, 'effectiveDate');
   const sourceEffectiveTo = sourceDate(wrapper, payload, 'expirationDate');
-  const taxYear = sourceTaxYear(wrapper, payload, sourceProgram ?? '');
+  let taxYear = sourceTaxYear(wrapper, payload, sourceProgram ?? '');
+  let recoveredEffectiveDateConstant: string | undefined;
+  let conflictingEffectiveDateConstant:
+    | {name: string; values: string[]}
+    | undefined;
+  let conflictingTaxYearConstant: {name: string; values: number[]} | undefined;
+  if (!sourceEffectiveFrom || !taxYear) {
+    const snippets = sourceSnippets(wrapper, payload, detail);
+    if (!sourceEffectiveFrom) {
+      for (const snippet of snippets) {
+        const recovered = recoverSnippetEffectiveDate(snippet);
+        if (recovered.status === 'resolved') {
+          sourceEffectiveFrom = recovered.date;
+          recoveredEffectiveDateConstant = recovered.constantName;
+          break;
+        }
+        if (recovered.status === 'conflicting') {
+          conflictingEffectiveDateConstant = {
+            name: recovered.constantName,
+            values: recovered.values,
+          };
+        }
+      }
+    }
+    if (!taxYear) {
+      const canonicalProgram = canonicalProgramOf(
+        sourceProgram ?? '',
+      ).canonicalProgram;
+      const isTaxProgram =
+        /^(?:tax_|tax$|aotc$|llc$|eitc$|vita$)/i.test(
+          (sourceProgram ?? '').trim(),
+        ) || /(?:tax|credit)/i.test(canonicalProgram);
+      if (isTaxProgram) {
+        for (const snippet of snippets) {
+          const recovered = recoverSnippetTaxYear(snippet);
+          if (recovered.status === 'resolved') {
+            taxYear = recovered.year;
+            break;
+          }
+          if (recovered.status === 'conflicting') {
+            conflictingTaxYearConstant = {
+              name: recovered.constantName,
+              values: recovered.values,
+            };
+          }
+        }
+      }
+    }
+  }
   if (
     sourceEffectiveFrom &&
     sourceEffectiveTo &&
@@ -737,7 +851,7 @@ export function inspectCapturedZ3Rule(
       'The captured source expiration date precedes its effective date.',
     );
   const declared = new Map<string, SourceFactType>();
-  const expr = parseSourceLogic(logic, declared);
+  const expr = parseSourceLogic(logicInfo.logic, declared);
   const inputTypes = inferTypes(expr, declared);
   return {
     ruleId,
@@ -748,6 +862,14 @@ export function inspectCapturedZ3Rule(
     sourceEffectiveFrom,
     sourceEffectiveTo,
     sourceTaxYear: taxYear,
+    ...(recoveredEffectiveDateConstant ? {recoveredEffectiveDateConstant} : {}),
+    ...(logicInfo.resolvedConstants.length
+      ? {recoveredLogicConstants: logicInfo.resolvedConstants}
+      : {}),
+    ...(conflictingEffectiveDateConstant
+      ? {conflictingEffectiveDateConstant}
+      : {}),
+    ...(conflictingTaxYearConstant ? {conflictingTaxYearConstant} : {}),
     inputTypes,
     sourceId: detail.sourceId,
     locator: detail.locator,
@@ -777,7 +899,7 @@ export function compileCapturedZ3Rule(
     sourceString(wrapper, payload, 'description') ??
     'Test-only evaluation of a captured source expression.';
   const ruleType = sourceString(wrapper, payload, 'ruleType');
-  const expr = parseSourceLogic(sourceLogic(wrapper, payload)!);
+  const expr = parseSourceLogic(resolvedSourceLogic(wrapper, payload)!.logic);
   const rule: RuleRecord = {
     id: preview.ruleId,
     jurisdiction: preview.jurisdiction,
@@ -852,13 +974,26 @@ export function prepareCapturedZ3RuleProposal(
         'The captured program label has no approved mapping in the source register.',
       programMapping,
     };
-  if (!preview.sourceEffectiveFrom && !preview.sourceTaxYear)
+  if (!preview.sourceEffectiveFrom && !preview.sourceTaxYear) {
+    if (preview.conflictingEffectiveDateConstant)
+      return {
+        available: false,
+        reason: `The captured source references effective-date constant "${preview.conflictingEffectiveDateConstant.name}", which has conflicting definitions across captured revisions (${preview.conflictingEffectiveDateConstant.values.join(', ')}).`,
+        programMapping,
+      };
+    if (preview.conflictingTaxYearConstant)
+      return {
+        available: false,
+        reason: `The captured source references tax-year constant "${preview.conflictingTaxYearConstant.name}", which has conflicting definitions across captured revisions (${preview.conflictingTaxYearConstant.values.join(', ')}).`,
+        programMapping,
+      };
     return {
       available: false,
       reason:
         'The captured source has no effective start date. A test date cannot fill that legal evidence gap.',
       programMapping,
     };
+  }
 
   const from = preview.sourceEffectiveFrom ?? `${preview.sourceTaxYear}-01-01`;
   const to =
@@ -881,6 +1016,18 @@ export function prepareCapturedZ3RuleProposal(
       `Source program label "${preview.program}" maps to "${programMapping.canonicalProgram}" (${programMapping.mappingBasis}).`,
       `Source occurrence: ${preview.sourceId} ${preview.locator}#${preview.jsonPointer}.`,
       `Captured payload SHA-256: ${preview.contentSha256}.`,
+      ...(preview.recoveredEffectiveDateConstant
+        ? [
+            `Effective start ${from} recovered from unanimous captured source constant ${preview.recoveredEffectiveDateConstant} without altering the captured payload.`,
+          ]
+        : []),
+      ...(preview.recoveredLogicConstants?.length
+        ? [
+            `Template constants resolved from unanimous captured source definitions without eval: ${preview.recoveredLogicConstants
+              .map(item => `${item.name}=${item.value}`)
+              .join(', ')}.`,
+          ]
+        : []),
       ...(sourceTaxYearScoped
         ? [
             `The source explicitly identifies tax year ${preview.sourceTaxYear}; this version is limited to that tax year.`,

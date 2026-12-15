@@ -11,6 +11,10 @@
  * Source records are data only. This module never evaluates source code or
  * writes rule records; approved proposals still use RuleChangeService.
  */
+import {
+  referenceDataPath,
+  referenceDataRoot,
+} from '../reference_data_storage/reference_data_location.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
@@ -106,6 +110,7 @@ let captured:
     }
   | undefined;
 let capturedTree: ReturnType<typeof currentJurisdictions> | undefined;
+let capturedRoot: string | undefined;
 
 export function capturedPayloadHash(payload: Record<string, unknown>): string {
   return createHash('sha256').update(canonicalJson(payload)).digest('hex');
@@ -192,12 +197,16 @@ function sourceDetail(
 }
 
 function load(): NonNullable<typeof captured> {
-  if (captured && capturedTree === currentJurisdictions()) return captured;
+  if (
+    captured &&
+    capturedTree === currentJurisdictions() &&
+    capturedRoot === referenceDataRoot()
+  )
+    return captured;
   const raw: unknown = JSON.parse(
     readFileSync(
-      new URL(
-        '../../research/rules-mining/jawnarch-axioms/registry-rules.json',
-        import.meta.url,
+      referenceDataPath(
+        'research/rules-mining/jawnarch-axioms/registry-rules.json',
       ),
       'utf8',
     ),
@@ -291,6 +300,7 @@ function load(): NonNullable<typeof captured> {
     rules,
   };
   capturedTree = currentJurisdictions();
+  capturedRoot = referenceDataRoot();
   return captured;
 }
 

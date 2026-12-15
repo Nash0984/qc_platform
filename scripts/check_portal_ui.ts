@@ -9,10 +9,11 @@
  * Data handled: reads portal source files only; reports file names and line numbers, never personal data.
  * Access: run by a developer, the test suite or CI from the repository root; needs read access (write access to the baseline with --write-baseline) and no credentials. Options: --root DIR (default the current folder), --baseline FILE (default scripts/portal_ui_baseline.json under the root).
  */
-import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
-import {join, relative, resolve, sep} from 'node:path';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
+import {join} from 'node:path';
 import {format, resolveConfig} from 'prettier';
 import ts from 'typescript';
+import {runGuard} from './ratchet.js';
 
 /** The categories, in the order the baseline lists them. Each says what to use instead; the text is shown to the person who added the count. */
 export const CATEGORIES = {
@@ -338,45 +339,16 @@ export async function baselineText(counts: Counts): Promise<string> {
   return format(JSON.stringify(body), {...options, parser: 'json'});
 }
 
-function option(args: string[], name: string): string | undefined {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
-}
-
-async function main(args: string[]) {
-  const root = resolve(option(args, '--root') ?? '.');
-  const baselineFile = resolve(
-    option(args, '--baseline') ?? join(root, 'scripts/portal_ui_baseline.json'),
-  );
-  const counts = scan(root);
-  if (args.includes('--write-baseline')) {
-    writeFileSync(baselineFile, await baselineText(counts));
-    console.log(
-      `check:ui: wrote ${relative(process.cwd(), baselineFile).split(sep).join('/')}`,
-    );
-    return;
-  }
-  if (!existsSync(baselineFile)) {
-    console.error(
-      `check:ui: no baseline at ${baselineFile}. Create it with npm run check:ui -- --write-baseline.`,
-    );
-    process.exit(1);
-  }
-  const baseline = JSON.parse(readFileSync(baselineFile, 'utf8')) as Baseline;
-  const {failures, reminder} = compare(counts, baseline);
-  if (failures.length) {
-    for (const f of failures) console.error(f);
-    console.error(
-      `check:ui: ${failures.length} place(s) above the baseline. Fix them, or ask the owner before raising the baseline.`,
-    );
-    process.exit(1);
-  }
-  if (reminder) console.log(reminder);
-  const total = Object.values(counts).reduce((n, c) => n + c.count, 0);
-  console.log(
-    `check:ui: ok (${total} uses over ${Object.keys(CATEGORIES).length} categories, none above the baseline)`,
-  );
-}
+const guard = {
+  name: 'check:ui',
+  baselineFile: 'scripts/portal_ui_baseline.json',
+  unit: 'place(s)',
+  scan,
+  compare,
+  baselineText,
+  summary: (counts: Counts) =>
+    `ok (${Object.values(counts).reduce((n, c) => n + c.count, 0)} uses over ${Object.keys(CATEGORIES).length} categories, none above the baseline)`,
+};
 
 if (process.argv[1]?.endsWith('check_portal_ui.ts'))
-  await main(process.argv.slice(2));
+  await runGuard(guard, process.argv.slice(2));

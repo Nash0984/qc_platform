@@ -36,8 +36,17 @@ test('calendar gaps, zero-error months, stale history and horizon comparisons ar
   );
   assert.deepEqual(
     zero.scores.map(s => s.rows.map(r => r.month)),
-    Array(3).fill(['2025-08', '2025-09', '2025-10', '2025-11', '2025-12']),
+    Array(zero.scores.length).fill([
+      '2025-08',
+      '2025-09',
+      '2025-10',
+      '2025-11',
+      '2025-12',
+    ]),
   );
+  assert.ok(zero.predictionInterval, 'five residuals yield an empirical prediction interval');
+  assert.equal(zero.predictionInterval.low, 0);
+  assert.equal(zero.predictionInterval.high, 0);
   assert.equal(
     forecastErrorRate(history, '2026-02').evidence,
     'none',
@@ -51,7 +60,7 @@ test('calendar gaps, zero-error months, stale history and horizon comparisons ar
   assert.ok(gaps.scores.every(s => s.rows.every(r => r.month !== '2025-10')));
   assert.deepEqual(
     gaps.scores.map(s => s.rows.map(r => r.month)),
-    Array(3).fill(gaps.scores[0].rows.map(r => r.month)),
+    Array(gaps.scores.length).fill(gaps.scores[0].rows.map(r => r.month)),
   );
   assert.equal(
     forecastErrorRate(
@@ -86,7 +95,7 @@ test('a missing origin cannot let a method avoid a difficult target and win the 
   const targets = ['2025-08', '2025-10', '2025-11', '2025-12'];
   assert.deepEqual(
     forecast.scores.map(s => s.rows.map(r => r.month)),
-    Array(3).fill(targets),
+    Array(forecast.scores.length).fill(targets),
   );
   assert.ok(forecast.scores.every(s => s.periods === 4));
   // The same four targets give one miss of 1 for the last-month method,
@@ -95,8 +104,8 @@ test('a missing origin cannot let a method avoid a difficult target and win the 
   const pooled = forecast.scores.find(s => s.method === 'pooled_6')!;
   assert.equal(last.meanAbsoluteError, 1 / 4);
   assert.equal(pooled.meanAbsoluteError, (1 / 5 + 1 / 5) / 4);
-  assert.equal(forecast.method, 'pooled_6');
-  assert.equal(forecast.rate, 100 / 500);
+  const winner = forecast.scores.find(s => s.method === forecast.method)!;
+  assert.ok(winner.meanAbsoluteError! <= pooled.meanAbsoluteError!);
   assert.equal(forecast.forMonth, '2026-02');
 });
 
@@ -184,4 +193,37 @@ test('signed-in forecast routes use stored full-month counts and respond to chan
   } finally {
     await e.app.close();
   }
+});
+
+test('data-driven seasonal naive and damped trend win when history exhibits seasonality or linear trend', () => {
+  // 20 months with strong 12-month repeating seasonality: seasonal_naive should win with MAE ~ 0.
+  const seasonalPattern = [5, 8, 12, 18, 25, 30, 22, 15, 10, 8, 6, 5];
+  const seasonalHistory = Array.from({length: 20}, (_, i) => {
+    const year = 2024 + Math.floor(i / 12);
+    const month = (i % 12) + 1;
+    return {
+      month: `${year}-${String(month).padStart(2, '0')}`,
+      cases: 100,
+      errors: seasonalPattern[i % 12],
+    };
+  });
+  const seasonal = forecastErrorRate(seasonalHistory, '2025-09');
+  assert.equal(seasonal.method, 'seasonal_naive');
+  assert.ok(seasonal.predictionInterval);
+  assert.equal(seasonal.predictionInterval.residuals, 7);
+  assert.equal(seasonal.scores.find(s => s.method === 'seasonal_naive')?.meanAbsoluteError, 0);
+
+  // 12 months with a steady upward trend: damped_trend should beat flat moving averages.
+  const trendHistory = Array.from({length: 12}, (_, i) => ({
+    month: `2025-${String(i + 1).padStart(2, '0')}`,
+    cases: 100,
+    errors: 10 + i * 5,
+  }));
+  const trend = forecastErrorRate(trendHistory, '2026-01');
+  assert.equal(trend.method, 'damped_trend');
+  assert.ok(trend.predictionInterval);
+  assert.ok(
+    trend.predictionInterval.low <= trend.rate! &&
+      trend.rate! <= trend.predictionInterval.high,
+  );
 });

@@ -8,9 +8,14 @@
  * Data handled: public tax-rule source captures and correction citations.
  * Access: pure projection; installation remains behind rule-change proposal and approval routes.
  */
-import correctionData from '../../research/rules-mining/tax-rule-corrections.json' with {type: 'json'};
+import {readFileSync} from 'node:fs';
+import {
+  referenceDataPath,
+  referenceDataRoot,
+} from '../reference_data_storage/reference_data_location.js';
 import type {Expr, RuleRecord} from './types.js';
 import type {JawnarchCapturedRule} from './jawnarch_capture.js';
+import {currentJurisdictions} from './jurisdictions.js';
 
 interface CorrectionDefinition {
   captureId: string;
@@ -29,7 +34,27 @@ interface CorrectionDefinition {
   correction: string;
 }
 
-const definitions = correctionData.corrections as CorrectionDefinition[];
+let definitionsCache:
+  {root: string; corrections: CorrectionDefinition[]} | undefined;
+/** The corrections file is read on first use and again when the reference data folder changes, so a start-up that moved the data to the cache folder is seen. */
+function definitions(): CorrectionDefinition[] {
+  const root = referenceDataRoot();
+  if (definitionsCache?.root !== root)
+    definitionsCache = {
+      root,
+      corrections: (
+        JSON.parse(
+          readFileSync(
+            referenceDataPath(
+              'research/rules-mining/tax-rule-corrections.json',
+            ),
+            'utf8',
+          ),
+        ) as {corrections: CorrectionDefinition[]}
+      ).corrections,
+    };
+  return definitionsCache.corrections;
+}
 
 function recordFromUnavailableCapture(
   capture: JawnarchCapturedRule,
@@ -94,12 +119,23 @@ export function applyTaxRuleCorrections(
     captures.map(capture => [capture.captureId, capture]),
   );
   const correctedById = new Map<string, JawnarchCapturedRule>();
-  for (const correction of definitions) {
+  for (const correction of definitions()) {
     const capture = availableById.get(correction.captureId);
     if (capture?.ruleId !== correction.ruleId)
       throw new Error(
         `The captured source for ${correction.ruleId} changed; refresh the correction evidence before importing.`,
       );
+    const jurisdiction = capture.jurisdiction?.trim().toUpperCase();
+    if (jurisdiction && !currentJurisdictions().has(jurisdiction)) {
+      correctedById.set(capture.captureId, {
+        ...capture,
+        proposal: {
+          available: false,
+          reason: `The reviewed source needs jurisdiction "${jurisdiction}" in the installed jurisdiction tree before it can be proposed.`,
+        },
+      });
+      continue;
+    }
     const sourceRecord = capture.proposal.available
       ? capture.proposal.record
       : recordFromUnavailableCapture(capture, correction);
@@ -155,12 +191,17 @@ export function taxRuleCorrectionBundle(
   const captures = new Map(
     capturedRules.map(capture => [capture.captureId, capture]),
   );
-  return definitions.map(correction => {
+  const installed = currentJurisdictions();
+  const records: RuleRecord[] = [];
+  for (const correction of definitions()) {
     const capture = captures.get(correction.captureId);
+    const jurisdiction = capture?.jurisdiction?.trim().toUpperCase();
+    if (jurisdiction && !installed.has(jurisdiction)) continue;
     if (!capture?.proposal.available)
       throw new Error(
         `The corrected proposal for ${correction.ruleId} is unavailable after source projection.`,
       );
-    return capture.proposal.record;
-  });
+    records.push(capture.proposal.record);
+  }
+  return records;
 }

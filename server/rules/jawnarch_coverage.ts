@@ -10,6 +10,10 @@
  * Source files are read as JSON data only. Counts distinguish source presence
  * from import readiness, activation, and case binding.
  */
+import {
+  referenceDataPath,
+  referenceDataRoot,
+} from '../reference_data_storage/reference_data_location.js';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
@@ -62,6 +66,7 @@ interface CapturedSourceRow {
   ready?: boolean;
 }
 
+let cachedRoot: string | undefined;
 let cached:
   | {
       capture: {
@@ -86,7 +91,7 @@ let cached:
 
 function readSourceSet(relativePath: string) {
   const raw: unknown = JSON.parse(
-    readFileSync(new URL(relativePath, import.meta.url), 'utf8'),
+    readFileSync(referenceDataPath(relativePath), 'utf8'),
   );
   const parsed = sourceSetSchema.safeParse(raw);
   if (!parsed.success)
@@ -160,35 +165,46 @@ function signature(row: CapturedSourceRow): string {
 }
 
 function loadSourceCoverage(): NonNullable<typeof cached> {
-  if (cached) return cached;
+  if (cached && cachedRoot === referenceDataRoot()) return cached;
   const registry = jawnarchCapturedAxioms();
   const registrySource = readSourceSet(
-    '../../research/rules-mining/jawnarch-axioms/registry-rules.json',
+    'research/rules-mining/jawnarch-axioms/registry-rules.json',
   );
   const workbookZ3 = readSourceSet(
-    '../../research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json',
+    'research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json',
   );
   const ontology = readSourceSet(
-    '../../research/rules-mining/jawnarch-axioms/ontology-rules.json',
+    'research/rules-mining/jawnarch-axioms/ontology-rules.json',
   );
   const workbookOntology = readSourceSet(
-    '../../research/rules-mining/jawnarch-axioms/workbook-ontology-axioms-ae6da139aef0.json',
+    'research/rules-mining/jawnarch-axioms/workbook-ontology-axioms-ae6da139aef0.json',
   );
   const captureFiles = JSON.parse(
     readFileSync(
-      new URL(
-        '../../research/rules-mining/jawnarch-axioms/source-occurrences.json',
-        import.meta.url,
+      referenceDataPath(
+        'research/rules-mining/jawnarch-axioms/source-occurrences.json',
       ),
       'utf8',
     ),
   ) as Record<string, unknown>;
-  const readiness = new Map(
-    jawnarchAllZ3Axioms().rules.map(rule => [
-      rule.versionSha256,
-      rule.proposal.available,
-    ]),
-  );
+  const readiness = new Map<string, boolean>();
+  for (const rule of jawnarchAllZ3Axioms().rules) {
+    readiness.set(rule.versionSha256, rule.proposal.available);
+    for (const copy of rule.sourceRecordCopies ?? []) {
+      try {
+        const copyPayload = JSON.parse(copy.payloadJson) as Record<
+          string,
+          unknown
+        >;
+        readiness.set(
+          capturedRuleVersionHash(copyPayload),
+          rule.proposal.available,
+        );
+      } catch {
+        // Ignore unparseable copy JSON; primary versionSha256 remains indexed.
+      }
+    }
+  }
   const registryRows: CapturedSourceRow[] = registrySource.rules.map(row => {
     const payload = row.payload;
     const sourceKey = row.sourceKey;
@@ -354,6 +370,7 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
       occurrences: federalEitcRows.length,
     },
   ];
+  cachedRoot = referenceDataRoot();
   cached = {
     capture: {
       branchCount: Number(captureFiles.branchCount ?? 0),

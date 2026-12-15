@@ -14,6 +14,10 @@ import {loadLabelledCases} from './labelled_cases.js';
 import {elementLabel, elementOutcomeKnown} from './second_look_elements.js';
 import {backtest} from './second_look_backtest.js';
 import {indexRules, loadDeliveredList} from './second_look_rules.js';
+import {
+  evaluateFeatureDrift,
+  evaluateOngoingFairness,
+} from './model_drift.js';
 import {DomainError} from './errors.js';
 export {
   evaluateAdvisoryImpact,
@@ -62,11 +66,19 @@ export async function evaluateClosedQcVersion(
     cfg.brand.jurisdictionId,
     cfg.solverTimeoutMs,
   );
-  const labelled = await loadLabelledCases(db, cfg.agencyId, qc, {
-    fromMonth: `${Number(year) + 1}-01`,
-    closedAfter: version.approvedAt,
-    errorLabel: cfg.qcSafeguards?.errorLabel ?? 'fns',
-  });
+  const errorLabel = cfg.qcSafeguards?.errorLabel ?? 'fns';
+  const [labelled, baselineLabelled] = await Promise.all([
+    loadLabelledCases(db, cfg.agencyId, qc, {
+      fromMonth: `${Number(year) + 1}-01`,
+      closedAfter: version.approvedAt,
+      errorLabel,
+    }),
+    loadLabelledCases(db, cfg.agencyId, qc, {
+      fromMonth: `${year}-01`,
+      toMonth: `${year}-12`,
+      errorLabel,
+    }),
+  ]);
   const unknownElementOutcomes = version.elementCode
     ? labelled.cases.filter(c => !elementOutcomeKnown(c)).length
     : 0;
@@ -75,12 +87,19 @@ export async function evaluateClosedQcVersion(
         .filter(elementOutcomeKnown)
         .map(c => elementLabel(c, version.elementCode!))
     : labelled.cases;
+  const baselineCases = version.elementCode
+    ? baselineLabelled.cases
+        .filter(elementOutcomeKnown)
+        .map(c => elementLabel(c, version.elementCode!))
+    : baselineLabelled.cases;
   const index = indexRules(list, version.roles);
   return {
     afterMonth: `${year}-12`,
     metrics: backtest(cases, index),
     unknownElementOutcomes,
     skipped: labelled.skipped,
+    featureDrift: evaluateFeatureDrift(baselineCases, cases),
+    ongoingFairness: evaluateOngoingFairness(cases, index),
     months: [...new Set(cases.map(c => c.month))].sort().map(month => ({
       month,
       metrics: backtest(

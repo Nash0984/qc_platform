@@ -1614,6 +1614,15 @@ function TrainingTab({
   onUseCandidate: (run: CandidateReview) => void;
 }) {
   const runs = useApi<TrainingRun[]>('/api/second-look/training');
+  const readiness = useApi<{
+    ready: boolean;
+    missingRequirements: string[];
+    totalEligibleCases: number;
+    totalErrors: number;
+    years: {year: string; nCases: number; nErrors: number}[];
+    elementsTotal: number;
+    elementsWithKnownErrors: number;
+  }>('/api/second-look/training/readiness');
   const reference = useApi<PublicReferenceSource>(
     has('second_look:train') || has('second_look:configure')
       ? '/api/second-look/training/reference'
@@ -1659,6 +1668,32 @@ function TrainingTab({
         sample year. A candidate is never activated by training; it needs the
         existing evidence and human approval process.
       </Banner>
+      {readiness.data && (
+        <Panel
+          title="Pre-flight training readiness"
+          hint="Checks eligible closed random SNAP QC reviews by sample year and error element before starting a training run."
+        >
+          <p className="text-sm">
+            <b>Status:</b>{' '}
+            {readiness.data.ready
+              ? 'Ready to train a local candidate.'
+              : 'Not yet ready for a general candidate.'}{' '}
+            {readiness.data.totalEligibleCases} eligible closed reviews (
+            {readiness.data.totalErrors} errors) across{' '}
+            {readiness.data.years.length} sample year(s);{' '}
+            {readiness.data.elementsWithKnownErrors} of{' '}
+            {readiness.data.elementsTotal} FNS-380-1 elements have recorded
+            errors.
+          </p>
+          {readiness.data.missingRequirements.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-sm text-muted-foreground">
+              {readiness.data.missingRequirements.map(req => (
+                <li key={req}>{req}</li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
       {mayTrain && (
         <Panel
           title="Train from completed reviews"

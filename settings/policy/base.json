@@ -808,7 +808,25 @@
     "maxPassages": 6
   },
   "documents": {
-    "maxUploadBytes": 2000000
+    "maxUploadBytes": 2000000,
+    "requirementDefaults": [
+      {
+        "code": "INCOME.RECENT_30",
+        "kind": "income",
+        "title": "Recent proof of income",
+        "plainLanguage": "Send proof of the income you got in the last 30 days, such as pay stubs.",
+        "acceptedTypes": [
+          "PAYSTUB",
+          "SSA_AWARD_LETTER",
+          "UNEMPLOYMENT_STATEMENT",
+          "SELF_EMPLOYMENT_LEDGER"
+        ],
+        "maxAgeDays": 30,
+        "basis": "7 CFR 273.10(c)(1)(ii)",
+        "sourceId": "ecfr-7cfr-273",
+        "quote": "Income received during the past 30 days shall be used as an indicator of the income that is and will be available to the household during the certification period."
+      }
+    ]
   },
   "accountManagement": {
     "$note": "NIST 800-53 AC-2 with FedRAMP Moderate values: switch off after 90 days unused, warn 14 and 3 days before (AC-2(3)(d)); tell the security manager about account changes within 8 hours (AC-2(h)); review privileged access every 3 months and the rest every 12 (AC-2(j)); report unusual use of privileged accounts to the ISSO role (AC-2(12)). Each agency sets its own time zone and work hours.",

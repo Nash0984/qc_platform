@@ -68,14 +68,29 @@ export default function Rules() {
         sub="Every rule the review uses, where it comes from, and how far it has been checked against that source. Versions from each jurisdiction (Federal, State, territory, tribal nation, county or city) are kept side by side with their effective dates."
       />
       {S.me?.softwareOwner?.enabled && (
-        <details className="mb-4">
-          <summary>Delivered policy package</summary>
-          <PolicyPackageImport
-            onInstalled={() => {
-              location.reload();
-            }}
-          />
-        </details>
+        <>
+          <details className="mb-4">
+            <summary>Delivered policy package</summary>
+            <PolicyPackageImport
+              onInstalled={() => {
+                location.reload();
+              }}
+            />
+          </details>
+          <details className="mb-4">
+            <summary>Captured rules corpus</summary>
+            <PolicyPackageImport
+              endpoint="/api/captured-policy-package"
+              title="Review captured rules for import"
+              description="This package contains executable proposals prepared from captured registry and workbook sources, plus separately packaged education-credit rules. It is not the full source corpus. Importing adds missing rules, preserves existing rules, and records the action in the audit trail. Active rules can affect QC calculations, so review the counts and conflicts before approving."
+              approvalLabel="I approve importing the captured rules package into this agency database."
+              importLabel="Import captured policy rules"
+              onInstalled={() => {
+                location.reload();
+              }}
+            />
+          </details>
+        </>
       )}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start">

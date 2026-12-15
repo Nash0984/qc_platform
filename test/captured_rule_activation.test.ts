@@ -52,8 +52,20 @@ test('corrected federal sources activate through actual owner sign-in and preser
     await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, account.email);
     const owner = await account.signIn();
     await e.stepUp(account.email, owner);
+    const federalCorrectionIds = new Set([
+      medicaidWorkRuleId,
+      medicaidExclusionRuleId,
+      'fr_fed_snap_state_cost_sharing_hr1',
+      'fr_fed_abawd_3month_limit',
+      'fr_fed_snap_sua_internet_exclusion_10104',
+      'snap.validation.state_benefit_cost_share',
+    ]);
     const corrections = jawnarchPolicyPackage()
-      .rules.filter(rule => rule.source.verifiedBy?.startsWith('Replit Agent'))
+      .rules.filter(
+        rule =>
+          federalCorrectionIds.has(rule.id) &&
+          rule.source.verifiedBy?.startsWith('Replit Agent'),
+      )
       .sort(
         (a, b) =>
           Number(b.kind === 'computation') - Number(a.kind === 'computation'),
@@ -154,9 +166,21 @@ test('the installer refuses to replace previously installed uncorrected sources 
       readJurisdictionFile().map(jurisdiction => jurisdiction.id),
     );
     const pkg = jawnarchPolicyPackage();
+    const federalCorrectionIds = new Set([
+      medicaidWorkRuleId,
+      medicaidExclusionRuleId,
+      'fr_fed_snap_state_cost_sharing_hr1',
+      'fr_fed_abawd_3month_limit',
+      'fr_fed_snap_sua_internet_exclusion_10104',
+      'snap.validation.state_benefit_cost_share',
+    ]);
     const correctedSourceIds = new Set(
       pkg.rules
-        .filter(rule => rule.source.verifiedBy?.startsWith('Replit Agent'))
+        .filter(
+          rule =>
+            federalCorrectionIds.has(rule.id) &&
+            rule.source.verifiedBy?.startsWith('Replit Agent'),
+        )
         .flatMap(rule => [rule.id, 'fr_fed_snap_work_verification_hr1']),
     );
     const originalsByKey = new Map<string, (typeof pkg.rules)[number]>();
