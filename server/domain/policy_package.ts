@@ -87,6 +87,7 @@ export async function installPolicyPackage(
   digest: string,
   path: 'deployment' | 'owner',
   pkg = deliveredPolicyPackage(),
+  source: 'delivered' | 'captured_corpus' = 'delivered',
 ): Promise<{inserted: number; digest: string; notify: () => void}> {
   // Revalidate an internal supplied package too; a digest is not validation.
   const checked = validatedPolicyPackage(pkg.rules, pkg.jurisdictions);
@@ -188,7 +189,12 @@ export async function installPolicyPackage(
     resourceType: 'policy_package',
     resourceId: pkg.digest,
     outcome: 'success',
-    detail: {path, inserted: added.rows.length, total: pkg.rules.length},
+    detail: {
+      path,
+      source,
+      inserted: added.rows.length,
+      total: pkg.rules.length,
+    },
   });
   return {
     inserted: added.rows.length,

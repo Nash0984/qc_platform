@@ -17,6 +17,7 @@ import {
   deliveredPolicyPackage,
   installPolicyPackage,
 } from '../server/domain/policy_package.js';
+import {jawnarchPolicyPackage} from '../server/rules/jawnarch_policy_package.js';
 
 async function ownerWorld() {
   const e = await apiEnv(cfg => {
@@ -194,6 +195,60 @@ test('a failed audit write rolls back the complete policy installation', async (
       (await e.db.query('SELECT id FROM jurisdictions')).rows.length,
       0,
     );
+  } finally {
+    await e.app.close();
+  }
+});
+
+test('the captured corpus package is owner-reviewed, audited, and excludes unresolved versions', async () => {
+  const {e, jar} = await ownerWorld();
+  try {
+    const pkg = jawnarchPolicyPackage();
+    assert.equal(
+      (await e.call({}, 'GET', '/api/captured-policy-package')).status,
+      401,
+    );
+    const preview = await e.call(jar, 'GET', '/api/captured-policy-package');
+    assert.equal(preview.status, 200);
+    assert.deepEqual(preview.json, {
+      digest: pkg.digest,
+      total: pkg.rules.length,
+      missing: pkg.rules.length,
+      conflicts: [],
+      active: pkg.accounting.active,
+      draft: pkg.accounting.draft,
+      unresolved: pkg.accounting.unresolved.length,
+      sourceVersionsResolved: pkg.accounting.resolvedSourceVersions,
+      reusedEducationRules: pkg.accounting.reusedEducationRules,
+    });
+
+    const imported = await e.call(
+      jar,
+      'POST',
+      '/api/captured-policy-package/import',
+      {digest: pkg.digest},
+    );
+    assert.equal(imported.status, 200, JSON.stringify(imported.json));
+    assert.deepEqual(
+      (
+        await e.db.query<{status: string; count: number}>(
+          'SELECT status,count(*)::int AS count FROM rule_records GROUP BY status ORDER BY status',
+        )
+      ).rows,
+      [
+        {status: 'active', count: pkg.accounting.active},
+        {status: 'draft', count: pkg.accounting.draft},
+      ],
+    );
+    assert.equal(
+      (
+        await e.db.query<{source: string}>(
+          "SELECT detail::jsonb->>'source' AS source FROM audit_log WHERE action='policy.package.import'",
+        )
+      ).rows[0].source,
+      'captured_corpus',
+    );
+    assert.equal((await e.audit.verify()).ok, true);
   } finally {
     await e.app.close();
   }
