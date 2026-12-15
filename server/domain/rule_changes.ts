@@ -99,7 +99,7 @@ export const ProposedRuleSchema = z
         /^[A-Za-z0-9_-]{2,40}$/,
         'Use a jurisdiction id from the jurisdiction list, such as US or MD',
       ),
-    program: text(40).min(1),
+    program: text(80).min(1),
     kind: z.enum(KINDS),
     title: text(200).min(3),
     description: text(2000).optional(),

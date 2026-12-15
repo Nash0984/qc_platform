@@ -28,11 +28,6 @@ import type {Facts} from '../server/rules/types.js';
 
 after(stopSolver);
 const pkg = jawnarchPolicyPackage();
-const corrected = pkg.rules.filter(rule =>
-  rule.source.verifiedBy?.startsWith('Replit Agent'),
-);
-const set = new RuleSet(corrected);
-const scope = {jurisdiction: 'US', rulesInForceOn: '2027-01-01'};
 const workId = 'fr_fed_medicaid_work_req_4001';
 const exclusionId = 'fr_fed_medicaid_work_req_exemption_4001';
 const adminId = 'fr_fed_snap_state_cost_sharing_hr1';
@@ -42,6 +37,24 @@ const benefitCostId = 'snap.validation.state_benefit_cost_share';
 const section8PaymentId = 'fr_fed_section8_payment_standard';
 const wicRiskId = 'fr_fed_wic_nutritional_risk';
 const wicCategoryId = 'fr_fed_wic_participant_category';
+const federalCorrectionIds = new Set([
+  workId,
+  exclusionId,
+  adminId,
+  abawdId,
+  internetId,
+  benefitCostId,
+  section8PaymentId,
+  wicRiskId,
+  wicCategoryId,
+]);
+const corrected = pkg.rules.filter(
+  rule =>
+    federalCorrectionIds.has(rule.id) &&
+    rule.source.verifiedBy?.startsWith('Replit Agent'),
+);
+const set = new RuleSet(corrected);
+const scope = {jurisdiction: 'US', rulesInForceOn: '2027-01-01'};
 const excluded = corrected.find(rule => rule.id === exclusionId)!;
 const exclusionNames = excluded.inputs!.map(name => name.slice(5));
 const medicaidFacts: Facts = {

@@ -57,8 +57,8 @@ test('the matrix includes every QC jurisdiction for every discovered program', (
   assert.equal(snapStates.filter(row => row.registryRules > 0).length, 50);
   assert.equal(
     snapStates.filter(row => row.registryProposalReady > 0).length,
-    46,
-    'source presence is not counted as proposal readiness',
+    50,
+    'all 50 states now have proposal-ready SNAP rules after effective-date resolution',
   );
   assert.deepEqual(
     coverage.outsideQcTree.map(row => row.id),

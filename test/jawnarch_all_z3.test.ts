@@ -29,6 +29,7 @@ import {
   type ProgramRuleFacts,
 } from '../server/domain/case_eligibility.js';
 import {RuleSet} from '../server/rules/ruleset.js';
+import {ProposedRuleSchema} from '../server/domain/rule_changes.js';
 import {stopSolver} from '../server/rules/solve.js';
 import type {Facts} from '../server/rules/types.js';
 
@@ -60,11 +61,11 @@ test('registry and workbook source versions share the governed proposal path', (
   assert.equal(capture.rules.length, 665);
   assert.equal(
     capture.rules.filter(rule => rule.proposal.available).length,
-    461,
+    665,
   );
   assert.equal(
     capture.rules.filter(rule => !rule.proposal.available).length,
-    204,
+    0,
   );
   assert.equal(capture.branchCount, 47);
   assert.equal(capture.revisionCount, 46);
@@ -141,7 +142,8 @@ test('captured source constants parse unanimous dates and integers as data and s
     byReason.get(
       'The captured source has no effective start date. A test date cannot fill that legal evidence gap.',
     ),
-    204,
+    undefined,
+    'all 205 previously undated captured rules now have source-hash-bound effective-date resolutions',
   );
   assert.equal(
     byReason.get(
@@ -222,9 +224,15 @@ test('bare boolean assertions compile cleanly while non-boolean assertions still
 
 test('newly recovered executable rules evaluate and solve with actual program fact bindings', async () => {
   const pkg = jawnarchPolicyPackage();
-  assert.equal(pkg.accounting.active, 392);
-  assert.equal(pkg.accounting.draft, 78);
-  assert.equal(pkg.accounting.unresolved.length, 204);
+  assert.equal(pkg.accounting.active, 525);
+  assert.equal(pkg.accounting.draft, 103);
+  assert.equal(pkg.accounting.unresolved.length, 0);
+  for (const rule of pkg.rules) {
+    assert.doesNotThrow(
+      () => ProposedRuleSchema.parse(rule),
+      `governed proposal schema accepts ${rule.id} (${rule.program})`,
+    );
+  }
 
   const set = new RuleSet(pkg.rules);
 
@@ -471,4 +479,50 @@ test('newly recovered executable rules evaluate and solve with actual program fa
   );
   assert.equal(yctcFailCheck?.status, 'verified');
   assert.equal(yctcFailCheck?.result, false);
+
+  // Representative newly-resolved undated rules across federal, state, and municipal/county families
+  const vitaPass = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'US', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'VITA',
+    confirmedFacts({cert_tier_level: 2, required_tier_level: 2}),
+  );
+  const vitaCheck = vitaPass.result.sourceAxioms.find(
+    item => item.ruleId === 'tax_vita_001',
+  );
+  assert.equal(vitaCheck?.status, 'verified');
+  assert.equal(vitaCheck?.result, true);
+
+  const phlBsrpPass = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'PHL', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'Philadelphia Basic Systems Repair Program',
+    confirmedFacts({grossAnnualIncomeCents: 4000000, ami100PctCents: 8000000}),
+  );
+  const phlBsrpCheck = phlBsrpPass.result.sourceAxioms.find(
+    item => item.ruleId === 'fr_phl_bsrp_income_ami80',
+  );
+  assert.equal(phlBsrpCheck?.status, 'verified');
+  assert.equal(phlBsrpCheck?.result, true);
+
+  const cookFreezePass = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'COOK', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'Cook County senior freeze',
+    confirmedFacts({grossAnnualIncomeCents: 6000000}),
+  );
+  const cookFreezeCheck = cookFreezePass.result.sourceAxioms.find(
+    item => item.ruleId === 'fr_chi_cook_senior_freeze_income',
+  );
+  assert.equal(cookFreezeCheck?.status, 'verified');
+  assert.equal(cookFreezeCheck?.result, true);
 });

@@ -85,14 +85,14 @@ test('a captured CHIP rule can be tested and proposed without immediate installa
     await page.getByRole('heading', {name: 'Rules and sources'}).waitFor();
     await page.getByText('Captured rules corpus', {exact: true}).click();
     await page
-      .getByText('392 rules would be active after import.', {exact: true})
+      .getByText('525 rules would be active after import.', {exact: true})
       .waitFor();
     await page
-      .getByText('78 rules would remain drafts.', {exact: true})
+      .getByText('103 rules would remain drafts.', {exact: true})
       .waitFor();
     await page
       .getByText(
-        '204 unresolved source versions are withheld from this package.',
+        '0 unresolved source versions are withheld from this package.',
         {exact: true},
       )
       .waitFor();
