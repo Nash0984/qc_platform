@@ -107,7 +107,11 @@ export async function mineBglCandidates(
         `${unstratified} of ${cases.length} training cases have no usable household size, which is more than the ${Math.round(limits.maxExcludedShare * 100)} percent allowed. Fix the household size on those cases and run the analysis again.`,
         400,
       );
-    const pythonBin = process.env.ML_PYTHON?.trim() || 'python3';
+    const configuredPython = process.env.ML_PYTHON?.trim();
+    const pythonBin =
+      configuredPython && configuredPython.length > 0
+        ? configuredPython
+        : 'python3';
     const output = await new Promise<string>((resolve, reject) => {
       const child = execFile(
         pythonBin,

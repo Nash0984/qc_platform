@@ -315,9 +315,11 @@ test('impact screen is accessible through a signed-in session and fits common sc
         headers: await route.request().allHeaders(),
       });
       assert.equal(response.statusCode, 200, response.body);
-      const studies = response.json() as Array<{
-        latestRun?: {result?: {status: string}};
-      }>;
+      const studies = response.json<
+        {
+          latestRun?: {result?: {status: string}};
+        }[]
+      >();
       if (forcedStatus) {
         for (const study of studies) {
           if (study.latestRun?.result)
@@ -367,12 +369,20 @@ test('impact screen is accessible through a signed-in session and fits common sc
         await page.setViewportSize({width, height: 900});
         const expectedColumns = width < 640 ? 1 : width < 1280 ? 2 : 3;
         assert.equal(
-          await resultSummary.evaluate(
-            element =>
-              element.ownerDocument.defaultView
-                ?.getComputedStyle(element)
-                .gridTemplateColumns.split(' ').length,
-          ),
+          await resultSummary.evaluate(element => {
+            const el = element as {
+              ownerDocument: {
+                defaultView: {
+                  getComputedStyle: (target: unknown) => {
+                    gridTemplateColumns: string;
+                  };
+                } | null;
+              };
+            };
+            return el.ownerDocument.defaultView
+              ?.getComputedStyle(el)
+              .gridTemplateColumns.split(' ').length;
+          }),
           expectedColumns,
           `impact summary should use ${expectedColumns} columns at ${width}px`,
         );
@@ -404,9 +414,10 @@ test('impact screen is accessible through a signed-in session and fits common sc
             `${arm.term} counts fit within ${width}px`,
           );
           assert.ok(
-            await countText.evaluate(
-              element => element.scrollWidth <= element.clientWidth + 1,
-            ),
+            await countText.evaluate(element => {
+              const el = element as {scrollWidth: number; clientWidth: number};
+              return el.scrollWidth <= el.clientWidth + 1;
+            }),
             `${arm.term} counts are not clipped at ${width}px`,
           );
         }

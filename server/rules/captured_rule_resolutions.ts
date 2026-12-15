@@ -116,22 +116,23 @@ export function resolveCapturedRules(
     const originalCapturedPayload = JSON.parse(
       original.sourceRecordJson,
     ) as Record<string, unknown>;
-    const payload: Record<string, unknown> = resolution.payload
-      ? resolution.payload
-      : {
-          ...originalCapturedPayload,
-          effectiveDate: resolution.effectiveDate,
-          ...(resolution.expirationDate !== undefined
-            ? {expirationDate: resolution.expirationDate}
-            : {}),
-        };
-    const expectedRuleId =
-      resolution.replacesRuleId ?? String(payload.id ?? '');
-    const expectedJurisdiction = String(
-      payload.jurisdictionCode ?? original.jurisdiction ?? '',
+    const textField = (value: unknown): string =>
+      typeof value === 'string' ? value : '';
+    const payload: Record<string, unknown> = resolution.payload ?? {
+      ...originalCapturedPayload,
+      effectiveDate: resolution.effectiveDate,
+      ...(resolution.expirationDate !== undefined
+        ? {expirationDate: resolution.expirationDate}
+        : {}),
+    };
+    const expectedRuleId = resolution.replacesRuleId ?? textField(payload.id);
+    const expectedJurisdiction = (
+      textField(payload.jurisdictionCode) ||
+      (original.jurisdiction ?? '')
     ).toUpperCase();
-    const expectedProgram = String(
-      payload.programCode ?? original.program ?? '',
+    const expectedProgram = (
+      textField(payload.programCode) ||
+      (original.program ?? '')
     ).toLowerCase();
     const versions = [
       resolution.sourceVersionSha256,
@@ -157,30 +158,34 @@ export function resolveCapturedRules(
       )
         throw new Error(`Policy resolution source bytes changed: ${version}`);
       const isRelatedCopy = version !== resolution.sourceVersionSha256;
+      const sourceJurisdiction = source.jurisdiction;
+      const sourceProgram = source.program;
       if (
         expectedRuleId !== source.ruleId ||
-        (source.jurisdiction != null &&
-          expectedJurisdiction !== source.jurisdiction.toUpperCase()) ||
-        (!isRelatedCopy && source.jurisdiction == null) ||
-        (source.program != null &&
-          expectedProgram !== source.program.toLowerCase()) ||
-        (!isRelatedCopy && source.program == null)
+        (sourceJurisdiction !== null &&
+          sourceJurisdiction !== undefined &&
+          expectedJurisdiction !== sourceJurisdiction.toUpperCase()) ||
+        (!isRelatedCopy &&
+          (sourceJurisdiction === null || sourceJurisdiction === undefined)) ||
+        (sourceProgram !== null &&
+          sourceProgram !== undefined &&
+          expectedProgram !== sourceProgram.toLowerCase()) ||
+        (!isRelatedCopy &&
+          (sourceProgram === null || sourceProgram === undefined))
       )
         throw new Error(
           'A policy resolution cannot silently change its source rule, program or jurisdiction.',
         );
       if (!resolution.payload && isRelatedCopy) {
-        const primaryLogic = String(
-          originalCapturedPayload.z3Logic ??
-            originalCapturedPayload.z3_logic ??
-            originalCapturedPayload.logic ??
-            '',
+        const primaryLogic = (
+          textField(originalCapturedPayload.z3Logic) ||
+          textField(originalCapturedPayload.z3_logic) ||
+          textField(originalCapturedPayload.logic)
         ).trim();
-        const relatedLogic = String(
-          capturedPayload.z3Logic ??
-            capturedPayload.z3_logic ??
-            capturedPayload.logic ??
-            '',
+        const relatedLogic = (
+          textField(capturedPayload.z3Logic) ||
+          textField(capturedPayload.z3_logic) ||
+          textField(capturedPayload.logic)
         ).trim();
         if (primaryLogic !== relatedLogic)
           throw new Error(

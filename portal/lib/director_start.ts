@@ -137,6 +137,7 @@ export interface ForecastIn {
   forMonth: string | null;
   rate: number | null;
   range: {low: number | null; high: number | null} | null;
+  predictionInterval?: {low: number; high: number} | null;
   methodLabel: string | null;
   evidence: 'weak' | 'some' | 'none';
   evidenceNote: string;
@@ -154,12 +155,12 @@ export interface ForecastPoint {
   thinMonths: number;
 }
 
-/** The forecast point to draw: the server's rate and Wilson range passed through unchanged. Null when the server made no forecast. */
+/** The forecast point to draw: prefers the future prediction interval around the forecast rate, falling back to the historical pooled range only when no prediction interval is present. Null when the server made no forecast. */
 export function forecastPoint(f: ForecastIn | null): ForecastPoint | null {
   if (!f) return null;
   const {forMonth, rate, methodLabel, evidence} = f;
-  const low = f.range?.low;
-  const high = f.range?.high;
+  const low = f.predictionInterval?.low ?? f.range?.low;
+  const high = f.predictionInterval?.high ?? f.range?.high;
   if (
     forMonth === null ||
     rate === null ||

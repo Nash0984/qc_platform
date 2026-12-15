@@ -108,7 +108,7 @@ test('a missing origin cannot let a method avoid a difficult target and win the 
   assert.equal(last.meanAbsoluteError, 1 / 4);
   assert.equal(pooled.meanAbsoluteError, (1 / 5 + 1 / 5) / 4);
   const winner = forecast.scores.find(s => s.method === forecast.method)!;
-  assert.ok(winner.meanAbsoluteError! <= pooled.meanAbsoluteError!);
+  assert.ok(winner.meanAbsoluteError! <= pooled.meanAbsoluteError);
   assert.equal(forecast.forMonth, '2026-02');
 });
 

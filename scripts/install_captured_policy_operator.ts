@@ -67,8 +67,7 @@ try {
     )
   ).rows[0];
   if (
-    !marker ||
-    marker.agency_id !== cfg.agencyId ||
+    marker?.agency_id !== cfg.agencyId ||
     marker.environment !== cfg.environment
   ) {
     throw new Error(
