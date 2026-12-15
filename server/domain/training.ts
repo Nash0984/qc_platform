@@ -74,7 +74,7 @@ export const ModuleSchema = z
     title: z.string().trim().min(3).max(200),
     description: z.string().max(2000).optional(),
     element: z.number().int().optional(),
-    program: z.string().max(40).optional(),
+    program: z.string().max(80).optional(),
     difficulty: z.string().max(30).optional(),
     minutes: z.number().int().min(1).max(2000).optional(),
     objectives: arr(z.string().max(300)),

@@ -463,14 +463,26 @@ export class RuleChangeService {
     const rec = ProposedRuleSchema.parse(
       captured.proposal.record,
     ) as RuleRecord;
-    const sameRecord = (record: RuleRecord) => {
+    const comparableRecord = (record: RuleRecord) => {
       const {
         changedBy: _by,
         changedAt: _at,
         reason: _why,
         ...body
-      } = ProposedRuleSchema.parse(record);
-      return proposalDigest(body) === proposalDigest(rec);
+      } = ProposedRuleSchema.parse(record) as RuleRecord;
+      if (!body.origin) return body;
+      const {
+        sourceOccurrences: _occurrences,
+        sourceRecordCopies: _copies,
+        ...origin
+      } = body.origin;
+      return {...body, origin};
+    };
+    const sameRecord = (record: RuleRecord) => {
+      return (
+        proposalDigest(comparableRecord(record)) ===
+        proposalDigest(comparableRecord(rec))
+      );
     };
     const key = ruleKey(rec);
     const installed = (await loadRuleRecords(this.db)).find(

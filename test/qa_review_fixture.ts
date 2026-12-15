@@ -41,6 +41,7 @@ export async function startQaReview(
   period: string,
   caseRef: string,
   office = 'North',
+  program = 'SNAP',
 ) {
   const sup = await w.P('supervisor');
   const rv = (await w.qa.reviews(sup, period)).reviews.find(
@@ -52,7 +53,7 @@ export async function startQaReview(
     type: 'Active',
     office,
     head: 'Test household',
-    program: 'SNAP',
+    program,
     participation: 'Participating',
     ew: QA_EW,
   });

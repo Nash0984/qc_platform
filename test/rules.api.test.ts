@@ -640,6 +640,38 @@ test('rules coverage API: inventory is signed-in, date-aware, and explicit about
   );
 });
 
+test('captured-source filters accept 45-character municipal program names', async () => {
+  const e = await apiEnv();
+  await installRuleCatalog(e);
+  const director = await createTestActor(e, {
+    name: 'Test Rules Director',
+    roles: ['qc_director'],
+  });
+  const jar = await director.signIn();
+  const program = 'Philadelphia Longtime Owner Occupants Program';
+  assert.equal(program.length, 45);
+
+  const response = await e.call(
+    jar,
+    'GET',
+    `/api/rules/captured-sources/axioms?program=${encodeURIComponent(program)}`,
+  );
+  assert.equal(response.status, 200, JSON.stringify(response.json));
+  const result = response.json as {
+    totalMatching: number;
+    entries: {program: string | null; canonicalProgram?: string | null}[];
+  };
+  assert.ok(result.totalMatching > 0);
+  assert.ok(
+    result.entries.every(entry =>
+      [entry.program, entry.canonicalProgram].some(
+        value => value?.toLowerCase() === program.toLowerCase(),
+      ),
+    ),
+    'the returned entries match the long program filter',
+  );
+});
+
 test('rules API: bad input is rejected and a missing fact is a 422 that names the rule', async () => {
   const e = await apiEnv();
   const reviewer = await createTestActor(e, {

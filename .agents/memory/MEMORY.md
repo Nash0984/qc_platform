@@ -27,6 +27,7 @@
 - [Build before documentation](build-before-documentation.md) — Implement and verify confirmed product changes before producing reports or plans about them.
 - [Proportionate engineering controls](proportionate-engineering-controls.md) — Use only evidence-based controls tied to real technical, security, legal, or operational risk; avoid artificial gates.
 - [Rule bodies as data](rule-bodies-as-data.md) — Keep rules versioned and reviewable; consult rules, documents, notices, and authoring portals when finding policy.
+- [Verified captured-rule dates](verified-captured-rule-dates.md) — Treat owner-confirmed captured rule dates and source reviews as settled; boundary-test their runtime behavior without reopening source verification.
 - [Tax-rule year coverage](tax-rule-year-coverage.md) — Import all tax years represented in source material; preserve year-specific rules, parameters, and historical applicability.
 - [Separate Medicaid and CHIP identity](medicaid-chip-separation.md) — Keep Medicaid and CHIP as distinct programs in labels, rules, and data.
 - [Independent QC payment evidence](independent-qc-payment-evidence.md) — Keep authorization, observed issuance, and human decisions distinct when connecting review to resolution.

@@ -155,7 +155,7 @@ export async function calculateProgramRules(
     program,
     scope: ctx.scope,
     timeoutMs: ctx.solverTimeoutMs!,
-    includeNativeRules: true,
+    includeResolvedRuleRecords: true,
     factsFor: () => {
       const entries = Object.entries(parsed);
       return {
@@ -212,6 +212,7 @@ export async function calculateEligibility(
         rule,
         householdSize: inputs.hh,
         elderlyOrDisabled: inputs.ed,
+        categoricallyEligible: result.eligibility?.cat,
         grossMonthlyCents: result.L[1],
         netMonthlyCents: result.L[10],
         countableResourceCents: result.eligibility?.countableResources,

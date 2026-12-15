@@ -96,7 +96,7 @@ test('linked versions retain both original source payloads and occurrences witho
   assert.equal(chiDoc.sourceFamily, 'registry_and_workbook_z3');
   assert.equal(chiDoc.proposal.available, true);
   assert.equal(chiDoc.sourceRecordCopies?.length, 1);
-  const wbCopy = JSON.parse(chiDoc.sourceRecordCopies![0].payloadJson) as {
+  const wbCopy = JSON.parse(chiDoc.sourceRecordCopies[0].payloadJson) as {
     effectiveDate: unknown;
   };
   assert.equal(
@@ -224,8 +224,8 @@ test('bare boolean assertions compile cleanly while non-boolean assertions still
 
 test('newly recovered executable rules evaluate and solve with actual program fact bindings', async () => {
   const pkg = jawnarchPolicyPackage();
-  assert.equal(pkg.accounting.active, 525);
-  assert.equal(pkg.accounting.draft, 103);
+  assert.equal(pkg.accounting.active, 546);
+  assert.equal(pkg.accounting.draft, 61);
   assert.equal(pkg.accounting.unresolved.length, 0);
   for (const rule of pkg.rules) {
     assert.doesNotThrow(
@@ -525,4 +525,582 @@ test('newly recovered executable rules evaluate and solve with actual program fa
   );
   assert.equal(cookFreezeCheck?.status, 'verified');
   assert.equal(cookFreezeCheck?.result, true);
+});
+
+function dayBefore(isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+test('newly dated federal, state, and municipal rule families enforce pass, fail, and pre-effective-date boundaries', async () => {
+  const set = new RuleSet(jawnarchPolicyPackage().rules);
+
+  const cases: {
+    jurisdiction: string;
+    program: string;
+    ruleId: string;
+    effectiveFrom: string;
+    pass: Facts;
+    fail: Facts;
+  }[] = [
+    // Federal newly dated families
+    {
+      jurisdiction: 'US',
+      program: 'Summer EBT',
+      ruleId: 'fr_fed_sebt_age_6to18',
+      effectiveFrom: '2024-01-01',
+      pass: {childAge: 18},
+      fail: {childAge: 5},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Summer EBT',
+      ruleId: 'fr_fed_sebt_income_185',
+      effectiveFrom: '2024-01-01',
+      pass: {monthlyGrossIncome: 185000, federalPovertyLevel: 100000},
+      fail: {monthlyGrossIncome: 185001, federalPovertyLevel: 100000},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Summer EBT',
+      ruleId: 'fr_fed_sebt_categorical',
+      effectiveFrom: '2024-01-01',
+      pass: {
+        nslpFreeEligible: false,
+        nslpReducedEligible: false,
+        snapEnrolled: true,
+        tanfEnrolled: false,
+      },
+      fail: {
+        nslpFreeEligible: false,
+        nslpReducedEligible: false,
+        snapEnrolled: false,
+        tanfEnrolled: false,
+      },
+    },
+    {
+      jurisdiction: 'US',
+      program: 'National School Lunch Program',
+      ruleId: 'fr_fed_nslp_free_130',
+      effectiveFrom: '1981-07-01',
+      pass: {
+        annualHouseholdIncome: 1300000,
+        annualFederalPovertyLevel: 1000000,
+      },
+      fail: {
+        annualHouseholdIncome: 1300001,
+        annualFederalPovertyLevel: 1000000,
+      },
+    },
+    {
+      jurisdiction: 'US',
+      program: 'National School Lunch Program',
+      ruleId: 'fr_fed_nslp_reduced_185',
+      effectiveFrom: '1981-07-01',
+      pass: {
+        annualHouseholdIncome: 1850000,
+        annualFederalPovertyLevel: 1000000,
+      },
+      fail: {
+        annualHouseholdIncome: 1850001,
+        annualFederalPovertyLevel: 1000000,
+      },
+    },
+    {
+      jurisdiction: 'US',
+      program: 'National School Lunch Program',
+      ruleId: 'fr_fed_nslp_direct_cert',
+      effectiveFrom: '2004-07-01',
+      pass: {snapEnrolled: true, tanfEnrolled: false, fdpirEnrolled: false},
+      fail: {snapEnrolled: false, tanfEnrolled: false, fdpirEnrolled: false},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Section 8 Housing Choice Voucher',
+      ruleId: 'fr_fed_section8_income_50ami',
+      effectiveFrom: '1999-10-01',
+      pass: {annualGrossIncome: 5000000, areaMedianIncome: 10000000},
+      fail: {annualGrossIncome: 5000001, areaMedianIncome: 10000000},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Section 8 Housing Choice Voucher',
+      ruleId: 'fr_fed_section8_eli_preference',
+      effectiveFrom: '1999-10-01',
+      pass: {annualGrossIncome: 3000000, areaMedianIncome: 10000000},
+      fail: {annualGrossIncome: 3000001, areaMedianIncome: 10000000},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Section 8 Housing Choice Voucher',
+      ruleId: 'fr_fed_section8_citizenship',
+      effectiveFrom: '1995-06-19',
+      pass: {eligibleMemberCount: 1},
+      fail: {eligibleMemberCount: 0},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Lifeline',
+      ruleId: 'fr_fed_lifeline_income_135',
+      effectiveFrom: '2016-12-02',
+      pass: {
+        annualHouseholdIncome: 1350000,
+        annualFederalPovertyLevel: 1000000,
+      },
+      fail: {
+        annualHouseholdIncome: 1350001,
+        annualFederalPovertyLevel: 1000000,
+      },
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Lifeline',
+      ruleId: 'fr_fed_lifeline_adjunct',
+      effectiveFrom: '2016-12-02',
+      pass: {
+        snapEnrolled: true,
+        medicaidEnrolled: false,
+        ssiEnrolled: false,
+        fphaEnrolled: false,
+        veteransPensionEnrolled: false,
+        isEligible: true,
+      },
+      fail: {
+        snapEnrolled: true,
+        medicaidEnrolled: false,
+        ssiEnrolled: false,
+        fphaEnrolled: false,
+        veteransPensionEnrolled: false,
+        isEligible: false,
+      },
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Child care assistance (CCDF)',
+      ruleId: 'fr_fed_ccdf_income_85smi',
+      effectiveFrom: '2016-11-29',
+      pass: {monthlyGrossIncome: 850000, stateMedianIncome: 1000000},
+      fail: {monthlyGrossIncome: 850001, stateMedianIncome: 1000000},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'WIC',
+      ruleId: 'fr_fed_wic_adjunct_eligibility',
+      effectiveFrom: '1989-11-10',
+      pass: {
+        snapEnrolled: false,
+        tanfEnrolled: false,
+        medicaidEnrolled: false,
+        chipEnrolled: true,
+        wicIncomeEligible: true,
+      },
+      fail: {
+        snapEnrolled: false,
+        tanfEnrolled: false,
+        medicaidEnrolled: false,
+        chipEnrolled: true,
+        wicIncomeEligible: false,
+      },
+    },
+    {
+      jurisdiction: 'US',
+      program: 'WIC',
+      ruleId: 'fr_fed_wic_income_185',
+      effectiveFrom: '1989-11-10',
+      pass: {monthlyGrossIncome: 185000, federalPovertyLevel: 100000},
+      fail: {monthlyGrossIncome: 185001, federalPovertyLevel: 100000},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'CHIP',
+      ruleId: 'fr_fed_chip_income_200',
+      effectiveFrom: '1997-10-01',
+      pass: {monthlyGrossIncome: 200000, federalPovertyLevel: 100000},
+      fail: {monthlyGrossIncome: 200001, federalPovertyLevel: 100000},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'LIHEAP',
+      ruleId: 'fr_fed_liheap_income_150',
+      effectiveFrom: '1981-10-01',
+      pass: {monthlyGrossIncome: 150000, federalPovertyLevel: 100000},
+      fail: {monthlyGrossIncome: 150001, federalPovertyLevel: 100000},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'TANF',
+      ruleId: 'fr_fed_tanf_lifetime_limit',
+      effectiveFrom: '1996-10-01',
+      pass: {tanfCountableMonths: 60},
+      fail: {tanfCountableMonths: 61},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'SSI',
+      ruleId: 'fr_fed_ssi_individual_fbr_fy2025',
+      effectiveFrom: '2025-01-01',
+      pass: {countableMonthlyIncomeCents: 96700},
+      fail: {countableMonthlyIncomeCents: 96701},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'American Opportunity Tax Credit',
+      ruleId: 'fr_tax_aoc_magi_ceiling',
+      effectiveFrom: '2009-01-01',
+      pass: {adjustedGrossIncome: 18000000},
+      fail: {adjustedGrossIncome: 18000001},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Child and Dependent Care Credit',
+      ruleId: 'fr_tax_dependent_care_expense_cap',
+      effectiveFrom: '2013-01-01',
+      pass: {qualifiedDependentCareExpenses: 600000},
+      fail: {qualifiedDependentCareExpenses: 600001},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Lifetime Learning Credit',
+      ruleId: 'fr_tax_llc_magi_ceiling',
+      effectiveFrom: '2021-01-01',
+      pass: {adjustedGrossIncome: 18000000},
+      fail: {adjustedGrossIncome: 18000001},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Saver’s Credit',
+      ruleId: 'fr_tax_savers_credit_filer_age',
+      effectiveFrom: '2007-01-01',
+      pass: {filerAge: 18},
+      fail: {filerAge: 17},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Cross-program enrollment',
+      ruleId: 'fr_fed_cross_chip_eligible',
+      effectiveFrom: '2014-01-01',
+      pass: {
+        chipEligible: true,
+        childrenUnder19: 1,
+        percentOfFpl: 200,
+        chipFplThresholdPct: 200,
+      },
+      fail: {
+        chipEligible: true,
+        childrenUnder19: 1,
+        percentOfFpl: 201,
+        chipFplThresholdPct: 200,
+      },
+    },
+
+    // State WIC CHIP adjunct, CCDF, CHIP, TANF, LIHEAP, Medicaid, and SNAP families
+    ...(['DC', 'MD', 'NM', 'PA', 'VA'] as const).map(st => ({
+      jurisdiction: st,
+      program: 'WIC',
+      ruleId: `fr_${st.toLowerCase()}_wic_chip_adjunct_eligibility`,
+      effectiveFrom: '2024-10-01',
+      pass: {chipEnrolled: true, wicIncomeEligible: true},
+      fail: {chipEnrolled: true, wicIncomeEligible: false},
+    })),
+    {
+      jurisdiction: 'MD',
+      program: 'Child care assistance (CCDF)',
+      ruleId: 'fr_md_ccap_income_300fpl',
+      effectiveFrom: '2024-10-01',
+      pass: {monthlyGrossIncome: 300000, federalPovertyLevel: 100000},
+      fail: {monthlyGrossIncome: 300001, federalPovertyLevel: 100000},
+    },
+    {
+      jurisdiction: 'PA',
+      program: 'CHIP',
+      ruleId: 'fr_pa_chip_income_300fpl',
+      effectiveFrom: '2024-10-01',
+      pass: {monthlyGrossIncome: 300000, federalPovertyLevel: 100000},
+      fail: {monthlyGrossIncome: 300001, federalPovertyLevel: 100000},
+    },
+    {
+      jurisdiction: 'DC',
+      program: 'TANF',
+      ruleId: 'fr_dc_tanf_time_limit_60',
+      effectiveFrom: '1996-10-01',
+      pass: {totalTanfMonthsReceived: 59},
+      fail: {totalTanfMonthsReceived: 60},
+    },
+    {
+      jurisdiction: 'MD',
+      program: 'TANF',
+      ruleId: 'fr_md_tanf_income_200fpl',
+      effectiveFrom: '2024-10-01',
+      pass: {monthlyGrossIncome: 200000, federalPovertyLevel: 100000},
+      fail: {monthlyGrossIncome: 200001, federalPovertyLevel: 100000},
+    },
+    ...(
+      [
+        ['CA', 'LIHEAP', 'fr_ca_liheap_60smi'],
+        ['DC', 'LIHEAP', 'fr_dc_liheap_60smi'],
+        ['IL', 'LIHEAP', 'fr_il_liheap_60smi'],
+        ['IN', 'LIHEAP', 'fr_in_eap_60smi'],
+        ['MD', 'LIHEAP', 'fr_md_ohep_60smi'],
+        [
+          'MD',
+          'Maryland Office of Home Energy Programs',
+          'fr_md_ohep_60smi_md_program',
+        ],
+        ['NM', 'LIHEAP', 'fr_nm_liheap_60smi'],
+        ['NY', 'LIHEAP', 'fr_ny_liheap_60smi'],
+        ['PA', 'LIHEAP', 'fr_pa_liheap_60smi_pa_program'],
+        ['VA', 'LIHEAP', 'fr_va_liheap_60smi'],
+      ] as const
+    ).map(([jurisdiction, program, ruleId]) => ({
+      jurisdiction,
+      program,
+      ruleId,
+      effectiveFrom: '2024-10-01',
+      pass: {grossIncomeCents: 600000, smiMonthlyCents: 1000000},
+      fail: {grossIncomeCents: 600001, smiMonthlyCents: 1000000},
+    })),
+    ...(
+      [
+        ['DC', 'fr_dc_medicaid_magi_138fpl', '2014-01-01'],
+        ['IN', 'fr_in_medicaid_magi_138fpl', '2015-02-01'],
+        ['MI', 'fr_mi_medicaid_magi_138fpl', '2014-04-01'],
+        ['NM', 'fr_nm_medicaid_magi_138fpl', '2014-01-01'],
+        ['UT', 'fr_ut_medicaid_magi_138fpl', '2020-01-01'],
+        ['VA', 'fr_va_medicaid_magi_138fpl', '2019-01-01'],
+      ] as const
+    ).map(([jurisdiction, ruleId, effectiveFrom]) => ({
+      jurisdiction,
+      program: 'Medicaid',
+      ruleId,
+      effectiveFrom,
+      pass: {magiIncome: 138000, federalPovertyLevel: 100000},
+      fail: {magiIncome: 138001, federalPovertyLevel: 100000},
+    })),
+    ...(
+      [
+        ['CA', 'fr_ca_snap_gross_income_200fpl', 200000],
+        ['DC', 'fr_dc_snap_gross_income_200fpl', 200000],
+        ['IN', 'fr_in_snap_gross_income_130fpl', 130000],
+        ['MD', 'fr_md_snap_gross_income_200fpl', 200000],
+        ['MI', 'fr_mi_snap_gross_income_bbce_200fpl', 200000],
+        ['NM', 'fr_nm_snap_gross_income_165fpl', 165000],
+        ['UT', 'fr_ut_snap_gross_income_130fpl', 130000],
+        ['VA', 'fr_va_snap_gross_income_200fpl', 200000],
+      ] as const
+    ).map(([jurisdiction, ruleId, limit]) => ({
+      jurisdiction,
+      program: 'SNAP',
+      ruleId,
+      effectiveFrom: '2024-10-01',
+      pass: {monthlyGrossIncome: limit, federalPovertyLevel: 100000},
+      fail: {monthlyGrossIncome: limit + 1, federalPovertyLevel: 100000},
+    })),
+
+    // Chicago & Cook County newly dated families
+    {
+      jurisdiction: 'CHI',
+      program: 'Chicago CityKey',
+      ruleId: 'fr_chi_citykey_residency',
+      effectiveFrom: '2017-04-19',
+      pass: {isChicagoResident: true},
+      fail: {isChicagoResident: false},
+    },
+    {
+      jurisdiction: 'CHI',
+      program: 'Chicago CityKey',
+      ruleId: 'fr_chi_citykey_guardian_consent',
+      effectiveFrom: '2017-04-19',
+      pass: {age: 13, guardianConsentPresent: true},
+      fail: {age: 13, guardianConsentPresent: false},
+    },
+    {
+      jurisdiction: 'CHI',
+      program: 'Chicago Utility Billing Relief',
+      ruleId: 'fr_chi_ubr_residency',
+      effectiveFrom: '2020-01-01',
+      pass: {isChicagoResident: true},
+      fail: {isChicagoResident: false},
+    },
+    {
+      jurisdiction: 'CHI',
+      program: 'Chicago Utility Billing Relief',
+      ruleId: 'fr_chi_ubr_account_holder',
+      effectiveFrom: '2020-01-01',
+      pass: {hasWaterSewerAccount: true},
+      fail: {hasWaterSewerAccount: false},
+    },
+    {
+      jurisdiction: 'CHI',
+      program: 'Chicago emergency aid',
+      ruleId: 'fr_chi_emergency_aid_residency',
+      effectiveFrom: '2025-01-01',
+      pass: {isChicagoResident: true},
+      fail: {isChicagoResident: false},
+    },
+    {
+      jurisdiction: 'COOK',
+      program: 'Cook County disability exemption',
+      ruleId: 'fr_chi_cook_disability_exemption_owner_occupied',
+      effectiveFrom: '2007-01-01',
+      pass: {isOwnerOccupied: true},
+      fail: {isOwnerOccupied: false},
+    },
+    {
+      jurisdiction: 'COOK',
+      program: 'Cook County homeowner exemption',
+      ruleId: 'fr_chi_cook_homeowner_exemption_owner_occupied',
+      effectiveFrom: '1994-01-01',
+      pass: {isOwnerOccupied: true},
+      fail: {isOwnerOccupied: false},
+    },
+    {
+      jurisdiction: 'COOK',
+      program: 'Cook County senior exemption',
+      ruleId: 'fr_chi_cook_senior_exemption_age',
+      effectiveFrom: '2018-01-01',
+      pass: {age: 65},
+      fail: {age: 64},
+    },
+    {
+      jurisdiction: 'COOK',
+      program: 'Cook County senior freeze',
+      ruleId: 'fr_chi_cook_senior_freeze_years',
+      effectiveFrom: '2018-01-01',
+      pass: {yearsAtResidence: 1},
+      fail: {yearsAtResidence: 0},
+    },
+
+    // Philadelphia newly dated families (all 8 programs)
+    {
+      jurisdiction: 'PHL',
+      program: 'Philadelphia Basic Systems Repair Program',
+      ruleId: 'fr_phl_bsrp_ownership_min',
+      effectiveFrom: '2024-07-01',
+      pass: {yearsOwned: 1},
+      fail: {yearsOwned: 0},
+    },
+    {
+      jurisdiction: 'PHL',
+      program: 'Philadelphia City ID',
+      ruleId: 'fr_phl_city_id_guardian_consent',
+      effectiveFrom: '2019-04-04',
+      pass: {age: 13, guardianConsentPresent: true},
+      fail: {age: 13, guardianConsentPresent: false},
+    },
+    {
+      jurisdiction: 'PHL',
+      program: 'Philadelphia Homestead Exemption',
+      ruleId: 'fr_phl_homestead_exemption_amount',
+      effectiveFrom: '2023-01-01',
+      pass: {homesteadExemptionCents: 10000000},
+      fail: {homesteadExemptionCents: 8000000},
+    },
+    {
+      jurisdiction: 'PHL',
+      program: 'Philadelphia Longtime Owner Occupants Program',
+      ruleId: 'fr_phl_loop_ownership_years',
+      effectiveFrom: '2014-01-01',
+      pass: {yearsOwned: 10},
+      fail: {yearsOwned: 9},
+    },
+    {
+      jurisdiction: 'PHL',
+      program: 'Philadelphia SPLASH utility assistance',
+      ruleId: 'fr_phl_splash_income_150fpl',
+      effectiveFrom: '2017-07-01',
+      pass: {grossMonthlyIncomeCents: 150000, fplMonthlyCents: 100000},
+      fail: {grossMonthlyIncomeCents: 150001, fplMonthlyCents: 100000},
+    },
+    {
+      jurisdiction: 'PHL',
+      program: 'Philadelphia Utility Emergency Services Fund',
+      ruleId: 'fr_phl_uesf_income_175fpl',
+      effectiveFrom: '2024-10-01',
+      pass: {
+        receivesSnapTanfSsi: false,
+        grossMonthlyIncomeCents: 175000,
+        fplMonthlyCents: 100000,
+      },
+      fail: {
+        receivesSnapTanfSsi: false,
+        grossMonthlyIncomeCents: 175001,
+        fplMonthlyCents: 100000,
+      },
+    },
+    {
+      jurisdiction: 'PHL',
+      program: 'Philadelphia property tax freeze',
+      ruleId: 'fr_phl_tax_freeze_income',
+      effectiveFrom: '2018-01-01',
+      pass: {grossAnnualIncomeCents: 3350000},
+      fail: {grossAnnualIncomeCents: 3350001},
+    },
+    {
+      jurisdiction: 'PHL',
+      program: 'Philadelphia wage tax refund',
+      ruleId: 'fr_phl_wage_tax_refund_income',
+      effectiveFrom: '2016-01-01',
+      pass: {grossAnnualIncomeCents: 1506000, fplCents: 1506000},
+      fail: {grossAnnualIncomeCents: 1506001, fplCents: 1506000},
+    },
+  ];
+
+  for (const item of cases) {
+    const passRun = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {
+          jurisdiction: item.jurisdiction,
+          rulesInForceOn: item.effectiveFrom,
+        },
+        solverTimeoutMs: 2000,
+      },
+      item.program,
+      confirmedFacts(item.pass),
+    );
+    const passCheck = passRun.result.sourceAxioms.find(
+      axiom => axiom.ruleId === item.ruleId,
+    );
+    assert.equal(passCheck?.status, 'verified', `${item.ruleId} pass verified`);
+    assert.equal(passCheck?.result, true, `${item.ruleId} pass result`);
+    assert.ok(passCheck?.proof?.scriptSha256, `${item.ruleId} pass proof`);
+
+    const failRun = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {
+          jurisdiction: item.jurisdiction,
+          rulesInForceOn: item.effectiveFrom,
+        },
+        solverTimeoutMs: 2000,
+      },
+      item.program,
+      confirmedFacts(item.fail),
+    );
+    const failCheck = failRun.result.sourceAxioms.find(
+      axiom => axiom.ruleId === item.ruleId,
+    );
+    assert.equal(failCheck?.status, 'verified', `${item.ruleId} fail verified`);
+    assert.equal(failCheck?.result, false, `${item.ruleId} fail result`);
+    assert.ok(failCheck?.proof?.scriptSha256, `${item.ruleId} fail proof`);
+
+    const beforeRun = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {
+          jurisdiction: item.jurisdiction,
+          rulesInForceOn: dayBefore(item.effectiveFrom),
+        },
+        solverTimeoutMs: 2000,
+      },
+      item.program,
+      confirmedFacts(item.pass),
+    );
+    assert.equal(
+      beforeRun.result.sourceAxioms.find(axiom => axiom.ruleId === item.ruleId),
+      undefined,
+      `${item.ruleId} excluded before ${item.effectiveFrom}`,
+    );
+  }
 });

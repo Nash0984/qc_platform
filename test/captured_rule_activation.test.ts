@@ -222,10 +222,7 @@ test('the explicit installer persists every compilable version, activates unoppo
       readRuleFiles().map(({rule}) => rule),
       readJurisdictionFile().map(jurisdiction => jurisdiction.id),
     );
-    const nativeBefore = (await loadRuleRecords(e.db))
-      .filter(rule => rule.origin?.sourceId !== 'seedEducationCreditConfig')
-      .map(rule => JSON.stringify(rule))
-      .sort();
+    const existingRulesBeforeImport = await loadRuleRecords(e.db);
     const ownerAccount = await createTestActor(e, {
       name: 'Captured policy owner',
       roles: ['system_admin'],
@@ -305,7 +302,8 @@ test('the explicit installer persists every compilable version, activates unoppo
       'format normalization adds real source records',
     );
     await e.qc.reload(e.db);
-    const installed = (await loadRuleRecords(e.db)).filter(
+    const allInstalled = await loadRuleRecords(e.db);
+    const installed = allInstalled.filter(
       rule => rule.origin?.repository === 'Nash0984/jawnarch',
     );
     const installedCaptured = installed.filter(
@@ -316,6 +314,16 @@ test('the explicit installer persists every compilable version, activates unoppo
     );
     assert.equal(installedCaptured.length, readyRecords.length);
     assert.equal(installedEducationCredits.length, 16);
+    const installedByKey = new Map(
+      allInstalled.map(rule => [ruleKey(rule), rule]),
+    );
+    for (const existing of existingRulesBeforeImport) {
+      assert.deepEqual(
+        installedByKey.get(ruleKey(existing)),
+        existing,
+        `package installation preserves pre-existing rule ${ruleKey(existing)}`,
+      );
+    }
     assert.deepEqual(
       new Set(installedCaptured.map(rule => rule.origin!.versionSha256)),
       new Set(readyRecords.map(rule => rule.origin!.versionSha256)),
@@ -327,14 +335,6 @@ test('the explicit installer persists every compilable version, activates unoppo
     assert.equal(
       installed.filter(rule => rule.status === 'draft').length,
       pkg.accounting.draft,
-    );
-    assert.deepEqual(
-      (await loadRuleRecords(e.db))
-        .filter(rule => rule.origin?.repository !== 'Nash0984/jawnarch')
-        .map(rule => JSON.stringify(rule))
-        .sort(),
-      nativeBefore,
-      'upgrading the captured package does not change existing native rules',
     );
     assert.ok(pkg.accounting.active > 0 && pkg.accounting.draft > 0);
     const again = await e.db.transaction(tx =>

@@ -398,7 +398,7 @@ test('comments, typed declarations and min/max preserve evaluator and solver agr
   }
   for (const invalid of [
     '(declare-const amount Bool) (assert (> amount 1))',
-    '(declare-const amount String) (assert true)',
+    '(declare-const amount Real) (assert true)',
     '(declare-const amount Int) (declare-const amount Int) (assert true)',
     '(assert true) (check-sat)',
     '; no assertions',
