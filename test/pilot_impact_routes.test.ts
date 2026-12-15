@@ -3,7 +3,7 @@
 
 /**
  * @file Verifies protocol authorization, three-person separation, blinded QC-only attestation, matching analysis input, agency scoping, and aggregate-only persistence through the signed-in API.
- * @module advisory_impact_routes.test
+ * @module pilot_impact_routes.test
  * @remarks Data handled: fabricated study records with opaque keys in an isolated test database; no agency data.
  * Access: drives the API with separate administrator, QC director, attester, and analyst test principals.
  */
@@ -103,7 +103,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   const create = await e.call(
     preparerSession,
     'POST',
-    '/api/second-look/impact/studies',
+    '/api/second-look/pilot-impact/studies',
     protocol,
   );
   assert.equal(create.status, 200, JSON.stringify(create.json));
@@ -115,7 +115,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
       await e.call(
         preparerSession,
         'POST',
-        `/api/second-look/impact/studies/${id}/submit`,
+        `/api/second-look/pilot-impact/studies/${id}/submit`,
         {},
       )
     ).status,
@@ -126,7 +126,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
       await e.call(
         preparerSession,
         'POST',
-        `/api/second-look/impact/studies/${id}/decision`,
+        `/api/second-look/pilot-impact/studies/${id}/decision`,
         {
           approve: true,
           authorizationReference: 'DATA-USE-APPROVAL-1',
@@ -142,7 +142,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
       await e.call(
         directorSession,
         'POST',
-        `/api/second-look/impact/studies/${id}/decision`,
+        `/api/second-look/pilot-impact/studies/${id}/decision`,
         {
           approve: true,
           authorizationReference: 'DATA-USE-APPROVAL-1',
@@ -181,7 +181,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   const allocation = await e.call(
     allocationSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/attest-allocation`,
+    `/api/second-look/pilot-impact/studies/${id}/attest-allocation`,
     {
       sourceReference: 'RANDOMIZATION-LOG-1',
       randomizationVerified: true,
@@ -194,7 +194,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   const badAttestation = await e.call(
     attesterSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/attest`,
+    `/api/second-look/pilot-impact/studies/${id}/attest`,
     {
       sourceReference: 'QC-EXPORT-1',
       blindedClosedQc: true,
@@ -211,7 +211,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
       await e.call(
         allocationSession,
         'POST',
-        `/api/second-look/impact/studies/${id}/attest`,
+        `/api/second-look/pilot-impact/studies/${id}/attest`,
         {
           sourceReference: 'QC-EXPORT-1',
           blindedClosedQc: true,
@@ -226,7 +226,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   const attested = await e.call(
     attesterSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/attest`,
+    `/api/second-look/pilot-impact/studies/${id}/attest`,
     {
       sourceReference: 'QC-EXPORT-1',
       blindedClosedQc: true,
@@ -239,7 +239,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   const sameAttester = await e.call(
     attesterSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/analyze`,
+    `/api/second-look/pilot-impact/studies/${id}/analyze`,
     {
       attestationId: body(attested).id,
       allocationAttestationId: body(allocation).id,
@@ -254,7 +254,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   const allocationMismatch = await e.call(
     analystSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/analyze`,
+    `/api/second-look/pilot-impact/studies/${id}/analyze`,
     {
       attestationId: body(attested).id,
       allocationAttestationId: body(allocation).id,
@@ -269,7 +269,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   const mismatched = await e.call(
     analystSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/analyze`,
+    `/api/second-look/pilot-impact/studies/${id}/analyze`,
     {
       attestationId: body(attested).id,
       allocationAttestationId: body(allocation).id,
@@ -284,7 +284,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   const analyzed = await e.call(
     analystSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/analyze`,
+    `/api/second-look/pilot-impact/studies/${id}/analyze`,
     {
       attestationId: body(attested).id,
       allocationAttestationId: body(allocation).id,
@@ -311,7 +311,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   const report = await e.call(
     analystSession,
     'GET',
-    '/api/second-look/impact/studies',
+    '/api/second-look/pilot-impact/studies',
   );
   assert.equal(report.status, 200);
   assert.equal(reports(report)[0].status, 'authorized');
@@ -321,7 +321,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
     aggregate_result: string | object;
     allocation_attestation_id: string;
   }>(
-    'SELECT aggregate_result,allocation_attestation_id FROM advisory_impact_runs WHERE study_id=$1',
+    'SELECT aggregate_result,allocation_attestation_id FROM pilot_impact_runs WHERE study_id=$1',
     [id],
   );
   assert.equal(saved.rows.length, 1);
@@ -334,13 +334,13 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   await assert.rejects(
     () =>
       e.db.query(
-        'UPDATE advisory_impact_assignment_attestations SET source_reference=source_reference WHERE id=$1',
+        'UPDATE pilot_impact_assignment_attestations SET source_reference=source_reference WHERE id=$1',
         [body(allocation).id],
       ),
     /append-only/,
   );
   const rls = await e.db.query<{relrowsecurity: boolean}>(
-    "SELECT relrowsecurity FROM pg_class WHERE relname='advisory_impact_assignment_attestations'",
+    "SELECT relrowsecurity FROM pg_class WHERE relname='pilot_impact_assignment_attestations'",
   );
   assert.equal(rls.rows[0].relrowsecurity, true);
 
@@ -348,7 +348,7 @@ test('the signed-in workflow separates authorization, blinded labels, and analys
   const denied = await e.call(
     await reviewer.signIn(),
     'GET',
-    '/api/second-look/impact/studies',
+    '/api/second-look/pilot-impact/studies',
   );
   assert.equal(denied.status, 403);
 });
@@ -370,7 +370,7 @@ test('expired approval verification returns the step-up contract without authori
   const created = await e.call(
     prepSession,
     'POST',
-    '/api/second-look/impact/studies',
+    '/api/second-look/pilot-impact/studies',
     protocol,
   );
   assert.equal(created.status, 200);
@@ -380,7 +380,7 @@ test('expired approval verification returns the step-up contract without authori
       await e.call(
         prepSession,
         'POST',
-        `/api/second-look/impact/studies/${id}/submit`,
+        `/api/second-look/pilot-impact/studies/${id}/submit`,
         {},
       )
     ).status,
@@ -390,7 +390,7 @@ test('expired approval verification returns the step-up contract without authori
   const decision = await e.call(
     directorSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/decision`,
+    `/api/second-look/pilot-impact/studies/${id}/decision`,
     {
       approve: true,
       authorizationReference: 'DATA-USE-APPROVAL-MFA',
@@ -400,7 +400,7 @@ test('expired approval verification returns the step-up contract without authori
   assert.equal(decision.status, 401);
   assert.equal(body(decision).error, 'step_up_required');
   const stored = await e.db.query<{status: string}>(
-    'SELECT status FROM advisory_impact_studies WHERE id=$1',
+    'SELECT status FROM pilot_impact_studies WHERE id=$1',
     [id],
   );
   assert.equal(stored.rows[0].status, 'submitted');
@@ -441,7 +441,7 @@ test('refuses to run the registered impact analysis before the approved follow-u
   const create = await e.call(
     preparerSession,
     'POST',
-    '/api/second-look/impact/studies',
+    '/api/second-look/pilot-impact/studies',
     openProtocol,
   );
   assert.equal(create.status, 200, JSON.stringify(create.json));
@@ -451,7 +451,7 @@ test('refuses to run the registered impact analysis before the approved follow-u
       await e.call(
         preparerSession,
         'POST',
-        `/api/second-look/impact/studies/${id}/submit`,
+        `/api/second-look/pilot-impact/studies/${id}/submit`,
         {},
       )
     ).status,
@@ -462,7 +462,7 @@ test('refuses to run the registered impact analysis before the approved follow-u
       await e.call(
         directorSession,
         'POST',
-        `/api/second-look/impact/studies/${id}/decision`,
+        `/api/second-look/pilot-impact/studies/${id}/decision`,
         {
           approve: true,
           authorizationReference: 'DATA-USE-APPROVAL-OPEN',
@@ -489,7 +489,7 @@ test('refuses to run the registered impact analysis before the approved follow-u
   const allocation = await e.call(
     allocationSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/attest-allocation`,
+    `/api/second-look/pilot-impact/studies/${id}/attest-allocation`,
     {
       sourceReference: 'OPEN-ALLOCATION-1',
       randomizationVerified: true,
@@ -504,7 +504,7 @@ test('refuses to run the registered impact analysis before the approved follow-u
   const attested = await e.call(
     attesterSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/attest`,
+    `/api/second-look/pilot-impact/studies/${id}/attest`,
     {
       sourceReference: 'OPEN-QC-1',
       blindedClosedQc: true,
@@ -519,7 +519,7 @@ test('refuses to run the registered impact analysis before the approved follow-u
   const early = await e.call(
     analystSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/analyze`,
+    `/api/second-look/pilot-impact/studies/${id}/analyze`,
     {
       attestationId: body(attested).id,
       allocationAttestationId: body(allocation).id,
@@ -558,7 +558,7 @@ test('cluster-randomized worker_team and office studies validate analysisMethod 
   const mismatchedMethod = await e.call(
     preparerSession,
     'POST',
-    '/api/second-look/impact/studies',
+    '/api/second-look/pilot-impact/studies',
     {
       ...protocol,
       assignmentUnit: 'worker_team',
@@ -589,7 +589,7 @@ test('cluster-randomized worker_team and office studies validate analysisMethod 
     const created = await e.call(
       preparerSession,
       'POST',
-      '/api/second-look/impact/studies',
+      '/api/second-look/pilot-impact/studies',
       clusterProtocol,
     );
     assert.equal(created.status, 200, JSON.stringify(created.json));
@@ -599,7 +599,7 @@ test('cluster-randomized worker_team and office studies validate analysisMethod 
         await e.call(
           preparerSession,
           'POST',
-          `/api/second-look/impact/studies/${studyId}/submit`,
+          `/api/second-look/pilot-impact/studies/${studyId}/submit`,
           {},
         )
       ).status,
@@ -610,7 +610,7 @@ test('cluster-randomized worker_team and office studies validate analysisMethod 
         await e.call(
           directorSession,
           'POST',
-          `/api/second-look/impact/studies/${studyId}/decision`,
+          `/api/second-look/pilot-impact/studies/${studyId}/decision`,
           {
             approve: true,
             authorizationReference: `CLUSTER-AUTH-${assignmentUnit}-${clustersPerArm}`,
@@ -647,7 +647,7 @@ test('cluster-randomized worker_team and office studies validate analysisMethod 
     const allocation = await e.call(
       allocationSession,
       'POST',
-      `/api/second-look/impact/studies/${studyId}/attest-allocation`,
+      `/api/second-look/pilot-impact/studies/${studyId}/attest-allocation`,
       {
         sourceReference: `CLUSTER-ALLOC-${assignmentUnit}-${clustersPerArm}`,
         randomizationVerified: true,
@@ -662,7 +662,7 @@ test('cluster-randomized worker_team and office studies validate analysisMethod 
     const attested = await e.call(
       attesterSession,
       'POST',
-      `/api/second-look/impact/studies/${studyId}/attest`,
+      `/api/second-look/pilot-impact/studies/${studyId}/attest`,
       {
         sourceReference: `CLUSTER-QC-${assignmentUnit}-${clustersPerArm}`,
         blindedClosedQc: true,
@@ -677,7 +677,7 @@ test('cluster-randomized worker_team and office studies validate analysisMethod 
     const analyzed = await e.call(
       analystSession,
       'POST',
-      `/api/second-look/impact/studies/${studyId}/analyze`,
+      `/api/second-look/pilot-impact/studies/${studyId}/analyze`,
       {
         attestationId: body(attested).id,
         allocationAttestationId: body(allocation).id,
@@ -733,7 +733,7 @@ test('creating a study with duplicate subgroup dimensions returns 400 without sa
   const created = await e.call(
     preparerSession,
     'POST',
-    '/api/second-look/impact/studies',
+    '/api/second-look/pilot-impact/studies',
     duplicateSubgroupProtocol,
   );
   assert.equal(created.status, 400, JSON.stringify(created.json));
@@ -744,7 +744,7 @@ test('creating a study with duplicate subgroup dimensions returns 400 without sa
   );
 
   const stored = await e.db.query<{n: number}>(
-    'SELECT count(*)::int AS n FROM advisory_impact_studies',
+    'SELECT count(*)::int AS n FROM pilot_impact_studies',
   );
   assert.equal(stored.rows[0].n, 0);
 });
@@ -776,7 +776,7 @@ test('a prior allocation attester gets an audited 403 when trying to attest QC o
   const created = await e.call(
     preparerSession,
     'POST',
-    '/api/second-look/impact/studies',
+    '/api/second-look/pilot-impact/studies',
     protocol,
   );
   assert.equal(created.status, 200, JSON.stringify(created.json));
@@ -787,7 +787,7 @@ test('a prior allocation attester gets an audited 403 when trying to attest QC o
       await e.call(
         preparerSession,
         'POST',
-        `/api/second-look/impact/studies/${id}/submit`,
+        `/api/second-look/pilot-impact/studies/${id}/submit`,
         {},
       )
     ).status,
@@ -798,7 +798,7 @@ test('a prior allocation attester gets an audited 403 when trying to attest QC o
       await e.call(
         directorSession,
         'POST',
-        `/api/second-look/impact/studies/${id}/decision`,
+        `/api/second-look/pilot-impact/studies/${id}/decision`,
         {
           approve: true,
           authorizationReference: 'DATA-USE-APPROVAL-PRIOR',
@@ -825,7 +825,7 @@ test('a prior allocation attester gets an audited 403 when trying to attest QC o
   const firstAttestation = await e.call(
     firstAllocationSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/attest-allocation`,
+    `/api/second-look/pilot-impact/studies/${id}/attest-allocation`,
     {
       sourceReference: 'ALLOCATION-LOG-FIRST',
       randomizationVerified: true,
@@ -841,7 +841,7 @@ test('a prior allocation attester gets an audited 403 when trying to attest QC o
   const secondAttestation = await e.call(
     secondAllocationSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/attest-allocation`,
+    `/api/second-look/pilot-impact/studies/${id}/attest-allocation`,
     {
       sourceReference: 'ALLOCATION-LOG-SECOND',
       randomizationVerified: true,
@@ -855,7 +855,7 @@ test('a prior allocation attester gets an audited 403 when trying to attest QC o
   );
 
   const allocationCount = await e.db.query<{n: number}>(
-    'SELECT count(*)::int AS n FROM advisory_impact_assignment_attestations WHERE study_id=$1',
+    'SELECT count(*)::int AS n FROM pilot_impact_assignment_attestations WHERE study_id=$1',
     [id],
   );
   assert.equal(allocationCount.rows[0].n, 2);
@@ -868,7 +868,7 @@ test('a prior allocation attester gets an audited 403 when trying to attest QC o
   const deniedQcAttestation = await e.call(
     firstAllocationSession,
     'POST',
-    `/api/second-look/impact/studies/${id}/attest`,
+    `/api/second-look/pilot-impact/studies/${id}/attest`,
     {
       sourceReference: 'QC-EXPORT-CONFLICT',
       blindedClosedQc: true,
@@ -887,7 +887,7 @@ test('a prior allocation attester gets an audited 403 when trying to attest QC o
   );
 
   const qcAttestationCount = await e.db.query<{n: number}>(
-    'SELECT count(*)::int AS n FROM advisory_impact_attestations WHERE study_id=$1',
+    'SELECT count(*)::int AS n FROM pilot_impact_attestations WHERE study_id=$1',
     [id],
   );
   assert.equal(qcAttestationCount.rows[0].n, 0);
@@ -901,7 +901,7 @@ test('a prior allocation attester gets an audited 403 when trying to attest QC o
     [id, firstAllocationVerifier.id],
   );
   assert.equal(auditRows.rows.length, 1);
-  assert.equal(auditRows.rows[0].resource_type, 'advisory_impact_study');
+  assert.equal(auditRows.rows[0].resource_type, 'pilot_impact_study');
   assert.equal(auditRows.rows[0].outcome, 'deny');
   const detail =
     typeof auditRows.rows[0].detail === 'string'

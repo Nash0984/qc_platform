@@ -21,9 +21,9 @@ import {flaggedQcErrors} from './second_look_evidence.js';
 import {type BacktestResult} from './second_look_backtest.js';
 import {agencySecondLookDir} from './second_look_rules.js';
 import {
-  evaluateAdvisoryImpact,
+  evaluatePilotImpact,
   evaluateClosedQcVersion,
-  type AdvisoryImpactResult,
+  type PilotImpactResult,
   type ImpactOutcomeRow,
   type ImpactProtocolForAnalysis,
 } from './closed_qc_model_evaluation.js';
@@ -146,8 +146,8 @@ export class ModelMonitoringService {
       allocationAttested: boolean;
       digestSeed?: string;
     },
-  ): AdvisoryImpactResult {
-    return evaluateAdvisoryImpact(protocol, rows, options);
+  ): PilotImpactResult {
+    return evaluatePilotImpact(protocol, rows, options);
   }
 
   private async deny(

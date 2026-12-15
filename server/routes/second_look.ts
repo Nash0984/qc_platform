@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for the extra check list: sampled-case runs, supervisor decisions, governed settings and evidence, monthly model monitoring, and authorized advisory-impact studies.
+ * @file HTTP routes for the extra check list: sampled-case runs, supervisor decisions, governed settings and evidence, monthly model monitoring, and authorized pilot-impact studies.
  * @module routes/second_look
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8); HG-10
  * @remarks
@@ -10,7 +10,7 @@
  * Access: enforced by each domain service with `second_look:run`, `second_look:work`, `second_look:read`, `second_look:configure`, and gate HG-10. Impact studies require separate authorization, assignment verification, blinded QC attestation, and analysis roles.
  */
 import type {ModelMonitoringService} from '../domain/model_monitoring.js';
-import type {AdvisoryImpactService} from '../domain/advisory_impact.js';
+import type {PilotImpactService} from '../domain/pilot_impact.js';
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
@@ -69,7 +69,7 @@ export function registerSecondLookRoutes(
     settings: SecondLookSettingsService;
     training: SecondLookTrainingService;
     monitoring: ModelMonitoringService;
-    impact: AdvisoryImpactService;
+    impact: PilotImpactService;
     principalOf: (req: FastifyRequest) => Promise<Principal>;
     listDir?: string;
   },
@@ -173,16 +173,16 @@ export function registerSecondLookRoutes(
     d.monitoring.check(await d.principalOf(req)),
   );
 
-  app.get('/api/second-look/impact/studies', async req =>
+  app.get('/api/second-look/pilot-impact/studies', async req =>
     d.impact.list(await d.principalOf(req)),
   );
-  app.post('/api/second-look/impact/studies', async req =>
+  app.post('/api/second-look/pilot-impact/studies', async req =>
     d.impact.create(await d.principalOf(req), body(req)),
   );
-  app.post('/api/second-look/impact/studies/:id/submit', async req =>
+  app.post('/api/second-look/pilot-impact/studies/:id/submit', async req =>
     d.impact.submit(await d.principalOf(req), p(req)),
   );
-  app.post('/api/second-look/impact/studies/:id/decision', async req =>
+  app.post('/api/second-look/pilot-impact/studies/:id/decision', async req =>
     d.impact.decide(
       await d.principalOf(req),
       p(req),
@@ -190,7 +190,7 @@ export function registerSecondLookRoutes(
     ),
   );
   app.post(
-    '/api/second-look/impact/studies/:id/attest',
+    '/api/second-look/pilot-impact/studies/:id/attest',
     {bodyLimit: IMPACT_BODY_LIMIT},
     async req => {
       const b = z
@@ -205,7 +205,7 @@ export function registerSecondLookRoutes(
     },
   );
   app.post(
-    '/api/second-look/impact/studies/:id/attest-allocation',
+    '/api/second-look/pilot-impact/studies/:id/attest-allocation',
     {bodyLimit: IMPACT_BODY_LIMIT},
     async req => {
       const b = z
@@ -220,7 +220,7 @@ export function registerSecondLookRoutes(
     },
   );
   app.post(
-    '/api/second-look/impact/studies/:id/analyze',
+    '/api/second-look/pilot-impact/studies/:id/analyze',
     {bodyLimit: IMPACT_BODY_LIMIT},
     async req => {
       const b = z

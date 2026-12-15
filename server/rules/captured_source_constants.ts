@@ -48,8 +48,7 @@ const INT_CONST_RE =
 const SNIPPET_EFFECTIVE_DATE_CONST_RE =
   /\beffectiveDate\s*:\s*([A-Z][A-Z0-9_]{1,80})\b/;
 
-const SNIPPET_TAX_YEAR_CONST_RE =
-  /\btaxYear\s*:\s*([A-Z][A-Z0-9_]{1,80})\b/;
+const SNIPPET_TAX_YEAR_CONST_RE = /\btaxYear\s*:\s*([A-Z][A-Z0-9_]{1,80})\b/;
 
 const LOGIC_TEMPLATE_TOKEN_RE = /\$\{([A-Z][A-Z0-9_]{1,80})\}/g;
 
@@ -71,8 +70,7 @@ function readBodyText(entry: SourceBodyEntry): string | null {
   );
   if (!existsSync(filePath)) return null;
   const raw = readFileSync(filePath);
-  const decoded =
-    entry.storageEncoding === 'gzip' ? gunzipSync(raw) : raw;
+  const decoded = entry.storageEncoding === 'gzip' ? gunzipSync(raw) : raw;
   return decoded.toString('utf8');
 }
 
@@ -277,22 +275,25 @@ export function resolveLogicTemplateTokens(
     {name: string; value: number; sourceBodySha256s: string[]}
   >();
   let conflictingConstant: {name: string; values: number[]} | null = null;
-  const logic = source.replace(LOGIC_TEMPLATE_TOKEN_RE, (full, name: string) => {
-    const unanimous = constants.unanimousIntegers.get(name);
-    if (unanimous) {
-      resolved.set(name, {
-        name,
-        value: unanimous.value,
-        sourceBodySha256s: unanimous.sourceBodySha256s,
-      });
-      return String(unanimous.value);
-    }
-    const conflicting = constants.conflictingIntegers.get(name);
-    if (conflicting && !conflictingConstant) {
-      conflictingConstant = {name, values: conflicting};
-    }
-    return full;
-  });
+  const logic = source.replace(
+    LOGIC_TEMPLATE_TOKEN_RE,
+    (full, name: string) => {
+      const unanimous = constants.unanimousIntegers.get(name);
+      if (unanimous) {
+        resolved.set(name, {
+          name,
+          value: unanimous.value,
+          sourceBodySha256s: unanimous.sourceBodySha256s,
+        });
+        return String(unanimous.value);
+      }
+      const conflicting = constants.conflictingIntegers.get(name);
+      if (conflicting && !conflictingConstant) {
+        conflictingConstant = {name, values: conflicting};
+      }
+      return full;
+    },
+  );
   return {
     logic,
     resolvedConstants: [...resolved.values()],

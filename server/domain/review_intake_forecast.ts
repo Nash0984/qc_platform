@@ -20,10 +20,7 @@ interface MonthCount {
   count: number;
 }
 type IntakeMethodId =
-  | 'last_month'
-  | 'mean_3'
-  | 'damped_trend'
-  | 'seasonal_naive';
+  'last_month' | 'mean_3' | 'damped_trend' | 'seasonal_naive';
 const methods: readonly {id: IntakeMethodId; label: string; window: number}[] =
   [
     {id: 'last_month', label: 'Last full month', window: 1},
@@ -144,27 +141,39 @@ export function forecastReviewIntake(
       fullMonthsNeeded: firstTarget + MIN_COMPARISONS,
     };
 
-  const scores = methods
-    .map(method => {
-      const residuals: number[] = [];
-      for (let target = firstTarget; target < history.length; target++) {
-        const estimate = predict(history, target - LEAD + 1, method);
-        if (estimate === null) continue;
-        residuals.push(Math.abs(estimate - history[target].count));
-      }
-      const nextEstimate = predict(history, history.length, method);
-      if (residuals.length < MIN_COMPARISONS || nextEstimate === null)
-        return null;
-      const meanAbsoluteError =
-        residuals.reduce((s, r) => s + r, 0) / residuals.length;
-      return {
-        ...method,
-        meanAbsoluteError,
-        residuals,
-        estimate: nextEstimate,
-      };
-    })
-    .filter((s): s is NonNullable<typeof s> => s !== null);
+  // Determine eligible contenders first, then score every contender on the exact same target months so MAEs are comparable.
+  const eligibleMethods = methods.filter(method => {
+    if (predict(history, history.length, method) === null) return false;
+    let available = 0;
+    for (let target = firstTarget; target < history.length; target++) {
+      if (predict(history, target - LEAD + 1, method) !== null) available++;
+    }
+    return available >= MIN_COMPARISONS;
+  });
+  const sharedTargets: number[] = [];
+  for (let target = firstTarget; target < history.length; target++) {
+    if (
+      eligibleMethods.every(
+        method => predict(history, target - LEAD + 1, method) !== null,
+      )
+    )
+      sharedTargets.push(target);
+  }
+  const scores = eligibleMethods.map(method => {
+    const residuals = sharedTargets.map(target => {
+      const estimate = predict(history, target - LEAD + 1, method)!;
+      return Math.abs(estimate - history[target].count);
+    });
+    const nextEstimate = predict(history, history.length, method)!;
+    const meanAbsoluteError =
+      residuals.reduce((s, r) => s + r, 0) / residuals.length;
+    return {
+      ...method,
+      meanAbsoluteError,
+      residuals,
+      estimate: nextEstimate,
+    };
+  });
   const best = [...scores].sort(
     (a, b) => a.meanAbsoluteError - b.meanAbsoluteError || a.window - b.window,
   )[0];

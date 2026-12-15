@@ -3,7 +3,7 @@
 
 /**
  * @file Computes aggregate intention-to-treat outcomes for a pre-registered comparison of advisory availability with usual practice.
- * @module domain/advisory_impact_evaluation
+ * @module domain/pilot_impact_evaluation
  * @remarks Data handled: opaque case and assignment-unit keys in memory; only aggregate results are returned. No row-level outcome is retained.
  * Access: pure computation; callers require an authorized study and a separate blinded closed-QC attestation.
  */
@@ -33,6 +33,9 @@ export interface ImpactOutcomeRow {
 
 export interface ImpactProtocolForAnalysis {
   assignmentUnit: 'case' | 'worker_team' | 'office';
+  analysisMethod?:
+    | 'fisher_exact_complete_case_randomization'
+    | 'cluster_permutation_complete_randomization';
   baseline: {start: string; end: string};
   followup: {start: string; end: string};
   power: {
@@ -66,7 +69,7 @@ export interface ImpactArmSummary {
   meanBurdenValue: number | null;
 }
 
-export interface AdvisoryImpactResult {
+export interface PilotImpactResult {
   measured: boolean;
   status:
     | 'not_measured'
@@ -368,7 +371,7 @@ function clusterPermutationPValue(
 function subgroupSummaries(
   rows: readonly ImpactOutcomeRow[],
   plans: ImpactProtocolForAnalysis['subgroupPlans'],
-): AdvisoryImpactResult['subgroups'] {
+): PilotImpactResult['subgroups'] {
   const followup = rows.filter(r => r.period === 'followup');
   return plans.flatMap(plan =>
     plan.allowedValues.map(value => {
@@ -406,7 +409,7 @@ function subgroupSummaries(
  * effect bounds. A directional effect is supported only when both the planned
  * outcome count and cluster support are met and the conservative bounds agree.
  */
-export function evaluateAdvisoryImpact(
+export function evaluatePilotImpact(
   protocol: ImpactProtocolForAnalysis,
   rows: readonly ImpactOutcomeRow[],
   options: {
@@ -414,7 +417,7 @@ export function evaluateAdvisoryImpact(
     allocationAttested: boolean;
     digestSeed?: string;
   },
-): AdvisoryImpactResult {
+): PilotImpactResult {
   if (!options.blindedQcAttested || !options.allocationAttested)
     throw new RangeError(
       'independent blinded QC and allocation attestations are required',
@@ -482,6 +485,8 @@ export function evaluateAdvisoryImpact(
   // outcome and cluster targets pass.
   const caseInferenceSupported =
     protocol.assignmentUnit === 'case' &&
+    (protocol.analysisMethod === undefined ||
+      protocol.analysisMethod === 'fisher_exact_complete_case_randomization') &&
     followup.every(r => r.assignmentUnitKey === r.caseKey) &&
     t.clusters === t.assigned &&
     c.clusters === c.assigned &&
@@ -495,6 +500,9 @@ export function evaluateAdvisoryImpact(
   if (
     (protocol.assignmentUnit === 'worker_team' ||
       protocol.assignmentUnit === 'office') &&
+    (protocol.analysisMethod === undefined ||
+      protocol.analysisMethod ===
+        'cluster_permutation_complete_randomization') &&
     countTargetMet &&
     clusterTargetMet &&
     t.assigned > 0 &&
@@ -553,7 +561,7 @@ export function evaluateAdvisoryImpact(
     clusterTargetMet &&
     exactPValue !== null &&
     missingBounds !== null;
-  let status: AdvisoryImpactResult['status'] = 'not_measured';
+  let status: PilotImpactResult['status'] = 'not_measured';
   let interpretation =
     'Outcomes are summarized, but the pre-registered support requirements are not met. No effect claim is made.';
   if (supported) {

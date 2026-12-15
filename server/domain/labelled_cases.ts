@@ -210,6 +210,7 @@ export async function loadLabelledCases(
     toMonth?: string;
     errorLabel?: ErrorLabelRule;
     closedAfter?: string;
+    releasedOnly?: boolean;
   } = {},
 ): Promise<LabelledSet> {
   const rows = await q<ClosedReviewRow>(
@@ -220,6 +221,7 @@ export async function loadLabelledCases(
       WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active'
         AND ($2::text IS NULL OR c.sample_month >= $2) AND ($3::text IS NULL OR c.sample_month <= $3)
         AND ($4::timestamptz IS NULL OR (r.frozen_at > $4::timestamptz AND r.frozen_at <= now()))
+        AND ($5::boolean IS FALSE OR c.stage >= stage_mark('released'))
         AND ${CLOSED_REVIEW_SQL}
         AND NOT EXISTS (SELECT 1 FROM second_look_worklist w WHERE w.case_id=c.id AND w.agency_id=c.agency_id AND w.arm='flagged')
       ORDER BY c.sample_month, c.id`,
@@ -228,6 +230,7 @@ export async function loadLabelledCases(
       opts.fromMonth ?? null,
       opts.toMonth ?? null,
       opts.closedAfter ?? null,
+      Boolean(opts.releasedOnly),
     ],
   );
   const missing = rows.filter(r => r.item8 === null).map(r => r.review_no);

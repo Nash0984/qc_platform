@@ -17,11 +17,7 @@ export interface MonthCount {
   errors: number;
 }
 export type MethodId =
-  | 'last_month'
-  | 'pooled_3'
-  | 'pooled_6'
-  | 'damped_trend'
-  | 'seasonal_naive';
+  'last_month' | 'pooled_3' | 'pooled_6' | 'damped_trend' | 'seasonal_naive';
 export const METHODS: Record<MethodId, string> = {
   last_month: 'Same as last month',
   pooled_3: 'Average of the last 3 months (all cases pooled)',
@@ -50,9 +46,7 @@ function predictDampedTrendRate(
   history: readonly MonthCount[],
   lead: number,
 ): number | null {
-  const rates = history
-    .filter(m => m.cases > 0)
-    .map(m => m.errors / m.cases);
+  const rates = history.filter(m => m.cases > 0).map(m => m.errors / m.cases);
   if (rates.length < 3) return null;
   const phi = 0.85;
   let bestSse = Infinity;
@@ -94,7 +88,9 @@ export function predict(
     const idx = history.length - (12 - (lead - 1));
     if (idx < 0 || idx >= history.length) return null;
     const sameLastYear = history[idx];
-    return sameLastYear.cases > 0 ? sameLastYear.errors / sameLastYear.cases : null;
+    return sameLastYear.cases > 0
+      ? sameLastYear.errors / sameLastYear.cases
+      : null;
   }
   const w = history.slice(-WINDOW[method]);
   const n = w.reduce((s, m) => s + m.cases, 0);
@@ -311,7 +307,10 @@ export function forecastErrorRate(
     };
   const best = ranked[0];
   const predictedRate = predict(best.method, months, lead);
-  const w = months.slice(-WINDOW[best.method]);
+  const w =
+    best.method === 'seasonal_naive'
+      ? [months[months.length - (12 - (lead - 1))]].filter(Boolean)
+      : months.slice(-WINDOW[best.method]);
   const n = w.reduce((s, m) => s + m.cases, 0);
   const k = w.reduce((s, m) => s + m.errors, 0);
   if (n === 0 || predictedRate === null)
@@ -328,6 +327,24 @@ export function forecastErrorRate(
     best.rows.map(r => Math.abs(r.error)),
     {min: 0, max: 1},
   );
+  const pooledRange = wilson(k, n);
+  // Keep `range` consistent with `rate` when the winning method is a trend rather than a pooled average.
+  const range: Interval =
+    best.method === 'damped_trend'
+      ? predictionInterval
+        ? {
+            ...pooledRange,
+            estimate: predictedRate,
+            low: predictionInterval.low,
+            high: predictionInterval.high,
+          }
+        : {
+            ...pooledRange,
+            estimate: predictedRate,
+            low: Math.min(predictedRate, pooledRange.low ?? predictedRate),
+            high: Math.max(predictedRate, pooledRange.high ?? predictedRate),
+          }
+      : pooledRange;
   return {
     forMonth: currentMonth
       ? nextMonth(currentMonth)
@@ -335,7 +352,7 @@ export function forecastErrorRate(
     method: best.method,
     methodLabel: best.label,
     rate: predictedRate,
-    range: wilson(k, n),
+    range,
     predictionInterval,
     observedMonthlyRange:
       rates.length > 1

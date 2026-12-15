@@ -88,7 +88,7 @@ const EvidenceLinkSchema = z
       'second_look_training',
       'second_look_setting',
       'second_look_monitoring',
-      'advisory_impact_study',
+      'pilot_impact_study',
       'error_rate_forecast',
       'review_intake_forecast',
       'qc_calibration_digest',
@@ -1442,7 +1442,7 @@ export class AiGovernanceService {
       },
       predictiveAnalytics: {
         linked: {
-          advisoryImpactStudy: linkedSet.has('advisory_impact_study:'),
+          pilotImpactStudy: linkedSet.has('pilot_impact_study:'),
           errorRateForecast: linkedSet.has('error_rate_forecast:'),
           reviewIntakeForecast: linkedSet.has('review_intake_forecast:'),
           qcCalibrationDigest: linkedSet.has('qc_calibration_digest:'),

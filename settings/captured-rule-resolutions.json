@@ -235,44 +235,6 @@
       }
     },
     {
-      "sourceVersionSha256": "6d8ef07179ec7eac81af460a5d9ce24d0ed2819150eb0b81e1cd9905acc62e33",
-      "relatedSourceVersions": [
-        "8e30e948ac084dfb4b085fec5ba1d79c381c0985d452d138ca531e6be3544f1d"
-      ],
-      "kind": "test",
-      "documentType": "IRS publication",
-      "governingRole": "implements_requirement",
-      "supportingSources": [
-        {
-          "id": "irs-rev-proc-2024-40",
-          "documentType": "revenue procedure",
-          "citation": "IRS Revenue Procedure 2024-40, § 3.12",
-          "url": "https://www.irs.gov/pub/irs-drop/rp-24-40.pdf",
-          "role": "establishes_requirement",
-          "roleExplanation": "Provides the inflation-adjusted TY2025 EITC limits; Publication 596 states the applicable 3-or-more-child AGI ceilings."
-        }
-      ],
-      "reason": "Both captured versions carry the same corrected TY2025 predicate. The 2025 IRS publication sets a strict less-than AGI ceiling of $61,555 for non-joint returns and $68,675 for joint returns when there are at least three qualifying children. Fewer than three children do not use this specific ceiling.",
-      "payload": {
-        "id": "fr_tax_eitc_agi_ceiling",
-        "jurisdictionCode": "US",
-        "programCode": "TAX_EITC",
-        "ruleName": "TY2025 EITC AGI ceiling for three or more qualifying children",
-        "description": "Checks only the TY2025 federal EITC AGI limit for returns with at least three qualifying children. The ceiling is exclusive: less than $61,555 for non-joint returns and less than $68,675 for joint returns. This is not a complete EITC eligibility determination.",
-        "ruleType": "eligibility_test",
-        "effectiveDate": "2025-01-01T00:00:00.000Z",
-        "expirationDate": "2025-12-31T00:00:00.000Z",
-        "statutoryCitation": "Internal Revenue Code § 32(b)(2)(A); IRS Publication 596 (2025)",
-        "z3Logic": "(declare-const adjustedGrossIncome Int)\n(declare-const filingStatus String)\n(declare-const qualifyingChildCount Int)\n(assert (or (< qualifyingChildCount 3) (< adjustedGrossIncome (ite (= filingStatus \"married_joint\") 6867500 6155500))))"
-      },
-      "source": {
-        "citation": "IRS Publication 596 (2025), Table 1",
-        "url": "https://www.irs.gov/pub/irs-prior/p596--2025.pdf",
-        "snippet": "Your adjusted gross income (AGI) must be less than $61,555 ($68,675 for married filing jointly) if you have three or more qualifying children who have valid social security numbers.",
-        "tier": 0
-      }
-    },
-    {
       "sourceVersionSha256": "0d3eadfa82208339ecc9192058142084da0b28bd3ec453b231e7ffe267bfd1f8",
       "relatedSourceVersions": [
         "c385fcdcae075607b9402aef7df93452e457039b55116eb340d27ae6963e6dfe"

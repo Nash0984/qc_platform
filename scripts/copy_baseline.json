@@ -2,7 +2,7 @@
   "longSentenceShown": {
     "count": 7,
     "files": {
-      "portal/components/app/advisory_impact.tsx": 1,
+      "portal/components/app/pilot_impact.tsx": 1,
       "portal/components/app/documents/case_evidence_decision.tsx": 1,
       "portal/pages/document_checks.tsx": 1,
       "portal/pages/rules/rule_detail.tsx": 1,

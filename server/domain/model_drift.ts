@@ -8,7 +8,12 @@
  * Data handled: in-memory aggregate feature distributions, closed-QC counts, and group summaries; no case identifiers or raw rows are retained.
  * Access: pure computation; callers enforce agency-scoped monitoring or governance permissions.
  */
-import {wilson, type BacktestResult, type Interval, type LabelledCase} from './second_look_backtest.js';
+import {
+  wilson,
+  type BacktestResult,
+  type Interval,
+  type LabelledCase,
+} from './second_look_backtest.js';
 import {FEATURE_NAMES, type FeatureName} from './second_look_features.js';
 import {fairnessReport, type FairnessReport} from './second_look_fairness.js';
 import type {RuleIndex} from './second_look_rules.js';
@@ -104,7 +109,6 @@ export function computePsi(
     return null;
   const sorted = [...baseline].sort((a, b) => a - b);
   const distinct = [...new Set(sorted)];
-  if (distinct.length <= 1) return 0;
 
   let baseCounts: number[];
   let recentCounts: number[];
@@ -112,11 +116,16 @@ export function computePsi(
   if (distinct.length <= 5) {
     // Discrete/binary feature: exact category bins plus an "other" bin for unseen recent values.
     const indexByVal = new Map(distinct.map((v, i) => [v, i]));
-    baseCounts = new Array(distinct.length + 1).fill(0);
-    recentCounts = new Array(distinct.length + 1).fill(0);
-    for (const v of baseline) baseCounts[indexByVal.get(v) ?? distinct.length]++;
-    for (const v of recent) recentCounts[indexByVal.get(v) ?? distinct.length]++;
-    if (baseCounts[distinct.length] === 0 && recentCounts[distinct.length] === 0) {
+    baseCounts = new Array<number>(distinct.length + 1).fill(0);
+    recentCounts = new Array<number>(distinct.length + 1).fill(0);
+    for (const v of baseline)
+      baseCounts[indexByVal.get(v) ?? distinct.length]++;
+    for (const v of recent)
+      recentCounts[indexByVal.get(v) ?? distinct.length]++;
+    if (
+      baseCounts[distinct.length] === 0 &&
+      recentCounts[distinct.length] === 0
+    ) {
       baseCounts.pop();
       recentCounts.pop();
     }
@@ -132,8 +141,8 @@ export function computePsi(
       for (let i = 0; i < cuts.length; i++) if (x <= cuts[i]) return i;
       return cuts.length;
     };
-    baseCounts = new Array(cuts.length + 1).fill(0);
-    recentCounts = new Array(cuts.length + 1).fill(0);
+    baseCounts = new Array<number>(cuts.length + 1).fill(0);
+    recentCounts = new Array<number>(cuts.length + 1).fill(0);
     for (const v of baseline) baseCounts[binOf(v)]++;
     for (const v of recent) recentCounts[binOf(v)]++;
   }
@@ -230,17 +239,27 @@ export function evaluateFeatureDrift(
     });
   }
 
+  const insufficientFeatures = features.filter(
+    f => f.level === 'insufficient_data',
+  );
+  const measuredCount = features.length - insufficientFeatures.length;
   const overall: DriftLevel = alertFeatures.length
     ? 'alert'
     : warningFeatures.length
       ? 'warning'
-      : 'stable';
+      : measuredCount === 0
+        ? 'insufficient_data'
+        : 'stable';
   const note =
     overall === 'alert'
       ? `Significant input shift detected on ${alertFeatures.length} feature(s): ${alertFeatures.join(', ')}.`
       : overall === 'warning'
         ? `Moderate input shift detected on ${warningFeatures.length} feature(s): ${warningFeatures.join(', ')}.`
-        : 'All 19 SNAP input distributions and missingness rates remain within baseline tolerances.';
+        : overall === 'insufficient_data'
+          ? 'Too few non-missing values across all 19 SNAP features to measure distribution drift.'
+          : insufficientFeatures.length > 0
+            ? `${measuredCount} of ${features.length} SNAP input distributions remain within baseline tolerances (${insufficientFeatures.length} had too few non-missing values for PSI).`
+            : 'All 19 SNAP input distributions and missingness rates remain within baseline tolerances.';
 
   return {
     level: overall,
@@ -335,7 +354,8 @@ export function classifyFlagRateDrift(
   }
   const est = observed.estimate!;
   const shift = Math.abs(est - statedFlagRate);
-  const outside = statedFlagRate < observed.low! || statedFlagRate > observed.high!;
+  const outside =
+    statedFlagRate < observed.low! || statedFlagRate > observed.high!;
   if (outside && shift >= FLAG_RATE_SHIFT_MIN) {
     return {
       level: 'alert',
@@ -430,9 +450,7 @@ export function evaluateOngoingFairness(
   idx: RuleIndex,
 ): OngoingFairnessSummary {
   const dims = [
-    ...new Set(
-      cases.flatMap(c => (c.groups ? Object.keys(c.groups) : [])),
-    ),
+    ...new Set(cases.flatMap(c => (c.groups ? Object.keys(c.groups) : []))),
   ].sort();
   if (!dims.length || !cases.length) {
     return {
@@ -472,23 +490,33 @@ export function evaluateRetrainingTrigger(input: {
 
   if (input.latestPrecisionLevel === 'alert') {
     retrain = true;
-    reasons.push('Monthly closed-QC precision dropped below the approved 95% confidence range.');
+    reasons.push(
+      'Monthly closed-QC precision dropped below the approved 95% confidence range.',
+    );
   } else if (input.latestPrecisionLevel === 'warning') {
     review = true;
-    reasons.push('Monthly closed-QC precision is more than 10 points below stated approval precision.');
+    reasons.push(
+      'Monthly closed-QC precision is more than 10 points below stated approval precision.',
+    );
   }
 
   if (input.recallDrift.level === 'alert') {
     retrain = true;
-    reasons.push('Later closed-QC recall fell significantly below approved evidence.');
+    reasons.push(
+      'Later closed-QC recall fell significantly below approved evidence.',
+    );
   } else if (input.recallDrift.level === 'warning') {
     review = true;
-    reasons.push('Later closed-QC recall dropped more than 10 points below approved evidence.');
+    reasons.push(
+      'Later closed-QC recall dropped more than 10 points below approved evidence.',
+    );
   }
 
   if (input.flagRateDrift.level === 'alert') {
     retrain = true;
-    reasons.push('Flag volume rate shifted significantly outside the approved range.');
+    reasons.push(
+      'Flag volume rate shifted significantly outside the approved range.',
+    );
   } else if (input.flagRateDrift.level === 'warning') {
     review = true;
     reasons.push('Flag volume rate shifted by at least 5 percentage points.');
@@ -515,10 +543,14 @@ export function evaluateRetrainingTrigger(input: {
 
   if (input.outcomeStarvation.level === 'alert') {
     review = true;
-    reasons.push('Outcome starvation: active model has live predictions with zero independent closed QC outcomes.');
+    reasons.push(
+      'Outcome starvation: active model has live predictions with zero independent closed QC outcomes.',
+    );
   } else if (input.outcomeStarvation.level === 'warning') {
     review = true;
-    reasons.push('Outcome starvation warning: too few independent closed QC outcomes to verify live accuracy.');
+    reasons.push(
+      'Outcome starvation warning: too few independent closed QC outcomes to verify live accuracy.',
+    );
   }
 
   const recommendation = retrain

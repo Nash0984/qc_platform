@@ -796,8 +796,7 @@ export function inspectCapturedZ3Rule(
   let taxYear = sourceTaxYear(wrapper, payload, sourceProgram ?? '');
   let recoveredEffectiveDateConstant: string | undefined;
   let conflictingEffectiveDateConstant:
-    | {name: string; values: string[]}
-    | undefined;
+    {name: string; values: string[]} | undefined;
   let conflictingTaxYearConstant: {name: string; values: number[]} | undefined;
   if (!sourceEffectiveFrom || !taxYear) {
     const snippets = sourceSnippets(wrapper, payload, detail);

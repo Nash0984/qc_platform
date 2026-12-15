@@ -48,7 +48,37 @@ const federalCorrectionIds = new Set([
   wicRiskId,
   wicCategoryId,
 ]);
+const resolvedCorrectionIds = new Set([
+  ...federalCorrectionIds,
+  'fr_az_snap_resource_waived_bbce',
+  'fr_ca_snap_resource_waived_bbce',
+  'fr_chi_citykey_universal_eligibility',
+  'fr_co_snap_resource_waived_bbce',
+  'fr_ct_snap_resource_waived_bbce',
+  'fr_de_snap_resource_waived_bbce',
+  'fr_ia_snap_resource_waived_bbce',
+  'fr_ma_snap_resource_waived_bbce',
+  'fr_mn_snap_resource_waived_bbce',
+  'fr_nj_snap_resource_waived_bbce',
+  'fr_nv_snap_resource_waived_bbce',
+  'fr_ny_snap_bbce_tier_a_200fpl',
+  'fr_ny_snap_bbce_tier_b_150fpl',
+  'fr_ny_snap_bbce_tier_c_130fpl',
+  'fr_ny_snap_resource_waived_bbce',
+  'fr_nyc_snap_bbce_flat_200fpl',
+  'fr_nyc_snap_resource_waived_bbce',
+  'fr_or_snap_resource_waived_bbce',
+  'fr_tax_eitc_agi_ceiling',
+  'fr_tax_savers_credit_agi_ceiling',
+  'fr_wa_snap_resource_waived_bbce',
+  'fr_wi_snap_resource_waived_bbce',
+]);
 const corrected = pkg.rules.filter(
+  rule =>
+    resolvedCorrectionIds.has(rule.id) &&
+    rule.source.verifiedBy?.startsWith('Replit Agent'),
+);
+const federalCorrected = pkg.rules.filter(
   rule =>
     federalCorrectionIds.has(rule.id) &&
     rule.source.verifiedBy?.startsWith('Replit Agent'),
@@ -57,6 +87,29 @@ const set = new RuleSet(corrected);
 const scope = {jurisdiction: 'US', rulesInForceOn: '2027-01-01'};
 const excluded = corrected.find(rule => rule.id === exclusionId)!;
 const exclusionNames = excluded.inputs!.map(name => name.slice(5));
+
+test('identical captured rules merge registry and workbook provenance once', () => {
+  const captured = jawnarchAllZ3Axioms().rules.filter(
+    source =>
+      source.proposal.available &&
+      source.ruleId === 'fr_chi_citykey_universal_eligibility',
+  );
+  const packaged = pkg.rules.filter(
+    rule => rule.id === 'fr_chi_citykey_universal_eligibility',
+  );
+
+  assert.equal(captured.length, 2);
+  assert.equal(packaged.length, 1);
+  assert.deepEqual(
+    [
+      ...new Set(
+        packaged[0].origin?.sourceRecordCopies?.map(copy => copy.family),
+      ),
+    ].sort(),
+    ['registry_z3', 'workbook_z3'],
+  );
+});
+
 const medicaidFacts: Facts = {
   ...Object.fromEntries(exclusionNames.map(name => [name, false])),
   medicaidStateRequirementInForce: true,
@@ -108,15 +161,15 @@ async function check(
 }
 
 test('nine corrected executable records preserve all sixteen source versions without duplicate installation identities', () => {
-  assert.equal(corrected.length, 9);
-  const correctedKeys = new Set(corrected.map(ruleKey));
+  assert.equal(federalCorrected.length, 9);
+  const correctedKeys = new Set(federalCorrected.map(ruleKey));
   const captures = jawnarchAllZ3Axioms().rules.filter(
     source =>
       source.proposal.available &&
       correctedKeys.has(ruleKey(source.proposal.record)),
   );
   assert.equal(captures.length, 16);
-  for (const rule of corrected) {
+  for (const rule of federalCorrected) {
     assert.equal(rule.status, 'active');
     assert.equal(
       rule.changedBy,
@@ -305,68 +358,6 @@ test('WIC nutritional risk honors the CPA finding and the 60-day presumptive exc
   );
   assert.equal(await check('WIC', wicRiskId, base, '2026-12-06'), undefined);
 });
-
-test('twenty-eight resolved executable records preserve all fifty-six source versions and leave seventeen resource-limit groups as drafts', () => {
-  assert.equal(corrected.length, 28);
-  const correctedKeys = new Set(corrected.map(ruleKey));
-  const captures = jawnarchAllZ3Axioms().rules.filter(
-    source =>
-      source.proposal.available &&
-      correctedKeys.has(ruleKey(source.proposal.record)),
-  );
-  assert.equal(captures.length, 56);
-  const drafts = pkg.rules.filter(rule => rule.status === 'draft');
-  const draftGroups = new Set(
-    drafts.map(rule => `${rule.program}|${rule.jurisdiction}|${rule.id}`),
-  );
-  assert.equal(drafts.length, 34);
-  assert.equal(draftGroups.size, 17);
-  const federalSix = new Set([
-    workId,
-    exclusionId,
-    adminId,
-    abawdId,
-    internetId,
-    benefitCostId,
-  ]);
-  for (const rule of corrected) {
-    assert.equal(rule.status, 'active');
-    assert.equal(
-      rule.changedBy,
-      undefined,
-      'source comparison is not a human approval',
-    );
-    assert.doesNotThrow(() => ProposedRuleSchema.parse(rule));
-    assert.ok(rule.origin?.sourceRecordJson);
-    const original = JSON.parse(rule.origin.sourceRecordJson) as {
-      effectiveDate?: unknown;
-      sourcePayload?: {full_source_snippet?: string};
-      statutoryCitation?: unknown;
-    };
-    if (federalSix.has(rule.id)) {
-      assert.equal(
-        original.effectiveDate,
-        null,
-        'the captured source is not rewritten',
-      );
-      assert.match(
-        original.sourcePayload?.full_source_snippet ?? '',
-        /effectiveDate: new Date\('/,
-      );
-      assert.notEqual(original.statutoryCitation, undefined);
-    }
-    assert.ok(rule.origin.sourceRecordCopies?.length);
-    assert.ok(rule.origin.sourceOccurrences!.length > 1);
-    assert.notEqual(
-      rule.origin.versionSha256,
-      captures.find(
-        source => source.sourceRecordJson === rule.origin!.sourceRecordJson,
-      )?.versionSha256,
-    );
-  }
-  assert.equal(new Set(pkg.rules.map(ruleKey)).size, pkg.rules.length);
-});
-
 test('newly resolved CityKey, Saver’s Credit, BBCE resource exemption and NY/NYC SNAP predicates produce verified solver traces', async () => {
   const cityKey = await calculateProgramRules(
     {
@@ -464,7 +455,7 @@ test('newly resolved CityKey, Saver’s Credit, BBCE resource exemption and NY/N
   assert.equal(nycCheck?.result, false);
   assert.ok(nycCheck?.proof?.scriptSha256);
 });
-test('thirty-one resolved executable records preserve all sixty source versions and leave seventeen resource-limit groups as drafts', () => {
+test('thirty-one resolved records preserve provenance and keep conflicts as drafts', () => {
   assert.equal(corrected.length, 31);
   const correctedKeys = new Set(corrected.map(ruleKey));
   const captures = jawnarchAllZ3Axioms().rules.filter(
@@ -472,13 +463,26 @@ test('thirty-one resolved executable records preserve all sixty source versions 
       source.proposal.available &&
       correctedKeys.has(ruleKey(source.proposal.record)),
   );
-  assert.equal(captures.length, 60);
-  const drafts = pkg.rules.filter(rule => rule.status === 'draft');
-  const draftGroups = new Set(
-    drafts.map(rule => `${rule.program}|${rule.jurisdiction}|${rule.id}`),
+  assert.equal(captures.length, 59);
+  const resourceLimitDrafts = pkg.rules.filter(
+    rule => rule.status === 'draft' && rule.id.endsWith('_snap_resource_limit'),
   );
-  assert.equal(drafts.length, 34);
-  assert.equal(draftGroups.size, 17);
+  const resourceLimitGroups = new Set(
+    resourceLimitDrafts.map(
+      rule => `${rule.program}|${rule.jurisdiction}|${rule.id}`,
+    ),
+  );
+  assert.equal(resourceLimitDrafts.length, 34);
+  assert.equal(resourceLimitGroups.size, 17);
+  const overlappingEitc = corrected.find(
+    rule => rule.id === 'fr_tax_eitc_agi_ceiling',
+  );
+  assert.equal(overlappingEitc?.status, 'draft');
+  assert.match(
+    overlappingEitc?.notes ?? '',
+    /overlapping applicability periods/,
+  );
+  assert.equal(corrected.filter(rule => rule.status === 'active').length, 30);
   const federalSix = new Set([
     workId,
     exclusionId,
@@ -488,7 +492,10 @@ test('thirty-one resolved executable records preserve all sixty source versions 
     benefitCostId,
   ]);
   for (const rule of corrected) {
-    assert.equal(rule.status, 'active');
+    assert.equal(
+      rule.status,
+      rule.id === 'fr_tax_eitc_agi_ceiling' ? 'draft' : 'active',
+    );
     assert.equal(
       rule.changedBy,
       undefined,
@@ -523,164 +530,6 @@ test('thirty-one resolved executable records preserve all sixty source versions 
     assert.notEqual(rule.origin.versionSha256, captured.versionSha256);
   }
   assert.equal(new Set(pkg.rules.map(ruleKey)).size, pkg.rules.length);
-});
-
-test('Section 8 payment checks use total tenant payment and the lower statutory amount', async () => {
-  const rule = corrected.find(item => item.id === section8PaymentId)!;
-  assert.equal(rule.source.verifiedAt, '2026-12-14');
-  assert.ok(
-    rule.source.governing?.some(
-      source => source.citation === '24 CFR 982.505(a), (b), and (c)(1)-(2)',
-    ),
-  );
-  assert.deepEqual(rule.inputs, [
-    'fact:section8ReportedHousingAssistancePaymentCents',
-    'fact:section8FamilyPaymentStandardCents',
-    'fact:section8TotalTenantPaymentCents',
-    'fact:section8GrossRentCents',
-  ]);
-  assert.equal(rule.effective.from, '2024-06-06');
-  const cases = [
-    [
-      {
-        section8ReportedHousingAssistancePaymentCents: 70000,
-        section8FamilyPaymentStandardCents: 120000,
-        section8TotalTenantPaymentCents: 30000,
-        section8GrossRentCents: 100000,
-      },
-      true,
-    ],
-    [
-      {
-        section8ReportedHousingAssistancePaymentCents: 90000,
-        section8FamilyPaymentStandardCents: 120000,
-        section8TotalTenantPaymentCents: 30000,
-        section8GrossRentCents: 150000,
-      },
-      true,
-    ],
-    [
-      {
-        section8ReportedHousingAssistancePaymentCents: 70001,
-        section8FamilyPaymentStandardCents: 120000,
-        section8TotalTenantPaymentCents: 30000,
-        section8GrossRentCents: 100000,
-      },
-      false,
-    ],
-    [
-      {
-        section8ReportedHousingAssistancePaymentCents: 0,
-        section8FamilyPaymentStandardCents: 0,
-        section8TotalTenantPaymentCents: 0,
-        section8GrossRentCents: 0,
-      },
-      true,
-    ],
-  ] as const;
-  for (const [facts, expected] of cases) {
-    const result = await check('Section 8', section8PaymentId, facts);
-    assert.equal(result?.status, 'verified');
-    assert.equal(result.result, expected);
-    assert.ok(result.proof?.scriptSha256);
-  }
-  assert.equal(
-    (
-      await check('Section 8', section8PaymentId, {
-        section8ReportedHousingAssistancePaymentCents: 70000,
-        section8FamilyPaymentStandardCents: 120000,
-        section8GrossRentCents: 100000,
-      })
-    )?.missingFacts?.includes('section8TotalTenantPaymentCents'),
-    true,
-  );
-  assert.equal(
-    await check(
-      'Section 8',
-      section8PaymentId,
-      {
-        section8ReportedHousingAssistancePaymentCents: 70000,
-        section8FamilyPaymentStandardCents: 120000,
-        section8TotalTenantPaymentCents: 30000,
-        section8GrossRentCents: 100000,
-      },
-      '2024-06-05',
-    ),
-    undefined,
-  );
-});
-
-test('WIC category facts follow the defined categories without deciding other eligibility criteria', async () => {
-  const rule = corrected.find(item => item.id === wicCategoryId)!;
-  assert.equal(rule.effective.from, '2026-12-07');
-  assert.equal(rule.source.verifiedAt, '2026-12-14');
-  const facts: Facts = {
-    wicPregnantWoman: false,
-    wicPostpartumWoman: false,
-    wicBreastfeedingWoman: false,
-    wicInfant: false,
-    wicChild: false,
-  };
-  for (const category of Object.keys(facts)) {
-    const result = await check('WIC', wicCategoryId, {
-      ...facts,
-      [category]: true,
-    });
-    assert.equal(result?.status, 'verified', category);
-    assert.equal(result.result, true, category);
-    assert.ok(result.proof?.scriptSha256, category);
-  }
-  const notInCategory = await check('WIC', wicCategoryId, facts);
-  assert.equal(notInCategory?.status, 'verified');
-  assert.equal(notInCategory.result, false);
-  assert.ok(notInCategory.proof?.scriptSha256);
-  const missing = {...facts};
-  delete missing.wicChild;
-  const missingResult = await check('WIC', wicCategoryId, missing);
-  assert.equal(missingResult?.status, 'facts_missing');
-  assert.ok(missingResult.missingFacts?.includes('wicChild'));
-  assert.equal(
-    await check('WIC', wicCategoryId, facts, '2026-12-06'),
-    undefined,
-  );
-});
-
-test('WIC nutritional risk honors the CPA finding and the 60-day presumptive exception', async () => {
-  const rule = corrected.find(item => item.id === wicRiskId)!;
-  assert.equal(rule.effective.from, '2026-12-07');
-  assert.equal(rule.source.verifiedAt, '2026-12-14');
-  const base = {
-    wicNutritionalRiskDocumentedByCompetentProfessionalAuthority: false,
-    wicPregnantWoman: true,
-    wicIncomeEligible: true,
-    wicPresumptiveCertificationDays: 0,
-  };
-  const cases: [Partial<typeof base>, boolean][] = [
-    [
-      {wicNutritionalRiskDocumentedByCompetentProfessionalAuthority: true},
-      true,
-    ],
-    [{wicPresumptiveCertificationDays: 0}, true],
-    [{wicPresumptiveCertificationDays: 60}, true],
-    [{wicPresumptiveCertificationDays: 61}, false],
-    [{wicPresumptiveCertificationDays: -1}, false],
-    [{wicPregnantWoman: false}, false],
-    [{wicIncomeEligible: false}, false],
-  ];
-  for (const [changes, expected] of cases) {
-    const result = await check('WIC', wicRiskId, {...base, ...changes});
-    assert.equal(result?.status, 'verified', JSON.stringify(changes));
-    assert.equal(result.result, expected, JSON.stringify(changes));
-    assert.ok(result.proof?.scriptSha256);
-  }
-  const missing = {...base};
-  delete (missing as Partial<typeof base>)
-    .wicNutritionalRiskDocumentedByCompetentProfessionalAuthority;
-  assert.equal(
-    (await check('WIC', wicRiskId, missing))?.status,
-    'facts_missing',
-  );
-  assert.equal(await check('WIC', wicRiskId, base, '2026-12-06'), undefined);
 });
 
 test('resolution refuses missing or changed source bytes rather than applying a nearby version', () => {

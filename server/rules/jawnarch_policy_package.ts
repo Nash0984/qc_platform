@@ -20,6 +20,52 @@ import {readRuleFiles, ruleKey} from './store.js';
 import type {RuleRecord} from './types.js';
 import {isDeepStrictEqual} from 'node:util';
 
+function withoutCapturedLineage(rule: RuleRecord): RuleRecord {
+  if (!rule.origin) return rule;
+  const {
+    sourceOccurrences: _occurrences,
+    sourceRecordCopies: _copies,
+    ...origin
+  } = rule.origin;
+  return {...rule, origin};
+}
+
+function mergeUnique<T>(
+  first: readonly T[] | undefined,
+  second: readonly T[] | undefined,
+): T[] | undefined {
+  const merged: T[] = [];
+  for (const item of [...(first ?? []), ...(second ?? [])]) {
+    if (!merged.some(existing => isDeepStrictEqual(existing, item)))
+      merged.push(item);
+  }
+  return merged.length ? merged : undefined;
+}
+
+function mergeCapturedLineage(
+  first: RuleRecord,
+  second: RuleRecord,
+): RuleRecord {
+  const sourceOccurrences = mergeUnique(
+    first.origin?.sourceOccurrences,
+    second.origin?.sourceOccurrences,
+  );
+  const sourceRecordCopies = mergeUnique(
+    first.origin?.sourceRecordCopies,
+    second.origin?.sourceRecordCopies,
+  );
+  if (!first.origin || (!sourceOccurrences && !sourceRecordCopies))
+    return first;
+  return {
+    ...first,
+    origin: {
+      ...first.origin,
+      ...(sourceOccurrences ? {sourceOccurrences} : {}),
+      ...(sourceRecordCopies ? {sourceRecordCopies} : {}),
+    },
+  };
+}
+
 /**
  * Keeps every compilable source version. Competing applicability periods are
  * drafts, not an arbitrary first-branch winner. Missing metadata is not invented.
@@ -40,11 +86,20 @@ export function jawnarchPolicyPackage() {
     for (const rule of prepared) {
       const key = ruleKey(rule);
       const previous = byIdentity.get(key);
-      if (previous && !isDeepStrictEqual(previous, rule))
-        throw new Error(
-          `Differing captured proposals share one rule identity: ${key}`,
-        );
-      byIdentity.set(key, rule);
+      if (previous) {
+        if (
+          !isDeepStrictEqual(
+            withoutCapturedLineage(previous),
+            withoutCapturedLineage(rule),
+          )
+        )
+          throw new Error(
+            `Differing captured proposals share one rule identity: ${key}`,
+          );
+        byIdentity.set(key, mergeCapturedLineage(previous, rule));
+      } else {
+        byIdentity.set(key, rule);
+      }
     }
     const capturedRules = [...byIdentity.values()];
     const reusableRules = readRuleFiles()

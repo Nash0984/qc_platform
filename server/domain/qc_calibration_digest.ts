@@ -90,7 +90,8 @@ export function computeWilsonLcbBps(
   const z2 = z * z;
   const denom = 1 + z2 / total;
   const center = p + z2 / (2 * total);
-  const margin = z * Math.sqrt((p * (1 - p)) / total + z2 / (4 * total * total));
+  const margin =
+    z * Math.sqrt((p * (1 - p)) / total + z2 / (4 * total * total));
   const lcb = Math.max(0, (center - margin) / denom);
   return Math.min(10_000, Math.round(lcb * 10_000));
 }
@@ -108,20 +109,48 @@ function stableJson(value: unknown): string {
 }
 
 /** Computes the deterministic SHA-256 digest of the sorted error clusters. */
-export function clustersDigestSha256(clusters: readonly QcErrorCluster[]): string {
+export function clustersDigestSha256(
+  clusters: readonly QcErrorCluster[],
+): string {
   return createHash('sha256').update(stableJson(clusters)).digest('hex');
+}
+
+type DigestEnvelope = Pick<
+  SignedQcCalibrationDigest,
+  | 'schemaVersion'
+  | 'agencyId'
+  | 'generatedAt'
+  | 'samplePeriodStart'
+  | 'samplePeriodEnd'
+  | 'totalClosedReviews'
+  | 'unknownElementReviews'
+  | 'clustersSha256'
+>;
+
+function digestSigningPayload(envelope: DigestEnvelope): string {
+  return stableJson({
+    schemaVersion: envelope.schemaVersion,
+    agencyId: envelope.agencyId,
+    generatedAt: envelope.generatedAt,
+    samplePeriodStart: envelope.samplePeriodStart,
+    samplePeriodEnd: envelope.samplePeriodEnd,
+    totalClosedReviews: envelope.totalClosedReviews,
+    unknownElementReviews: envelope.unknownElementReviews,
+    clustersSha256: envelope.clustersSha256,
+  });
 }
 
 /** Verifies an HMAC-SHA256 calibration digest signature in constant time. */
 export function verifyQcCalibrationDigest(
-  digest: Pick<SignedQcCalibrationDigest, 'clusters' | 'clustersSha256' | 'signatureHex'>,
+  digest: DigestEnvelope &
+    Pick<SignedQcCalibrationDigest, 'clusters' | 'signatureHex'>,
   signingKey: string,
 ): boolean {
   const expectedHash = clustersDigestSha256(digest.clusters);
   if (expectedHash !== digest.clustersSha256 || !digest.signatureHex)
     return false;
   const expectedSig = createHmac('sha256', signingKey)
-    .update(expectedHash)
+    .update(digestSigningPayload({...digest, clustersSha256: expectedHash}))
     .digest('hex');
   const a = Buffer.from(digest.signatureHex, 'utf8');
   const b = Buffer.from(expectedSig, 'utf8');
@@ -144,7 +173,9 @@ export function buildQcCalibrationDigest(input: {
   const clusters: QcErrorCluster[] = [];
   if (known.length > 0) {
     for (const el of ELEMENT_CODES) {
-      const errorCount = known.filter(c => elementLabel(c, el.code).error).length;
+      const errorCount = known.filter(
+        c => elementLabel(c, el.code).error,
+      ).length;
       if (errorCount === 0) continue;
       const errorRateBps = Math.round((errorCount / known.length) * 10_000);
       const wilsonLcbBps = computeWilsonLcbBps(errorCount, known.length);
@@ -170,22 +201,29 @@ export function buildQcCalibrationDigest(input: {
   }
   clusters.sort((a, b) => a.elementCode.localeCompare(b.elementCode));
 
+  const generatedAt = (input.now ?? new Date()).toISOString();
   const clustersSha256 = clustersDigestSha256(clusters);
-  const key = input.signingKey?.trim() || null;
-  const signatureHex = key
-    ? createHmac('sha256', key).update(clustersSha256).digest('hex')
-    : null;
-
-  return {
+  const trimmedKey = input.signingKey?.trim() ?? '';
+  const key = trimmedKey.length > 0 ? trimmedKey : null;
+  const envelope: DigestEnvelope = {
     schemaVersion: 1,
     agencyId: input.agencyId,
-    generatedAt: (input.now ?? new Date()).toISOString(),
+    generatedAt,
     samplePeriodStart,
     samplePeriodEnd,
     totalClosedReviews: known.length,
     unknownElementReviews,
-    clusters,
     clustersSha256,
+  };
+  const signatureHex = key
+    ? createHmac('sha256', key)
+        .update(digestSigningPayload(envelope))
+        .digest('hex')
+    : null;
+
+  return {
+    ...envelope,
+    clusters,
     signed: signatureHex !== null,
     signatureAlgorithm: signatureHex !== null ? 'hmac-sha256' : null,
     signatureHex,
@@ -200,12 +238,18 @@ export async function generateAgencyQcCalibrationDigest(
   db: Db,
   cfg: AgencyConfig,
   qc: QcRules,
-  opts: {fromMonth?: string; toMonth?: string; signingKey?: string | null} = {},
+  opts: {
+    fromMonth?: string;
+    toMonth?: string;
+    signingKey?: string | null;
+    releasedOnly?: boolean;
+  } = {},
 ): Promise<SignedQcCalibrationDigest> {
   const labelled = await loadLabelledCases(db, cfg.agencyId, qc, {
     fromMonth: opts.fromMonth,
     toMonth: opts.toMonth,
     errorLabel: cfg.qcSafeguards?.errorLabel ?? 'fns',
+    releasedOnly: opts.releasedOnly,
   });
   return buildQcCalibrationDigest({
     agencyId: cfg.agencyId,

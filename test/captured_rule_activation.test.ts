@@ -70,7 +70,7 @@ test('corrected federal sources activate through actual owner sign-in and preser
         (a, b) =>
           Number(b.kind === 'computation') - Number(a.kind === 'computation'),
       );
-    assert.equal(corrections.length, 28);
+    assert.equal(corrections.length, 6);
     for (const correction of corrections) {
       const sources = jawnarchAllZ3Axioms().rules.filter(
         source =>
@@ -85,7 +85,7 @@ test('corrected federal sources activate through actual owner sign-in and preser
           `/api/rule-changes/captured/${source.captureId}/activate`,
           {
             reason:
-              'Exercise explicitly selected resolution through governed approval',
+              'Exercise explicitly selected federal correction through governed approval',
           },
         );
         assert.equal(result.status, 200, JSON.stringify(result.json));
@@ -106,7 +106,7 @@ test('corrected federal sources activate through actual owner sign-in and preser
     );
     assert.equal(
       approved.rows[0].count,
-      '28',
+      '6',
       'only isolated, signed-in test actions create human approval records',
     );
     assert.equal((await e.audit.verify()).ok, true);
@@ -183,16 +183,12 @@ test('the installer refuses to replace previously installed uncorrected sources 
         )
         .flatMap(rule => [rule.id, 'fr_fed_snap_work_verification_hr1']),
     );
-    const originalsByKey = new Map<string, (typeof pkg.rules)[number]>();
-    for (const source of jawnarchCapturedAxioms().rules) {
-      if (!source.proposal.available || !correctedSourceIds.has(source.ruleId!))
-        continue;
-      const record = source.proposal.record;
-      const key = `${record.program}|${record.jurisdiction}|${record.id}`;
-      if (!originalsByKey.has(key)) originalsByKey.set(key, record);
-    }
-    const originals = [...originalsByKey.values()];
-    assert.ok(originals.length >= 20);
+    const originals = jawnarchCapturedAxioms().rules.flatMap(source =>
+      source.proposal.available && correctedSourceIds.has(source.ruleId!)
+        ? [source.proposal.record]
+        : [],
+    );
+    assert.equal(originals.length, 6);
     const prior = validatedPolicyPackage(originals, readJurisdictionFile());
     const installed = await e.db.transaction(tx =>
       installPolicyPackage(tx, e.audit, {}, prior.digest, 'deployment', prior),

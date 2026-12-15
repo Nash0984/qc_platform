@@ -224,8 +224,8 @@ test('bare boolean assertions compile cleanly while non-boolean assertions still
 
 test('newly recovered executable rules evaluate and solve with actual program fact bindings', async () => {
   const pkg = jawnarchPolicyPackage();
-  assert.equal(pkg.accounting.active, 525);
-  assert.equal(pkg.accounting.draft, 103);
+  assert.equal(pkg.accounting.active, 546);
+  assert.equal(pkg.accounting.draft, 61);
   assert.equal(pkg.accounting.unresolved.length, 0);
   for (const rule of pkg.rules) {
     assert.doesNotThrow(
@@ -456,7 +456,7 @@ test('newly recovered executable rules evaluate and solve with actual program fa
       solverTimeoutMs: 2000,
     },
     'Child Tax Credit',
-    confirmedFacts({numberOfQualifyingChildren: 1}),
+    confirmedFacts({qualifyingChildrenUnderAge6: 1}),
   );
   const yctcPassCheck = yctcPass.result.sourceAxioms.find(
     item => item.ruleId === 'fr_state_ca_tax_ctc_yctc_qualifying_child',
@@ -472,7 +472,10 @@ test('newly recovered executable rules evaluate and solve with actual program fa
       solverTimeoutMs: 2000,
     },
     'Child Tax Credit',
-    confirmedFacts({numberOfQualifyingChildren: 0}),
+    confirmedFacts({
+      numberOfQualifyingChildren: 1,
+      qualifyingChildrenUnderAge6: 0,
+    }),
   );
   const yctcFailCheck = yctcFail.result.sourceAxioms.find(
     item => item.ruleId === 'fr_state_ca_tax_ctc_yctc_qualifying_child',

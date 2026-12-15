@@ -5,6 +5,7 @@
  * @file Unit tests for pure statistical drift, outcome-starvation, ongoing-fairness, and retraining-trigger evaluators.
  * @module model_drift.test
  * @remarks Data handled: deterministic numeric test arrays only; no real agency data.
+ * Access: none - pure unit tests with no database or network access.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,16 +18,30 @@ import {
   evaluateOngoingFairness,
   evaluateRetrainingTrigger,
 } from '../server/domain/model_drift.js';
-import type {BacktestResult, LabelledCase} from '../server/domain/second_look_backtest.js';
-import {FEATURE_NAMES, type FeatureSet} from '../server/domain/second_look_features.js';
+import type {
+  BacktestResult,
+  LabelledCase,
+} from '../server/domain/second_look_backtest.js';
+import {
+  FEATURE_NAMES,
+  type FeatureSet,
+} from '../server/domain/second_look_features.js';
 import {indexRules} from '../server/domain/second_look_rules.js';
 
-function makeFeatures(overrides: Partial<Record<string, number | null>> = {}): FeatureSet {
-  const out: Record<string, {ok: true; value: number} | {ok: false; reason: 'missing'}> = {};
+function makeFeatures(
+  overrides: Partial<Record<string, number | null>> = {},
+): FeatureSet {
+  const out: Record<
+    string,
+    {ok: true; value: number} | {ok: false; reason: 'missing'}
+  > = {};
   for (const name of FEATURE_NAMES) {
     if (Object.hasOwn(overrides, name)) {
       const v = overrides[name];
-      out[name] = v === null || v === undefined ? {ok: false, reason: 'missing'} : {ok: true, value: v};
+      out[name] =
+        v === null || v === undefined
+          ? {ok: false, reason: 'missing'}
+          : {ok: true, value: v};
     } else {
       out[name] = {ok: true, value: name === 'HH_size_n' ? 2 : 100};
     }
@@ -34,7 +49,12 @@ function makeFeatures(overrides: Partial<Record<string, number | null>> = {}): F
   return out as unknown as FeatureSet;
 }
 
-function makeCase(i: number, overrides: Partial<Record<string, number | null>> = {}, error = false, office = 'North'): LabelledCase {
+function makeCase(
+  i: number,
+  overrides: Partial<Record<string, number | null>> = {},
+  error = false,
+  office = 'North',
+): LabelledCase {
   return {
     key: `c-${i}`,
     month: '2026-06',
@@ -52,14 +72,27 @@ test('computePsi returns ~0 for identical distributions and alerts for shifted d
 
   const psiSame = computePsi(base, same);
   const psiShifted = computePsi(base, shifted);
-  assert.ok(psiSame !== null && psiSame < 0.1, `expected stable PSI, got ${psiSame}`);
-  assert.ok(psiShifted !== null && psiShifted >= 0.25, `expected alert PSI, got ${psiShifted}`);
-  assert.equal(computePsi(base.slice(0, 10), same), null, 'too few baseline samples returns null');
+  assert.ok(
+    psiSame !== null && psiSame < 0.1,
+    `expected stable PSI, got ${psiSame}`,
+  );
+  assert.ok(
+    psiShifted !== null && psiShifted >= 0.25,
+    `expected alert PSI, got ${psiShifted}`,
+  );
+  assert.equal(
+    computePsi(base.slice(0, 10), same),
+    null,
+    'too few baseline samples returns null',
+  );
 });
 
 test('evaluateFeatureDrift flags PSI shifts and missingness shifts explicitly', () => {
   const baseline = Array.from({length: 40}, (_, i) =>
-    makeCase(i, {earned_by_hh_size: 500 + i * 20, shelter_expenses_by_hh_size: 400 + i * 5}),
+    makeCase(i, {
+      earned_by_hh_size: 500 + i * 20,
+      shelter_expenses_by_hh_size: 400 + i * 5,
+    }),
   );
   const recent = Array.from({length: 30}, (_, i) =>
     makeCase(100 + i, {
@@ -110,7 +143,12 @@ test('classifyRecallDrift and classifyFlagRateDrift detect significant drops and
     nUnavailable: 0,
     nUnavailableErrors: 0,
     nFlagged: 40,
-    confusion: {truePositive: 5, falsePositive: 35, falseNegative: 25, trueNegative: 35},
+    confusion: {
+      truePositive: 5,
+      falsePositive: 35,
+      falseNegative: 25,
+      trueNegative: 35,
+    },
   } as unknown as BacktestResult;
 
   const recall = classifyRecallDrift(bt, 0.6);
@@ -122,7 +160,12 @@ test('classifyRecallDrift and classifyFlagRateDrift detect significant drops and
 
 test('evaluateOngoingFairness checks every group dimension present on later closed cases', () => {
   const cases = Array.from({length: 60}, (_, i) =>
-    makeCase(i, {earned_by_hh_size: i < 30 ? 2000 : 100}, i % 5 === 0, i < 30 ? 'North' : 'South'),
+    makeCase(
+      i,
+      {earned_by_hh_size: i < 30 ? 2000 : 100},
+      i % 5 === 0,
+      i < 30 ? 'North' : 'South',
+    ),
   );
   const idx = indexRules(
     {
@@ -151,8 +194,20 @@ test('evaluateOngoingFairness checks every group dimension present on later clos
 
   const trigger = evaluateRetrainingTrigger({
     latestPrecisionLevel: 'ok',
-    recallDrift: {level: 'ok', stated: 0.5, observed: null, sampleSize: 30, note: 'ok'},
-    flagRateDrift: {level: 'ok', stated: 0.2, observed: null, sampleSize: 60, note: 'ok'},
+    recallDrift: {
+      level: 'ok',
+      stated: 0.5,
+      observed: null,
+      sampleSize: 30,
+      note: 'ok',
+    },
+    flagRateDrift: {
+      level: 'ok',
+      stated: 0.2,
+      observed: null,
+      sampleSize: 60,
+      note: 'ok',
+    },
     featureDrift: {
       level: 'stable',
       baselineCases: 40,
@@ -163,9 +218,43 @@ test('evaluateOngoingFairness checks every group dimension present on later clos
       features: [],
       note: 'stable',
     },
-    outcomeStarvation: {level: 'ok', activeDays: 30, livePredictions: 60, closedOutcomes: 60, note: 'ok'},
+    outcomeStarvation: {
+      level: 'ok',
+      activeDays: 30,
+      livePredictions: 60,
+      closedOutcomes: 60,
+      note: 'ok',
+    },
     ongoingFairness: fairness,
   });
   assert.equal(trigger.recommendation, 'review');
   assert.ok(trigger.reasons.some(r => r.includes('fairness')));
+});
+
+test('computePsi detects shifts from a constant baseline and evaluateFeatureDrift propagates all-missing cohorts', () => {
+  const psi = computePsi(
+    Array.from({length: 30}, () => 0),
+    Array.from({length: 20}, () => 1),
+  );
+  assert.ok(psi !== null && psi > 0.25);
+
+  const allMissing = Object.fromEntries(
+    FEATURE_NAMES.map(name => [name, null]),
+  );
+  const base = Array.from({length: 30}, (_, i) => ({
+    key: `m-b-${i}`,
+    month: '2025-01',
+    features: makeFeatures(allMissing),
+    error: false,
+    errorDollars: 0,
+  }));
+  const rec = Array.from({length: 20}, (_, i) => ({
+    key: `m-r-${i}`,
+    month: '2026-01',
+    features: makeFeatures(allMissing),
+    error: false,
+    errorDollars: 0,
+  }));
+  const summary = evaluateFeatureDrift(base, rec);
+  assert.equal(summary.level, 'insufficient_data');
 });

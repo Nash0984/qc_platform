@@ -10,7 +10,15 @@
  * Access: none - the server calls it at start-up. It writes only inside the cache folder it is given.
  */
 import {randomBytes} from 'node:crypto';
-import {mkdir, mkdtemp, readdir, rename, rm, stat} from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  open,
+  readdir,
+  rename,
+  rm,
+  stat,
+} from 'node:fs/promises';
 import {join} from 'node:path';
 import {extract} from 'tar';
 import {DomainError} from '../domain/errors.js';
@@ -73,8 +81,47 @@ async function removeOldWorkFolders(cacheDir: string, sha256: string) {
   }
 }
 
+/** Serializes cache replacement for one archive SHA-256 across concurrent start-ups. */
+async function withArchiveLock<T>(
+  cacheDir: string,
+  sha256: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  const lockPath = join(cacheDir, `${sha256}.lock`);
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    try {
+      const fh = await open(lockPath, 'wx');
+      await fh.close();
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      const modified = await stat(lockPath).then(
+        s => s.mtimeMs,
+        () => Date.now(),
+      );
+      if (Date.now() - modified > STALE_WORK_MS) {
+        await rm(lockPath, {force: true});
+        continue;
+      }
+      if (Date.now() >= deadline)
+        throw new DomainError(
+          'reference_data_lock_timeout',
+          'Timed out waiting for another start-up to finish installing reference data.',
+          503,
+        );
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+  try {
+    return await work();
+  } finally {
+    await rm(lockPath, {force: true});
+  }
+}
+
 /** A copy of the reference data that matches the manifest, in the cache folder. Throws, and leaves no half copy, when the download or any file fails the check.
- * Two servers may start at once on one cache folder. Each downloads into its own work folder, and a copy that passes the check is never removed: a copy is moved aside only when it fails the check twice in a row. */
+ * Two servers may start at once on one cache folder. Each downloads into its own work folder, and a copy that passes the check is never removed: cache replacement is serialized with a per-archive lockfile. */
 export async function installReferenceData(
   options: InstallOptions,
 ): Promise<InstalledReferenceData> {
@@ -114,30 +161,29 @@ export async function installReferenceData(
     const problems = await verifyReferenceFiles(unpacked, manifest);
     if (problems.length > 0) throw mismatchError(problems);
 
-    // Put the new copy in place first. The rename succeeds when no copy is there, and a copy that passes the check is never touched.
-    // It fails when another start-up installed a copy while this one downloaded: use that copy when it passes the check.
-    try {
-      await rename(unpacked, root);
-    } catch {
-      if ((await verifyReferenceFiles(root, manifest)).length === 0)
-        return {root, downloaded: true};
-      // The copy in place failed the check just now. Move it aside, never delete it in place, then try once more.
-      const aside = join(
-        cacheDir,
-        `${manifest.archive.sha256}.stale-${randomBytes(6).toString('hex')}`,
-      );
-      await rename(root, aside).catch((err: NodeJS.ErrnoException) => {
-        if (err.code !== 'ENOENT') throw err;
-      });
+    // Put the new copy in place under the per-archive lock so two concurrent repairs never move aside a valid copy installed by the other.
+    await withArchiveLock(cacheDir, manifest.archive.sha256, async () => {
       try {
         await rename(unpacked, root);
-      } catch (retry) {
-        // A third start-up won the race for the same folder. Its copy is fine only if it passes the check.
-        if ((await verifyReferenceFiles(root, manifest)).length > 0)
-          throw retry;
+        return;
+      } catch {
+        if ((await verifyReferenceFiles(root, manifest)).length === 0) return;
+        const aside = join(
+          cacheDir,
+          `${manifest.archive.sha256}.stale-${randomBytes(6).toString('hex')}`,
+        );
+        await rename(root, aside).catch((err: NodeJS.ErrnoException) => {
+          if (err.code !== 'ENOENT') throw err;
+        });
+        try {
+          await rename(unpacked, root);
+        } catch (retry) {
+          if ((await verifyReferenceFiles(root, manifest)).length > 0)
+            throw retry;
+        }
+        await rm(aside, {recursive: true, force: true});
       }
-      await rm(aside, {recursive: true, force: true});
-    }
+    });
     return {root, downloaded: true};
   } finally {
     await rm(work, {recursive: true, force: true});

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file SNAP QC Review Prioritization: human review of flagged sampled cases and a blind comparison group, run reports, governed model settings and evidence, fairness reporting, model monitoring, and agency-authorized advisory-impact evaluation.
+ * @file SNAP QC Review Prioritization: human review of flagged sampled cases and a blind comparison group, run reports, governed model settings and evidence, fairness reporting, model monitoring, and agency-authorized pilot-impact evaluation.
  * @module pages/second_look_list
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8); HG-10
  * @remarks
@@ -51,7 +51,7 @@ import {
 } from '@/components/app/element_training_results';
 import type {ElementTrainingResult} from '@/lib/predictive_contracts';
 import {ModelMonitoring} from '@/components/app/model_monitoring';
-import {AdvisoryImpact} from '@/components/app/advisory_impact';
+import {PilotImpact} from '@/components/app/pilot_impact';
 
 interface Interval {
   estimate: number | null;
@@ -2074,7 +2074,7 @@ export default function SecondLookList() {
             <TabsTrigger value="monitoring">Model monitoring</TabsTrigger>
           )}
           {mayGovern && (
-            <TabsTrigger value="impact">Impact evaluation</TabsTrigger>
+            <TabsTrigger value="impact">Pilot impact studies</TabsTrigger>
           )}
         </TabsList>
         {mayWork && (
@@ -2110,7 +2110,7 @@ export default function SecondLookList() {
         )}
         {mayGovern && (
           <TabsContent value="impact">
-            <AdvisoryImpact canConfigure={has('second_look:configure')} />
+            <PilotImpact canConfigure={has('second_look:configure')} />
           </TabsContent>
         )}
       </Tabs>

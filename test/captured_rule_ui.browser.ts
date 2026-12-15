@@ -97,10 +97,9 @@ test('a captured CHIP rule can be tested and proposed without immediate installa
       )
       .waitFor();
     await page
-      .getByText(
-        '16 packaged education-credit rules are also included.',
-        {exact: true},
-      )
+      .getByText('16 packaged education-credit rules are also included.', {
+        exact: true,
+      })
       .waitFor();
     await page
       .locator('details')

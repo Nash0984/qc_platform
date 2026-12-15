@@ -3,7 +3,7 @@
 
 /**
  * @file Verifies the agency impact screen through a real local sign-in, keyboard navigation, and narrow, tablet, and desktop layouts.
- * @module advisory_impact_ui.browser
+ * @module pilot_impact_ui.browser
  * @remarks Data handled: no study or agency records; the screen is checked with an isolated test account.
  * Access: uses the product's local sign-in flow and server-created session.
  */
@@ -110,7 +110,7 @@ test('impact screen is accessible through a signed-in session and fits common sc
   const created = await e.call(
     preparerSession,
     'POST',
-    '/api/second-look/impact/studies',
+    '/api/second-look/pilot-impact/studies',
     protocol,
   );
   assert.equal(created.status, 200, JSON.stringify(created.json));
@@ -120,7 +120,7 @@ test('impact screen is accessible through a signed-in session and fits common sc
       await e.call(
         preparerSession,
         'POST',
-        `/api/second-look/impact/studies/${studyId}/submit`,
+        `/api/second-look/pilot-impact/studies/${studyId}/submit`,
         {},
       )
     ).status,
@@ -131,7 +131,7 @@ test('impact screen is accessible through a signed-in session and fits common sc
       await e.call(
         approverSession,
         'POST',
-        `/api/second-look/impact/studies/${studyId}/decision`,
+        `/api/second-look/pilot-impact/studies/${studyId}/decision`,
         {
           approve: true,
           authorizationReference: 'BROWSER-IMPACT-AUTH',
@@ -166,7 +166,7 @@ test('impact screen is accessible through a signed-in session and fits common sc
   const allocation = await e.call(
     allocationSession,
     'POST',
-    `/api/second-look/impact/studies/${studyId}/attest-allocation`,
+    `/api/second-look/pilot-impact/studies/${studyId}/attest-allocation`,
     {
       sourceReference: 'BROWSER-IMPACT-ALLOCATION',
       randomizationVerified: true,
@@ -181,7 +181,7 @@ test('impact screen is accessible through a signed-in session and fits common sc
   const attested = await e.call(
     qcSession,
     'POST',
-    `/api/second-look/impact/studies/${studyId}/attest`,
+    `/api/second-look/pilot-impact/studies/${studyId}/attest`,
     {
       sourceReference: 'BROWSER-IMPACT-QC',
       blindedClosedQc: true,
@@ -196,7 +196,7 @@ test('impact screen is accessible through a signed-in session and fits common sc
   const analyzed = await e.call(
     session,
     'POST',
-    `/api/second-look/impact/studies/${studyId}/analyze`,
+    `/api/second-look/pilot-impact/studies/${studyId}/analyze`,
     {
       attestationId: (attested.json as {id: string}).id,
       allocationAttestationId: (allocation.json as {id: string}).id,
@@ -265,7 +265,7 @@ test('impact screen is accessible through a signed-in session and fits common sc
     });
     await impactTab.focus();
     await page.keyboard.press('Enter');
-    await page.getByRole('heading', {name: 'Advisory impact'}).waitFor();
+    await page.getByRole('heading', {name: 'Pilot impact'}).waitFor();
     const resultSummary = page.getByLabel('Impact result summary');
     await resultSummary.waitFor();
     await resultSummary.getByText('Inconclusive', {exact: true}).waitFor();
@@ -308,10 +308,10 @@ test('impact screen is accessible through a signed-in session and fits common sc
     let forcedStatus:
       'reduction_supported' | 'increase_supported' | 'not_measured' | null =
       null;
-    await page.route('**/api/second-look/impact/studies', async route => {
+    await page.route('**/api/second-look/pilot-impact/studies', async route => {
       const response = await e.app.inject({
         method: 'GET',
-        url: '/api/second-look/impact/studies',
+        url: '/api/second-look/pilot-impact/studies',
         headers: await route.request().allHeaders(),
       });
       assert.equal(response.statusCode, 200, response.body);
