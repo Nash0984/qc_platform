@@ -60,11 +60,11 @@ test('registry and workbook source versions share the governed proposal path', (
   assert.equal(capture.rules.length, 665);
   assert.equal(
     capture.rules.filter(rule => rule.proposal.available).length,
-    442,
+    461,
   );
   assert.equal(
     capture.rules.filter(rule => !rule.proposal.available).length,
-    223,
+    204,
   );
   assert.equal(capture.branchCount, 47);
   assert.equal(capture.revisionCount, 46);
@@ -141,15 +141,19 @@ test('captured source constants parse unanimous dates and integers as data and s
     byReason.get(
       'The captured source has no effective start date. A test date cannot fill that legal evidence gap.',
     ),
-    205,
+    204,
   );
   assert.equal(
     byReason.get(
       'The captured source references tax-year constant "JURISDICTION_EITC_TAX_YEAR", which has conflicting definitions across captured revisions (2024, 2025).',
     ),
-    15,
+    undefined,
+    'all 15 state EITC rules with conflicting JURISDICTION_EITC_TAX_YEAR are resolved via hash-bound TY2025 corrections',
   );
-  assert.equal(byReason.get('The captured rule has no Z3 logic field.'), 3);
+  assert.equal(
+    byReason.get('The captured rule has no Z3 logic field.'),
+    undefined,
+  );
   assert.equal(
     unavailable.some(
       rule =>
@@ -218,9 +222,9 @@ test('bare boolean assertions compile cleanly while non-boolean assertions still
 
 test('newly recovered executable rules evaluate and solve with actual program fact bindings', async () => {
   const pkg = jawnarchPolicyPackage();
-  assert.equal(pkg.accounting.active, 374);
+  assert.equal(pkg.accounting.active, 392);
   assert.equal(pkg.accounting.draft, 78);
-  assert.equal(pkg.accounting.unresolved.length, 223);
+  assert.equal(pkg.accounting.unresolved.length, 204);
 
   const set = new RuleSet(pkg.rules);
 
@@ -311,4 +315,160 @@ test('newly recovered executable rules evaluate and solve with actual program fa
   );
   assert.equal(eitcCheck?.status, 'verified');
   assert.equal(eitcCheck?.result, true);
+
+  // Verify all 15 resolved TY2025 state EITC & CalYCTC rules through calculateProgramRules + Z3
+  const stateAgiStates = ['DC', 'IN', 'MD', 'MI', 'NM', 'PA', 'VA'] as const;
+  for (const st of stateAgiStates) {
+    const ruleId = `fr_state_${st.toLowerCase()}_tax_eitc_agi_ceiling`;
+    const belowNonJoint = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {jurisdiction: st, rulesInForceOn: '2025-06-15'},
+        solverTimeoutMs: 2000,
+      },
+      'Earned Income Tax Credit',
+      {
+        adjustedGrossIncome: {value: 6155499, unit: 'cents'},
+        filingStatus: {value: 'single', unit: 'filing status'},
+        qualifyingChildCount: {value: 3, unit: 'qualifying children'},
+      },
+    );
+    const passCheck = belowNonJoint.result.sourceAxioms.find(
+      item => item.ruleId === ruleId,
+    );
+    assert.equal(passCheck?.status, 'verified', `${ruleId} non-joint pass`);
+    assert.equal(passCheck?.result, true, `${ruleId} non-joint pass result`);
+    assert.ok(passCheck?.proof?.scriptSha256, `${ruleId} Z3 proof hash`);
+
+    const atNonJoint = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {jurisdiction: st, rulesInForceOn: '2025-06-15'},
+        solverTimeoutMs: 2000,
+      },
+      'Earned Income Tax Credit',
+      {
+        adjustedGrossIncome: {value: 6155500, unit: 'cents'},
+        filingStatus: {value: 'single', unit: 'filing status'},
+        qualifyingChildCount: {value: 3, unit: 'qualifying children'},
+      },
+    );
+    const failCheck = atNonJoint.result.sourceAxioms.find(
+      item => item.ruleId === ruleId,
+    );
+    assert.equal(failCheck?.status, 'verified', `${ruleId} non-joint fail`);
+    assert.equal(failCheck?.result, false, `${ruleId} non-joint fail result`);
+
+    const belowJoint = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {jurisdiction: st, rulesInForceOn: '2025-06-15'},
+        solverTimeoutMs: 2000,
+      },
+      'Earned Income Tax Credit',
+      {
+        adjustedGrossIncome: {value: 6867499, unit: 'cents'},
+        filingStatus: {value: 'married_joint', unit: 'filing status'},
+        qualifyingChildCount: {value: 3, unit: 'qualifying children'},
+      },
+    );
+    const jointPass = belowJoint.result.sourceAxioms.find(
+      item => item.ruleId === ruleId,
+    );
+    assert.equal(jointPass?.status, 'verified', `${ruleId} joint pass`);
+    assert.equal(jointPass?.result, true, `${ruleId} joint pass result`);
+
+    const atJoint = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {jurisdiction: st, rulesInForceOn: '2025-06-15'},
+        solverTimeoutMs: 2000,
+      },
+      'Earned Income Tax Credit',
+      {
+        adjustedGrossIncome: {value: 6867500, unit: 'cents'},
+        filingStatus: {value: 'married_joint', unit: 'filing status'},
+        qualifyingChildCount: {value: 3, unit: 'qualifying children'},
+      },
+    );
+    const jointFail = atJoint.result.sourceAxioms.find(
+      item => item.ruleId === ruleId,
+    );
+    assert.equal(jointFail?.status, 'verified', `${ruleId} joint fail`);
+    assert.equal(jointFail?.result, false, `${ruleId} joint fail result`);
+  }
+
+  const earnedIncomeStates = [
+    'CA',
+    'DC',
+    'IN',
+    'MD',
+    'NM',
+    'PA',
+    'VA',
+  ] as const;
+  for (const st of earnedIncomeStates) {
+    const ruleId = `fr_state_${st.toLowerCase()}_tax_eitc_earned_income`;
+    const pos = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {jurisdiction: st, rulesInForceOn: '2025-06-15'},
+        solverTimeoutMs: 2000,
+      },
+      'Earned Income Tax Credit',
+      confirmedFacts({earnedIncome: 100}),
+    );
+    const posCheck = pos.result.sourceAxioms.find(
+      item => item.ruleId === ruleId,
+    );
+    assert.equal(posCheck?.status, 'verified', `${ruleId} positive pass`);
+    assert.equal(posCheck?.result, true, `${ruleId} positive pass result`);
+    assert.ok(posCheck?.proof?.scriptSha256, `${ruleId} Z3 proof hash`);
+
+    const zero = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {jurisdiction: st, rulesInForceOn: '2025-06-15'},
+        solverTimeoutMs: 2000,
+      },
+      'Earned Income Tax Credit',
+      confirmedFacts({earnedIncome: 0}),
+    );
+    const zeroCheck = zero.result.sourceAxioms.find(
+      item => item.ruleId === ruleId,
+    );
+    assert.equal(zeroCheck?.status, 'verified', `${ruleId} zero fail`);
+    assert.equal(zeroCheck?.result, false, `${ruleId} zero fail result`);
+  }
+
+  const yctcPass = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'CA', rulesInForceOn: '2025-06-15'},
+      solverTimeoutMs: 2000,
+    },
+    'Child Tax Credit',
+    confirmedFacts({numberOfQualifyingChildren: 1}),
+  );
+  const yctcPassCheck = yctcPass.result.sourceAxioms.find(
+    item => item.ruleId === 'fr_state_ca_tax_ctc_yctc_qualifying_child',
+  );
+  assert.equal(yctcPassCheck?.status, 'verified');
+  assert.equal(yctcPassCheck?.result, true);
+  assert.ok(yctcPassCheck?.proof?.scriptSha256);
+
+  const yctcFail = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'CA', rulesInForceOn: '2025-06-15'},
+      solverTimeoutMs: 2000,
+    },
+    'Child Tax Credit',
+    confirmedFacts({numberOfQualifyingChildren: 0}),
+  );
+  const yctcFailCheck = yctcFail.result.sourceAxioms.find(
+    item => item.ruleId === 'fr_state_ca_tax_ctc_yctc_qualifying_child',
+  );
+  assert.equal(yctcFailCheck?.status, 'verified');
+  assert.equal(yctcFailCheck?.result, false);
 });

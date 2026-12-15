@@ -182,6 +182,445 @@
         "taxYear": 2024
       },
       "correction": "The captured template amount of $31,137 is replaced with the official TY2024 $31,950 inclusive limit. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "eb4a1981736b9a99a7027ee45e9e247a38de883b95fa1d1b9961d9433055b61d",
+      "ruleId": "fr_state_ca_tax_ctc_yctc_qualifying_child",
+      "taxYear": 2025,
+      "title": "California YCTC qualifying young child requirement",
+      "description": "Checks only that the TY2025 California Young Child Tax Credit filer has at least one qualifying child under age 6 at year-end. Maximum TY2025 credit is $1,189 (phases out above $27,425 and completely at $32,901). Zero-or-less earned-income filers may qualify if net losses and wages do not exceed $35,640. Does not decide CalEITC eligibility or calculate a credit.",
+      "inputs": ["fact:numberOfQualifyingChildren"],
+      "expr": {
+        "op": "gt",
+        "args": [{"fact": "numberOfQualifyingChildren"}, 0]
+      },
+      "source": {
+        "citation": "Cal. Rev. & Tax. Code § 17052.1; California FTB Form 3514 Instructions (2025), Step 8",
+        "url": "https://www.ftb.ca.gov/forms/2025/2025-3514-booklet.html",
+        "snippet": "To qualify for the YCTC, you must have at least one qualifying child for the California EITC who is younger than six years old as of the last day of the taxable year. Maximum TY2025 credit is $1,189; zero-or-less earned-income filers qualify if net losses and employee compensation do not exceed $35,640.",
+        "taxYear": 2025
+      },
+      "correction": "Resolves the conflicting JURISDICTION_EITC_TAX_YEAR constant (2024 vs 2025) to TY2025 and corrects the captured description (TY2025 max credit is $1,189, not $1,117; AGI ceiling is $32,900 inclusive; zero-or-less earned income is permitted within $35,640 net-loss and wage caps). The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "f6f82e6aadfaccb805081c5b1a49462afb07f7a532aad5e1d12eb594bcf94d66",
+      "ruleId": "fr_state_ca_tax_eitc_earned_income",
+      "taxYear": 2025,
+      "title": "California CalEITC positive earned income requirement",
+      "description": "Checks only that TY2025 California earned income is greater than zero for CalEITC. Does not check AGI ceilings, ITIN/SSN rules, residency, or calculate a credit.",
+      "inputs": ["fact:earnedIncome"],
+      "expr": {
+        "op": "gt",
+        "args": [{"fact": "earnedIncome"}, 0]
+      },
+      "source": {
+        "citation": "Cal. Rev. & Tax. Code § 17052; California FTB Form 3514 Instructions (2025), Step 6",
+        "url": "https://www.ftb.ca.gov/forms/2025/2025-3514-booklet.html",
+        "snippet": "If your earned income on line 19 is zero or less, you are not eligible for EITC.",
+        "taxYear": 2025
+      },
+      "correction": "Resolves the conflicting JURISDICTION_EITC_TAX_YEAR constant (2024 vs 2025) to TY2025 while retaining the positive earned-income predicate. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "0bf243e778acadbaa3bb15c79d26788c5177737671995b997eb8ae0f1a4dbc67",
+      "ruleId": "fr_state_dc_tax_eitc_agi_ceiling",
+      "taxYear": 2025,
+      "title": "DC EITC AGI ceiling for three or more qualifying children",
+      "description": "Checks the TY2025 DC EITC AGI ceiling (which follows federal IRC § 32 limits) only for returns with three or more qualifying children. Joint returns use $68,675; non-joint returns use $61,555. DC EITC is 100% of federal EITC and refundable for TY2025. Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:adjustedGrossIncome", "fact:filingStatus", "fact:qualifyingChildCount"],
+      "expr": {
+        "op": "or",
+        "args": [
+          {
+            "op": "lt",
+            "args": [{"fact": "qualifyingChildCount"}, 3]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {"fact": "adjustedGrossIncome"},
+              {
+                "op": "if",
+                "args": [
+                  {
+                    "op": "eq",
+                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                  },
+                  6867500,
+                  6155500
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "source": {
+        "citation": "D.C. Code § 47-1806.04(f); DC OTR Earned Income Tax Credit (TY2025); IRS EITC table, tax year 2025",
+        "url": "https://otr.cfo.dc.gov/page/dc-eitc",
+        "snippet": "For Tax Year 2025, the DC EITC is 100% of the federal EITC and follows federal EITC income limits ($61,555 non-joint, $68,675 married filing jointly for 3+ qualifying children).",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025, replaces the captured TY2024 $59,899 single-filer limit with the TY2025 federal 3+ children exclusive AGI ceilings ($61,555 non-joint, $68,675 joint), and corrects the description from 70% to 100% refundable for TY2025. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "79e3dba8d551e1439f1efca52ce7608ff52ac13ad9230a6407df5bd6a6227a02",
+      "ruleId": "fr_state_dc_tax_eitc_earned_income",
+      "taxYear": 2025,
+      "title": "DC EITC positive earned income requirement",
+      "description": "Checks only that TY2025 qualifying earned income is greater than zero for DC EITC (100% of federal EITC, refundable for TY2025). Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:earnedIncome"],
+      "expr": {
+        "op": "gt",
+        "args": [{"fact": "earnedIncome"}, 0]
+      },
+      "source": {
+        "citation": "D.C. Code § 47-1806.04(f); DC OTR Earned Income Tax Credit (TY2025); 26 U.S.C. § 32",
+        "url": "https://otr.cfo.dc.gov/page/dc-eitc",
+        "snippet": "DC EITC is a refundable tax credit equal to 100% of the federal EITC for Tax Year 2025 and requires qualifying earned income under IRC § 32.",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025 and updates the description from 70% to 100% refundable while retaining the positive earned-income predicate. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "62745f5f17020b438bb7129f72d997f5826ced930a5dfaf391d01f0c3649fdee",
+      "ruleId": "fr_state_in_tax_eitc_agi_ceiling",
+      "taxYear": 2025,
+      "title": "Indiana EITC AGI ceiling for three or more qualifying children",
+      "description": "Checks the TY2025 Indiana EITC AGI ceiling (which follows federal IRC § 32 indexed limits) only for returns with three or more qualifying children. Joint returns use $68,675; non-joint returns use $61,555. Indiana EITC is 10% of federal EITC and refundable under IC 6-3.1-21-6. Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:adjustedGrossIncome", "fact:filingStatus", "fact:qualifyingChildCount"],
+      "expr": {
+        "op": "or",
+        "args": [
+          {
+            "op": "lt",
+            "args": [{"fact": "qualifyingChildCount"}, 3]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {"fact": "adjustedGrossIncome"},
+              {
+                "op": "if",
+                "args": [
+                  {
+                    "op": "eq",
+                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                  },
+                  6867500,
+                  6155500
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "source": {
+        "citation": "IC 6-3.1-21-6; IRS EITC table, tax year 2025",
+        "url": "https://law.justia.com/codes/indiana/title-6/article-3-1/chapter-21/section-6-3-1-21-6",
+        "snippet": "Indiana EITC equals 10% of the federal EITC, is refundable, and applies federal IRC § 32 cost-of-living adjusted income limits ($61,555 non-joint, $68,675 married filing jointly for 3+ qualifying children in TY2025).",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025, replaces the captured TY2024 $59,899 single-filer limit with the TY2025 federal 3+ children exclusive AGI ceilings ($61,555 non-joint, $68,675 joint), and corrects the captured description from 9% nonrefundable to 10% refundable under IC 6-3.1-21-6. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "ff420feae011b96153fa6d4cedf517a8baa9d70a5ab861b02a454fb57e857a79",
+      "ruleId": "fr_state_in_tax_eitc_earned_income",
+      "taxYear": 2025,
+      "title": "Indiana EITC positive earned income requirement",
+      "description": "Checks only that TY2025 qualifying earned income is greater than zero for Indiana EITC (10% of federal EITC, refundable under IC 6-3.1-21-6). Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:earnedIncome"],
+      "expr": {
+        "op": "gt",
+        "args": [{"fact": "earnedIncome"}, 0]
+      },
+      "source": {
+        "citation": "IC 6-3.1-21-6; 26 U.S.C. § 32",
+        "url": "https://law.justia.com/codes/indiana/title-6/article-3-1/chapter-21/section-6-3-1-21-6",
+        "snippet": "An individual eligible for the federal EITC under IRC § 32 is entitled to a refundable Indiana EITC equal to 10% of the federal credit.",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025 and corrects the captured description from 9% nonrefundable to 10% refundable under IC 6-3.1-21-6 while retaining the positive earned-income predicate. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "dded69f72bd88502f8fb25bb4e792a99a2ff363f735acfbb9340177788077216",
+      "ruleId": "fr_state_md_tax_eitc_agi_ceiling",
+      "taxYear": 2025,
+      "title": "Maryland EITC AGI ceiling for three or more qualifying children",
+      "description": "Checks the TY2025 Maryland EITC AGI ceiling (which follows federal IRC § 32 limits) only for returns with three or more qualifying children. Joint returns use $68,675; non-joint returns use $61,555. Does not decide full eligibility, refundability portions, or calculate a credit.",
+      "inputs": ["fact:adjustedGrossIncome", "fact:filingStatus", "fact:qualifyingChildCount"],
+      "expr": {
+        "op": "or",
+        "args": [
+          {
+            "op": "lt",
+            "args": [{"fact": "qualifyingChildCount"}, 3]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {"fact": "adjustedGrossIncome"},
+              {
+                "op": "if",
+                "args": [
+                  {
+                    "op": "eq",
+                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                  },
+                  6867500,
+                  6155500
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "source": {
+        "citation": "Md. Code, Tax-Gen. § 10-704; Maryland Comptroller 2025 EITC Employer Withholding Alert; IRS EITC table, tax year 2025",
+        "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/legal-publications/alerts/employer-withholding-tax-alert-2025.pdf",
+        "snippet": "For Tax Year 2025, Maryland EITC income must be less than $61,555 (single/HOH/MFS/widowed) or $68,675 (married filing jointly) with three or more qualifying children.",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025 and replaces the captured TY2024 $59,899 single-filer limit with the TY2025 federal/Maryland 3+ children exclusive AGI ceilings ($61,555 non-joint, $68,675 joint). The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "67a699164e91c46a145f8e8b29bf510196d8cad120798745b0439d7714d31dfb",
+      "ruleId": "fr_state_md_tax_eitc_earned_income",
+      "taxYear": 2025,
+      "title": "Maryland EITC positive earned income requirement",
+      "description": "Checks only that TY2025 qualifying earned income is greater than zero for Maryland EITC under Md. Code, Tax-Gen. § 10-704. Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:earnedIncome"],
+      "expr": {
+        "op": "gt",
+        "args": [{"fact": "earnedIncome"}, 0]
+      },
+      "source": {
+        "citation": "Md. Code, Tax-Gen. § 10-704; Maryland Comptroller 2025 EITC Employer Withholding Alert; 26 U.S.C. § 32",
+        "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/legal-publications/alerts/employer-withholding-tax-alert-2025.pdf",
+        "snippet": "Maryland EITC requires qualifying earned income under IRC § 32 and follows TY2025 federal EITC income limits.",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025 while retaining the positive earned-income predicate. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "f811deaf37030233544aedc04aa6f11c6bb04c53c299c7330e4a8e4448a974d3",
+      "ruleId": "fr_state_mi_tax_eitc_agi_ceiling",
+      "taxYear": 2025,
+      "title": "Michigan EITC AGI ceiling for three or more qualifying children",
+      "description": "Checks the TY2025 Michigan Working Families Tax Credit (EITC) AGI ceiling (which follows federal IRC § 32 limits) only for returns with three or more qualifying children. Joint returns use $68,675; non-joint returns use $61,555. Michigan EITC is 30% of federal EITC and refundable under MCL § 206.272. Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:adjustedGrossIncome", "fact:filingStatus", "fact:qualifyingChildCount"],
+      "expr": {
+        "op": "or",
+        "args": [
+          {
+            "op": "lt",
+            "args": [{"fact": "qualifyingChildCount"}, 3]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {"fact": "adjustedGrossIncome"},
+              {
+                "op": "if",
+                "args": [
+                  {
+                    "op": "eq",
+                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                  },
+                  6867500,
+                  6155500
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "source": {
+        "citation": "MCL § 206.272 (2023 PA 4); Michigan Dept. of Treasury Working Families Tax Credit; IRS EITC table, tax year 2025",
+        "url": "https://www.michigan.gov/taxes/iit/tax-guidance/credits-exemptions/eitc",
+        "snippet": "Michigan EITC under MCL 206.272 is a refundable credit equal to 30% of the federal EITC and requires federal EITC eligibility ($61,555 non-joint, $68,675 married filing jointly for 3+ qualifying children in TY2025).",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025, replaces the captured TY2024 $59,899 single-filer limit with the TY2025 federal 3+ children exclusive AGI ceilings ($61,555 non-joint, $68,675 joint), and corrects the statutory citation from MCL § 206.254 to MCL § 206.272. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "62e7529b7c19c379cb253510a3512c77d500f8191e6889dc26a142686bab3cce",
+      "ruleId": "fr_state_nm_tax_eitc_agi_ceiling",
+      "taxYear": 2025,
+      "title": "New Mexico Working Families Tax Credit AGI ceiling for three or more qualifying children",
+      "description": "Checks the TY2025 New Mexico Working Families Tax Credit (EITC) AGI ceiling (which follows federal IRC § 32 limits) only for returns with three or more qualifying children. Joint returns use $68,675; non-joint returns use $61,555. Credit is 25% of federal EITC and refundable under NMSA 1978, § 7-2-18.15. Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:adjustedGrossIncome", "fact:filingStatus", "fact:qualifyingChildCount"],
+      "expr": {
+        "op": "or",
+        "args": [
+          {
+            "op": "lt",
+            "args": [{"fact": "qualifyingChildCount"}, 3]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {"fact": "adjustedGrossIncome"},
+              {
+                "op": "if",
+                "args": [
+                  {
+                    "op": "eq",
+                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                  },
+                  6867500,
+                  6155500
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "source": {
+        "citation": "NMSA 1978, § 7-2-18.15; IRS EITC table, tax year 2025",
+        "url": "https://law.justia.com/codes/new-mexico/chapter-7/article-2/section-7-2-18-15",
+        "snippet": "New Mexico Working Families Tax Credit is a refundable credit equal to 25% of the federal EITC allowed under 26 U.S.C. § 32 ($61,555 non-joint, $68,675 married filing jointly for 3+ qualifying children in TY2025).",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025 and replaces the captured TY2024 $59,899 single-filer limit with the TY2025 federal 3+ children exclusive AGI ceilings ($61,555 non-joint, $68,675 joint). The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "5535ae89686e2acb2c036c490f9badb51822611eb0e9e64d8525189547c06537",
+      "ruleId": "fr_state_nm_tax_eitc_earned_income",
+      "taxYear": 2025,
+      "title": "New Mexico Working Families Tax Credit positive earned income requirement",
+      "description": "Checks only that TY2025 qualifying earned income is greater than zero for New Mexico Working Families Tax Credit (25% of federal EITC, refundable under NMSA 1978, § 7-2-18.15). Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:earnedIncome"],
+      "expr": {
+        "op": "gt",
+        "args": [{"fact": "earnedIncome"}, 0]
+      },
+      "source": {
+        "citation": "NMSA 1978, § 7-2-18.15; 26 U.S.C. § 32",
+        "url": "https://law.justia.com/codes/new-mexico/chapter-7/article-2/section-7-2-18-15",
+        "snippet": "New Mexico Working Families Tax Credit equals 25% of the federal EITC under 26 U.S.C. § 32 and is refundable.",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025 while retaining the positive earned-income predicate. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "326f0d41625f2ef3864964d220b3b756c129decba30ca012aac7a9b07b96f73e",
+      "ruleId": "fr_state_pa_tax_eitc_agi_ceiling",
+      "taxYear": 2025,
+      "title": "Pennsylvania Working Pennsylvanians Tax Credit AGI ceiling for three or more qualifying children",
+      "description": "Checks the TY2025 Pennsylvania Working Pennsylvanians Tax Credit (EITC) AGI ceiling (which follows federal IRC § 32 limits) only for returns with three or more qualifying children. Joint returns use $68,675; non-joint returns use $61,555. Credit is 10% of federal EITC and refundable under 72 P.S. § 1603-W.2 (Act 45 of 2025, first effective for TY2025). Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:adjustedGrossIncome", "fact:filingStatus", "fact:qualifyingChildCount"],
+      "expr": {
+        "op": "or",
+        "args": [
+          {
+            "op": "lt",
+            "args": [{"fact": "qualifyingChildCount"}, 3]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {"fact": "adjustedGrossIncome"},
+              {
+                "op": "if",
+                "args": [
+                  {
+                    "op": "eq",
+                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                  },
+                  6867500,
+                  6155500
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "source": {
+        "citation": "72 P.S. § 1603-W.2 (Act 45 of 2025, Working Pennsylvanians Tax Credit); PA Dept. of Revenue; IRS EITC table, tax year 2025",
+        "url": "https://www.pa.gov/agencies/revenue/resources/tax-types-and-information/personal-income-tax/working-pennsylvanians-tax-credit",
+        "snippet": "The Working Pennsylvanians Tax Credit (72 P.S. § 1603-W.2) is a refundable credit equal to 10% of the federal EITC beginning with TY2025 ($61,555 non-joint, $68,675 married filing jointly for 3+ qualifying children).",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025 (first effective year; PA had no state EITC in TY2024), replaces the captured TY2024 $59,899 single-filer limit with the TY2025 federal 3+ children exclusive AGI ceilings ($61,555 non-joint, $68,675 joint), and corrects the captured citation (72 P.S. § 7308) and terms (10% refundable under 72 P.S. § 1603-W.2, not 15% nonrefundable). The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "38fad8e0a6d518af4e61409eca4de2a3628b634329b2a1b3a5801cd6002da38d",
+      "ruleId": "fr_state_pa_tax_eitc_earned_income",
+      "taxYear": 2025,
+      "title": "Pennsylvania Working Pennsylvanians Tax Credit positive earned income requirement",
+      "description": "Checks only that TY2025 qualifying earned income is greater than zero for the Pennsylvania Working Pennsylvanians Tax Credit (10% of federal EITC, refundable under 72 P.S. § 1603-W.2, Act 45 of 2025). Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:earnedIncome"],
+      "expr": {
+        "op": "gt",
+        "args": [{"fact": "earnedIncome"}, 0]
+      },
+      "source": {
+        "citation": "72 P.S. § 1603-W.2 (Act 45 of 2025, Working Pennsylvanians Tax Credit); PA Dept. of Revenue; 26 U.S.C. § 32",
+        "url": "https://www.pa.gov/agencies/revenue/resources/tax-types-and-information/personal-income-tax/working-pennsylvanians-tax-credit",
+        "snippet": "The Working Pennsylvanians Tax Credit equals 10% of the federal EITC, is refundable, and requires qualifying for the federal EITC beginning with Tax Year 2025.",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025 (first effective year of the PA credit) and corrects the captured citation (72 P.S. § 7308) and terms (10% refundable under 72 P.S. § 1603-W.2, not 15% nonrefundable) while retaining the positive earned-income predicate. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "abe3f38a96be90cd73f025d349cc279120273d9b504f50ce920536313ee4ade0",
+      "ruleId": "fr_state_va_tax_eitc_agi_ceiling",
+      "taxYear": 2025,
+      "title": "Virginia EITC AGI ceiling for three or more qualifying children",
+      "description": "Checks the TY2025 Virginia EITC AGI ceiling (which follows federal IRC § 32 limits) only for returns with three or more qualifying children. Joint returns use $68,675; non-joint returns use $61,555. Virginia provides a 20% nonrefundable credit or a 20% refundable credit for TY2025 under Va. Code § 58.1-339.8. Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:adjustedGrossIncome", "fact:filingStatus", "fact:qualifyingChildCount"],
+      "expr": {
+        "op": "or",
+        "args": [
+          {
+            "op": "lt",
+            "args": [{"fact": "qualifyingChildCount"}, 3]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {"fact": "adjustedGrossIncome"},
+              {
+                "op": "if",
+                "args": [
+                  {
+                    "op": "eq",
+                    "args": [{"fact": "filingStatus"}, "married_joint"]
+                  },
+                  6867500,
+                  6155500
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "source": {
+        "citation": "Va. Code § 58.1-339.8; Virginia Dept. of Taxation (New Tax Laws for July 1, 2025); IRS EITC table, tax year 2025",
+        "url": "https://www.tax.virginia.gov/news/new-virginia-tax-laws-july-1-2025",
+        "snippet": "For Tax Year 2025, Virginia's refundable EITC increases from 15% to 20% of the federal EITC (in addition to the 20% nonrefundable option) and follows federal IRC § 32 income limits ($61,555 non-joint, $68,675 married filing jointly for 3+ qualifying children).",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025, replaces the captured TY2024 $59,899 single-filer limit with the TY2025 federal 3+ children exclusive AGI ceilings ($61,555 non-joint, $68,675 joint), and updates the description for Virginia's 20% refundable credit option in TY2025. The captured source body and hash remain in origin provenance."
+    },
+    {
+      "captureId": "141bf44592ed1589ec4c2dfd09104f2e804610a13af42edf9466b28d31a7958e",
+      "ruleId": "fr_state_va_tax_eitc_earned_income",
+      "taxYear": 2025,
+      "title": "Virginia EITC positive earned income requirement",
+      "description": "Checks only that TY2025 qualifying earned income is greater than zero for Virginia EITC (20% nonrefundable or 20% refundable for TY2025 under Va. Code § 58.1-339.8). Does not decide full eligibility or calculate a credit.",
+      "inputs": ["fact:earnedIncome"],
+      "expr": {
+        "op": "gt",
+        "args": [{"fact": "earnedIncome"}, 0]
+      },
+      "source": {
+        "citation": "Va. Code § 58.1-339.8; Virginia Dept. of Taxation (New Tax Laws for July 1, 2025); 26 U.S.C. § 32",
+        "url": "https://www.tax.virginia.gov/news/new-virginia-tax-laws-july-1-2025",
+        "snippet": "For Tax Year 2025, Virginia's refundable EITC increases from 15% to 20% of the federal EITC under Va. Code § 58.1-339.8 and requires qualifying earned income under IRC § 32.",
+        "taxYear": 2025
+      },
+      "correction": "Resolves JURISDICTION_EITC_TAX_YEAR to TY2025 and updates the description for Virginia's 20% refundable credit option in TY2025 while retaining the positive earned-income predicate. The captured source body and hash remain in origin provenance."
     }
   ]
 }
