@@ -285,3 +285,40 @@ test('a draw gives the same cases for one seed whatever order the list arrives i
     pick(cases, 5, 'seed-1', key),
   );
 });
+
+test('QA reviews record the program actually under review and reject names over 80 characters', async () => {
+  const w = await world();
+  const sup = await w.P('supervisor');
+  await w.qa.setCount(sup, 3);
+  await w.qa.loadPool(sup, {
+    period: MONTH,
+    rows: rows('W1', 'QA9101', 'QA9102', 'QA9103'),
+  });
+  await w.qa.draw(sup, {period: MONTH, source: 'upload'});
+
+  const medicaid = await startQaReview(w, MONTH, 'QA9101', 'North', 'Medicaid');
+  const chip = await startQaReview(w, MONTH, 'QA9102', 'South', 'CHIP');
+
+  const [medicaidRow] = await q<{data: string}>(
+    w.db,
+    'SELECT data FROM cases WHERE id=$1',
+    [medicaid.caseId],
+  );
+  const [chipRow] = await q<{data: string}>(
+    w.db,
+    'SELECT data FROM cases WHERE id=$1',
+    [chip.caseId],
+  );
+  assert.equal(
+    (JSON.parse(medicaidRow.data) as {face: {program: string}}).face.program,
+    'Medicaid',
+  );
+  assert.equal(
+    (JSON.parse(chipRow.data) as {face: {program: string}}).face.program,
+    'CHIP',
+  );
+
+  await assert.rejects(() =>
+    startQaReview(w, MONTH, 'QA9103', 'East', 'P'.repeat(81)),
+  );
+});

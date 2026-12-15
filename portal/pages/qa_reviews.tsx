@@ -58,7 +58,7 @@ const BLANK = {
   type: 'Active',
   office: '',
   head: '',
-  program: 'SNAP',
+  program: '',
   participation: 'Ongoing',
   hh: '1',
   earned: '',
@@ -135,6 +135,12 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
   const startChk = useCheck([
     ['reviewer', !!f.reviewerId, 'Choose the reviewer'],
     ['case', !!f.caseNumber.trim(), 'Enter the case number'],
+    ['program', !!f.program.trim(), 'Enter the program under review'],
+    [
+      'program',
+      f.program.trim().length <= 80,
+      'Program name must be 80 characters or fewer',
+    ],
     ['office', !!f.office.trim(), 'Enter the office'],
     ['head', !!f.head.trim(), 'Enter the head of household'],
   ]);
@@ -198,7 +204,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
           type: f.type,
           office: f.office,
           head: f.head,
-          program: f.program,
+          program: f.program.trim(),
           participation: f.participation,
           ew,
         },
@@ -512,6 +518,15 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                 {value: 'Active', label: 'Active'},
                 {value: 'Negative', label: 'Negative'},
               ]}
+            />
+            <TextField
+              id={startChk.id('program')}
+              error={startChk.err('program')}
+              label="Program"
+              hint="Enter the program under review, such as SNAP, Medicaid, CHIP, or TANF"
+              maxLength={80}
+              value={f.program}
+              onChange={e => set('program', e.target.value)}
             />
             <TextField
               id={startChk.id('office')}
