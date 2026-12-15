@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the default document requirements every agency starts with: each default is backed by a quote found word for word in a stored source, the federal income window is 30 days, seeding adds each default once as an unapproved candidate, and a second person approves it.
+ * @file Tests the default document requirements every agency starts with: each default is backed by a quote found word for word in a stored source, the federal income default leaves maxAgeDays unset (7 CFR 273.10(c)(1)(ii) defines a 30-day lookback period, not a hard document-expiration cutoff), seeding adds each default once as an unapproved candidate, and a second person approves it.
  * @module document_requirement_defaults.test
  * @see 7 CFR 273.10(c)(1)(ii); settings/policy/base.json
  * @remarks
@@ -22,7 +22,6 @@ import {loadStateConfig} from '../server/config.js';
 const norm = (s: string) =>
   s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
 const INCOME_CODE = 'INCOME.RECENT_30';
-const INCOME_WINDOW_DAYS = 30;
 
 test('every default names real document types and a quote found in its stored source', () => {
   const defaults = loadStateConfig('demo').documents.requirementDefaults;
@@ -40,11 +39,11 @@ test('every default names real document types and a quote found in its stored so
   }
 });
 
-test('the federal default for income evidence is a 30 day window', () => {
+test('the federal default for income evidence does not impose a hard document-age expiration limit', () => {
   const income = loadStateConfig('demo').documents.requirementDefaults.find(
     d => d.code === INCOME_CODE,
   );
-  assert.equal(income?.maxAgeDays, INCOME_WINDOW_DAYS);
+  assert.equal(income?.maxAgeDays, null);
 });
 
 test('seeding adds a default once as a candidate, and a second person approves it', async () => {
@@ -70,7 +69,7 @@ test('seeding adds a default once as a candidate, and a second person approves i
   assert.ok(row);
   assert.equal(row.status, 'candidate');
   assert.equal(row.origin, 'default');
-  assert.equal(row.maxAgeDays, INCOME_WINDOW_DAYS);
+  assert.equal(row.maxAgeDays, null);
 
   const d = e.cfg.documents.requirementDefaults.find(
     x => x.code === INCOME_CODE,

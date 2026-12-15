@@ -821,7 +821,7 @@
           "UNEMPLOYMENT_STATEMENT",
           "SELF_EMPLOYMENT_LEDGER"
         ],
-        "maxAgeDays": 30,
+        "maxAgeDays": null,
         "basis": "7 CFR 273.10(c)(1)(ii)",
         "sourceId": "ecfr-7cfr-273",
         "quote": "Income received during the past 30 days shall be used as an indicator of the income that is and will be available to the household during the certification period."
