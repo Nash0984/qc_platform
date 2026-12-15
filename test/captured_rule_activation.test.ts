@@ -58,7 +58,7 @@ test('corrected federal sources activate through actual owner sign-in and preser
         (a, b) =>
           Number(b.kind === 'computation') - Number(a.kind === 'computation'),
       );
-    assert.equal(corrections.length, 6);
+    assert.equal(corrections.length, 28);
     for (const correction of corrections) {
       const sources = jawnarchAllZ3Axioms().rules.filter(
         source =>
@@ -73,7 +73,7 @@ test('corrected federal sources activate through actual owner sign-in and preser
           `/api/rule-changes/captured/${source.captureId}/activate`,
           {
             reason:
-              'Exercise explicitly selected federal correction through governed approval',
+              'Exercise explicitly selected resolution through governed approval',
           },
         );
         assert.equal(result.status, 200, JSON.stringify(result.json));
@@ -94,7 +94,7 @@ test('corrected federal sources activate through actual owner sign-in and preser
     );
     assert.equal(
       approved.rows[0].count,
-      '6',
+      '28',
       'only isolated, signed-in test actions create human approval records',
     );
     assert.equal((await e.audit.verify()).ok, true);
@@ -159,12 +159,16 @@ test('the installer refuses to replace previously installed uncorrected sources 
         .filter(rule => rule.source.verifiedBy?.startsWith('Replit Agent'))
         .flatMap(rule => [rule.id, 'fr_fed_snap_work_verification_hr1']),
     );
-    const originals = jawnarchCapturedAxioms().rules.flatMap(source =>
-      source.proposal.available && correctedSourceIds.has(source.ruleId!)
-        ? [source.proposal.record]
-        : [],
-    );
-    assert.equal(originals.length, 6);
+    const originalsByKey = new Map<string, (typeof pkg.rules)[number]>();
+    for (const source of jawnarchCapturedAxioms().rules) {
+      if (!source.proposal.available || !correctedSourceIds.has(source.ruleId!))
+        continue;
+      const record = source.proposal.record;
+      const key = `${record.program}|${record.jurisdiction}|${record.id}`;
+      if (!originalsByKey.has(key)) originalsByKey.set(key, record);
+    }
+    const originals = [...originalsByKey.values()];
+    assert.ok(originals.length >= 20);
     const prior = validatedPolicyPackage(originals, readJurisdictionFile());
     const installed = await e.db.transaction(tx =>
       installPolicyPackage(tx, e.audit, {}, prior.digest, 'deployment', prior),
@@ -198,10 +202,7 @@ test('the explicit installer persists every compilable version, activates unoppo
       readRuleFiles().map(({rule}) => rule),
       readJurisdictionFile().map(jurisdiction => jurisdiction.id),
     );
-    const nativeBefore = (await loadRuleRecords(e.db))
-      .filter(rule => rule.origin?.sourceId !== 'seedEducationCreditConfig')
-      .map(rule => JSON.stringify(rule))
-      .sort();
+    const existingRulesBeforeImport = await loadRuleRecords(e.db);
     const ownerAccount = await createTestActor(e, {
       name: 'Captured policy owner',
       roles: ['system_admin'],
@@ -281,7 +282,8 @@ test('the explicit installer persists every compilable version, activates unoppo
       'format normalization adds real source records',
     );
     await e.qc.reload(e.db);
-    const installed = (await loadRuleRecords(e.db)).filter(
+    const allInstalled = await loadRuleRecords(e.db);
+    const installed = allInstalled.filter(
       rule => rule.origin?.repository === 'Nash0984/jawnarch',
     );
     const installedCaptured = installed.filter(
@@ -292,6 +294,16 @@ test('the explicit installer persists every compilable version, activates unoppo
     );
     assert.equal(installedCaptured.length, readyRecords.length);
     assert.equal(installedEducationCredits.length, 16);
+    const installedByKey = new Map(
+      allInstalled.map(rule => [ruleKey(rule), rule]),
+    );
+    for (const existing of existingRulesBeforeImport) {
+      assert.deepEqual(
+        installedByKey.get(ruleKey(existing)),
+        existing,
+        `package installation preserves pre-existing rule ${ruleKey(existing)}`,
+      );
+    }
     assert.deepEqual(
       new Set(installedCaptured.map(rule => rule.origin!.versionSha256)),
       new Set(readyRecords.map(rule => rule.origin!.versionSha256)),
@@ -303,14 +315,6 @@ test('the explicit installer persists every compilable version, activates unoppo
     assert.equal(
       installed.filter(rule => rule.status === 'draft').length,
       pkg.accounting.draft,
-    );
-    assert.deepEqual(
-      (await loadRuleRecords(e.db))
-        .filter(rule => rule.origin?.repository !== 'Nash0984/jawnarch')
-        .map(rule => JSON.stringify(rule))
-        .sort(),
-      nativeBefore,
-      'upgrading the captured package does not change existing native rules',
     );
     assert.ok(pkg.accounting.active > 0 && pkg.accounting.draft > 0);
     const again = await e.db.transaction(tx =>

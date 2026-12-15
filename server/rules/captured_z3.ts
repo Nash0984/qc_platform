@@ -16,7 +16,7 @@ import {canonicalProgramOf, type CanonicalProgramMapping} from './inventory.js';
 import type {Expr, RuleRecord} from './types.js';
 import {currentJurisdictions} from './jurisdictions.js';
 
-export type SourceFactType = 'number' | 'boolean';
+export type SourceFactType = 'number' | 'boolean' | 'string';
 
 export interface CapturedZ3RulePreview {
   ruleId: string;
@@ -279,6 +279,38 @@ function lex(source: string): string[] {
     if (source[at] === '(' || source[at] === ')') {
       tokens.push(source[at]);
       at++;
+    } else if (source[at] === '"') {
+      const start = at++;
+      let escaped = false;
+      while (at < source.length) {
+        const char = source[at++];
+        if (escaped) {
+          escaped = false;
+          continue;
+        }
+        if (char === '\\') {
+          escaped = true;
+          continue;
+        }
+        if (char === '"') break;
+      }
+      if (source[at - 1] !== '"')
+        throw new CapturedZ3RuleError(
+          'A captured text value has no closing quotation mark.',
+        );
+      let literal: unknown;
+      try {
+        literal = JSON.parse(source.slice(start, at));
+      } catch {
+        throw new CapturedZ3RuleError(
+          'A captured text value is not valid quoted text.',
+        );
+      }
+      if (typeof literal !== 'string' || literal.length > 200)
+        throw new CapturedZ3RuleError(
+          'Captured text values must be strings of at most 200 characters.',
+        );
+      tokens.push(JSON.stringify(literal));
     } else {
       const match = /^[A-Za-z_][A-Za-z0-9_.-]*|^-?\d+|^[+*/<>=!-]+/.exec(
         source.slice(at),
@@ -356,6 +388,14 @@ function requireArity(op: string, args: SExpr[], min: number, max = min): void {
 
 function compileTerm(term: SExpr): Expr {
   if (typeof term === 'string') {
+    if (term.startsWith('"') && term.endsWith('"')) {
+      const value: unknown = JSON.parse(term);
+      if (typeof value !== 'string')
+        throw new CapturedZ3RuleError(
+          'A captured text literal must be a string.',
+        );
+      return value;
+    }
     if (term === 'true') return true;
     if (term === 'false') return false;
     if (/^-?\d/.test(term)) {
@@ -471,17 +511,20 @@ function inferTypes(
       );
     if (previous && previous !== 'unknown' && previous !== type)
       throw new CapturedZ3RuleError(
-        `The captured logic uses "${name}" as both a number and a true/false fact.`,
+        `The captured logic uses "${name}" with incompatible fact types.`,
       );
     types.set(name, type);
   };
   const infer = (node: Expr, expected?: SourceFactType): InferredType => {
     if (typeof node === 'number') return 'number';
     if (typeof node === 'boolean') return 'boolean';
-    if (typeof node === 'string')
-      throw new CapturedZ3RuleError(
-        'Text values are not supported in this captured logic tester.',
-      );
+    if (typeof node === 'string') {
+      if (expected && expected !== 'string')
+        throw new CapturedZ3RuleError(
+          'A captured text literal conflicts with the expression type.',
+        );
+      return 'string';
+    }
     if ('fact' in node) {
       const declaration = declared.get(node.fact);
       if (declaration) assign(node.fact, declaration);
@@ -587,16 +630,19 @@ function parseAssertions(
         list.length !== 3 ||
         typeof name !== 'string' ||
         !/^[A-Za-z_][A-Za-z0-9_.-]{0,159}$/.test(name) ||
-        (sort !== 'Int' && sort !== 'Bool')
+        (sort !== 'Int' && sort !== 'Bool' && sort !== 'String')
       )
         throw new CapturedZ3RuleError(
-          'Captured declarations must name an Int or Bool constant.',
+          'Captured declarations must name an Int, Bool or String constant.',
         );
       if (declared.has(name))
         throw new CapturedZ3RuleError(
           `The captured constant "${name}" is declared more than once.`,
         );
-      declared.set(name, sort === 'Int' ? 'number' : 'boolean');
+      declared.set(
+        name,
+        sort === 'Int' ? 'number' : sort === 'Bool' ? 'boolean' : 'string',
+      );
       continue;
     }
     if (list[0] !== 'assert' || list.length !== 2)

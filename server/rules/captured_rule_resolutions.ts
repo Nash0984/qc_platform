@@ -263,6 +263,10 @@ export function resolveCapturedRules(
       },
       origin: {
         ...prepared.record.origin!,
+        ...(original.proposal.available &&
+        original.proposal.record.origin?.sourceTaxYear
+          ? {sourceTaxYear: original.proposal.record.origin.sourceTaxYear}
+          : {}),
         sourceRecordJson: original.sourceRecordJson,
       },
       notes: `${resolution.reason} Original captured bytes and lineage are retained in origin. This correction is package data, not a recorded human approval. ${prepared.record.notes}`,

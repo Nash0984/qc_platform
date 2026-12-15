@@ -195,6 +195,994 @@
         "snippet": "equal to or greater than 6 percent but less than 8 percent",
         "tier": 0
       }
+    },
+    {
+      "sourceVersionSha256": "54ce25c2ac892b3cec3d2043043dcee5059dddbd7fff885ffa35826388ab544d",
+      "relatedSourceVersions": [
+        "8029451ba80dbb804d44a689458d9170aef0c45c3d5227694ce3d7db2c20e4aa"
+      ],
+      "kind": "validation",
+      "documentType": "ordinance",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "chicago-citykey-clerk-faq",
+          "documentType": "agency guidance",
+          "citation": "Chicago City Clerk, CityKey FAQ",
+          "url": "https://www.chicityclerk.com/about-citykey/citykey-faq",
+          "role": "implements_requirement",
+          "roleExplanation": "The administering City Clerk confirms CityKey is available to Chicago residents who meet identity and residency requirements."
+        }
+      ],
+      "reason": "The law does not establish universal applicant eligibility. It requires a completed application and proof of Chicago residency and identity; it bars screening by listed personal characteristics, including source of income. Replace the unsupported universal-eligibility label and numeric tautology with those actual requirements. This check does not decide the City Clerk's full application review.",
+      "payload": {
+        "id": "fr_chi_citykey_universal_eligibility",
+        "jurisdictionCode": "CHI",
+        "programCode": "chi_citykey",
+        "ruleName": "Chicago CityKey application and identity requirements",
+        "description": "Checks only the ordinance's application, identity-proof, and Chicago-residency requirements. CityKey is not screened by income, assets, age, housing status, or the listed personal characteristics. The City Clerk sets acceptable proof and application procedures; this predicate does not make a final applicant decision.",
+        "ruleType": "application_validation",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "Chicago Municipal Code § 2-176-040",
+        "z3Logic": "(declare-const cityKeyApplicationComplete Bool)\n(declare-const cityKeyIdentityVerified Bool)\n(declare-const cityKeyChicagoResidencyVerified Bool)\n(assert (and cityKeyApplicationComplete cityKeyIdentityVerified cityKeyChicagoResidencyVerified))"
+      },
+      "source": {
+        "citation": "Chicago Municipal Code § 2-176-040",
+        "url": "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2605349",
+        "snippet": "The City of Chicago ID shall be available to any Applicant ... provided that the Applicant completes an application ... and fulfills the requirements for proving identity and residency in the City of Chicago.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "6d8ef07179ec7eac81af460a5d9ce24d0ed2819150eb0b81e1cd9905acc62e33",
+      "relatedSourceVersions": [
+        "8e30e948ac084dfb4b085fec5ba1d79c381c0985d452d138ca531e6be3544f1d"
+      ],
+      "kind": "test",
+      "documentType": "IRS publication",
+      "governingRole": "implements_requirement",
+      "supportingSources": [
+        {
+          "id": "irs-rev-proc-2024-40",
+          "documentType": "revenue procedure",
+          "citation": "IRS Revenue Procedure 2024-40, § 3.12",
+          "url": "https://www.irs.gov/pub/irs-drop/rp-24-40.pdf",
+          "role": "establishes_requirement",
+          "roleExplanation": "Provides the inflation-adjusted TY2025 EITC limits; Publication 596 states the applicable 3-or-more-child AGI ceilings."
+        }
+      ],
+      "reason": "Both captured versions carry the same corrected TY2025 predicate. The 2025 IRS publication sets a strict less-than AGI ceiling of $61,555 for non-joint returns and $68,675 for joint returns when there are at least three qualifying children. Fewer than three children do not use this specific ceiling.",
+      "payload": {
+        "id": "fr_tax_eitc_agi_ceiling",
+        "jurisdictionCode": "US",
+        "programCode": "TAX_EITC",
+        "ruleName": "TY2025 EITC AGI ceiling for three or more qualifying children",
+        "description": "Checks only the TY2025 federal EITC AGI limit for returns with at least three qualifying children. The ceiling is exclusive: less than $61,555 for non-joint returns and less than $68,675 for joint returns. This is not a complete EITC eligibility determination.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-01-01T00:00:00.000Z",
+        "expirationDate": "2025-12-31T00:00:00.000Z",
+        "statutoryCitation": "Internal Revenue Code § 32(b)(2)(A); IRS Publication 596 (2025)",
+        "z3Logic": "(declare-const adjustedGrossIncome Int)\n(declare-const filingStatus String)\n(declare-const qualifyingChildCount Int)\n(assert (or (< qualifyingChildCount 3) (< adjustedGrossIncome (ite (= filingStatus \"married_joint\") 6867500 6155500))))"
+      },
+      "source": {
+        "citation": "IRS Publication 596 (2025), Table 1",
+        "url": "https://www.irs.gov/pub/irs-prior/p596--2025.pdf",
+        "snippet": "Your adjusted gross income (AGI) must be less than $61,555 ($68,675 for married filing jointly) if you have three or more qualifying children who have valid social security numbers.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "0d3eadfa82208339ecc9192058142084da0b28bd3ec453b231e7ffe267bfd1f8",
+      "relatedSourceVersions": [
+        "c385fcdcae075607b9402aef7df93452e457039b55116eb340d27ae6963e6dfe"
+      ],
+      "kind": "test",
+      "documentType": "IRS form",
+      "governingRole": "implements_requirement",
+      "supportingSources": [
+        {
+          "id": "irs-rev-proc-2024-40-saver-credit",
+          "documentType": "revenue procedure",
+          "citation": "IRS Revenue Procedure 2024-40, § 3.13",
+          "url": "https://www.irs.gov/pub/irs-drop/rp-24-40.pdf",
+          "role": "establishes_requirement",
+          "roleExplanation": "Sets the inflation-adjusted TY2025 Saver's Credit income limits for the three filing-status groups."
+        }
+      ],
+      "reason": "The $79,000 maximum applies only to married filing jointly. Form 8880 gives separate inclusive AGI ceilings of $39,500 for single, married filing separately, and qualifying surviving spouse returns; $59,250 for head-of-household returns; and $79,000 for joint returns. Preserve the filing-status fact and do not treat the widest limit as universal.",
+      "payload": {
+        "id": "fr_tax_savers_credit_agi_ceiling",
+        "jurisdictionCode": "US",
+        "programCode": "TAX_SAVERS_CREDIT",
+        "ruleName": "TY2025 Saver’s Credit AGI limit by filing status",
+        "description": "Checks only the TY2025 Saver’s Credit AGI ceiling: $39,500 for single, married filing separately, or qualifying surviving spouse; $59,250 for head of household; and $79,000 for married filing jointly. Limits are inclusive. This does not determine age, student, dependent, contribution, credit-rate, or tax-liability requirements.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-01-01T00:00:00.000Z",
+        "expirationDate": "2025-12-31T00:00:00.000Z",
+        "statutoryCitation": "Internal Revenue Code § 25B(b)(1); IRS Form 8880 (2025)",
+        "z3Logic": "(declare-const adjustedGrossIncome Int)\n(declare-const filingStatus String)\n(assert (or (and (= filingStatus \"married_joint\") (<= adjustedGrossIncome 7900000)) (and (= filingStatus \"head_of_household\") (<= adjustedGrossIncome 5925000)) (and (or (= filingStatus \"single\") (= filingStatus \"married_separate\") (= filingStatus \"qualifying_surviving_spouse\")) (<= adjustedGrossIncome 3950000))))"
+      },
+      "source": {
+        "citation": "IRS Form 8880 (2025), Credit for Qualified Retirement Savings Contributions",
+        "url": "https://www.irs.gov/pub/irs-prior/f8880--2025.pdf",
+        "snippet": "You cannot take this credit if the amount on Form 1040, 1040-SR, or 1040-NR, line 11a, is more than $39,500 ($59,250 if head of household; $79,000 if married filing jointly).",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "fbdfa4937d30b5e418fbb38cae5d739122debc1317e4523e90a714f87c7574c2",
+      "relatedSourceVersions": [
+        "9849f7d1333b8f3f368c58f3f17000c0f6d8ef10b772d1068960409c197db5d6"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Arizona as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Arizona's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_az_snap_resource_waived_bbce",
+        "jurisdictionCode": "AZ",
+        "programCode": "az_snap",
+        "ruleName": "Arizona SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "f34a7b3820521c0fd7047c388cc77fb525135c698b55592d09da150aae0eade6",
+      "relatedSourceVersions": [
+        "7add49f12b92e4a24fe1675669234e025785aedc9f5ed8d49b4faa7aa009bd5b"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists California as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records California's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_ca_snap_resource_waived_bbce",
+        "jurisdictionCode": "CA",
+        "programCode": "ca_snap",
+        "ruleName": "California SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "065f94f09db530cff84c56fce2cf283b5f59fd639ec0a18b38724a0e719f7127",
+      "relatedSourceVersions": [
+        "abfa6ef87e88fb9c5765726e58b09c866e1d93483f98b4aa30050990cfbb9d3a"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Colorado as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Colorado's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Corrects the captured Colorado citation: 9 CCR 2503-6 § 3.400 is not the SNAP resource rule. Colorado's current SNAP rules are in 10 CCR 2506-1; § 4.408 exempts expanded/basic categorically eligible households from resource eligibility criteria. The federal predicate remains conditional on categorical status.",
+      "payload": {
+        "id": "fr_co_snap_resource_waived_bbce",
+        "jurisdictionCode": "CO",
+        "programCode": "co_snap",
+        "ruleName": "Colorado SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "10 CCR 2506-1 § 4.408(A); 7 CFR 273.8(a)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "2debd2e0365474fbc0f160884ade6bfa91bead99b736f3c6328b49dad1053618",
+      "relatedSourceVersions": [
+        "18462897a0f32c60481e22670b397691cc0ebcec6d50a0f15802df596deb1e59"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Connecticut as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Connecticut's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_ct_snap_resource_waived_bbce",
+        "jurisdictionCode": "CT",
+        "programCode": "ct_snap",
+        "ruleName": "Connecticut SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "ab1227e63f1813d406cb583e14d1b60d2451ce0079ee77badd901a362bcaa159",
+      "relatedSourceVersions": [
+        "acc1707f7f6c01f917fb0db74481f793c5084094d06cc2fbf4ae688b774c6a10"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Delaware as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Delaware's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_de_snap_resource_waived_bbce",
+        "jurisdictionCode": "DE",
+        "programCode": "de_snap",
+        "ruleName": "Delaware SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "3a03a1b469e3e637975b8dc2d71743d85d6dcb36c07fc421327196c7923a5f84",
+      "relatedSourceVersions": [
+        "af5c61aaaa7d484fa979a57db0cf8b80e7b12f9f55098500011830150318c76b"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Iowa as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Iowa's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_ia_snap_resource_waived_bbce",
+        "jurisdictionCode": "IA",
+        "programCode": "ia_snap",
+        "ruleName": "Iowa SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "0708a21974ef3587b16a84ba8972682dd0e4821be0be3398cfdf68ca528bb711",
+      "relatedSourceVersions": [
+        "a59a7f6ed9044f644e9dfe67b3b7590af0e599220179da59c390be2ab7c8503b"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Massachusetts as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Massachusetts's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_ma_snap_resource_waived_bbce",
+        "jurisdictionCode": "MA",
+        "programCode": "ma_snap",
+        "ruleName": "Massachusetts SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "1f3f723808059dea73d321159dc0e944c0ae412b074fa93a6ed4f7af8be7cfe3",
+      "relatedSourceVersions": [
+        "69c008bec91306efd7164dd683b3cfe9ef2f47c6651bc65a6310af30bb5883fb"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Minnesota as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Minnesota's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_mn_snap_resource_waived_bbce",
+        "jurisdictionCode": "MN",
+        "programCode": "mn_snap",
+        "ruleName": "Minnesota SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "0925f8f30f0167953db8081e1f921fc69c4e9739436441a0cbeb3381a2ed6daf",
+      "relatedSourceVersions": [
+        "2f18bf97bfa59d2c948485705ca9baf0bf541362916ca04a1a81fa43b85f6ca5"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists New Jersey as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records New Jersey's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_nj_snap_resource_waived_bbce",
+        "jurisdictionCode": "NJ",
+        "programCode": "nj_snap",
+        "ruleName": "New Jersey SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "c6aa37bb19f4d4338df046db3060f4aaf5179eb5e984d46df32c65c0dcf81dbe",
+      "relatedSourceVersions": [
+        "972dba39d9659264228a6563e3254ef3bf2ac4d943a6b498dc4ef8f0d5f63d8e"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Nevada as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Nevada's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_nv_snap_resource_waived_bbce",
+        "jurisdictionCode": "NV",
+        "programCode": "nv_snap",
+        "ruleName": "Nevada SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "f27e361cc7debe7fa32215deebddbbf3d59e7168751de4a2b48b8fffe27b4e67",
+      "relatedSourceVersions": [
+        "11f69778813be8ac0c5995cb17dca9ea2dcf26d173b0735967fdd4897eb81a98"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists New York as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records New York's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_ny_snap_resource_waived_bbce",
+        "jurisdictionCode": "NY",
+        "programCode": "ny_snap",
+        "ruleName": "New York SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "e3128d6118b8264da3bc33d101694e1f67110136155e7bceabace95223977ea6",
+      "relatedSourceVersions": [
+        "2327d08086e0c1eae6867e0b07c89089b2026468b6c69d54596c60715bc3bf06"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists New York as a BBCE state with no limit on assets; New York City is within the statewide OTDA standard."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records New York's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. New York City remains a distinct jurisdiction and program record.",
+      "payload": {
+        "id": "fr_nyc_snap_resource_waived_bbce",
+        "jurisdictionCode": "NYC",
+        "programCode": "nyc_snap",
+        "ruleName": "New York City SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "00dfb0d6e4bd614852e872496272d8a802e0d8fc0eb5502d7d05c78865cf788a",
+      "relatedSourceVersions": [
+        "5c2fefe3d2d869b763bf70b97f1714ddd2631cd6e2b88eb2eed797bdd436b5cb"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Oregon as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Oregon's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. The captured Oregon OAR 461-135-0570 citation concerns student eligibility, not resources. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible.",
+      "payload": {
+        "id": "fr_or_snap_resource_waived_bbce",
+        "jurisdictionCode": "OR",
+        "programCode": "or_snap",
+        "ruleName": "Oregon SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "725d5e95cbfb2cf299a509fac0e79d8836f483b43669f605d8abbbe86e11ea10",
+      "relatedSourceVersions": [
+        "3e971c3917f9ce5eaa872eae1870fc3ee22c6e213e4d94bf60637456dded386f"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Washington as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Washington's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. The source is the federal resource exemption and official USDA state-option listing, not an unsupported resource bound. The predicate requires the household's computed categorical status.",
+      "payload": {
+        "id": "fr_wa_snap_resource_waived_bbce",
+        "jurisdictionCode": "WA",
+        "programCode": "wa_snap",
+        "ruleName": "Washington SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "e964b2aa6eee26cd68d4ddc93b06eb5394baf4b8890fb57e5d7f4aaeec530f04",
+      "relatedSourceVersions": [
+        "5f1130a4aafbb56b0a05c46cb3954f447ccdb4aa24770012b13d97734118b4da"
+      ],
+      "kind": "test",
+      "documentType": "regulation",
+      "governingRole": "establishes_requirement",
+      "supportingSources": [
+        {
+          "id": "usda-fns-bbce-current",
+          "documentType": "agency guidance",
+          "citation": "USDA FNS, Broad-Based Categorical Eligibility state chart (updated November 18, 2026)",
+          "url": "https://www.fns.usda.gov/snap/broad-based-categorical-eligibility",
+          "role": "implements_requirement",
+          "roleExplanation": "Lists Wisconsin as a BBCE state with no limit on assets in the TANF/MOE program."
+        },
+        {
+          "id": "usda-fns-state-options-2024",
+          "documentType": "agency report",
+          "citation": "USDA FNS, SNAP State Options Report, 17th Edition (data reference period October 2024)",
+          "url": "https://www.fns.usda.gov/sites/default/files/resource-files/snap-stateOptionsReport-17edition-120925.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Records Wisconsin's BBCE option in the earlier official snapshot; this is a status snapshot, not an adoption-date claim."
+        }
+      ],
+      "reason": "Replaces both the always-true and large-number encodings with the actual federal exemption predicate. Under 7 CFR 273.8(a), the resource test does not apply when the household is categorically eligible. The predicate is conditional on the case's computed categorical status; it does not assert unlimited resources for every household.",
+      "payload": {
+        "id": "fr_wi_snap_resource_waived_bbce",
+        "jurisdictionCode": "WI",
+        "programCode": "wi_snap",
+        "ruleName": "Wisconsin SNAP resource-test exemption for categorically eligible households",
+        "description": "Checks whether the federal resource-test exemption applies to this household. A true result requires QC's computed categorical-eligibility status; it is not a resource amount, an unlimited-resource threshold, or a final SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "7 CFR 273.8(a); 7 CFR 273.2(j)(2), (j)(4)",
+        "z3Logic": "(declare-const categoricallyEligible Bool)\n(assert categoricallyEligible)"
+      },
+      "source": {
+        "citation": "7 CFR 273.8(a), Resource eligibility standards",
+        "url": "https://www.ecfr.gov/on/2025-10-01/title-7/section-273.8",
+        "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "0d441e07d50a1ccf51c163891accd5c3c2dfc0e6d327441d0ee9833b3a25cc6f",
+      "relatedSourceVersions": [
+        "3d1f972d06532c332cfc960eb71ae65e57fb789c1bc4988f7b9f32ae18614870"
+      ],
+      "kind": "test",
+      "documentType": "agency memo",
+      "governingRole": "implements_requirement",
+      "supportingSources": [
+        {
+          "id": "ny-otda-snap-ffy2026",
+          "documentType": "agency memo",
+          "citation": "New York OTDA GIS 25DC059, SNAP Standards for FFY 2026 (effective October 1, 2025)",
+          "url": "https://otda.ny.gov/policy/gis/2025/25DC059.pdf",
+          "role": "establishes_requirement",
+          "roleExplanation": "Sets the 200%, 150%, and 130% gross-income standards and their household-category applicability for Upstate and New York City."
+        },
+        {
+          "id": "ny-otda-snap-ffy2027",
+          "documentType": "agency memo",
+          "citation": "New York OTDA GIS 26DC045, SNAP Standards for FFY 2027 (effective October 1, 2026)",
+          "url": "https://otda.ny.gov/policy/gis/2026/26DC045.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Confirms the statewide tier categories continue and publishes the updated October 2026 monthly threshold tables."
+        }
+      ],
+      "reason": "The primary OTDA memo does not classify households by dependent children. Tier A is for an aged/disabled member or out-of-pocket dependent-care costs and excludes sanction/IPV households; Tier B is for earned-income households with none of those Tier A markers and no sanction/IPV/work disqualification or voluntary quit; all others use 130%. The separate 165% elderly/disabled food-unit rule is not this gross-income predicate. Keep the exact date-dependent OTDA table values in parameters.",
+      "payload": {
+        "id": "fr_ny_snap_bbce_tier_a_200fpl",
+        "jurisdictionCode": "NY",
+        "programCode": "ny_snap",
+        "ruleName": "New York SNAP gross-income test for the 200% category",
+        "description": "Checks the 200% gross-income ceiling only when the household contains an aged or disabled member or pays out-of-pocket dependent-care costs, and has no SNAP-sanctioned or IPV member. The October 2025 and October 2026 dollar tables are separately dated. This does not cover the distinct 165% elderly/disabled food-unit rule or decide full SNAP eligibility.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "OTDA GIS 25DC059; OTDA GIS 26DC045; 7 CFR 273.9",
+        "z3Logic": "(declare-const ed Bool)\n(declare-const snapNyOutOfPocketDependentCare Bool)\n(declare-const snapNyHasEarnedIncome Bool)\n(declare-const snapNyHasSanctionOrIpvMember Bool)\n(declare-const snapNyHasWorkRuleViolationOrVoluntaryJobQuit Bool)\n(declare-const GrossMonthlyIncome Int)\n(declare-const snapGrossIncomeLimitCents Int)\n(assert (or (not (and (or ed snapNyOutOfPocketDependentCare) (not snapNyHasSanctionOrIpvMember))) (<= GrossMonthlyIncome snapGrossIncomeLimitCents)))"
+      },
+      "source": {
+        "citation": "New York OTDA GIS 25DC059, SNAP Standards for FFY 2026",
+        "url": "https://otda.ny.gov/policy/gis/2025/25DC059.pdf",
+        "snippet": "Households containing any aged or disabled members, and households that pay out-of-pocket dependent care costs, that pass the 200% FPL gross income test and do not contain a SNAP-sanctioned or an Intentional Program Violation (IPV) member are categorically eligible for SNAP.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "f8e5fd7d3ff8af71b7c798001466174a5c5fce392f21710d3733939e51c32429",
+      "relatedSourceVersions": [
+        "3bfb853fed398f7a26dfbcd96b260af645b37de36c5c23a33a23ca2c7d2c0f9f"
+      ],
+      "kind": "test",
+      "documentType": "agency memo",
+      "governingRole": "implements_requirement",
+      "supportingSources": [
+        {
+          "id": "ny-otda-snap-ffy2026",
+          "documentType": "agency memo",
+          "citation": "New York OTDA GIS 25DC059, SNAP Standards for FFY 2026 (effective October 1, 2025)",
+          "url": "https://otda.ny.gov/policy/gis/2025/25DC059.pdf",
+          "role": "establishes_requirement",
+          "roleExplanation": "Sets the 150% gross-income standard and defines its earned-income household scope."
+        },
+        {
+          "id": "ny-otda-snap-ffy2027",
+          "documentType": "agency memo",
+          "citation": "New York OTDA GIS 26DC045, SNAP Standards for FFY 2027 (effective October 1, 2026)",
+          "url": "https://otda.ny.gov/policy/gis/2026/26DC045.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Confirms the 150% category and provides the updated October 2026 dollar table."
+        }
+      ],
+      "reason": "The primary OTDA memo limits 150% to earned-income households without aged/disabled or dependent-care markers and without sanction/IPV/work disqualification or voluntary quit. The captured formula omitted this applicability gate. All other households use the 130% tier; the separate 165% elderly/disabled food-unit test is outside this rule.",
+      "payload": {
+        "id": "fr_ny_snap_bbce_tier_b_150fpl",
+        "jurisdictionCode": "NY",
+        "programCode": "ny_snap",
+        "ruleName": "New York SNAP gross-income test for the 150% category",
+        "description": "Checks the 150% gross-income ceiling only for earned-income households without an aged/disabled member or out-of-pocket dependent-care costs and without a sanction, IPV, work-rule disqualification, or voluntary job quit. The dated OTDA dollar tables are used. This does not cover the separate 165% elderly/disabled food-unit rule or decide full SNAP eligibility.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "OTDA GIS 25DC059; OTDA GIS 26DC045; 7 CFR 273.9",
+        "z3Logic": "(declare-const ed Bool)\n(declare-const snapNyOutOfPocketDependentCare Bool)\n(declare-const snapNyHasEarnedIncome Bool)\n(declare-const snapNyHasSanctionOrIpvMember Bool)\n(declare-const snapNyHasWorkRuleViolationOrVoluntaryJobQuit Bool)\n(declare-const GrossMonthlyIncome Int)\n(declare-const snapGrossIncomeLimitCents Int)\n(assert (or (not (and (not ed) (not snapNyOutOfPocketDependentCare) snapNyHasEarnedIncome (not snapNyHasSanctionOrIpvMember) (not snapNyHasWorkRuleViolationOrVoluntaryJobQuit))) (<= GrossMonthlyIncome snapGrossIncomeLimitCents)))"
+      },
+      "source": {
+        "citation": "New York OTDA GIS 25DC059, SNAP Standards for FFY 2026",
+        "url": "https://otda.ny.gov/policy/gis/2025/25DC059.pdf",
+        "snippet": "SNAP households with earned income that do not contain a household member that is sanctioned or disqualified for an IPV, failure to comply with work rules or voluntary job quit, that do not contain an aged or disabled member, and that do not pay out-of-pocket dependent care costs, must pass the 150% FPL gross income test.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "97c77aaafd7caec024818c35d6f360bf39dd5955955abe30425b48d2d25e87ee",
+      "relatedSourceVersions": [
+        "ef3e13940383d487b5faa5eb504d2c9dbb1964913e453f9aa16e12dd72ea65b7"
+      ],
+      "kind": "test",
+      "documentType": "agency memo",
+      "governingRole": "implements_requirement",
+      "supportingSources": [
+        {
+          "id": "ny-otda-snap-ffy2026",
+          "documentType": "agency memo",
+          "citation": "New York OTDA GIS 25DC059, SNAP Standards for FFY 2026 (effective October 1, 2025)",
+          "url": "https://otda.ny.gov/policy/gis/2025/25DC059.pdf",
+          "role": "establishes_requirement",
+          "roleExplanation": "Provides the 130% gross-income table for households outside the defined 200% and 150% categories."
+        },
+        {
+          "id": "ny-otda-snap-ffy2027",
+          "documentType": "agency memo",
+          "citation": "New York OTDA GIS 26DC045, SNAP Standards for FFY 2027 (effective October 1, 2026)",
+          "url": "https://otda.ny.gov/policy/gis/2026/26DC045.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Provides the 130% gross-income table effective October 1, 2026."
+        }
+      ],
+      "reason": "The 130% standard applies to households outside the more specific 200% and 150% categories. It is not a universal BBCE Tier C definition based on the absence of children or earned income. The separate 165% elderly/disabled food-unit rule is not this whole-household gross-income test.",
+      "payload": {
+        "id": "fr_ny_snap_bbce_tier_c_130fpl",
+        "jurisdictionCode": "NY",
+        "programCode": "ny_snap",
+        "ruleName": "New York SNAP gross-income test for all other households",
+        "description": "Checks the 130% gross-income ceiling only when neither the 200% nor the 150% category applies. The dated OTDA dollar tables are used. This does not cover the separate 165% elderly/disabled food-unit rule or decide full SNAP eligibility.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "OTDA GIS 25DC059; OTDA GIS 26DC045; 7 CFR 273.9",
+        "z3Logic": "(declare-const ed Bool)\n(declare-const snapNyOutOfPocketDependentCare Bool)\n(declare-const snapNyHasEarnedIncome Bool)\n(declare-const snapNyHasSanctionOrIpvMember Bool)\n(declare-const snapNyHasWorkRuleViolationOrVoluntaryJobQuit Bool)\n(declare-const GrossMonthlyIncome Int)\n(declare-const snapGrossIncomeLimitCents Int)\n(assert (or (not (and (not (and (or ed snapNyOutOfPocketDependentCare) (not snapNyHasSanctionOrIpvMember))) (not (and (not ed) (not snapNyOutOfPocketDependentCare) snapNyHasEarnedIncome (not snapNyHasSanctionOrIpvMember) (not snapNyHasWorkRuleViolationOrVoluntaryJobQuit))))) (<= GrossMonthlyIncome snapGrossIncomeLimitCents)))"
+      },
+      "source": {
+        "citation": "New York OTDA GIS 25DC059, SNAP Standards for FFY 2026",
+        "url": "https://otda.ny.gov/policy/gis/2025/25DC059.pdf",
+        "snippet": "Maximum Gross Monthly Income 130% of FPL: $1,696 for one person, increasing by $596 for each additional person beyond eight.",
+        "tier": 0
+      }
+    },
+    {
+      "sourceVersionSha256": "38747483191979a4edd927be304ff3b7d9ace46cb0546984715bb7edc7a35d9c",
+      "relatedSourceVersions": [
+        "29499f6b8c82382661d42e1227c05e0cc8b204b6ec3d1ff89f7dca84b527ada8"
+      ],
+      "kind": "test",
+      "documentType": "agency memo",
+      "governingRole": "implements_requirement",
+      "supportingSources": [
+        {
+          "id": "ny-otda-snap-ffy2026",
+          "documentType": "agency memo",
+          "citation": "New York OTDA GIS 25DC059, SNAP Standards for FFY 2026 (effective October 1, 2025)",
+          "url": "https://otda.ny.gov/policy/gis/2025/25DC059.pdf",
+          "role": "establishes_requirement",
+          "roleExplanation": "The memo is addressed to Upstate and New York City and publishes the same statewide 200%, 150%, and 130% household categories."
+        },
+        {
+          "id": "ny-otda-snap-ffy2027",
+          "documentType": "agency memo",
+          "citation": "New York OTDA GIS 26DC045, SNAP Standards for FFY 2027 (effective October 1, 2026)",
+          "url": "https://otda.ny.gov/policy/gis/2026/26DC045.pdf",
+          "role": "adds_or_changes_requirement",
+          "roleExplanation": "Confirms the same categories for both Upstate and New York City and updates the annual dollar thresholds."
+        }
+      ],
+      "reason": "OTDA's primary standards memos cover Upstate and New York City together and provide 200%, 150%, and 130% thresholds based on household circumstances. No primary source found a separate universal NYC 200% threshold. Keep the NYC jurisdiction/program identity but apply the same statewide category logic and dated tables.",
+      "payload": {
+        "id": "fr_nyc_snap_bbce_flat_200fpl",
+        "jurisdictionCode": "NYC",
+        "programCode": "nyc_snap",
+        "ruleName": "New York City SNAP statewide gross-income categories",
+        "description": "Applies the New York statewide gross-income category to New York City: 200% for qualifying aged/disabled or dependent-care households without sanction/IPV; 150% for qualifying earned-income households; and 130% for all others. Uses the applicable dated OTDA tables. The separate 165% elderly/disabled food-unit rule is not included; this predicate is not a complete SNAP decision.",
+        "ruleType": "eligibility_test",
+        "effectiveDate": "2025-10-01T00:00:00.000Z",
+        "expirationDate": null,
+        "statutoryCitation": "OTDA GIS 25DC059; OTDA GIS 26DC045; 7 CFR 273.9",
+        "z3Logic": "(declare-const ed Bool)\n(declare-const snapNyOutOfPocketDependentCare Bool)\n(declare-const snapNyHasEarnedIncome Bool)\n(declare-const snapNyHasSanctionOrIpvMember Bool)\n(declare-const snapNyHasWorkRuleViolationOrVoluntaryJobQuit Bool)\n(declare-const GrossMonthlyIncome Int)\n(declare-const snapGrossIncomeLimitTierACents Int)\n(declare-const snapGrossIncomeLimitTierBCents Int)\n(declare-const snapGrossIncomeLimitTierCCents Int)\n(assert (<= GrossMonthlyIncome (ite (and (or ed snapNyOutOfPocketDependentCare) (not snapNyHasSanctionOrIpvMember)) snapGrossIncomeLimitTierACents (ite (and (not ed) (not snapNyOutOfPocketDependentCare) snapNyHasEarnedIncome (not snapNyHasSanctionOrIpvMember) (not snapNyHasWorkRuleViolationOrVoluntaryJobQuit)) snapGrossIncomeLimitTierBCents snapGrossIncomeLimitTierCCents))))"
+      },
+      "source": {
+        "citation": "New York OTDA GIS 25DC059, SNAP Standards for FFY 2026",
+        "url": "https://otda.ny.gov/policy/gis/2025/25DC059.pdf",
+        "snippet": "The standards are for Upstate and New York City; the memo provides household-specific 200%, 150%, and 130% gross-income limits.",
+        "tier": 0
+      }
     }
   ]
 }

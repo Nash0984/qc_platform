@@ -156,8 +156,8 @@ function load(): CombinedCapture {
     group.push(rule);
     grouped.set(rule.versionSha256, group);
   }
-  const rules = applyTaxRuleCorrections(
-    resolveCapturedRules([...grouped.values()].map(mergeVersion)),
+  const rules = resolveCapturedRules(
+    applyTaxRuleCorrections([...grouped.values()].map(mergeVersion)),
   ).sort((a, b) =>
     `${a.canonicalProgram ?? a.program ?? ''}|${a.canonicalJurisdiction ?? a.jurisdiction ?? ''}|${a.ruleId ?? ''}|${a.versionSha256}`.localeCompare(
       `${b.canonicalProgram ?? b.program ?? ''}|${b.canonicalJurisdiction ?? b.jurisdiction ?? ''}|${b.ruleId ?? ''}|${b.versionSha256}`,

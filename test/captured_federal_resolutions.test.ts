@@ -91,15 +91,29 @@ async function check(
   return calculation.result.sourceAxioms.find(check => check.ruleId === id);
 }
 
-test('six corrected executable records preserve all twelve source versions without duplicate installation identities', () => {
-  assert.equal(corrected.length, 6);
+test('twenty-eight resolved executable records preserve all fifty-six source versions and leave seventeen resource-limit groups as drafts', () => {
+  assert.equal(corrected.length, 28);
   const correctedKeys = new Set(corrected.map(ruleKey));
   const captures = jawnarchAllZ3Axioms().rules.filter(
     source =>
       source.proposal.available &&
       correctedKeys.has(ruleKey(source.proposal.record)),
   );
-  assert.equal(captures.length, 12);
+  assert.equal(captures.length, 56);
+  const drafts = pkg.rules.filter(rule => rule.status === 'draft');
+  const draftGroups = new Set(
+    drafts.map(rule => `${rule.program}|${rule.jurisdiction}|${rule.id}`),
+  );
+  assert.equal(drafts.length, 34);
+  assert.equal(draftGroups.size, 17);
+  const federalSix = new Set([
+    workId,
+    exclusionId,
+    adminId,
+    abawdId,
+    internetId,
+    benefitCostId,
+  ]);
   for (const rule of corrected) {
     assert.equal(rule.status, 'active');
     assert.equal(
@@ -110,22 +124,24 @@ test('six corrected executable records preserve all twelve source versions witho
     assert.doesNotThrow(() => ProposedRuleSchema.parse(rule));
     assert.ok(rule.origin?.sourceRecordJson);
     const original = JSON.parse(rule.origin.sourceRecordJson) as {
-      effectiveDate: unknown;
-      sourcePayload: {full_source_snippet: string};
+      effectiveDate?: unknown;
+      sourcePayload?: {full_source_snippet?: string};
       statutoryCitation?: unknown;
     };
-    assert.equal(
-      original.effectiveDate,
-      null,
-      'the captured source is not rewritten',
-    );
-    assert.match(
-      original.sourcePayload.full_source_snippet,
-      /effectiveDate: new Date\('/,
-    );
+    if (federalSix.has(rule.id)) {
+      assert.equal(
+        original.effectiveDate,
+        null,
+        'the captured source is not rewritten',
+      );
+      assert.match(
+        original.sourcePayload?.full_source_snippet ?? '',
+        /effectiveDate: new Date\('/,
+      );
+      assert.notEqual(original.statutoryCitation, undefined);
+    }
     assert.ok(rule.origin.sourceRecordCopies?.length);
     assert.ok(rule.origin.sourceOccurrences!.length > 1);
-    assert.notEqual(original.statutoryCitation, undefined);
     assert.notEqual(
       rule.origin.versionSha256,
       captures.find(
@@ -134,6 +150,104 @@ test('six corrected executable records preserve all twelve source versions witho
     );
   }
   assert.equal(new Set(pkg.rules.map(ruleKey)).size, pkg.rules.length);
+});
+
+test('newly resolved CityKey, Saver’s Credit, BBCE resource exemption and NY/NYC SNAP predicates produce verified solver traces', async () => {
+  const cityKey = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'CHI', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'Chicago CityKey',
+    confirmedFacts({
+      cityKeyApplicationComplete: true,
+      cityKeyIdentityVerified: true,
+      cityKeyChicagoResidencyVerified: false,
+    }),
+  );
+  const cityKeyCheck = cityKey.result.sourceAxioms.find(
+    c => c.ruleId === 'fr_chi_citykey_universal_eligibility',
+  );
+  assert.equal(cityKeyCheck?.status, 'verified');
+  assert.equal(cityKeyCheck?.result, false);
+  assert.ok(cityKeyCheck?.proof?.scriptSha256);
+
+  const savers = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'US', rulesInForceOn: '2025-06-01'},
+      solverTimeoutMs: 2000,
+    },
+    'Saver’s Credit',
+    {
+      adjustedGrossIncome: {value: 5925000, unit: 'cents'},
+      filingStatus: {value: 'head_of_household', unit: 'code'},
+    },
+  );
+  const saversCheck = savers.result.sourceAxioms.find(
+    c => c.ruleId === 'fr_tax_savers_credit_agi_ceiling',
+  );
+  assert.equal(saversCheck?.status, 'verified');
+  assert.equal(saversCheck?.result, true);
+  assert.ok(saversCheck?.proof?.scriptSha256);
+
+  const bbceTrue = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'CA', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'SNAP',
+    confirmedFacts({categoricallyEligible: true}),
+  );
+  const caCheck = bbceTrue.result.sourceAxioms.find(
+    c => c.ruleId === 'fr_ca_snap_resource_waived_bbce',
+  );
+  assert.equal(caCheck?.status, 'verified');
+  assert.equal(caCheck?.result, true);
+
+  const bbceMissing = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'CA', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'SNAP',
+    {},
+  );
+  assert.equal(
+    bbceMissing.result.sourceAxioms.find(
+      c => c.ruleId === 'fr_ca_snap_resource_waived_bbce',
+    )?.status,
+    'facts_missing',
+  );
+
+  const nyc = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {jurisdiction: 'NYC', rulesInForceOn: '2025-10-01'},
+      solverTimeoutMs: 2000,
+    },
+    'SNAP',
+    confirmedFacts({
+      ed: false,
+      snapNyOutOfPocketDependentCare: false,
+      snapNyHasEarnedIncome: true,
+      snapNyHasSanctionOrIpvMember: false,
+      snapNyHasWorkRuleViolationOrVoluntaryJobQuit: false,
+      GrossMonthlyIncome: 200000,
+      snapGrossIncomeLimitTierACents: 260000,
+      snapGrossIncomeLimitTierBCents: 195000,
+      snapGrossIncomeLimitTierCCents: 169600,
+    }),
+  );
+  const nycCheck = nyc.result.sourceAxioms.find(
+    c => c.ruleId === 'fr_nyc_snap_bbce_flat_200fpl',
+  );
+  assert.equal(nycCheck?.status, 'verified');
+  assert.equal(nycCheck?.result, false);
+  assert.ok(nycCheck?.proof?.scriptSha256);
 });
 
 test('resolution refuses missing or changed source bytes rather than applying a nearby version', () => {

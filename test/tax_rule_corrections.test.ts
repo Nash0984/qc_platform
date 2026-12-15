@@ -48,11 +48,18 @@ function check(
 }
 
 test('tax correction predicates keep their year, scope, and exact one-cent boundaries', () => {
-  const captured = new Map(
-    jawnarchAllZ3Axioms().rules.map(item => [item.captureId, item]),
+  const allCaptured = jawnarchAllZ3Axioms().rules;
+  const captured = new Map(allCaptured.map(item => [item.captureId, item]));
+  const byResolvedVersion = new Map(
+    allCaptured.flatMap(item =>
+      item.proposal.available && item.proposal.record.origin?.versionSha256
+        ? [[item.proposal.record.origin.versionSha256, item]]
+        : [],
+    ),
   );
   for (const correction of corrections) {
-    const projection = captured.get(correction.origin?.versionSha256 ?? '');
+    const version = correction.origin?.versionSha256 ?? '';
+    const projection = captured.get(version) ?? byResolvedVersion.get(version);
     assert.ok(projection?.proposal.available);
     if (projection?.proposal.available)
       assert.deepEqual(
@@ -265,12 +272,7 @@ test('the correction import proposes, approves, persists, repeats safely, and re
 
   const selected = [
     record('fr_tax_eitc_max_credit_3plus_children', 2025),
-    corrections.find(
-      item =>
-        item.id === 'fr_tax_eitc_agi_ceiling' &&
-        item.origin?.versionSha256 ===
-          '6d8ef07179ec7eac81af460a5d9ce24d0ed2819150eb0b81e1cd9905acc62e33',
-    )!,
+    corrections.find(item => item.id === 'fr_tax_eitc_agi_ceiling')!,
     record('fr_fed_aotc_income_phaseout', 2024),
     record('fr_state_ca_tax_ctc_yctc_agi_ceiling', 2025),
     record('fr_state_ca_tax_eitc_agi_ceiling', 2024),

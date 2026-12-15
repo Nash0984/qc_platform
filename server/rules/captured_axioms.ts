@@ -105,8 +105,8 @@ export async function executeCapturedAxioms(input: {
     facts: Facts;
     units: Record<string, string>;
   };
-  /** Include native program tests for the general QC review path. */
-  includeNativeRules?: boolean;
+  /** Also include the rule version selected by RuleSet.resolve for each identity. */
+  includeResolvedRuleRecords?: boolean;
 }): Promise<CapturedAxiomExecution> {
   const {rules, scope, timeoutMs} = input;
   const tree = input.tree ?? new RuleSet(rules).tree;
@@ -121,9 +121,9 @@ export async function executeCapturedAxioms(input: {
       rule =>
         rule.status === 'active' &&
         (rule.kind === 'test' ||
-          (input.includeNativeRules && rule.kind === 'validation')) &&
+          (input.includeResolvedRuleRecords && rule.kind === 'validation')) &&
         rule.unit === 'bool' &&
-        ((input.includeNativeRules ?? false) ||
+        ((input.includeResolvedRuleRecords ?? false) ||
           rule.origin?.repository === SOURCE_REPOSITORY) &&
         programIdentity(rule.program) === programIdentity(input.program) &&
         jurisdictionChain.has(rule.jurisdiction) &&
@@ -132,7 +132,7 @@ export async function executeCapturedAxioms(input: {
     )
     .filter(
       rule =>
-        !input.includeNativeRules ||
+        !input.includeResolvedRuleRecords ||
         rule.origin?.repository === SOURCE_REPOSITORY ||
         allRules.resolve(rule.id, scope).rule === rule,
     );
@@ -242,6 +242,7 @@ export function snapCapturedAxiomFacts(input: {
   rule: RuleRecord;
   householdSize: number;
   elderlyOrDisabled: boolean;
+  categoricallyEligible?: boolean;
   grossMonthlyCents: number;
   netMonthlyCents: number;
   countableResourceCents?: number;
@@ -307,6 +308,11 @@ export function snapCapturedAxiomFacts(input: {
     ['ed'],
     input.elderlyOrDisabled,
     'true when QC records an elderly or disabled household member',
+  );
+  bind(
+    ['categoricallyEligible'],
+    input.categoricallyEligible,
+    'true when QC computed the household as categorically eligible',
   );
   bind(
     ['resourceCents'],
