@@ -17,6 +17,7 @@ import {Button} from '@/components/ui/button';
 import {
   Actions,
   AreaField,
+  ErrorSummary,
   Form,
   PickField,
   TextField,
@@ -236,36 +237,43 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
     <div>
       <PageHead
         title="QA reviews"
-        sub="Quality assurance (QA) reviews check cases that were not drawn for the QC sample. They are kept apart from QC counts and exports."
+        sub="Set monthly review targets, draw cases for staff, and track each review."
       />
-      <ol className="usa-process-list mb-4">
+      <Banner heading="QA reviews are separate from the formal QC sample">
+        QA reviews help your agency check its work. They do not count toward the
+        formal QC sample, QC totals, or Federal exports.
+      </Banner>
+      <ol aria-label="QA review steps" className="usa-process-list mb-4">
         <li className="usa-process-list__item">
-          <h2 className="usa-process-list__heading">
-            Set the reviews for each worker
-          </h2>
+          <h2 className="usa-process-list__heading">Set a monthly target</h2>
           <p className="margin-top-05">
-            The number of QA reviews each worker gets each month.
+            Choose how many QA reviews to draw for each worker.
           </p>
         </li>
         <li className="usa-process-list__item">
-          <h2 className="usa-process-list__heading">Draw a month</h2>
+          <h2 className="usa-process-list__heading">Choose a month and draw</h2>
           <p className="margin-top-05">
-            Pick the cases for each worker. This needs step 1.
+            Select the case list and month. A target must be set first.
           </p>
         </li>
       </ol>
-      <Panel title="1. Reviews for each worker each month" className="mb-4">
+      <Panel
+        title="1. Set monthly reviews per worker"
+        hint="The saved target applies to future draws. Changing it does not change past draws."
+        className="mb-4"
+      >
         <SummaryBox title="Reviews per worker">
           {perWorker === null || perWorker === undefined
-            ? 'Not set yet. Set a number below before you draw a month.'
-            : `${perWorker} each month. A change applies to the next draw only.`}
+            ? 'No monthly target is set. Set one before drawing reviews.'
+            : `${perWorker} per month. A new target applies to the next draw.`}
         </SummaryBox>
         <Form check={countChk} onSubmit={countChk.submit(saveCount)}>
           <TextField
             id={countChk.id('count')}
             error={countChk.err('count')}
             className="max-w-xs"
-            label="Number of reviews"
+            label="Reviews per worker"
+            hint="Enter a whole number from 0 to 50."
             type="number"
             min={0}
             max={50}
@@ -273,29 +281,60 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
             onChange={e => setCount(e.target.value)}
           />
           <Actions>
-            <Button type="submit">Save number</Button>
+            <Button type="submit">Save monthly target</Button>
           </Actions>
         </Form>
       </Panel>
-      <Panel title="2. Draw a month" className="mb-4">
+      <Panel
+        title="2. Draw QA reviews"
+        hint="Choose where cases come from and the month to review."
+        className="mb-4"
+      >
         <Form check={drawChk} onSubmit={drawChk.submit(draw)}>
           <MonthField
             id={drawChk.id('month')}
             error={drawChk.err('month')}
-            legend="Month to draw"
+            legend="Review month"
             value={period}
             onChange={setPeriod}
           />
           <PickField
-            className="max-w-sm"
-            label="Case list"
+            className="w-full max-w-sm"
+            label="Case list source"
             value={source}
             onChange={v => setSource(v || 'extract')}
             options={[
-              {value: 'extract', label: 'Eligibility-system extract'},
-              {value: 'upload', label: 'List you uploaded'},
+              {value: 'extract', label: 'Eligibility system extract'},
+              {value: 'upload', label: 'Uploaded case list'},
             ]}
           />
+          {source === 'upload' && (
+            <div className="rounded-md border border-border bg-secondary/40 p-3 sm:p-4">
+              <h3 className="mb-2 text-base font-bold">Load the case list</h3>
+              <p className="mb-3 text-sm text-muted-foreground">
+                Load cases for {period ? fmtM(period) : 'the selected month'}{' '}
+                before drawing.
+              </p>
+              <ErrorSummary errors={listChk.errors} />
+              <AreaField
+                id={listChk.id('rows')}
+                error={listChk.err('rows')}
+                label="Cases to load"
+                hint="One case per line: case number, worker, office. Worker and office are optional."
+                value={rows}
+                onChange={e => setRows(e.target.value)}
+              />
+              <Actions>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={listChk.submit(upload)}
+                >
+                  Load cases
+                </Button>
+              </Actions>
+            </div>
+          )}
           {drawChk.err('count') && (
             <p
               id={drawChk.id('count')}
@@ -307,42 +346,32 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
           )}
           <Actions>
             <Button type="submit">
-              {period ? `Draw reviews for ${fmtM(period)}` : 'Draw the reviews'}
+              {period
+                ? `Draw QA reviews for ${fmtM(period)}`
+                : 'Draw QA reviews'}
             </Button>
           </Actions>
         </Form>
-        {source === 'upload' && (
-          <div className="mt-4">
-            <Form check={listChk} onSubmit={listChk.submit(upload)}>
-              <AreaField
-                id={listChk.id('rows')}
-                error={listChk.err('rows')}
-                label="Case list for this month"
-                hint="One case per line: case number, worker, office. Worker and office are optional."
-                value={rows}
-                onChange={e => setRows(e.target.value)}
-              />
-              <Actions>
-                <Button type="submit" variant="outline">
-                  Load the list
-                </Button>
-              </Actions>
-            </Form>
-          </div>
-        )}
       </Panel>
-      <Panel title="Past draws" className="mb-4 overflow-x-auto">
+      <Panel
+        title="Past QA draws"
+        hint="Open a month to see staff targets and drawn reviews."
+        className="mb-4"
+      >
         {!draws.data?.length ? (
-          <Empty>Nothing has been drawn yet.</Empty>
+          <Empty>
+            No QA reviews have been drawn yet. Set a monthly target, choose a
+            month and case list, then draw reviews.
+          </Empty>
         ) : (
           <Table aria-label="Past draws">
             <TableHeader>
               <TableRow>
                 <TableHead>Month</TableHead>
-                <TableHead>List</TableHead>
+                <TableHead>Case list source</TableHead>
                 <TableHead>Per worker</TableHead>
-                <TableHead>Cases in list</TableHead>
-                <TableHead>Left out (in QC sample)</TableHead>
+                <TableHead>Cases available</TableHead>
+                <TableHead>In formal QC sample, not QA</TableHead>
                 <TableHead>Drawn</TableHead>
                 <TableHead>
                   <span className="sr-only">Open</span>
@@ -354,7 +383,9 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                 <TableRow key={d.id}>
                   <TableCell>{fmtM(d.period)}</TableCell>
                   <TableCell>
-                    {d.source === 'extract' ? 'Extract' : 'Uploaded'}
+                    {d.source === 'extract'
+                      ? 'Eligibility system'
+                      : 'Uploaded list'}
                   </TableCell>
                   <TableCell>{d.perWorkerCount}</TableCell>
                   <TableCell>{d.poolSize}</TableCell>
@@ -366,7 +397,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                       size="sm"
                       onClick={() => setViewed(d.period)}
                     >
-                      Show workers
+                      View workers
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -375,10 +406,30 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
           </Table>
         )}
       </Panel>
+      {viewed && reviews.loading && (
+        <Panel title={`Worker results for ${fmtM(viewed)}`} className="mt-4">
+          <Loading />
+        </Panel>
+      )}
+      {viewed && reviews.error && (
+        <div className="mt-4">
+          <ErrorBox
+            e={reviews.error}
+            what="section"
+            retry={() => void reviews.reload()}
+          />
+        </div>
+      )}
       {viewed && reviews.data && (
-        <Panel title={`Workers in ${fmtM(viewed)}`} className="overflow-x-auto">
+        <Panel
+          title={`Worker results for ${fmtM(viewed)}`}
+          hint="Compare each worker's target, number drawn, and completed reviews."
+        >
           {!reviews.data.workers.length ? (
-            <Empty>No reviews drawn.</Empty>
+            <Empty>
+              No worker results are available for this month. Choose another
+              draw from the past QA draws list.
+            </Empty>
           ) : (
             <Table aria-label="Workers and their QA review targets">
               <TableHeader>
@@ -405,11 +456,15 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
       )}
       {viewed && reviews.data && (
         <Panel
-          title={`Reviews in ${fmtM(viewed)}`}
-          className="mt-4 overflow-x-auto"
+          title={`QA reviews for ${fmtM(viewed)}`}
+          hint="Start a review that has not been started, or open a case to continue."
+          className="mt-4"
         >
           {!reviews.data.reviews.length ? (
-            <Empty>No reviews drawn.</Empty>
+            <Empty>
+              No QA reviews were drawn for this month. Choose another month from
+              the past QA draws list.
+            </Empty>
           ) : (
             <Table aria-label="QA reviews drawn for the month">
               <TableHeader>
@@ -432,13 +487,18 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                           ? r.caseRef
                           : 'Held in the extract')}
                     </TableCell>
-                    <TableCell>{STATUS[r.status]}</TableCell>
+                    <TableCell>
+                      <span className="font-medium">
+                        {STATUS[r.status] ?? 'Status unavailable'}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       {r.caseId ? (
                         <>
                           <Button
                             variant="link"
                             size="sm"
+                            className="min-h-11 whitespace-normal"
                             onClick={() => go(`/case/${r.caseId}`)}
                           >
                             Open the case
@@ -446,6 +506,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                           <Button
                             variant="link"
                             size="sm"
+                            className="min-h-11 whitespace-normal"
                             onClick={() => setRecording(r.id)}
                           >
                             Record errors
@@ -455,6 +516,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                         <Button
                           variant="link"
                           size="sm"
+                          className="min-h-11 whitespace-normal"
                           onClick={() => {
                             setStarting(r.id);
                             setF({
@@ -483,12 +545,15 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
         />
       )}
       {starting && (
-        <Panel title="Start the review" className="mt-4">
-          <Banner>
-            Type the case facts as the eligibility worker recorded them. The
-            reviewer then records what they find, and the review moves through
-            the same stages as a QC case. It is never sent to the Federal
-            office.
+        <Panel
+          title="Start QA review"
+          hint={`Drawn for ${fmtM(viewed)}. Check the case and program before you assign it.`}
+          className="mt-4"
+        >
+          <Banner heading="Confirm the program for this case">
+            Enter the actual program under review, not a different program. This
+            starts a QA review, separate from the formal QC sample. Record the
+            case facts as the eligibility worker recorded them.
           </Banner>
           <Form check={startChk} onSubmit={startChk.submit(start)}>
             <PickField
@@ -523,8 +588,14 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
               id={startChk.id('program')}
               error={startChk.err('program')}
               label="Program"
-              hint="Enter the program under review, such as SNAP, Medicaid, CHIP, or TANF"
+              hint={
+                <>
+                  Required. Enter the actual program for this case, such as
+                  SNAP, Medicaid, CHIP, or TANF. Up to 80 characters.
+                </>
+              }
               maxLength={80}
+              required
               value={f.program}
               onChange={e => set('program', e.target.value)}
             />
@@ -580,7 +651,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
               />
             ))}
             <Actions>
-              <Button type="submit">Start and assign</Button>
+              <Button type="submit">Start and assign QA review</Button>
               <Button
                 type="button"
                 variant="outline"
