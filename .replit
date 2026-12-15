@@ -1,4 +1,4 @@
-modules = ["nodejs-26", "python-base-3.13"]
+modules = ["nodejs-26", "python-base-3.13", "postgresql-16"]
 run = "npm run build && BASE_URL=\"https://${REPLIT_DEV_DOMAIN:?REPLIT_DEV_DOMAIN is required}\" npm run dev"
 
 [env]
@@ -34,3 +34,6 @@ outputType = "webview"
 [[ports]]
 localPort = 5000
 externalPort = 80
+
+[nix]
+channel = "stable-25_05"

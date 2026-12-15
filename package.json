@@ -81,6 +81,7 @@
     "rules:jawnarch:extract": "node --import tsx tools/dev/extract_jawnarch_rules.ts",
     "rules:jawnarch:ontology": "node --import tsx tools/dev/extract_jawnarch_ontology.ts",
     "rules:jawnarch:install": "node --import tsx scripts/install_jawnarch_axioms.ts",
+    "rules:captured:operator-import": "tsx scripts/install_captured_policy_operator.ts",
     "reference:manifest": "git ls-files -z | tsx scripts/build_reference_manifest.ts",
     "rules:corpus": "nix shell github:NixOS/nixpkgs/nixos-26.05#tesseract --command python3 -I tools/dev/unify_rules_corpus.py",
     "rules:compressed:reconcile": "node tools/dev/reconcile_compressed_sources.mjs",
