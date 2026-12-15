@@ -1,0 +1,157 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Checks the QA Reviews workflow at common widths through an isolated local sign-in.
+ * @module qa_reviews_ui.browser
+ * @remarks Data handled: throwaway staff accounts and QA review rows in the test database only.
+ * Access: the app's local sign-in flow creates a server session; no authentication bypass.
+ */
+import assert from 'node:assert/strict';
+import {cpSync} from 'node:fs';
+import {test} from 'node:test';
+import {chromium} from 'playwright-core';
+import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {todayYmd} from '../server/domain/deadlines.js';
+import {readRuleFiles} from '../server/rules/store.js';
+import {attachApplication} from './browser_transport.js';
+import {createTestActor} from './actor_fixture.js';
+import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {installRuleFixture} from './rule_fixture.js';
+
+test('QA Reviews stays usable at phone, tablet, and desktop widths', async () => {
+  const e = await apiEnv(cfg => {
+    cfg.auth.localSignIn = 'demo';
+  });
+  await installRuleFixture(
+    e,
+    readRuleFiles().map(({rule}) => rule),
+  );
+  const manager = await createTestActor(e, {
+    name: 'QA review visual check',
+    roles: ['qc_director'],
+  });
+  const reviewer = await createTestActor(e, {
+    name: 'QA review staff member',
+    roles: ['qc_reviewer'],
+  });
+  const session = await manager.signIn();
+  const period = todayYmd(e.cfg.accountManagement.workHours.timeZone).slice(
+    0,
+    7,
+  );
+
+  for (const [method, path, body] of [
+    ['PUT', '/api/qa/settings', {perWorkerCount: 2}],
+    [
+      'POST',
+      '/api/qa/pool',
+      {
+        period,
+        rows: [
+          {
+            caseNumber: 'QA-VISUAL-1001',
+            workerRef: 'TEST-WORKER-1',
+            office: 'North',
+          },
+          {
+            caseNumber: 'QA-VISUAL-1002',
+            workerRef: 'TEST-WORKER-1',
+            office: 'North',
+          },
+        ],
+      },
+    ],
+    ['POST', '/api/qa/draws', {period, source: 'upload'}],
+  ] as const) {
+    const response = await e.call(session, method, path, body);
+    assert.equal(
+      response.status,
+      200,
+      `${method} ${path}: ${JSON.stringify(response.json)}`,
+    );
+  }
+  assert.equal(
+    (await e.call(session, 'GET', '/api/coaching')).status,
+    200,
+    'the reviewer list must load',
+  );
+  assert.ok(reviewer.id);
+
+  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
+    recursive: true,
+  });
+  const browser = await chromium.launch(pdfBrowserOptions());
+  try {
+    const context = await browser.newContext({
+      viewport: {width: 390, height: 900},
+    });
+    await attachApplication(context, e.app);
+    const split = session.cookie!.indexOf('=');
+    await context.addCookies([
+      {
+        name: session.cookie!.slice(0, split),
+        value: session.cookie!.slice(split + 1),
+        url: BASE_URL,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    await page.goto(`${BASE_URL}/#/qa-reviews`);
+    await page
+      .getByRole('heading', {name: 'QA reviews', level: 1})
+      .waitFor({timeout: 10_000})
+      .catch(async error => {
+        const auth = await page.evaluate(async () => {
+          const response = await fetch('/api/auth/me');
+          return {status: response.status, body: await response.text()};
+        });
+        throw new Error(
+          JSON.stringify({
+            error: error instanceof Error ? error.message : String(error),
+            auth,
+            body: await page.locator('body').innerText(),
+            pageErrors,
+            consoleErrors,
+          }),
+        );
+      });
+    await page.getByRole('heading', {name: 'Past QA draws'}).waitFor();
+    await page.getByRole('button', {name: 'View workers'}).click();
+    await page.getByRole('heading', {name: /^Worker results for /}).waitFor();
+    await page.getByRole('button', {name: 'Start this review'}).first().click();
+    const program = page.getByRole('textbox', {name: 'Program'});
+    await program.waitFor();
+    await page.getByLabel('Reviewer', {exact: true}).selectOption(reviewer.id);
+    assert.equal(await program.getAttribute('required'), '');
+    await program.focus();
+    assert.equal(
+      await page.locator('input:focus').getAttribute('id'),
+      await program.getAttribute('id'),
+      'the Program field must be keyboard focusable',
+    );
+    await page.getByText(/Up to 80 characters/).waitFor();
+
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({width, height: 900});
+      assert.ok(
+        await page.evaluate<boolean>(
+          'document.documentElement.scrollWidth <= innerWidth + 1',
+        ),
+        `QA Reviews must not scroll sideways at ${width}px`,
+      );
+    }
+    assert.deepEqual(pageErrors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+    await e.app.close();
+  }
+});
