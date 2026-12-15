@@ -1,8 +1,8 @@
 {
   "archive": {
-    "objectKey": "reference-data-2026-12-12.tar.gz",
-    "bytes": 79022937,
-    "sha256": "7ffc4a1e3bc80dcd46469aff1b29d497927439240e12764f6167ec87e0a52e11"
+    "objectKey": "reference-data-2026-12-15.tar.gz",
+    "bytes": 79198865,
+    "sha256": "130a052aac1b1545ff236a6b30f4744391037ddf19a5735ea00cceaa0d0932ab"
   },
   "files": [
     {
@@ -14192,8 +14192,8 @@
     },
     {
       "path": "research/rules-mining/tax-rule-corrections.json",
-      "bytes": 9358,
-      "sha256": "c02139858308ba529cc86540cac5e97c5a338b44a952340877bdbd0622b24ae1"
+      "bytes": 35415,
+      "sha256": "40ea050cd55f8db36180b3088cb018f8433486330deddfcbff0b8b8970a0cf9c"
     },
     {
       "path": "research/rules-mining/vita-correction-source.md",
