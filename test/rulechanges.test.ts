@@ -72,6 +72,17 @@ const checked = (r: Ver, extra: Record<string, unknown> = {}) => ({
   },
   ...extra,
 });
+
+test('a 45-character municipal program name passes the proposed-rule schema', () => {
+  const base = readRuleFiles().find(
+    ({rule}) => rule.id === 'snap.param.shelter_threshold_pct',
+  )?.rule;
+  assert.ok(base, 'the test source rule exists');
+  const program = 'Philadelphia Longtime Owner Occupants Program';
+  assert.equal(program.length, 45);
+  assert.equal(ProposedRuleSchema.safeParse({...base, program}).success, true);
+});
+
 // The tests own their rule: a test-only tier 2 parameter is added to each test database, so nothing here depends on how far the shipped rules have been verified.
 const TOL = 'test.param.fixture_threshold',
   FY27 = '2016-12-22';

@@ -172,6 +172,27 @@ test('X-2.1: a QA case cannot go past supervisory review or be sent to the Feder
   );
 });
 
+test('a 45-character municipal program name is accepted in a QA review', async () => {
+  const w = await world();
+  const sup = await w.P('supervisor');
+  const program = 'Philadelphia Longtime Owner Occupants Program';
+  assert.equal(program.length, 45);
+  await w.qa.setCount(sup, 1);
+  await w.qa.loadPool(sup, {period: MONTH, rows: rows('W1', 'QA9045')});
+  await w.qa.draw(sup, {period: MONTH, source: 'upload'});
+
+  const {caseId} = await startQaReview(w, MONTH, 'QA9045', 'North', program);
+  const [created] = await q<{data: string}>(
+    w.db,
+    'SELECT data FROM cases WHERE id=$1',
+    [caseId],
+  );
+  assert.equal(
+    (JSON.parse(created.data) as {face: {program: string}}).face.program,
+    program,
+  );
+});
+
 test('X-2.2: the per-worker count sets how many reviews each worker gets, and a changed count changes the next draw only', async () => {
   const w = await world();
   const sup = await w.P('supervisor');

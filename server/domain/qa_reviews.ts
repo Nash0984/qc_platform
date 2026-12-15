@@ -27,7 +27,7 @@ const Start = z
     type: z.enum(['Active', 'Negative']),
     office: z.string().trim().min(1).max(120),
     head: z.string().trim().min(1).max(120),
-    program: z.string().trim().min(1).max(40),
+    program: z.string().trim().min(1).max(80),
     participation: z.string().trim().min(1).max(40),
     ew: z.object({
       hh: z.number().int().min(1).max(30),

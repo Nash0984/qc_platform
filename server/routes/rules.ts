@@ -338,7 +338,7 @@ export function registerRuleRoutes(
     await d.needInventory(req);
     const query = z
       .object({
-        program: z.string().trim().min(1).max(40).optional(),
+        program: z.string().trim().min(1).max(80).optional(),
         jurisdiction: z.string().trim().min(1).max(40).optional(),
         offset: z.coerce.number().int().min(0).default(0),
         limit: z.coerce.number().int().min(1).max(100).default(100),

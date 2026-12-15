@@ -178,6 +178,19 @@ test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited sourc
   );
 });
 
+test('a 45-character municipal program name is accepted in a training module', async () => {
+  const w = await world();
+  const program = 'Philadelphia Longtime Owner Occupants Program';
+  assert.equal(program.length, 45);
+
+  const id = await w.mod({program});
+  const result = await w.db.query(
+    'SELECT program FROM training_modules WHERE id=$1 AND agency_id=$2',
+    [id, w.cfg.agencyId],
+  );
+  assert.equal(result.rows[0]?.program, program);
+});
+
 test('team-only training access shows managed staff progress without assignment authority', async () => {
   const w = await world();
   const managerId = await w.auth.createUser({
