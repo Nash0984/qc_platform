@@ -83,6 +83,33 @@ test('a captured CHIP rule can be tested and proposed without immediate installa
     await page.setViewportSize({width: 1440, height: 1100});
     await page.goto(`${BASE_URL}/#/rules`);
     await page.getByRole('heading', {name: 'Rules and sources'}).waitFor();
+    await page.getByText('Captured rules corpus', {exact: true}).click();
+    await page
+      .getByText('377 rules would be active after import.', {exact: true})
+      .waitFor();
+    await page
+      .getByText('78 rules would remain drafts.', {exact: true})
+      .waitFor();
+    await page
+      .getByText(
+        '219 unresolved source versions are withheld from this package.',
+        {exact: true},
+      )
+      .waitFor();
+    await page
+      .getByText(
+        '16 packaged education-credit rules are also included.',
+        {exact: true},
+      )
+      .waitFor();
+    await page
+      .locator('details')
+      .filter({
+        has: page.getByText('Captured rules corpus', {exact: true}),
+      })
+      .screenshot({
+        path: 'generated-artifacts/reports/verification/captured-package-import.png',
+      });
     await page.getByRole('tab', {name: 'Coverage and gaps'}).click();
     await page
       .getByLabel('Search sources and external catalog')
