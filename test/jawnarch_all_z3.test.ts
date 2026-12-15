@@ -31,14 +31,18 @@ import {
 import {RuleSet} from '../server/rules/ruleset.js';
 import {ProposedRuleSchema} from '../server/domain/rule_changes.js';
 import {stopSolver} from '../server/rules/solve.js';
-import type {Facts} from '../server/rules/types.js';
+import {RuleError, type Facts} from '../server/rules/types.js';
 
 after(stopSolver);
 
 function confirmedFacts(facts: Facts): ProgramRuleFacts {
   return Object.fromEntries(
     Object.entries(facts).map(([name, value]) => {
-      assert.ok(typeof value === 'boolean' || typeof value === 'number');
+      assert.ok(
+        typeof value === 'boolean' ||
+          typeof value === 'number' ||
+          typeof value === 'string',
+      );
       return [
         name,
         {
@@ -46,7 +50,9 @@ function confirmedFacts(facts: Facts): ProgramRuleFacts {
           unit:
             typeof value === 'boolean'
               ? 'confirmed boolean'
-              : 'source-defined count or whole cents',
+              : typeof value === 'string'
+                ? 'source-defined code'
+                : 'source-defined count or whole cents',
         },
       ];
     }),
@@ -533,6 +539,12 @@ test('newly recovered executable rules evaluate and solve with actual program fa
 function dayBefore(isoDate: string): string {
   const date = new Date(`${isoDate}T00:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function dayAfter(isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
   return date.toISOString().slice(0, 10);
 }
 
@@ -1105,5 +1117,372 @@ test('newly dated federal, state, and municipal rule families enforce pass, fail
       undefined,
       `${item.ruleId} excluded before ${item.effectiveFrom}`,
     );
+  }
+});
+
+test('captured rules with an effective.to date verify with Z3 on their final active day and stop applying the day after', async () => {
+  const pkg = jawnarchPolicyPackage();
+  const set = new RuleSet(pkg.rules);
+
+  const testCases: {
+    jurisdiction: string;
+    program: string;
+    ruleId: string;
+    effectiveTo: string;
+    nextEffectiveTo?: string;
+    pass: Facts;
+    fail: Facts;
+  }[] = [
+    // Federal single-version expiring rules
+    {
+      jurisdiction: 'US',
+      program: 'American Opportunity Tax Credit',
+      ruleId: 'fr_fed_aotc_income_phaseout',
+      effectiveTo: '2024-12-31',
+      pass: {filingStatus: 'single', annualMAGI: 8999999},
+      fail: {filingStatus: 'single', annualMAGI: 9000000},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Child and Dependent Care Credit',
+      ruleId: 'fr_fed_cdcc_qualifying_expenses',
+      effectiveTo: '2024-12-31',
+      pass: {qualifyingExpenses: 600000},
+      fail: {qualifyingExpenses: 600001},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Child Tax Credit',
+      ruleId: 'fr_tax_ctc_qualifying_child_count',
+      effectiveTo: '2025-12-31',
+      pass: {numberOfQualifyingChildren: 1},
+      fail: {numberOfQualifyingChildren: 0},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'Saver’s Credit',
+      ruleId: 'fr_tax_savers_credit_agi_ceiling',
+      effectiveTo: '2025-12-31',
+      pass: {filingStatus: 'single', adjustedGrossIncome: 3950000},
+      fail: {filingStatus: 'single', adjustedGrossIncome: 3950001},
+    },
+
+    // State single-version expiring rules (CA CTC/YCTC, CA/MI EITC, and TY2025 state EITC families)
+    {
+      jurisdiction: 'CA',
+      program: 'Child Tax Credit',
+      ruleId: 'fr_state_ca_tax_ctc_yctc_agi_ceiling',
+      effectiveTo: '2025-12-31',
+      pass: {adjustedGrossIncome: 3290000},
+      fail: {adjustedGrossIncome: 3290001},
+    },
+    {
+      jurisdiction: 'CA',
+      program: 'Child Tax Credit',
+      ruleId: 'fr_state_ca_tax_ctc_yctc_qualifying_child',
+      effectiveTo: '2025-12-31',
+      pass: {qualifyingChildrenUnderAge6: 1},
+      fail: {qualifyingChildrenUnderAge6: 0},
+    },
+    {
+      jurisdiction: 'CA',
+      program: 'Earned Income Tax Credit',
+      ruleId: 'fr_state_ca_tax_eitc_agi_ceiling',
+      effectiveTo: '2024-12-31',
+      pass: {adjustedGrossIncome: 3195000},
+      fail: {adjustedGrossIncome: 3195001},
+    },
+    {
+      jurisdiction: 'MI',
+      program: 'Earned Income Tax Credit',
+      ruleId: 'fr_state_mi_tax_eitc_earned_income',
+      effectiveTo: '2022-12-31',
+      pass: {earnedIncome: 1},
+      fail: {earnedIncome: 0},
+    },
+    ...(['DC', 'IN', 'MD', 'MI', 'NM', 'PA', 'VA'] as const).map(st => ({
+      jurisdiction: st,
+      program: 'Earned Income Tax Credit',
+      ruleId: `fr_state_${st.toLowerCase()}_tax_eitc_agi_ceiling`,
+      effectiveTo: '2025-12-31',
+      pass: {
+        adjustedGrossIncome: 6155499,
+        filingStatus: 'single',
+        qualifyingChildCount: 3,
+      },
+      fail: {
+        adjustedGrossIncome: 6155500,
+        filingStatus: 'single',
+        qualifyingChildCount: 3,
+      },
+    })),
+    ...(['CA', 'DC', 'IN', 'MD', 'NM', 'PA', 'VA'] as const).map(st => ({
+      jurisdiction: st,
+      program: 'Earned Income Tax Credit',
+      ruleId: `fr_state_${st.toLowerCase()}_tax_eitc_earned_income`,
+      effectiveTo: '2025-12-31',
+      pass: {earnedIncome: 1},
+      fail: {earnedIncome: 0},
+    })),
+
+    // Multi-version expiring education-credit rules (TY2024 rolls to TY2025; TY2025 expires completely)
+    ...(
+      [
+        ['American Opportunity Tax Credit', 'aotc'],
+        ['Lifetime Learning Credit', 'llc'],
+      ] as const
+    ).flatMap(([program, prefix]) => [
+      {
+        jurisdiction: 'US',
+        program,
+        ruleId: `${prefix}.income_within_limit`,
+        effectiveTo: '2024-12-31',
+        nextEffectiveTo: '2025-12-31',
+        pass: {filingStatus: 'married_joint', annualMAGI: 17999999},
+        fail: {filingStatus: 'married_joint', annualMAGI: 18000000},
+      },
+      {
+        jurisdiction: 'US',
+        program,
+        ruleId: `${prefix}.income_within_limit`,
+        effectiveTo: '2025-12-31',
+        pass: {filingStatus: 'married_joint', annualMAGI: 17999999},
+        fail: {filingStatus: 'married_joint', annualMAGI: 18000000},
+      },
+      {
+        jurisdiction: 'US',
+        program,
+        ruleId: `${prefix}.in_phaseout_range`,
+        effectiveTo: '2024-12-31',
+        nextEffectiveTo: '2025-12-31',
+        pass: {filingStatus: 'single', annualMAGI: 8000001},
+        fail: {filingStatus: 'single', annualMAGI: 8000000},
+      },
+      {
+        jurisdiction: 'US',
+        program,
+        ruleId: `${prefix}.in_phaseout_range`,
+        effectiveTo: '2025-12-31',
+        pass: {filingStatus: 'single', annualMAGI: 8000001},
+        fail: {filingStatus: 'single', annualMAGI: 8000000},
+      },
+    ]),
+  ];
+
+  // Confirm 100% of active expiring test rules in the captured package are covered
+  const activeExpiringTests = pkg.rules.filter(
+    rule =>
+      rule.status === 'active' &&
+      rule.kind === 'test' &&
+      rule.effective.to !== undefined,
+  );
+  const testedKeys = new Set(
+    testCases.map(
+      item => `${item.ruleId}@${item.jurisdiction}@${item.effectiveTo}`,
+    ),
+  );
+  const actualTestKeys = new Set(
+    activeExpiringTests.map(
+      rule => `${rule.id}@${rule.jurisdiction}@${rule.effective.to}`,
+    ),
+  );
+  assert.deepEqual(
+    testedKeys,
+    actualTestKeys,
+    'every active captured test rule with effective.to must have a post-expiration boundary check',
+  );
+
+  for (const item of testCases) {
+    const resolvedEnd = set.resolve(item.ruleId, {
+      jurisdiction: item.jurisdiction,
+      rulesInForceOn: item.effectiveTo,
+    });
+    assert.equal(
+      resolvedEnd.rule.effective.to,
+      item.effectiveTo,
+      `${item.ruleId} resolves on final active day ${item.effectiveTo}`,
+    );
+
+    const passRun = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {
+          jurisdiction: item.jurisdiction,
+          rulesInForceOn: item.effectiveTo,
+        },
+        solverTimeoutMs: 2000,
+      },
+      item.program,
+      confirmedFacts(item.pass),
+    );
+    const passCheck = passRun.result.sourceAxioms.find(
+      axiom =>
+        axiom.ruleId === item.ruleId && axiom.effective.to === item.effectiveTo,
+    );
+    assert.equal(
+      passCheck?.status,
+      'verified',
+      `${item.ruleId} pass verified on ${item.effectiveTo}`,
+    );
+    assert.equal(
+      passCheck?.result,
+      true,
+      `${item.ruleId} pass result on ${item.effectiveTo}`,
+    );
+    assert.ok(
+      passCheck?.proof?.scriptSha256,
+      `${item.ruleId} Z3 proof script hash on ${item.effectiveTo}`,
+    );
+    assert.ok(
+      passCheck?.proof?.ruleSetHash,
+      `${item.ruleId} Z3 proof ruleset hash on ${item.effectiveTo}`,
+    );
+    assert.ok(
+      passCheck?.proof?.rulesUsed.includes(item.ruleId),
+      `${item.ruleId} recorded in Z3 proof rulesUsed on ${item.effectiveTo}`,
+    );
+
+    const failRun = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {
+          jurisdiction: item.jurisdiction,
+          rulesInForceOn: item.effectiveTo,
+        },
+        solverTimeoutMs: 2000,
+      },
+      item.program,
+      confirmedFacts(item.fail),
+    );
+    const failCheck = failRun.result.sourceAxioms.find(
+      axiom =>
+        axiom.ruleId === item.ruleId && axiom.effective.to === item.effectiveTo,
+    );
+    assert.equal(
+      failCheck?.status,
+      'verified',
+      `${item.ruleId} fail verified on ${item.effectiveTo}`,
+    );
+    assert.equal(
+      failCheck?.result,
+      false,
+      `${item.ruleId} fail result on ${item.effectiveTo}`,
+    );
+    assert.ok(
+      failCheck?.proof?.scriptSha256,
+      `${item.ruleId} Z3 fail proof script hash on ${item.effectiveTo}`,
+    );
+    assert.ok(
+      failCheck?.proof?.rulesUsed.includes(item.ruleId),
+      `${item.ruleId} recorded in Z3 fail proof rulesUsed on ${item.effectiveTo}`,
+    );
+
+    const expiredDate = dayAfter(item.effectiveTo);
+    const afterRun = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {
+          jurisdiction: item.jurisdiction,
+          rulesInForceOn: expiredDate,
+        },
+        solverTimeoutMs: 2000,
+      },
+      item.program,
+      confirmedFacts(item.pass),
+    );
+    assert.equal(
+      afterRun.result.sourceAxioms.find(
+        axiom =>
+          axiom.ruleId === item.ruleId &&
+          axiom.effective.to === item.effectiveTo,
+      ),
+      undefined,
+      `${item.ruleId} (ending ${item.effectiveTo}) excluded on ${expiredDate}`,
+    );
+
+    if (item.nextEffectiveTo) {
+      const nextResolved = set.resolve(item.ruleId, {
+        jurisdiction: item.jurisdiction,
+        rulesInForceOn: expiredDate,
+      });
+      assert.equal(
+        nextResolved.rule.effective.to,
+        item.nextEffectiveTo,
+        `${item.ruleId} rolls over to ${item.nextEffectiveTo} version on ${expiredDate}`,
+      );
+    } else {
+      assert.equal(
+        afterRun.result.sourceAxioms.find(
+          axiom => axiom.ruleId === item.ruleId,
+        ),
+        undefined,
+        `${item.ruleId} has no active version on ${expiredDate}`,
+      );
+      assert.throws(
+        () =>
+          set.resolve(item.ruleId, {
+            jurisdiction: item.jurisdiction,
+            rulesInForceOn: expiredDate,
+          }),
+        (error: unknown) =>
+          error instanceof RuleError && error.code === 'no_rule',
+        `${item.ruleId} RuleSet.resolve rejects expired date ${expiredDate}`,
+      );
+    }
+  }
+
+  // Also verify every active expiring parameter rule (e.g. education_credit phaseout parameters)
+  const activeExpiringParams = pkg.rules.filter(
+    rule =>
+      rule.status === 'active' &&
+      rule.kind === 'parameter' &&
+      rule.effective.to !== undefined,
+  );
+  assert.ok(
+    activeExpiringParams.length > 0,
+    'expected active expiring parameter rules in captured package',
+  );
+  for (const param of activeExpiringParams) {
+    const endDate = param.effective.to!;
+    const resolvedEnd = set.resolve(param.id, {
+      jurisdiction: param.jurisdiction,
+      rulesInForceOn: endDate,
+    });
+    assert.equal(
+      resolvedEnd.rule.effective.to,
+      endDate,
+      `${param.id} parameter resolves on final active day ${endDate}`,
+    );
+
+    const expiredDate = dayAfter(endDate);
+    const hasSuccessor = activeExpiringParams.some(
+      other =>
+        other.id === param.id &&
+        other.jurisdiction === param.jurisdiction &&
+        other.effective.from <= expiredDate &&
+        (!other.effective.to || other.effective.to >= expiredDate),
+    );
+    if (hasSuccessor) {
+      const nextResolved = set.resolve(param.id, {
+        jurisdiction: param.jurisdiction,
+        rulesInForceOn: expiredDate,
+      });
+      assert.notEqual(
+        nextResolved.rule.effective.to,
+        endDate,
+        `${param.id} (ending ${endDate}) is replaced on ${expiredDate}`,
+      );
+    } else {
+      assert.throws(
+        () =>
+          set.resolve(param.id, {
+            jurisdiction: param.jurisdiction,
+            rulesInForceOn: expiredDate,
+          }),
+        (error: unknown) =>
+          error instanceof RuleError && error.code === 'no_rule',
+        `${param.id} parameter excluded after ${endDate}`,
+      );
+    }
   }
 });
