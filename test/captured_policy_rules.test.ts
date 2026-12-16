@@ -4,7 +4,7 @@
 /**
  * @file Verifies registry and workbook Z3 versions merge without losing sources,
  * recovers unambiguous captured constants as data, and preserves exact unresolved gaps.
- * @module jawnarch_all_z3.test
+ * @module captured_policy_rules.test
  * @remarks
  * Data handled: captured public policy source records and fabricated test facts. No database writes.
  * Access: test-only source readers; no application sessions or hosted data.
@@ -26,6 +26,9 @@ import {
 } from '../server/rules/captured_source_constants.js';
 import {
   calculateProgramRules,
+  eligibilityDigest,
+  replayEligibility,
+  type EligibilityAdvice,
   type ProgramRuleFacts,
 } from '../server/domain/case_eligibility.js';
 import {RuleSet} from '../server/rules/ruleset.js';
@@ -1485,4 +1488,213 @@ test('captured rules with an effective.to date verify with Z3 on their final act
       );
     }
   }
+});
+
+test('saved program-rule eligibility calculations replay cleanly after their governing rules expire', async () => {
+  const pkg = jawnarchPolicyPackage();
+  const set = new RuleSet(pkg.rules);
+
+  const scenarios: {
+    jurisdiction: string;
+    program: string;
+    ruleId: string;
+    effectiveTo: string;
+    nextEffectiveTo?: string;
+    facts: Facts;
+  }[] = [
+    {
+      jurisdiction: 'US',
+      program: 'American Opportunity Tax Credit',
+      ruleId: 'fr_fed_aotc_income_phaseout',
+      effectiveTo: '2024-12-31',
+      facts: {filingStatus: 'single', annualMAGI: 8999999},
+    },
+    {
+      jurisdiction: 'CA',
+      program: 'Child Tax Credit',
+      ruleId: 'fr_state_ca_tax_ctc_yctc_agi_ceiling',
+      effectiveTo: '2025-12-31',
+      facts: {adjustedGrossIncome: 3290000},
+    },
+    {
+      jurisdiction: 'MD',
+      program: 'Earned Income Tax Credit',
+      ruleId: 'fr_state_md_tax_eitc_agi_ceiling',
+      effectiveTo: '2025-12-31',
+      facts: {
+        adjustedGrossIncome: 6155499,
+        filingStatus: 'single',
+        qualifyingChildCount: 3,
+      },
+    },
+    {
+      jurisdiction: 'US',
+      program: 'American Opportunity Tax Credit',
+      ruleId: 'aotc.income_within_limit',
+      effectiveTo: '2024-12-31',
+      nextEffectiveTo: '2025-12-31',
+      facts: {filingStatus: 'married_joint', annualMAGI: 17999999},
+    },
+    {
+      jurisdiction: 'US',
+      program: 'American Opportunity Tax Credit',
+      ruleId: 'aotc.income_within_limit',
+      effectiveTo: '2025-12-31',
+      facts: {filingStatus: 'married_joint', annualMAGI: 17999999},
+    },
+  ];
+
+  for (const item of scenarios) {
+    const inputs = confirmedFacts(item.facts);
+    const calculation = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {
+          jurisdiction: item.jurisdiction,
+          rulesInForceOn: item.effectiveTo,
+        },
+        solverTimeoutMs: 2000,
+      },
+      item.program,
+      inputs,
+    );
+    const activeCheck = calculation.result.sourceAxioms.find(
+      axiom =>
+        axiom.ruleId === item.ruleId && axiom.effective.to === item.effectiveTo,
+    );
+    assert.equal(
+      activeCheck?.status,
+      'verified',
+      `${item.ruleId} verified on final active day ${item.effectiveTo}`,
+    );
+    assert.equal(
+      activeCheck?.result,
+      true,
+      `${item.ruleId} satisfied on final active day ${item.effectiveTo}`,
+    );
+    assert.ok(
+      activeCheck?.proof?.scriptSha256,
+      `${item.ruleId} Z3 proof recorded on ${item.effectiveTo}`,
+    );
+
+    const advice: EligibilityAdvice = JSON.parse(
+      JSON.stringify({
+        format: 1,
+        caseVersion: 1,
+        verification: {
+          id: `verify-${item.ruleId}-${item.effectiveTo}`,
+          caseVersion: 1,
+          inputHash: eligibilityDigest(inputs),
+          verifiedBy: 'reviewer-1',
+          verifiedAt: `${item.effectiveTo}T18:00:00.000Z`,
+          evidenceReference: `Confirmed facts on ${item.effectiveTo}`,
+        },
+        calculation,
+        calculationHash: eligibilityDigest(calculation),
+      }),
+    ) as EligibilityAdvice;
+    const savedBytes = JSON.stringify(advice);
+
+    const expiredDate = dayAfter(item.effectiveTo);
+    const afterRun = await calculateProgramRules(
+      {
+        rules: set,
+        scope: {
+          jurisdiction: item.jurisdiction,
+          rulesInForceOn: expiredDate,
+        },
+        solverTimeoutMs: 2000,
+      },
+      item.program,
+      inputs,
+    );
+    assert.equal(
+      afterRun.result.sourceAxioms.find(
+        axiom =>
+          axiom.ruleId === item.ruleId &&
+          axiom.effective.to === item.effectiveTo,
+      ),
+      undefined,
+      `${item.ruleId} (ending ${item.effectiveTo}) excluded on ${expiredDate}`,
+    );
+    if (item.nextEffectiveTo) {
+      const successor = afterRun.result.sourceAxioms.find(
+        axiom =>
+          axiom.ruleId === item.ruleId &&
+          axiom.effective.to === item.nextEffectiveTo,
+      );
+      assert.equal(
+        successor?.status,
+        'verified',
+        `${item.ruleId} rolls over to ${item.nextEffectiveTo} version on ${expiredDate}`,
+      );
+    } else {
+      assert.equal(
+        afterRun.result.sourceAxioms.find(
+          axiom => axiom.ruleId === item.ruleId,
+        ),
+        undefined,
+        `${item.ruleId} has no active version on ${expiredDate}`,
+      );
+    }
+
+    assert.equal(
+      await replayEligibility(advice, 2000),
+      true,
+      `${item.ruleId} saved on ${item.effectiveTo} replays cleanly after expiration on ${expiredDate}`,
+    );
+    assert.equal(
+      JSON.stringify(advice),
+      savedBytes,
+      `${item.ruleId} replay does not mutate the archived calculation`,
+    );
+  }
+
+  // Tampering with an archived program-rule calculation must fail integrity verification.
+  const sample = scenarios[0];
+  const sampleInputs = confirmedFacts(sample.facts);
+  const sampleCalc = await calculateProgramRules(
+    {
+      rules: set,
+      scope: {
+        jurisdiction: sample.jurisdiction,
+        rulesInForceOn: sample.effectiveTo,
+      },
+      solverTimeoutMs: 2000,
+    },
+    sample.program,
+    sampleInputs,
+  );
+  const tampered: EligibilityAdvice = {
+    format: 1,
+    caseVersion: 1,
+    verification: {
+      id: 'verify-tamper-check',
+      caseVersion: 1,
+      inputHash: eligibilityDigest(sampleInputs),
+      verifiedBy: 'reviewer-1',
+      verifiedAt: `${sample.effectiveTo}T18:00:00.000Z`,
+      evidenceReference: 'Tamper check fixture',
+    },
+    calculation: structuredClone(sampleCalc),
+    calculationHash: eligibilityDigest(sampleCalc),
+  };
+  const targetCheck = tampered.calculation.result.sourceAxioms?.find(
+    axiom =>
+      axiom.ruleId === sample.ruleId &&
+      axiom.effective.to === sample.effectiveTo,
+  );
+  assert.ok(targetCheck);
+  targetCheck.result = false;
+  await assert.rejects(
+    () => replayEligibility(tampered, 2000),
+    {code: 'eligibility_replay_invalid'},
+    'altered program-rule archive with original hash is rejected',
+  );
+  tampered.calculationHash = eligibilityDigest(tampered.calculation);
+  assert.equal(
+    await replayEligibility(tampered, 2000),
+    false,
+    'recomputed hash cannot disguise a falsified program-rule replay result',
+  );
 });
