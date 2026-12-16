@@ -51,10 +51,10 @@ env_file="${CLAUDE_ENV_FILE:-/dev/null}"
   echo 'export LANG=C.UTF-8'
 } >"$env_file"
 
-# npm: the version in devEngines in package.json. pnpm: the version in packageManager in portal/package.json.
-npm_version="$(node -p 'require("./package.json").devEngines.packageManager.version')"
+# npm: optional version in devEngines in package.json. pnpm: the version in packageManager in portal/package.json.
+npm_version="$(node -p 'require("./package.json").devEngines?.packageManager?.version ?? ""')"
 pnpm_version="$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
-if [ "$(npm -v)" != "$npm_version" ]; then
+if [ -n "$npm_version" ] && [ "$(npm -v)" != "$npm_version" ]; then
   npm install -g "npm@${npm_version}"
 fi
 if [ "$(pnpm --dir portal -v 2>/dev/null || true)" != "$pnpm_version" ]; then

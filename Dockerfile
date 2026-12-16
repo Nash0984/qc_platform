@@ -22,14 +22,15 @@ ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata
 # The browser that makes letter PDFs (server/domain/letters_pdf.ts) is kept outside the app folder so every user can read it.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
-# package.json "devEngines" makes npm stop when its version differs, and portal/package.json "packageManager" names pnpm.
-# Read both versions from those files so the image follows them. Global installs need root.
+# package.json "devEngines" requires npm (and optionally a version), and portal/package.json "packageManager" names pnpm.
+# Install pnpm from portal/package.json, and only reinstall npm when a specific version is pinned. Global installs need root.
 # /app belongs to the node user from the start, so no later chown has to copy the installed packages into a second layer.
 WORKDIR /app
 RUN chown node:node /app
 COPY --chown=node:node .npmrc package.json package-lock.json tsconfig.json ./
 COPY --chown=node:node portal/package.json portal/pnpm-lock.yaml ./portal/
-RUN npm install -g "npm@$(node -p 'require("./package.json").devEngines.packageManager.version')" \
+RUN npm_version="$(node -p 'require("./package.json").devEngines?.packageManager?.version ?? ""')" \
+  && if [ -n "$npm_version" ]; then npm install -g "npm@${npm_version}"; fi \
   && npm install -g "pnpm@$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
 
 # Install the packages first so a change to source alone reuses this layer.
