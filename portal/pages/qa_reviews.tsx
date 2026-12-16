@@ -99,6 +99,9 @@ interface DrawReviews {
 export default function QaReviews({go}: {go: (t: string) => void}) {
   const settings = useApi<{perWorkerCount: number | null}>('/api/qa/settings');
   const draws = useApi<Draw[]>('/api/qa/draws');
+  const programCatalog = useApi<{
+    rows: {program: string; inForce: boolean}[];
+  }>('/api/rules');
   const [count, setCount] = useState('');
   const [period, setPeriod] = useState(thisMonth());
   const [source, setSource] = useState('extract');
@@ -111,6 +114,13 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
   const [starting, setStarting] = useState<string | null>(null);
   const [recording, setRecording] = useState<string | null>(null);
   const [f, setF] = useState(BLANK);
+  const programOptions = [
+    ...new Set(
+      (programCatalog.data?.rows ?? [])
+        .filter(rule => rule.inForce)
+        .map(rule => rule.program),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
   const set = (k: keyof typeof BLANK, v: string | boolean) =>
     setF({...f, [k]: v});
   const perWorker = settings.data?.perWorkerCount ?? null;
@@ -590,15 +600,28 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
               label="Program"
               hint={
                 <>
-                  Required. Enter the actual program for this case, such as
-                  SNAP, Medicaid, CHIP, or TANF. Up to 80 characters.
+                  Required. Choose a suggested program or enter the actual
+                  program for this case. Suggestions come from rules currently
+                  in force. Up to 80 characters.
                 </>
               }
+              list="qa-program-options"
               maxLength={80}
               required
               value={f.program}
               onChange={e => set('program', e.target.value)}
             />
+            <datalist id="qa-program-options">
+              {programOptions.map(program => (
+                <option key={program} value={program} />
+              ))}
+            </datalist>
+            {programCatalog.error && (
+              <p role="status" className="usa-hint">
+                Program suggestions are unavailable. You can still enter the
+                actual program name.
+              </p>
+            )}
             <TextField
               id={startChk.id('office')}
               error={startChk.err('office')}
