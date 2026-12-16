@@ -73,14 +73,19 @@ const checked = (r: Ver, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-test('a 45-character municipal program name passes the proposed-rule schema', () => {
+test('proposed-rule schema accepts program names up to 80 characters', () => {
   const base = readRuleFiles().find(
     ({rule}) => rule.id === 'snap.param.shelter_threshold_pct',
   )?.rule;
   assert.ok(base, 'the test source rule exists');
-  const program = 'Philadelphia Longtime Owner Occupants Program';
-  assert.equal(program.length, 45);
+  const program = 'P'.repeat(80);
+  assert.equal(program.length, 80);
   assert.equal(ProposedRuleSchema.safeParse({...base, program}).success, true);
+  assert.equal(
+    ProposedRuleSchema.safeParse({...base, program: 'P'.repeat(81)}).success,
+    false,
+    'an 81-character program name fails the normal schema validation',
+  );
 });
 
 // The tests own their rule: a test-only tier 2 parameter is added to each test database, so nothing here depends on how far the shipped rules have been verified.
@@ -91,6 +96,26 @@ const live = (e: Env) =>
     TOL,
     '2026-10',
   );
+
+test('rule proposal API accepts 80-character names and returns its normal validation error at 81', async () => {
+  const e = await withFixture();
+  const pol = await e.policy.signIn();
+  const cur = await version(e, pol, TOL, FY27);
+  const accepted = await e.call(pol, 'POST', '/api/rule-changes', {
+    record: {...cur, program: 'P'.repeat(80)},
+    reason: 'Test the maximum supported program name',
+  });
+  assert.equal(accepted.status, 200, JSON.stringify(accepted.json));
+
+  const rejected = await e.call(pol, 'POST', '/api/rule-changes', {
+    record: {...cur, program: 'P'.repeat(81)},
+    reason: 'Test the program name limit',
+  });
+  assert.equal(rejected.status, 400, JSON.stringify(rejected.json));
+  assert.equal(field(rejected.json, 'error'), 'invalid_input');
+  assert.match(String(field(rejected.json, 'message')), /program/i);
+});
+
 async function withFixture(mut?: Parameters<typeof apiEnv>[0]) {
   const e = await apiEnv(mut);
   const base = readRuleFiles().find(

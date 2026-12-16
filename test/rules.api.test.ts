@@ -640,7 +640,7 @@ test('rules coverage API: inventory is signed-in, date-aware, and explicit about
   );
 });
 
-test('captured-source filters accept 45-character municipal program names', async () => {
+test('captured-source filters accept 80-character names and reject 81', async () => {
   const e = await apiEnv();
   await installRuleCatalog(e);
   const director = await createTestActor(e, {
@@ -648,8 +648,8 @@ test('captured-source filters accept 45-character municipal program names', asyn
     roles: ['qc_director'],
   });
   const jar = await director.signIn();
-  const program = 'Philadelphia Longtime Owner Occupants Program';
-  assert.equal(program.length, 45);
+  const program = 'P'.repeat(80);
+  assert.equal(program.length, 80);
 
   const response = await e.call(
     jar,
@@ -657,18 +657,21 @@ test('captured-source filters accept 45-character municipal program names', asyn
     `/api/rules/captured-sources/axioms?program=${encodeURIComponent(program)}`,
   );
   assert.equal(response.status, 200, JSON.stringify(response.json));
-  const result = response.json as {
-    totalMatching: number;
-    entries: {program: string | null; canonicalProgram?: string | null}[];
-  };
-  assert.ok(result.totalMatching > 0);
-  assert.ok(
-    result.entries.every(entry =>
-      [entry.program, entry.canonicalProgram].some(
-        value => value?.toLowerCase() === program.toLowerCase(),
-      ),
-    ),
-    'the returned entries match the long program filter',
+  assert.equal(
+    (response.json as {totalMatching: number}).totalMatching,
+    0,
+    'an unmatched name at the supported limit is a valid filter',
+  );
+
+  const rejected = await e.call(
+    jar,
+    'GET',
+    `/api/rules/captured-sources/axioms?program=${encodeURIComponent('P'.repeat(81))}`,
+  );
+  assert.equal(rejected.status, 400, JSON.stringify(rejected.json));
+  assert.equal(
+    (rejected.json as {error: string}).error,
+    'invalid_source_filter',
   );
 });
 

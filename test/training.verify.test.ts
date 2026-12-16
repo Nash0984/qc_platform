@@ -17,6 +17,7 @@ import {TrainingService} from '../server/domain/training.js';
 import {AlertService} from '../server/domain/alerts.js';
 import type {Principal} from '../server/policy/permissions.js';
 import type {Db} from '../server/db/client.js';
+import {ZodError} from 'zod';
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -178,10 +179,10 @@ test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited sourc
   );
 });
 
-test('a 45-character municipal program name is accepted in a training module', async () => {
+test('training modules accept program names up to 80 characters', async () => {
   const w = await world();
-  const program = 'Philadelphia Longtime Owner Occupants Program';
-  assert.equal(program.length, 45);
+  const program = 'P'.repeat(80);
+  assert.equal(program.length, 80);
 
   const id = await w.mod({program});
   const result = await w.db.query(
@@ -189,6 +190,16 @@ test('a 45-character municipal program name is accepted in a training module', a
     [id, w.cfg.agencyId],
   );
   assert.equal(result.rows[0]?.program, program);
+
+  await assert.rejects(
+    () => w.mod({code: 'T2', program: 'P'.repeat(81)}),
+    (error: unknown) =>
+      error instanceof ZodError &&
+      error.issues.some(
+        issue => issue.path.join('.') === 'program' && issue.code === 'too_big',
+      ),
+    'an 81-character program name fails the normal field validation',
+  );
 });
 
 test('team-only training access shows managed staff progress without assignment authority', async () => {

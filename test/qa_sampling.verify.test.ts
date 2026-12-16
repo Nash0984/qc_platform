@@ -172,15 +172,23 @@ test('X-2.1: a QA case cannot go past supervisory review or be sent to the Feder
   );
 });
 
-test('a 45-character municipal program name is accepted in a QA review', async () => {
+test('QA reviews accept program names up to 80 characters', async () => {
   const w = await world();
   const sup = await w.P('supervisor');
-  const program = 'Philadelphia Longtime Owner Occupants Program';
-  assert.equal(program.length, 45);
+  const program = 'P'.repeat(80);
+  assert.equal(program.length, 80);
   await w.qa.setCount(sup, 1);
   await w.qa.loadPool(sup, {period: MONTH, rows: rows('W1', 'QA9045')});
   await w.qa.draw(sup, {period: MONTH, source: 'upload'});
 
+  await assert.rejects(
+    () => startQaReview(w, MONTH, 'QA9045', 'North', 'P'.repeat(81)),
+    (error: {issues?: {path: PropertyKey[]; code: string}[]}) =>
+      error.issues?.some(
+        issue => issue.path.join('.') === 'program' && issue.code === 'too_big',
+      ) === true,
+    'an 81-character program name fails the normal field validation',
+  );
   const {caseId} = await startQaReview(w, MONTH, 'QA9045', 'North', program);
   const [created] = await q<{data: string}>(
     w.db,
