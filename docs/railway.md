@@ -8,10 +8,10 @@ description: 'How qc-platform runs on Railway: the Docker image, railway.json co
 
 ## What the repository holds
 
-| File           | What it does                                                                                                                                                                                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `railway.json` | Config-as-code (`configFile: "/railway.json"`). Tells Railway to build the `Dockerfile`, run `npm run db:migrate` before production deploys (and `db:migrate` + `db:login` + `agency:configure` in `development`), start with `npm start`, and check `/api/health`.   |
-| `Dockerfile`   | Node 26.13.1 (the `.nvmrc` version, which meets `engines` in `package.json`, >=26.13.0), then `npm ci` and `pnpm --dir portal install --frozen-lockfile` (both with `--ignore-scripts`) and `npm run build`. It also installs runtime tools for three features below. |
+| File           | What it does                                                                                                                                                                                                                                                                                             |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `railway.json` | Railway auto-detects this root config file; no separate `configFile` path is set. It tells Railway to build the `Dockerfile`, run `npm run db:migrate` before production deploys (and `db:migrate` + `db:login` + `agency:configure` in `development`), start with `npm start`, and check `/api/health`. |
+| `Dockerfile`   | Node 26.13.1 (the `.nvmrc` version, which meets `engines` in `package.json`, >=26.13.0), then `npm ci` and `pnpm --dir portal install --frozen-lockfile` (both with `--ignore-scripts`) and `npm run build`. It also installs runtime tools for three features below.                                    |
 
 The three runtime dependencies installed in the image:
 
@@ -63,7 +63,7 @@ Notes:
 
 1. Create a `production` environment in Railway project `qc_platform` (Railway dashboard: Environments -> New Environment, or `railway environment new production`).
 2. Configure production service variables pointing at the production database (`DATABASE_URL`, `DATABASE_URL_DIRECT`, `QCP_DATA_KEY`, `QCP_AUDIT_KEY`, `CALL_HASH_KEY`, `QCP_STATE`, `QCP_SCHEDULER=1`, and `BASE_URL=https://qc.appliedpolicysystems.com`). Never share the `development` database with `production`.
-3. Attach `qc.appliedpolicysystems.com` as a custom domain on the `production` service (Settings -> Networking -> Custom Domain, or `mcpRailway_generateDomain`). Railway returns the required CNAME / TXT verification records.
+3. Attach `qc.appliedpolicysystems.com` as a custom domain on the `production` service (Settings -> Networking -> Custom Domain, or `mcpRailway_generateDomain` with the `domain` parameter set). Railway returns the required CNAME / TXT verification records.
 4. In the DNS host for `appliedpolicysystems.com`, replace the `qc` record with the CNAME value Railway provides. Lower the TTL beforehand for quick rollback.
 5. Do not enable inbound Cloudflare Email Routing on `appliedpolicysystems.com`; it would replace the Google Workspace MX records.
 6. Wait for Railway to verify the domain and issue its TLS certificate, then verify `https://qc.appliedpolicysystems.com/api/health` returns HTTP 200 with `{"ok":true}` and no `x-render-origin-server: Render` header.
