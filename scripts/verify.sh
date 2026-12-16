@@ -102,6 +102,7 @@ if [ "$part" != tests ]; then
     exit 1
   }
   step "reuse-lint" 300 reuse lint
+  step "scan-secrets" 60 npm run --silent scan:secrets
   step "dependency-check" 300 bash -c osv_check
   step "typecheck-server" 120 npm run --silent typecheck
   # The portal package's own build typechecks it (tsc -b) and writes public/, which git ignores.

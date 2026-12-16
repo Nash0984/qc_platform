@@ -6,12 +6,16 @@ FROM node:${NODE_VERSION}-bookworm-slim
 
 # poppler-utils (pdftoppm) and tesseract (English and Spanish) read scanned mail in server/domain/mailroom/neural_reader.ts.
 # The Noto fonts are for letter PDFs: fonts-noto-core covers Latin and Arabic text, fonts-noto-cjk covers Chinese, Japanese and Korean.
+# python3, python3-numpy and python3-scipy run randomization inference in ml_pipeline/pilot_impact_stats.py.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
     fonts-noto-cjk \
     fonts-noto-core \
     poppler-utils \
+    python3 \
+    python3-numpy \
+    python3-scipy \
     tesseract-ocr \
     tesseract-ocr-eng \
     tesseract-ocr-spa \

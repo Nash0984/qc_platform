@@ -189,6 +189,10 @@
     "esbuild@0.28.2": true,
     "fsevents": false
   },
+  "overrides": {
+    "glob": "^14.0.7",
+    "minimatch": "^11.0.10"
+  },
   "remarkConfig": {
     "plugins": [
       "remark-validate-links"

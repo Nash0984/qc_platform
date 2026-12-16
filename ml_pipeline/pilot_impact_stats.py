@@ -10,6 +10,7 @@ Access: invoked locally by server/domain/pilot_impact_evaluation.ts.
 
 from __future__ import annotations
 
+import inspect
 import json
 import math
 import sys
@@ -17,6 +18,12 @@ from typing import Any
 
 import numpy as np
 from scipy.stats import fisher_exact, permutation_test
+
+_PERMUTATION_RNG_PARAM = (
+    "rng"
+    if "rng" in inspect.signature(permutation_test).parameters
+    else "random_state"
+)
 
 
 def _fisher_exact_p_value(payload: dict[str, Any]) -> dict[str, Any]:
@@ -29,7 +36,8 @@ def _fisher_exact_p_value(payload: dict[str, Any]) -> dict[str, Any]:
         [c_err, c_assigned - c_err],
     ]
     result = fisher_exact(table, alternative="two-sided")
-    return {"pValue": float(min(1.0, float(result.pvalue)))}
+    pvalue = getattr(result, "pvalue", result[1])
+    return {"pValue": float(min(1.0, float(pvalue)))}
 
 
 def _cluster_permutation_p_value(payload: dict[str, Any]) -> dict[str, Any]:
@@ -79,7 +87,7 @@ def _cluster_permutation_p_value(payload: dict[str, Any]) -> dict[str, Any]:
             n_resamples=mc_resamples,
             batch=256,
             vectorized=True,
-            rng=rng,
+            **{_PERMUTATION_RNG_PARAM: rng},
         )
         method = "monte_carlo"
 

@@ -48,14 +48,6 @@ ecosystem = "npm"
 license.override = ["MIT"]
 reason = "LICENSE file in the npm package is MIT"
 
-# rgbcolor 1.0.1 explicitly permits MIT and includes the full MIT terms in LICENSE.md.
-[[PackageOverrides]]
-name = "rgbcolor"
-version = "1.0.1"
-ecosystem = "npm"
-license.override = ["MIT"]
-reason = "package.json permits MIT and LICENSE.md contains the full MIT terms"
-
 # electron-to-chromium 1.5.472 (browserslist data, via @babel in eslint-plugin-react-hooks) declares ISC in its package.json and LICENSE file; osv-scanner reports it as UNKNOWN.
 [[PackageOverrides]]
 name = "electron-to-chromium"
