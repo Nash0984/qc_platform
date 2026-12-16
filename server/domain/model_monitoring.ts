@@ -146,7 +146,7 @@ export class ModelMonitoringService {
       allocationAttested: boolean;
       digestSeed?: string;
     },
-  ): PilotImpactResult {
+  ): Promise<PilotImpactResult> {
     return evaluatePilotImpact(protocol, rows, options);
   }
 

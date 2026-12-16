@@ -115,12 +115,12 @@ export function fitConformalCalibrator(
     bucketCounts.set(bucket, bk);
   }
 
-  const stratumBaseRates: Record<string, number> = {};
+  const stratumBaseRates = Object.create(null) as Record<string, number>;
   for (const [st, {n, err}] of stratumCounts) {
     stratumBaseRates[st] = (err + 5 * globalBaseRate) / (n + 5);
   }
 
-  const bucketProbabilities: Record<string, number> = {};
+  const bucketProbabilities = Object.create(null) as Record<string, number>;
   for (const [bucket, {n, err}] of bucketCounts) {
     const st = bucket.split(':')[0];
     const prior = stratumBaseRates[st] ?? globalBaseRate;

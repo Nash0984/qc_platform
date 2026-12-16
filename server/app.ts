@@ -113,6 +113,7 @@ import {registerSecondPartyReviewRoutes} from './routes/second_party_review.js';
 import {registerBreakGlassRoutes} from './routes/break_glass.js';
 import {registerTransmittalRoutes} from './routes/transmittals.js';
 import {registerAnalyticsRoutes} from './routes/analytics.js';
+import {registerQcCalibrationDigestRoutes} from './routes/qc_calibration_digest.js';
 import {registerAdminRoutes} from './routes/admin.js';
 import {registerWebRoutes} from './routes/web.js';
 import {registerRuleRoutes} from './routes/rules.js';
@@ -379,6 +380,7 @@ async function createCoreServices(d: Deps) {
   registerBreakGlassRoutes(hub);
   registerTransmittalRoutes(hub);
   registerAnalyticsRoutes(hub);
+  registerQcCalibrationDigestRoutes(hub);
   registerAdminRoutes(hub);
 
   const notifySvc = new NotificationService(d.db, d.cfg, audit);

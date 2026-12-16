@@ -568,11 +568,7 @@ function AggregateValue({value, depth = 0}: {value: unknown; depth?: number}) {
             <div key={key} className="min-w-0 border-l-2 border-border pl-3">
               <dt className="text-sm font-semibold">{fieldLabel(key)}</dt>
               <dd className="mt-0.5 text-sm">
-                {isRecord(item) || Array.isArray(item) ? (
-                  <AggregateValue value={item} depth={depth + 1} />
-                ) : (
-                  <AggregateValue value={item} depth={depth + 1} />
-                )}
+                <AggregateValue value={item} depth={depth + 1} />
               </dd>
             </div>
           ))}

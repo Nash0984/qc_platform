@@ -352,10 +352,11 @@ export function classifyFlagRateDrift(
       note: `Only ${metrics.nScored} later scored cases; need at least ${DRIFT_MIN_SCORED} to judge flag-rate drift.`,
     };
   }
-  const est = observed.estimate!;
+  const {estimate: est, low, high} = observed;
+  if (est === null || low === null || high === null)
+    throw new Error('Wilson interval is missing for a scored cohort.');
   const shift = Math.abs(est - statedFlagRate);
-  const outside =
-    statedFlagRate < observed.low! || statedFlagRate > observed.high!;
+  const outside = statedFlagRate < low || statedFlagRate > high;
   if (outside && shift >= FLAG_RATE_SHIFT_MIN) {
     return {
       level: 'alert',

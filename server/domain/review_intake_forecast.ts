@@ -160,11 +160,17 @@ export function forecastReviewIntake(
       sharedTargets.push(target);
   }
   const scores = eligibleMethods.map(method => {
-    const residuals = sharedTargets.map(target => {
-      const estimate = predict(history, target - LEAD + 1, method)!;
-      return Math.abs(estimate - history[target].count);
-    });
-    const nextEstimate = predict(history, history.length, method)!;
+    const residuals: number[] = [];
+    for (const target of sharedTargets) {
+      const estimate = predict(history, target - LEAD + 1, method);
+      const observed = history.at(target);
+      if (estimate === null || !observed)
+        throw new Error('Eligible forecast score lost a shared target.');
+      residuals.push(Math.abs(estimate - observed.count));
+    }
+    const nextEstimate = predict(history, history.length, method);
+    if (nextEstimate === null)
+      throw new Error('Eligible forecast method has no next estimate.');
     const meanAbsoluteError =
       residuals.reduce((s, r) => s + r, 0) / residuals.length;
     return {

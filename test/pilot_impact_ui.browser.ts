@@ -248,7 +248,7 @@ test('impact screen is accessible through a signed-in session and fits common sc
     const pageErrors: string[] = [];
     page.on('pageerror', error => pageErrors.push(error.message));
     await page.goto(`${BASE_URL}/#/second-look`);
-    const impactTab = page.getByRole('tab', {name: 'Impact evaluation'});
+    const impactTab = page.getByRole('tab', {name: 'Pilot impact studies'});
     await impactTab.waitFor({timeout: 10_000}).catch(async (error: unknown) => {
       const auth = await page.evaluate(async () => {
         const response = await fetch('/api/auth/me');

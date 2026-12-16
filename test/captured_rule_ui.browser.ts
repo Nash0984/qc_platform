@@ -18,6 +18,7 @@ import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {createTestActor} from './actor_fixture.js';
+import {jawnarchPolicyPackage} from '../server/rules/jawnarch_policy_package.js';
 
 test('a captured CHIP rule can be tested and proposed without immediate installation', async () => {
   assert.ok(
@@ -58,6 +59,7 @@ test('a captured CHIP rule can be tested and proposed without immediate installa
     }
   ).captured.records.find(record => record.id === 'fr_ga_chip_income_247fpl');
   assert.ok(source, 'the existing captured register contains the GA CHIP rule');
+  const {accounting} = jawnarchPolicyPackage();
 
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
@@ -85,21 +87,28 @@ test('a captured CHIP rule can be tested and proposed without immediate installa
     await page.getByRole('heading', {name: 'Rules and sources'}).waitFor();
     await page.getByText('Captured rules corpus', {exact: true}).click();
     await page
-      .getByText('525 rules would be active after import.', {exact: true})
+      .getByText(`${accounting.active} rules would be active after import.`, {
+        exact: true,
+      })
       .waitFor();
     await page
-      .getByText('103 rules would remain drafts.', {exact: true})
+      .getByText(`${accounting.draft} rules would remain drafts.`, {
+        exact: true,
+      })
       .waitFor();
     await page
       .getByText(
-        '0 unresolved source versions are withheld from this package.',
+        `${accounting.unresolved.length} unresolved source versions are withheld from this package.`,
         {exact: true},
       )
       .waitFor();
     await page
-      .getByText('16 packaged education-credit rules are also included.', {
-        exact: true,
-      })
+      .getByText(
+        `${accounting.reusedEducationRules} packaged education-credit rules are also included.`,
+        {
+          exact: true,
+        },
+      )
       .waitFor();
     await page
       .locator('details')
