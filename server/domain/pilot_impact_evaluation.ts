@@ -9,7 +9,6 @@
  */
 import {execFile} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {wilson, type Interval} from '../../shared/wilson.js';
 import {packageRoot} from './second_look_rules.js';
@@ -176,15 +175,31 @@ function summarize(rows: readonly ImpactOutcomeRow[]): ImpactArmSummary {
 
 function resolveStatsPython(): string {
   const configured = process.env.ML_PYTHON?.trim();
-  if (configured) return configured;
-  const venvPython = join(packageRoot(), '.venv', 'bin', 'python');
-  if (existsSync(venvPython)) return venvPython;
-  return 'python3';
+  return configured?.length ? configured : 'python3';
 }
 
 function runScipyStats<T>(payload: Record<string, unknown>): Promise<T> {
   const scriptPath = join(packageRoot(), 'ml_pipeline/pilot_impact_stats.py');
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const fail = (reason: 'process' | 'result'): void => {
+      if (settled) return;
+      settled = true;
+      reject(
+        new DomainError(
+          'impact_statistics_failed',
+          reason === 'process'
+            ? 'The SciPy analysis failed. Verify the Python runtime and SciPy dependency; no result was saved.'
+            : 'The SciPy analysis returned an invalid result; no study result was saved.',
+          503,
+        ),
+      );
+    };
+    const succeed = (value: T): void => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
     const child = execFile(
       resolveStatsPython(),
       ['-I', scriptPath],
@@ -201,29 +216,17 @@ function runScipyStats<T>(payload: Record<string, unknown>): Promise<T> {
       },
       (error, stdout) => {
         if (error) {
-          reject(
-            new DomainError(
-              'impact_statistics_failed',
-              'The SciPy analysis failed. Verify the Python runtime and SciPy dependency; no result was saved.',
-              503,
-            ),
-          );
+          fail('process');
           return;
         }
         try {
-          resolve(JSON.parse(stdout) as T);
+          succeed(JSON.parse(stdout) as T);
         } catch {
-          reject(
-            new DomainError(
-              'impact_statistics_failed',
-              'The SciPy analysis returned an invalid result; no study result was saved.',
-              503,
-            ),
-          );
+          fail('result');
         }
       },
     );
-    child.stdin?.on('error', () => {});
+    child.stdin?.on('error', () => fail('process'));
     child.stdin?.end(JSON.stringify(payload));
   });
 }
