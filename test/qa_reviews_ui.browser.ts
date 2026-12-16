@@ -26,7 +26,8 @@ test('QA Reviews saves the program selected from its in-force suggestions', asyn
   const e = await apiEnv(cfg => {
     cfg.auth.localSignIn = 'demo';
   });
-  const programName = 'Philadelphia Longtime Owner Occupants Program';
+  const programName = 'P'.repeat(80);
+  const overLimitProgramName = 'P'.repeat(81);
   const ruleDate = todayYmd(e.cfg.accountManagement.workHours.timeZone);
   const rules = readRuleFiles().map(({rule}) => rule);
   const sourceRule = rules.find(
@@ -156,6 +157,7 @@ test('QA Reviews saves the program selected from its in-force suggestions', asyn
       'the municipal program is suggested from an in-force rule record',
     );
     assert.equal(await programField.getAttribute('required'), '');
+    assert.equal(await programField.getAttribute('maxlength'), '80');
     await programField.focus();
     assert.equal(
       await page.locator('input:focus').getAttribute('id'),
@@ -173,6 +175,43 @@ test('QA Reviews saves the program selected from its in-force suggestions', asyn
         `QA Reviews must not scroll sideways at ${width}px`,
       );
     }
+    const startRequests: string[] = [];
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (
+        request.method() === 'POST' &&
+        url.pathname.startsWith('/api/qa/reviews/') &&
+        url.pathname.endsWith('/start')
+      ) {
+        startRequests.push(url.pathname);
+      }
+    });
+    await programField.evaluate<void, string>((input, value) => {
+      const element = input as unknown as {
+        dispatchEvent(event: Event): boolean;
+      };
+      const setValue = Object.getOwnPropertyDescriptor(
+        Object.getPrototypeOf(element),
+        'value',
+      )?.set?.bind(element);
+      if (!setValue) throw new Error('Could not set the program field value');
+      setValue(value);
+      element.dispatchEvent(new Event('input', {bubbles: true}));
+    }, overLimitProgramName);
+    assert.equal(await programField.inputValue(), overLimitProgramName);
+    await page
+      .getByRole('button', {name: 'Start and assign QA review'})
+      .click();
+    await page
+      .getByRole('alert')
+      .getByText('Program name must be 80 characters or fewer')
+      .waitFor();
+    assert.deepEqual(
+      startRequests,
+      [],
+      'an over-limit program name must not start a QA review',
+    );
+
     const startResponse = page.waitForResponse(response => {
       const request = response.request();
       return (
@@ -182,6 +221,7 @@ test('QA Reviews saves the program selected from its in-force suggestions', asyn
       );
     });
     await programField.fill(programName);
+    assert.equal(await programField.inputValue(), programName);
     await page
       .getByLabel('Head of household', {exact: true})
       .fill('QA Browser Household');
