@@ -1,8 +1,7 @@
 {
   "longSentenceShown": {
-    "count": 7,
+    "count": 6,
     "files": {
-      "portal/components/app/pilot_impact.tsx": 1,
       "portal/components/app/documents/case_evidence_decision.tsx": 1,
       "portal/pages/document_checks.tsx": 1,
       "portal/pages/rules/rule_detail.tsx": 1,
@@ -16,6 +15,8 @@
       "docs/ACCOUNT_MANAGEMENT.md": 2,
       "docs/ARCHITECTURE.md": 1,
       "docs/AUTH_DESIGN.md": 16,
+      "docs/benefits-mailroom.md": 5,
+      "docs/cloud-run.md": 2,
       "docs/COMPETITOR_PARITY.md": 2,
       "docs/DATABASE.md": 7,
       "docs/DESIGN_TOKENS.md": 18,
@@ -29,16 +30,14 @@
       "docs/PRACTICE_ONBOARDING.md": 1,
       "docs/PRODUCTION_CONTROLS_DESIGN.md": 3,
       "docs/PROVISIONING.md": 2,
+      "docs/railway.md": 2,
       "docs/REAL_DATA_READINESS.md": 2,
       "docs/ROLE_MODEL.md": 6,
+      "docs/rules-layout.md": 1,
       "docs/SCHEDULER_DESIGN.md": 6,
       "docs/SECOND_LOOK_DESIGN.md": 2,
       "docs/SITE_MAP.md": 1,
-      "docs/WORKSPACE_PERFORMANCE.md": 16,
-      "docs/benefits-mailroom.md": 5,
-      "docs/cloud-run.md": 2,
-      "docs/railway.md": 2,
-      "docs/rules-layout.md": 1
+      "docs/WORKSPACE_PERFORMANCE.md": 16
     }
   },
   "wordToAvoidDoc": {

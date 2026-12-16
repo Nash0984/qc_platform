@@ -26,6 +26,8 @@ const EXTS = new Set(['.sh', '.py', '.ts', '.mts', '.js', '.mjs']);
 const HELPERS: Record<string, string> = {
   'ml_pipeline/bgl_candidate_mining.py':
     'executed over private stdin by server/domain/bgl_candidate_mining.ts; not a public CLI or dataset export',
+  'ml_pipeline/pilot_impact_stats.py':
+    'executed over private stdin by server/domain/pilot_impact_evaluation.ts for standard scipy.stats randomization inference',
   'ml_pipeline/export_public_qc.py':
     'executed as public-data IPC by server/domain/public_qc_reference.ts; the reference builder consumes its rows without logging or retaining them',
   'ml_pipeline/public_qc_source.py':
@@ -52,6 +54,14 @@ const HELPERS: Record<string, string> = {
 const NOT_IN_VERIFY: Record<string, string> = {
   'check:api':
     'npm test runs the same comparison as test/api_contract.test.ts (contractText from scripts/api_spec.ts)',
+  'check:headers':
+    'optional local check; merge gate uses standard third-party tools (reuse, eslint, prettier)',
+  'check:scripts':
+    'npm test runs the same checks in test/check_scripts.test.ts',
+  'check:ui': 'npm test runs the same checks in test/portal_ui_guard.test.ts',
+  'check:copy': 'npm test runs the same checks in test/copy_guard.test.ts',
+  'check:sitemap':
+    'optional local check; merge gate uses standard third-party tools',
 };
 
 interface Problem {

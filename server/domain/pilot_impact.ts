@@ -933,7 +933,7 @@ export class PilotImpactService {
         409,
       );
     const sourceSha256 = impactRowsDigest(records);
-    const result = this.monitoring.evaluateImpact(protocol, records, {
+    const result = await this.monitoring.evaluateImpact(protocol, records, {
       blindedQcAttested: attestation.blinded_closed_qc,
       allocationAttested: allocationAttestation.randomization_verified,
       digestSeed: sourceSha256,

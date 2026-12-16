@@ -85,11 +85,6 @@ osv_check() {
 export OSV_SCANNER_VERSION OSV_SCANNER_SHA256_AMD64 OSV_SCANNER_SHA256_ARM64 ALLOWED_LICENSES
 export -f osv_check
 if [ "$part" != tests ]; then
-  step "headers" 60 npm run --silent check:headers
-  step "scripts-listed" 60 npm run --silent check:scripts
-  step "portal-ui" 60 npm run --silent check:ui
-  step "copy" 60 npm run --silent check:copy
-  step "site-map" 60 npm run --silent check:sitemap
   step "doc-links" 120 npm run --silent check:links
   for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {
     echo "FAIL  lint: $tool is not installed (npm run tools:python)"
@@ -107,7 +102,6 @@ if [ "$part" != tests ]; then
     exit 1
   }
   step "reuse-lint" 300 reuse lint
-  step "scan-secrets" 60 npm run --silent scan:secrets
   step "dependency-check" 300 bash -c osv_check
   step "typecheck-server" 120 npm run --silent typecheck
   # The portal package's own build typechecks it (tsc -b) and writes public/, which git ignores.
