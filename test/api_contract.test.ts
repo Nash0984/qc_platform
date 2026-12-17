@@ -26,6 +26,8 @@ const PUBLIC = [
   'get /api/auth/practice/config',
   'post /api/auth/practice/request',
   'post /api/auth/practice/verify',
+  'post /api/auth/practice/password-reset/request',
+  'post /api/auth/practice/password-reset/complete',
   'post /api/auth/login',
   'get /api/auth/me',
   'get /api/auth/oidc/{id}/start',

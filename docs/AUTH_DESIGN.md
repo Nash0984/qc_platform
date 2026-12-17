@@ -43,6 +43,8 @@ The break-glass administrator has a password and must also use a passkey or secu
 - While an account is locked, the platform refuses every code check, even a right code.
 - A passkey signature does not add to the count, because a signature cannot be guessed.
 
+Private practice accounts can recover a lost password through a one-time email link. The request response does not reveal whether an address matches an account. Links expire after 30 minutes and work once. One request per address is allowed every five minutes. A reset changes the password and clears the lockout. It ends existing sessions and sends a confirmation email. It keeps any passkey or security key and does not sign the person in. Code: `server/practice/registration.ts`. Test: `test/practice_password_reset.test.ts`.
+
 ## Second sign-in step
 
 Every human user must complete a second sign-in step before any case data is reachable. A session moves through three stages, and the server refuses all routes outside `/api/auth/` until the stage is `full`.

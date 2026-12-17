@@ -534,6 +534,104 @@
         }
       }
     },
+    "/api/auth/practice/password-reset/request": {
+      "post": {
+        "operationId": "auth.requestPracticePasswordReset",
+        "summary": "Request a password-reset link for a private practice account",
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  }
+                },
+                "required": ["email"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"type": "boolean", "enum": [true]},
+                    "message": {"type": "string"}
+                  },
+                  "required": ["ok", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/auth/practice/password-reset/complete": {
+      "post": {
+        "operationId": "auth.completePracticePasswordReset",
+        "summary": "Set a new password using a one-time email link",
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": ["token", "password"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"type": "boolean", "enum": [true]},
+                    "notificationSent": {"type": "boolean"}
+                  },
+                  "required": ["ok", "notificationSent"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/practice": {
       "get": {
         "tags": ["training"],
@@ -11950,7 +12048,7 @@
     },
     {
       "name": "auth",
-      "description": "Signing in and out, multi-factor sign-in, passkeys, and State identity providers."
+      "description": "Signing in and out, password recovery, multi-factor sign-in, passkeys, and State identity providers."
     },
     {
       "name": "admin",

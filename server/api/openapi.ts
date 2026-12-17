@@ -44,7 +44,7 @@ export const TAGS = [
   {
     name: 'auth',
     description:
-      'Signing in and out, multi-factor sign-in, passkeys, and State identity providers.',
+      'Signing in and out, password recovery, multi-factor sign-in, passkeys, and State identity providers.',
   },
   {
     name: 'admin',

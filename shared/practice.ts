@@ -39,6 +39,9 @@ export const PRACTICE_STEPS = [
   },
 ] as const;
 
+export const PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES = 30;
+export const PRACTICE_EMAIL_REQUEST_COOLDOWN_MINUTES = 5;
+
 export interface PracticeCase {
   id: string;
   templateId: string;

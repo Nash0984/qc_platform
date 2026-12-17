@@ -74,6 +74,7 @@ const MIGRATIONS = [
   '037_benefit_amounts_in_cents.sql',
   '038_background_job_leases.sql',
   '039_audit_hash_algorithm.sql',
+  '040_practice_password_reset.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

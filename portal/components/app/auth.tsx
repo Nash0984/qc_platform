@@ -26,6 +26,7 @@ import {KeyRound} from 'lucide-react';
 import {PasskeyHelp} from './passkey_help';
 import {SignInFrame} from './sign_in_frame';
 import {PracticeSignup} from './practice_signup';
+import {PracticePasswordReset} from './practice_password_reset';
 
 /** Plain messages for a failed return from the agency's sign-in. The server sends only a short code (?signin=...), never its own text. */
 const SIGNIN_FAILED: Record<string, string> = {
@@ -71,12 +72,22 @@ export function Auth({onDone}: {onDone: () => void}) {
   const [signup, setSignup] = useState(() =>
     /^#\/register(?:\/|$)/.test(location.hash),
   );
+  const [recovering, setRecovering] = useState(() =>
+    /^#\/practice\/password-reset(?:\/|$)/.test(location.hash),
+  );
   useEffect(() => {
-    const openRegistration = () => {
-      if (/^#\/register(?:\/|$)/.test(location.hash)) setSignup(true);
+    const openPublicAuthPage = () => {
+      if (/^#\/register(?:\/|$)/.test(location.hash)) {
+        setSignup(true);
+        setRecovering(false);
+      }
+      if (/^#\/practice\/password-reset(?:\/|$)/.test(location.hash)) {
+        setSignup(false);
+        setRecovering(true);
+      }
     };
-    window.addEventListener('hashchange', openRegistration);
-    return () => window.removeEventListener('hashchange', openRegistration);
+    window.addEventListener('hashchange', openPublicAuthPage);
+    return () => window.removeEventListener('hashchange', openPublicAuthPage);
   }, []);
   const [stage, setStage] = useState<Stage>('signin');
   const [err, setErr] = useState('');
@@ -140,7 +151,7 @@ export function Auth({onDone}: {onDone: () => void}) {
   }
   // Read on mount only; the event reads the newest `go` (React 19.2 useEffectEvent).
   const onMe = useEffectEvent((me: Me) => {
-    if (me.authenticated)
+    if (me.authenticated && !recovering)
       go(
         me.stage!,
         !!me.keyOnly,
@@ -154,6 +165,12 @@ export function Auth({onDone}: {onDone: () => void}) {
       onMe(me);
     })().catch(() => {});
   }, []);
+
+  const backToSignIn = () => {
+    history.replaceState(null, '', location.pathname + location.search);
+    setSignup(false);
+    setRecovering(false);
+  };
 
   const chkIn = useCheck([
     ['em', /.+@.+/.test(em.trim()), 'Enter your email address'],
@@ -198,15 +215,10 @@ export function Auth({onDone}: {onDone: () => void}) {
     />
   );
 
+  if (recovering) return <PracticePasswordReset onBack={backToSignIn} />;
+
   if (signup && S.pub?.practiceRegistration)
-    return (
-      <PracticeSignup
-        onBack={() => {
-          history.replaceState(null, '', location.pathname);
-          setSignup(false);
-        }}
-      />
-    );
+    return <PracticeSignup onBack={backToSignIn} />;
 
   if (stage === 'signin') {
     // Local passwords are limited to demo, the break-glass account, and an explicitly enabled software-owner recovery path.
@@ -318,6 +330,22 @@ export function Auth({onDone}: {onDone: () => void}) {
         )}
         {providerButtons}
         {mode === 'demo' && passwordForm}
+        {S.pub?.practiceRegistration && mode === 'demo' && (
+          <Button
+            variant="link"
+            className="mt-2 w-full"
+            onClick={() => {
+              history.replaceState(
+                null,
+                '',
+                `${location.pathname}${location.search}#/practice/password-reset`,
+              );
+              setRecovering(true);
+            }}
+          >
+            Forgot your practice password?
+          </Button>
+        )}
         {noProvider}
         {S.pub?.practiceRegistration && (
           <Button
@@ -328,10 +356,12 @@ export function Auth({onDone}: {onDone: () => void}) {
             Create a practice account
           </Button>
         )}
-        <p className="mt-6 text-sm text-muted-foreground">
-          Don't have an account? Contact your agency administrator to request
-          access.
-        </p>
+        {!S.pub?.practiceRegistration && (
+          <p className="mt-6 text-sm text-muted-foreground">
+            Don't have an account? Contact your agency administrator to request
+            access.
+          </p>
+        )}
         {mode !== 'demo' &&
           (mode === 'break_glass_only' || S.pub?.ownerLocalSignIn) && (
             <details
