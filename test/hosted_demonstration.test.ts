@@ -24,6 +24,18 @@ test('hosted demonstration uses the platform roles without reassigning retained 
   assert.equal(hosted.brand.agency, demo.brand.agency);
   assert.equal(hosted.brand.jurisdictionName, demo.brand.jurisdictionName);
   assert.equal(hosted.brand.accent, demo.brand.accent);
+  assert.equal(
+    hosted.brand.emailSender,
+    'no-reply@mail.appliedpolicysystems.com',
+  );
+  assert.deepEqual(hosted.documents.virusScan, {
+    url: 'tcp://clamav.railway.internal:3310',
+    timeoutMs: 30_000,
+  });
+  assert.deepEqual(hosted.outboundHosts, [
+    'smtp.resend.com:465',
+    'clamav.railway.internal:3310',
+  ]);
   assert.equal(hosted.brand.helpPhone, undefined);
   assert.equal(hosted.brand.helpEmail, undefined);
   assert.equal(hosted.brand.privacyUrl, undefined);

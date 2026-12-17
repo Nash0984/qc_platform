@@ -25,8 +25,19 @@
     "jurisdictionFips": "98",
     "jurisdictionName": "Demonstration State",
     "federalOnly": true,
-    "accent": "#2c608a"
+    "accent": "#2c608a",
+    "emailSender": "no-reply@mail.appliedpolicysystems.com"
   },
+  "documents": {
+    "virusScan": {
+      "url": "tcp://clamav.railway.internal:3310",
+      "timeoutMs": 30000
+    }
+  },
+  "outboundHosts": [
+    "smtp.resend.com:465",
+    "clamav.railway.internal:3310"
+  ],
   "network": {"proxyHops": 1},
   "environment": "training",
   "letters": {"pdfEnabled": false},
