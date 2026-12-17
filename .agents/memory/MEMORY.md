@@ -13,7 +13,7 @@
 - [GitHub main authority](current-code-source-of-truth.md) — GitHub main is the source of truth for qc_platform; verify local code, deployments, and documentation against it.
 - [Task merge discipline](task-merge-discipline.md) — Use managed task merging; file contents and cleared merge metadata do not establish integrated ancestry.
 - [Capture and delivery budgets](connector-capture-budget.md) — Persist connector pages promptly; deliver archives exceeding the Library's 100 MiB file limit as verified byte parts.
-- [Integration attachment](integration-attachment.md) — Verify ready status after attachment; preserve working bindings when a second saved account cannot coexist.
+- [Integration attachment](integration-attachment.md) — Verify ready status after attachment; preserve working bindings; use Semaphore CI API connector, not its MCP.
 - [Source review evidence](source-review-evidence.md) — Verify model citations, counts and one-to-one coverage mechanically; read actual behavior before accepting classifications.
 - [Progress board status accuracy](progress-board-status.md) — Keep deferred or unfinished work open; mark completed work done and reserve cancellation for explicitly canceled scope.
 - [Project boundaries](project-boundaries-and-code-provenance.md) — Keep QC Platform separate, preserve provenance, and merge completed work rather than leaving it stranded.
