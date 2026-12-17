@@ -28,8 +28,16 @@ export interface ResendEmailParams {
   fetcher?: typeof fetch;
 }
 
-export function resendApiEndpoint(env: NodeJS.ProcessEnv = process.env): string {
-  return env.RESEND_API_URL?.trim() || DEFAULT_RESEND_API_URL;
+export function resolveResendEndpoint(raw?: string): string {
+  const trimmed = raw?.trim();
+  if (trimmed) return trimmed;
+  return DEFAULT_RESEND_API_URL;
+}
+
+export function resendApiEndpoint(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return resolveResendEndpoint(env.RESEND_API_URL);
 }
 
 function formatFrom(from: string, fromName?: string): string {
@@ -42,7 +50,7 @@ function formatFrom(from: string, fromName?: string): string {
 export async function sendResendEmail(
   params: ResendEmailParams,
 ): Promise<{providerRef: string}> {
-  const endpoint = params.endpoint?.trim() || DEFAULT_RESEND_API_URL;
+  const endpoint = resolveResendEndpoint(params.endpoint);
   checkOutbound(endpoint, params.outboundHosts);
   const fetcher = params.fetcher ?? fetch;
   const res = await fetcher(endpoint, {

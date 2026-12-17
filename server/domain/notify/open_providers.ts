@@ -14,8 +14,8 @@ import {checkOutbound} from '../../outbound.js';
 import {DeliveryRejected} from './providers.js';
 import type {OutboundMessage, Provider, SendResult} from './providers.js';
 import {
-  DEFAULT_RESEND_API_URL,
   resendApiEndpoint,
+  resolveResendEndpoint,
   sendResendEmail,
 } from './resend_email.js';
 
@@ -40,7 +40,7 @@ export class OpenSourceProvider implements Provider {
   ) {
     // X-21.1: refuse at start-up a mail server, email API, or text gateway that is not on the deployment's list.
     if (s.resendApiKey) {
-      this.resendEndpoint = s.resendApiUrl?.trim() || DEFAULT_RESEND_API_URL;
+      this.resendEndpoint = resolveResendEndpoint(s.resendApiUrl);
       checkOutbound(this.resendEndpoint, s.outboundHosts);
     } else if (s.smtpUrl) {
       checkOutbound(s.smtpUrl, s.outboundHosts);

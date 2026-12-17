@@ -34,18 +34,18 @@ These are names only. Never put a value in a file in this repository. Set them i
 
 The image sets these, so you do not add them: `NODE_ENV`, `HOST`, `TESSDATA_PREFIX`, `PLAYWRIGHT_BROWSERS_PATH`. Railway sets `PORT`.
 
-| Group              | Names                                                                                                              |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Required           | `QCP_STATE`, `BASE_URL`, `DATABASE_URL`, `DATABASE_URL_DIRECT`, `QCP_DATA_KEY`                                     |
-| Server             | `PORT`, `HOST`, `NODE_ENV`, `TRUSTED_PROXIES`, `REDIRECT_HOSTS`, `QCP_WEB_DIR`, `QCP_SCHEDULER`                    |
-| Database           | `DATABASE_POOL_MAX`, `DB_LOGIN_PASSWORD`, `QCP_DB_DIR` (embedded database only, unused when `DATABASE_URL` is set) |
-| Keys               | `QCP_AUDIT_KEY`, `CALL_HASH_KEY`, `QCP_ALLOW_DEV_KEY` (developer machines only)                                    |
-| Letters and mail   | `QCP_PDF_BROWSER_EXECUTABLE`, `TESSDATA_PREFIX`                                                                    |
+| Group              | Names                                                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Required           | `QCP_STATE`, `BASE_URL`, `DATABASE_URL`, `DATABASE_URL_DIRECT`, `QCP_DATA_KEY`                                        |
+| Server             | `PORT`, `HOST`, `NODE_ENV`, `TRUSTED_PROXIES`, `REDIRECT_HOSTS`, `QCP_WEB_DIR`, `QCP_SCHEDULER`                       |
+| Database           | `DATABASE_POOL_MAX`, `DB_LOGIN_PASSWORD`, `QCP_DB_DIR` (embedded database only, unused when `DATABASE_URL` is set)    |
+| Keys               | `QCP_AUDIT_KEY`, `CALL_HASH_KEY`, `QCP_ALLOW_DEV_KEY` (developer machines only)                                       |
+| Letters and mail   | `QCP_PDF_BROWSER_EXECUTABLE`, `TESSDATA_PREFIX`                                                                       |
 | Messages           | `RESEND_API_KEY`, `SMTP_URL`, `SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`, `NOTIFY_INBOUND_SECRET`, `NOTIFY_ALLOW_CONSOLE` |
-| Policy chat models | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENAI_COMPATIBLE_API_KEY`, `GEMINI_API_KEY`, `POLICY_SEARCH_API_KEY`      |
-| Security log       | `SIEM_URL`, `SIEM_TOKEN`                                                                                           |
-| Eligibility loads  | `QCP_IEE_ROOT`, `QCP_IEE_HOSTS`, `QCP_IEE_HEADERS`                                                                 |
-| Software owner     | `QCP_SOFTWARE_OWNER_LOCAL`, `QCP_SOFTWARE_OWNER_SOLO`                                                              |
+| Policy chat models | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENAI_COMPATIBLE_API_KEY`, `GEMINI_API_KEY`, `POLICY_SEARCH_API_KEY`         |
+| Security log       | `SIEM_URL`, `SIEM_TOKEN`                                                                                              |
+| Eligibility loads  | `QCP_IEE_ROOT`, `QCP_IEE_HOSTS`, `QCP_IEE_HEADERS`                                                                    |
+| Software owner     | `QCP_SOFTWARE_OWNER_LOCAL`, `QCP_SOFTWARE_OWNER_SOLO`                                                                 |
 
 Some names come from the State settings, not from code: `server/config.ts`, `server/auth/oidc_sign_in.ts`, and `server/routes/scim.ts` read the variable that a setting names. `SCIM_TOKEN` is the default for `auth.scim.tokenEnv`, and each sign-in provider's `clientSecretEnv` names its client secret.
 
@@ -61,9 +61,9 @@ Notes:
 ## Observability, backups, and alerting
 
 - **Edge tracing:** Enabled on `qc-platform` in Railway (`tracingEnabled: true`), recording edge spans and injecting OpenTelemetry exporter variables.
-- **Railway webhooks and uptime monitoring:** In `qc-platform-production`, a Railway project webhook delivers deployment failure, crash, OOM, deploy, and volume-alert events to `qc-platform-alerts` (`/webhook`, status at `/status`), persisted to the `qc-platform-backups` object storage bucket. `qc-platform-uptime` checks `https://qc.appliedpolicysystems.com/api/health` every 5 minutes (`*/5 * * * *`) and forwards failures to `qc-platform-alerts`. Set `ALERT_WEBHOOK_URL` on `qc-platform-alerts` to forward events to Discord, Slack, or an email bridge.
+- **Railway webhooks and uptime monitoring:** In `qc-platform-production`, a project webhook sends deploy, crash, OOM, failure, and volume alerts to `qc-platform-alerts` (`/webhook`, status at `/status`). Events are stored in the `qc-platform-backups` bucket. `qc-platform-uptime` checks `https://qc.appliedpolicysystems.com/api/health` every 5 minutes (`*/5 * * * *`) and forwards failures to `qc-platform-alerts`. Set `ALERT_WEBHOOK_URL` on `qc-platform-alerts` to forward events to Discord, Slack, or an email bridge.
 - **Scheduled backups and restore:** `Backup CRON` runs daily PostgreSQL 18 `pg_dump` backups to Railway Object Storage (`Bucket`, 05:00 UTC) over the private network. Restore drills pull a `.dump.gz` archive into an isolated temporary database, verify `schema_migrations`, `db_login_agency`, and `deployment_marker`, and drop the temporary database.
-- **Alert monitors and built-in volume schedules:** Railway's threshold alert monitors and built-in volume backup schedules require a Pro workspace (the Hobby plan supports RailQL queries, tracing, webhooks, cron services, and object storage).
+- **Alert monitors and built-in volume schedules:** Railway's threshold alert monitors and built-in volume backup schedules require a Pro workspace. The Hobby plan supports RailQL queries, tracing, webhooks, cron services, and object storage.
 
 ## Custom domain cutover
 

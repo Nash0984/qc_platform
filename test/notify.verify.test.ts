@@ -532,10 +532,15 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
     )?.name,
     'open-source',
   );
-  const resendCalls: Array<{
+  const resendCalls: {
     url: string;
-    init: {method: string; redirect?: string; headers: Record<string, string>; body: string};
-  }> = [];
+    init: {
+      method: string;
+      redirect?: string;
+      headers: Record<string, string>;
+      body: string;
+    };
+  }[] = [];
   let resendStatus = 200;
   const resendProvider = new OpenSourceProvider(
     {
@@ -543,13 +548,13 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
       from: 'no-reply@state.example',
       outboundHosts: ['api.resend.com:443'],
     },
-    (async (url: string, init: (typeof resendCalls)[number]['init']) => {
+    ((url: string, init: (typeof resendCalls)[number]['init']) => {
       resendCalls.push({url, init});
-      return {
+      return Promise.resolve({
         ok: resendStatus >= 200 && resendStatus < 300,
         status: resendStatus,
-        json: async () => ({id: 'resend-msg-42'}),
-      };
+        json: () => Promise.resolve({id: 'resend-msg-42'}),
+      });
     }) as unknown as typeof fetch,
   );
   const sent = await resendProvider.send({
@@ -565,7 +570,10 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
   assert.equal(resendCalls[0].url, 'https://api.resend.com/emails');
   assert.equal(resendCalls[0].init.method, 'POST');
   assert.equal(resendCalls[0].init.redirect, 'error');
-  assert.equal(resendCalls[0].init.headers.authorization, 'Bearer re_live_token');
+  assert.equal(
+    resendCalls[0].init.headers.authorization,
+    'Bearer re_live_token',
+  );
   assert.deepEqual(JSON.parse(resendCalls[0].init.body), {
     from: 'Demonstration State <no-reply@state.example>',
     to: ['visitor@example.test'],

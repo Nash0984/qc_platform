@@ -36,8 +36,8 @@ export function registerPracticeRegistration(h: Hub) {
   const {app, d, audit} = h;
   const configured = () =>
     !!d.practiceEmail ||
-    !!((process.env.RESEND_API_KEY || process.env.SMTP_URL) &&
-      d.cfg.brand.emailSender);
+    ((Boolean(process.env.RESEND_API_KEY) || Boolean(process.env.SMTP_URL)) &&
+      Boolean(d.cfg.brand.emailSender));
   const enabled = () => d.cfg.auth.practiceRegistration;
   const requireEnabled = () => {
     if (!enabled())

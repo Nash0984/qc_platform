@@ -34,10 +34,7 @@
       "timeoutMs": 30000
     }
   },
-  "outboundHosts": [
-    "api.resend.com:443",
-    "clamav.railway.internal:3310"
-  ],
+  "outboundHosts": ["api.resend.com:443", "clamav.railway.internal:3310"],
   "network": {"proxyHops": 1},
   "environment": "training",
   "letters": {"pdfEnabled": false},

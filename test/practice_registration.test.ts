@@ -431,17 +431,22 @@ test(
   'practice registration sends verification mail over the Resend HTTPS API and enforces outboundHosts',
   {timeout: 90_000},
   async () => {
-    const received: Array<{
+    const received: {
       auth?: string;
       body: {from: string; to: string[]; subject: string; text: string};
-    }> = [];
+    }[] = [];
     const srv = createServer((req, res) => {
       const chunks: Buffer[] = [];
-      req.on('data', c => chunks.push(c));
+      req.on('data', (c: Buffer) => chunks.push(c));
       req.on('end', () => {
         received.push({
           auth: req.headers.authorization,
-          body: JSON.parse(Buffer.concat(chunks).toString('utf8')),
+          body: JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+            from: string;
+            to: string[];
+            subject: string;
+            text: string;
+          },
         });
         res.writeHead(200, {'content-type': 'application/json'});
         res.end(JSON.stringify({id: 're-test-email-1'}));
@@ -478,8 +483,8 @@ test(
         received[0].body.subject,
         'Verify your QC Platform practice account',
       );
-      const match = received[0].body.text.match(
-        /\/#\/register\/verify\/([A-Za-z0-9_-]{43})/,
+      const match = /\/#\/register\/verify\/([A-Za-z0-9_-]{43})/.exec(
+        received[0].body.text,
       );
       assert.ok(match, received[0].body.text);
 

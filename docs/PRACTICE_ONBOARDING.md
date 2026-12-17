@@ -9,11 +9,11 @@ authenticate a session or grant agency access.
 - `auth.practiceRegistration` defaults to `false`. It is explicitly enabled only
   in the hosted-demonstration profile and requires its existing local training
   sign-in mode. Agency profiles remain closed.
-- Configure either `RESEND_API_KEY` (HTTPS port 443, recommended on hosts such
-  as Railway Hobby that block outbound SMTP) or `SMTP_URL`, an authorized
-  `brand.emailSender` address, and the mail host (`api.resend.com:443` or the
-  SMTP host) in `outboundHosts`. Delivery requires trusted TLS; there is no
-  console-email fallback, certificate bypass or signup bypass.
+- Configure either `RESEND_API_KEY` (HTTPS port 443, recommended when hosts
+  block outbound SMTP) or `SMTP_URL`, plus an authorized `brand.emailSender`
+  address. Add the mail host (`api.resend.com:443` or the SMTP host) to
+  `outboundHosts`. Delivery requires trusted TLS; there is no console-email
+  fallback, certificate bypass or signup bypass.
 - `BASE_URL` is operator-owned. Production requires HTTPS. Email links use its
   origin, not the incoming request's Host header.
 - Without delivery configuration, signup explains that email is unavailable and
