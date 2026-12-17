@@ -343,21 +343,12 @@ export default function App() {
       />
     );
 
-  if (S.me?.practice)
-    return (
-      <ErrorBoundary resetKey={route}>
-        <Suspense fallback={<Loading />}>
-          <Practice />
-        </Suspense>
-        <Toaster />
-      </ErrorBoundary>
-    );
-
   const resolvedRoute = canonicalRoutePath(route);
   const seg = resolvedRoute.split('/').filter(Boolean);
   /** The screen for each page key. Who may open it comes from the server's page registry, not from here. */
   const P: Record<string, ComponentType<{go: (to: string) => void}>> = {
     '': Home,
+    practice: Practice,
     'my-tasks': MyTasks,
     'qa-reviews': QaReviews,
     'qa-follow-up': QaFollowUp,

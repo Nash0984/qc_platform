@@ -11,12 +11,16 @@
  */
 import {passkeyProblem} from './passkey_problem.js';
 import {clearCaseSearchMemory} from './case_search_memory.js';
+import type {PracticeSandboxRole} from '../../shared/practice.js';
 
 /** What /api/auth/me sends about the signed-in person. */
 export type JobFunction = 'reviewer' | 'supervisor' | 'qaLead';
 export interface Me {
   authenticated: boolean;
   practice?: boolean;
+  practiceRole?: PracticeSandboxRole;
+  practiceRoles?: PracticeSandboxRole[];
+  practiceSandboxSeeded?: boolean;
   stage?: string;
   csrf?: string;
   user?: {

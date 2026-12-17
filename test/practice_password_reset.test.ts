@@ -74,24 +74,28 @@ test(
         name: 'Staff account',
         roles: ['trainer'],
       });
+      await e.db.query(
+        `INSERT INTO users (id, agency_id, email, display_name, kind, status, provisioned_by, password_hash)
+         VALUES ($1,$2,'federated-staff@example.test','Federated Staff','human','active','sign_in',NULL)`,
+        ['00000000-0000-4000-8000-00000000fed1', e.cfg.agencyId],
+      );
 
       const request = (address: string) =>
-        e.call({}, 'POST', '/api/auth/practice/password-reset/request', {
+        e.call({}, 'POST', '/api/auth/password-reset/request', {
           email: address,
         });
       const known = await request(email);
       const unknown = await request('no-account@example.test');
+      const federatedRequest = await request('federated-staff@example.test');
       const staffRequest = await request(staff.email);
       assert.equal(known.status, 200);
       assert.deepEqual(known.json, unknown.json);
+      assert.deepEqual(known.json, federatedRequest.json);
       assert.deepEqual(known.json, staffRequest.json);
-      assert.equal(
-        messages[1].subject,
-        'Reset your QC Platform practice password',
-      );
+      assert.equal(messages[1].subject, 'Reset your QC Platform password');
       assert.match(
         messages[1].text,
-        new RegExp(`/#/practice/password-reset/${messages[1].code}`),
+        new RegExp(`/#/password-reset/${messages[1].code}`),
       );
       assert.match(messages[1].text, /expires in 30 minutes and works once/);
       assert.equal(messages[1].email, email);
@@ -109,13 +113,22 @@ test(
         )
       ).rows[0];
       assert.equal(unknownChallenge.user_id, null);
-      const staffChallenge = (
+      // Agency-managed federated accounts (OIDC/SAML/SCIM) are never eligible for local password recovery.
+      const federatedChallenge = (
         await e.db.query<{user_id: string | null}>(
           'SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1',
           [sha256(messages[3].code)],
         )
       ).rows[0];
-      assert.equal(staffChallenge.user_id, null);
+      assert.equal(federatedChallenge.user_id, null);
+      // Local password-backed staff accounts ARE eligible for standard local password recovery.
+      const staffChallenge = (
+        await e.db.query<{user_id: string | null}>(
+          'SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1',
+          [sha256(messages[4].code)],
+        )
+      ).rows[0];
+      assert.equal(staffChallenge.user_id, staff.id);
       const columns = await e.db.query<{column_name: string}>(
         `SELECT column_name FROM information_schema.columns
          WHERE table_name='practice_password_reset_challenges'`,

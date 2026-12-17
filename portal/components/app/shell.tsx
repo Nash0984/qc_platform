@@ -11,6 +11,7 @@
 import {soloApprovalLabel} from '@/lib/solo_approval';
 import {safely} from '@/lib/safely';
 import {toast} from 'sonner';
+import {PracticeSandboxBanner} from './practice_banner';
 import {useEffect, useState, type ReactNode} from 'react';
 import {
   S,
@@ -631,6 +632,7 @@ export function Shell({
           tabIndex={-1}
           className="workspace-content outline-hidden mx-auto w-full min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
         >
+          <PracticeSandboxBanner route={route} go={go} />
           <DesignSystemPreviewNotice />
           {!isProduction && !!S.ref?.figures?.unchecked && (
             <p className="workspace-reference-note mb-4 rounded-md border px-3 py-2 text-sm">

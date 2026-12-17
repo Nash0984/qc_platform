@@ -13,6 +13,7 @@ import {vector} from '@electric-sql/pglite-pgvector';
 import pg from 'pg';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {activePracticeAgencyId} from '../practice/sandbox_context.js';
 
 /** What every query runner offers: the database itself and the transaction handed to a `transaction()` callback. */
 export interface Queryable {
@@ -75,6 +76,8 @@ const MIGRATIONS = [
   '038_background_job_leases.sql',
   '039_audit_hash_algorithm.sql',
   '040_practice_password_reset.sql',
+  '041_practice_sandbox.sql',
+  '042_practice_sandbox_epoch.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
@@ -337,15 +340,51 @@ const MIGRATION_LOCK = 7_261_026;
 export async function openLocalDb(dataDir?: string): Promise<PGlite> {
   // pgvector for the policy chat's meaning-based search (policy_chunks); a hosted Postgres needs the same extension installed.
   // Options go in one object: PGlite ignores a second argument when the first (dataDir) is undefined, so the extension would not load in memory.
-  const db = new PGlite({dataDir, extensions: {vector}});
+  const raw = new PGlite({dataDir, extensions: {vector}});
   try {
-    await db.waitReady;
-    await migrate(db);
-    return db;
+    await raw.waitReady;
+    await migrate(raw);
+    return wrapLocalDb(raw);
   } catch (e) {
-    await db.close().catch(() => {});
+    await raw.close().catch(() => {});
     throw e;
   }
+}
+
+function wrapLocalDb(raw: PGlite): PGlite {
+  const origQuery = raw.query.bind(raw);
+  const origTransaction = raw.transaction.bind(raw);
+  const origClone = raw.clone.bind(raw);
+  raw.query = (async <T = Record<string, unknown>>(
+    sql: string,
+    params?: unknown[],
+    options?: unknown,
+  ) => {
+    const practiceAgency = activePracticeAgencyId();
+    if (!practiceAgency)
+      return origQuery<T>(sql, params as never, options as never);
+    return origTransaction(async tx => {
+      await tx.query("SELECT set_config('qcp.practice_agency', $1, true)", [
+        practiceAgency,
+      ]);
+      return tx.query<T>(sql, params as never, options as never);
+    });
+  }) as PGlite['query'];
+  raw.transaction = (<T>(
+    fn: (tx: Parameters<Parameters<PGlite['transaction']>[0]>[0]) => Promise<T>,
+  ) => {
+    const practiceAgency = activePracticeAgencyId();
+    return origTransaction(async tx => {
+      if (practiceAgency)
+        await tx.query("SELECT set_config('qcp.practice_agency', $1, true)", [
+          practiceAgency,
+        ]);
+      return fn(tx);
+    });
+  }) as PGlite['transaction'];
+  raw.clone = (async () =>
+    wrapLocalDb((await origClone()) as unknown as PGlite)) as PGlite['clone'];
+  return raw;
 }
 
 /**
@@ -368,13 +407,18 @@ export class PgDb implements Db {
     sql: string,
     params: unknown[] = [],
   ) {
-    const r = await this.pool.query(sql, params);
-    return {rows: r.rows as T[], affectedRows: r.rowCount ?? 0};
+    const practiceAgency = activePracticeAgencyId();
+    if (!practiceAgency) {
+      const r = await this.pool.query(sql, params);
+      return {rows: r.rows as T[], affectedRows: r.rowCount ?? 0};
+    }
+    return this.transaction(tx => tx.query<T>(sql, params));
   }
   async exec(sql: string) {
     await this.pool.query(sql);
   }
   async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+    const practiceAgency = activePracticeAgencyId();
     const c = await this.pool.connect();
     c.on('error', ignoreClientError);
     const tx: Queryable = {
@@ -390,6 +434,10 @@ export class PgDb implements Db {
     let discard = false;
     try {
       await c.query('BEGIN');
+      if (practiceAgency)
+        await c.query("SELECT set_config('qcp.practice_agency', $1, true)", [
+          practiceAgency,
+        ]);
       const out = await fn(tx);
       await c.query('COMMIT');
       return out;

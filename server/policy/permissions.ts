@@ -17,6 +17,7 @@ import {one, q} from '../db/client.js';
 import type {Audit} from '../audit/chain.js';
 import {DomainError} from '../domain/errors.js';
 import {SOFTWARE_OWNER_ROLE} from './software_owner.js';
+import type {PracticeSandboxRole} from '../../shared/practice.js';
 
 /** NIST SP 800-63B-4 sec. 2.2: a step-up needs authentication assurance level 2 or higher. */
 const STEP_UP_AAL = 2;
@@ -26,6 +27,10 @@ export interface Principal {
   id: string;
   /** Database-backed visitor boundary; never supplied by a request or role mapping. */
   practice?: boolean;
+  /** Simulated role inside the visitor's isolated practice sandbox; never grants real agency access. */
+  practiceRole?: PracticeSandboxRole;
+  /** Active sandbox epoch for the visitor's isolated practice tenant (incremented on reset). */
+  practiceEpoch?: number;
   kind: 'human' | 'service';
   roles: string[];
   office?: string | null;
@@ -61,8 +66,20 @@ export class Policy {
     this.marks = stageMarks(cfg);
   }
 
+  /** Effective role ids: practice visitors use only their simulated sandbox role, never user_roles. */
+  effectiveRoles(p: Principal): string[] {
+    if (p.practice) return [p.practiceRole ?? 'qc_reviewer'];
+    return p.roles;
+  }
+
   permissionsOf(p: Principal): Set<string> {
-    if (p.practice) return new Set(['practice:use']);
+    if (p.practice) {
+      const s = new Set<string>(['practice:use']);
+      const simulated = p.practiceRole ?? 'qc_reviewer';
+      for (const perm of this.cfg.roles[simulated]?.permissions ?? [])
+        s.add(perm);
+      return s;
+    }
     const s = new Set<string>();
     if (this.isSoftwareOwner(p)) {
       for (const role of Object.values(this.cfg.roles))
@@ -261,7 +278,7 @@ export class Policy {
         reason: 'only a human may make this decision',
         rule: g.id,
       };
-    if (!p.roles.includes(g.requiredRole) && !this.isSoftwareOwner(p))
+    if (!this.effectiveRoles(p).includes(g.requiredRole) && !this.isSoftwareOwner(p))
       return {
         allow: false,
         reason: `requires role ${g.requiredRole}`,
@@ -427,7 +444,14 @@ export abstract class CaseAccessService {
     protected audit: Audit,
   ) {
     this.policy = new Policy(cfg);
-    this.cases = {db, agencyId: cfg.agencyId, policy: this.policy, audit};
+    this.cases = {
+      db,
+      get agencyId() {
+        return cfg.agencyId;
+      },
+      policy: this.policy,
+      audit,
+    };
   }
 }
 

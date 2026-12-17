@@ -16,7 +16,8 @@ import {AreaField, CheckRow} from '@/components/app/form';
 
 type TourStatus = 'active' | 'skipped' | 'complete';
 
-export default function Practice() {
+export default function Practice({go}: {go?: (to: string) => void}) {
+  void go;
   const [workspace, setWorkspace] = useState<PracticeWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);

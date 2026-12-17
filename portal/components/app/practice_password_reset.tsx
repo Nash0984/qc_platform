@@ -46,9 +46,10 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
         if (active) setLoading(false);
       });
     const readToken = () => {
-      const match = /^#\/practice\/password-reset\/([A-Za-z0-9_-]{43})$/.exec(
-        location.hash,
-      );
+      const match =
+        /^#\/(?:practice\/)?password-reset\/([A-Za-z0-9_-]{43})$/.exec(
+          location.hash,
+        );
       if (!match) return;
       setToken(match[1]);
       setMode('reset');
@@ -71,7 +72,7 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
       if (mode === 'request') {
         await api<{ok: true; message: string}>(
           'POST',
-          '/api/auth/practice/password-reset/request',
+          '/api/auth/password-reset/request',
           {email: email.trim()},
         );
         setMode('receipt');
@@ -83,7 +84,7 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
         const result = await api<{
           ok: true;
           notificationSent: boolean;
-        }>('POST', '/api/auth/practice/password-reset/complete', {
+        }>('POST', '/api/auth/password-reset/complete', {
           token,
           password,
         });
@@ -103,7 +104,7 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
   return (
     <SignInFrame>
       <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        Private practice
+        Account recovery
       </p>
       {loading ? (
         <section aria-label="Loading password recovery" aria-busy="true">

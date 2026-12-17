@@ -14,6 +14,10 @@ import {one, q} from '../db/client.js';
 import {type Principal} from '../policy/permissions.js';
 import {type AuthResources} from './auth_context.js';
 import {sha256, token} from './crypto.js';
+import {
+  isPracticeSandboxRole,
+  runOutsidePracticeSandbox,
+} from '../practice/sandbox_context.js';
 
 export async function principalOf(
   resources: AuthResources,
@@ -21,42 +25,60 @@ export async function principalOf(
   aal = 1,
   mfaAt: Date | null = null,
 ): Promise<Principal> {
-  const u = await one<{
-    id: string;
-    kind: 'human' | 'service';
-    office: string | null;
-    staff_ref: string | null;
-    grade: string | null;
-    supervisor_id: string | null;
-  }>(
-    resources.db,
-    'SELECT id, kind, office, staff_ref, grade, supervisor_id FROM users WHERE id=$1',
-    [userId],
-  );
-  const roles = (
-    await q<{
-      role_id: string;
-    }>(resources.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [
-      userId,
-    ])
-  ).map(r => r.role_id);
-  const practice = !!(await one(
-    resources.db,
-    'SELECT user_id FROM practice_accounts WHERE user_id=$1 AND agency_id=$2',
-    [userId, resources.cfg.agencyId],
-  ));
-  return {
-    id: u!.id,
-    practice,
-    kind: u!.kind,
-    roles,
-    office: u!.office,
-    staffRef: u!.staff_ref ?? null,
-    grade: u!.grade ?? null,
-    supervisorId: u!.supervisor_id ?? null,
-    aal,
-    mfaAt,
-  };
+  return runOutsidePracticeSandbox(async () => {
+    const u = await one<{
+      id: string;
+      kind: 'human' | 'service';
+      office: string | null;
+      staff_ref: string | null;
+      grade: string | null;
+      supervisor_id: string | null;
+    }>(
+      resources.db,
+      'SELECT id, kind, office, staff_ref, grade, supervisor_id FROM users WHERE id=$1',
+      [userId],
+    );
+    const roles = (
+      await q<{
+        role_id: string;
+      }>(resources.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [
+        userId,
+      ])
+    ).map(r => r.role_id);
+    const practiceRow = await one<{
+      user_id: string;
+      active_role: string;
+      sandbox_epoch: number;
+    }>(
+      resources.db,
+      'SELECT user_id, active_role, sandbox_epoch FROM practice_accounts WHERE user_id=$1 AND agency_id=$2',
+      [userId, resources.cfg.agencyId],
+    );
+    const practice = !!practiceRow;
+    const practiceRole =
+      practice && isPracticeSandboxRole(practiceRow.active_role)
+        ? practiceRow.active_role
+        : practice
+          ? 'qc_reviewer'
+          : undefined;
+    const practiceEpoch = practice
+      ? Math.max(1, Number(practiceRow.sandbox_epoch) || 1)
+      : undefined;
+    return {
+      id: u!.id,
+      practice,
+      practiceRole,
+      practiceEpoch,
+      kind: u!.kind,
+      roles,
+      office: u!.office,
+      staffRef: u!.staff_ref ?? null,
+      grade: u!.grade ?? null,
+      supervisorId: u!.supervisor_id ?? null,
+      aal,
+      mfaAt,
+    };
+  });
 }
 
 // ---------- service principals ----------

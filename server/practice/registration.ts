@@ -258,226 +258,278 @@ export function registerPracticeRegistration(h: Hub) {
       return {ok: true};
     },
   );
-  app.post(
-    '/api/auth/practice/password-reset/request',
-    {
-      config: {
-        public: true,
-        rateLimit: {max: 5, timeWindow: '1 hour'},
-        openapiBody: z
-          .object({email: z.string().trim().email().max(254)})
-          .strict(),
-      },
-      schema: {
-        tags: ['auth'],
-        operationId: 'auth.requestPracticePasswordReset',
-        summary: 'Request a password-reset link for a private practice account',
-        response: {
-          200: z.object({ok: z.literal(true), message: z.string()}),
-        },
-      },
-    },
-    async req => {
-      requireEnabled();
-      const {email: raw} = z
-        .object({email: z.string().trim().max(254).email()})
-        .strict()
-        .parse(req.body);
-      const email = raw.toLowerCase();
-      if (!configured())
-        throw new AuthError(
-          'email_unavailable',
-          'Password recovery email is not configured. Contact the platform administrator.',
-          503,
-        );
-      const emailKey = createHmac('sha256', d.key)
-        .update('practice-password-reset\0')
-        .update(email)
-        .digest('hex');
-      const code = token(32);
-      const user = await d.db.query<{id: string}>(
-        `SELECT u.id FROM users u
-         JOIN practice_accounts p ON p.user_id=u.id AND p.agency_id=u.agency_id
-         WHERE u.agency_id=$1 AND lower(u.email)=$2 AND u.kind='human' AND u.status='active'`,
-        [d.cfg.agencyId, email],
+  const requirePasswordRecoveryEnabled = () => {
+    if (
+      d.cfg.auth.practiceRegistration ||
+      d.cfg.auth.localSignIn === 'demo' ||
+      d.cfg.softwareOwnership.localSignIn
+    )
+      return;
+    throw new AuthError(
+      'password_reset_disabled',
+      'Local password recovery is not enabled on this deployment. Sign in through your agency identity provider.',
+      404,
+    );
+  };
+  const requestReset = async (req: {body: unknown}) => {
+    requirePasswordRecoveryEnabled();
+    const {email: raw} = z
+      .object({email: z.string().trim().max(254).email()})
+      .strict()
+      .parse(req.body);
+    const email = raw.toLowerCase();
+    if (!configured())
+      throw new AuthError(
+        'email_unavailable',
+        'Password recovery email is not configured. Contact the platform administrator.',
+        503,
       );
-      const claimed = await d.db.query(
-        `INSERT INTO practice_password_reset_challenges
-           (agency_id,email_key,user_id,token_hash,expires_at,sent_at)
-         VALUES ($1,$2,$3,$4,now()+($5 * interval '1 minute'),now())
-         ON CONFLICT (agency_id,email_key) DO UPDATE SET
-           user_id=EXCLUDED.user_id, token_hash=EXCLUDED.token_hash,
-           expires_at=EXCLUDED.expires_at, sent_at=now(), consumed_at=NULL
-         WHERE practice_password_reset_challenges.sent_at < now()-($6 * interval '1 minute')
-         RETURNING email_key`,
+    const emailKey = createHmac('sha256', d.key)
+      .update('practice-password-reset\0')
+      .update(email)
+      .digest('hex');
+    const code = token(32);
+    // Eligible local accounts: active human accounts with a local password
+    // provisioned locally (never agency OIDC/SAML/SCIM federated accounts or break-glass accounts).
+    const user = await d.db.query<{id: string}>(
+      `SELECT u.id FROM users u
+       WHERE u.agency_id=$1
+         AND lower(u.email)=$2
+         AND u.kind='human'
+         AND u.status='active'
+         AND u.password_hash IS NOT NULL
+         AND u.provisioned_by='admin'
+         AND NOT EXISTS (
+           SELECT 1 FROM user_roles ur
+            WHERE ur.user_id=u.id AND ur.role_id='break_glass'
+         )`,
+      [d.cfg.agencyId, email],
+    );
+    const claimed = await d.db.query(
+      `INSERT INTO practice_password_reset_challenges
+         (agency_id,email_key,user_id,token_hash,expires_at,sent_at)
+       VALUES ($1,$2,$3,$4,now()+($5 * interval '1 minute'),now())
+       ON CONFLICT (agency_id,email_key) DO UPDATE SET
+         user_id=EXCLUDED.user_id, token_hash=EXCLUDED.token_hash,
+         expires_at=EXCLUDED.expires_at, sent_at=now(), consumed_at=NULL
+       WHERE practice_password_reset_challenges.sent_at < now()-($6 * interval '1 minute')
+       RETURNING email_key`,
+      [
+        d.cfg.agencyId,
+        emailKey,
+        user.rows[0]?.id ?? null,
+        sha256(code),
+        PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES,
+        PRACTICE_EMAIL_REQUEST_COOLDOWN_MINUTES,
+      ],
+    );
+    if (!claimed.rows.length) return resetReceipt;
+    const base = new URL(d.baseUrl);
+    base.pathname = '/';
+    base.search = '';
+    base.hash = `/password-reset/${code}`;
+    const subject = 'Reset your QC Platform password';
+    const text = `Someone requested a password reset for a local QC Platform account associated with this address.\n\nIf you requested this and your address belongs to a local account, open this one-time link:\n${base.href}\n\nThe link expires in ${PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES} minutes and works once. Agency-managed single sign-on accounts are not changed by this link. If you did not request this, ignore this email. QC Platform staff will never ask for your password.`;
+    try {
+      await sendEmail(email, code, subject, text);
+    } catch {
+      await d.db.query(
+        `UPDATE practice_password_reset_challenges
+         SET consumed_at=now(),sent_at=now()-($4 * interval '1 minute')
+         WHERE agency_id=$1 AND email_key=$2 AND token_hash=$3`,
         [
           d.cfg.agencyId,
           emailKey,
-          user.rows[0]?.id ?? null,
           sha256(code),
-          PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES,
           PRACTICE_EMAIL_REQUEST_COOLDOWN_MINUTES,
         ],
       );
-      if (!claimed.rows.length) return resetReceipt;
-      const base = new URL(d.baseUrl);
-      base.pathname = '/';
-      base.search = '';
-      base.hash = `/practice/password-reset/${code}`;
-      const subject = 'Reset your QC Platform practice password';
-      const text = `Someone requested a password reset for a private practice account associated with this address.\n\nIf you requested this and your address belongs to a practice account, open this one-time link:\n${base.href}\n\nThe link expires in ${PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES} minutes and works once. If no practice account matches this address, the link will not change an account. If you did not request this, ignore this email. QC Platform staff will never ask for your password.`;
-      try {
-        await sendEmail(email, code, subject, text);
-      } catch {
-        await d.db.query(
-          `UPDATE practice_password_reset_challenges
-           SET consumed_at=now(),sent_at=now()-($4 * interval '1 minute')
-           WHERE agency_id=$1 AND email_key=$2 AND token_hash=$3`,
-          [
-            d.cfg.agencyId,
-            emailKey,
-            sha256(code),
-            PRACTICE_EMAIL_REQUEST_COOLDOWN_MINUTES,
-          ],
-        );
-        await audit.append({
-          action: 'practice.password_reset.email',
-          outcome: 'failure',
-          detail: {reason: 'delivery_failed'},
-        });
-        throw new AuthError(
-          'email_delivery_failed',
-          'The recovery email could not be sent. Try again shortly.',
-          503,
-        );
-      }
       await audit.append({
         action: 'practice.password_reset.email',
-        outcome: 'success',
-        detail: {channel: 'email'},
+        outcome: 'failure',
+        detail: {reason: 'delivery_failed'},
       });
-      return resetReceipt;
+      throw new AuthError(
+        'email_delivery_failed',
+        'The recovery email could not be sent. Try again shortly.',
+        503,
+      );
+    }
+    await audit.append({
+      action: 'practice.password_reset.email',
+      outcome: 'success',
+      detail: {channel: 'email'},
+    });
+    return resetReceipt;
+  };
+  const completeReset = async (req: {body: unknown}) => {
+    requirePasswordRecoveryEnabled();
+    const body = z
+      .object({
+        token: codeSchema,
+        password: z.string().min(1).max(256),
+      })
+      .strict()
+      .parse(req.body);
+    const match = await d.db.query<{id: string; email: string}>(
+      `SELECT u.id,u.email
+       FROM practice_password_reset_challenges r
+       JOIN users u ON u.id=r.user_id AND u.agency_id=r.agency_id
+       WHERE r.agency_id=$1 AND r.token_hash=$2 AND r.consumed_at IS NULL
+         AND r.expires_at>now() AND u.status='active' AND u.kind='human'
+         AND u.password_hash IS NOT NULL AND u.provisioned_by='admin'
+         AND NOT EXISTS (
+           SELECT 1 FROM user_roles ur
+            WHERE ur.user_id=u.id AND ur.role_id='break_glass'
+         )`,
+      [d.cfg.agencyId, sha256(body.token)],
+    );
+    const account = match.rows[0];
+    if (!account) throw invalidResetCode();
+    const problems = checkPasswordPolicy(
+      body.password,
+      account.email,
+      d.cfg.auth.password.minLength,
+      d.cfg.auth.password.denyCommon,
+    );
+    if (problems.length)
+      throw new AuthError('weak_password', problems.join('; '), 400);
+    const passwordHash = await hashPassword(
+      body.password,
+      d.cfg.auth.password.pbkdf2Iterations,
+    );
+    const result = await d.db.transaction(async tx => {
+      const claimed = await tx.query(
+        `UPDATE practice_password_reset_challenges
+         SET consumed_at=now()
+         WHERE agency_id=$1 AND token_hash=$2 AND user_id=$3
+           AND consumed_at IS NULL AND expires_at>now()
+         RETURNING user_id`,
+        [d.cfg.agencyId, sha256(body.token), account.id],
+      );
+      if (!claimed.rows.length) throw invalidResetCode();
+      const changed = await tx.query<{email: string}>(
+        `UPDATE users SET password_hash=$2, must_change_password=false,
+           failed_attempts=0, locked_until=NULL, last_failed_at=NULL,
+           updated_at=now()
+         WHERE id=$1 AND agency_id=$3 AND kind='human' AND status='active'
+           AND password_hash IS NOT NULL AND provisioned_by='admin'
+         RETURNING email`,
+        [account.id, passwordHash, d.cfg.agencyId],
+      );
+      if (!changed.rows.length) throw invalidResetCode();
+      await tx.query(
+        `UPDATE practice_password_reset_challenges SET consumed_at=now()
+         WHERE agency_id=$1 AND user_id=$2 AND consumed_at IS NULL`,
+        [d.cfg.agencyId, account.id],
+      );
+      await tx.query(
+        'UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
+        [account.id],
+      );
+      return {
+        email: changed.rows[0].email,
+        notify: await audit.appendIn(tx, {
+          actorId: account.id,
+          action: 'practice.password_reset',
+          outcome: 'success',
+          resourceType: 'user',
+          resourceId: account.id,
+          detail: {scheme: 'pbkdf2-sha512', sessionsRevoked: true},
+        }),
+      };
+    });
+    result.notify();
+    let notificationSent = true;
+    try {
+      await sendEmail(
+        result.email,
+        '',
+        'Your QC Platform password was changed',
+        'The password for your local QC Platform account was changed. If you did not make this change, contact the platform administrator. Your existing sign-in sessions have ended.',
+      );
+    } catch {
+      notificationSent = false;
+      await audit.append({
+        actorId: account.id,
+        action: 'practice.password_reset.notice',
+        outcome: 'failure',
+        detail: {reason: 'delivery_failed'},
+      });
+    }
+    return {ok: true, notificationSent};
+  };
+  const resetRequestOptions = (operationId: string, summary: string) => ({
+    config: {
+      public: true,
+      rateLimit: {max: 5, timeWindow: '1 hour'},
+      openapiBody: z
+        .object({email: z.string().trim().email().max(254)})
+        .strict(),
     },
-  );
-  app.post(
-    '/api/auth/practice/password-reset/complete',
-    {
-      config: {
-        public: true,
-        rateLimit: {max: 10, timeWindow: '15 minutes'},
-        openapiBody: z
-          .object({
-            token: codeSchema,
-            password: z.string().min(1).max(256),
-          })
-          .strict(),
-      },
-      schema: {
-        tags: ['auth'],
-        operationId: 'auth.completePracticePasswordReset',
-        summary: 'Set a new password using a one-time email link',
-        response: {
-          200: z.object({
-            ok: z.literal(true),
-            notificationSent: z.boolean(),
-          }),
-        },
+    schema: {
+      tags: ['auth'],
+      operationId,
+      summary,
+      response: {
+        200: z.object({ok: z.literal(true), message: z.string()}),
       },
     },
-    async req => {
-      requireEnabled();
-      const body = z
+  });
+  const resetCompleteOptions = (operationId: string, summary: string) => ({
+    config: {
+      public: true,
+      rateLimit: {max: 10, timeWindow: '15 minutes'},
+      openapiBody: z
         .object({
           token: codeSchema,
           password: z.string().min(1).max(256),
         })
-        .strict()
-        .parse(req.body);
-      const match = await d.db.query<{id: string; email: string}>(
-        `SELECT u.id,u.email
-         FROM practice_password_reset_challenges r
-         JOIN users u ON u.id=r.user_id AND u.agency_id=r.agency_id
-         JOIN practice_accounts p ON p.user_id=u.id AND p.agency_id=u.agency_id
-         WHERE r.agency_id=$1 AND r.token_hash=$2 AND r.consumed_at IS NULL
-           AND r.expires_at>now() AND u.status='active' AND u.kind='human'`,
-        [d.cfg.agencyId, sha256(body.token)],
-      );
-      const account = match.rows[0];
-      if (!account) throw invalidResetCode();
-      const problems = checkPasswordPolicy(
-        body.password,
-        account.email,
-        d.cfg.auth.password.minLength,
-        d.cfg.auth.password.denyCommon,
-      );
-      if (problems.length)
-        throw new AuthError('weak_password', problems.join('; '), 400);
-      const passwordHash = await hashPassword(
-        body.password,
-        d.cfg.auth.password.pbkdf2Iterations,
-      );
-      const result = await d.db.transaction(async tx => {
-        const claimed = await tx.query(
-          `UPDATE practice_password_reset_challenges
-           SET consumed_at=now()
-           WHERE agency_id=$1 AND token_hash=$2 AND user_id=$3
-             AND consumed_at IS NULL AND expires_at>now()
-           RETURNING user_id`,
-          [d.cfg.agencyId, sha256(body.token), account.id],
-        );
-        if (!claimed.rows.length) throw invalidResetCode();
-        const changed = await tx.query<{email: string}>(
-          `UPDATE users SET password_hash=$2, must_change_password=false,
-             failed_attempts=0, locked_until=NULL, last_failed_at=NULL,
-             updated_at=now()
-           WHERE id=$1 AND agency_id=$3 AND kind='human' AND status='active'
-             AND EXISTS (SELECT 1 FROM practice_accounts p
-                         WHERE p.user_id=users.id AND p.agency_id=users.agency_id)
-           RETURNING email`,
-          [account.id, passwordHash, d.cfg.agencyId],
-        );
-        if (!changed.rows.length) throw invalidResetCode();
-        await tx.query(
-          `UPDATE practice_password_reset_challenges SET consumed_at=now()
-           WHERE agency_id=$1 AND user_id=$2 AND consumed_at IS NULL`,
-          [d.cfg.agencyId, account.id],
-        );
-        await tx.query(
-          'UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
-          [account.id],
-        );
-        return {
-          email: changed.rows[0].email,
-          notify: await audit.appendIn(tx, {
-            actorId: account.id,
-            action: 'practice.password_reset',
-            outcome: 'success',
-            resourceType: 'user',
-            resourceId: account.id,
-            detail: {scheme: 'pbkdf2-sha512', sessionsRevoked: true},
-          }),
-        };
-      });
-      result.notify();
-      let notificationSent = true;
-      try {
-        await sendEmail(
-          result.email,
-          '',
-          'Your QC Platform password was changed',
-          'The password for your private practice account was changed. If you did not make this change, contact the platform administrator. Your existing sign-in sessions have ended.',
-        );
-      } catch {
-        notificationSent = false;
-        await audit.append({
-          actorId: account.id,
-          action: 'practice.password_reset.notice',
-          outcome: 'failure',
-          detail: {reason: 'delivery_failed'},
-        });
-      }
-      return {ok: true, notificationSent};
+        .strict(),
     },
+    schema: {
+      tags: ['auth'],
+      operationId,
+      summary,
+      response: {
+        200: z.object({
+          ok: z.literal(true),
+          notificationSent: z.boolean(),
+        }),
+      },
+    },
+  });
+  app.post(
+    '/api/auth/password-reset/request',
+    resetRequestOptions(
+      'auth.requestPasswordReset',
+      'Request a password-reset link for a local account',
+    ),
+    requestReset,
+  );
+  app.post(
+    '/api/auth/password-reset/complete',
+    resetCompleteOptions(
+      'auth.completePasswordReset',
+      'Set a new password for a local account using a one-time email link',
+    ),
+    completeReset,
+  );
+  app.post(
+    '/api/auth/practice/password-reset/request',
+    resetRequestOptions(
+      'auth.requestPracticePasswordReset',
+      'Request a password-reset link for a local practice account',
+    ),
+    requestReset,
+  );
+  app.post(
+    '/api/auth/practice/password-reset/complete',
+    resetCompleteOptions(
+      'auth.completePracticePasswordReset',
+      'Set a new password using a one-time email link',
+    ),
+    completeReset,
   );
 }
 

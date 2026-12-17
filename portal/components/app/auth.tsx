@@ -73,7 +73,7 @@ export function Auth({onDone}: {onDone: () => void}) {
     /^#\/register(?:\/|$)/.test(location.hash),
   );
   const [recovering, setRecovering] = useState(() =>
-    /^#\/practice\/password-reset(?:\/|$)/.test(location.hash),
+    /^#\/(?:practice\/)?password-reset(?:\/|$)/.test(location.hash),
   );
   useEffect(() => {
     const openPublicAuthPage = () => {
@@ -81,7 +81,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         setSignup(true);
         setRecovering(false);
       }
-      if (/^#\/practice\/password-reset(?:\/|$)/.test(location.hash)) {
+      if (/^#\/(?:practice\/)?password-reset(?:\/|$)/.test(location.hash)) {
         setSignup(false);
         setRecovering(true);
       }
@@ -330,7 +330,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         )}
         {providerButtons}
         {mode === 'demo' && passwordForm}
-        {S.pub?.practiceRegistration && mode === 'demo' && (
+        {(mode === 'demo' || S.pub?.practiceRegistration) && (
           <Button
             variant="link"
             className="mt-2 w-full"
@@ -338,12 +338,12 @@ export function Auth({onDone}: {onDone: () => void}) {
               history.replaceState(
                 null,
                 '',
-                `${location.pathname}${location.search}#/practice/password-reset`,
+                `${location.pathname}${location.search}#/password-reset`,
               );
               setRecovering(true);
             }}
           >
-            Forgot your practice password?
+            Forgot your password?
           </Button>
         )}
         {noProvider}

@@ -27,6 +27,12 @@ import {DomainError} from '../domain/cases.js';
 import {S_ERROR, ScimError} from '../auth/scim.js';
 import type {Deps} from './hub.js';
 import helmet from '@fastify/helmet';
+import {
+  practiceAgencyIdFor,
+  runInPracticeSandbox,
+  runOutsidePracticeSandbox,
+} from '../practice/sandbox_context.js';
+import {practiceBlockedReason} from '../practice/sandbox_guard.js';
 
 /**
  * Style sources for the web app. 'unsafe-inline' stays: without it, a Playwright load of the built app on 2026-10-30 found 2 CSP violations on
@@ -245,19 +251,18 @@ export async function installGate(
           .status(403)
           .send({error: 'csrf', message: 'Missing or invalid CSRF token'});
     }
-    // Defense in depth: public visitors never reach agency APIs, even a future
-    // endpoint that accidentally omits its local permission check.
+    // Practice visitors run inside their own isolated practice:<userId> tenant.
+    // External transmissions, filings, and live operator/admin routes remain hard-blocked.
     if (
       req.sess?.principal.practice &&
       !/^\/api\/practice(?:\/|$)/.test(url) &&
       !url.startsWith('/api/auth/') &&
       url !== '/api/config/public'
-    )
-      throw new AuthError(
-        'practice_only',
-        'Practice accounts can use only their private practice workspace.',
-        403,
-      );
+    ) {
+      const blocked = practiceBlockedReason(req.method, url);
+      if (blocked)
+        throw new AuthError('practice_external_blocked', blocked, 403);
+    }
     if (pub) return;
     if (!req.sess)
       return reply
@@ -287,6 +292,31 @@ export async function installGate(
         message: 'Finish your second sign-in step first',
         stage: req.sess.stage,
       });
+  });
+
+  // Bind verified practice sessions to their isolated practice:<userId> tenant for the entire route handler.
+  app.addHook('preHandler', (req, _reply, done) => {
+    const url = req.routeOptions?.url ?? req.url.split('?')[0];
+    if (
+      req.sess?.principal.practice &&
+      !/^\/api\/practice(?:\/|$)/.test(url) &&
+      !url.startsWith('/api/auth/') &&
+      url !== '/api/config/public'
+    ) {
+      runInPracticeSandbox(
+        {
+          userId: req.sess.userId,
+          sandboxAgencyId: practiceAgencyIdFor(
+            req.sess.userId,
+            req.sess.principal.practiceEpoch ?? 1,
+          ),
+          activeRole: req.sess.principal.practiceRole ?? 'qc_reviewer',
+        },
+        done,
+      );
+      return;
+    }
+    runOutsidePracticeSandbox(done);
   });
 
   const need = (req: FastifyRequest) => {

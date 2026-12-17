@@ -113,7 +113,8 @@ test(
         const jar = await e.signin(email, password);
         const me = (await e.call(jar, 'GET', '/api/auth/me')).json as VisitorMe;
         assert.equal(me.practice, true);
-        assert.deepEqual(me.permissions, ['practice:use']);
+        assert.ok(me.permissions.includes('practice:use'));
+        assert.equal(me.softwareOwner.enabled, false);
         return {jar, id: me.user.id};
       };
       const a = await enroll('visitor-one@example.test');
@@ -280,29 +281,36 @@ test(
       );
       const escalated = (await e.call(a.jar, 'GET', '/api/auth/me'))
         .json as VisitorMe;
-      assert.deepEqual(escalated.permissions, ['practice:use']);
+      assert.ok(escalated.permissions.includes('practice:use'));
       assert.equal(escalated.softwareOwner.enabled, false);
-      for (const path of [
-        '/api/cases',
-        `/api/cases/${agency.caseIds[0]}`,
-        '/api/admin/users',
-        '/api/analytics',
-        '/api/config/deployment',
-        '/api/reference',
-        '/api/rules',
-        '/api/manual/books',
-        '/api/training/modules',
-        '/api/documents/test-document/content',
-        '/api/ops/status',
-        '/api/notifications',
-      ])
+      // Practice visitors see only their own isolated sandbox cases, never real agency cases.
+      const sandboxCases = await e.call(a.jar, 'GET', '/api/cases');
+      assert.equal(sandboxCases.status, 200);
+      const sandboxIds = (sandboxCases.json as {id: string}[]).map(c => c.id);
+      assert.ok(sandboxIds.length >= 3);
+      assert.equal(sandboxIds.includes(agency.caseIds[0]), false);
+      assert.equal(
+        (await e.call(a.jar, 'GET', `/api/cases/${agency.caseIds[0]}`)).status,
+        404,
+      );
+      for (const path of ['/api/admin/users', '/api/ops/status'])
         assert.equal((await e.call(a.jar, 'GET', path)).status, 403, path);
       for (const path of [
         '/api/admin/users',
-        `/api/cases/${agency.caseIds[0]}/advance`,
         '/api/transmittals/test-transmittal/approve',
+        '/api/letters/generate',
+        '/api/notifications',
+        '/api/break-glass/provision',
       ])
         assert.equal((await e.call(a.jar, 'POST', path, {})).status, 403, path);
+      assert.equal(
+        (
+          await e.call(a.jar, 'POST', `/api/cases/${agency.caseIds[0]}/advance`, {
+            version: 1,
+          })
+        ).status,
+        404,
+      );
       const csrf = await e.app.inject({
         method: 'POST',
         url: '/api/practice/start',
@@ -311,8 +319,12 @@ test(
       });
       assert.equal(csrf.statusCode, 403);
       assert.deepEqual(
-        (await e.db.query('SELECT id,reviewer_id,data FROM cases ORDER BY id'))
-          .rows,
+        (
+          await e.db.query(
+            'SELECT id,reviewer_id,data FROM cases WHERE agency_id=$1 ORDER BY id',
+            [e.cfg.agencyId],
+          )
+        ).rows,
         before,
       );
       const recorded = await e.db.query<{detail: string}>(
