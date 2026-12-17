@@ -13,9 +13,16 @@ import nodemailer, {type Transporter} from 'nodemailer';
 import {checkOutbound} from '../../outbound.js';
 import {DeliveryRejected} from './providers.js';
 import type {OutboundMessage, Provider, SendResult} from './providers.js';
+import {
+  DEFAULT_RESEND_API_URL,
+  resendApiEndpoint,
+  sendResendEmail,
+} from './resend_email.js';
 
 export interface OpenProviderSettings {
   smtpUrl?: string;
+  resendApiKey?: string;
+  resendApiUrl?: string;
   from?: string;
   smsUrl?: string;
   smsToken?: string;
@@ -26,33 +33,51 @@ export interface OpenProviderSettings {
 export class OpenSourceProvider implements Provider {
   name = 'open-source';
   private mail?: Transporter;
+  private resendEndpoint?: string;
   constructor(
     private s: OpenProviderSettings,
     private fetcher: typeof fetch = fetch,
   ) {
-    // X-21.1: refuse at start-up a mail server or text gateway that is not on the deployment's list.
-    if (s.smtpUrl) checkOutbound(s.smtpUrl, s.outboundHosts);
-    if (s.smsUrl) checkOutbound(s.smsUrl, s.outboundHosts);
-    // One pooled transporter for every email this server sends, as the Nodemailer docs advise (nodemailer.com/smtp/pooled).
-    if (s.smtpUrl)
+    // X-21.1: refuse at start-up a mail server, email API, or text gateway that is not on the deployment's list.
+    if (s.resendApiKey) {
+      this.resendEndpoint = s.resendApiUrl?.trim() || DEFAULT_RESEND_API_URL;
+      checkOutbound(this.resendEndpoint, s.outboundHosts);
+    } else if (s.smtpUrl) {
+      checkOutbound(s.smtpUrl, s.outboundHosts);
+      // One pooled transporter for every email this server sends, as the Nodemailer docs advise (nodemailer.com/smtp/pooled).
       this.mail = nodemailer.createTransport({
         url: s.smtpUrl,
         pool: true,
         maxRequeues: 0, // A dropped SMTP connection may have accepted the message.
       });
+    }
+    if (s.smsUrl) checkOutbound(s.smsUrl, s.outboundHosts);
   }
 
   async send(m: OutboundMessage): Promise<SendResult> {
     if (m.channel === 'email') {
-      if (!this.mail || !this.s.from)
+      if ((!this.s.resendApiKey && !this.mail) || !this.s.from)
         throw new DeliveryRejected(
           'PROVIDER_NOT_CONFIGURED',
-          'Email is not set up for this agency. Set SMTP_URL on the server and brand.emailSender in the agency settings.',
+          'Email is not set up for this agency. Set RESEND_API_KEY or SMTP_URL on the server and brand.emailSender in the agency settings.',
           503,
         );
+      if (this.s.resendApiKey) {
+        return sendResendEmail({
+          apiKey: this.s.resendApiKey,
+          endpoint: this.resendEndpoint,
+          outboundHosts: this.s.outboundHosts,
+          from: this.s.from,
+          fromName: m.fromName,
+          to: m.to,
+          subject: m.subject ?? 'Message from your agency',
+          text: m.body,
+          fetcher: this.fetcher,
+        });
+      }
       checkOutbound(this.s.smtpUrl!, this.s.outboundHosts);
       try {
-        const r = await this.mail.sendMail({
+        const r = await this.mail!.sendMail({
           from: m.fromName
             ? {name: m.fromName, address: this.s.from}
             : this.s.from,
@@ -119,10 +144,14 @@ export function openProviderFromEnv(
 ): OpenSourceProvider | null {
   const s: OpenProviderSettings = {
     outboundHosts,
+    resendApiKey: env.RESEND_API_KEY,
+    resendApiUrl: env.RESEND_API_KEY ? resendApiEndpoint(env) : undefined,
     smtpUrl: env.SMTP_URL,
     from,
     smsUrl: env.SMS_GATEWAY_URL,
     smsToken: env.SMS_GATEWAY_TOKEN,
   };
-  return s.smtpUrl || s.smsUrl ? new OpenSourceProvider(s) : null;
+  return s.resendApiKey || s.smtpUrl || s.smsUrl
+    ? new OpenSourceProvider(s)
+    : null;
 }

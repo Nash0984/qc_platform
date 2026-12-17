@@ -35,7 +35,7 @@
     }
   },
   "outboundHosts": [
-    "smtp.resend.com:465",
+    "api.resend.com:443",
     "clamav.railway.internal:3310"
   ],
   "network": {"proxyHops": 1},

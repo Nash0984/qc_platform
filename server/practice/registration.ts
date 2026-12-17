@@ -19,6 +19,10 @@ import {
   token,
 } from '../auth/crypto.js';
 import {checkOutbound} from '../outbound.js';
+import {
+  resendApiEndpoint,
+  sendResendEmail,
+} from '../domain/notify/resend_email.js';
 import type {Hub} from '../routes/hub.js';
 
 const receipt = {
@@ -31,7 +35,9 @@ const codeSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export function registerPracticeRegistration(h: Hub) {
   const {app, d, audit} = h;
   const configured = () =>
-    !!d.practiceEmail || !!(process.env.SMTP_URL && d.cfg.brand.emailSender);
+    !!d.practiceEmail ||
+    !!((process.env.RESEND_API_KEY || process.env.SMTP_URL) &&
+      d.cfg.brand.emailSender);
   const enabled = () => d.cfg.auth.practiceRegistration;
   const requireEnabled = () => {
     if (!enabled())
@@ -42,7 +48,9 @@ export function registerPracticeRegistration(h: Hub) {
       );
   };
   const mail =
-    process.env.SMTP_URL && d.cfg.brand.emailSender
+    !process.env.RESEND_API_KEY &&
+    process.env.SMTP_URL &&
+    d.cfg.brand.emailSender
       ? nodemailer.createTransport({
           url: process.env.SMTP_URL,
           requireTLS: true,
@@ -101,17 +109,31 @@ export function registerPracticeRegistration(h: Hub) {
       try {
         if (d.practiceEmail) await d.practiceEmail.send(email, code);
         else {
-          checkOutbound(process.env.SMTP_URL!, d.cfg.outboundHosts);
           const base = new URL(d.baseUrl);
           base.pathname = '/';
           base.search = '';
           base.hash = `/register/verify/${code}`;
-          await mail!.sendMail({
-            from: d.cfg.brand.emailSender,
-            to: email,
-            subject: 'Verify your QC Platform practice account',
-            text: `You requested a private practice account on ${d.cfg.brand.product}.\n\nOpen ${base.href}\n\nOr paste this verification code into the registration screen:\n${code}\n\nThis code expires in 30 minutes and works once. It confirms your email only; it does not sign you in or change an existing account. If you already have an account, sign in instead. If you did not request this, ignore this email.`,
-          });
+          const subject = 'Verify your QC Platform practice account';
+          const text = `You requested a private practice account on ${d.cfg.brand.product}.\n\nOpen ${base.href}\n\nOr paste this verification code into the registration screen:\n${code}\n\nThis code expires in 30 minutes and works once. It confirms your email only; it does not sign you in or change an existing account. If you already have an account, sign in instead. If you did not request this, ignore this email.`;
+          if (process.env.RESEND_API_KEY) {
+            await sendResendEmail({
+              apiKey: process.env.RESEND_API_KEY,
+              endpoint: resendApiEndpoint(process.env),
+              outboundHosts: d.cfg.outboundHosts,
+              from: d.cfg.brand.emailSender!,
+              to: email,
+              subject,
+              text,
+            });
+          } else {
+            checkOutbound(process.env.SMTP_URL!, d.cfg.outboundHosts);
+            await mail!.sendMail({
+              from: d.cfg.brand.emailSender,
+              to: email,
+              subject,
+              text,
+            });
+          }
         }
       } catch {
         // Do not log the provider error: SMTP errors can contain the address or message.

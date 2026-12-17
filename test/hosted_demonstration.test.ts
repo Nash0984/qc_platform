@@ -33,7 +33,7 @@ test('hosted demonstration uses the platform roles without reassigning retained 
     timeoutMs: 30_000,
   });
   assert.deepEqual(hosted.outboundHosts, [
-    'smtp.resend.com:465',
+    'api.resend.com:443',
     'clamav.railway.internal:3310',
   ]);
   assert.equal(hosted.brand.helpPhone, undefined);

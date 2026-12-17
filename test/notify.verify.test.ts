@@ -515,6 +515,83 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
       ),
     (e: {code?: string}) => e.code === 'OUTBOUND_HOST_BLOCKED',
   );
+  // Resend HTTPS API (port 443): allowed when api.resend.com:443 is listed, refused otherwise,
+  // and takes precedence over SMTP_URL without requiring the unused SMTP host on outboundHosts.
+  assert.throws(
+    () => openProviderFromEnv({RESEND_API_KEY: 're_test_123'}, hosts),
+    (e: {code?: string}) => e.code === 'OUTBOUND_HOST_BLOCKED',
+  );
+  assert.equal(
+    openProviderFromEnv(
+      {
+        RESEND_API_KEY: 're_test_123',
+        SMTP_URL: 'smtps://resend:key@smtp.elsewhere.example:465',
+      },
+      ['api.resend.com:443'],
+      'no-reply@state.example',
+    )?.name,
+    'open-source',
+  );
+  const resendCalls: Array<{
+    url: string;
+    init: {method: string; redirect?: string; headers: Record<string, string>; body: string};
+  }> = [];
+  let resendStatus = 200;
+  const resendProvider = new OpenSourceProvider(
+    {
+      resendApiKey: 're_live_token',
+      from: 'no-reply@state.example',
+      outboundHosts: ['api.resend.com:443'],
+    },
+    (async (url: string, init: (typeof resendCalls)[number]['init']) => {
+      resendCalls.push({url, init});
+      return {
+        ok: resendStatus >= 200 && resendStatus < 300,
+        status: resendStatus,
+        json: async () => ({id: 'resend-msg-42'}),
+      };
+    }) as unknown as typeof fetch,
+  );
+  const sent = await resendProvider.send({
+    to: 'visitor@example.test',
+    body: 'Verify your account',
+    subject: 'Verify account',
+    fromName: 'Demonstration State',
+    language: 'en',
+    channel: 'email',
+  });
+  assert.equal(sent.providerRef, 'resend-msg-42');
+  assert.equal(resendCalls.length, 1);
+  assert.equal(resendCalls[0].url, 'https://api.resend.com/emails');
+  assert.equal(resendCalls[0].init.method, 'POST');
+  assert.equal(resendCalls[0].init.redirect, 'error');
+  assert.equal(resendCalls[0].init.headers.authorization, 'Bearer re_live_token');
+  assert.deepEqual(JSON.parse(resendCalls[0].init.body), {
+    from: 'Demonstration State <no-reply@state.example>',
+    to: ['visitor@example.test'],
+    subject: 'Verify account',
+    text: 'Verify your account',
+  });
+  resendStatus = 422;
+  await assert.rejects(
+    resendProvider.send({
+      to: 'visitor@example.test',
+      body: 'x',
+      language: 'en',
+      channel: 'email',
+    }),
+    (e: {code?: string}) => e.code === 'SEND_FAILED',
+  );
+  resendStatus = 502;
+  await assert.rejects(
+    resendProvider.send({
+      to: 'visitor@example.test',
+      body: 'x',
+      language: 'en',
+      channel: 'email',
+    }),
+    /did not confirm delivery/,
+  );
   const textOnly = new OpenSourceProvider(
     {smsUrl: 'http://gateway.test/send', outboundHosts: hosts},
     (async () => ({

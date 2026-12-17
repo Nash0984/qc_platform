@@ -8,6 +8,8 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import type {AddressInfo} from 'node:net';
 import {apiEnv} from './support.js';
 import {randomPassword, createTestActor} from './actor_fixture.js';
 import {sha256} from '../server/auth/crypto.js';
@@ -421,6 +423,81 @@ test(
     } finally {
       await e.app.close();
       await e.db.close();
+    }
+  },
+);
+
+test(
+  'practice registration sends verification mail over the Resend HTTPS API and enforces outboundHosts',
+  {timeout: 90_000},
+  async () => {
+    const received: Array<{
+      auth?: string;
+      body: {from: string; to: string[]; subject: string; text: string};
+    }> = [];
+    const srv = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', c => chunks.push(c));
+      req.on('end', () => {
+        received.push({
+          auth: req.headers.authorization,
+          body: JSON.parse(Buffer.concat(chunks).toString('utf8')),
+        });
+        res.writeHead(200, {'content-type': 'application/json'});
+        res.end(JSON.stringify({id: 're-test-email-1'}));
+      });
+    });
+    await new Promise<void>(resolve => srv.listen(0, '127.0.0.1', resolve));
+    const port = (srv.address() as AddressInfo).port;
+    const prevKey = process.env.RESEND_API_KEY;
+    const prevUrl = process.env.RESEND_API_URL;
+    process.env.RESEND_API_KEY = 're_test_signup_key';
+    process.env.RESEND_API_URL = `http://127.0.0.1:${port}/emails`;
+    const e = await apiEnv(c => {
+      c.auth.practiceRegistration = true;
+      c.brand.emailSender = 'no-reply@mail.appliedpolicysystems.com';
+      c.outboundHosts = [`127.0.0.1:${port}`];
+    });
+    try {
+      const cfg = await e.call({}, 'GET', '/api/auth/practice/config');
+      assert.equal(cfg.status, 200);
+      assert.equal((cfg.json as {available: boolean}).available, true);
+
+      const reqRes = await e.call({}, 'POST', '/api/auth/practice/request', {
+        email: 'https-visitor@example.test',
+      });
+      assert.equal(reqRes.status, 200, JSON.stringify(reqRes.json));
+      assert.equal(received.length, 1);
+      assert.equal(received[0].auth, 'Bearer re_test_signup_key');
+      assert.equal(
+        received[0].body.from,
+        'no-reply@mail.appliedpolicysystems.com',
+      );
+      assert.deepEqual(received[0].body.to, ['https-visitor@example.test']);
+      assert.equal(
+        received[0].body.subject,
+        'Verify your QC Platform practice account',
+      );
+      const match = received[0].body.text.match(
+        /\/#\/register\/verify\/([A-Za-z0-9_-]{43})/,
+      );
+      assert.ok(match, received[0].body.text);
+
+      // Removing the Resend host from outboundHosts blocks delivery and creates no account.
+      e.cfg.outboundHosts = [];
+      const blocked = await e.call({}, 'POST', '/api/auth/practice/request', {
+        email: 'blocked-visitor@example.test',
+      });
+      assert.equal(blocked.status, 503);
+      assert.equal(received.length, 1);
+    } finally {
+      if (prevKey === undefined) delete process.env.RESEND_API_KEY;
+      else process.env.RESEND_API_KEY = prevKey;
+      if (prevUrl === undefined) delete process.env.RESEND_API_URL;
+      else process.env.RESEND_API_URL = prevUrl;
+      await e.app.close();
+      await e.db.close();
+      await new Promise<void>(resolve => srv.close(() => resolve()));
     }
   },
 );
