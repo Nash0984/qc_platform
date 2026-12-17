@@ -25,7 +25,8 @@
     "jurisdictionFips": "99",
     "jurisdictionName": "Demonstration State",
     "federalOnly": true,
-    "accent": "#2c608a"
+    "accent": "#2c608a",
+    "emailSender": "no-reply@mail.appliedpolicysystems.com"
   },
   "environment": "test",
   "auth": {"localSignIn": "demo"},
@@ -34,5 +35,5 @@
       "url": "tls://127.0.0.1:3310"
     }
   },
-  "outboundHosts": ["127.0.0.1:3310"]
+  "outboundHosts": ["127.0.0.1:3310", "api.resend.com:443"]
 }
