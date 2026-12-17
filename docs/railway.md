@@ -4,7 +4,12 @@ description: 'How qc-platform runs on Railway: the Docker image, railway.json co
 
 # Running on Railway
 
-`qc-platform` runs on Railway in project `qc_platform` (service `qc-platform`, `development` environment at `https://qc-platform-development.up.railway.app`). The service builds from `Nash0984/qc_platform` (`main`) using `railway.json` and `Dockerfile`.
+`qc-platform` runs on Railway in two projects:
+
+- **Production:** project `qc-platform-production` (`production` environment) serving `https://qc.appliedpolicysystems.com` (Railway service domain `https://qc-platform-production.up.railway.app`). Backed by private Railway PostgreSQL 18 (`postgres.railway.internal`, no public TCP proxy, `vector` extension installed) with separate migration (`DATABASE_URL_DIRECT`) and least-privilege app (`DATABASE_URL`, `qcp_app_training`) logins.
+- **Development:** project `qc_platform` (`development` environment at `https://qc-platform-development.up.railway.app`).
+
+The service builds from `Nash0984/qc_platform` (`main`) using `railway.json` and `Dockerfile`.
 
 ## What the repository holds
 
@@ -53,17 +58,17 @@ Notes:
 - Letters need about 300 MB of memory while Chromium runs. Size the service for it, or set `letters.pdfEnabled` to false in the State settings.
 - The `vector` extension must exist in the database before the first migration. See [Database](DATABASE.md).
 
-## Observability
+## Observability, backups, and alerting
 
 - **Edge tracing:** Enabled on `qc-platform` in Railway (`tracingEnabled: true`), recording edge spans and injecting OpenTelemetry exporter variables.
-- **Observability dashboard:** Configured with RailQL panels for HTTP requests by status class, 5xx error count, HTTP p95 latency, CPU usage, and memory usage.
-- **Alert monitors:** Railway's threshold alert monitors require a Pro workspace (the Hobby plan supports dashboard queries and tracing, but not automated monitor alerts).
+- **Railway webhooks and uptime monitoring:** In `qc-platform-production`, a Railway project webhook delivers deployment failure, crash, OOM, deploy, and volume-alert events to `qc-platform-alerts` (`/webhook`, status at `/status`), persisted to the `qc-platform-backups` object storage bucket. `qc-platform-uptime` checks `https://qc.appliedpolicysystems.com/api/health` every 5 minutes (`*/5 * * * *`) and forwards failures to `qc-platform-alerts`. Set `ALERT_WEBHOOK_URL` on `qc-platform-alerts` to forward events to Discord, Slack, or an email bridge.
+- **Scheduled backups and restore:** `Backup CRON` runs daily PostgreSQL 18 `pg_dump` backups to Railway Object Storage (`Bucket`, 05:00 UTC) over the private network. Restore drills pull a `.dump.gz` archive into an isolated temporary database, verify `schema_migrations`, `db_login_agency`, and `deployment_marker`, and drop the temporary database.
+- **Alert monitors and built-in volume schedules:** Railway's threshold alert monitors and built-in volume backup schedules require a Pro workspace (the Hobby plan supports RailQL queries, tracing, webhooks, cron services, and object storage).
 
-## Production environment and custom domain cutover
+## Custom domain cutover
 
-1. Create a `production` environment in Railway project `qc_platform` (Railway dashboard: Environments -> New Environment, or `railway environment new production`).
-2. Configure production service variables pointing at the production database (`DATABASE_URL`, `DATABASE_URL_DIRECT`, `QCP_DATA_KEY`, `QCP_AUDIT_KEY`, `CALL_HASH_KEY`, `QCP_STATE`, `QCP_SCHEDULER=1`, and `BASE_URL=https://qc.appliedpolicysystems.com`). Never share the `development` database with `production`.
-3. Attach `qc.appliedpolicysystems.com` as a custom domain on the `production` service (Settings -> Networking -> Custom Domain, or `mcpRailway_generateDomain` with the `domain` parameter set). Railway returns the required CNAME / TXT verification records.
-4. In the DNS host for `appliedpolicysystems.com`, replace the `qc` record with the CNAME value Railway provides. Lower the TTL beforehand for quick rollback.
-5. Do not enable inbound Cloudflare Email Routing on `appliedpolicysystems.com`; it would replace the Google Workspace MX records.
-6. Wait for Railway to verify the domain and issue its TLS certificate, then verify `https://qc.appliedpolicysystems.com/api/health` returns HTTP 200 with `{"ok":true}` and no `x-render-origin-server: Render` header.
+`qc.appliedpolicysystems.com` is attached to `qc-platform` in `qc-platform-production` (`production` environment) with Railway-managed TLS and HTTP-to-HTTPS redirect (301):
+
+1. Cloudflare DNS (`appliedpolicysystems.com`) routes `qc.appliedpolicysystems.com` as a DNS-only CNAME to Railway's target (`p1ovlklm.up.railway.app`) alongside the `_railway-verify.qc` ownership TXT record.
+2. Do not enable inbound Cloudflare Email Routing on `appliedpolicysystems.com`; it would replace the Google Workspace MX records.
+3. Verify `https://qc.appliedpolicysystems.com/api/health` returns HTTP 200 with `{"ok":true}` and no `x-render-origin-server: Render` header.
