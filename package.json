@@ -44,6 +44,7 @@
     "test:slow": "bash scripts/test_tier.sh slow",
     "admin:create": "tsx scripts/create_admin.ts",
     "agency:configure": "tsx scripts/configure_agency.ts",
+    "agency:prepare-training": "npm run db:migrate && npm run db:login -- --login qcp_app_training --agency training-state --purpose app --plaintext-password && npm run agency:configure -- --install-policy",
     "rules:generate:medicaid-chip": "tsx scripts/compile_medicaid_chip_rule_source.ts",
     "rules:generate:federal-eitc": "tsx scripts/compile_federal_eitc_rules.ts",
     "rules:generate:state-income": "tsx scripts/compile_state_income_policy.ts",
