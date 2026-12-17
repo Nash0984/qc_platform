@@ -5,6 +5,12 @@ description: The project owner is the only human decision-maker for software dev
 
 The owner is the sole human involved in this project and the sole decision-maker for project direction and software approvals. Do not seek approval from another stakeholder or ask the owner to obtain it. The owner may approve their own software work in the solo project.
 
+The owner is the top-level role in QC Platform.
+
+**Why:** The user explicitly asked to remember this.
+
+**How to apply:** Treat the owner role as above staff roles when designing or explaining account access.
+
 The owner says this is a greenfield project with no active users and does not want a legacy compatibility layer maintained for existing users.
 
 **Why:** The owner confirmed there are no active users whose existing workflow depends on legacy behavior.
