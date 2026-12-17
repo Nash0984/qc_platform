@@ -28,7 +28,58 @@ tests)
   ;;
 esac
 OUT="$(mktemp -d)"
-trap 'rm -rf "$OUT"' EXIT
+normalize_junit() {
+  local file="${TEST_RESULTS_FILE:-}"
+  [ -n "$file" ] && [ -s "$file" ] || return 0
+  # Node's built-in junit reporter places top-level test() calls directly under <testsuites>;
+  # CircleCI's store_test_results requires every <testcase> to live inside a <testsuite>.
+  python3 -I - "$file" <<'PY'
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+path = sys.argv[1]
+tree = ET.parse(path)
+root = tree.getroot()
+if root.tag != "testsuites":
+    sys.exit(0)
+loose = [child for child in list(root) if child.tag == "testcase"]
+if not loose:
+    sys.exit(0)
+groups = {}
+for tc in loose:
+    root.remove(tc)
+    raw = tc.attrib.get("file") or "node-test"
+    name = os.path.relpath(raw) if os.path.isabs(raw) else raw
+    groups.setdefault(name, []).append(tc)
+for name, cases in groups.items():
+    failures = sum(1 for tc in cases if tc.find("failure") is not None)
+    skipped = sum(1 for tc in cases if tc.find("skipped") is not None)
+    total_time = sum(float(tc.attrib.get("time", 0) or 0) for tc in cases)
+    suite = ET.SubElement(
+        root,
+        "testsuite",
+        {
+            "name": name,
+            "tests": str(len(cases)),
+            "failures": str(failures),
+            "errors": "0",
+            "skipped": str(skipped),
+            "time": f"{total_time:.6f}",
+        },
+    )
+    for tc in cases:
+        suite.append(tc)
+tmp = f"{path}.tmp"
+tree.write(tmp, encoding="utf-8", xml_declaration=True)
+os.replace(tmp, path)
+PY
+}
+cleanup() {
+  normalize_junit || true
+  rm -rf "$OUT"
+}
+trap cleanup EXIT
 step() { # name, seconds, command...
   local name="$1" secs="$2"
   shift 2
