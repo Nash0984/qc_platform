@@ -163,9 +163,9 @@ changes can affect time without changing downloads; three local samples do not
 establish a reliable CI timing distribution. Do not raise byte budgets merely
 to suppress a timing warning.
 
-Semaphore's **Workspace performance** block runs
-`npm run test:workspace-performance:ci` on its own VM job, using the pipeline's
-existing machine type and Playwright-matched Chromium installation.
+CircleCI's **workspace-performance** job runs
+`npm run test:workspace-performance:ci` in its own Docker job, using the pinned
+base image and Playwright-matched Chromium installation.
 The production fixture build completes before measurement; all four profiles
 and their three runs execute sequentially, with test concurrency one.
 Other pipeline jobs run on separate agents, not alongside measurement on this
@@ -189,11 +189,11 @@ completed sample; a failed build or browser launch may leave only `run.log`.
 That log preserves build output, test failures, and readiness warnings.
 The runner removes previous report/log files so stale successes cannot pass.
 Its 25-minute timeout leaves the normal job time limit available for failure
-artifact upload; a force-stopped or canceled Semaphore job cannot guarantee
-epilogue execution. On a successful test, upload failure also fails the job.
-Retention follows the project's Semaphore job-artifact retention policy
-(Semaphore's documented maximum is 400 days); this change does not alter
-account-wide retention settings or branch-protection settings.
+artifact upload; a force-stopped or canceled CircleCI job cannot guarantee
+artifact upload. On a successful test, upload failure also fails the job.
+Retention follows CircleCI's account settings. Its documented maximum is
+30 days; this configuration does not change account-wide retention or
+branch-protection settings.
 
 An oversized transfer fails the same test command used in CI. Review the
 reported asset paths and compare response-body sizes before changing budgets.
@@ -212,12 +212,12 @@ and machine type before treating a difference as a regression.
   lazy declarations, loading boundaries, caching, and error-boundary handling.
 - [Vite: build optimizations](https://vite.dev/guide/features.html#build-optimizations)
   documents dynamic-import chunking and parallel dependency loading.
-- [Semaphore: jobs](https://docs.semaphore.io/using-semaphore/jobs) documents
-  dedicated job environments.
-- [Semaphore: pipeline epilogues](https://docs.semaphore.io/reference/pipeline-yaml#epilogue-in-task)
-  documents failure handling and the cancellation/timeout limitations.
-- [Semaphore: artifacts](https://docs.semaphore.io/using-semaphore/artifacts)
-  documents folder uploads, job scope, and retention.
+- [CircleCI: Docker execution environment](https://circleci.com/docs/guides/execution-managed/using-docker/)
+  documents isolated job containers and resource classes.
+- [CircleCI: storing build artifacts](https://circleci.com/docs/guides/optimize/artifacts)
+  documents job artifact uploads and retrieval.
+- [CircleCI: optimization reference](https://circleci.com/docs/guides/optimize/optimizations)
+  documents account-level artifact retention settings.
 
 These sources do not prescribe a universal agency laptop or connection speed.
 

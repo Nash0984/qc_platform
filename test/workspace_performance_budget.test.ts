@@ -231,17 +231,14 @@ test('explicit local partial profiles are allowed but CI clears the override', (
   assert.match(runner, /unset WORKSPACE_PERF_PROFILES/);
   assert.match(runner, /set -euo pipefail/);
   assert.match(runner, /timeout 25m npm run test:workspace-performance.*tee/);
-  const pipeline = readFileSync('.semaphore/semaphore.yml', 'utf8');
+  const pipeline = readFileSync('.circleci/config.yml', 'utf8');
   const block = pipeline
-    .split('  - name: Workspace performance\n')[1]
-    ?.split('  - name: Coverage\n')[0];
+    .split('  workspace-performance:\n')[1]
+    ?.split('  coverage:\n')[0];
   assert.ok(block);
   assert.match(block, /npm run test:workspace-performance:ci/);
-  assert.match(block, /epilogue:\n {8}on_fail:/);
-  assert.match(
-    block,
-    /artifact push job generated-artifacts\/workspace-performance/,
-  );
+  assert.match(block, /store_artifacts:/);
+  assert.match(block, /path: generated-artifacts\/workspace-performance/);
 });
 
 test('CI runner preserves failing exit codes, logs and partial reports without stale successes', () => {

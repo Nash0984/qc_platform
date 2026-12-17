@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves the hosted test helper reports no server software when the folder lacks initdb and pg_ctl, so the hosted tests skip. Semaphore has pg_config and the client tools but runs its Postgres in Docker, and the hosted tests used to fail there.
+ * @file Proves the hosted test helper reports no server software when the folder lacks initdb and pg_ctl, so the hosted tests skip. CircleCI has pg_config and the client tools but runs its Postgres in Docker, and the hosted tests used to fail there.
  * @module hosted_cluster.test
  * @remarks
  * Data handled: none - uses an empty temporary folder.

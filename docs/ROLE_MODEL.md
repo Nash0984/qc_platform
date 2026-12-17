@@ -254,7 +254,7 @@ The other 14 roles in `settings/policy/base.json` set no `menu`: `software_owner
 6. **Connect it.** Add a `case '<kind>':` to the dispatcher in `portal/pages/home.tsx`, and the import above it. A kind with no case falls through to the Home page.
 7. **Write the words.** Follow `docs/COPY_STANDARD.md`. Add the section names to "Names decided" in that file. A word that more than one page uses goes in `portal/lib/terms.ts`.
 8. **Write the tests.** Add `test/<kind>_start.test.ts` for the lib code, and add the role to `test/role_menu.test.ts`. Add `test/start_<kind>_ui.browser.ts` for the page in a browser.
-9. **Add the scripts.** Add `test:<kind>-ui` to `package.json`, with the pattern `bash scripts/browser_tests.sh test/start_<kind>_ui.browser.ts`, and add the file to `test:all-roles-ui`. `npm run check:scripts` checks that every script names a file that exists. No Semaphore job runs these browser scripts today; see `.handoff/backlog.md`.
+9. **Add the scripts.** Add `test:<kind>-ui` to `package.json`, with the pattern `bash scripts/browser_tests.sh test/start_<kind>_ui.browser.ts`, and add the file to `test:all-roles-ui`. `npm run check:scripts` checks that every script names a file that exists. No CI job runs these role-specific browser scripts today; see `.handoff/backlog.md`.
 10. **Update the docs.** Change this section, run `npm run docs:sitemap` and `npm run check:sitemap`, then run `npm run check:headers`, `npm run check:links` and `npm run verify`.
 
 Tests for the menu itself: `test/role_menu.test.ts` and `test/menu_groups.test.ts`. For the shared list: `test/role_work_areas.test.ts`.

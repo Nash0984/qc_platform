@@ -64,13 +64,15 @@ test('every tracked source file is checked, and REUSE.toml covers none of them',
     [],
   );
 });
-test('Semaphore is the only configured CI provider and no Git commit hook is installed', () => {
-  const tracked = spawnSync('git', ['ls-files'], {encoding: 'utf8'});
+test('CircleCI is the only configured CI provider and no Git commit hook is installed', () => {
+  const tracked = spawnSync('git', ['ls-files', '-co', '--exclude-standard'], {
+    encoding: 'utf8',
+  });
   assert.equal(tracked.status, 0, tracked.stderr);
   const files = tracked.stdout.split('\n');
-  assert.ok(files.includes('.semaphore/semaphore.yml'));
+  assert.ok(files.includes('.circleci/config.yml'));
+  assert.equal(existsSync('.semaphore/semaphore.yml'), false);
   assert.ok(!files.some(f => f.startsWith('.github/workflows/')));
-  assert.ok(!files.some(f => f.startsWith('.circleci/')));
   assert.equal(existsSync('.githooks/pre-commit'), false);
   const {scripts} = JSON.parse(readFileSync('package.json', 'utf8')) as {
     scripts: Record<string, string>;

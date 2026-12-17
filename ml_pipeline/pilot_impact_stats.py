@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-"""Standard scipy.stats randomization inference for pilot impact studies.
-
-Data handled: aggregate arm error/assigned counts or cluster-level error/assigned
-totals passed over stdin; no case numbers or personal data.
-Access: invoked locally by server/domain/pilot_impact_evaluation.ts.
-"""
+# @file Standard scipy.stats randomization inference for pilot impact studies.
+# @module ml_pipeline/pilot_impact_stats
+# @remarks
+# Data handled: aggregate arm error/assigned counts or cluster-level error/assigned totals passed over stdin; no case numbers or personal data.
+# Access: invoked locally by server/domain/pilot_impact_evaluation.ts.
+"""Standard scipy.stats randomization inference for pilot impact studies."""
 
 from __future__ import annotations
 

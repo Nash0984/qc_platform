@@ -133,7 +133,7 @@ In the evidence column, "code" is a source file, "test" is an automated test, "p
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| SA-11 | Developer testing and evaluation | Partial | The Semaphore pipeline and explicit local verification run automated tests, type checks, linting, secret scanning, and dependency and license checks. The repository has no dedicated static application security testing step. | code: `scripts/verify.sh`<br>code: `scripts/scan_secrets.ts`<br>code: `.semaphore/semaphore.yml` |
+| SA-11 | Developer testing and evaluation | Partial | The CircleCI pipeline and explicit local verification run automated tests, type checks, linting, secret scanning, and dependency and license checks. The repository has no dedicated static application security testing step. | code: `scripts/verify.sh`<br>code: `scripts/scan_secrets.ts`<br>code: `.circleci/config.yml` |
 | SA-22 | Unsupported system components | Partial | Dependencies are pinned in a lock file; no automated end-of-life check. | code: `package.json` |
 
 ## SC: System and communications protection

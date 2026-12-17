@@ -359,8 +359,8 @@
       }
     },
     "06-quality": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "c785cd0ecfcd57c1b6aab8fbf0c8a5dbecd2f859",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
@@ -412,7 +412,7 @@
         "portal/pages/qa_audits.tsx": "4d6387d8cac9f9dd8778463074eeedc4beb576b8837269dd0026b1a4d10e2cff",
         "portal/pages/qa_flagged.tsx": "8ec61156a9cc7ace9f88adc1b4eb5ec32b52bca84637b1189bc5b2d05b09710c",
         "portal/pages/qa_follow_up.tsx": "0ec8f8cf6006a29b9ccc6ae426882af408c57271c7015b38994646e9f1c0ff34",
-        "portal/pages/qa_reviews.tsx": "67f1b9ae81524d8779617fe81eb55cf19f39441855db9fe371db9af0b030e66c",
+        "portal/pages/qa_reviews.tsx": "be3a476a8d00435c2a7a6b18c03bc496c3a2ac900288c39d9e93ab260f2cb0eb",
         "portal/uswds-components.scss": "e0ba49fe48e5073feebaac33195da5963eef49746769f89452af7af354a5c441",
         "portal/uswds.scss": "6a4aaab277b9e01340e937b90529ff8d6a7bb54612c2359ebc8ca88d01fa8934"
       }

@@ -34,7 +34,7 @@ export interface HostedCluster {
 
 /**
  * The folder with initdb and pg_ctl: QCP_PG_BIN, else what `pg_config --bindir` reports.
- * Undefined when the server software is not installed. A machine can have pg_config and the client tools without initdb and pg_ctl (Semaphore does: its Postgres runs in Docker), so the folder counts only when both programs are in it.
+ * Undefined when the server software is not installed. A machine can have pg_config and the client tools without initdb and pg_ctl (CircleCI does: its Postgres runs in Docker), so the folder counts only when both programs are in it.
  */
 function binDir(env: NodeJS.ProcessEnv): string | undefined {
   let dir = env.QCP_PG_BIN;
