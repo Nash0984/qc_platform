@@ -3025,18 +3025,6 @@
         "security": [{"session": []}, {"serviceKey": []}]
       }
     },
-    "/api/reports/qc-calibration-digest": {
-      "get": {
-        "tags": ["reports"],
-        "responses": {
-          "200": {"description": "Default Response"},
-          "401": {"$ref": "#/components/responses/Unauthenticated"},
-          "403": {"$ref": "#/components/responses/Forbidden"},
-          "500": {"$ref": "#/components/responses/ServerError"}
-        },
-        "security": [{"session": []}, {"serviceKey": []}]
-      }
-    },
     "/api/reports/review-results": {
       "get": {
         "tags": ["reports"],
@@ -3088,6 +3076,18 @@
     "/api/coaching": {
       "get": {
         "tags": ["qa"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/reports/qc-calibration-digest": {
+      "get": {
+        "tags": ["reports"],
         "responses": {
           "200": {"description": "Default Response"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},

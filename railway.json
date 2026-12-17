@@ -16,7 +16,7 @@
     "development": {
       "deploy": {
         "preDeployCommand": [
-          "npm run db:migrate && npm run db:login -- --login qcp_app_training --agency training-state --purpose app --plaintext-password && npm run agency:configure"
+          "npm run db:migrate && npm run db:login -- --login qcp_app_training --agency training-state --purpose app --plaintext-password && npm run agency:configure -- --install-policy"
         ]
       }
     }

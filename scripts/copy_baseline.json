@@ -10,7 +10,7 @@
     }
   },
   "longSentenceDoc": {
-    "count": 105,
+    "count": 103,
     "files": {
       "docs/ACCOUNT_MANAGEMENT.md": 2,
       "docs/ARCHITECTURE.md": 1,
@@ -30,7 +30,6 @@
       "docs/PRACTICE_ONBOARDING.md": 1,
       "docs/PRODUCTION_CONTROLS_DESIGN.md": 3,
       "docs/PROVISIONING.md": 2,
-      "docs/railway.md": 2,
       "docs/REAL_DATA_READINESS.md": 2,
       "docs/ROLE_MODEL.md": 6,
       "docs/rules-layout.md": 1,

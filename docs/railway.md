@@ -8,10 +8,10 @@ description: 'How qc-platform runs on Railway: the Docker image, railway.json co
 
 ## What the repository holds
 
-| File           | What it does                                                                                                                                                                                                                                                                                             |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `railway.json` | Railway auto-detects this root config file; no separate `configFile` path is set. It tells Railway to build the `Dockerfile`, run `npm run db:migrate` before production deploys (and `db:migrate` + `db:login` + `agency:configure` in `development`), start with `npm start`, and check `/api/health`. |
-| `Dockerfile`   | Node 26.13.1 (the `.nvmrc` version, which meets `engines` in `package.json`, >=26.13.0), then `npm ci` and `pnpm --dir portal install --frozen-lockfile` (both with `--ignore-scripts`) and `npm run build`. It also installs runtime tools for three features below.                                    |
+| File           | What it does                                                                                                                                                                                                                                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `railway.json` | Railway auto-detects this root config file; no separate `configFile` path is set. It tells Railway to build the `Dockerfile`, run `npm run db:migrate` before production deploys (and `db:migrate` + `db:login` + `agency:configure -- --install-policy` in `development`), start with `npm start`, and check `/api/health`. |
+| `Dockerfile`   | Node 26.13.1 (the `.nvmrc` version, which meets `engines` in `package.json`, >=26.13.0), then `npm ci` and `pnpm --dir portal install --frozen-lockfile` (both with `--ignore-scripts`) and `npm run build`. It also installs runtime tools for three features below.                                                        |
 
 The three runtime dependencies installed in the image:
 
