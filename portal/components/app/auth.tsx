@@ -332,6 +332,23 @@ export function Auth({onDone}: {onDone: () => void}) {
           Don't have an account? Contact your agency administrator to request
           access.
         </p>
+        {mode === 'demo' && S.pub?.ownerLocalSignIn && (
+          <section
+            aria-labelledby="owner-signin-heading"
+            className="mt-6 border border-border bg-secondary px-4 py-3 text-sm"
+          >
+            <h2
+              id="owner-signin-heading"
+              className="text-sm font-semibold text-foreground"
+            >
+              Software owner sign-in
+            </h2>
+            <p className="mt-1 mb-0 text-muted-foreground">
+              Sign in above with your software-owner email, password, and
+              passkey or security key. Every owner sign-in is logged.
+            </p>
+          </section>
+        )}
         {mode !== 'demo' &&
           (mode === 'break_glass_only' || S.pub?.ownerLocalSignIn) && (
             <details
