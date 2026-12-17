@@ -6,17 +6,10 @@
   },
   "deploy": {
     "startCommand": "npm start",
-    "preDeployCommand": ["npm run db:migrate"],
+    "preDeployCommand": ["npm run deploy:predeploy"],
     "healthcheckPath": "/api/health",
     "healthcheckTimeout": 120,
     "restartPolicyType": "ON_FAILURE",
     "restartPolicyMaxRetries": 5
-  },
-  "environments": {
-    "development": {
-      "deploy": {
-        "preDeployCommand": ["npm run agency:prepare-training"]
-      }
-    }
   }
 }

@@ -111,11 +111,11 @@ jobs:
               })();
             '
       - run:
-          name: Run test shard << parameters.shard >> of 3
+          name: Run test shard << parameters.shard >> of 4
           no_output_timeout: 15m
           command: |
             TEST_RESULTS_FILE="test-results/part-<< parameters.shard >>.xml" \
-              npm run verify -- tests << parameters.shard >>/3 "coverage/part-<< parameters.shard >>.lcov"
+              npm run verify -- tests << parameters.shard >>/4 "coverage/part-<< parameters.shard >>.lcov"
       - store_test_results:
           path: test-results
       - persist_to_workspace:
@@ -165,7 +165,7 @@ jobs:
           command: |
             [ "$(git rev-parse --is-shallow-repository)" = true ] && git fetch --quiet --unshallow || true
             git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main
-            .venv/bin/diff-cover coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov \
+            .venv/bin/diff-cover coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov coverage/part-4.lcov \
               --compare-branch=origin/main --fail-under=90
 
 workflows:
@@ -173,19 +173,23 @@ workflows:
     jobs:
       - checks
       - tests:
-          name: tests-1-of-3
+          name: tests-1-of-4
           shard: 1
       - tests:
-          name: tests-2-of-3
+          name: tests-2-of-4
           shard: 2
       - tests:
-          name: tests-3-of-3
+          name: tests-3-of-4
           shard: 3
+      - tests:
+          name: tests-4-of-4
+          shard: 4
       - policy-browser-checks
       - workspace-performance
       - coverage:
           requires:
             - checks
-            - tests-1-of-3
-            - tests-2-of-3
-            - tests-3-of-3
+            - tests-1-of-4
+            - tests-2-of-4
+            - tests-3-of-4
+            - tests-4-of-4
