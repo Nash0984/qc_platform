@@ -89,7 +89,7 @@ export function namedPaths(scripts: Record<string, string>): Set<string> {
   const out = new Set<string>();
   for (const cmd of Object.values(scripts))
     for (const m of cmd.matchAll(
-      /(?:^|[\s"'=])((?:\.\/)?[\w.-]+(?:\/[\w.-]+)+\.(?:sh|py|ts|mts|js|mjs))/g,
+      /(?:^|[\s"'=])((?:\.\/)?[\w.-]+(?:\/[\w.-]+)+\.(?:sh|py|ts|mts|js|mjs)(?![\w-]))/g,
     ))
       out.add(normalize(m[1]));
   return out;

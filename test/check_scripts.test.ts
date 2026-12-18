@@ -77,6 +77,14 @@ test('script paths are read from bash, tsx and python commands', () => {
   ]);
 });
 
+test('a data file named like a script file is not read as one', () => {
+  const named = namedPaths({
+    sbom: 'npm sbom > sbom/qc-platform.cdx.json',
+    json: 'tsx scripts/api_spec.ts out/spec.json',
+  });
+  assert.deepEqual([...named].sort(), ['scripts/api_spec.ts']);
+});
+
 test('the real merge gate runs every check script or the exclusion list names it', () => {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
     scripts: Record<string, string>;
