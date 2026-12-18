@@ -66,6 +66,7 @@
     "db:login": "tsx scripts/db_login.ts",
     "admin:first": "bash scripts/first_admin.sh",
     "check:scripts": "tsx scripts/check_scripts.ts",
+    "sbom": "mkdir -p sbom && npm sbom --sbom-format cyclonedx --omit dev --package-lock-only > sbom/qc-platform.cdx.json",
     "check:ui": "tsx scripts/check_portal_ui.ts",
     "check:copy": "tsx scripts/check_copy.ts",
     "lint": "npm run --silent check:scripts && npm run --silent check:links && npm run --silent lint:py && npm run --silent lint:sh && npm run --silent lint:dead && npm run --silent format:check && npm run --silent check:api && npm run --silent lint:api",

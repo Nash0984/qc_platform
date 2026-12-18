@@ -146,6 +146,7 @@ The `dependency-check` step in `scripts/verify.sh` runs osv-scanner on `package-
 2. Put each exception in `osv-scanner.toml` with its reason. Give an ignored vulnerability an `ignoreUntil` date. Allow a copyleft license only for named packages, never for all packages.
 3. Use the npm version in `devEngines` in `package.json`. npm 12 runs no package install script unless `allowScripts` in `package.json` approves that package and version. Approve with `npm approve-scripts <package>` only when the package fails without its script. The web app's pnpm already skips install scripts.
 4. Pin a downloaded tool to its version and SHA-256, and a container image to its digest.
+5. Run `npm run sbom` for each release. It writes a CycloneDX 1.5 bill of materials of production packages to `sbom/qc-platform.cdx.json`, which git ignores. It lists each package with hashes, license and version, and names npm as the maker. It has no generation context field. The web app in `portal/` is not covered yet.
 
 ## Security headers
 

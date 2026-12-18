@@ -10,6 +10,7 @@
 import {useState} from 'react';
 import {api, canOpen, errText, loadMe, S} from '@/lib/api';
 import {Button} from '@/components/ui/button';
+import {PickField} from '@/components/app/form';
 import {toast} from 'sonner';
 import {
   PRACTICE_ROLE_LABELS,
@@ -82,26 +83,19 @@ export function PracticeSandboxBanner({
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <label
-          htmlFor="practice-role-select"
-          className="text-xs font-semibold text-muted-foreground"
-        >
-          Role
-        </label>
-        <select
+        <PickField
           id="practice-role-select"
-          aria-label="Simulated role perspective"
+          label="Simulated role perspective"
+          className="w-48"
+          placeholder={null}
           disabled={busy}
           value={activeRole}
-          onChange={e => void switchRole(e.target.value as PracticeSandboxRole)}
-          className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground"
-        >
-          {roles.map(role => (
-            <option key={role} value={role}>
-              {PRACTICE_ROLE_LABELS[role]}
-            </option>
-          ))}
-        </select>
+          onChange={v => void switchRole(v as PracticeSandboxRole)}
+          options={roles.map(role => ({
+            value: role,
+            label: PRACTICE_ROLE_LABELS[role],
+          }))}
+        />
         <Button
           type="button"
           variant="outline"
