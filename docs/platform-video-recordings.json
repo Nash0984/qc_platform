@@ -2,11 +2,11 @@
   "note": "Written by npm run videos:render-platform. recordedFrom is the commit the clip was recorded from.",
   "clips": {
     "01-overview": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/case/authorized_panel.tsx": "dcbe1810448691d1942025fb4a17707f7f57784e30cc33d874b1180c55f34d07",
         "portal/components/app/case/case_data.ts": "9fcac38c4a661190c3ba11e25c5dd66e6401a20de592cf356e5c584b87421c5c",
@@ -76,11 +76,11 @@
       }
     },
     "02-reviewer-submission": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/case/authorized_panel.tsx": "dcbe1810448691d1942025fb4a17707f7f57784e30cc33d874b1180c55f34d07",
         "portal/components/app/case/case_data.ts": "9fcac38c4a661190c3ba11e25c5dd66e6401a20de592cf356e5c584b87421c5c",
@@ -143,11 +143,11 @@
       }
     },
     "03-supervisory-clearance": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/case/authorized_panel.tsx": "dcbe1810448691d1942025fb4a17707f7f57784e30cc33d874b1180c55f34d07",
         "portal/components/app/case/case_data.ts": "9fcac38c4a661190c3ba11e25c5dd66e6401a20de592cf356e5c584b87421c5c",
@@ -210,11 +210,11 @@
       }
     },
     "04-casework": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/form.tsx": "78db9eb3f95f0bf0ea2f36066984585fa490149969206750bc35f9e8d26eec4b",
         "portal/components/app/jump_to.tsx": "d7522025548c5b944440a57f3f8cadcd16d19012abcbc3f872f320bd64e6e32b",
@@ -274,11 +274,11 @@
       }
     },
     "05-policy": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/form.tsx": "78db9eb3f95f0bf0ea2f36066984585fa490149969206750bc35f9e8d26eec4b",
         "portal/components/app/jump_to.tsx": "d7522025548c5b944440a57f3f8cadcd16d19012abcbc3f872f320bd64e6e32b",
@@ -359,11 +359,11 @@
       }
     },
     "06-quality": {
-      "recordedFrom": "c785cd0ecfcd57c1b6aab8fbf0c8a5dbecd2f859",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
       "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/form.tsx": "78db9eb3f95f0bf0ea2f36066984585fa490149969206750bc35f9e8d26eec4b",
         "portal/components/app/jump_to.tsx": "d7522025548c5b944440a57f3f8cadcd16d19012abcbc3f872f320bd64e6e32b",
@@ -418,11 +418,11 @@
       }
     },
     "07-performance": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/charts/bar_chart.tsx": "02ca041b75b12223f8323a6f0de185741a62dd8d0b1083c0517017e9351ac1fc",
         "portal/components/app/charts/chart_colors.ts": "c26a4af2f88ab9c3efddb7ab1f1730a1de2f440272009f70998f1a131e3b51f9",
@@ -481,12 +481,12 @@
       }
     },
     "08-administration": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
         "portal/components/app/account_notices.tsx": "d238b3866ebe097cd69562e73d306d0d262864fbdad0012fef4999860002f7a2",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/form.tsx": "78db9eb3f95f0bf0ea2f36066984585fa490149969206750bc35f9e8d26eec4b",
         "portal/components/app/jump_to.tsx": "d7522025548c5b944440a57f3f8cadcd16d19012abcbc3f872f320bd64e6e32b",
@@ -549,11 +549,11 @@
       }
     },
     "09-integrations-ai": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/case_eligibility_replay.tsx": "cc66076dd219f6f79d5b656b608bb7fb28171c8da7269d5c4caf22934d3770d4",
         "portal/components/app/form.tsx": "78db9eb3f95f0bf0ea2f36066984585fa490149969206750bc35f9e8d26eec4b",
@@ -613,11 +613,11 @@
       }
     },
     "10-reviewer-work-queue": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/case/authorized_panel.tsx": "dcbe1810448691d1942025fb4a17707f7f57784e30cc33d874b1180c55f34d07",
         "portal/components/app/case/case_data.ts": "9fcac38c4a661190c3ba11e25c5dd66e6401a20de592cf356e5c584b87421c5c",
@@ -690,11 +690,11 @@
       }
     },
     "11-policy-reader": {
-      "recordedFrom": "e73272dede6e3651740b4c4497a7cf9a12662599",
-      "recordedOn": "2026-12-16",
+      "recordedFrom": "ada954c32e73374d6158c606dbc65f596b862f0d",
+      "recordedOn": "2026-12-17",
       "files": {
         "portal/app.tsx": "0e575aba9577c2acb2c7d5d2cca25e7c9d76b2aaf00448e9775598e8fe037e75",
-        "portal/components/app/auth.tsx": "3d0dbd1869c3bbb6aec2d0b9a621a345b3194ea486642208c5767999329dbaae",
+        "portal/components/app/auth.tsx": "6e856e1860192117a3e337e4c2d7b349efa7846623271d8cbda5f06de29ee640",
         "portal/components/app/bits.tsx": "c2c846e8191b7db18810267613b0d8e9b77ae8e07460c47bf49b9a4d978c2140",
         "portal/components/app/form.tsx": "78db9eb3f95f0bf0ea2f36066984585fa490149969206750bc35f9e8d26eec4b",
         "portal/components/app/jump_to.tsx": "d7522025548c5b944440a57f3f8cadcd16d19012abcbc3f872f320bd64e6e32b",
