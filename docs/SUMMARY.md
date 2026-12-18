@@ -11,6 +11,7 @@
 ## Sign-in and accounts
 
 - [Authentication design](AUTH_DESIGN.md)
+- [Accessibility conformance report (draft)](ACCESSIBILITY_CONFORMANCE.md)
 - [Identity assurance levels (NIST SP 800-63-4)](IDENTITY_ASSURANCE_800_63_4.md)
 - [Account management](ACCOUNT_MANAGEMENT.md)
 - [Accounts from the identity provider](PROVISIONING.md)
