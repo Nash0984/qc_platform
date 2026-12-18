@@ -79,7 +79,9 @@ export function summarizeRuleCoverage(
   tree: JurisdictionTree,
   asOf: string,
 ): RuleCoverageSummary {
-  const programs = [...new Set(records.map(r => r.program))].sort();
+  const programs = [...new Set(records.map(r => r.program))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const jurisdictions = tree.all().sort((a, b) => a.name.localeCompare(b.name));
   const jurisdictionIds = new Set(
     jurisdictions.map(jurisdiction => jurisdiction.id.toUpperCase()),

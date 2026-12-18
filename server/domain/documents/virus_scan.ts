@@ -62,7 +62,9 @@ function instream(bytes: Buffer): Buffer {
 
 /** What one clamd reply means. Anything but a clear OK or FOUND counts as no answer. */
 export function readReply(reply: string): ScanResult {
-  const line = reply.replace(/\0+$/, '').trim();
+  let raw = reply;
+  while (raw.endsWith('\0')) raw = raw.slice(0, -1);
+  const line = raw.trim();
   if (CLEAN.test(line)) return {outcome: 'clean'};
   const found = FOUND.exec(line);
   return found

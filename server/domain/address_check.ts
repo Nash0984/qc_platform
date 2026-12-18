@@ -32,7 +32,7 @@ export const testAddressProvider: AddressCheckProvider = {
   name: 'test-addresses',
   async check(address) {
     if (address.includes('[OUTAGE]')) throw new Error('service unavailable');
-    const moved = /\[MOVED:\s*([^\]]+)\]/.exec(address);
+    const moved = /\[MOVED:[ \t]*([^[\]]+)\]/.exec(address);
     if (moved) return {result: 'moved', correctedAddress: moved[1].trim()};
     if (address.includes('[UNDELIVERABLE]')) return {result: 'undeliverable'};
     return {result: 'ok'};

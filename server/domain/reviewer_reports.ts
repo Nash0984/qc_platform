@@ -263,7 +263,7 @@ export class ReviewerReportService {
           (months[m] ??= {submitted: 0, returned: 0, days: []}).returned++;
       }
     const rows = Object.keys(months)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map(m => ({
         month: m,
         submitted: months[m].submitted,

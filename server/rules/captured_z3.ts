@@ -322,7 +322,7 @@ function sourceCitation(
 ): string | null {
   const explicit = sourceString(record, payload, 'statutoryCitation');
   if (explicit) return explicit;
-  const citation = title?.match(/\(([^()]*§[^()]*)\)/u)?.[1]?.trim();
+  const citation = title?.match(/\(([^()§]*§[^()]*)\)/u)?.[1]?.trim();
   return citation === '' ? null : (citation ?? null);
 }
 

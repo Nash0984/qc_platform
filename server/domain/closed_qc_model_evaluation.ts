@@ -97,12 +97,14 @@ export async function evaluateClosedQcVersion(
     skipped: labelled.skipped,
     featureDrift: evaluateFeatureDrift(baselineCases, cases),
     ongoingFairness: evaluateOngoingFairness(cases, index),
-    months: [...new Set(cases.map(c => c.month))].sort().map(month => ({
-      month,
-      metrics: backtest(
-        cases.filter(c => c.month === month),
-        index,
-      ),
-    })),
+    months: [...new Set(cases.map(c => c.month))]
+      .sort((a, b) => a.localeCompare(b))
+      .map(month => ({
+        month,
+        metrics: backtest(
+          cases.filter(c => c.month === month),
+          index,
+        ),
+      })),
   };
 }

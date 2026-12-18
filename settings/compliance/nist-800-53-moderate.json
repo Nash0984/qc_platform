@@ -713,7 +713,7 @@
       "family": "SA",
       "title": "Developer testing and evaluation",
       "status": "partial",
-      "how": "The CircleCI pipeline and explicit local verification run automated tests, type checks, linting, secret scanning, and dependency and license checks. The repository has no dedicated static application security testing step.",
+      "how": "Explicit local verification runs automated tests, type checks, linting, secret scanning, and dependency and license checks. SonarQube Cloud provides static application security testing.",
       "evidence": [
         {
           "type": "code",
@@ -725,7 +725,7 @@
         },
         {
           "type": "code",
-          "ref": ".circleci/config.yml"
+          "ref": "sonar-project.properties"
         }
       ]
     },

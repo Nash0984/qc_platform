@@ -40,10 +40,10 @@ interface SourceOccurrencesIndex {
 }
 
 const DATE_CONST_RE =
-  /(?:^|\n)\s*(?:export\s+)?const\s+([A-Z][A-Z0-9_]{1,80})\s*(?::\s*Date)?\s*=\s*new\s+Date\(\s*['"](\d{4}-\d{2}-\d{2})['"]\s*\)/g;
+  /^[ \t]*(?:export[ \t]+)?const[ \t]+([A-Z][A-Z0-9_]{1,80})[ \t]*(?::[ \t]*Date)?[ \t]*=[ \t]*new[ \t]+Date\([ \t]*['"](\d{4}-\d{2}-\d{2})['"][ \t]*\)/gm;
 
 const INT_CONST_RE =
-  /(?:^|\n)\s*(?:export\s+)?const\s+([A-Z][A-Z0-9_]{1,80})\s*(?::\s*number)?\s*=\s*(-?\d[\d_]*)\s*(?:;|\/\/|$)/g;
+  /^[ \t]*(?:export[ \t]+)?const[ \t]+([A-Z][A-Z0-9_]{1,80})[ \t]*(?::[ \t]*number)?[ \t]*=[ \t]*(-?\d[\d_]*)[ \t]*(?:;|\/\/|$)/gm;
 
 const SNIPPET_EFFECTIVE_DATE_CONST_RE =
   /\beffectiveDate\s*:\s*([A-Z][A-Z0-9_]{1,80})\b/;
@@ -137,10 +137,13 @@ function loadConstants(): CapturedSourceConstants {
       const [[value, bodies]] = [...byValue.entries()];
       unanimousDates.set(name, {
         value,
-        sourceBodySha256s: [...bodies].sort(),
+        sourceBodySha256s: [...bodies].sort((a, b) => a.localeCompare(b)),
       });
     } else {
-      conflictingDates.set(name, [...byValue.keys()].sort());
+      conflictingDates.set(
+        name,
+        [...byValue.keys()].sort((a, b) => a.localeCompare(b)),
+      );
     }
   }
 
@@ -151,7 +154,7 @@ function loadConstants(): CapturedSourceConstants {
       const [[value, bodies]] = [...byValue.entries()];
       unanimousIntegers.set(name, {
         value,
-        sourceBodySha256s: [...bodies].sort(),
+        sourceBodySha256s: [...bodies].sort((a, b) => a.localeCompare(b)),
       });
     } else {
       conflictingIntegers.set(

@@ -31,7 +31,7 @@ export const MEMBER_COLUMNS = ['case_no', 'seq', 'age', 'disabled', 'abawd'];
 function stream(seed: string) {
   let i = 0;
   return (n: number) =>
-    parseInt(
+    Number.parseInt(
       createHash('sha256').update(`${seed}:${i++}`).digest('hex').slice(0, 8),
       16,
     ) % n;

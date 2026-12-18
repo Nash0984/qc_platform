@@ -587,7 +587,13 @@ export class SecondLookEvidenceService {
     const sha = createHash('sha256')
       .update(
         JSON.stringify(
-          cases.map(c => [c.key, c.month, c.error, c.errorDollars]).sort(),
+          cases
+            .map(c => [c.key, c.month, c.error, c.errorDollars])
+            .sort(
+              (a, b) =>
+                String(a[0]).localeCompare(String(b[0])) ||
+                String(a[1]).localeCompare(String(b[1])),
+            ),
         ),
       )
       .digest('hex');

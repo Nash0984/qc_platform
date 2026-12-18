@@ -69,7 +69,8 @@ def verify_git_archive(raw, tree):
                 raise ValueError("Duplicate relative archive path")
             relative_paths.add(path)
             git_sha = hashlib.sha1(
-                b"blob " + str(len(body)).encode() + b"\0" + body
+                b"blob " + str(len(body)).encode() + b"\0" + body,
+                usedforsecurity=False,
             ).hexdigest()
             if by_path.get(path, {}).get("sha") != git_sha:
                 raise ValueError(

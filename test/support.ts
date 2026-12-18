@@ -635,5 +635,5 @@ export async function foreignKeysFrom(prefixes: string[]): Promise<string[]> {
   return rows
     .filter(x => prefixes.some(p => x.t.startsWith(p)))
     .map(x => `${x.t} -> ${x.r}`)
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 }

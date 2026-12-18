@@ -121,7 +121,11 @@ export default function Rules() {
           </TabsContent>
         )}
         <TabsContent value="try">
-          <TryIt ids={[...new Set(data.rows.map(r => r.id))].sort()} />
+          <TryIt
+            ids={[...new Set(data.rows.map(r => r.id))].sort((a, b) =>
+              a.localeCompare(b),
+            )}
+          />
         </TabsContent>
         {canSee && (
           <TabsContent value="changes">

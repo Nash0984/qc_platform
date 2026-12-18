@@ -319,6 +319,6 @@ async function explain(
     named
       .filter(x => x.startsWith(prefix))
       .map(x => x.slice(prefix.length))
-      .sort();
+      .sort((a, b) => a.localeCompare(b));
   return {rules: pick(RULE), facts: pick(FACT)};
 }

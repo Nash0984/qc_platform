@@ -520,8 +520,8 @@ export function compile(
     targets: out,
     codes: w.strings,
     ruleSetHash,
-    rulesUsed: [...w.used.keys()].sort(),
-    missing: [...w.missing].sort(),
+    rulesUsed: [...w.used.keys()].sort((a, b) => a.localeCompare(b)),
+    missing: [...w.missing].sort((a, b) => a.localeCompare(b)),
     named: w.named,
   };
 }

@@ -10,7 +10,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # The pinned Python tools live in .venv (npm run tools:python).
-if [ -d .venv/bin ]; then PATH="$PWD/.venv/bin:$PATH"; fi
+if [[ -d .venv/bin ]]; then PATH="$PWD/.venv/bin:$PATH"; fi
 part="${1:-all}"
 shard="${2:-}"
 coverage_file="${3:-}"
@@ -30,7 +30,7 @@ esac
 OUT="$(mktemp -d)"
 normalize_junit() {
   local file="${TEST_RESULTS_FILE:-}"
-  [ -n "$file" ] && [ -s "$file" ] || return 0
+  [[ -n "$file" ]] && [[ -s "$file" ]] || return 0
   # Node's built-in junit reporter places top-level test() calls directly under <testsuites>;
   # CircleCI's store_test_results requires every <testcase> to live inside a <testsuite>.
   python3 -I - "$file" <<'PY'
@@ -89,11 +89,11 @@ step() { # name, seconds, command...
   else
     local code=$?
     echo "FAIL  $name (exit $code, $((SECONDS - t0))s)"
-    [ "$code" -eq 124 ] && echo "-- stopped at the $secs s time limit while the step was still running; the last lines below show how far it got"
+    [[ "$code" -eq 124 ]] && echo "-- stopped at the $secs s time limit while the step was still running; the last lines below show how far it got"
     # Each failed test prints "not ok" in TAP, then its error in a block that ends with "...". TODO and SKIP lines are not failures.
     local failed
     failed=$(grep -E '^ *not ok' "$OUT/$name.log" | grep -cvE '# (TODO|SKIP)')
-    if [ "$failed" -gt 0 ]; then
+    if [[ "$failed" -gt 0 ]]; then
       echo "-- $failed failed (tests and the suites that hold them):"
       # The block ends at "..." indented 2 more than its "not ok" line; an assert diff can hold a bare "..." of its own.
       awk '/^ *not ok/ && !/# (TODO|SKIP)/ { show = 1; match($0, /^ */); end = substr($0, 1, RLENGTH) "  ..." } show { print } show && $0 == end { show = 0 }' "$OUT/$name.log"
@@ -122,7 +122,7 @@ osv_check() {
     ;;
   esac
   local bin="$dir/osv-scanner-$OSV_SCANNER_VERSION-$arch"
-  if [ ! -x "$bin" ]; then
+  if [[ ! -x "$bin" ]]; then
     mkdir -p "$dir" || return 1
     curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --output "$bin.download" \
       "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_${arch}" || return 1
@@ -135,7 +135,7 @@ osv_check() {
 # step runs its command through timeout, which cannot call a shell function, so the function and its settings are exported for bash -c.
 export OSV_SCANNER_VERSION OSV_SCANNER_SHA256_AMD64 OSV_SCANNER_SHA256_ARM64 ALLOWED_LICENSES
 export -f osv_check
-if [ "$part" != tests ]; then
+if [[ "$part" != tests ]]; then
   step "doc-links" 120 npm run --silent check:links
   for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {
     echo "FAIL  lint: $tool is not installed (npm run tools:python)"
@@ -159,7 +159,7 @@ if [ "$part" != tests ]; then
   # The portal package's own build typechecks it (tsc -b) and writes public/, which git ignores.
   step "build-web" 300 npm run --silent build
 fi
-if [ "$part" = checks ]; then
+if [[ "$part" = checks ]]; then
   echo "verify: all checks passed (tests not run)"
   exit 0
 fi
@@ -167,23 +167,23 @@ fi
 # One part of 3 on a Postgres server took at most 369 s on a prior CI run, so a part gets 460 s. With the coverage report it took 445 s, so a part with coverage gets 560 s, about 25 percent over. A part on the embedded database is not measured and keeps the full-run limit.
 # A full run now writes coverage (about 25 percent slower: 445 s against 367 s for one part with and without it), so its limits are 1550 s on the embedded database and 900 s on a Postgres server.
 tests_secs=1240
-[ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=720
-[ "$part" = all ] && tests_secs=1550
-[ "$part" = all ] && [ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=900
-[ -n "${TEST_DATABASE_URL:-}" ] && [ -n "$shard" ] && tests_secs=460
-[ -n "${TEST_DATABASE_URL:-}" ] && [ -n "$shard" ] && [ -n "$coverage_file" ] && tests_secs=560
+[[ -n "${TEST_DATABASE_URL:-}" ]] && tests_secs=720
+[[ "$part" = all ]] && tests_secs=1550
+[[ "$part" = all ]] && [[ -n "${TEST_DATABASE_URL:-}" ]] && tests_secs=900
+[[ -n "${TEST_DATABASE_URL:-}" ]] && [[ -n "$shard" ]] && tests_secs=460
+[[ -n "${TEST_DATABASE_URL:-}" ]] && [[ -n "$shard" ]] && [[ -n "$coverage_file" ]] && tests_secs=560
 # The counts below are read from TAP output. Node 23 and later print the spec format by default, also when stdout is not a terminal, so ask for TAP on stdout.
 # A --test-reporter already in NODE_OPTIONS is removed first: Node needs one destination per reporter.
 node_options=$(printf '%s' "${NODE_OPTIONS:-}" | sed -E 's/--test-reporter(-destination)?(=| )[^ ]+//g')
-[ -n "$shard" ] && node_options="$node_options --test-shard=$shard"
+[[ -n "$shard" ]] && node_options="$node_options --test-shard=$shard"
 reporters="--test-reporter=tap --test-reporter-destination=stdout"
 # Coverage comes from c8 (the test:coverage script), which reads V8's coverage and the source maps tsx writes, so lines are TypeScript lines. Node's own --experimental-test-coverage marks lines of a function that never ran as covered without --enable-source-maps, and with it writes "undefined" line numbers that diff-cover cannot read (Node 24.22.2 and 26.13.0, measured 2026-10-30). c8 writes coverage/lcov.info with repository-relative paths; the file is moved to the path given.
 # A full run (no part given) always writes coverage/lcov.info, so the changed-line coverage check below can read it.
-[ "$part" = all ] && [ -z "$coverage_file" ] && coverage_file=coverage/lcov.info
+[[ "$part" = all ]] && [[ -z "$coverage_file" ]] && coverage_file=coverage/lcov.info
 test_script="test"
-[ -n "$coverage_file" ] && test_script=test:coverage && mkdir -p "$(dirname "$coverage_file")"
+[[ -n "$coverage_file" ]] && test_script=test:coverage && mkdir -p "$(dirname "$coverage_file")"
 # A JUnit report lets CI list each test with its result and time (Node docs, "Test runner", junit reporter). TEST_RESULTS_FILE names the file; unset, none is written.
-if [ -n "${TEST_RESULTS_FILE:-}" ]; then
+if [[ -n "${TEST_RESULTS_FILE:-}" ]]; then
   mkdir -p "$(dirname "$TEST_RESULTS_FILE")"
   reporters="$reporters --test-reporter=junit --test-reporter-destination=$TEST_RESULTS_FILE"
 fi
@@ -195,9 +195,9 @@ grep -q "^# fail 0" "$OUT/tests.log" || {
   echo "FAIL  tests reported failures"
   exit 1
 }
-if [ -n "$coverage_file" ] && [ "$coverage_file" != coverage/lcov.info ]; then mv coverage/lcov.info "$coverage_file"; fi
+if [[ -n "$coverage_file" ]] && [[ "$coverage_file" != coverage/lcov.info ]]; then mv coverage/lcov.info "$coverage_file"; fi
 # Changed-line coverage: the lines this branch adds or changes, compared with origin/main, must be at least 90 percent covered (Google Testing Blog, "Code coverage best practices", August 2020). On main the diff is empty and the check passes.
-if [ "$part" = all ]; then
+if [[ "$part" = all ]]; then
   command -v diff-cover >/dev/null 2>&1 || {
     echo "FAIL  coverage-check: diff-cover is not installed (npm run tools:python)"
     exit 1

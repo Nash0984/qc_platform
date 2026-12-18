@@ -9,7 +9,7 @@
  * Data handled: reads package.json, the merge gate script and the file list from git; no personal data.
  * Access: run by a developer, the test suite or CI from the repository root; needs read access and no credentials.
  */
-import {execSync} from 'node:child_process';
+import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
 import {dirname, extname, join, normalize} from 'node:path';
 
@@ -71,7 +71,9 @@ interface Problem {
 
 /** Tracked and untracked (not ignored) files under the script folders. */
 export function scriptFiles(): string[] {
-  return execSync('git ls-files -co --exclude-standard', {encoding: 'utf8'})
+  return execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {
+    encoding: 'utf8',
+  })
     .split('\n')
     .filter(
       f =>

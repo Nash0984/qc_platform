@@ -134,7 +134,7 @@ def sheets(path: Path):
 def values(row: dict) -> dict[str, str]:
     """Index captured text by its original spreadsheet column reference."""
     return {
-        re.sub(r"\d+$", "", c["cell"]): c["value"] or "" for c in row["cells"]
+        c["cell"].rstrip("0123456789"): c["value"] or "" for c in row["cells"]
     }
 
 

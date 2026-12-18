@@ -101,7 +101,7 @@ function stableJson(value: unknown): string {
   if (value && typeof value === 'object') {
     const rec = value as Record<string, unknown>;
     return `{${Object.keys(rec)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map(k => `${JSON.stringify(k)}:${stableJson(rec[k])}`)
       .join(',')}}`;
   }
@@ -166,7 +166,7 @@ export function buildQcCalibrationDigest(input: {
 }): SignedQcCalibrationDigest {
   const known = input.cases.filter(elementOutcomeKnown);
   const unknownElementReviews = input.cases.length - known.length;
-  const months = known.map(c => c.month).sort();
+  const months = known.map(c => c.month).sort((a, b) => a.localeCompare(b));
   const samplePeriodStart = months[0] ?? null;
   const samplePeriodEnd = months.at(-1) ?? null;
 

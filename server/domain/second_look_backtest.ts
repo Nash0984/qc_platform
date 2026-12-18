@@ -190,7 +190,9 @@ export function backtest(
 export function holdOutLatestYear(
   cases: readonly LabelledCase[],
 ): {train: LabelledCase[]; holdout: LabelledCase[]; year: string} | null {
-  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort();
+  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   if (years.length < 2) return null;
   const year = years[years.length - 1];
   return {

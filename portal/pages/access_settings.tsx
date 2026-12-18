@@ -303,7 +303,9 @@ export default function AccessSettings() {
                     >
                       <p className="wrap-break-word text-sm">
                         <Perms
-                          list={[...data.effective[r].permissions].sort()}
+                          list={[...data.effective[r].permissions].sort(
+                            (a, b) => a.localeCompare(b),
+                          )}
                         />
                       </p>
                     </Disclosure>
@@ -354,7 +356,7 @@ export default function AccessSettings() {
             value={role}
             onChange={pick}
             options={Object.keys(data.effective)
-              .sort()
+              .sort((a, b) => a.localeCompare(b))
               .map(r => ({value: r, label: roleName(r)}))}
             className="max-w-sm"
           />

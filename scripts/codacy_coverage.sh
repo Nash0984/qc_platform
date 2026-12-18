@@ -17,11 +17,11 @@ version=14.1.3
 linux_sha512=73a6c93fc5db509fd0423d6e545759c3f61d8360ee12054e32a9277daab6add0da6c6639248f6ed6c0042366440293ebc0b6144325aef52c5d3d4b230d65eb17
 jar_sha512=551d495c3eb306c6948511e074d6fa60f35191beb33296b016214ae3803450a5f49149ac305a6c88a89f4db89ed97938566db156b940a900774b7a1e191c2d5d
 
-if [ "$#" -eq 0 ]; then
+if [[ "$#" -eq 0 ]]; then
   echo "usage: codacy_coverage.sh <lcov file>..." >&2
   exit 2
 fi
-if [ -z "${CODACY_PROJECT_TOKEN:-}" ]; then
+if [[ -z "${CODACY_PROJECT_TOKEN:-}" ]]; then
   echo "CODACY_PROJECT_TOKEN is not set, so no coverage was sent to Codacy." >&2
   exit 0
 fi
@@ -38,7 +38,7 @@ fetch() {
   curl -fsSL --retry 2 -o "$1" "$2" || skip "could not download the reporter from $2"
 }
 base="https://github.com/codacy/codacy-coverage-reporter/releases/download/${version}"
-if [ "$(uname -m)" = x86_64 ]; then
+if [[ "$(uname -m)" = x86_64 ]]; then
   bin="$work/codacy-coverage-reporter"
   fetch "$bin" "$base/codacy-coverage-reporter-linux"
   echo "${linux_sha512}  $bin" | sha512sum -c -

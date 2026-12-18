@@ -209,7 +209,7 @@ export class AccessSettingsService {
         ...Object.values(this.baseRoles).flatMap(r => r.permissions),
         ...OPTIONAL_PERMISSIONS,
       ]),
-    ].sort();
+    ].sort((a, b) => a.localeCompare(b));
     return {
       catalog,
       baseline: this.baseRoles,

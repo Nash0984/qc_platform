@@ -554,7 +554,7 @@ test(
             );
           return;
         }
-        const key = route.replace(/^\/+|\/+$/g, '');
+        const key = route.split('/').filter(Boolean).join('/');
         const destination = PAGES.find(candidate => candidate.key === key);
         assert.ok(
           destination,

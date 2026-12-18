@@ -236,23 +236,24 @@ export function evalExpr(e: Expr, env: Env): unknown {
 /** Facts and rule ids an expression reads, for lint and for the trace. */
 export function reads(
   e: Expr,
-  out = {facts: new Set<string>(), refs: new Set<string>()},
-) {
-  if (typeof e !== 'object' || e === null) return out;
-  if ('fact' in e) out.facts.add(e.fact);
-  else if ('ref' in e) out.refs.add(e.ref);
-  else if ('field' in e) reads(e.field, out);
+  out?: {facts: Set<string>; refs: Set<string>},
+): {facts: Set<string>; refs: Set<string>} {
+  const target = out ?? {facts: new Set<string>(), refs: new Set<string>()};
+  if (typeof e !== 'object' || e === null) return target;
+  if ('fact' in e) target.facts.add(e.fact);
+  else if ('ref' in e) target.refs.add(e.ref);
+  else if ('field' in e) reads(e.field, target);
   else {
-    if ('args' in e) for (const a of e.args as Expr[]) reads(a, out);
+    if ('args' in e) for (const a of e.args as Expr[]) reads(a, target);
     if ('of' in e) {
-      reads(e.of, out);
-      reads(e.rate, out);
+      reads(e.of, target);
+      reads(e.rate, target);
     }
     if ('table' in e) {
-      out.refs.add(e.table);
-      reads(e.key, out);
+      target.refs.add(e.table);
+      reads(e.key, target);
     }
-    if ('addl' in e) out.refs.add(e.addl);
+    if ('addl' in e) target.refs.add(e.addl);
   }
-  return out;
+  return target;
 }

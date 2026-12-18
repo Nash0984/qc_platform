@@ -15,7 +15,7 @@ function mix(hex: string, target: 0 | 255, amount: number) {
     .slice(1)
     .match(/.{2}/g)!
     .map(channel =>
-      Math.round(parseInt(channel, 16) * (1 - amount) + target * amount)
+      Math.round(Number.parseInt(channel, 16) * (1 - amount) + target * amount)
         .toString(16)
         .padStart(2, '0'),
     )

@@ -905,8 +905,13 @@ async function main() {
     record: Record<string, unknown>;
     occurrence: RuleOccurrence;
   }[] = [];
-  for (const [revision, branches] of [...revisionBranches.entries()].sort()) {
-    const result = await extractRevision(revision, branches.sort());
+  for (const [revision, branches] of [...revisionBranches.entries()].sort(
+    (a, b) => a[0].localeCompare(b[0]),
+  )) {
+    const result = await extractRevision(
+      revision,
+      branches.sort((a, b) => a.localeCompare(b)),
+    );
     families.push(...result.families);
     allRecords.push(...result.records);
   }

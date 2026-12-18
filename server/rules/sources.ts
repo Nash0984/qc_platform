@@ -62,7 +62,7 @@ const ENTITIES: Record<string, string> = {
 function decode(s: string): string {
   return s
     .replace(/&#x([0-9a-f]+);/gi, (_, h) =>
-      String.fromCodePoint(parseInt(h, 16)),
+      String.fromCodePoint(Number.parseInt(h, 16)),
     )
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
     .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m);
@@ -85,7 +85,7 @@ export function documentText(doc: SourceDocument, dir = sourcesDir()): string {
   const file = doc.textFile ?? doc.file!;
   const raw = readFileSync(join(dir, file), 'utf8');
   return normalizeText(
-    file.endsWith('.xml') ? decode(raw.replace(/<[^>]+>/g, ' ')) : raw,
+    file.endsWith('.xml') ? decode(raw.replace(/<[^<>]+>/g, ' ')) : raw,
   );
 }
 

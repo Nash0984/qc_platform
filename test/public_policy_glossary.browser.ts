@@ -169,7 +169,10 @@ test('signed-out visitors can read public definitions without receiving private 
   const glossary = JSON.parse(responseText) as PublicPolicyGlossary;
   assert.equal(response.headers()['set-cookie'], undefined);
   assert.equal((await response.request().allHeaders()).cookie, undefined);
-  assert.deepEqual(Object.keys(glossary).sort(), ['brand', 'terms']);
+  assert.deepEqual(
+    Object.keys(glossary).sort((a, b) => a.localeCompare(b)),
+    ['brand', 'terms'],
+  );
   assert.equal(glossary.brand.product, productName);
   assert.equal(glossary.brand.agency, e.cfg.brand.agency);
   assert.equal(glossary.terms.length, 14);
@@ -196,12 +199,10 @@ test('signed-out visitors can read public definitions without receiving private 
     'Verification requirement': 'pay stubs as proof',
   };
   for (const entry of glossary.terms) {
-    assert.deepEqual(Object.keys(entry).sort(), [
-      'definition',
-      'key',
-      'sources',
-      'term',
-    ]);
+    assert.deepEqual(
+      Object.keys(entry).sort((a, b) => a.localeCompare(b)),
+      ['definition', 'key', 'sources', 'term'],
+    );
     const sharedTerm = entry.term.toLowerCase().replaceAll(' ', '_');
     const sharedDefinition = inventoryTermDefinition(
       'kind',
@@ -223,7 +224,10 @@ test('signed-out visitors can read public definitions without receiving private 
     }
     assert.ok(entry.sources.length);
     for (const source of entry.sources) {
-      assert.deepEqual(Object.keys(source).sort(), ['label', 'url']);
+      assert.deepEqual(
+        Object.keys(source).sort((a, b) => a.localeCompare(b)),
+        ['label', 'url'],
+      );
       const url = new URL(source.url);
       assert.equal(url.origin, 'https://www.ecfr.gov');
       assert.equal(url.search, '');
@@ -282,12 +286,12 @@ test('signed-out visitors can read public definitions without receiving private 
     );
   }
   assert.deepEqual(
-    [...observedApis].sort(),
+    [...observedApis].sort((a, b) => a.localeCompare(b)),
     [
       DESIGN_SYSTEMS_PATH,
       '/api/config/public',
       PUBLIC_POLICY_GLOSSARY_API,
-    ].sort(),
+    ].sort((a, b) => a.localeCompare(b)),
   );
   assert.deepEqual(errors, []);
 

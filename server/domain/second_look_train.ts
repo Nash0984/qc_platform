@@ -119,7 +119,7 @@ const holds = (c: LabelledCase, k: Condition): boolean => {
 const text = (cs: Condition[]) =>
   cs.map(k => `${k.feature} ${k.op} ${k.value}`).join(' & ');
 const months = (cs: readonly LabelledCase[]) =>
-  [...new Set(cs.map(c => c.month))].sort();
+  [...new Set(cs.map(c => c.month))].sort((a, b) => a.localeCompare(b));
 const rate = (cs: readonly LabelledCase[]) =>
   cs.length ? cs.filter(c => c.error).length / cs.length : null;
 

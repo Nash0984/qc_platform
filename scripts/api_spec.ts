@@ -94,7 +94,9 @@ if (process.argv[1]?.endsWith('api_spec.ts')) {
   const doc = await buildContract();
   const text = await contractText(doc);
   let total = 0;
-  for (const [tag, t] of [...coverage(doc)].sort()) {
+  for (const [tag, t] of [...coverage(doc)].sort((a, b) =>
+    a[0].localeCompare(b[0]),
+  )) {
     total += t.ops;
     console.log(
       `${tag.padEnd(14)} ${String(t.ops).padStart(4)} operations, ${t.request} with request schema, ${t.reply} with reply schema`,

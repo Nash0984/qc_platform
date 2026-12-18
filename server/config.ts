@@ -42,12 +42,14 @@ const USWDS_COLORS = new Set<string>(
     ) as {colors: string[]}
   ).colors,
 );
-export const USWDS_SYSTEM_COLORS = [...USWDS_COLORS].sort();
+export const USWDS_SYSTEM_COLORS = [...USWDS_COLORS].sort((a, b) =>
+  a.localeCompare(b),
+);
 function contrastAgainstWhite(value: string) {
   const [r, g, b] = value
     .slice(1)
     .match(/.{2}/g)!
-    .map(hex => parseInt(hex, 16) / 255)
+    .map(hex => Number.parseInt(hex, 16) / 255)
     .map(channel =>
       channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
     );

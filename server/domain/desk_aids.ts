@@ -155,7 +155,7 @@ export function generateDeskAid(i: {
       ),
     )
     .map(p => `${p.book}|${p.edition}|${p.section}|${p.hash}`)
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   const edition = sha(
     JSON.stringify({
       rules: entries.map(e => [e.ruleId, e.ruleEdition ?? 'none']),

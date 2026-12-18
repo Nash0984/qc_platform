@@ -517,7 +517,7 @@ export function deliveredListNames(dir: string): string[] {
   const m = JSON.parse(readFileSync(join(dir, 'MANIFEST.json'), 'utf8')) as {
     sha256?: Record<string, string>;
   };
-  return Object.keys(m.sha256 ?? {}).sort();
+  return Object.keys(m.sha256 ?? {}).sort((a, b) => a.localeCompare(b));
 }
 
 /** Where the delivered rule lists and their manifest live. */
@@ -677,7 +677,7 @@ export function secondLookIndexed(
     return {
       status: 'unavailable',
       reason: 'rule_inputs_unavailable',
-      needs: [...needs].sort(),
+      needs: [...needs].sort((a, b) => a.localeCompare(b)),
     };
   return {status: 'not_flagged'};
 }

@@ -413,7 +413,7 @@ function SourceInventoryAssetsContent({
           >
             <option value="all">All asset types</option>
             {Object.keys(data.supplemental.byKind)
-              .sort()
+              .sort((a, b) => a.localeCompare(b))
               .map(kind => (
                 <option key={kind} value={kind}>
                   {readable(kind)}

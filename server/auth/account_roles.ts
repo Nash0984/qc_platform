@@ -54,7 +54,7 @@ export async function rolesOf(
 
 /** The account's roles as role_grant_requests.roles_at_request keeps them: a sorted JSON list, so two sets compare as text. */
 export function roleSet(resources: AuthResources, roles: string[]): string {
-  return JSON.stringify([...roles].sort());
+  return JSON.stringify([...roles].sort((a, b) => a.localeCompare(b)));
 }
 
 /** Whether giving the account `newRoles` (or turning it off, when not given) would leave fewer than two people to receive security notices (NIST 800-53 AC-2(12)(b)). */

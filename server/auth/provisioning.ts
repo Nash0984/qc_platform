@@ -94,7 +94,7 @@ export class Provisioning {
       for (const r of this.cfg.auth.idpRoleMapping.map[g] ?? []) want.add(r);
     const roles: string[] = [];
     const withheld: RoleResult['withheld'] = [];
-    for (const r of [...want].sort()) {
+    for (const r of [...want].sort((a, b) => a.localeCompare(b))) {
       const def = this.cfg.roles[r];
       if (r === 'software_owner')
         withheld.push({
@@ -142,10 +142,10 @@ export class Provisioning {
       )
     )
       .map(r => r.role_id)
-      .sort();
+      .sort((a, b) => a.localeCompare(b));
     // Provider groups cannot grant ownership, but an already claimed owner keeps it.
     const effective = cur.includes('software_owner')
-      ? [...roles, 'software_owner'].sort()
+      ? [...roles, 'software_owner'].sort((a, b) => a.localeCompare(b))
       : roles;
     if (cur.join(',') !== effective.join(','))
       await this.auth.setRoles(userId, roles, via, true);

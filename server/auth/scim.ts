@@ -83,7 +83,7 @@ const bool = (v: unknown, field: string): boolean => {
   if (v === false || v === 'false' || v === 'False') return false;
   throw bad(`${field} must be true or false`);
 };
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 /** A JSON object read from a request body. Any other value reads as an empty object, so a missing key gives undefined. */
 const json = (v: unknown): Record<string, unknown> =>
   v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};

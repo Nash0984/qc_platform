@@ -37,7 +37,7 @@ const canonical = value =>
           ? value.map(v => JSON.parse(canonical(v)))
           : Object.fromEntries(
               Object.keys(value)
-                .sort()
+                .sort((a, b) => a.localeCompare(b))
                 .map(k => [k, JSON.parse(canonical(value[k]))]),
             )
         : value,
@@ -76,12 +76,16 @@ export function classifyRow(row) {
     typeof row.kind === 'string' &&
     Number.isSafeInteger(row.bytes) &&
     row.bytes >= 0 &&
-    Object.keys(row).sort().join() === 'bytes,kind,path'
+    Object.keys(row)
+      .sort((a, b) => a.localeCompare(b))
+      .join() === 'bytes,kind,path'
   ) {
     return 'path_metadata';
   }
   if (
-    Object.keys(row).sort().join() === 'data,type' &&
+    Object.keys(row)
+      .sort((a, b) => a.localeCompare(b))
+      .join() === 'data,type' &&
     typeof row.type === 'string' &&
     object(row.data) &&
     ['begin', 'end', 'match', 'context', 'summary'].includes(row.type)
@@ -184,7 +188,12 @@ async function main(check) {
     }
     if (sheetRows.has(n.id)) {
       const cells = Object.fromEntries(
-        n.value.cells.map(c => [c.cell.replace(/\d+$/, ''), c.value]),
+        n.value.cells.map(c => {
+          let end = c.cell.length;
+          while (end > 0 && c.cell[end - 1] >= '0' && c.cell[end - 1] <= '9')
+            end--;
+          return [c.cell.slice(0, end), c.value];
+        }),
       );
       earlierLocations.add(canonical([String(cells.A), String(cells.B)]));
       increment(earlierRepresentations, String(cells.C));
@@ -252,7 +261,9 @@ async function main(check) {
     )
       throw Error('Native source identity changed.');
     const detail = {
-      sourceAliases: [...new Set(dataset.aliases)].sort(),
+      sourceAliases: [...new Set(dataset.aliases)].sort((a, b) =>
+        a.localeCompare(b),
+      ),
       nativeBody: dataset.bodyFile,
       sha256: dataset.expandedByteSha256,
       originalCompressedSha256: dataset.compressedByteSha256,
@@ -329,7 +340,9 @@ async function main(check) {
           );
         detail.arrayRecords = data.length;
       } else if (object(data)) {
-        detail.rootFields = Object.keys(data).sort();
+        detail.rootFields = Object.keys(data).sort((a, b) =>
+          a.localeCompare(b),
+        );
         if (Array.isArray(data.databases))
           detail.databaseDescriptors = data.databases.length;
         if (Array.isArray(data.files))

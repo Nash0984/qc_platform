@@ -314,7 +314,7 @@ export interface ScheduleContext {
   /** True when item 9 (the allotment under review) is on the case. */
   item9Recorded: boolean;
 }
-const itemNumber = (f: ScheduleField) => parseInt(f.item, 10);
+const itemNumber = (f: ScheduleField) => Number.parseInt(f.item, 10);
 const inRange = (n: number, [from, to]: readonly [number, number]) =>
   n >= from && n <= to;
 

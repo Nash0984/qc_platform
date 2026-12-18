@@ -72,8 +72,8 @@ function savedSourceOccurrences(rule: RuleRecord): RuleRecord {
         {
           sourceId: origin.sourceId,
           sourcePath,
-          branches: [...branches].sort(),
-          revisions: [...revisions].sort(),
+          branches: [...branches].sort((a, b) => a.localeCompare(b)),
+          revisions: [...revisions].sort((a, b) => a.localeCompare(b)),
           sourceBodySha256: origin.versionSha256,
           recordSha256: origin.versionSha256,
         },

@@ -177,7 +177,7 @@ export function buildSqlDefinitionGroups(
     .map(group => {
       const proposedCategories = [
         ...new Set(group.occurrences.map(row => row.proposedCategory)),
-      ].sort();
+      ].sort((a, b) => a.localeCompare(b));
       const technicalReview = reviews.get(group.key) ?? null;
       if (
         technicalReview &&
@@ -207,8 +207,14 @@ export function buildSqlDefinitionGroups(
     c.textsWithConflictingProposals !== conflicts.length ||
     c.occurrencesWithConflictingProposals !==
       conflicts.reduce((n, group) => n + group.occurrences.length, 0) ||
-    JSON.stringify(Object.entries(categoryCounts).sort()) !==
-      JSON.stringify(Object.entries(c.proposedCategoryOccurrences).sort())
+    JSON.stringify(
+      Object.entries(categoryCounts).sort((a, b) => a[0].localeCompare(b[0])),
+    ) !==
+      JSON.stringify(
+        Object.entries(c.proposedCategoryOccurrences).sort((a, b) =>
+          a[0].localeCompare(b[0]),
+        ),
+      )
   )
     throw new Error(
       'SQL reconciliation counts changed; refresh before exporting.',

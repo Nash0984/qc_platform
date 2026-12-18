@@ -26,14 +26,16 @@ export const overpaymentScenario = {
   item8: 2,
 };
 
+const DEFAULT_SCENARIO = {
+  reviewNo,
+  caseNumber: 'FIX-9990',
+  authorizedCents,
+  item8: 3,
+};
+
 export async function clearedSnapPaymentCase(
   env: Awaited<ReturnType<typeof apiEnv>>,
-  scenario = {
-    reviewNo,
-    caseNumber: 'FIX-9990',
-    authorizedCents,
-    item8: 3,
-  },
+  scenario = DEFAULT_SCENARIO,
 ) {
   const staff = await createCaseEligibilityScenario(env, {
     caseCount: 0,

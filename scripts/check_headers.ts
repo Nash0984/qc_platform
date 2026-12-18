@@ -9,7 +9,7 @@
  * Data handled: reads source files only; no personal data. It holds the words SSN, date of birth, address, name and income only as labels to look for in code.
  * Access: run by a developer, the test suite or CI from the repository root; needs read access (write access with --fix) and no credentials.
  */
-import {execSync, spawnSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import ts from 'typescript';
@@ -190,7 +190,9 @@ export function expectedModule(file: string): string {
 /** Current source files in the checkout; removed tracked files are skipped until Git records their deletion. Third-party files keep their own license. */
 export function sourceFiles(): string[] {
   const lic = licensing();
-  return execSync('git ls-files -co --exclude-standard', {encoding: 'utf8'})
+  return execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {
+    encoding: 'utf8',
+  })
     .split('\n')
     .filter(f => f && existsSync(f) && syntaxOf(f) && !thirdParty(lic.get(f)));
 }
@@ -326,7 +328,7 @@ export function checkFile(
   // The first line of the top matter that carries each @tag, with its comment marks taken off.
   const tags = new Map<string, string>();
   for (const [, name, rest] of head.matchAll(
-    /^[ \t]*(?:\*|\/\/|--|#)?[ \t]*@(\w+)\b[ \t]*(.*)/gm,
+    /^[ \t]*(?:(?:\*|\/\/|--|#)[ \t]*)?@(\w+)\b[ \t]*([^\r\n]*)/gm,
   ))
     if (!tags.has(name)) tags.set(name, rest);
   const tag = (name: string) =>

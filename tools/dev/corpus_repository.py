@@ -146,7 +146,7 @@ def redact_source_credentials(raw):
                     end = match.start() + literal.end() - 1
             elif label == "credential_connection_string":
                 credentials = re.search(
-                    rb"(?<=://)[^:\s/]+:[^@\s]+(?=@)", match.group()
+                    rb"(?<=://)[^:\s/@]+:[^@\s/]+(?=@)", match.group()
                 )
                 if credentials:
                     start = match.start() + credentials.start()
@@ -220,6 +220,7 @@ def scan_saved_repositories(ledger, _root, repositories, bind, _safe_path, sha):
                     + str(len(body_bytes)).encode()
                     + b"\0"
                     + body_bytes,
+                    usedforsecurity=False,
                 ).hexdigest()
                 if git_hash != entry["gitBlob"]:
                     raise ValueError(

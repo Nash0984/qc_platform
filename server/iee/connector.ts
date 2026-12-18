@@ -52,7 +52,7 @@ export function redact(s: string): string {
     .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi, '$1***@')
     .replace(/(\?[^\s#]*)/g, '?***')
     .replace(
-      /\b(bearer|basic|token|apikey|api-key|password|secret)\s*[:=]?\s*\S+/gi,
+      /\b(bearer|basic|token|apikey|api-key|password|secret)(?:[ \t]*[:=][ \t]*|[ \t]+)\S+/gi,
       '$1 ***',
     )
     .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '***');

@@ -61,7 +61,10 @@ def verify_tree(tree: dict, expected_root: str) -> None:
             + bytes.fromhex(item["sha"])
             for name, item in ordered
         )
-        actual = hashlib.sha1(b"tree " + str(len(body)).encode() + b"\0" + body)
+        actual = hashlib.sha1(
+            b"tree " + str(len(body)).encode() + b"\0" + body,
+            usedforsecurity=False,
+        )
         if actual.hexdigest() != expected:
             raise ValueError(
                 f"Git directory contents do not match: {path or '/'}"
@@ -70,10 +73,12 @@ def verify_tree(tree: dict, expected_root: str) -> None:
 
 def github(path: str, target: Path) -> None:
     """Download one immutable GitHub resource without exposing credentials."""
+    if not path or path.startswith("-"):
+        raise ValueError(f"Invalid GitHub API path: {path!r}")
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("wb") as output:
         subprocess.run(
-            ["gh", "api", path],
+            ["gh", "api", "--", path],
             stdout=output,
             check=True,
             timeout=240,

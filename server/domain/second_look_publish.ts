@@ -174,7 +174,7 @@ export function publishElementLists(
   dir: string,
   model: ElementModel,
 ): PublishedLearned[] {
-  const codes = Object.keys(model.trained).sort();
+  const codes = Object.keys(model.trained).sort((a, b) => a.localeCompare(b));
   if (!codes.length)
     throw new Error('nothing to publish: no element code kept a rule');
   const out = codes.map(c =>

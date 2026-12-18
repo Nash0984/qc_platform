@@ -94,7 +94,7 @@ export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
         `Two rule editions share ${key(editions[i])} (${editions[i - 1].file}, ${editions[i].file}). Give each edition its own start date`,
       );
   const latest =
-    /^##\s+(.+)$/m.exec(input.changeNotes.text)?.[1]?.trim() ?? null;
+    /^##[ \t]+([^\r\n]+)$/m.exec(input.changeNotes.text)?.[1]?.trim() ?? null;
   return {
     format: 'qcp-release/1',
     version: input.version,

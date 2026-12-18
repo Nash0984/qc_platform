@@ -34,7 +34,7 @@ const words = (s: string): string[] =>
     );
 
 /** A section reference: a number with a dot, then any parenthesized parts, as in 273.9(d)(6)(iii). */
-const SECTION_REFERENCE = /\d+\.\d+(?:\([a-z0-9]+\))*/g;
+const SECTION_REFERENCE = /\b\d+\.\d+(?:\([a-z0-9]+\))*/g;
 
 /** Each section reference in a text, whole and cut back one part at a time, so a question about 273.9(d)(6) finds a passage that cites 273.9(d)(6)(iii), and the reverse. */
 const referenceTokens = (s: string): string[] =>
@@ -310,7 +310,7 @@ function definitionTerm(question: string): string | undefined {
     : normalized;
   const term =
     /^what does (?:the term )?(.+?) mean\b/.exec(q)?.[1] ??
-    /^(?:define |what (?:is|are|counts as) )(.+?)(?=\s+(?:in|under|for|when)\b|[?.!,;]|$)/.exec(
+    /^(?:define |what (?:is|are|counts as) )([^?.!,;]+?)(?=\s+(?:in|under|for|when)\b|[?.!,;]|$)/.exec(
       q,
     )?.[1];
   const subject = term?.replace(/^(?:a|an|the)\s+/, '').trim();

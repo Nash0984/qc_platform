@@ -46,7 +46,9 @@ export function registerIeeRoutes(
   app.get('/api/iee', async req => {
     const p = await d.principalOf(req);
     const changes = await d.registry.list(p);
-    const states = [...new Set(changes.map(c => c.stateCode))].sort();
+    const states = [...new Set(changes.map(c => c.stateCode))].sort((a, b) =>
+      a.localeCompare(b),
+    );
     const active = Object.fromEntries(
       await Promise.all(
         states.map(async s => {

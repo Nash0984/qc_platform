@@ -38,7 +38,7 @@ function canonical(v: unknown): string {
     '{' +
     Object.keys(o)
       .filter(k => o[k] !== undefined)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map(k => JSON.stringify(k) + ':' + canonical(o[k]))
       .join(',') +
     '}'

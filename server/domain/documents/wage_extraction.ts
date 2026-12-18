@@ -42,8 +42,8 @@ export function parseWagePage(tsv: string) {
       const match = label.exec(line.text.join(' '));
       return match ? [{raw: match[1].trim(), confidence: line.confidence}] : [];
     });
-  const pay = fields(/^gross\s+pay\b\s*:?\s*(.*)$/i);
-  const dates = fields(/^pay\s+date\b\s*:?\s*(.*)$/i);
+  const pay = fields(/^gross[ \t]+pay(?::[ \t]*|[ \t]+)?(.*)$/i);
+  const dates = fields(/^pay[ \t]+date(?::[ \t]*|[ \t]+)?(.*)$/i);
   if (pay.length !== 1 || dates.length !== 1) return null;
   const amount = money.exec(pay[0].raw);
   const rawDate = dates[0].raw;

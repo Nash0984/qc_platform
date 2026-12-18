@@ -68,7 +68,9 @@ function normalizeBaseUrl(value: string): string {
   ) {
     throw new Error('LLM provider base URL must use approved HTTPS');
   }
-  return url.href.replace(/\/+$/, '');
+  let href = url.href;
+  while (href.endsWith('/')) href = href.slice(0, -1);
+  return href;
 }
 
 export type LlmProviderName =

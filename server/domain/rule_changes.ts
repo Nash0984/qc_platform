@@ -245,7 +245,7 @@ const canon = (v: unknown): string =>
       ? '[' + v.map(canon).join(',') + ']'
       : '{' +
         Object.keys(v)
-          .sort()
+          .sort((a, b) => a.localeCompare(b))
           .map(
             k =>
               JSON.stringify(k) +

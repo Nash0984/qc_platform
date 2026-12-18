@@ -452,7 +452,7 @@ export function evaluateOngoingFairness(
 ): OngoingFairnessSummary {
   const dims = [
     ...new Set(cases.flatMap(c => (c.groups ? Object.keys(c.groups) : []))),
-  ].sort();
+  ].sort((a, b) => a.localeCompare(b));
   if (!dims.length || !cases.length) {
     return {
       dimensionsChecked: 0,

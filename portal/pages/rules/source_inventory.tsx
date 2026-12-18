@@ -183,7 +183,7 @@ export function SourceInventory() {
         ...new Set(
           (data?.captured.records ?? []).map(record => record.canonicalProgram),
         ),
-      ].sort(),
+      ].sort((a, b) => a.localeCompare(b)),
     [data],
   );
   const jurisdictionOptions = useMemo(
@@ -192,19 +192,21 @@ export function SourceInventory() {
         ...new Set(
           (data?.captured.records ?? []).map(record => record.jurisdiction),
         ),
-      ].sort(),
+      ].sort((a, b) => a.localeCompare(b)),
     [data],
   );
   const periodOptions = useMemo(
     () =>
-      [...new Set((data?.captured.records ?? []).flatMap(periodTags))].sort(),
+      [...new Set((data?.captured.records ?? []).flatMap(periodTags))].sort(
+        (a, b) => a.localeCompare(b),
+      ),
     [data],
   );
   const shapeOptions = useMemo(
     () =>
       [
         ...new Set((data?.captured.records ?? []).map(record => record.kind)),
-      ].sort(),
+      ].sort((a, b) => a.localeCompare(b)),
     [data],
   );
   const priorFamilies = (data?.priorRegisters.sourceFamilies ?? []).filter(

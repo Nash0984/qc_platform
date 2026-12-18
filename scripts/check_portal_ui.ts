@@ -117,7 +117,7 @@ function portalFiles(root: string): string[] {
     }
   };
   if (existsSync(join(root, 'portal'))) walk('portal');
-  return out.sort();
+  return out.sort((a, b) => a.localeCompare(b));
 }
 
 /** Blanks CSS comments but keeps every newline, so line numbers stay true. */

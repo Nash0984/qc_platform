@@ -13,7 +13,7 @@ import {tokens, type Chunk} from './retrieval.js';
 
 /** Joins between two questions in one sentence: "..., and what is ...", "...; also how ...". */
 const JOIN =
-  /\?+|;|\.\s+|,?\s+\b(?:and|also|plus)\s+(?=(?:what|how|when|where|which|who|whom|whose|why|is|are|was|were|does|do|did|can|could|should|must|will|would|may)\b)/i;
+  /(?:\?+|;|\.[ \t]+|(?:,[ \t]*|[ \t]+)(?:and|also|plus)[ \t]+(?=(?:what|how|when|where|which|who|whom|whose|why|is|are|was|were|does|do|did|can|could|should|must|will|would|may)\b))/i;
 
 /** The parts of a question, in the order asked. A part with no content words (only "and", "the", and so on) is dropped. */
 export function questionParts(question: string): string[] {
@@ -49,7 +49,11 @@ export async function uncoveredParts(
     const covered = hits.some(
       c => want.filter(w => wordsOf(c).has(w)).length >= need,
     );
-    if (!covered) out.push(part.replace(/[\s,.]+$/, ''));
+    if (!covered) {
+      let end = part.length;
+      while (end > 0 && /[\s,.]/.test(part[end - 1])) end--;
+      out.push(part.slice(0, end));
+    }
   }
   return out;
 }

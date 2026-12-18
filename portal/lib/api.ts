@@ -582,11 +582,13 @@ const b2b = (s: string) => {
   const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4));
   return Uint8Array.from(bin, c => c.charCodeAt(0)).buffer;
 };
-const buf2b = (b: ArrayBuffer) =>
-  btoa(String.fromCharCode(...new Uint8Array(b)))
+const buf2b = (b: ArrayBuffer) => {
+  let s = btoa(String.fromCharCode(...new Uint8Array(b)))
     .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+    .replace(/\//g, '_');
+  while (s.endsWith('=')) s = s.slice(0, -1);
+  return s;
+};
 
 export async function passkeyRegister(label: string) {
   const o = await api<{

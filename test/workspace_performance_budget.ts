@@ -150,7 +150,8 @@ export function evaluateWorkspacePerformance(
             ? s.signinReadyMs
             : action === 'startup'
               ? s.startupReadyMs
-              : (s.switches.find(sw => sw.action === action)?.readyMs ?? NaN),
+              : (s.switches.find(sw => sw.action === action)?.readyMs ??
+                Number.NaN),
         )
         .sort((a, b) => a - b);
       if (values.some(v => !Number.isFinite(v))) continue;

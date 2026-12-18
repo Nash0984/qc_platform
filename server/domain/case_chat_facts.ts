@@ -182,17 +182,19 @@ export class CaseChatFactService {
         if (i.startsWith('fact:hh.') || i.startsWith('fact:m.'))
           keys.add(i.slice(5));
     keys.delete('hh.countable_resources'); // computed from resources and vehicles, never typed
-    return [...keys].sort().map(key => ({
-      key,
-      scope: key.startsWith('hh.') ? 'household' : 'member',
-      label:
-        FACT_LABEL[key] ??
-        key
-          .replace(/^(hh|m)\./, '')
-          .replace(/_cents$/, '')
-          .replace(/_/g, ' '),
-      money: MONEY_FACTS.has(key),
-    }));
+    return [...keys]
+      .sort((a, b) => a.localeCompare(b))
+      .map(key => ({
+        key,
+        scope: key.startsWith('hh.') ? 'household' : 'member',
+        label:
+          FACT_LABEL[key] ??
+          key
+            .replace(/^(hh|m)\./, '')
+            .replace(/_cents$/, '')
+            .replace(/_/g, ' '),
+        money: MONEY_FACTS.has(key),
+      }));
   }
 
   async propose(p: Principal, input: unknown) {

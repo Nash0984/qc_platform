@@ -75,7 +75,7 @@ export function networkOf(ip: string | null | undefined): string | null {
   return (
     full
       .slice(0, 3)
-      .map(x => parseInt(x || '0', 16).toString(16))
+      .map(x => Number.parseInt(x || '0', 16).toString(16))
       .join(':') + '::/48'
   );
 }

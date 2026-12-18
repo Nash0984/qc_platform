@@ -551,7 +551,7 @@ export function buildJawnarchCoverage(
   );
   const outsideQcTree = [...sourceJurisdictions]
     .filter(id => !tree.has(id))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   return {
     capture: source.capture,
     families: source.families,

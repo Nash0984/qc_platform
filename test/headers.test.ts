@@ -64,13 +64,13 @@ test('every tracked source file is checked, and REUSE.toml covers none of them',
     [],
   );
 });
-test('CircleCI is the only configured CI provider and no Git commit hook is installed', () => {
+test('no retired CI provider config or local Git commit hook is installed', () => {
   const tracked = spawnSync('git', ['ls-files', '-co', '--exclude-standard'], {
     encoding: 'utf8',
   });
   assert.equal(tracked.status, 0, tracked.stderr);
   const files = tracked.stdout.split('\n');
-  assert.ok(files.includes('.circleci/config.yml'));
+  assert.equal(existsSync('.circleci/config.yml'), false);
   assert.equal(existsSync('.semaphore/semaphore.yml'), false);
   assert.ok(!files.some(f => f.startsWith('.github/workflows/')));
   assert.equal(existsSync('.githooks/pre-commit'), false);

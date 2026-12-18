@@ -54,7 +54,11 @@ export function gradeLevel(text: string): number | null {
     .replace(/\{\{\s*[a-z_]+\s*\}\}/g, 'item');
   const words = clean.match(/[A-Za-z][A-Za-z'’-]*/g) ?? [];
   if (!words.length) return null;
-  const sentences = Math.max(1, (clean.match(/[.!?]+(\s|$)/g) ?? []).length);
+  const sentences = Math.max(
+    1,
+    clean.split(/\s+/).filter(token => token.length > 0 && /[.!?]$/.test(token))
+      .length,
+  );
   const syl = words.reduce((a, w) => a + syllables(w), 0);
   const g =
     0.39 * (words.length / sentences) + 11.8 * (syl / words.length) - 15.59;

@@ -251,7 +251,7 @@ export default function EligibilitySystem() {
     S.me?.user?.roles?.includes('qc_director') === true;
   const states = Object.keys(data.active)
     .filter(s => data.active[s])
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 
   const propose = pchk.submit(async () => {
     let mapping: unknown;
@@ -660,7 +660,11 @@ export default function EligibilitySystem() {
                             : undefined
                         }
                         onChange={v => setRc({...rc, state: v})}
-                        options={stateOpts(Object.keys(data.active).sort())}
+                        options={stateOpts(
+                          Object.keys(data.active).sort((a, b) =>
+                            a.localeCompare(b),
+                          ),
+                        )}
                       />
                       <TextField
                         id={`rc-month-${x.id}`}

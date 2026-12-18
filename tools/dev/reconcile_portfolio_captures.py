@@ -344,8 +344,11 @@ def reuse_sql_proposals(previous: str | None, directory: Path) -> int:
         raise ValueError("Invalid prior SQL review-run identifier")
     prior = SQL_REVIEW / previous
     manifest = load(prior / "manifest.json")
+    prior_batches = manifest["batches"]
+    if not isinstance(prior_batches, int) or not 0 <= prior_batches <= 10_000:
+        raise ValueError("Invalid prior SQL review batch count")
     proposals, ambiguous = {}, set()
-    for index in range(manifest["batches"]):
+    for index in range(prior_batches):
         output = prior / f"output-{index:03}.json"
         if not output.exists():
             continue
@@ -424,7 +427,13 @@ def reuse_sql_proposals(previous: str | None, directory: Path) -> int:
             }
     reused = 0
     current = load(directory / "manifest.json")
-    for index in range(current["batches"]):
+    current_batches = current["batches"]
+    if (
+        not isinstance(current_batches, int)
+        or not 0 <= current_batches <= 10_000
+    ):
+        raise ValueError("Invalid current SQL review batch count")
+    for index in range(current_batches):
         destination = directory / f"output-{index:03}.json"
         if destination.exists():
             continue
@@ -702,7 +711,13 @@ def verify_sql_reviews() -> None:
             )
         actual_files[source["index"]] = actual
     covered, audit, seen_files = set(), [], set()
-    for index in range(manifest["batches"]):
+    manifest_batches = manifest["batches"]
+    if (
+        not isinstance(manifest_batches, int)
+        or not 0 <= manifest_batches <= 10_000
+    ):
+        raise ValueError("Invalid SQL review batch count")
+    for index in range(manifest_batches):
         source = load(directory / f"input-{index:03}.json")
         response = load(directory / f"output-{index:03}.json")
         expected_files = {f["index"] for f in source["files"]}
@@ -794,11 +809,13 @@ def verify_sql_reviews() -> None:
                     "evidence": evidence,
                 }
             )
-    expected_units = {
-        (f["index"], i)
-        for f in manifest["files"]
-        for i in range(f["objectCount"])
-    }
+    expected_units = set()
+    for f in manifest["files"]:
+        obj_count = f["objectCount"]
+        if not isinstance(obj_count, int) or not 0 <= obj_count <= 100_000:
+            raise ValueError("Invalid SQL review object count")
+        for i in range(obj_count):
+            expected_units.add((f["index"], i))
     if covered != expected_units or seen_files != {
         f["index"] for f in manifest["files"]
     }:

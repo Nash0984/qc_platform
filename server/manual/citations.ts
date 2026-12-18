@@ -36,7 +36,7 @@ export function seeText(source: string): string {
     0,
     source.indexOf('*/') > 0 ? source.indexOf('*/') : 4000,
   );
-  return [...head.matchAll(/^\s*\*\s*@see\s+(.+)$/gm)]
+  return [...head.matchAll(/^[ \t]*\*[ \t]*@see[ \t]+([^\r\n]+)$/gm)]
     .map(m => m[1])
     .join('; ');
 }

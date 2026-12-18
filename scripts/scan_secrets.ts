@@ -42,7 +42,7 @@ const PATTERNS: [string, RegExp][] = [
 ];
 // Test fixtures and example values are allowed when they are plainly marked.
 const ALLOW =
-  /(example|placeholder|changeme|demo|dummy|test[-_ ]only|<[^>]+>)/i;
+  /(example|placeholder|changeme|demo|dummy|test[-_ ]only|<[^<>]+>)/i;
 // Captured third-party source text, kept byte for byte as evidence. Every hit there was read and is a test fixture
 // (password words such as "secret" or "unused", placeholder hosts, "must-never-be-..." API keys), so the scanner skips the folder.
 const CAPTURED_FIXTURES = [
@@ -78,16 +78,8 @@ let files: string[];
 try {
   files = execFileSync(
     'git',
-    [
-      '-C',
-      root,
-      'ls-files',
-      '--cached',
-      '--others',
-      '--exclude-standard',
-      '-z',
-    ],
-    {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+    ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
+    {cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
   )
     .split('\0')
     .filter(Boolean);

@@ -38,7 +38,9 @@ export function capacityAnalysis(
         ? 'Untouched later agency-local closed random SNAP QC reviews'
         : 'Untouched later edited USDA SNAP public-use reference records; not agency validation',
     denominator: cases.length,
-    months: [...new Set(cases.map(c => c.month))].sort(),
+    months: [...new Set(cases.map(c => c.month))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
     unavailable: eligible.filter(x => !x).length,
     baseline: {
       method: 'Uniform random review at the same case count' as const,

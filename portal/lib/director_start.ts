@@ -87,7 +87,7 @@ export function monthlyRates(rows: readonly ResultRow[]): MonthPoint[] {
     m.errors += r.errorCases;
     sums.set(r.month, m);
   }
-  const months = [...sums.keys()].sort();
+  const months = [...sums.keys()].sort((a, b) => a.localeCompare(b));
   if (!months.length) return [];
   const out: MonthPoint[] = [];
   for (

@@ -14,7 +14,7 @@ exec 3>&1 1>&2
 trap 'echo "session-start: failed at line $LINENO; the session may not have the tools in .nvmrc, package.json and requirements-dev.txt" >&3' ERR
 
 # Cloud sessions only; a developer machine follows README.md "Run it".
-if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
+if [[ "${CLAUDE_CODE_REMOTE:-}" != "true" ]]; then
   echo "session-start: not a cloud session (CLAUDE_CODE_REMOTE is not true); set up the tools by hand per README.md" >&3
   exit 0
 fi
@@ -34,7 +34,7 @@ aarch64 | arm64) node_arch=arm64 ;;
   ;;
 esac
 node_dir="$cache/node-v${node_version}-linux-${node_arch}"
-if [ ! -x "$node_dir/bin/node" ]; then
+if [[ ! -x "$node_dir/bin/node" ]]; then
   tarball="node-v${node_version}-linux-${node_arch}.tar.xz"
   base="https://nodejs.org/dist/v${node_version}"
   (cd "$cache" &&
@@ -54,10 +54,10 @@ env_file="${CLAUDE_ENV_FILE:-/dev/null}"
 # npm: optional version in devEngines in package.json. pnpm: the version in packageManager in portal/package.json.
 npm_version="$(node -p 'require("./package.json").devEngines?.packageManager?.version ?? ""')"
 pnpm_version="$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
-if [ -n "$npm_version" ] && [ "$(npm -v)" != "$npm_version" ]; then
+if [[ -n "$npm_version" ]] && [[ "$(npm -v)" != "$npm_version" ]]; then
   npm install -g "npm@${npm_version}"
 fi
-if [ "$(pnpm --dir portal -v 2>/dev/null || true)" != "$pnpm_version" ]; then
+if [[ "$(pnpm --dir portal -v 2>/dev/null || true)" != "$pnpm_version" ]]; then
   npm install -g "pnpm@${pnpm_version}"
 fi
 
@@ -126,5 +126,5 @@ if command -v pg_config >/dev/null; then
 fi
 
 # The versions the session now has, checked against the pinned ones.
-[ "$(node -v)" = "v${node_version}" ] && [ "$(npm -v)" = "$npm_version" ] && [ "$(pnpm --dir portal -v)" = "$pnpm_version" ]
+[[ "$(node -v)" = "v${node_version}" ]] && [[ "$(npm -v)" = "$npm_version" ]] && [[ "$(pnpm --dir portal -v)" = "$pnpm_version" ]]
 echo "session-start: ready: node $(node -v), npm $(npm -v), pnpm $(pnpm --dir portal -v), $(.venv/bin/reuse --version | head -1), $(.venv/bin/ruff --version), $(command -v tesseract >/dev/null && tesseract --version 2>&1 | head -1 || echo "no tesseract")${ocr_note}${pgvector_note}" >&3

@@ -56,9 +56,9 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const hosted = await openDbFromEnv();
   const have = await fingerprint(hosted);
   await hosted.close();
-  const kinds = [
-    ...new Set([...Object.keys(want), ...Object.keys(have)]),
-  ].sort();
+  const kinds = [...new Set([...Object.keys(want), ...Object.keys(have)])].sort(
+    (a, b) => a.localeCompare(b),
+  );
   const diffs = kinds.filter(k => want[k]?.hash !== have[k]?.hash);
   for (const k of kinds)
     console.log(

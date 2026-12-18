@@ -902,7 +902,7 @@ export function captureLocalRuleMetadata(
     byIdentity.get(record.identity)!.add(record.contentSha256);
   }
   const programs = [...new Set(records.map(r => r.program))]
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .map(program => {
       const group = records.filter(r => r.program === program);
       return {
@@ -1018,15 +1018,21 @@ export function captureLocalRuleMetadata(
       mappingStatus: group.mappingStatus,
       occurrences: group.occurrences,
       distinctPayloads: group.distinctPayloads.size,
-      rawAliases: [...group.rawAliases].sort(),
-      jurisdictions: [...group.jurisdictions].sort(),
-      effectivePeriods: [...group.effectivePeriods].sort(),
-      taxYears: [...group.taxYears].sort(),
+      rawAliases: [...group.rawAliases].sort((a, b) => a.localeCompare(b)),
+      jurisdictions: [...group.jurisdictions].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+      effectivePeriods: [...group.effectivePeriods].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+      taxYears: [...group.taxYears].sort((a, b) => a.localeCompare(b)),
       ruleShapes: Object.fromEntries(
         [...group.ruleShapes.entries()].sort(([a], [b]) => a.localeCompare(b)),
       ),
       installedRecords: group.installedRecords,
-      installedRuleIds: [...group.installedRuleIds].sort(),
+      installedRuleIds: [...group.installedRuleIds].sort((a, b) =>
+        a.localeCompare(b),
+      ),
       installedRuleShapes: Object.fromEntries(
         [...group.installedRuleShapes.entries()].sort(([a], [b]) =>
           a.localeCompare(b),

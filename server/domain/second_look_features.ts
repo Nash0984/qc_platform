@@ -166,7 +166,7 @@ export function secondLookFeatures(inp: SecondLookInput): FeatureSet {
     !hhOk ? no('ew.hh') : !money(cents) ? no(need) : ok(dollars(cents) / ew.hh);
 
   const maxAllot = L[32];
-  const gross = isNum(L[9]) ? L[9] : NaN;
+  const gross = isNum(L[9]) ? L[9] : Number.NaN;
   const dedParts = [L[11], L[15], L[17], L[19], L[29]];
   const abawd = cert.memberAbawd;
   const amounts = cert.reportedAmountsCents;

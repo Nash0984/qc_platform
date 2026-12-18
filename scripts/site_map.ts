@@ -24,7 +24,7 @@ const route = (key: string) =>
 const app = readFileSync('portal/app.tsx', 'utf8');
 const table = /const P: Record[\s\S]*?= \{([\s\S]*?)\n {2}\};/.exec(app);
 if (!table) throw new Error('Cannot identify the application screen table');
-const keys = [...table[1].matchAll(/^\s+(?:'([^']*)'|([\w-]+)):/gm)].map(
+const keys = [...table[1].matchAll(/^[ \t]+(?:'([^'\r\n]*)'|([\w-]+)):/gm)].map(
   m => m[1] ?? m[2],
 );
 const actual = new Set([...keys, 'case']);
@@ -53,7 +53,7 @@ const configurations = readdirSync('settings/agencies', {withFileTypes: true})
             roles: [id],
             aal: 0,
           }),
-        ].sort();
+        ].sort((a, b) => a.localeCompare(b));
         return {
           id,
           name: roleName(cfg, id),

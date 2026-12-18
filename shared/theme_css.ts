@@ -36,8 +36,12 @@ export interface Rule {
 export function readRules(css: string, parents: string[] = []): Rule[] {
   const rules: Rule[] = [];
   let start = 0;
-  for (let i = 0; i < css.length; i++) {
-    if (css[i] !== '{') continue;
+  let i = 0;
+  while (i < css.length) {
+    if (css[i] !== '{') {
+      i++;
+      continue;
+    }
     let depth = 1;
     let end = i + 1;
     while (end < css.length && depth > 0) {
@@ -56,7 +60,7 @@ export function readRules(css: string, parents: string[] = []): Rule[] {
     rules.push({prelude, body, parents});
     if (prelude.startsWith('@'))
       rules.push(...readRules(body, [...parents, prelude]));
-    i = end - 1;
+    i = end;
     start = end;
   }
   return rules;
@@ -136,10 +140,14 @@ export function parseTokenBlocks(
   const tokens = new Map<string, string>();
   for (const rule of matchingRules(css, selector, parents)) {
     if (rule.body.includes('{')) continue;
-    for (const decl of rule.body.matchAll(/(--[\w-]+)\s*:\s*([^;]+?)\s*;/g))
+    for (const decl of rule.body.matchAll(/(--[\w-]+)[ \t]*:[ \t]*([^;]+);/g))
       tokens.set(
         decl[1],
-        decl[2].replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')'),
+        decl[2]
+          .trim()
+          .replace(/\s+/g, ' ')
+          .replace(/\( /g, '(')
+          .replace(/ \)/g, ')'),
       );
   }
   return tokens;

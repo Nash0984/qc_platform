@@ -396,10 +396,10 @@ function groupOccurrences(
   if (!found) return [...existing, occurrence];
   found.branches = [
     ...new Set([...found.branches, ...occurrence.branches]),
-  ].sort();
+  ].sort((a, b) => a.localeCompare(b));
   found.revisions = [
     ...new Set([...found.revisions, ...occurrence.revisions]),
-  ].sort();
+  ].sort((a, b) => a.localeCompare(b));
   return existing;
 }
 
@@ -561,7 +561,8 @@ async function main() {
     names.push(branch.name);
     branchNamesByRevision.set(branch.revision, names);
   }
-  for (const names of branchNamesByRevision.values()) names.sort();
+  for (const names of branchNamesByRevision.values())
+    names.sort((a, b) => a.localeCompare(b));
   for (const occurrence of capture.occurrences) {
     if (!occurrence.path) continue;
     const revisions =
@@ -588,7 +589,7 @@ async function main() {
   const sourceCoverage: Record<string, unknown>[] = [];
   const revisions = [
     ...new Set(register.branches.map(branch => branch.revision)),
-  ].sort();
+  ].sort((a, b) => a.localeCompare(b));
   for (const revision of revisions) {
     const coverage: Record<string, unknown> = {
       revision,
@@ -712,7 +713,9 @@ async function main() {
         };
         if (!manifest.files || typeof manifest.files !== 'object')
           throw new Error('State rule manifest has no files map.');
-        const manifestNames = Object.keys(manifest.files).sort();
+        const manifestNames = Object.keys(manifest.files).sort((a, b) =>
+          a.localeCompare(b),
+        );
         const manifestFamilyNames = manifestNames.map(name =>
           name.replace(/\.json$/, ''),
         );
@@ -822,7 +825,7 @@ async function main() {
   );
   const missingWorkbookRevisions = [...expectedRevisions]
     .filter(revision => !observedRevisions.has(revision))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   const workbookReports: Record<string, unknown>[] = [];
   for (const workbookOccurrence of workbookOccurrences) {
     const workbookBytes = await readBody(workbookOccurrence);

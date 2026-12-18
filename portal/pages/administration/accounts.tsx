@@ -125,7 +125,7 @@ export function Users() {
   const chk = useCheck([
     [
       'email',
-      /.+@.+/.test(nu.email),
+      /^[^@\s]+@[^@\s]+$/.test(nu.email),
       'Enter an email address, for example name@agency.example',
     ],
     ['name', nu.name.trim().length > 0, "Enter the person's name"],

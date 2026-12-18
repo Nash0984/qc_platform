@@ -34,7 +34,9 @@ export function ProgramRuleFacts({
   missing: string[];
   onSaved: () => Promise<unknown>;
 }) {
-  const names = [...new Set([...Object.keys(inputs), ...missing])].sort();
+  const names = [...new Set([...Object.keys(inputs), ...missing])].sort(
+    (a, b) => a.localeCompare(b),
+  );
   const [edits, setEdits] = useState<
     Record<string, {value: string; type: string; unit: string}>
   >({});

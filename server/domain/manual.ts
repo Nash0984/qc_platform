@@ -606,7 +606,7 @@ export class ManualService {
       on ? [this.cfg.agencyId, on] : [this.cfg.agencyId],
     );
     if (!books.length) return [];
-    const ids = books.map(b => b.id).sort();
+    const ids = books.map(b => b.id).sort((a, b) => a.localeCompare(b));
     const fp = ids.join(',');
     let index = this.chunkIndexes.get(fp);
     if (!index) {

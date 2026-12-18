@@ -146,7 +146,7 @@ export async function currentEvidenceDocuments(
     ...new Set(
       sources.flatMap(s => (s.kind === 'document' ? [s.documentId] : [])),
     ),
-  ].sort();
+  ].sort((a, b) => a.localeCompare(b));
   if (!ids.length) return new Map<string, EvidenceDocumentVersion>();
   // Read versions after acquiring the document locks so we see a replacement
   // that committed while waiting for a lock.

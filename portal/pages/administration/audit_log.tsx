@@ -105,7 +105,9 @@ export function Audit() {
   const pg = usePages(list, 25, JSON.stringify(f));
   if (v.loading || a.loading) return <Loading />;
   if (v.error ?? a.error) return <ErrorBox e={(v.error ?? a.error)!} />;
-  const people = [...new Set(rows.map(r => r.actor_name ?? 'System'))].sort();
+  const people = [...new Set(rows.map(r => r.actor_name ?? 'System'))].sort(
+    (a, b) => a.localeCompare(b),
+  );
   const actions = [...new Set(rows.map(r => r.action))]
     .map(c => [c, actionName(c)] as [string, string])
     .sort((x, y) => x[1].localeCompare(y[1]));

@@ -173,7 +173,7 @@ export function Auth({onDone}: {onDone: () => void}) {
   };
 
   const chkIn = useCheck([
-    ['em', /.+@.+/.test(em.trim()), 'Enter your email address'],
+    ['em', /^[^@\s]+@[^@\s]+$/.test(em.trim()), 'Enter your email address'],
     ['pw', pw.length > 0, 'Enter your password'],
   ]);
   const minLen = rules?.minLength ?? 0;

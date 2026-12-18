@@ -282,7 +282,7 @@ export function captureSupplementalAssets(
     records,
     totalOccurrences: records.length,
     byKind,
-    fieldNames: [...fieldNames].sort(),
+    fieldNames: [...fieldNames].sort((a, b) => a.localeCompare(b)),
     ...(includeCapturedValues ? {sourceRecords} : {}),
     limitation:
       'Source assets are not additional approved or executable eligibility rules. Parameter namespaces and source statuses are preserved, not harmonized or promoted to application approval.',

@@ -46,7 +46,7 @@ for r in range(rows):
         L = 11
         d.line(
             [(x * S, (y - L) * S), (x * S, (y + L - 8) * S)],
-            fill=dim if not out else dim,
+            fill=dim,
             width=S * 1,
         )
         d.line(

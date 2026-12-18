@@ -48,7 +48,7 @@ npm run agency:configure         # explicitly writes metadata with DATABASE_URL_
 npm run admin:create -- --email you@example.org --name "Your Name" --password-from-env   # QCP_OWNER_INITIAL_PASSWORD must be set securely
 npm run admin:create -- --email isso@example.org --name "Their Name" --security-manager --password-from-env
 npm start                        # http://localhost:3000
-npm run verify                   # every check and every test; run it before opening a pull request (CircleCI runs the same verification gate; see `docs/CONVENTIONS.md`)
+npm run verify                   # every check and every test; run it before opening a pull request (see `docs/CONVENTIONS.md`)
 npm test                         # every test in test/; to run them on Postgres, set TEST_DATABASE_URL to a throwaway server where the login may create databases (docs/CONVENTIONS.md, "Running the tests")
 npm run typecheck
 ```

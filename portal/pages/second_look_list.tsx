@@ -1118,7 +1118,7 @@ function SettingsTab({
               : [],
           ),
         ),
-      ].sort();
+      ].sort((a, b) => a.localeCompare(b));
       setCases(data);
       setGroups(names);
       setGroupName(
@@ -1248,7 +1248,7 @@ function SettingsTab({
               ),
             ]),
           ]
-            .sort()
+            .sort((a, b) => a.localeCompare(b))
             .map(code => ({value: code, label: `Element ${code}`})),
         ]}
       />

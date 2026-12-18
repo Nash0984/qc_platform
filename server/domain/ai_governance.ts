@@ -39,7 +39,7 @@ const sensitiveText = (max: number) =>
     value =>
       !/\b\d{3}-\d{2}-\d{4}\b/.test(value) &&
       !/\b\d{9}\b/.test(value) &&
-      !/\b(?:case|client|member|applicant|resident|recipient)\s*(?:id|no\.?|number|#)\s*[:#-]?\s*[\w-]{3,}/i.test(
+      !/\b(?:case|client|member|applicant|resident|recipient)[ \t]*(?:id|no\.?|number|#)(?:[ \t]*[:#-][ \t]*|[ \t]*)[\w-]{3,}/i.test(
         value,
       ) &&
       !/\b(?:password|api[_ -]?key|secret|token)\s*[:=]\s*\S+/i.test(value) &&

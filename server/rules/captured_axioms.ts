@@ -156,7 +156,7 @@ export async function executeCapturedAxioms(input: {
       mappedFactUnits: Object.fromEntries(
         Object.keys(binding.facts)
           .filter(name => Object.hasOwn(binding.units, name))
-          .sort()
+          .sort((a, b) => a.localeCompare(b))
           .map(name => [name, binding.units[name]]),
       ),
     };

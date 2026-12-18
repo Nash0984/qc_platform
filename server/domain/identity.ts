@@ -313,7 +313,7 @@ export class IdentityService {
       .filter(([, e]) => e.matched.size === 2)
       .map(([no, e]) => ({
         personNo: formatPersonNo(no),
-        matchedOn: [...e.matched].sort(),
+        matchedOn: [...e.matched].sort((a, b) => a.localeCompare(b)),
         differsOn: (['dob', 'ssn4', 'family'] as Matcher[]).filter(
           k => !e.matched.has(k),
         ),

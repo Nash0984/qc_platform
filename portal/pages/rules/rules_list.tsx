@@ -142,7 +142,7 @@ export function RulesList({
   );
   const uniq = (k: 'kind' | 'program') =>
     [...new Set(rows.map(r => r[k]))]
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map(x => [x, x[0].toUpperCase() + x.slice(1)] as [string, string]);
   // Federal first, then the other jurisdictions that issued a rule, by name.
   const places = [...new Set(rows.map(r => r.jurisdiction))]

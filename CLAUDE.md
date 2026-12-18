@@ -24,9 +24,8 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 ## Git
 
 - The merge gate is `npm run verify` on the pull request's head commit.
-- CircleCI uses `.circleci/config.yml` for verification checks, three Postgres test shards, policy browser checks, workspace performance budgets and changed-line coverage.
-- GitHub Actions and Semaphore CI configuration have been retired. Do not add another CI provider without an explicit owner decision.
-- Commits do not run a local Git hook. Run `npm run verify` before opening a pull request; CircleCI reports the result for the branch or pull request.
+- GitHub Actions, Semaphore CI, and CircleCI configurations have been retired. Do not add a CI provider without an explicit owner decision.
+- Commits do not run a local Git hook. Run `npm run verify` before opening a pull request.
 
 ## Skills for development tasks
 

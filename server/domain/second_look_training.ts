@@ -86,7 +86,7 @@ function stableJson(value: unknown): string {
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>;
     return `{${Object.keys(record)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map(key => `${JSON.stringify(key)}:${stableJson(record[key])}`)
       .join(',')}}`;
   }
@@ -112,7 +112,7 @@ export function trainingInputSha256(
         errorDirection: c.errorDirection ?? null,
       }),
     )
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   return createHash('sha256')
     .update(
       stableJson({
@@ -270,7 +270,9 @@ const countErrors = (cases: readonly LabelledCase[]) =>
 
 /** Split by complete calendar years so a later case never contributes to an earlier stage. */
 export function splitTrainingYears(cases: readonly LabelledCase[]) {
-  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort();
+  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   if (years.length < 3)
     return {
       years,
@@ -389,7 +391,7 @@ export class SecondLookTrainingService {
     });
     const split = splitTrainingYears(labelled.cases);
     const years = [...new Set(labelled.cases.map(c => c.month.slice(0, 4)))]
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map(year => {
         const rows = labelled.cases.filter(c => c.month.slice(0, 4) === year);
         return {
@@ -664,7 +666,7 @@ export class SecondLookTrainingService {
       ...new Set(
         split.evaluation.flatMap(c => (c.groups ? Object.keys(c.groups) : [])),
       ),
-    ].sort();
+    ].sort((a, b) => a.localeCompare(b));
     const fairnessAll = groupDimensions.map(dim =>
       fairnessReport(split.evaluation, evalIndex, dim),
     );
@@ -792,7 +794,7 @@ export class SecondLookTrainingService {
     status: 'no_result' | 'evidence_failed' = 'no_result',
   ): Promise<TrainingRun> {
     const years = new Set(labelled.cases.map(c => c.month.slice(0, 4)));
-    const yearCounts = [...years].sort();
+    const yearCounts = [...years].sort((a, b) => a.localeCompare(b));
     const nErrors = countErrors(labelled.cases);
     const trainYears = split.trainYears ?? yearCounts;
     const trainCount =

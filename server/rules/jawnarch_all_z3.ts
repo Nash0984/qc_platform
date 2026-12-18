@@ -165,7 +165,7 @@ function executableSignature(record: RuleRecord): string {
     kind: record.kind,
     from: record.effective.from,
     to: record.effective.to ?? null,
-    inputs: [...(record.inputs ?? [])].sort(),
+    inputs: [...(record.inputs ?? [])].sort((a, b) => a.localeCompare(b)),
     expr: record.expr ?? null,
   });
 }

@@ -408,8 +408,10 @@ test(
                     !!target.group && !!target.key && allowed.has(target.key),
                 ).map(target => target.key);
                 assert.deepEqual(
-                  [...destinations].sort(),
-                  [...expected].sort(),
+                  [...destinations].sort((a, b) =>
+                    (a ?? '').localeCompare(b ?? ''),
+                  ),
+                  [...expected].sort((a, b) => a.localeCompare(b)),
                   'Home shows every grouped page granted by the server',
                 );
                 for (const dest of destinations)

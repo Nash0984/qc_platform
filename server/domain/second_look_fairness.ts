@@ -194,7 +194,7 @@ export function fairnessReport(
     acc.set(g, a);
   }
   const totalFlags = [...acc.values()].reduce((s, a) => s + a.flagged, 0);
-  const names = [...acc.keys()].sort();
+  const names = [...acc.keys()].sort((a, b) => a.localeCompare(b));
   const rows: GroupRow[] = names.map(g => {
     const a = acc.get(g)!;
     const clean = a.scored - a.errors,
@@ -367,11 +367,13 @@ export function fairnessReport(
   };
 }
 
+const DEFAULT_LIFT_Z = {alpha: 1.6449, power: 0.8416};
+
 /** Flagged cases needed to show that precision beats the base error rate by the given factor (one-sided, normal approximation). Recorded in the promotion policy so the minimum sample has a stated basis. */
 export function minFlaggedForLift(
   baseRate: number,
   lift: number,
-  z = {alpha: 1.6449, power: 0.8416},
+  z = DEFAULT_LIFT_Z,
 ): number {
   const p1 = baseRate * lift;
   if (!(baseRate > 0 && baseRate < 1) || !(lift > 1) || p1 >= 1)

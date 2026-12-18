@@ -63,7 +63,7 @@ const sha = (s: string) =>
 const decode = (s: string) =>
   s
     .replace(/&#x([0-9a-f]+);/gi, (_, h) =>
-      String.fromCodePoint(parseInt(h, 16)),
+      String.fromCodePoint(Number.parseInt(h, 16)),
     )
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -195,7 +195,7 @@ export function splitDocument(
       const sec = firstGroup(attr, attrs);
       if (!sec) continue;
       const th = titleRe ? firstGroup(titleRe, body) : undefined;
-      const t = decode((th ?? sec).replace(/<[^>]+>/g, ' '))
+      const t = decode((th ?? sec).replace(/<[^<>]+>/g, ' '))
         .replace(/\s+/g, ' ')
         .replace(/^§\s*[\d.]+\s*/, '');
       out.push(
@@ -206,7 +206,7 @@ export function splitDocument(
           decode(
             body
               .replace(/<\/(?:P|p|HEAD|head|li)>/g, '\n')
-              .replace(/<[^>]+>/g, ' '),
+              .replace(/<[^<>]+>/g, ' '),
           ),
         ),
       );
@@ -229,7 +229,7 @@ export function splitDocument(
   if (profile.skipContents) {
     let seen = false;
     for (let i = 0; i < lines.length; i++) {
-      if (/\.{4,}\s*[\w-]*\s*$/.test(lines[i])) {
+      if (/\.{4,}[ \t]*(?:[\w-]+[ \t]*)?$/.test(lines[i])) {
         start = i + 1;
         seen = true;
       } else if (seen && i - start > 60) break;
@@ -244,7 +244,7 @@ export function splitDocument(
     const found = m.group('section');
     if (!found) continue;
     const title = hasTitle ? m.group('title') : null;
-    const lead = parseFloat(found);
+    const lead = Number.parseFloat(found);
     const parts = leadParts(found);
     const section = found.trim();
     if (heads.some(h => h.section === section)) continue;
