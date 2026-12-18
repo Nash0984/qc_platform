@@ -164,12 +164,14 @@ _Ordered by priority as of 2026-12-12. Tiers run P2 to P7, then unprioritized, t
 - [P3] `server/domain/second_look_fairness.ts`: no four-fifths ratio and no income strata. Group counts and minimum group sizes already exist. Add both, with tests. _(from: qc_platform review, 2026-12-12)_
 - [P3] A household-burden flag on each sampled case. No code found. Needs a spec from the owner before build. Idea from the comparison document. _(from: qc_platform review, 2026-12-12)_
 
-## P4: Production controls (101)
+## P4: Production controls (103)
 
 - Replit app `qc_platform` (replId `28f5b2dc-f89a-414c-aa06-63ba88302227`), `data/.devkey`: a key file sits in the app folder. Found 2026-12-12 by listing the folder; the file was not read. Check whether it is a live key and rotate it if so.
 
 - Stale census pointers (found 2026-12-12, from the reference-data handoff). `analysis/jawnarch/harvest/portfolio-analytics-roadmap.json` lines 93, 94, 442, 447, 452, 457, 462 name `research/rules-inventory/repository-census/`, removed by PR #260. The file is harvested JAWN data, so change it under the JAWN rule in CLAUDE.md: point each path at the live source or mark it removed. Also `research/rules-mining/outside-name-removals-2026-12-06.json` line 429 names `research/rules-inventory/repository-census/external-references.json`. Mark that entry removed.
 
+- [P4] 2026-12-18, SonarCloud typescript:S4036 (new code, MINOR, 11 hits): a child process is started with a bare command name, so the `PATH` lookup decides which program runs. Give each one an absolute path from a setting or resolve it once at start-up: `server/domain/public_qc_reference.ts:179`, `server/domain/documents/wage_extraction.ts:71`, `scripts/scan_secrets.ts:88`, `scripts/browser_coverage_report.ts:103`, `scripts/check_headers.ts:65` and `:193`, `scripts/check_scripts.ts:74`, `scripts/release_manifest.ts:29`, `test/platform_video_recording.browser.ts:368`, `test/hosted_cluster.ts:43` and `:134`. The two under `server/` can run in production; the rest are developer scripts and tests. _(from: SonarCloud, 2026-12-18)_
+- [P4] 2026-12-18, SonarCloud typescript:S5332 (new code, MINOR, 2 hits): `http://` in `server/auth/oidc_sign_in.ts:284` and `server/domain/notify/open_providers.ts:48`. Read each to see whether it is a loopback or test host, then require `https://` outside local development. _(from: SonarCloud, 2026-12-18)_
 - [P4] `server/domain/model_sources.ts`, `record()`: rejects a name after its record ended, and the message tells the user to end the old record first. Found 2026-10-21. _(from: )_
 - [P4] SEC-003 `tailwindcss` pulls `braces` (portal build only). _(from: Security findings not yet fixed (2026-10-21))_
 - [P4] SEC-006 `server/routes/gate.ts`: no global rate limit. 4 of 387 routes are limited. Needs a new setting name in `server/config.ts`. _(from: Security findings not yet fixed (2026-10-21))_

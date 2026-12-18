@@ -21,7 +21,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_public_qc import build  # noqa: E402
-from public_qc_source import REQUIRED_COLUMNS, expected_months  # noqa: E402
+from public_qc_source import (  # noqa: E402
+    REQUIRED_COLUMNS,
+    expected_months,
+    safe_path,
+)
 
 
 def fixture(root: Path, *, invalid_month: bool = False) -> tuple[Path, Path]:
@@ -193,3 +197,28 @@ def test_existing_release_is_not_replaced(tmp_path):
     with pytest.raises(FileExistsError, match="already exists"):
         build(raw, output, manifest)
     assert (output / "manifest.json").read_bytes() == before
+
+
+def test_safe_path_keeps_command_line_paths_inside_the_start_directory(
+    tmp_path, monkeypatch
+):
+    """A path outside the start directory, or a link out of it, is refused."""
+    start = tmp_path / "work"
+    start.mkdir()
+    (tmp_path / "work-evil").mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (start / "link").symlink_to(outside)
+    monkeypatch.chdir(start)
+    assert safe_path(Path("new/release")) == start.resolve() / "new/release"
+    assert safe_path(Path(".")) == start.resolve()
+    for bad in [
+        Path("../outside"),
+        Path("../work-evil"),
+        start / ".." / "outside",
+        Path("link/inner"),
+        Path("/etc/passwd"),
+    ]:
+        with pytest.raises(ValueError, match="outside"):
+            safe_path(bad)
+    assert safe_path(outside / "x", base=outside) == outside.resolve() / "x"

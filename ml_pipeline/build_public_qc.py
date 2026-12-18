@@ -43,6 +43,7 @@ from public_qc_source import (  # noqa: E402
     expected_months,
     inspect_source,
     load_manifest,
+    safe_path,
     sha256,
 )
 
@@ -276,7 +277,11 @@ def main() -> None:
         default=Path(__file__).with_name("public_qc_sources.json"),
     )
     args = parser.parse_args()
-    result = build(args.raw_dir, args.output_dir, args.manifest)
+    result = build(
+        safe_path(args.raw_dir),
+        safe_path(args.output_dir),
+        args.manifest,
+    )
     print(
         json.dumps(
             {

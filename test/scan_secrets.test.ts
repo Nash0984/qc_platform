@@ -159,3 +159,15 @@ test('secret scan reports a text file that is too large to scan instead of skipp
     rmSync(root, {recursive: true, force: true});
   }
 });
+
+test('secret scan refuses a root outside the workspace and the temp directory', () => {
+  for (const outside of ['/', '..', join(tmpdir(), '..')]) {
+    const result = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', script, outside],
+      {cwd: process.cwd(), encoding: 'utf8'},
+    );
+    assert.equal(result.status, 2, `${outside}: ${result.stderr}`);
+    assert.match(result.stderr, /must be inside the current workspace/);
+  }
+});

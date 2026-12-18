@@ -245,3 +245,61 @@ print("rule-source-export: ok")
   );
   assert.match(output, /rule-source-export: ok/);
 });
+
+test('GitHub reads accept only one Git blob or tree named by a full object id', () => {
+  const output = execFileSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      String.raw`
+import importlib.util, tempfile
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("capture", Path.cwd() / "tools/dev/capture_repository_sources.py")
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+sha = "a" * 40
+calls = []
+def run(args, **kwargs):
+    calls.append(args)
+m.subprocess.run = run
+with tempfile.TemporaryDirectory() as directory:
+    target = Path(directory) / "out.json"
+    for good in (
+        f"repos/Nash0984/fixture/git/blobs/{sha}",
+        f"repos/Nash0984/fixture/git/trees/{sha}",
+        f"repos/Nash0984/fixture/git/trees/{sha}?recursive=1",
+    ):
+        m.github(good, target)
+    assert [c[3] for c in calls] == [
+        f"repos/Nash0984/fixture/git/blobs/{sha}",
+        f"repos/Nash0984/fixture/git/trees/{sha}",
+        f"repos/Nash0984/fixture/git/trees/{sha}?recursive=1",
+    ]
+    calls.clear()
+    for bad in (
+        "",
+        "-X",
+        "--method=DELETE",
+        f"repos/Nash0984/fixture/git/blobs/{'A' * 40}",
+        f"repos/Nash0984/fixture/git/blobs/{'a' * 39}",
+        f"repos/Nash0984/fixture/git/blobs/{sha}/../../../user",
+        f"repos/Nash0984/fixture/git/trees/{sha}?recursive=1&x=1",
+        f"repos/Nash0984/fixture/contents/{sha}",
+        f"user/repos",
+        f"repos/Nash0984/fixture/git/blobs/{sha}\n--hostname=evil",
+    ):
+        try:
+            m.github(bad, target)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Bad GitHub path passed: {bad!r}")
+    assert calls == []
+print("ok")
+`,
+    ],
+    {cwd: process.cwd(), encoding: 'utf8'},
+  );
+  assert.equal(output.trim(), 'ok');
+});
