@@ -24,7 +24,7 @@ import sys
 import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from public_qc_source import checked_file, sha256  # noqa: E402
+from public_qc_source import checked_file, safe_path, sha256  # noqa: E402
 
 FIELDS = [
     "SOURCE_RELEASE",
@@ -130,7 +130,10 @@ def main() -> None:
         default=Path(__file__).with_name("public_qc_reference_release.json"),
     )
     args = parser.parse_args()
-    export_reference(args.release_dir, args.receipt)
+    export_reference(
+        args.release_dir,
+        safe_path(args.receipt, base=Path(__file__).resolve().parent),
+    )
 
 
 if __name__ == "__main__":

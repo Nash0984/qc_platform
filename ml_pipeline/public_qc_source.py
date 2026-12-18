@@ -15,6 +15,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 from pathlib import Path
 from zipfile import ZipFile
@@ -38,6 +39,19 @@ DERIVED_COLUMNS = {
     "SAMPLE_MONTH",
     "ANY_ERROR",
 }
+
+
+def safe_path(path: Path, base: Path | None = None) -> Path:
+    """Resolve a command-line path and keep it inside the allowed directory.
+
+    The allowed directory is the one the tool was started from, unless a base
+    is given. Symbolic links and ``..`` are resolved before the check.
+    """
+    resolved = os.path.realpath(path)
+    base_dir = os.path.realpath(base if base is not None else os.getcwd())
+    if resolved != base_dir and not resolved.startswith(base_dir + os.sep):
+        raise ValueError(f"Path {str(path)!r} is outside {base_dir!r}")
+    return Path(resolved)
 
 
 def sha256(path: Path) -> str:

@@ -13,11 +13,12 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import {dirname, join, resolve} from 'node:path';
+import {basename, dirname, join, resolve, sep} from 'node:path';
 import {parseArgs} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
@@ -178,6 +179,23 @@ export async function buildPublicReferencePool(
   };
 }
 
+/** Resolves the new pool path and keeps it inside the directory the command was started from. */
+function safeOutputPath(requested: string): string {
+  const base = realpathSync(process.cwd());
+  let existing = resolve(base, requested);
+  const missing: string[] = [];
+  while (!existsSync(existing)) {
+    missing.unshift(basename(existing));
+    existing = dirname(existing);
+  }
+  const canonical = join(realpathSync(existing), ...missing);
+  if (canonical !== base && !canonical.startsWith(base + sep))
+    throw new Error(
+      `Output path ${requested} is outside the current directory ${base}`,
+    );
+  return canonical;
+}
+
 async function main() {
   const {values} = parseArgs({
     options: {
@@ -191,7 +209,10 @@ async function main() {
     );
   console.log(
     JSON.stringify(
-      await buildPublicReferencePool(values['release-dir'], values.output),
+      await buildPublicReferencePool(
+        values['release-dir'],
+        safeOutputPath(values.output),
+      ),
     ),
   );
 }

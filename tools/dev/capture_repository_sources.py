@@ -26,6 +26,12 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[2]
 CENSUS = ROOT / "research/rules-mining/github-census-summary.json"
 CACHE = ROOT / "generated-artifacts/source-census"
+# The only GitHub API reads this tool makes: one Git blob, or one Git tree
+# (optionally recursive), each named by a full 40-character object id.
+GITHUB_API_PATH = re.compile(
+    r"repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/git/"
+    r"(?:blobs/[0-9a-f]{40}|trees/[0-9a-f]{40}(?:\?recursive=1)?)"
+)
 
 
 def verify_tree(tree: dict, expected_root: str) -> None:
@@ -73,7 +79,7 @@ def verify_tree(tree: dict, expected_root: str) -> None:
 
 def github(path: str, target: Path) -> None:
     """Download one immutable GitHub resource without exposing credentials."""
-    if not path or path.startswith("-"):
+    if not GITHUB_API_PATH.fullmatch(path):
         raise ValueError(f"Invalid GitHub API path: {path!r}")
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("wb") as output:

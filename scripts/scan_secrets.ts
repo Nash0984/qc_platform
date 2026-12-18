@@ -15,13 +15,18 @@ import {tmpdir} from 'node:os';
 import {basename, join, relative, resolve, sep} from 'node:path';
 
 const allowedBases = [realpathSync(process.cwd()), realpathSync(tmpdir())];
-const root = realpathSync(resolve(process.argv[2] ?? '.'));
-if (!allowedBases.some(base => root === base || root.startsWith(base + sep))) {
+
+/** Resolves the scan root and keeps it inside the workspace or the temp directory. */
+function safeRoot(requested: string): string {
+  const resolved = realpathSync(resolve(requested));
+  for (const base of allowedBases)
+    if (resolved === base || resolved.startsWith(base + sep)) return resolved;
   console.error(
     'Secret scan root must be inside the current workspace or temp directory.',
   );
   process.exit(2);
 }
+const root = safeRoot(process.argv[2] ?? '.');
 const PATTERNS: [string, RegExp][] = [
   [
     'private key block',

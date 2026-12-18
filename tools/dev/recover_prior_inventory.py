@@ -168,10 +168,8 @@ def recover(capture: bool) -> None:
             content = mirrored.read_bytes()
         elif capture:
             sha = obj["sha"]
-            if (
-                not isinstance(sha, str)
-                or len(sha) != 40
-                or any(ch not in "0123456789abcdef" for ch in sha)
+            if not isinstance(sha, str) or not re.fullmatch(
+                r"[0-9a-f]{40}", sha
             ):
                 raise ValueError(f"Invalid Git blob SHA: {sha!r}")
             result = subprocess.run(
