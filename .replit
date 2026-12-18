@@ -28,7 +28,7 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "npm run build && QCP_SOFTWARE_OWNER_LOCAL=1 QCP_SOFTWARE_OWNER_SOLO=1 BASE_URL=\"https://${REPLIT_DEV_DOMAIN:?REPLIT_DEV_DOMAIN is required}\" npm run dev"
+args = "npm run build && QCP_SOFTWARE_OWNER_LOCAL=1 QCP_SOFTWARE_OWNER_SOLO=1 QCP_PRACTICE_REGISTRATION=1 BASE_URL=\"https://${REPLIT_DEV_DOMAIN:?REPLIT_DEV_DOMAIN is required}\" npm run dev"
 waitForPort = 5000
 
 [[ports]]

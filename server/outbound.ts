@@ -11,6 +11,7 @@
  */
 import {z} from 'zod';
 import {DomainError} from './domain/errors.js';
+import {activePracticeAgencyId} from './practice/sandbox_context.js';
 
 /** One entry of `outboundHosts`: a host name, with an optional port. No scheme, path or wildcard. */
 export const OutboundHost = z
@@ -81,7 +82,15 @@ export function onOutboundRefused(
 export function checkOutbound(
   url: string | URL,
   hosts: readonly string[],
+  options?: {allowInPractice?: boolean},
 ): void {
+  if (activePracticeAgencyId() && !options?.allowInPractice) {
+    throw new DomainError(
+      'PRACTICE_OUTBOUND_BLOCKED',
+      'Outbound network requests are blocked inside the practice sandbox.',
+      403,
+    );
+  }
   if (hostAllowed(url, hosts)) return;
   const u = hostOf(url);
   for (const l of refusalListeners.get(hosts) ?? [])

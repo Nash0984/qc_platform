@@ -12,6 +12,7 @@
 import {createHash, createHmac} from 'node:crypto';
 import type {Db, Queryable} from '../db/client.js';
 import {q, one} from '../db/client.js';
+import {activePracticeAgencyId} from '../practice/sandbox_context.js';
 
 export interface AuditEntry {
   actorId?: string | null;
@@ -127,30 +128,35 @@ export class Audit {
     this.listeners.push(fn);
   }
 
+  private get currentAgencyId(): string {
+    return activePracticeAgencyId() ?? this.agencyId;
+  }
+
   /** Writes one entry inside a transaction the caller already holds, so a change and its audit entry commit together or not at all.
    *  Returns a function to call after the commit that tells listeners (SIEM export, alerts). */
   async appendInWithHash(
     tx: Queryable,
     e: AuditEntry,
   ): Promise<{hash: string; prevHash: string; notify: () => void}> {
+    const agencyId = this.currentAgencyId;
     // In explicit solo-owner mode, identify owner activity even when a caller omitted actorRoles.
     const owner =
-      this.soloOwnerMode && e.actorId
+      this.soloOwnerMode && !activePracticeAgencyId() && e.actorId
         ? !!(await one(
             tx,
             'SELECT 1 FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE ur.user_id=$1 AND u.agency_id=$2 AND ur.role_id=$3',
-            [e.actorId, this.agencyId, 'software_owner'],
+            [e.actorId, agencyId, 'software_owner'],
           ))
         : false;
     // The lock is held to the end of the transaction, so writers in any process take turns and the chain cannot fork.
     // (The unique index in 006 stays as the database's own backstop.)
     await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-      `audit:${this.agencyId}`,
+      `audit:${agencyId}`,
     ]);
     const last = await one<{hash: string; hash_alg: HashAlg}>(
       tx,
       'SELECT hash, hash_alg FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1',
-      [this.agencyId],
+      [agencyId],
     );
     // A log that has started to use the key never goes back: an unkeyed row after a keyed one would let a database writer extend the chain without the key.
     if (last?.hash_alg === 'hmac-sha256' && !this.key)
@@ -159,7 +165,7 @@ export class Audit {
       );
     const prev = last?.hash ?? GENESIS;
     const rec = {
-      agency: this.agencyId,
+      agency: agencyId,
       ts: new Date().toISOString(),
       actor: e.actorId ?? '',
       roles: (e.actorRoles ?? []).join(','),
@@ -251,7 +257,7 @@ export class Audit {
       hash: string;
       hash_alg: HashAlg;
     }>(this.db, 'SELECT * FROM audit_log WHERE agency_id=$1 ORDER BY seq ASC', [
-      this.agencyId,
+      this.currentAgencyId,
     ]);
     let prev = GENESIS;
     let keyedFrom: number | undefined;
@@ -311,7 +317,7 @@ export class Audit {
     const r = await one<{seq: string | number; hash: string}>(
       this.db,
       'SELECT seq, hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1',
-      [this.agencyId],
+      [this.currentAgencyId],
     );
     return r ? {seq: Number(r.seq), hash: r.hash} : null;
   }
@@ -331,7 +337,7 @@ export class Audit {
     }>(
       this.db,
       'SELECT seq, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT $2',
-      [this.agencyId, limit],
+      [this.currentAgencyId, limit],
     );
   }
 }

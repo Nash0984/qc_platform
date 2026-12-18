@@ -23,8 +23,7 @@
     "mkfifo",
     "nix",
     "tesseract",
-    "pg_config",
-    "flock"
+    "pg_config"
   ],
   "ignoreIssues": {
     "portal/components/ui/**": ["exports"]

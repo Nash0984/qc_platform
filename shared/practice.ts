@@ -39,6 +39,26 @@ export const PRACTICE_STEPS = [
   },
 ] as const;
 
+export const PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES = 30;
+export const PRACTICE_EMAIL_REQUEST_COOLDOWN_MINUTES = 5;
+
+export const PRACTICE_SANDBOX_ROLES = [
+  'qc_reviewer',
+  'qc_supervisor',
+  'qc_director',
+  'policy_staff',
+  'system_admin',
+] as const;
+export type PracticeSandboxRole = (typeof PRACTICE_SANDBOX_ROLES)[number];
+
+export const PRACTICE_ROLE_LABELS: Record<PracticeSandboxRole, string> = {
+  qc_reviewer: 'QC reviewer',
+  qc_supervisor: 'QC supervisor',
+  qc_director: 'State QC director',
+  policy_staff: 'Policy staff',
+  system_admin: 'Agency administrator',
+};
+
 export interface PracticeCase {
   id: string;
   templateId: string;
@@ -60,6 +80,8 @@ export interface PracticeCase {
 }
 export interface PracticeWorkspace {
   tour: {step: number; status: 'new' | 'active' | 'skipped' | 'complete'};
+  activeRole: PracticeSandboxRole;
+  sandboxSeeded: boolean;
   cases: PracticeCase[];
   steps: typeof PRACTICE_STEPS;
   components: {name: string; purpose: string; access: string}[];

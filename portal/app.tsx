@@ -41,7 +41,6 @@ import {Toaster} from '@/components/ui/sonner';
 import {Loading, ErrorBox} from '@/components/app/bits';
 import Home from '@/pages/home';
 import Notifications from '@/pages/notifications';
-import {canonicalRoutePath, MOVED_ROUTES} from '@/lib/route_aliases';
 
 // Module-level declarations preserve component identity and reuse loaded code across visits.
 const MyTasks = lazy(() => import('@/pages/my_tasks'));
@@ -107,7 +106,6 @@ const How = lazy(() =>
 const Account = lazy(() =>
   import('@/pages/administration/my_account').then(m => ({default: m.Account})),
 );
-const Practice = lazy(() => import('@/pages/practice'));
 
 /** The page path. A query such as `?tab=templates` stays in the address for the page itself and is not part of the route. */
 const hashPath = () => location.hash.replace(/^#/, '').split('?')[0] || '/';
@@ -257,14 +255,7 @@ export default function App() {
     };
   }, [boot]);
   useEffect(() => {
-    const k0 = route.split('/').find(Boolean);
-    if (k0 && Object.hasOwn(MOVED_ROUTES, k0))
-      location.replace(
-        `#/${MOVED_ROUTES[k0 as keyof typeof MOVED_ROUTES]}${route.slice(k0.length + 1)}${location.hash.includes('?') ? '?' + location.hash.split('?')[1] : ''}`,
-      );
-  }, [route, brandVersion]);
-  useEffect(() => {
-    const k = canonicalRoutePath(route).split('/').find(Boolean);
+    const k = route.split('/').find(Boolean);
     // The page heading names the tab when the page has one (PageHead also sets it once data loads); the route name is the fallback.
     const brand = S.pub?.brand?.product || 'QC Platform';
     const h1 = document.querySelector('#main h1')?.textContent?.trim();
@@ -272,7 +263,7 @@ export default function App() {
     const menu = S.me?.pages?.find(p => p.key === (k ?? ''))?.label;
     document.title = `${h1 || menu || brand} · ${brand}`;
     document.getElementById('main')?.focus();
-  }, [route]);
+  }, [route, brandVersion]);
   if (!ready) return <Loading />;
   if (bootErr && policyMissing)
     return (
@@ -343,18 +334,7 @@ export default function App() {
       />
     );
 
-  if (S.me?.practice)
-    return (
-      <ErrorBoundary resetKey={route}>
-        <Suspense fallback={<Loading />}>
-          <Practice />
-        </Suspense>
-        <Toaster />
-      </ErrorBoundary>
-    );
-
-  const resolvedRoute = canonicalRoutePath(route);
-  const seg = resolvedRoute.split('/').filter(Boolean);
+  const seg = route.split('/').filter(Boolean);
   /** The screen for each page key. Who may open it comes from the server's page registry, not from here. */
   const P: Record<string, ComponentType<{go: (to: string) => void}>> = {
     '': Home,
@@ -432,9 +412,9 @@ export default function App() {
   void S;
   return (
     <StepUpProvider>
-      <Shell route={resolvedRoute} go={go}>
-        <ErrorBoundary resetKey={resolvedRoute}>
-          <Suspense key={resolvedRoute} fallback={<Loading />}>
+      <Shell route={route} go={go}>
+        <ErrorBoundary resetKey={route}>
+          <Suspense key={route} fallback={<Loading />}>
             {view}
           </Suspense>
         </ErrorBoundary>

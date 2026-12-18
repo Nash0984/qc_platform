@@ -170,6 +170,7 @@ import {ScimService} from './auth/scim.js';
 import {Provisioning} from './auth/provisioning.js';
 import {registerStaffRoutes} from './routes/staff.js';
 import {installPrimaryHostRedirect} from './http/primary_host_redirect.js';
+import {activePracticeAgencyId} from './practice/sandbox_context.js';
 
 export type {Deps};
 
@@ -252,6 +253,12 @@ function proxyTrust(
 
 /** Builds the Fastify instance, loads configured rules, makes the core services, installs the plugins and the gate, registers the core routes and starts the background jobs. Returns what the feature routes and the caller need. */
 async function createCoreServices(d: Deps) {
+  const baseAgencyId = d.cfg.agencyId;
+  Object.defineProperty(d.cfg, 'agencyId', {
+    enumerable: true,
+    configurable: true,
+    get: () => activePracticeAgencyId() ?? baseAgencyId,
+  });
   const app = Fastify({
     logger: d.logger
       ? {...LOGGER, ...(d.logger === true ? {} : d.logger)}

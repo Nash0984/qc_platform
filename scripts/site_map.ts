@@ -14,7 +14,6 @@ import {MENU_GROUPS, PAGES, pagesFor} from '../server/domain/page_registry.js';
 import {Policy} from '../server/policy/permissions.js';
 import {NESTED_DESTINATIONS} from '../portal/lib/nested_destinations.js';
 import {PUBLIC_POLICY_GLOSSARY_PATH} from '../shared/public_policy_glossary.js';
-import {MOVED_ROUTES} from '../portal/lib/route_aliases.js';
 
 const route = (key: string) =>
   key === 'case'
@@ -124,10 +123,6 @@ const model = {
       : `${route(destination.page)}${params.size ? `?${params.toString()}` : ''}`;
     return {...destination, address};
   }),
-  legacyRoutes: Object.entries(MOVED_ROUTES).map(([old, current]) => ({
-    oldAddress: `/#/${old}`,
-    currentAddress: `/#/${current}`,
-  })),
   configurations,
 };
 const lines = [
@@ -167,16 +162,6 @@ const lines = [
   ...model.nestedDestinations.map(
     destination =>
       `| ${PAGES.find(p => p.key === destination.page)?.label ?? destination.page} | ${destination.label} | \`${destination.address}\` | ${destination.any?.map(permission => `\`${permission}\``).join(' OR ') ?? 'Parent page access'} | ${destination.availability ?? 'Parent page and permission allow access'} |`,
-  ),
-  '',
-  '## Retained older addresses',
-  '',
-  'Previously shared addresses are resolved to their current screen before page selection, then replaced in the address bar. These are link-retention routes, not separate screens.',
-  '',
-  '| Older address | Current address |',
-  '| --- | --- |',
-  ...model.legacyRoutes.map(
-    route => `| \`${route.oldAddress}\` | \`${route.currentAddress}\` |`,
   ),
 ];
 for (const config of configurations) {

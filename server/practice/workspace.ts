@@ -21,11 +21,14 @@ import {loadRuleSet} from '../rules/store.js';
 import type {Hub} from '../routes/hub.js';
 import {PAGES} from '../domain/page_registry.js';
 import {
+  PRACTICE_SANDBOX_ROLES,
   PRACTICE_STEPS,
   type PracticeCase,
+  type PracticeSandboxRole,
   type PracticeWorkspace,
 } from '../../shared/practice.js';
 import {PRACTICE_CASES, PRACTICE_CONTENT_VERSION} from './case_content.js';
+import {resetPracticeSandbox, seedPracticeSandbox} from './sandbox_seed.js';
 
 interface CaseRow {
   id: string;
@@ -72,8 +75,10 @@ export function registerPracticeWorkspace(h: Hub) {
       await d.db.query<{
         tour_step: number;
         tour_status: PracticeWorkspace['tour']['status'];
+        active_role: PracticeSandboxRole;
+        sandbox_seeded_at: Date | null;
       }>(
-        'SELECT tour_step,tour_status FROM practice_accounts WHERE agency_id=$1 AND user_id=$2',
+        'SELECT tour_step,tour_status,active_role,sandbox_seeded_at FROM practice_accounts WHERE agency_id=$1 AND user_id=$2',
         [d.cfg.agencyId, userId],
       )
     ).rows[0];
@@ -89,24 +94,58 @@ export function registerPracticeWorkspace(h: Hub) {
     );
     return {
       tour: {step: account.tour_step, status: account.tour_status},
+      activeRole: account.active_role,
+      sandboxSeeded: !!account.sandbox_seeded_at,
       cases: rows.rows.map(view),
       steps: PRACTICE_STEPS,
       components: PAGES.filter(p => p.group).map(p => ({
         name: p.label,
         purpose: `${p.group} workflow`,
         access:
-          'Agency-managed access. Visitors learn the evidence, calculation, review, and handoff workflow using their private practice cases; no agency data or actions are exposed.',
+          'Available inside your isolated practice sandbox using non-real example data; real agency records and external actions remain blocked.',
       })),
     };
   };
   app.get('/api/practice', async req => workspace(visitor(req)));
-  app.post('/api/practice/start', async req => {
+  app.put('/api/practice/role', async req => {
     const userId = visitor(req);
+    const body = z
+      .object({role: z.enum(PRACTICE_SANDBOX_ROLES)})
+      .strict()
+      .parse(req.body);
     const notify = await d.db.transaction(async tx => {
       await tx.query(
-        'SELECT user_id FROM practice_accounts WHERE agency_id=$1 AND user_id=$2 FOR UPDATE',
-        [d.cfg.agencyId, userId],
+        'UPDATE practice_accounts SET active_role=$3 WHERE agency_id=$1 AND user_id=$2',
+        [d.cfg.agencyId, userId, body.role],
       );
+      return audit.appendIn(tx, {
+        actorId: userId,
+        action: 'practice.role_switch',
+        outcome: 'success',
+        detail: {activeRole: body.role},
+      });
+    });
+    notify();
+    return workspace(userId);
+  });
+  app.post('/api/practice/start', async req => {
+    const userId = visitor(req);
+    let activeRole: PracticeSandboxRole = 'qc_reviewer';
+    let sandboxEpoch = 1;
+    const notify = await d.db.transaction(async tx => {
+      const row = (
+        await tx.query<{
+          active_role: PracticeSandboxRole;
+          sandbox_epoch: number;
+        }>(
+          'SELECT active_role, sandbox_epoch FROM practice_accounts WHERE agency_id=$1 AND user_id=$2 FOR UPDATE',
+          [d.cfg.agencyId, userId],
+        )
+      ).rows[0];
+      if (row) {
+        activeRole = row.active_role;
+        sandboxEpoch = Math.max(1, Number(row.sandbox_epoch) || 1);
+      }
       for (const content of PRACTICE_CASES)
         await tx.query(
           'INSERT INTO practice_cases (id,agency_id,user_id,template_id,content) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (agency_id,user_id,template_id) DO NOTHING',
@@ -130,6 +169,55 @@ export function registerPracticeWorkspace(h: Hub) {
       });
     });
     notify();
+    await seedPracticeSandbox(
+      d.db,
+      d.cfg,
+      audit,
+      userId,
+      activeRole,
+      sandboxEpoch,
+    );
+    return workspace(userId);
+  });
+  app.post('/api/practice/reset', async req => {
+    const userId = visitor(req);
+    let activeRole: PracticeSandboxRole = 'qc_reviewer';
+    const notify = await d.db.transaction(async tx => {
+      const row = (
+        await tx.query<{active_role: PracticeSandboxRole}>(
+          'SELECT active_role FROM practice_accounts WHERE agency_id=$1 AND user_id=$2 FOR UPDATE',
+          [d.cfg.agencyId, userId],
+        )
+      ).rows[0];
+      if (row) activeRole = row.active_role;
+      await tx.query(
+        'DELETE FROM practice_cases WHERE agency_id=$1 AND user_id=$2',
+        [d.cfg.agencyId, userId],
+      );
+      for (const content of PRACTICE_CASES)
+        await tx.query(
+          'INSERT INTO practice_cases (id,agency_id,user_id,template_id,content) VALUES ($1,$2,$3,$4,$5)',
+          [
+            randomUUID(),
+            d.cfg.agencyId,
+            userId,
+            content.templateId,
+            JSON.stringify(content),
+          ],
+        );
+      await tx.query(
+        "UPDATE practice_accounts SET content_version=$3,tour_step=0,tour_status='active' WHERE agency_id=$1 AND user_id=$2",
+        [d.cfg.agencyId, userId, PRACTICE_CONTENT_VERSION],
+      );
+      return audit.appendIn(tx, {
+        actorId: userId,
+        action: 'practice.reset',
+        outcome: 'success',
+        detail: {contentVersion: PRACTICE_CONTENT_VERSION},
+      });
+    });
+    notify();
+    await resetPracticeSandbox(d.db, d.cfg, audit, userId, activeRole);
     return workspace(userId);
   });
   app.put('/api/practice/tour', async req => {

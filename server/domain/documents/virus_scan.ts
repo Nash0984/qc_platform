@@ -84,7 +84,8 @@ export async function scanForViruses(
   setting: VirusScanSetting,
   outboundHosts: readonly string[],
 ): Promise<ScanResult> {
-  checkOutbound(setting.url, outboundHosts);
+  // Inbound uploads inside a practice sandbox must still pass the deployment's configured virus scanner.
+  checkOutbound(setting.url, outboundHosts, {allowInPractice: true});
   const u = new URL(setting.url);
   const where = {host: u.hostname, port: Number(u.port)};
   return new Promise(resolve => {

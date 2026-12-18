@@ -9,6 +9,8 @@
  * Access: public for the settings and sign-in start routes; the rest need a signed-in session at the stage shown (sign-in, authenticator set-up, or full). The services check the rest. /api/auth/me sends the pages and agency-assigned job functions for the signed-in person and, from the first role that sets one, the start kind and main menu keys (cut down to those pages, so it never widens access). A start route records the caller's own session only when it came from that same provider and is fully signed in, so the hourly check (DE-7.4) can keep it.
  */
 import {pagesFor} from '../domain/page_registry.js';
+import {PRACTICE_SANDBOX_ROLES} from '../../shared/practice.js';
+import {ensurePracticeSandboxSeeded} from '../practice/sandbox_seed.js';
 import type {Hub} from './hub.js';
 import type {FastifyReply, FastifyRequest} from 'fastify';
 import type {
@@ -209,27 +211,58 @@ export function registerAuthRoutes(h: Hub): void {
       };
     const p = s.principal;
     const perms = [...auth.policy.permissionsOf(p)];
+    const effectiveRoles = auth.policy.effectiveRoles(p);
     const modules = await new WhiteLabelService(d.db, d.cfg, audit).modules();
+    const PRACTICE_HIDDEN_PAGES = new Set([
+      'accounts',
+      'access',
+      'security-notices',
+      'access-reviews',
+      'emergency',
+      'ops',
+      'eligibility-system',
+      'second-look',
+    ]);
+    const basePages = pagesFor(perms, {
+      callCenter: !!modules.find(
+        module => module.id === 'call-center' && module.enabled,
+      ),
+      policyChat: !!modules.find(
+        module => module.id === 'policy-chat' && module.enabled,
+      ),
+    });
     const pages = p.practice
-      ? [{key: 'practice', label: 'Private practice'}]
-      : pagesFor(perms, {
-          callCenter: !!modules.find(
-            module => module.id === 'call-center' && module.enabled,
-          ),
-          policyChat: !!modules.find(
-            module => module.id === 'policy-chat' && module.enabled,
-          ),
-        });
-    // The first of the person's roles that sets a menu decides. Keys the person cannot open are dropped, so the menu never widens access.
-    const menuRole = p.roles.find(r => d.cfg.roles[r]?.menu);
+      ? basePages.filter(page => !PRACTICE_HIDDEN_PAGES.has(page.key))
+      : basePages;
+    // The first of the person's effective roles that sets a menu decides. Keys the person cannot open are dropped, so the menu never widens access.
+    const menuRole = effectiveRoles.find(r => d.cfg.roles[r]?.menu);
     const menu = menuRole ? d.cfg.roles[menuRole].menu! : null;
     const open = new Set(pages.map(page => page.key));
     const jobFunctions = Object.entries(d.cfg.roleFunctions)
-      .filter(([, roleIds]) => p.roles.some(role => roleIds.includes(role)))
+      .filter(([, roleIds]) =>
+        effectiveRoles.some(role => roleIds.includes(role)),
+      )
       .map(([name]) => name);
+    const practiceSandboxSeeded = p.practice
+      ? await ensurePracticeSandboxSeeded(
+          d.db,
+          d.cfg,
+          audit,
+          s.userId,
+          p.practiceRole ?? 'qc_reviewer',
+          p.practiceEpoch ?? 1,
+        )
+      : false;
     return {
       authenticated: true,
       practice: !!p.practice,
+      ...(p.practice
+        ? {
+            practiceRole: p.practiceRole ?? 'qc_reviewer',
+            practiceRoles: [...PRACTICE_SANDBOX_ROLES],
+            practiceSandboxSeeded,
+          }
+        : {}),
       stage: s.stage,
       csrf: s.csrf,
       user: {
@@ -237,7 +270,7 @@ export function registerAuthRoutes(h: Hub): void {
         email: s.user.email,
         name: s.user.display_name,
         office: s.user.office,
-        roles: p.roles,
+        roles: p.practice ? effectiveRoles : p.roles,
         kind: p.kind,
       },
       aal: p.aal,

@@ -31,6 +31,8 @@ import {
   loadStateConfig,
   validateInvariants,
 } from '../server/config.js';
+import {checkOutbound} from '../server/outbound.js';
+import {runInPracticeSandbox} from '../server/practice/sandbox_context.js';
 
 /** The EICAR test string: every virus scanner reports it as a virus, and it does no harm (eicar.org). */
 const EICAR =
@@ -701,4 +703,64 @@ test('the scanner address needs tls: or tcp:, a host and a port from 1 to 65535,
     'tls://user@h:3310',
     'https://h:3310',
   ].forEach(u => assert.ok(!ok(u), u));
+});
+
+test('practice sandbox uploads reach the configured virus scanner while other outbound calls stay blocked', async () => {
+  const c = await fakeClamd();
+  try {
+    const setting = {url: c.url, timeoutMs: SCAN_MS};
+    await runInPracticeSandbox(
+      {
+        userId: 'practice-user-1',
+        sandboxAgencyId: 'practice:practice-user-1',
+        activeRole: 'qc_reviewer',
+      },
+      async () => {
+        assert.deepEqual(
+          await scanForViruses(Buffer.from('%PDF-1.4 clean'), setting, [
+            c.host,
+          ]),
+          {outcome: 'clean'},
+        );
+        const found = await scanForViruses(Buffer.from(EICAR), setting, [
+          c.host,
+        ]);
+        assert.equal(found.outcome, 'virus_found');
+        await assert.rejects(
+          scanForViruses(Buffer.from('%PDF-1.4 clean'), setting, []),
+          /outboundHosts/,
+        );
+        assert.throws(
+          () =>
+            checkOutbound('https://api.resend.com/emails', [
+              'api.resend.com:443',
+            ]),
+          (err: {code?: string}) => err.code === 'PRACTICE_OUTBOUND_BLOCKED',
+        );
+      },
+    );
+  } finally {
+    await c.close();
+  }
+  const gone = await fakeClamd();
+  await gone.close();
+  await runInPracticeSandbox(
+    {
+      userId: 'practice-user-1',
+      sandboxAgencyId: 'practice:practice-user-1',
+      activeRole: 'qc_reviewer',
+    },
+    async () => {
+      assert.equal(
+        (
+          await scanForViruses(
+            Buffer.from('%PDF-1.4 clean'),
+            {url: gone.url, timeoutMs: SHORT_MS},
+            [gone.host],
+          )
+        ).outcome,
+        'unavailable',
+      );
+    },
+  );
 });

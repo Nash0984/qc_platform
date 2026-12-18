@@ -1286,6 +1286,12 @@ export function loadStateConfig(
       c.softwareOwnership[key] = value === '1';
     }
   }
+  const practiceReg = process.env.QCP_PRACTICE_REGISTRATION;
+  if (practiceReg !== undefined) {
+    if (practiceReg !== '0' && practiceReg !== '1')
+      throw new Error('QCP_PRACTICE_REGISTRATION must be 0 or 1');
+    c.auth.practiceRegistration = practiceReg === '1';
+  }
   c.accountManagement.privilegedRoles = [
     ...new Set([...c.accountManagement.privilegedRoles, 'software_owner']),
   ];

@@ -692,6 +692,7 @@ export class CaseService {
     return this.cfg.workflow.stages[i] ?? `Stage ${i}`;
   }
   private sinks = new Set<{
+    agencyId: string;
     p: Principal;
     fn: (e: {
       caseId: string;
@@ -700,7 +701,7 @@ export class CaseService {
       at: string;
     }) => void;
   }>();
-  /** Live board: be told when a case changes stage or assignment. Only the case id and stage go out; each listener is checked against its own access to that case. */
+  /** Live board: be told when a case changes stage or assignment. Only the case id and stage go out; each listener is checked against its own tenant and access to that case. */
   subscribe(
     p: Principal,
     fn: (e: {
@@ -712,7 +713,7 @@ export class CaseService {
   ): () => void {
     if (p.kind !== 'human')
       throw new DomainError('forbidden', 'Sign in as a person', 403);
-    const s = {p, fn};
+    const s = {agencyId: this.cfg.agencyId, p, fn};
     this.sinks.add(s);
     return () => {
       this.sinks.delete(s);
@@ -720,13 +721,15 @@ export class CaseService {
   }
   async notify(caseId: string) {
     if (!this.sinks.size) return;
+    const agencyId = this.cfg.agencyId;
     const r = await one<CaseRow>(
       this.db,
       `${CASE_WITH_SUPERVISOR} WHERE c.id=$1 AND c.agency_id=$2`,
-      [caseId, this.cfg.agencyId],
+      [caseId, agencyId],
     );
     if (!r) return;
     for (const s of this.sinks) {
+      if (s.agencyId !== agencyId) continue;
       try {
         if (this.policy.canReadCase(s.p, this.ref(r), REVIEW).allow)
           s.fn({
