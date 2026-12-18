@@ -725,7 +725,7 @@
         },
         {
           "type": "code",
-          "ref": "sonar-project.properties"
+          "ref": ".sonarcloud.properties"
         }
       ]
     },

@@ -12,13 +12,16 @@
 import {tokens, type Chunk} from './retrieval.js';
 
 /** Joins between two questions in one sentence: "..., and what is ...", "...; also how ...". */
-const JOIN =
-  /(?:\?+|;|\.[ \t]+|(?:,[ \t]*|[ \t]+)(?:and|also|plus)[ \t]+(?=(?:what|how|when|where|which|who|whom|whose|why|is|are|was|were|does|do|did|can|could|should|must|will|would|may)\b))/i;
+const SENTENCE_BREAK = /[?;]+|\. /;
+const CLAUSE_JOIN =
+  /(?:, | )(?:and|also|plus) (?=(?:what|how|when|where|which|who|whom|whose|why|is|are|was|were|does|do|did|can|could|should|must|will|would|may)\b)/i;
 
 /** The parts of a question, in the order asked. A part with no content words (only "and", "the", and so on) is dropped. */
 export function questionParts(question: string): string[] {
   return question
-    .split(JOIN)
+    .replace(/\s+/g, ' ')
+    .split(SENTENCE_BREAK)
+    .flatMap(piece => piece.split(CLAUSE_JOIN))
     .map(s => s.trim())
     .filter(s => tokens(s).length > 0);
 }

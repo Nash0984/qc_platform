@@ -10,10 +10,18 @@
  * Access: read-only in a Git working tree; Git-ignored local files and environment state are not read.
  */
 import {execFileSync} from 'node:child_process';
-import {lstatSync, readFileSync} from 'node:fs';
-import {basename, join, relative, resolve} from 'node:path';
+import {lstatSync, readFileSync, realpathSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {basename, join, relative, resolve, sep} from 'node:path';
 
-const root = resolve(process.argv[2] ?? '.');
+const allowedBases = [realpathSync(process.cwd()), realpathSync(tmpdir())];
+const root = realpathSync(resolve(process.argv[2] ?? '.'));
+if (!allowedBases.some(base => root === base || root.startsWith(base + sep))) {
+  console.error(
+    'Secret scan root must be inside the current workspace or temp directory.',
+  );
+  process.exit(2);
+}
 const PATTERNS: [string, RegExp][] = [
   [
     'private key block',

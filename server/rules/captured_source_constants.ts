@@ -40,10 +40,10 @@ interface SourceOccurrencesIndex {
 }
 
 const DATE_CONST_RE =
-  /^[ \t]*(?:export[ \t]+)?const[ \t]+([A-Z][A-Z0-9_]{1,80})[ \t]*(?::[ \t]*Date)?[ \t]*=[ \t]*new[ \t]+Date\([ \t]*['"](\d{4}-\d{2}-\d{2})['"][ \t]*\)/gm;
+  /^(?:export )?const ([A-Z][A-Z0-9_]{1,80})(?: ?: ?Date)? ?= ?new Date\( ?['"](\d{4}-\d{2}-\d{2})['"] ?\)/;
 
 const INT_CONST_RE =
-  /^[ \t]*(?:export[ \t]+)?const[ \t]+([A-Z][A-Z0-9_]{1,80})[ \t]*(?::[ \t]*number)?[ \t]*=[ \t]*(-?\d[\d_]*)[ \t]*(?:;|\/\/|$)/gm;
+  /^(?:export )?const ([A-Z][A-Z0-9_]{1,80})(?: ?: ?number)? ?= ?(-?\d[\d_]*)(?: ?;| ?\/\/|$)/;
 
 const SNIPPET_EFFECTIVE_DATE_CONST_RE =
   /\beffectiveDate\s*:\s*([A-Z][A-Z0-9_]{1,80})\b/;
@@ -92,40 +92,43 @@ function loadConstants(): CapturedSourceConstants {
       const text = readBodyText(entry);
       if (!text) continue;
 
-      DATE_CONST_RE.lastIndex = 0;
-      let match: RegExpExecArray | null;
-      while ((match = DATE_CONST_RE.exec(text)) !== null) {
-        const [, name, isoDate] = match;
-        if (!validIsoDate(isoDate)) continue;
-        let byValue = dateValues.get(name);
-        if (!byValue) {
-          byValue = new Map();
-          dateValues.set(name, byValue);
+      for (const rawLine of text.split(/\r?\n/)) {
+        const line = rawLine.trim().replace(/\s+/g, ' ');
+        const dateMatch = DATE_CONST_RE.exec(line);
+        if (dateMatch) {
+          const [, name, isoDate] = dateMatch;
+          if (!validIsoDate(isoDate)) continue;
+          let byValue = dateValues.get(name);
+          if (!byValue) {
+            byValue = new Map();
+            dateValues.set(name, byValue);
+          }
+          let bodies = byValue.get(isoDate);
+          if (!bodies) {
+            bodies = new Set();
+            byValue.set(isoDate, bodies);
+          }
+          bodies.add(entry.sha256);
+          continue;
         }
-        let bodies = byValue.get(isoDate);
-        if (!bodies) {
-          bodies = new Set();
-          byValue.set(isoDate, bodies);
-        }
-        bodies.add(entry.sha256);
-      }
 
-      INT_CONST_RE.lastIndex = 0;
-      while ((match = INT_CONST_RE.exec(text)) !== null) {
-        const [, name, rawInt] = match;
-        const parsed = Number(rawInt.replaceAll('_', ''));
-        if (!Number.isSafeInteger(parsed)) continue;
-        let byValue = intValues.get(name);
-        if (!byValue) {
-          byValue = new Map();
-          intValues.set(name, byValue);
+        const intMatch = INT_CONST_RE.exec(line);
+        if (intMatch) {
+          const [, name, rawInt] = intMatch;
+          const parsed = Number(rawInt.replaceAll('_', ''));
+          if (!Number.isSafeInteger(parsed)) continue;
+          let byValue = intValues.get(name);
+          if (!byValue) {
+            byValue = new Map();
+            intValues.set(name, byValue);
+          }
+          let bodies = byValue.get(parsed);
+          if (!bodies) {
+            bodies = new Set();
+            byValue.set(parsed, bodies);
+          }
+          bodies.add(entry.sha256);
         }
-        let bodies = byValue.get(parsed);
-        if (!bodies) {
-          bodies = new Set();
-          byValue.set(parsed, bodies);
-        }
-        bodies.add(entry.sha256);
       }
     }
   }

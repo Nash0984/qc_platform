@@ -93,8 +93,16 @@ export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
       throw new Error(
         `Two rule editions share ${key(editions[i])} (${editions[i - 1].file}, ${editions[i].file}). Give each edition its own start date`,
       );
-  const latest =
-    /^##[ \t]+([^\r\n]+)$/m.exec(input.changeNotes.text)?.[1]?.trim() ?? null;
+  let latest: string | null = null;
+  for (const line of input.changeNotes.text.split(/\r?\n/)) {
+    if (line.startsWith('## ') || line.startsWith('##\t')) {
+      const heading = line.slice(2).trim();
+      if (heading) {
+        latest = heading;
+        break;
+      }
+    }
+  }
   return {
     format: 'qcp-release/1',
     version: input.version,

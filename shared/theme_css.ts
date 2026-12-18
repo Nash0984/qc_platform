@@ -140,15 +140,19 @@ export function parseTokenBlocks(
   const tokens = new Map<string, string>();
   for (const rule of matchingRules(css, selector, parents)) {
     if (rule.body.includes('{')) continue;
-    for (const decl of rule.body.matchAll(/(--[\w-]+)[ \t]*:[ \t]*([^;]+);/g))
-      tokens.set(
-        decl[1],
-        decl[2]
-          .trim()
-          .replace(/\s+/g, ' ')
-          .replace(/\( /g, '(')
-          .replace(/ \)/g, ')'),
-      );
+    for (const part of rule.body.split(';')) {
+      const colon = part.indexOf(':');
+      if (colon === -1) continue;
+      const name = part.slice(0, colon).trim();
+      if (!/^--[\w-]+$/.test(name)) continue;
+      const val = part
+        .slice(colon + 1)
+        .trim()
+        .replace(/\s+/g, ' ')
+        .replace(/\( /g, '(')
+        .replace(/ \)/g, ')');
+      if (val) tokens.set(name, val);
+    }
   }
   return tokens;
 }
