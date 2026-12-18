@@ -74,6 +74,15 @@ test(
         name: 'Staff account',
         roles: ['trainer'],
       });
+      const owner = await createTestActor(e, {
+        email: 'owner-password-reset@example.test',
+        name: 'Software owner account',
+        roles: ['trainer'],
+      });
+      await e.db.query(
+        "INSERT INTO user_roles (user_id, role_id) VALUES ($1, 'software_owner')",
+        [owner.id],
+      );
       await e.db.query(
         `INSERT INTO users (id, agency_id, email, display_name, kind, status, provisioned_by, password_hash)
          VALUES ($1,$2,'federated-staff@example.test','Federated Staff','human','active','sign_in',NULL)`,
@@ -88,10 +97,17 @@ test(
       const unknown = await request('no-account@example.test');
       const federatedRequest = await request('federated-staff@example.test');
       const staffRequest = await request(staff.email);
+      const ownerRequest = await e.call(
+        {},
+        'POST',
+        '/api/auth/practice/password-reset/request',
+        {email: owner.email},
+      );
       assert.equal(known.status, 200);
       assert.deepEqual(known.json, unknown.json);
       assert.deepEqual(known.json, federatedRequest.json);
       assert.deepEqual(known.json, staffRequest.json);
+      assert.deepEqual(known.json, ownerRequest.json);
       assert.equal(messages[1].subject, 'Reset your QC Platform password');
       assert.match(
         messages[1].text,
@@ -129,6 +145,14 @@ test(
         )
       ).rows[0];
       assert.equal(staffChallenge.user_id, staff.id);
+      // Software owner accounts are excluded from unauthenticated email password recovery.
+      const ownerChallenge = (
+        await e.db.query<{user_id: string | null}>(
+          'SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1',
+          [sha256(messages[5].code)],
+        )
+      ).rows[0];
+      assert.equal(ownerChallenge.user_id, null);
       const columns = await e.db.query<{column_name: string}>(
         `SELECT column_name FROM information_schema.columns
          WHERE table_name='practice_password_reset_challenges'`,

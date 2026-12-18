@@ -259,11 +259,7 @@ export function registerPracticeRegistration(h: Hub) {
     },
   );
   const requirePasswordRecoveryEnabled = () => {
-    if (
-      d.cfg.auth.practiceRegistration ||
-      d.cfg.auth.localSignIn === 'demo' ||
-      d.cfg.softwareOwnership.localSignIn
-    )
+    if (d.cfg.auth.practiceRegistration || d.cfg.auth.localSignIn === 'demo')
       return;
     throw new AuthError(
       'password_reset_disabled',
@@ -290,7 +286,7 @@ export function registerPracticeRegistration(h: Hub) {
       .digest('hex');
     const code = token(32);
     // Eligible local accounts: active human accounts with a local password
-    // provisioned locally (never agency OIDC/SAML/SCIM federated accounts or break-glass accounts).
+    // provisioned locally (never agency OIDC/SAML/SCIM federated accounts, break-glass, or software_owner).
     const user = await d.db.query<{id: string}>(
       `SELECT u.id FROM users u
        WHERE u.agency_id=$1
@@ -301,7 +297,7 @@ export function registerPracticeRegistration(h: Hub) {
          AND u.provisioned_by='admin'
          AND NOT EXISTS (
            SELECT 1 FROM user_roles ur
-            WHERE ur.user_id=u.id AND ur.role_id='break_glass'
+            WHERE ur.user_id=u.id AND ur.role_id IN ('break_glass','software_owner')
          )`,
       [d.cfg.agencyId, email],
     );
@@ -380,7 +376,7 @@ export function registerPracticeRegistration(h: Hub) {
          AND u.password_hash IS NOT NULL AND u.provisioned_by='admin'
          AND NOT EXISTS (
            SELECT 1 FROM user_roles ur
-            WHERE ur.user_id=u.id AND ur.role_id='break_glass'
+            WHERE ur.user_id=u.id AND ur.role_id IN ('break_glass','software_owner')
          )`,
       [d.cfg.agencyId, sha256(body.token)],
     );

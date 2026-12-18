@@ -9,7 +9,7 @@
  */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** Prefixes that are never exposed to practice sessions (live operator, agency admin/config, emergency, security notices, SCIM, and real agency user endpoints). */
+/** Prefixes that are never exposed to practice sessions (live operator, agency admin/config, emergency, security notices, SCIM, second-look disk directory, and real agency user endpoints). */
 const ALWAYS_BLOCKED_PREFIXES = [
   '/api/ops',
   '/api/break-glass',
@@ -23,21 +23,23 @@ const ALWAYS_BLOCKED_PREFIXES = [
   '/api/scim',
   '/api/access',
   '/api/iee',
+  '/api/second-look',
 ] as const;
 
-/** Prefixes where practice visitors may inspect screens read-only, while mutations that transmit, mail, notify, write to agency disk directories, or alter global settings are blocked. */
+/** Prefixes where practice visitors may inspect screens read-only, while mutations that transmit, mail, notify, or alter global settings are blocked. */
 const WRITE_BLOCKED_PREFIXES = [
   '/api/transmittals',
   '/api/notifications',
-  '/api/letters',
-  '/api/letter-templates',
   '/api/letter-batches',
-  '/api/second-look',
+  '/api/letter-templates',
   '/api/language-access/public-glossary',
   '/api/public-glossary',
   '/api/model-sources',
   '/api/config',
 ] as const;
+
+/** Specific external-mailing actions on letters that stay blocked while local preview/generation works inside the sandbox. */
+const BLOCKED_LETTER_WRITE_RE = /^\/api\/letters\/[^/]+\/(?:certified-mail|returned|address-review)$/;
 
 export function practiceBlockedReason(
   method: string,
@@ -50,6 +52,9 @@ export function practiceBlockedReason(
     }
   }
   if (!READ_METHODS.has(method.toUpperCase())) {
+    if (BLOCKED_LETTER_WRITE_RE.test(path)) {
+      return 'External letter mailing actions are blocked in the practice sandbox; local letter previews and drafts remain available.';
+    }
     for (const prefix of WRITE_BLOCKED_PREFIXES) {
       if (path === prefix || path.startsWith(`${prefix}/`)) {
         return 'This action is blocked in the practice sandbox because it sends external communications, creates federal filings, or changes live platform settings.';

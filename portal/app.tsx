@@ -107,7 +107,6 @@ const How = lazy(() =>
 const Account = lazy(() =>
   import('@/pages/administration/my_account').then(m => ({default: m.Account})),
 );
-const Practice = lazy(() => import('@/pages/practice'));
 
 /** The page path. A query such as `?tab=templates` stays in the address for the page itself and is not part of the route. */
 const hashPath = () => location.hash.replace(/^#/, '').split('?')[0] || '/';
@@ -348,7 +347,6 @@ export default function App() {
   /** The screen for each page key. Who may open it comes from the server's page registry, not from here. */
   const P: Record<string, ComponentType<{go: (to: string) => void}>> = {
     '': Home,
-    practice: Practice,
     'my-tasks': MyTasks,
     'qa-reviews': QaReviews,
     'qa-follow-up': QaFollowUp,

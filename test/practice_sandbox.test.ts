@@ -69,37 +69,46 @@ test(
       const a = await enroll('sandbox-a@example.test');
       const b = await enroll('sandbox-b@example.test');
 
-      // On-demand seeding: before starting practice, visitor A has 0 sandbox cases.
+      // On-demand seeding on first /api/auth/me: visitor A lands directly in the real QC Platform
+      // with 6 pre-populated isolated cases across stages (Active, Negative, Supervisory, Cleared) and no toy practice page.
       assert.equal(a.me.practice, true);
       assert.equal(a.me.practiceRole, 'qc_reviewer');
-      assert.equal(a.me.practiceSandboxSeeded, false);
-      const emptyCases = await e.call(a.jar, 'GET', '/api/cases');
-      assert.equal(emptyCases.status, 200);
-      assert.equal((emptyCases.json as unknown[]).length, 0);
-
-      // Starting practice seeds isolated sandbox cases for visitor A only.
-      const started = await e.call(a.jar, 'POST', '/api/practice/start', {});
-      assert.equal(started.status, 200);
+      assert.equal(a.me.practiceSandboxSeeded, true);
+      assert.equal(
+        a.me.pages.some(p => p.key === 'practice'),
+        false,
+      );
       const aCasesRes = await e.call(a.jar, 'GET', '/api/cases');
       assert.equal(aCasesRes.status, 200);
-      const aCases = aCasesRes.json as {id: string; reviewNo: string}[];
-      assert.equal(aCases.length, 3);
+      const aCases = aCasesRes.json as {
+        id: string;
+        reviewNo: string;
+        caseType: string;
+      }[];
+      assert.equal(aCases.length, 6);
       assert.ok(aCases.some(c => c.reviewNo === 'PRAC-2601'));
+      assert.ok(aCases.some(c => c.reviewNo === 'PRAC-2605'));
+      assert.ok(aCases.some(c => c.reviewNo === 'PRAC-2606'));
       assert.equal(
         aCases.some(c => agency.caseIds.includes(c.id)),
         false,
       );
 
-      // Visitor B still sees 0 cases (strict per-visitor isolation).
+      // Visitor B sees only their own 6 cases, never visitor A's cases (strict per-visitor isolation).
       const bCasesRes = await e.call(b.jar, 'GET', '/api/cases');
       assert.equal(bCasesRes.status, 200);
-      assert.equal((bCasesRes.json as unknown[]).length, 0);
+      const bCases = bCasesRes.json as {id: string}[];
+      assert.equal(bCases.length, 6);
+      assert.equal(
+        bCases.some(c => aCases.some(ac => ac.id === c.id)),
+        false,
+      );
       assert.equal(
         (await e.call(b.jar, 'GET', `/api/cases/${aCases[0].id}`)).status,
         404,
       );
 
-      // Full-platform screens (rules, manual, case detail) work inside the sandbox.
+      // Full-platform screens (rules, manual, case detail, disputes, corrective actions) work inside the sandbox.
       const detailRes = await e.call(a.jar, 'GET', `/api/cases/${aCases[0].id}`);
       assert.equal(detailRes.status, 200, JSON.stringify(detailRes.json));
       assert.equal((await e.call(a.jar, 'GET', '/api/rules')).status, 200);
@@ -107,6 +116,35 @@ test(
         (await e.call(a.jar, 'GET', '/api/manual/books')).status,
         200,
       );
+
+      // Live board SSE stream isolation: a qc_director practice subscriber never receives real agency case updates.
+      const receivedByPractice: string[] = [];
+      const unsub = runInPracticeSandbox(
+        {
+          userId: a.id,
+          sandboxAgencyId: practiceAgencyIdFor(a.id, 1),
+          activeRole: 'qc_director',
+        },
+        () =>
+          e.svc.subscribe(
+            {
+              id: a.id,
+              practice: true,
+              practiceRole: 'qc_director',
+              practiceEpoch: 1,
+              kind: 'human',
+              roles: ['practice_visitor'],
+              aal: 2,
+            },
+            ev => receivedByPractice.push(ev.caseId),
+          ),
+      );
+      try {
+        await e.svc.notify(agency.caseIds[0]);
+        assert.deepEqual(receivedByPractice, []);
+      } finally {
+        unsub();
+      }
 
       // Simulated role switching updates permissions & pages without mutating user_roles or granting software_owner.
       const sw = await e.call(a.jar, 'PUT', '/api/practice/role', {
@@ -149,9 +187,11 @@ test(
         ['GET', '/api/access-reviews'],
         ['GET', '/api/ops/status'],
         ['POST', '/api/transmittals/test/approve'],
-        ['POST', '/api/letters/generate'],
+        ['POST', '/api/letter-batches'],
+        ['POST', '/api/letters/test/certified-mail'],
         ['POST', '/api/notifications'],
         ['POST', '/api/break-glass/provision'],
+        ['GET', '/api/second-look/lists'],
         ['POST', '/api/second-look/training'],
         ['POST', '/api/language-access/public-glossary/versions'],
       ] as const) {
@@ -208,7 +248,7 @@ test(
         id: string;
         reviewNo: string;
       }[];
-      assert.equal(afterReset.length, 3);
+      assert.equal(afterReset.length, 6);
       assert.equal(
         afterReset.some(c => c.id === beforeResetId),
         false,
@@ -250,7 +290,7 @@ test(
               )
             ).rows,
         );
-        assert.equal(aVisible.length, 3);
+        assert.equal(aVisible.length, 6);
         assert.ok(aVisible.every(r => r.agency_id === activeEpochAgency));
       } finally {
         await e.db.exec(

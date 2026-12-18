@@ -298,7 +298,8 @@ test(
       for (const path of [
         '/api/admin/users',
         '/api/transmittals/test-transmittal/approve',
-        '/api/letters/generate',
+        '/api/letter-batches',
+        '/api/letters/test/certified-mail',
         '/api/notifications',
         '/api/break-glass/provision',
       ])

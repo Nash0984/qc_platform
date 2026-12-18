@@ -13,7 +13,7 @@ import {
   PRACTICE_SANDBOX_ROLES,
   type PracticeSandboxRole,
 } from '../../shared/practice.js';
-import {one} from '../db/client.js';
+import {ensurePracticeSandboxSeeded} from '../practice/sandbox_seed.js';
 import type {Hub} from './hub.js';
 import type {FastifyReply, FastifyRequest} from 'fastify';
 import type {
@@ -224,6 +224,7 @@ export function registerAuthRoutes(h: Hub): void {
       'emergency',
       'ops',
       'eligibility-system',
+      'second-look',
     ]);
     const basePages = pagesFor(perms, {
       callCenter: !!modules.find(
@@ -234,10 +235,7 @@ export function registerAuthRoutes(h: Hub): void {
       ),
     });
     const pages = p.practice
-      ? [
-          {key: 'practice', label: 'Practice guide', group: 'My queue'},
-          ...basePages.filter(page => !PRACTICE_HIDDEN_PAGES.has(page.key)),
-        ]
+      ? basePages.filter(page => !PRACTICE_HIDDEN_PAGES.has(page.key))
       : basePages;
     // The first of the person's effective roles that sets a menu decides. Keys the person cannot open are dropped, so the menu never widens access.
     const menuRole = effectiveRoles.find(r => d.cfg.roles[r]?.menu);
@@ -248,13 +246,16 @@ export function registerAuthRoutes(h: Hub): void {
         effectiveRoles.some(role => roleIds.includes(role)),
       )
       .map(([name]) => name);
-    const practiceMeta = p.practice
-      ? await one<{sandbox_seeded_at: Date | null}>(
+    const practiceSandboxSeeded = p.practice
+      ? await ensurePracticeSandboxSeeded(
           d.db,
-          'SELECT sandbox_seeded_at FROM practice_accounts WHERE agency_id=$1 AND user_id=$2',
-          [d.cfg.agencyId, s.userId],
+          d.cfg,
+          audit,
+          s.userId,
+          (p.practiceRole ?? 'qc_reviewer') as PracticeSandboxRole,
+          p.practiceEpoch ?? 1,
         )
-      : null;
+      : false;
     return {
       authenticated: true,
       practice: !!p.practice,
@@ -263,7 +264,7 @@ export function registerAuthRoutes(h: Hub): void {
             practiceRole: (p.practiceRole ??
               'qc_reviewer') as PracticeSandboxRole,
             practiceRoles: [...PRACTICE_SANDBOX_ROLES],
-            practiceSandboxSeeded: !!practiceMeta?.sandbox_seeded_at,
+            practiceSandboxSeeded,
           }
         : {}),
       stage: s.stage,
