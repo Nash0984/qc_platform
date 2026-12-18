@@ -114,6 +114,12 @@ test('every screen each role can open passes the axe WCAG 2.1 A and AA rules, ap
         await page.goto(`${BASE_URL}/#${hash}`);
         await page.reload();
         await page.waitForLoadState('networkidle');
+        await page.locator('main, h1').first().waitFor();
+        assert.equal(
+          await page.locator('input[type="password"]').count(),
+          0,
+          `${role} was sent to the sign-in screen on ${key || 'home'}`,
+        );
         await page.evaluate(axe.source);
         const result = await page.evaluate(
           `axe.run(document, {runOnly: {type: 'tag', values: ${JSON.stringify(TAGS)}}})`,
@@ -149,6 +155,7 @@ test('every screen each role can open passes the axe WCAG 2.1 A and AA rules, ap
           found.set(v.id, f);
         }
       }
+      assert.ok(scanned[role].length > 0, `${role} scanned no screens`);
       await context.close();
     }
   } finally {

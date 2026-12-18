@@ -8,7 +8,7 @@ description: 'Draft accessibility conformance report for the staff web app again
 This is a draft. It is not a signed accessibility conformance report (VPAT). An automated scan finds only part of the problems. Most criteria below were not tested by a person.
 {% endhint %}
 
-Standard: Web Content Accessibility Guidelines (WCAG) 2.1, levels A and AA. The Americans with Disabilities Act Title II web rule uses this version. The Department of Justice moved the deadlines by one year in April 2026. Public entities that serve 50,000 people or more must comply by April 26, 2027. Smaller entities have until April 26, 2028. The rule is in the Federal Register, document 2026-07663. This page was written on December 18, 2026.
+Standard: Web Content Accessibility Guidelines (WCAG) 2.1, levels A and AA. The Americans with Disabilities Act Title II web rule uses this version. The Department of Justice moved the deadlines by one year in April 2026. Public entities that serve 50,000 people or more must comply by April 26, 2027. Smaller entities and special districts of any size have until April 26, 2028. The rule is in the Federal Register, document 2026-07663. This page was written on December 18, 2026.
 
 The copy standard aims higher, at WCAG 2.2 AA (`docs/COPY_STANDARD.md`). This report covers 2.1 because the rule names it.
 
@@ -62,7 +62,7 @@ The copy standard aims higher, at WCAG 2.2 AA (`docs/COPY_STANDARD.md`). This re
 | 2.4.3 Focus order                        | A     | Not tested.                                                                                              |
 | 2.4.4 Link purpose in context            | A     | Automated scan: no failures. Link text quality not tested.                                               |
 | 2.4.5 Multiple ways                      | AA    | Not tested.                                                                                              |
-| 2.4.6 Headings and labels                | AA    | Automated scan: no failures. Wording not tested.                                                         |
+| 2.4.6 Headings and labels                | AA    | Not tested.                                                                                              |
 | 2.4.7 Focus visible                      | AA    | Not tested.                                                                                              |
 | 2.5.1 Pointer gestures                   | A     | Not tested.                                                                                              |
 | 2.5.2 Pointer cancellation               | A     | Not tested.                                                                                              |
@@ -78,7 +78,7 @@ The copy standard aims higher, at WCAG 2.2 AA (`docs/COPY_STANDARD.md`). This re
 | 3.3.2 Labels or instructions             | A     | Automated scan: no failures on form labels.                                                              |
 | 3.3.3 Error suggestion                   | AA    | Not tested.                                                                                              |
 | 3.3.4 Error prevention                   | AA    | Not tested.                                                                                              |
-| 4.1.1 Parsing                            | A     | Automated scan: no failures on duplicate ids.                                                            |
+| 4.1.1 Parsing                            | A     | Not tested. axe-core 4.14.0 marks its duplicate id rules obsolete, so the scan skips them.               |
 | 4.1.2 Name, role, value                  | A     | Automated scan: no failures.                                                                             |
 | 4.1.3 Status messages                    | AA    | Not tested.                                                                                              |
 
