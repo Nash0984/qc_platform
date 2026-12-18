@@ -139,7 +139,9 @@ test(
       const roleSelect = page.getByLabel('Simulated role perspective');
       await roleSelect.selectOption('qc_supervisor');
       await page
-        .getByText('Switched role perspective to QC supervisor.', {exact: false})
+        .getByText('Switched role perspective to QC supervisor.', {
+          exact: false,
+        })
         .waitFor({state: 'visible', timeout: 15_000});
       assert.equal(await roleSelect.inputValue(), 'qc_supervisor');
 

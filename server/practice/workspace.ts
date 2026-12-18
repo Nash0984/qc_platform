@@ -28,10 +28,7 @@ import {
   type PracticeWorkspace,
 } from '../../shared/practice.js';
 import {PRACTICE_CASES, PRACTICE_CONTENT_VERSION} from './case_content.js';
-import {
-  resetPracticeSandbox,
-  seedPracticeSandbox,
-} from './sandbox_seed.js';
+import {resetPracticeSandbox, seedPracticeSandbox} from './sandbox_seed.js';
 
 interface CaseRow {
   id: string;

@@ -987,15 +987,6 @@
       "address": "/#/case/:caseId?tab=record"
     }
   ],
-  "legacyRoutes": [
-    {"oldAddress": "/#/transmit", "currentAddress": "/#/transmittal"},
-    {"oldAddress": "/#/unit", "currentAddress": "/#/unit-workload"},
-    {"oldAddress": "/#/insights", "currentAddress": "/#/results"},
-    {"oldAddress": "/#/actions", "currentAddress": "/#/corrective-actions"},
-    {"oldAddress": "/#/rate", "currentAddress": "/#/payment-error-rate"},
-    {"oldAddress": "/#/how", "currentAddress": "/#/how-it-works"},
-    {"oldAddress": "/#/users", "currentAddress": "/#/accounts"}
-  ],
   "configurations": [
     {
       "configuration": "de",

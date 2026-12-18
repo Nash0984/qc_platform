@@ -46,10 +46,9 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
         if (active) setLoading(false);
       });
     const readToken = () => {
-      const match =
-        /^#\/(?:practice\/)?password-reset\/([A-Za-z0-9_-]{43})$/.exec(
-          location.hash,
-        );
+      const match = /^#\/password-reset\/([A-Za-z0-9_-]{43})$/.exec(
+        location.hash,
+      );
       if (!match) return;
       setToken(match[1]);
       setMode('reset');

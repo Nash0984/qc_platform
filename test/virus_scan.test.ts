@@ -731,7 +731,10 @@ test('practice sandbox uploads reach the configured virus scanner while other ou
           /outboundHosts/,
         );
         assert.throws(
-          () => checkOutbound('https://api.resend.com/emails', ['api.resend.com:443']),
+          () =>
+            checkOutbound('https://api.resend.com/emails', [
+              'api.resend.com:443',
+            ]),
           (err: {code?: string}) => err.code === 'PRACTICE_OUTBOUND_BLOCKED',
         );
       },

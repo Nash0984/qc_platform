@@ -534,10 +534,10 @@
         }
       }
     },
-    "/api/auth/practice/password-reset/request": {
+    "/api/auth/password-reset/request": {
       "post": {
-        "operationId": "auth.requestPracticePasswordReset",
-        "summary": "Request a password-reset link for a private practice account",
+        "operationId": "auth.requestPasswordReset",
+        "summary": "Request a password-reset link for a local account",
         "tags": ["auth"],
         "requestBody": {
           "required": true,
@@ -583,10 +583,10 @@
         }
       }
     },
-    "/api/auth/practice/password-reset/complete": {
+    "/api/auth/password-reset/complete": {
       "post": {
-        "operationId": "auth.completePracticePasswordReset",
-        "summary": "Set a new password using a one-time email link",
+        "operationId": "auth.completePasswordReset",
+        "summary": "Set a new password for a local account using a one-time email link",
         "tags": ["auth"],
         "requestBody": {
           "required": true,
@@ -644,7 +644,31 @@
         "security": [{"session": []}, {"serviceKey": []}]
       }
     },
+    "/api/practice/role": {
+      "put": {
+        "tags": ["training"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
     "/api/practice/start": {
+      "post": {
+        "tags": ["training"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/practice/reset": {
       "post": {
         "tags": ["training"],
         "responses": {

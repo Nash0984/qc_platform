@@ -568,7 +568,7 @@ test(
       );
       await page.goForward();
       await page.waitForURL(url => url.hash.endsWith('?tab=field'));
-      await page.goto(`${BASE_URL}/#/unit?tab=queue`);
+      await page.goto(`${BASE_URL}/#/unit-workload?tab=queue`);
       await page
         .getByRole('heading', {name: 'Unit workload', exact: true})
         .waitFor();

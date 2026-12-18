@@ -9,10 +9,7 @@
  * Access: public for the settings and sign-in start routes; the rest need a signed-in session at the stage shown (sign-in, authenticator set-up, or full). The services check the rest. /api/auth/me sends the pages and agency-assigned job functions for the signed-in person and, from the first role that sets one, the start kind and main menu keys (cut down to those pages, so it never widens access). A start route records the caller's own session only when it came from that same provider and is fully signed in, so the hourly check (DE-7.4) can keep it.
  */
 import {pagesFor} from '../domain/page_registry.js';
-import {
-  PRACTICE_SANDBOX_ROLES,
-  type PracticeSandboxRole,
-} from '../../shared/practice.js';
+import {PRACTICE_SANDBOX_ROLES} from '../../shared/practice.js';
 import {ensurePracticeSandboxSeeded} from '../practice/sandbox_seed.js';
 import type {Hub} from './hub.js';
 import type {FastifyReply, FastifyRequest} from 'fastify';
@@ -252,7 +249,7 @@ export function registerAuthRoutes(h: Hub): void {
           d.cfg,
           audit,
           s.userId,
-          (p.practiceRole ?? 'qc_reviewer') as PracticeSandboxRole,
+          p.practiceRole ?? 'qc_reviewer',
           p.practiceEpoch ?? 1,
         )
       : false;
@@ -261,8 +258,7 @@ export function registerAuthRoutes(h: Hub): void {
       practice: !!p.practice,
       ...(p.practice
         ? {
-            practiceRole: (p.practiceRole ??
-              'qc_reviewer') as PracticeSandboxRole,
+            practiceRole: p.practiceRole ?? 'qc_reviewer',
             practiceRoles: [...PRACTICE_SANDBOX_ROLES],
             practiceSandboxSeeded,
           }

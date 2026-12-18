@@ -38,19 +38,8 @@ export function isPracticeSandboxRole(
   );
 }
 
-export function activePracticeSandbox(): PracticeSandboxContext | undefined {
-  return storage.getStore();
-}
-
 export function activePracticeAgencyId(): string | undefined {
   return storage.getStore()?.sandboxAgencyId;
-}
-
-/** Enters a visitor's isolated practice sandbox for the remainder of the current async execution chain. */
-export function enterPracticeSandbox(
-  ctx: PracticeSandboxContext | undefined,
-): void {
-  storage.enterWith(ctx);
 }
 
 /** Runs an operation inside a visitor's isolated practice sandbox. */

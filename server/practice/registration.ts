@@ -511,22 +511,6 @@ export function registerPracticeRegistration(h: Hub) {
     ),
     completeReset,
   );
-  app.post(
-    '/api/auth/practice/password-reset/request',
-    resetRequestOptions(
-      'auth.requestPracticePasswordReset',
-      'Request a password-reset link for a local practice account',
-    ),
-    requestReset,
-  );
-  app.post(
-    '/api/auth/practice/password-reset/complete',
-    resetCompleteOptions(
-      'auth.completePracticePasswordReset',
-      'Set a new password using a one-time email link',
-    ),
-    completeReset,
-  );
 }
 
 function invalidCode() {

@@ -370,7 +370,7 @@ function wrapLocalDb(raw: PGlite): PGlite {
       return tx.query<T>(sql, params as never, options as never);
     });
   }) as PGlite['query'];
-  raw.transaction = (<T>(
+  raw.transaction = <T>(
     fn: (tx: Parameters<Parameters<PGlite['transaction']>[0]>[0]) => Promise<T>,
   ) => {
     const practiceAgency = activePracticeAgencyId();
@@ -381,9 +381,8 @@ function wrapLocalDb(raw: PGlite): PGlite {
         ]);
       return fn(tx);
     });
-  }) as PGlite['transaction'];
-  raw.clone = (async () =>
-    wrapLocalDb((await origClone()) as unknown as PGlite)) as PGlite['clone'];
+  };
+  raw.clone = async () => wrapLocalDb((await origClone()) as unknown as PGlite);
   return raw;
 }
 

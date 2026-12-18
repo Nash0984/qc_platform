@@ -4,7 +4,7 @@
 /**
  * @file On-demand seeding and epoch-based reset for a visitor's isolated practice sandbox tenant.
  * @module practice/sandbox_seed
- * @remarks Data handled: invented SNAP QC example cases, disputes, and corrective actions scoped exclusively to practice:<userId>[:v<epoch>].
+ * @remarks Data handled: invented SNAP QC example cases (example household names, addresses, and income figures), disputes, and corrective actions scoped exclusively to practice:<userId>[:v<epoch>].
  * Access: called only from authenticated practice sign-in or reset actions; never runs at startup.
  */
 import {randomUUID} from 'node:crypto';
@@ -12,10 +12,7 @@ import type {Db} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import type {PracticeSandboxRole} from '../../shared/practice.js';
-import {
-  practiceAgencyIdFor,
-  runInPracticeSandbox,
-} from './sandbox_context.js';
+import {practiceAgencyIdFor, runInPracticeSandbox} from './sandbox_context.js';
 import {PRACTICE_CASES} from './case_content.js';
 
 interface SandboxCaseSeed {
@@ -255,109 +252,112 @@ export async function seedPracticeSandbox(
   epoch = 1,
 ): Promise<void> {
   const sandboxAgencyId = practiceAgencyIdFor(userId, epoch);
-  await runInPracticeSandbox({userId, sandboxAgencyId, activeRole}, async () => {
-    await db.transaction(async tx => {
-      const existing = await tx.query<{review_no: string; id: string}>(
-        'SELECT review_no, id FROM cases WHERE agency_id=$1',
-        [sandboxAgencyId],
-      );
-      const present = new Map(existing.rows.map(r => [r.review_no, r.id]));
-      for (const item of SANDBOX_CASES) {
-        if (present.has(item.reviewNo)) continue;
-        const caseId = randomUUID();
-        const data = {
-          face: item.face,
-          ew: item.ew,
-          sq: {...item.ew},
-          tasks: [
-            {
-              k: 'cert',
-              label: 'Review certification and benefit history',
-              st: item.cleared ? 'Done' : 'Open',
-              req: true,
-            },
-            {
-              k: 'int',
-              label: 'Client interview',
-              st: item.cleared ? 'Done' : 'Open',
-              req: true,
-            },
-          ],
-          docs: [],
-          results: {},
-          findings: [],
-          narrE: item.summary,
-          narrF: '',
-          compReviewed: !!item.cleared,
-          negDone: false,
-          history: [],
-        };
-        await tx.query(
-          `INSERT INTO cases
+  await runInPracticeSandbox(
+    {userId, sandboxAgencyId, activeRole},
+    async () => {
+      await db.transaction(async tx => {
+        const existing = await tx.query<{review_no: string; id: string}>(
+          'SELECT review_no, id FROM cases WHERE agency_id=$1',
+          [sandboxAgencyId],
+        );
+        const present = new Map(existing.rows.map(r => [r.review_no, r.id]));
+        for (const item of SANDBOX_CASES) {
+          if (present.has(item.reviewNo)) continue;
+          const caseId = randomUUID();
+          const data = {
+            face: item.face,
+            ew: item.ew,
+            sq: {...item.ew},
+            tasks: [
+              {
+                k: 'cert',
+                label: 'Review certification and benefit history',
+                st: item.cleared ? 'Done' : 'Open',
+                req: true,
+              },
+              {
+                k: 'int',
+                label: 'Client interview',
+                st: item.cleared ? 'Done' : 'Open',
+                req: true,
+              },
+            ],
+            docs: [],
+            results: {},
+            findings: [],
+            narrE: item.summary,
+            narrF: '',
+            compReviewed: !!item.cleared,
+            negDone: false,
+            history: [],
+          };
+          await tx.query(
+            `INSERT INTO cases
              (id, agency_id, review_no, case_number, case_type, sample_month, office,
               stage, reviewer_id, assigned_date, due_date, data, item8, error_amount,
               cleared_by, cleared_at, disposition, kind)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,current_date,$10,$11,$12,$13,$14,$15,$16,'qc')
            ON CONFLICT (agency_id, review_no) DO NOTHING`,
-          [
-            caseId,
-            sandboxAgencyId,
-            item.reviewNo,
-            item.caseNumber,
-            item.caseType,
-            item.sampleMonth,
-            'Practice Unit',
-            item.stage,
-            userId,
-            item.dueDate,
-            JSON.stringify(data),
-            item.item8 ?? null,
-            item.errorAmount ?? null,
-            item.cleared ? userId : null,
-            item.cleared ? new Date().toISOString() : null,
-            item.disposition ?? null,
-          ],
-        );
-        present.set(item.reviewNo, caseId);
-      }
+            [
+              caseId,
+              sandboxAgencyId,
+              item.reviewNo,
+              item.caseNumber,
+              item.caseType,
+              item.sampleMonth,
+              'Practice Unit',
+              item.stage,
+              userId,
+              item.dueDate,
+              JSON.stringify(data),
+              item.item8 ?? null,
+              item.errorAmount ?? null,
+              item.cleared ? userId : null,
+              item.cleared ? new Date().toISOString() : null,
+              item.disposition ?? null,
+            ],
+          );
+          present.set(item.reviewNo, caseId);
+        }
 
-      const clearedCaseId = present.get('PRAC-2606');
-      if (clearedCaseId) {
-        const existingDisputes = await tx.query(
-          'SELECT 1 FROM disputes WHERE agency_id=$1 AND case_id=$2 LIMIT 1',
-          [sandboxAgencyId, clearedCaseId],
-        );
-        if (!existingDisputes.rows.length) {
-          await tx.query(
-            `INSERT INTO disputes
+        const clearedCaseId = present.get('PRAC-2606');
+        if (clearedCaseId) {
+          const existingDisputes = await tx.query(
+            'SELECT 1 FROM disputes WHERE agency_id=$1 AND case_id=$2 LIMIT 1',
+            [sandboxAgencyId, clearedCaseId],
+          );
+          if (!existingDisputes.rows.length) {
+            await tx.query(
+              `INSERT INTO disputes
                (id, agency_id, case_id, status, letter_received, finding, disposed_on, days_late, last_day, window_open, created_by)
              VALUES ($1,$2,$3,'Informal resolution',current_date - 5,'$84 overissuance variance on earned income',current_date - 10,0,current_date + 25,true,$4)`,
-            [randomUUID(), sandboxAgencyId, clearedCaseId, userId],
+              [randomUUID(), sandboxAgencyId, clearedCaseId, userId],
+            );
+          }
+          const existingCaps = await tx.query(
+            'SELECT 1 FROM corrective_actions WHERE agency_id=$1 AND case_id=$2 LIMIT 1',
+            [sandboxAgencyId, clearedCaseId],
           );
-        }
-        const existingCaps = await tx.query(
-          'SELECT 1 FROM corrective_actions WHERE agency_id=$1 AND case_id=$2 LIMIT 1',
-          [sandboxAgencyId, clearedCaseId],
-        );
-        if (!existingCaps.rows.length) {
-          await tx.query(
-            `INSERT INTO corrective_actions
+          if (!existingCaps.rows.length) {
+            await tx.query(
+              `INSERT INTO corrective_actions
                (id, agency_id, office, element, title, owner, due, status, description, owner_user_id, case_id, created_by)
              VALUES ($1,$2,'Practice Unit','311','Refresh wage-averaging verification checklist','Practice Unit Lead',current_date + 45,'in_progress','Example corrective action tied to earned-income verification errors in the practice sandbox.',$3,$4,$3)`,
-            [randomUUID(), sandboxAgencyId, userId, clearedCaseId],
-          );
+              [randomUUID(), sandboxAgencyId, userId, clearedCaseId],
+            );
+          }
         }
-      }
 
-      await audit.appendIn(tx, {
-        actorId: userId,
-        actorRoles: [activeRole],
-        action: 'practice.sandbox.seed',
-        outcome: 'success',
-        detail: {sandboxAgencyId, epoch, count: SANDBOX_CASES.length},
+        await audit.appendIn(tx, {
+          actorId: userId,
+          actorRoles: [activeRole],
+          action: 'practice.sandbox.seed',
+          outcome: 'success',
+          detail: {sandboxAgencyId, epoch, count: SANDBOX_CASES.length},
+        });
       });
-    });
-  });
+    },
+  );
   await db.query(
     'UPDATE practice_accounts SET sandbox_seeded_at=now() WHERE agency_id=$1 AND user_id=$2',
     [cfg.agencyId, userId],

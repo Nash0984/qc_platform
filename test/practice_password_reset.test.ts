@@ -74,15 +74,6 @@ test(
         name: 'Staff account',
         roles: ['trainer'],
       });
-      const owner = await createTestActor(e, {
-        email: 'owner-password-reset@example.test',
-        name: 'Software owner account',
-        roles: ['trainer'],
-      });
-      await e.db.query(
-        "INSERT INTO user_roles (user_id, role_id) VALUES ($1, 'software_owner')",
-        [owner.id],
-      );
       await e.db.query(
         `INSERT INTO users (id, agency_id, email, display_name, kind, status, provisioned_by, password_hash)
          VALUES ($1,$2,'federated-staff@example.test','Federated Staff','human','active','sign_in',NULL)`,
@@ -97,17 +88,10 @@ test(
       const unknown = await request('no-account@example.test');
       const federatedRequest = await request('federated-staff@example.test');
       const staffRequest = await request(staff.email);
-      const ownerRequest = await e.call(
-        {},
-        'POST',
-        '/api/auth/practice/password-reset/request',
-        {email: owner.email},
-      );
       assert.equal(known.status, 200);
       assert.deepEqual(known.json, unknown.json);
       assert.deepEqual(known.json, federatedRequest.json);
       assert.deepEqual(known.json, staffRequest.json);
-      assert.deepEqual(known.json, ownerRequest.json);
       assert.equal(messages[1].subject, 'Reset your QC Platform password');
       assert.match(
         messages[1].text,
@@ -145,14 +129,6 @@ test(
         )
       ).rows[0];
       assert.equal(staffChallenge.user_id, staff.id);
-      // Software owner accounts are excluded from unauthenticated email password recovery.
-      const ownerChallenge = (
-        await e.db.query<{user_id: string | null}>(
-          'SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1',
-          [sha256(messages[5].code)],
-        )
-      ).rows[0];
-      assert.equal(ownerChallenge.user_id, null);
       const columns = await e.db.query<{column_name: string}>(
         `SELECT column_name FROM information_schema.columns
          WHERE table_name='practice_password_reset_challenges'`,
@@ -170,7 +146,7 @@ test(
       const completed = await e.call(
         {},
         'POST',
-        '/api/auth/practice/password-reset/complete',
+        '/api/auth/password-reset/complete',
         {token: messages[1].code, password: newPassword},
       );
       assert.deepEqual(completed.json, {ok: true, notificationSent: true});
@@ -183,43 +159,28 @@ test(
       assert.equal(oldSession.authenticated, false);
       assert.equal(
         (
-          await e.call(
-            {},
-            'POST',
-            '/api/auth/practice/password-reset/complete',
-            {
-              token: messages[1].code,
-              password: newPassword,
-            },
-          )
+          await e.call({}, 'POST', '/api/auth/password-reset/complete', {
+            token: messages[1].code,
+            password: newPassword,
+          })
         ).status,
         400,
       );
       assert.equal(
         (
-          await e.call(
-            {},
-            'POST',
-            '/api/auth/practice/password-reset/complete',
-            {
-              token: messages[2].code,
-              password: newPassword,
-            },
-          )
+          await e.call({}, 'POST', '/api/auth/password-reset/complete', {
+            token: messages[2].code,
+            password: newPassword,
+          })
         ).status,
         400,
       );
       assert.equal(
         (
-          await e.call(
-            {},
-            'POST',
-            '/api/auth/practice/password-reset/complete',
-            {
-              token: messages[3].code,
-              password: randomPassword(`${staff.email}-reset`),
-            },
-          )
+          await e.call({}, 'POST', '/api/auth/password-reset/complete', {
+            token: messages[3].code,
+            password: randomPassword(`${staff.email}-reset`),
+          })
         ).status,
         400,
       );
@@ -282,12 +243,32 @@ test(
         ).status,
         200,
       );
-      const request = (email: string) =>
-        e.call({}, 'POST', '/api/auth/practice/password-reset/request', {
-          email,
+      const owner = await createTestActor(e, {
+        email: 'owner-password-reset@example.test',
+        name: 'Software owner account',
+        roles: ['trainer'],
+      });
+      await e.db.query(
+        "INSERT INTO user_roles (user_id, role_id) VALUES ($1, 'software_owner')",
+        [owner.id],
+      );
+      const request = (address: string) =>
+        e.call({}, 'POST', '/api/auth/password-reset/request', {
+          email: address,
         });
       const expired = await request(email);
       assert.equal(expired.status, 200);
+      const ownerRequest = await request(owner.email);
+      assert.equal(ownerRequest.status, 200);
+      assert.deepEqual(ownerRequest.json, expired.json);
+      // Software owner accounts are excluded from unauthenticated email password recovery.
+      const ownerChallenge = (
+        await e.db.query<{user_id: string | null}>(
+          'SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1',
+          [sha256(codes[2])],
+        )
+      ).rows[0];
+      assert.equal(ownerChallenge.user_id, null);
       const code = codes[1];
       await e.db.query(
         `UPDATE practice_password_reset_challenges
@@ -297,12 +278,10 @@ test(
       );
       assert.equal(
         (
-          await e.call(
-            {},
-            'POST',
-            '/api/auth/practice/password-reset/complete',
-            {token: code, password: randomPassword('expired-reset')},
-          )
+          await e.call({}, 'POST', '/api/auth/password-reset/complete', {
+            token: code,
+            password: randomPassword('expired-reset'),
+          })
         ).status,
         400,
       );
@@ -314,7 +293,7 @@ test(
       const failed = await e.db.query<{consumed_at: Date | null}>(
         `SELECT consumed_at FROM practice_password_reset_challenges
          WHERE token_hash=$1`,
-        [sha256(codes[2])],
+        [sha256(codes.at(-1)!)],
       );
       assert.equal(failed.rows.length, 1);
       assert.ok(failed.rows[0].consumed_at);

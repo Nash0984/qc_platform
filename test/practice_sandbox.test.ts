@@ -109,7 +109,11 @@ test(
       );
 
       // Full-platform screens (rules, manual, case detail, disputes, corrective actions) work inside the sandbox.
-      const detailRes = await e.call(a.jar, 'GET', `/api/cases/${aCases[0].id}`);
+      const detailRes = await e.call(
+        a.jar,
+        'GET',
+        `/api/cases/${aCases[0].id}`,
+      );
       assert.equal(detailRes.status, 200, JSON.stringify(detailRes.json));
       assert.equal((await e.call(a.jar, 'GET', '/api/rules')).status, 200);
       assert.equal(

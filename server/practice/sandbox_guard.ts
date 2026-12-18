@@ -39,7 +39,8 @@ const WRITE_BLOCKED_PREFIXES = [
 ] as const;
 
 /** Specific external-mailing actions on letters that stay blocked while local preview/generation works inside the sandbox. */
-const BLOCKED_LETTER_WRITE_RE = /^\/api\/letters\/[^/]+\/(?:certified-mail|returned|address-review)$/;
+const BLOCKED_LETTER_WRITE_RE =
+  /^\/api\/letters\/[^/]+\/(?:certified-mail|returned|address-review)$/;
 
 export function practiceBlockedReason(
   method: string,

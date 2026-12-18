@@ -142,7 +142,9 @@ export class Policy {
   ): Decision | undefined {
     if (
       perms.has('case:read:unit') &&
-      (p.practice || c.reviewer_id === null || c.reviewer_supervisor_id === p.id)
+      (p.practice ||
+        c.reviewer_id === null ||
+        c.reviewer_supervisor_id === p.id)
     )
       return {allow: true, reason: 'QC unit access', rule: 'case:read:unit'};
     if (perms.has('case:read:assigned') && c.reviewer_id === p.id)
@@ -278,7 +280,10 @@ export class Policy {
         reason: 'only a human may make this decision',
         rule: g.id,
       };
-    if (!this.effectiveRoles(p).includes(g.requiredRole) && !this.isSoftwareOwner(p))
+    if (
+      !this.effectiveRoles(p).includes(g.requiredRole) &&
+      !this.isSoftwareOwner(p)
+    )
       return {
         allow: false,
         reason: `requires role ${g.requiredRole}`,

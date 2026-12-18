@@ -159,20 +159,6 @@ These links open the named section within its parent workspace. Case sections fi
 | Case                          | Case documents and income                 | `/#/case/:caseId?tab=docs`                     | Parent page access                                            | Parent page and permission allow access           |
 | Case                          | Case record preview                       | `/#/case/:caseId?tab=record`                   | Parent page access                                            | Parent page and permission allow access           |
 
-## Retained older addresses
-
-Previously shared addresses are resolved to their current screen before page selection, then replaced in the address bar. These are link-retention routes, not separate screens.
-
-| Older address | Current address         |
-| ------------- | ----------------------- |
-| `/#/transmit` | `/#/transmittal`        |
-| `/#/unit`     | `/#/unit-workload`      |
-| `/#/insights` | `/#/results`            |
-| `/#/actions`  | `/#/corrective-actions` |
-| `/#/rate`     | `/#/payment-error-rate` |
-| `/#/how`      | `/#/how-it-works`       |
-| `/#/users`    | `/#/accounts`           |
-
 ## Configuration: de
 
 Agency: `delaware`. Environment: `test`. 18 configured roles.

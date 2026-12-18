@@ -69,7 +69,6 @@ export function PracticeSandboxBanner({
 
   return (
     <section
-      role="region"
       aria-label="Practice sandbox"
       className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm"
     >
@@ -78,7 +77,8 @@ export function PracticeSandboxBanner({
           Practice agency
         </span>
         <span className="text-muted-foreground">
-          Isolated sandbox data · External filings and outbound sends are blocked
+          Isolated sandbox data · External filings and outbound sends are
+          blocked
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">

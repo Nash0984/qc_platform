@@ -306,9 +306,14 @@ test(
         assert.equal((await e.call(a.jar, 'POST', path, {})).status, 403, path);
       assert.equal(
         (
-          await e.call(a.jar, 'POST', `/api/cases/${agency.caseIds[0]}/advance`, {
-            version: 1,
-          })
+          await e.call(
+            a.jar,
+            'POST',
+            `/api/cases/${agency.caseIds[0]}/advance`,
+            {
+              version: 1,
+            },
+          )
         ).status,
         404,
       );
