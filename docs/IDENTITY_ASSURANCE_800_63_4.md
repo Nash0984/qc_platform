@@ -45,7 +45,7 @@ NIST SP 800-63-4 sets three separate levels.
 
 ## Decisions the owner must make
 
-1. **IAL2 or IAL1.** IAL2 asks the agency to prove each staff member's identity to a stronger standard. Federal Food and Nutrition Service staff and contractors need phishing-resistant sign-in under 800-63B-4 section 2.2.2, as `docs/AUTH_DESIGN.md` records. Agencies that already vet staff for state systems may meet IAL2 already. Confirm per agency.
+1. **IAL2 or IAL1.** IAL2 asks the agency to prove each staff member's identity to a stronger standard. Agencies that already vet staff for state systems may meet IAL2 already. Confirm per agency. The phishing-resistant rule in 800-63B-4 section 2.2.2 covers federal agency staff, contractors and partners. It is an AAL rule, and it does not decide the IAL.
 2. **AAL3 for the admin roles.** AAL3 asks for a hardware key that cannot be copied. The platform does not offer AAL3 today. Choose: stay at AAL2 with step-up, or build AAL3 for `system_admin`, `security_manager` and `software_owner`.
 3. **FAL2 claim.** The OpenID Connect flow uses a signed ID token fetched from the provider's token endpoint. Whether that meets FAL2 depends on the provider's setup. Do not write FAL2 into a contract until the provider settings are checked.
 4. **SAML sign-in.** SAML never replaces the passkey today. Choose: leave it, or map SAML authentication context values the way the OpenID Connect `acr` mapping works.
