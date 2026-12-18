@@ -239,7 +239,7 @@ test('the policy staff start page lists rules by program with CFR citations firs
       })
     ).json<{menu: {start: string; main: string[]} | null}>();
     assert.equal(me.menu?.start, 'policy');
-    assert.deepEqual(me.menu?.main, ['rules', 'manual']);
+    assert.deepEqual(me.menu?.main, ['rules', 'manual', 'ai-governance']);
 
     const panel = page.locator('section.workspace-panel', {
       has: page.getByRole('heading', {name: 'Rules and sources', level: 2}),
