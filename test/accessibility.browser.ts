@@ -35,7 +35,8 @@ const ALL_ROLES = [
   'fna_reviewer',
   'county_staff',
 ];
-/** QCP_A11Y_ROLES (comma list) narrows a run to some roles while fixing findings. */
+/** QCP_A11Y_ROLES (comma list) narrows a run to some roles while fixing findings. A narrowed run must also set QCP_A11Y_PARTIAL=1, so it cannot pass as the full scan. */
+const PARTIAL = process.env.QCP_A11Y_PARTIAL === '1';
 const ROLES = process.env.QCP_A11Y_ROLES
   ? process.env.QCP_A11Y_ROLES.split(',')
   : ALL_ROLES;
@@ -54,6 +55,10 @@ interface Finding {
 
 test('every screen each role can open passes the axe WCAG 2.1 A and AA rules, apart from the known list', async () => {
   assert.ok(
+    ROLES === ALL_ROLES || PARTIAL,
+    'A run limited by QCP_A11Y_ROLES must also set QCP_A11Y_PARTIAL=1. The full scan covers every role.',
+  );
+  assert.ok(
     [
       'DATABASE_URL',
       'DATABASE_URL_DIRECT',
@@ -70,6 +75,7 @@ test('every screen each role can open passes the axe WCAG 2.1 A and AA rules, ap
   const browser = await chromium.launch(pdfBrowserOptions());
   const found = new Map<string, Finding>();
   const scanned: Record<string, string[]> = {};
+  const skipped: Record<string, string[]> = {};
   try {
     for (const role of ROLES) {
       const actor = await createTestActor(e, {
@@ -110,7 +116,10 @@ test('every screen each role can open passes the axe WCAG 2.1 A and AA rules, ap
             : key.includes(':')
               ? null
               : `/${key}`;
-        if (hash === null) continue;
+        if (hash === null) {
+          (skipped[role] ??= []).push(key);
+          continue;
+        }
         await page.goto(`${BASE_URL}/#${hash}`);
         await page.reload();
         await page.waitForLoadState('networkidle');
@@ -169,7 +178,7 @@ test('every screen each role can open passes the axe WCAG 2.1 A and AA rules, ap
   );
   writeFileSync(
     REPORT,
-    `${JSON.stringify({tags: TAGS, scanned, findings}, null, 2)}\n`,
+    `${JSON.stringify({tags: TAGS, partial: ROLES !== ALL_ROLES, roles: ROLES, scanned, skipped, findings}, null, 2)}\n`,
   );
   const known = JSON.parse(readFileSync(KNOWN, 'utf8')) as {
     rule: string;
