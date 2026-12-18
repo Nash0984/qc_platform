@@ -15,7 +15,7 @@ The copy standard aims higher, at WCAG 2.2 AA (`docs/COPY_STANDARD.md`). This re
 ## What was scanned
 
 - Tool: axe-core 4.14.0, with the rule tags `wcag2a`, `wcag2aa`, `wcag21a` and `wcag21aa`.
-- Test: `test/accessibility.browser.ts`. Run it with `npm run test:accessibility-ui`.
+- Test: `test/accessibility.browser.ts`. Run it with `npm run test:accessibility-ui`. To scan some roles only, set `QCP_A11Y_ROLES` to a comma list and `QCP_A11Y_PARTIAL=1`. The report then says `partial: true`. It also lists any screen it skipped, per role.
 - Screens: every page that `/api/auth/me` lists for 10 roles, in Chromium at 1280 by 900 pixels. That is 183 page loads. The roles are `qc_reviewer`, `qc_supervisor`, `qc_director`, `policy_staff`, `trainer`, `system_admin`, `security_manager`, `security_auditor`, `fna_reviewer` and `county_staff`.
 - Data: synthetic test cases and test accounts only.
 - Result: the first scan found one failure type, rule `listitem`, on the Cases page. The toggle group in `portal/components/ui/toggle_group.tsx` put list items inside a group, not a list. That is fixed. The last scan found 0 failures on 183 page loads.
