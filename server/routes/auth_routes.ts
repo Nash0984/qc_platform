@@ -227,9 +227,6 @@ export function registerAuthRoutes(h: Hub): void {
       callCenter: !!modules.find(
         module => module.id === 'call-center' && module.enabled,
       ),
-      policyChat: !!modules.find(
-        module => module.id === 'policy-chat' && module.enabled,
-      ),
     });
     const pages = p.practice
       ? basePages.filter(page => !PRACTICE_HIDDEN_PAGES.has(page.key))

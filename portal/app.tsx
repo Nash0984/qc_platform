@@ -362,7 +362,6 @@ export default function App() {
     configuration: Configuration,
     reports: Reports,
     'payment-error-rate': PaymentRate,
-    chat: Manual,
     board: Board,
     ops: Ops,
     alerts: Alerts,

@@ -77,7 +77,7 @@ export function HelpDrawer() {
           <div className="mt-4 flex flex-col gap-6 text-sm">
             {data.policyChat && (
               <a
-                href="#/chat"
+                href="#/manual"
                 onClick={() => setOpen(false)}
                 className="usa-button margin-0 flex items-center justify-center gap-2"
               >

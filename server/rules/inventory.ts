@@ -1241,7 +1241,6 @@ export async function buildRulesInventory(
   }
   return {
     schemaVersion: 2 as const,
-    registerRole: 'compatibility_projection_not_the_master_corpus' as const,
     authoritativeEntryPoint:
       'research/rules-inventory/portable-corpus-index.json',
     scope: INVENTORY_SCOPE,

@@ -656,26 +656,6 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
     await page.keyboard.press('Escape');
     await sourceDialog.waitFor({state: 'hidden'});
     assert.equal(errors.length, 0, 'the browser reported no page errors');
-    await page.goto(`${BASE_URL}/#/chat`);
-    await page
-      .getByRole('heading', {name: 'Living policy manual'})
-      .waitFor({timeout: 30_000});
-    assert.ok(
-      await page.getByLabel('Your question').isVisible(),
-      'the legacy chat address opens the same living manual experience',
-    );
-    // The policy reader is a drawer that starts closed; open it to see the book.
-    await page.getByRole('button', {name: 'Open policy reader'}).click();
-    await page.locator('.pm-book-card').waitFor({timeout: 30_000});
-    assert.ok(
-      await page.locator('.pm-book-card').isVisible(),
-      'the chat address also retains source and rule context',
-    );
-    await page
-      .locator('#manual-reader')
-      .getByRole('button', {name: 'Close'})
-      .click();
-    await page.locator('#manual-reader').waitFor({state: 'detached'});
     await question.fill('What counts as an active case in the QC sample?');
     await question.press('Enter');
     const definitionTurn = conversation.locator('.pc-turn').last();

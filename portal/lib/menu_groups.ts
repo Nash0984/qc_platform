@@ -87,22 +87,16 @@ export function menuBlocks(input: {
   counts: Record<string, number>;
 }): MenuBlock[] {
   const {pages, menu, counts} = input;
-  const hasManual = pages.some(p => p.key === 'manual');
   const entries: {entry: MenuEntry; owner: boolean}[] = [];
   for (const p of pages) {
     if (!p.group) continue;
-    // Keep legacy chat access without advertising a second policy product.
-    if (p.key === 'chat' && hasManual) continue;
     const owner = input.softwareOwner === true && OWNER_PAGES.has(p.key);
     entries.push({
       owner,
       entry: {
         key: p.key,
         to: '/' + p.key,
-        label:
-          p.key === 'manual' || p.key === 'chat'
-            ? 'Living policy manual'
-            : p.label,
+        label: p.key === 'manual' ? 'Living policy manual' : p.label,
         group: owner ? OWNER_GROUP : p.group,
         badge: badgeFor(p.key, counts),
       },

@@ -32,14 +32,12 @@ function pagesOf(roleId: string): MenuPage[] {
     roles: [roleId],
     aal: 0,
   });
-  return pagesFor(permissions, {callCenter: true, policyChat: true});
+  return pagesFor(permissions, {callCenter: true});
 }
 
 const keys = (pages: readonly MenuPage[]) =>
   pages.filter(p => p.group).map(p => p.key);
-/** The keys the menu lists: legacy chat is dropped when the manual is listed. */
-const listed = (pages: readonly MenuPage[]) =>
-  keys(pages).filter(k => !(k === 'chat' && keys(pages).includes('manual')));
+const listed = (pages: readonly MenuPage[]) => keys(pages);
 const allKeys = (blocks: ReturnType<typeof menuBlocks>) =>
   blocks.flatMap(b => blockEntries(b).map(e => e.key));
 
@@ -199,31 +197,4 @@ test('a case page keeps Cases active', () => {
     counts: {},
   });
   assert.equal(activeEntry(blocks, '/case/abc')?.entry.key, 'cases');
-});
-
-test('chat is listed only when the manual is not, in both menu shapes', () => {
-  const chatOnly: MenuPage[] = [
-    {key: '', label: 'Home', group: 'My queue'},
-    {key: 'chat', label: 'Policy chat', group: 'Policy and guidance'},
-  ];
-  for (const menu of [null, {start: 'policy', main: ['manual', 'chat']}]) {
-    const blocks = menuBlocks({pages: chatOnly, menu, counts: {}});
-    assert.ok(allKeys(blocks).includes('chat'));
-  }
-  const both: MenuPage[] = [
-    ...chatOnly,
-    {key: 'manual', label: 'Policy manual', group: 'Policy and guidance'},
-  ];
-  const blocks = menuBlocks({
-    pages: both,
-    menu: {start: 'policy', main: ['manual', 'chat']},
-    counts: {},
-  });
-  assert.deepEqual(
-    blocks[0].items.map(e => [e.key, e.label]),
-    [
-      ['', 'Home'],
-      ['manual', 'Living policy manual'],
-    ],
-  );
 });

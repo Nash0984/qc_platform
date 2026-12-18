@@ -66,22 +66,12 @@ export class OpenAiProvider extends PolicyChatHostedProvider {
   readonly id: string;
   constructor(
     options: HostedOptions & {
-      label?: string;
-      keyName?: string;
-      defaultModel?: string;
+      label?: 'openai' | 'openai-compatible';
     } = {},
   ) {
-    // Legacy policy-chat compatibility: custom OpenAI-compatible credentials
-    // remain sourced from the existing server environment setting.
-    const name =
-      options.label === 'openai-compatible' ? 'openai-compatible' : 'openai';
-    super(name, {
-      ...options,
-      ...(options.keyName && name === 'openai-compatible'
-        ? {apiKey: options.apiKey ?? process.env[options.keyName]}
-        : {}),
-    });
-    this.id = `${options.label ?? 'openai'}:${options.model ?? options.defaultModel ?? (name === 'openai-compatible' ? 'default' : 'gpt-5')}`;
+    const name = options.label ?? 'openai';
+    super(name, options);
+    this.id = `${name}:${options.model ?? (name === 'openai-compatible' ? 'default' : 'gpt-5')}`;
   }
 }
 

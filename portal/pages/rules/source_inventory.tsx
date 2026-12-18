@@ -297,8 +297,8 @@ export function SourceInventory() {
               <p className="text-sm">
                 Recorded master snapshot for reuse across software projects.
                 These are evidence counts, not unique legal rules. The tables
-                and JSON download below are a compatibility projection, not the
-                entire corpus.
+                and JSON download below are a derived view, not the entire
+                corpus.
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Stat
@@ -324,8 +324,8 @@ export function SourceInventory() {
             </>
           ) : (
             <p role="status" className="text-sm">
-              The shared corpus index is not available. The compatibility
-              projection below must not be treated as the whole inventory.
+              The shared corpus index is not available. The derived view below
+              must not be treated as the whole inventory.
             </p>
           )}
         </section>

@@ -405,10 +405,7 @@ test(
                 assert.ok(destinations.length, 'Home offers work destinations');
                 const expected = PAGES.filter(
                   target =>
-                    !!target.group &&
-                    !!target.key &&
-                    allowed.has(target.key) &&
-                    !(target.key === 'chat' && allowed.has('manual')),
+                    !!target.group && !!target.key && allowed.has(target.key),
                 ).map(target => target.key);
                 assert.deepEqual(
                   [...destinations].sort(),

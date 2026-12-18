@@ -40,7 +40,7 @@ These are frontend entry addresses, not a list of authentication callbacks or ba
 | My queue                    | Alerts                        | `/#/alerts`                        | `alert:own` OR `alert:admin`                                                                                                   |
 | My queue                    | Notifications                 | `/#/notifications`                 | Every authenticated user                                                                                                       |
 | Casework                    | Letters                       | `/#/letters`                       | `letter:send` OR `letter:edit` OR `letter:approve`                                                                             |
-| Policy and guidance         | Policy manual                 | `/#/manual (or /#/manual/:caseId)` | `case:read:assigned` OR `config:read` OR `param:propose`                                                                       |
+| Policy and guidance         | Policy manual                 | `/#/manual (or /#/manual/:caseId)` | Every authenticated user                                                                                                       |
 | Casework                    | Fair hearings                 | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                                                           |
 | Casework                    | Language access               | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle`                                       |
 | Casework                    | Calls                         | `/#/calls`                         | `call:handle`; flag: callCenter                                                                                                |
@@ -62,7 +62,6 @@ These are frontend entry addresses, not a list of authentication callbacks or ba
 | Policy and guidance         | Training                      | `/#/training`                      | Every authenticated user                                                                                                       |
 | Performance and improvement | Reviewer reports              | `/#/reports`                       | `coaching:read:unit` OR `coaching:read:state`                                                                                  |
 | Performance and improvement | Unit workload                 | `/#/unit-workload`                 | `coaching:read:unit`                                                                                                           |
-| Policy and guidance         | Policy chat                   | `/#/chat`                          | Every authenticated user; flag: policyChat                                                                                     |
 | Policy and guidance         | Rules and sources             | `/#/rules`                         | Every authenticated user                                                                                                       |
 | Policy and guidance         | How it works                  | `/#/how-it-works`                  | Every authenticated user                                                                                                       |
 | Administration              | Jurisdiction configuration    | `/#/configuration`                 | Every authenticated user                                                                                                       |
@@ -165,7 +164,7 @@ Agency: `delaware`. Environment: `test`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 48 screen entries and 73 searchable nested destinations.
+Principal kind: **human**. 47 screen entries and 73 searchable nested destinations.
 
 **My queue**
 
@@ -212,7 +211,6 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -314,7 +312,7 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 
 ### QC reviewer (`qc_reviewer`)
 
-Principal kind: **human**. 21 screen entries and 31 searchable nested destinations.
+Principal kind: **human**. 20 screen entries and 31 searchable nested destinations.
 
 **My queue**
 
@@ -341,7 +339,6 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -391,7 +388,7 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 
 ### QC supervisor (`qc_supervisor`)
 
-Principal kind: **human**. 30 screen entries and 43 searchable nested destinations.
+Principal kind: **human**. 30 screen entries and 45 searchable nested destinations.
 
 **My queue**
 
@@ -428,8 +425,8 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -464,6 +461,8 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 - Prepare letters: `/#/letters?tab=send`
 - Mailed letters: `/#/letters?tab=mailed`
 - Letter templates: `/#/letters?tab=templates`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Post-QA audits: `/#/qa-audits?tab=audits`
 - How many cases to audit: `/#/qa-audits?tab=shares`
 - QA reviewer feedback: `/#/qa-audits?tab=feedback`
@@ -492,7 +491,7 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 ### State QC director (`qc_director`)
 
-Principal kind: **human**. 36 screen entries and 61 searchable nested destinations.
+Principal kind: **human**. 35 screen entries and 61 searchable nested destinations.
 
 **My queue**
 
@@ -532,7 +531,6 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -617,7 +615,7 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 ### Policy staff (`policy_staff`)
 
-Principal kind: **human**. 17 screen entries and 29 searchable nested destinations.
+Principal kind: **human**. 16 screen entries and 29 searchable nested destinations.
 
 **My queue**
 
@@ -642,7 +640,6 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -691,7 +688,7 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 ### Trainer (`trainer`)
 
-Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
+Principal kind: **human**. 8 screen entries and 14 searchable nested destinations.
 
 **My queue**
 
@@ -700,8 +697,8 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -721,6 +718,8 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -730,7 +729,7 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 
 ### Eligibility supervisor (`iee_supervisor`)
 
-Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -754,8 +753,8 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -775,6 +774,8 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - QA errors and corrections: `/#/qa-follow-up?tab=errors`
@@ -786,7 +787,7 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 ### Eligibility worker (`iee_worker`)
 
-Principal kind: **human**. 14 screen entries and 13 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 15 searchable nested destinations.
 
 **My queue**
 
@@ -810,8 +811,8 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -831,6 +832,8 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - QA errors and corrections: `/#/qa-follow-up?tab=errors`
@@ -841,7 +844,7 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 
 ### Local office lead (`county_staff`)
 
-Principal kind: **human**. 11 screen entries and 10 searchable nested destinations.
+Principal kind: **human**. 11 screen entries and 12 searchable nested destinations.
 
 **My queue**
 
@@ -862,8 +865,8 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -883,6 +886,8 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -890,7 +895,7 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 
 ### Call center staff (`call_center_staff`)
 
-Principal kind: **human**. 9 screen entries and 9 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 11 searchable nested destinations.
 
 **My queue**
 
@@ -903,8 +908,8 @@ Principal kind: **human**. 9 screen entries and 9 searchable nested destinations
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -924,13 +929,15 @@ Principal kind: **human**. 9 screen entries and 9 searchable nested destinations
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
 
 ### FNA reviewer (`fna_reviewer`)
 
-Principal kind: **human**. 17 screen entries and 22 searchable nested destinations.
+Principal kind: **human**. 17 screen entries and 24 searchable nested destinations.
 
 **My queue**
 
@@ -951,8 +958,8 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -975,6 +982,8 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - My training: `/#/training?tab=mine`
@@ -994,7 +1003,7 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 ### Agency administrator (`system_admin`)
 
-Principal kind: **human**. 19 screen entries and 28 searchable nested destinations.
+Principal kind: **human**. 18 screen entries and 28 searchable nested destinations.
 
 **My queue**
 
@@ -1010,7 +1019,6 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1063,7 +1071,7 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 
 ### Security auditor (`security_auditor`)
 
-Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 15 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -1072,8 +1080,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1100,6 +1108,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - System status: `/#/ops?tab=status`
 - System health targets: `/#/ops?tab=targets`
 - System incidents: `/#/ops?tab=incidents`
@@ -1123,7 +1133,7 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 ### Security manager (`security_manager`)
 
-Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 15 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -1132,8 +1142,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1160,6 +1170,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - System status: `/#/ops?tab=status`
 - System health targets: `/#/ops?tab=targets`
 - System incidents: `/#/ops?tab=incidents`
@@ -1171,7 +1183,7 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 ### QA contractor (`qa_contractor`)
 
-Principal kind: **human**. 9 screen entries and 13 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 15 searchable nested destinations.
 
 **My queue**
 
@@ -1184,8 +1196,8 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1205,6 +1217,8 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -1215,7 +1229,7 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 
 ### QA vendor (`qa_vendor`)
 
-Principal kind: **human**. 9 screen entries and 12 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 14 searchable nested destinations.
 
 **My queue**
 
@@ -1228,8 +1242,8 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1249,6 +1263,8 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Post-QA audits: `/#/qa-audits?tab=audits`
 - How many cases to audit: `/#/qa-audits?tab=shares`
 - QA reviewer feedback: `/#/qa-audits?tab=feedback`
@@ -1262,7 +1278,7 @@ Agency: `demo-state`. Environment: `test`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 48 screen entries and 73 searchable nested destinations.
+Principal kind: **human**. 47 screen entries and 73 searchable nested destinations.
 
 **My queue**
 
@@ -1309,7 +1325,6 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1411,7 +1426,7 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 
 ### QC reviewer (`qc_reviewer`)
 
-Principal kind: **human**. 21 screen entries and 31 searchable nested destinations.
+Principal kind: **human**. 20 screen entries and 31 searchable nested destinations.
 
 **My queue**
 
@@ -1438,7 +1453,6 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1488,7 +1502,7 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 
 ### QC supervisor (`qc_supervisor`)
 
-Principal kind: **human**. 30 screen entries and 43 searchable nested destinations.
+Principal kind: **human**. 30 screen entries and 45 searchable nested destinations.
 
 **My queue**
 
@@ -1525,8 +1539,8 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1561,6 +1575,8 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 - Prepare letters: `/#/letters?tab=send`
 - Mailed letters: `/#/letters?tab=mailed`
 - Letter templates: `/#/letters?tab=templates`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Post-QA audits: `/#/qa-audits?tab=audits`
 - How many cases to audit: `/#/qa-audits?tab=shares`
 - QA reviewer feedback: `/#/qa-audits?tab=feedback`
@@ -1589,7 +1605,7 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 ### State QC director (`qc_director`)
 
-Principal kind: **human**. 36 screen entries and 61 searchable nested destinations.
+Principal kind: **human**. 35 screen entries and 61 searchable nested destinations.
 
 **My queue**
 
@@ -1629,7 +1645,6 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1714,7 +1729,7 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 ### Policy staff (`policy_staff`)
 
-Principal kind: **human**. 17 screen entries and 29 searchable nested destinations.
+Principal kind: **human**. 16 screen entries and 29 searchable nested destinations.
 
 **My queue**
 
@@ -1739,7 +1754,6 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1788,7 +1802,7 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 ### Trainer (`trainer`)
 
-Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
+Principal kind: **human**. 8 screen entries and 14 searchable nested destinations.
 
 **My queue**
 
@@ -1797,8 +1811,8 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1818,6 +1832,8 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -1827,7 +1843,7 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 
 ### Eligibility supervisor (`iee_supervisor`)
 
-Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -1851,8 +1867,8 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1872,6 +1888,8 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - QA errors and corrections: `/#/qa-follow-up?tab=errors`
@@ -1883,7 +1901,7 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 ### Eligibility worker (`iee_worker`)
 
-Principal kind: **human**. 14 screen entries and 13 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 15 searchable nested destinations.
 
 **My queue**
 
@@ -1907,8 +1925,8 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1928,6 +1946,8 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - QA errors and corrections: `/#/qa-follow-up?tab=errors`
@@ -1938,7 +1958,7 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 
 ### Local office lead (`county_staff`)
 
-Principal kind: **human**. 11 screen entries and 10 searchable nested destinations.
+Principal kind: **human**. 11 screen entries and 12 searchable nested destinations.
 
 **My queue**
 
@@ -1959,8 +1979,8 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1980,6 +2000,8 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -1987,7 +2009,7 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 
 ### Call center staff (`call_center_staff`)
 
-Principal kind: **human**. 9 screen entries and 9 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 11 searchable nested destinations.
 
 **My queue**
 
@@ -2000,8 +2022,8 @@ Principal kind: **human**. 9 screen entries and 9 searchable nested destinations
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2021,13 +2043,15 @@ Principal kind: **human**. 9 screen entries and 9 searchable nested destinations
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
 
 ### FNA reviewer (`fna_reviewer`)
 
-Principal kind: **human**. 17 screen entries and 22 searchable nested destinations.
+Principal kind: **human**. 17 screen entries and 24 searchable nested destinations.
 
 **My queue**
 
@@ -2048,8 +2072,8 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2072,6 +2096,8 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - My training: `/#/training?tab=mine`
@@ -2091,7 +2117,7 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 ### Agency administrator (`system_admin`)
 
-Principal kind: **human**. 19 screen entries and 28 searchable nested destinations.
+Principal kind: **human**. 18 screen entries and 28 searchable nested destinations.
 
 **My queue**
 
@@ -2107,7 +2133,6 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2160,7 +2185,7 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 
 ### Security auditor (`security_auditor`)
 
-Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 15 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -2169,8 +2194,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2197,6 +2222,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - System status: `/#/ops?tab=status`
 - System health targets: `/#/ops?tab=targets`
 - System incidents: `/#/ops?tab=incidents`
@@ -2220,7 +2247,7 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 ### Security manager (`security_manager`)
 
-Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 15 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -2229,8 +2256,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2257,6 +2284,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - System status: `/#/ops?tab=status`
 - System health targets: `/#/ops?tab=targets`
 - System incidents: `/#/ops?tab=incidents`
@@ -2268,7 +2297,7 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 ### QA contractor (`qa_contractor`)
 
-Principal kind: **human**. 9 screen entries and 13 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 15 searchable nested destinations.
 
 **My queue**
 
@@ -2281,8 +2310,8 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2302,6 +2331,8 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -2312,7 +2343,7 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 
 ### QA vendor (`qa_vendor`)
 
-Principal kind: **human**. 9 screen entries and 12 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 14 searchable nested destinations.
 
 **My queue**
 
@@ -2325,8 +2356,8 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2346,6 +2377,8 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Post-QA audits: `/#/qa-audits?tab=audits`
 - How many cases to audit: `/#/qa-audits?tab=shares`
 - QA reviewer feedback: `/#/qa-audits?tab=feedback`
@@ -2359,7 +2392,7 @@ Agency: `demo-state`. Environment: `test`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 48 screen entries and 73 searchable nested destinations.
+Principal kind: **human**. 47 screen entries and 73 searchable nested destinations.
 
 **My queue**
 
@@ -2406,7 +2439,6 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2508,7 +2540,7 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 
 ### QC reviewer (`qc_reviewer`)
 
-Principal kind: **human**. 21 screen entries and 31 searchable nested destinations.
+Principal kind: **human**. 20 screen entries and 31 searchable nested destinations.
 
 **My queue**
 
@@ -2535,7 +2567,6 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2585,7 +2616,7 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 
 ### QC supervisor (`qc_supervisor`)
 
-Principal kind: **human**. 30 screen entries and 43 searchable nested destinations.
+Principal kind: **human**. 30 screen entries and 45 searchable nested destinations.
 
 **My queue**
 
@@ -2622,8 +2653,8 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2658,6 +2689,8 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 - Prepare letters: `/#/letters?tab=send`
 - Mailed letters: `/#/letters?tab=mailed`
 - Letter templates: `/#/letters?tab=templates`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Post-QA audits: `/#/qa-audits?tab=audits`
 - How many cases to audit: `/#/qa-audits?tab=shares`
 - QA reviewer feedback: `/#/qa-audits?tab=feedback`
@@ -2686,7 +2719,7 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 ### State QC director (`qc_director`)
 
-Principal kind: **human**. 36 screen entries and 61 searchable nested destinations.
+Principal kind: **human**. 35 screen entries and 61 searchable nested destinations.
 
 **My queue**
 
@@ -2726,7 +2759,6 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2811,7 +2843,7 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 ### Policy staff (`policy_staff`)
 
-Principal kind: **human**. 17 screen entries and 29 searchable nested destinations.
+Principal kind: **human**. 16 screen entries and 29 searchable nested destinations.
 
 **My queue**
 
@@ -2836,7 +2868,6 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2885,7 +2916,7 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 ### Trainer (`trainer`)
 
-Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
+Principal kind: **human**. 8 screen entries and 14 searchable nested destinations.
 
 **My queue**
 
@@ -2894,8 +2925,8 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2915,6 +2946,8 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -2924,7 +2957,7 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 
 ### Eligibility supervisor (`iee_supervisor`)
 
-Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -2948,8 +2981,8 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2969,6 +3002,8 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - QA errors and corrections: `/#/qa-follow-up?tab=errors`
@@ -2980,7 +3015,7 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 ### Eligibility worker (`iee_worker`)
 
-Principal kind: **human**. 14 screen entries and 13 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 15 searchable nested destinations.
 
 **My queue**
 
@@ -3004,8 +3039,8 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3025,6 +3060,8 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - QA errors and corrections: `/#/qa-follow-up?tab=errors`
@@ -3035,7 +3072,7 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 
 ### Local office lead (`county_staff`)
 
-Principal kind: **human**. 11 screen entries and 10 searchable nested destinations.
+Principal kind: **human**. 11 screen entries and 12 searchable nested destinations.
 
 **My queue**
 
@@ -3056,8 +3093,8 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3077,6 +3114,8 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -3084,7 +3123,7 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 
 ### Call center staff (`call_center_staff`)
 
-Principal kind: **human**. 9 screen entries and 9 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 11 searchable nested destinations.
 
 **My queue**
 
@@ -3097,8 +3136,8 @@ Principal kind: **human**. 9 screen entries and 9 searchable nested destinations
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3118,13 +3157,15 @@ Principal kind: **human**. 9 screen entries and 9 searchable nested destinations
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
 
 ### FNA reviewer (`fna_reviewer`)
 
-Principal kind: **human**. 17 screen entries and 22 searchable nested destinations.
+Principal kind: **human**. 17 screen entries and 24 searchable nested destinations.
 
 **My queue**
 
@@ -3145,8 +3186,8 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3169,6 +3210,8 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - My training: `/#/training?tab=mine`
@@ -3188,7 +3231,7 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 ### Agency administrator (`system_admin`)
 
-Principal kind: **human**. 19 screen entries and 28 searchable nested destinations.
+Principal kind: **human**. 18 screen entries and 28 searchable nested destinations.
 
 **My queue**
 
@@ -3204,7 +3247,6 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3257,7 +3299,7 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 
 ### Security auditor (`security_auditor`)
 
-Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 15 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -3266,8 +3308,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3294,6 +3336,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - System status: `/#/ops?tab=status`
 - System health targets: `/#/ops?tab=targets`
 - System incidents: `/#/ops?tab=incidents`
@@ -3317,7 +3361,7 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 ### Security manager (`security_manager`)
 
-Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 15 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -3326,8 +3370,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3354,6 +3398,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - System status: `/#/ops?tab=status`
 - System health targets: `/#/ops?tab=targets`
 - System incidents: `/#/ops?tab=incidents`
@@ -3365,7 +3411,7 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 ### QA contractor (`qa_contractor`)
 
-Principal kind: **human**. 9 screen entries and 13 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 15 searchable nested destinations.
 
 **My queue**
 
@@ -3378,8 +3424,8 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3399,6 +3445,8 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -3409,7 +3457,7 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 
 ### QA vendor (`qa_vendor`)
 
-Principal kind: **human**. 9 screen entries and 12 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 14 searchable nested destinations.
 
 **My queue**
 
@@ -3422,8 +3470,8 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3443,6 +3491,8 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Post-QA audits: `/#/qa-audits?tab=audits`
 - How many cases to audit: `/#/qa-audits?tab=shares`
 - QA reviewer feedback: `/#/qa-audits?tab=feedback`
@@ -3456,7 +3506,7 @@ Agency: `training-state`. Environment: `training`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 48 screen entries and 73 searchable nested destinations.
+Principal kind: **human**. 47 screen entries and 73 searchable nested destinations.
 
 **My queue**
 
@@ -3503,7 +3553,6 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3605,7 +3654,7 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 
 ### QC reviewer (`qc_reviewer`)
 
-Principal kind: **human**. 21 screen entries and 31 searchable nested destinations.
+Principal kind: **human**. 20 screen entries and 31 searchable nested destinations.
 
 **My queue**
 
@@ -3632,7 +3681,6 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3682,7 +3730,7 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 
 ### QC supervisor (`qc_supervisor`)
 
-Principal kind: **human**. 30 screen entries and 43 searchable nested destinations.
+Principal kind: **human**. 30 screen entries and 45 searchable nested destinations.
 
 **My queue**
 
@@ -3719,8 +3767,8 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3755,6 +3803,8 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 - Prepare letters: `/#/letters?tab=send`
 - Mailed letters: `/#/letters?tab=mailed`
 - Letter templates: `/#/letters?tab=templates`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Post-QA audits: `/#/qa-audits?tab=audits`
 - How many cases to audit: `/#/qa-audits?tab=shares`
 - QA reviewer feedback: `/#/qa-audits?tab=feedback`
@@ -3783,7 +3833,7 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 ### State QC director (`qc_director`)
 
-Principal kind: **human**. 36 screen entries and 61 searchable nested destinations.
+Principal kind: **human**. 35 screen entries and 61 searchable nested destinations.
 
 **My queue**
 
@@ -3823,7 +3873,6 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3908,7 +3957,7 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 ### Policy staff (`policy_staff`)
 
-Principal kind: **human**. 17 screen entries and 29 searchable nested destinations.
+Principal kind: **human**. 16 screen entries and 29 searchable nested destinations.
 
 **My queue**
 
@@ -3933,7 +3982,6 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -3982,7 +4030,7 @@ Principal kind: **human**. 17 screen entries and 29 searchable nested destinatio
 
 ### Trainer (`trainer`)
 
-Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
+Principal kind: **human**. 8 screen entries and 14 searchable nested destinations.
 
 **My queue**
 
@@ -3991,8 +4039,8 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4012,6 +4060,8 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -4021,7 +4071,7 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 
 ### Eligibility supervisor (`iee_supervisor`)
 
-Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -4045,8 +4095,8 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4066,6 +4116,8 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - QA errors and corrections: `/#/qa-follow-up?tab=errors`
@@ -4077,7 +4129,7 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 ### Eligibility worker (`iee_worker`)
 
-Principal kind: **human**. 14 screen entries and 13 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 15 searchable nested destinations.
 
 **My queue**
 
@@ -4101,8 +4153,8 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4122,6 +4174,8 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - QA errors and corrections: `/#/qa-follow-up?tab=errors`
@@ -4132,7 +4186,7 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 
 ### Local office lead (`county_staff`)
 
-Principal kind: **human**. 11 screen entries and 10 searchable nested destinations.
+Principal kind: **human**. 11 screen entries and 12 searchable nested destinations.
 
 **My queue**
 
@@ -4153,8 +4207,8 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4174,6 +4228,8 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -4181,7 +4237,7 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 
 ### Call center staff (`call_center_staff`)
 
-Principal kind: **human**. 9 screen entries and 9 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 11 searchable nested destinations.
 
 **My queue**
 
@@ -4194,8 +4250,8 @@ Principal kind: **human**. 9 screen entries and 9 searchable nested destinations
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4215,13 +4271,15 @@ Principal kind: **human**. 9 screen entries and 9 searchable nested destinations
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
 
 ### FNA reviewer (`fna_reviewer`)
 
-Principal kind: **human**. 17 screen entries and 22 searchable nested destinations.
+Principal kind: **human**. 17 screen entries and 24 searchable nested destinations.
 
 **My queue**
 
@@ -4242,8 +4300,8 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4266,6 +4324,8 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - My training: `/#/training?tab=mine`
@@ -4285,7 +4345,7 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 ### Agency administrator (`system_admin`)
 
-Principal kind: **human**. 19 screen entries and 28 searchable nested destinations.
+Principal kind: **human**. 18 screen entries and 28 searchable nested destinations.
 
 **My queue**
 
@@ -4301,7 +4361,6 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4354,7 +4413,7 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 
 ### Security auditor (`security_auditor`)
 
-Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 15 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -4363,8 +4422,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4391,6 +4450,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - System status: `/#/ops?tab=status`
 - System health targets: `/#/ops?tab=targets`
 - System incidents: `/#/ops?tab=incidents`
@@ -4414,7 +4475,7 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 ### Security manager (`security_manager`)
 
-Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 15 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -4423,8 +4484,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4451,6 +4512,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - System status: `/#/ops?tab=status`
 - System health targets: `/#/ops?tab=targets`
 - System incidents: `/#/ops?tab=incidents`
@@ -4462,7 +4525,7 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 ### QA contractor (`qa_contractor`)
 
-Principal kind: **human**. 9 screen entries and 13 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 15 searchable nested destinations.
 
 **My queue**
 
@@ -4475,8 +4538,8 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4496,6 +4559,8 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -4506,7 +4571,7 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 
 ### QA vendor (`qa_vendor`)
 
-Principal kind: **human**. 9 screen entries and 12 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 14 searchable nested destinations.
 
 **My queue**
 
@@ -4519,8 +4584,8 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4540,6 +4605,8 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Post-QA audits: `/#/qa-audits?tab=audits`
 - How many cases to audit: `/#/qa-audits?tab=shares`
 - QA reviewer feedback: `/#/qa-audits?tab=feedback`
@@ -4553,7 +4620,7 @@ Agency: `training-state`. Environment: `training`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 48 screen entries and 73 searchable nested destinations.
+Principal kind: **human**. 47 screen entries and 73 searchable nested destinations.
 
 **My queue**
 
@@ -4600,7 +4667,6 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4702,7 +4768,7 @@ Principal kind: **human**. 48 screen entries and 73 searchable nested destinatio
 
 ### QC reviewer (`qc_reviewer`)
 
-Principal kind: **human**. 21 screen entries and 31 searchable nested destinations.
+Principal kind: **human**. 20 screen entries and 31 searchable nested destinations.
 
 **My queue**
 
@@ -4729,7 +4795,6 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4779,7 +4844,7 @@ Principal kind: **human**. 21 screen entries and 31 searchable nested destinatio
 
 ### QC supervisor (`qc_supervisor`)
 
-Principal kind: **human**. 30 screen entries and 43 searchable nested destinations.
+Principal kind: **human**. 30 screen entries and 45 searchable nested destinations.
 
 **My queue**
 
@@ -4816,8 +4881,8 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -4852,6 +4917,8 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 - Prepare letters: `/#/letters?tab=send`
 - Mailed letters: `/#/letters?tab=mailed`
 - Letter templates: `/#/letters?tab=templates`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Post-QA audits: `/#/qa-audits?tab=audits`
 - How many cases to audit: `/#/qa-audits?tab=shares`
 - QA reviewer feedback: `/#/qa-audits?tab=feedback`
@@ -4880,7 +4947,7 @@ Principal kind: **human**. 30 screen entries and 43 searchable nested destinatio
 
 ### State QC director (`qc_director`)
 
-Principal kind: **human**. 36 screen entries and 61 searchable nested destinations.
+Principal kind: **human**. 35 screen entries and 61 searchable nested destinations.
 
 **My queue**
 
@@ -4920,7 +4987,6 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5005,7 +5071,7 @@ Principal kind: **human**. 36 screen entries and 61 searchable nested destinatio
 
 ### Policy staff (`policy_staff`)
 
-Principal kind: **human**. 14 screen entries and 16 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 18 searchable nested destinations.
 
 **My queue**
 
@@ -5023,8 +5089,8 @@ Principal kind: **human**. 14 screen entries and 16 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5047,6 +5113,8 @@ Principal kind: **human**. 14 screen entries and 16 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - My training: `/#/training?tab=mine`
@@ -5060,7 +5128,7 @@ Principal kind: **human**. 14 screen entries and 16 searchable nested destinatio
 
 ### Trainer (`trainer`)
 
-Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
+Principal kind: **human**. 8 screen entries and 14 searchable nested destinations.
 
 **My queue**
 
@@ -5069,8 +5137,8 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5090,6 +5158,8 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -5099,7 +5169,7 @@ Principal kind: **human**. 8 screen entries and 12 searchable nested destination
 
 ### Eligibility supervisor (`iee_supervisor`)
 
-Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -5123,8 +5193,8 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5144,6 +5214,8 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - QA errors and corrections: `/#/qa-follow-up?tab=errors`
@@ -5155,7 +5227,7 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 ### Eligibility worker (`iee_worker`)
 
-Principal kind: **human**. 14 screen entries and 13 searchable nested destinations.
+Principal kind: **human**. 14 screen entries and 15 searchable nested destinations.
 
 **My queue**
 
@@ -5179,8 +5251,8 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5200,6 +5272,8 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - QA errors and corrections: `/#/qa-follow-up?tab=errors`
@@ -5210,7 +5284,7 @@ Principal kind: **human**. 14 screen entries and 13 searchable nested destinatio
 
 ### Local office lead (`county_staff`)
 
-Principal kind: **human**. 11 screen entries and 10 searchable nested destinations.
+Principal kind: **human**. 11 screen entries and 12 searchable nested destinations.
 
 **My queue**
 
@@ -5231,8 +5305,8 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5252,6 +5326,8 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -5259,7 +5335,7 @@ Principal kind: **human**. 11 screen entries and 10 searchable nested destinatio
 
 ### Call center staff (`call_center_staff`)
 
-Principal kind: **human**. 9 screen entries and 9 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 11 searchable nested destinations.
 
 **My queue**
 
@@ -5272,8 +5348,8 @@ Principal kind: **human**. 9 screen entries and 9 searchable nested destinations
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5293,13 +5369,15 @@ Principal kind: **human**. 9 screen entries and 9 searchable nested destinations
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
 
 ### FNA reviewer (`fna_reviewer`)
 
-Principal kind: **human**. 17 screen entries and 22 searchable nested destinations.
+Principal kind: **human**. 17 screen entries and 24 searchable nested destinations.
 
 **My queue**
 
@@ -5320,8 +5398,8 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5344,6 +5422,8 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Agency payment error results: `/#/payment-error-rate?tab=results`
 - Agency and Regional Office agreement: `/#/payment-error-rate?tab=agreement`
 - My training: `/#/training?tab=mine`
@@ -5363,7 +5443,7 @@ Principal kind: **human**. 17 screen entries and 22 searchable nested destinatio
 
 ### Agency administrator (`system_admin`)
 
-Principal kind: **human**. 19 screen entries and 28 searchable nested destinations.
+Principal kind: **human**. 18 screen entries and 28 searchable nested destinations.
 
 **My queue**
 
@@ -5379,7 +5459,6 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5432,7 +5511,7 @@ Principal kind: **human**. 19 screen entries and 28 searchable nested destinatio
 
 ### Security auditor (`security_auditor`)
 
-Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 15 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -5441,8 +5520,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5469,6 +5548,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - System status: `/#/ops?tab=status`
 - System health targets: `/#/ops?tab=targets`
 - System incidents: `/#/ops?tab=incidents`
@@ -5492,7 +5573,7 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 ### Security manager (`security_manager`)
 
-Principal kind: **human**. 15 screen entries and 14 searchable nested destinations.
+Principal kind: **human**. 15 screen entries and 16 searchable nested destinations.
 
 **My queue**
 
@@ -5501,8 +5582,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5529,6 +5610,8 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - System status: `/#/ops?tab=status`
 - System health targets: `/#/ops?tab=targets`
 - System incidents: `/#/ops?tab=incidents`
@@ -5540,7 +5623,7 @@ Principal kind: **human**. 15 screen entries and 14 searchable nested destinatio
 
 ### QA contractor (`qa_contractor`)
 
-Principal kind: **human**. 9 screen entries and 13 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 15 searchable nested destinations.
 
 **My queue**
 
@@ -5553,8 +5636,8 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5574,6 +5657,8 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - My training: `/#/training?tab=mine`
 - Training lesson library: `/#/training?tab=library`
 - My training badges: `/#/training?tab=badges`
@@ -5584,7 +5669,7 @@ Principal kind: **human**. 9 screen entries and 13 searchable nested destination
 
 ### QA vendor (`qa_vendor`)
 
-Principal kind: **human**. 9 screen entries and 12 searchable nested destinations.
+Principal kind: **human**. 9 screen entries and 14 searchable nested destinations.
 
 **My queue**
 
@@ -5597,8 +5682,8 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 
 **Policy and guidance**
 
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -5618,6 +5703,8 @@ Principal kind: **human**. 9 screen entries and 12 searchable nested destination
 - Error elements: `/#/rules?tab=el`
 - Nature of error codes: `/#/rules?tab=na`
 - Cause of error codes: `/#/rules?tab=ca`
+- Read and ask about policy: `/#/manual (or /#/manual/:caseId)?tab=read`
+- Policy manual flags and changes: `/#/manual (or /#/manual/:caseId)?tab=flags`
 - Post-QA audits: `/#/qa-audits?tab=audits`
 - How many cases to audit: `/#/qa-audits?tab=shares`
 - QA reviewer feedback: `/#/qa-audits?tab=feedback`

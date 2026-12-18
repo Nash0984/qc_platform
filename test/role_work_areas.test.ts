@@ -27,7 +27,6 @@ test('all human roles get their authorized pages and service roles get no browse
     });
     const pages = pagesFor(permissions, {
       callCenter: true,
-      policyChat: true,
     });
     const areas = roleWorkAreas(role.kind, pages);
     const destinations = areas.flatMap(area =>
@@ -40,12 +39,7 @@ test('all human roles get their authorized pages and service roles get no browse
     }
 
     const expected = pages
-      .filter(
-        page =>
-          !!page.group &&
-          !!page.key &&
-          !(page.key === 'chat' && pages.some(p => p.key === 'manual')),
-      )
+      .filter(page => !!page.group && !!page.key)
       .map(page => page.key);
     assert.deepEqual(
       [...destinations].sort(),
@@ -58,19 +52,4 @@ test('all human roles get their authorized pages and service roles get no browse
       `${roleId} starts with the first server-defined navigation group`,
     );
   }
-});
-
-test('legacy chat is shown only when the unified manual page is unavailable', () => {
-  const chatOnly = roleWorkAreas('human', [
-    {key: 'chat', label: 'Policy chat', group: 'Policy and guidance'},
-  ]);
-  assert.deepEqual(chatOnly[0]?.pages, [{key: 'chat', label: 'Policy chat'}]);
-
-  const both = roleWorkAreas('human', [
-    {key: 'chat', label: 'Policy chat', group: 'Policy and guidance'},
-    {key: 'manual', label: 'Policy manual', group: 'Policy and guidance'},
-  ]);
-  assert.deepEqual(both[0]?.pages, [
-    {key: 'manual', label: 'Living policy manual'},
-  ]);
 });

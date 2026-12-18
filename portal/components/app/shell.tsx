@@ -428,7 +428,7 @@ export function Shell({
   const pageLabel =
     routeKey === 'case'
       ? 'Case details'
-      : routeKey === 'manual' || routeKey === 'chat'
+      : routeKey === 'manual'
         ? 'Living policy manual'
         : (S.me?.pages?.find(p => p.key === routeKey)?.label ??
           (routeKey ? 'Page' : 'Home'));

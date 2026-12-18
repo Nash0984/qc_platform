@@ -130,9 +130,16 @@ test('shared profile applies tenant branding, modules, and package limits withou
     {modules: [{id: 'policy-chat', enabled: false}]},
   );
   assert.equal(disabled.status, 200, JSON.stringify(disabled.json));
+  const afterDisable = await e.call(admin, 'GET', '/api/config/white-label');
+  assert.equal(
+    profileReply
+      .parse(afterDisable.json)
+      .modules.find(module => module.id === 'policy-chat')?.enabled,
+    false,
+  );
   const me = await e.call(admin, 'GET', '/api/auth/me');
   const pageKeys = meReply.parse(me.json).pages.map(page => page.key);
-  assert.equal(pageKeys.includes('chat'), false);
+  assert.equal(pageKeys.includes('manual'), true);
   assert.equal(pageKeys.includes('rules'), true);
   assert.equal(e.cfg.brand.jurisdictionId, originalJurisdiction);
   assert.equal(
@@ -201,6 +208,6 @@ test('dedicated profile inherits deployment-owned modules and limits agency over
 
   const me = await e.call(admin, 'GET', '/api/auth/me');
   const pageKeys = meReply.parse(me.json).pages.map(page => page.key);
-  assert.equal(pageKeys.includes('chat'), true);
+  assert.equal(pageKeys.includes('manual'), true);
   assert.equal(pageKeys.includes('rules'), true);
 });

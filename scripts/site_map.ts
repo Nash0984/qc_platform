@@ -198,7 +198,7 @@ for (const config of configurations) {
         '',
         ...pages.map(
           p =>
-            `- ${p.label}: \`${p.address}\`${p.flag ? ` — requires ${p.flag}` : ''}${p.key === 'chat' && role.pageKeys.includes('manual') ? ' — legacy alias; hidden in menu' : ''}`,
+            `- ${p.label}: \`${p.address}\`${p.flag ? ` — requires ${p.flag}` : ''}`,
         ),
         '',
       );

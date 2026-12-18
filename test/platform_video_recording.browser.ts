@@ -1086,8 +1086,6 @@ test(
         },
       );
       const covered = new Set(toured);
-      const integratedFeatures = availablePages.has('chat') ? ['chat'] : [];
-      for (const key of integratedFeatures) covered.add(key);
       covered.add('');
       covered.add('case');
       covered.add('my-tasks');
@@ -1097,10 +1095,7 @@ test(
         join(out, 'coverage.json'),
         JSON.stringify(
           {
-            screenTours: [...covered].filter(
-              key => key !== 'chat' && availablePages.has(key),
-            ),
-            integratedFeatures,
+            screenTours: [...covered].filter(key => availablePages.has(key)),
             disabledInRecordingDeployment: [...covered].filter(
               key => !availablePages.has(key),
             ),

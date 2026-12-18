@@ -31,7 +31,7 @@ function visibleFor(roleId: string): NestedDestination[] {
     }),
   ];
   return filterNestedDestinations(
-    pagesFor(permissions, {callCenter: true, policyChat: true}),
+    pagesFor(permissions, {callCenter: true}),
     permissions,
   );
 }

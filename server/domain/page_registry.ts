@@ -33,7 +33,7 @@ export interface Page {
   group?: MenuGroup;
   rule: PageRule;
   /** Runtime switch from the public configuration that must also be on. */
-  flag?: 'callCenter' | 'policyChat';
+  flag?: 'callCenter';
 }
 
 /** Any one of these lets a user read cases. */
@@ -99,7 +99,7 @@ export const PAGES: readonly Page[] = [
     key: 'manual',
     label: 'Policy manual',
     group: 'Policy and guidance',
-    rule: any('case:read:assigned', 'config:read', 'param:propose'),
+    rule: OPEN,
   },
   {
     key: 'hearings',
@@ -242,13 +242,6 @@ export const PAGES: readonly Page[] = [
   },
 
   {
-    key: 'chat',
-    label: 'Policy chat',
-    group: 'Policy and guidance',
-    rule: OPEN,
-    flag: 'policyChat',
-  },
-  {
     key: 'rules',
     label: 'Rules and sources',
     group: 'Policy and guidance',
@@ -358,12 +351,11 @@ export interface PageView {
 /** The pages this user may open, in registry order. */
 export function pagesFor(
   perms: Iterable<string>,
-  flags: {callCenter: boolean; policyChat?: boolean},
+  flags: {callCenter: boolean},
 ): PageView[] {
   const held = new Set(perms);
   return PAGES.filter(p => {
     if (p.flag === 'callCenter' && !flags.callCenter) return false;
-    if (p.flag === 'policyChat' && flags.policyChat === false) return false;
     return 'open' in p.rule || p.rule.any.some(a => held.has(a));
   }).map(p => ({
     key: p.key,

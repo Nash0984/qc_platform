@@ -95,7 +95,7 @@ test('navigation groups follow the work users are trying to complete', () => {
     'unit-workload',
   ])
     assert.equal(groupFor(key), 'Performance and improvement', key);
-  for (const key of ['manual', 'training', 'chat', 'rules', 'how-it-works'])
+  for (const key of ['manual', 'training', 'rules', 'how-it-works'])
     assert.equal(groupFor(key), 'Policy and guidance', key);
 });
 
@@ -104,8 +104,8 @@ test('a user sees only the pages their abilities unlock, and the calls page also
   assert.deepEqual(none, [
     '',
     'notifications',
+    'manual',
     'training',
-    'chat',
     'rules',
     'how-it-works',
     'configuration',

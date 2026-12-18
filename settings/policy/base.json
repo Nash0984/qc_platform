@@ -231,7 +231,7 @@
       ],
       "menu": {
         "start": "policy",
-        "main": ["rules", "manual", "chat", "ai-governance"]
+        "main": ["rules", "manual", "ai-governance"]
       },
       "duties": [
         {

@@ -19,17 +19,16 @@ export interface RoleWorkArea {
   pages: {key: string; label: string}[];
 }
 
-/** Retain the server's permission-filtered page order and avoid advertising a second manual/chat destination. */
+/** Retain the server's permission-filtered page order for the home-page wayfinder. */
 export function roleWorkAreas(
   kind: string | undefined,
   pages: readonly AvailablePage[] = [],
 ): RoleWorkArea[] {
   if (kind !== 'human') return [];
 
-  const hasManual = pages.some(page => page.key === 'manual');
   const groups = new Map<string, RoleWorkArea>();
   for (const page of pages) {
-    if (!page.group || (page.key === 'chat' && hasManual)) continue;
+    if (!page.group) continue;
     const area = groups.get(page.group) ?? {group: page.group, pages: []};
     groups.set(page.group, area);
     if (!page.key) continue;
