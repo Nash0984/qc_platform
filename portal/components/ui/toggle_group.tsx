@@ -45,7 +45,8 @@ const ToggleGroupItem = React.forwardRef<
   const context = React.useContext(ToggleGroupContext);
 
   return (
-    <li className="usa-button-group__item">
+    // Radix gives the list the role "group", so each li is not a list item any more. role="presentation" keeps the markup valid (axe rule listitem).
+    <li role="presentation" className="usa-button-group__item">
       <ToggleGroupPrimitive.Item
         ref={ref}
         className={cn(
