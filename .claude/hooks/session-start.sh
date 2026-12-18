@@ -38,8 +38,8 @@ if [ ! -x "$node_dir/bin/node" ]; then
   tarball="node-v${node_version}-linux-${node_arch}.tar.xz"
   base="https://nodejs.org/dist/v${node_version}"
   (cd "$cache" &&
-    curl -fsSLO "$base/$tarball" &&
-    curl -fsSL "$base/SHASUMS256.txt" | grep " ${tarball}\$" | sha256sum -c - &&
+    curl --proto '=https' --tlsv1.2 -fsSLO "$base/$tarball" &&
+    curl --proto '=https' --tlsv1.2 -fsSL "$base/SHASUMS256.txt" | grep " ${tarball}\$" | sha256sum -c - &&
     tar -xJf "$tarball" && rm -f "$tarball")
 fi
 export PATH="$node_dir/bin:$PATH"
@@ -75,13 +75,13 @@ export PATH="$node_dir/bin:$PWD/.venv/bin:$PATH"
 hashes=node_modules/.session-start.sha256
 if ! sha256sum --check --status "$hashes" 2>/dev/null; then
   rm -f "$hashes"
-  npm ci
+  npm ci --ignore-scripts
   sha256sum .claude/hooks/session-start.sh package.json package-lock.json >"$hashes"
 fi
 portal_hashes=portal/node_modules/.session-start.sha256
 if ! sha256sum --check --status "$portal_hashes" 2>/dev/null; then
   rm -f "$portal_hashes"
-  pnpm --dir portal install --frozen-lockfile
+  pnpm --dir portal install --frozen-lockfile --ignore-scripts
   sha256sum .claude/hooks/session-start.sh portal/package.json portal/pnpm-lock.yaml >"$portal_hashes"
 fi
 

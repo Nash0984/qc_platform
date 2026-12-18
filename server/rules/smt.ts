@@ -312,7 +312,9 @@ class ScriptWriter {
     const cmp = MIN_MAX[e.op];
     return {
       s: 'Int',
-      t: a.reduce((x, y) => `(ite (${cmp} ${x} ${y}) ${x} ${y})`),
+      t: a
+        .slice(1)
+        .reduce((x, y) => `(ite (${cmp} ${x} ${y}) ${x} ${y})`, a[0]),
     };
   }
 

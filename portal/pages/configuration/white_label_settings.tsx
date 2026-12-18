@@ -373,13 +373,7 @@ export function WhiteLabelSettings() {
                   id={labelId}
                   className="usa-textarea"
                   rows={field === 'returnAddress' ? 4 : 3}
-                  maxLength={
-                    field === 'legalFooter'
-                      ? 600
-                      : field === 'returnAddress'
-                        ? 300
-                        : 300
-                  }
+                  maxLength={field === 'legalFooter' ? 600 : 300}
                   value={brandDraft[field]}
                   disabled={!canEdit || busy !== null}
                   onChange={event =>

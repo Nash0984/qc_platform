@@ -86,10 +86,11 @@ test('comments and quoted property-like text do not become code fields', () => {
 });
 
 test('native object and table units retain every field and exact parent provenance without execution', () => {
-  execFileSync('python3', [
-    '-I',
-    '-c',
-    String.raw`
+  assert.doesNotThrow(() =>
+    execFileSync('python3', [
+      '-I',
+      '-c',
+      String.raw`
 import importlib.util, json, tempfile
 from pathlib import Path
 spec = importlib.util.spec_from_file_location("corpus", "tools/dev/unify_rules_corpus.py")
@@ -129,5 +130,6 @@ with tempfile.TemporaryDirectory() as tmp:
     except ValueError:
         pass
 `,
-  ]);
+    ]),
+  );
 });

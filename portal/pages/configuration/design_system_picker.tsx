@@ -243,6 +243,7 @@ export function DesignSystemPicker() {
           )}
           <div className="flex flex-wrap gap-2">
             <button
+              type="submit"
               className="usa-button m-0"
               disabled={
                 busy ||

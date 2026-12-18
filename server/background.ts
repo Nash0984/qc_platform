@@ -106,7 +106,7 @@ export function startBackground(
     ),
   ];
   app.addHook('onClose', async () => {
-    security.forEach(clearInterval);
+    for (const timer of security) clearInterval(timer);
   });
   // Staff work runs whether or not the agency has set up household notifications.
   const staff = [
@@ -148,7 +148,7 @@ export function startBackground(
     ),
   ];
   app.addHook('onClose', async () => {
-    staff.forEach(clearInterval);
+    for (const timer of staff) clearInterval(timer);
   });
   // Household notifications run only when the agency has set them up (consent, quiet hours, STOP).
   if (cfg.notifications) {
@@ -163,7 +163,7 @@ export function startBackground(
       ),
     ];
     app.addHook('onClose', async () => {
-      household.forEach(clearInterval);
+      for (const timer of household) clearInterval(timer);
     });
   }
 }

@@ -220,7 +220,7 @@ const state = (k: string, v: unknown): 'missing' | 'bad' | 'ok' | null => {
   if (k === 'lastRelease') return null;
   const t = show(v).toLowerCase();
   if (
-    /^no |no report|nothing recorded/.test(t) ||
+    /(^no )|no report|nothing recorded/.test(t) ||
     /: no [a-z ]*on file/.test(t)
   )
     return 'missing';

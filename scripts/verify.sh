@@ -124,7 +124,7 @@ osv_check() {
   local bin="$dir/osv-scanner-$OSV_SCANNER_VERSION-$arch"
   if [ ! -x "$bin" ]; then
     mkdir -p "$dir" || return 1
-    curl --fail --silent --show-error --location --output "$bin.download" \
+    curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --output "$bin.download" \
       "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_${arch}" || return 1
     echo "${sha}  $bin.download" | sha256sum --check --strict || return 1
     chmod +x "$bin.download" && mv "$bin.download" "$bin"

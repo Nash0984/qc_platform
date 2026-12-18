@@ -638,11 +638,10 @@ export class ManualService {
         },
       }));
       index = new Bm25(chunks);
-      if (this.chunkIndexes.size >= 8)
-        for (const key of this.chunkIndexes.keys()) {
-          this.chunkIndexes.delete(key);
-          break;
-        }
+      if (this.chunkIndexes.size >= 8) {
+        const oldest = this.chunkIndexes.keys().next().value;
+        if (oldest !== undefined) this.chunkIndexes.delete(oldest);
+      }
       this.chunkIndexes.set(fp, index);
     }
     return index

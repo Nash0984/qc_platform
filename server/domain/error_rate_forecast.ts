@@ -123,7 +123,7 @@ export function empiricalPredictionInterval(
     low: Math.max(bounds.min, estimate - radius),
     high: Math.min(bounds.max, estimate + radius),
     residuals: n,
-    note: `Empirical ${Math.round(level * 100)}% prediction interval from ${n} out-of-sample rolling-origin forecast errors (half-width ${(radius * (bounds.max <= 1 ? 100 : 1)).toFixed(bounds.max <= 1 ? 1 : 1)}${bounds.max <= 1 ? ' percentage points' : ''}).`,
+    note: `Empirical ${Math.round(level * 100)}% prediction interval from ${n} out-of-sample rolling-origin forecast errors (half-width ${(radius * (bounds.max <= 1 ? 100 : 1)).toFixed(1)}${bounds.max <= 1 ? ' percentage points' : ''}).`,
   };
 }
 

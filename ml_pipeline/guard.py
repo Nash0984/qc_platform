@@ -383,7 +383,7 @@ LEAK_LIFT = 0.5
 SAMPLE_ROWS = 200_000
 _ID_NAME = re.compile(r"(^|_)id$", re.I)
 _LEAK_NAME = re.compile(
-    r"(outcome|result|after|label|target|final|actual)|_y$", re.I
+    r"(outcome|result|after|label|target|final|actual)|(_y$)", re.I
 )
 
 
