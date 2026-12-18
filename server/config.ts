@@ -893,26 +893,9 @@ export const AgencyConfigSchema = z.object({
 });
 export type AgencyConfig = z.infer<typeof AgencyConfigSchema>;
 
-/** Role ids that were renamed: old id to new id. A settings file that still uses an old id is refused (validateInvariants). */
-const RENAMED_ROLES: Readonly<Record<string, string>> = {
-  fns_reviewer: 'fna_reviewer',
-};
-
 /** Invariants that make "a human decides" a property of the configuration, not a convention. */
 export function validateInvariants(c: AgencyConfig): string[] {
   const errs: string[] = stageProblems(c);
-
-  // The agency is now the Food and Nutrition Administration (2026-11-08): refuse the old role id and name the new one.
-  for (const [oldId, newId] of Object.entries(RENAMED_ROLES)) {
-    const used =
-      Object.hasOwn(c.roles, oldId) ||
-      c.roleExclusions.some(pair => pair.includes(oldId)) ||
-      Object.values(c.auth.idpRoleMapping.map).some(m => m.includes(oldId));
-    if (used)
-      errs.push(
-        `The role ${oldId} is now named ${newId}. Rename it in your settings, then start again.`,
-      );
-  }
 
   {
     const am = c.accountManagement;

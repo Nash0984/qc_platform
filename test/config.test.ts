@@ -194,24 +194,6 @@ test('the agency time zone must be a zone name; an offset such as +05:00 is refu
   assert.equal(bad('UTC'), false);
 });
 
-test('the old role id fns_reviewer is refused with a message that names fna_reviewer, in roles, exclusions and sign-in group maps', () => {
-  const ok = loadStateConfig();
-  assert.deepEqual(
-    validateInvariants(ok).filter(x => x.includes('fns_reviewer')),
-    [],
-  );
-  const asRole = loadStateConfig();
-  asRole.roles.fns_reviewer = asRole.roles.fna_reviewer;
-  const asMap = loadStateConfig();
-  asMap.auth.idpRoleMapping.map['qcp-old'] = ['fns_reviewer'];
-  for (const c of [asRole, asMap])
-    assert.ok(
-      validateInvariants(c).some(
-        m => m.includes('fns_reviewer') && m.includes('fna_reviewer'),
-      ),
-    );
-});
-
 test('agency group mappings cannot grant the reserved software-owner role', () => {
   const c = loadStateConfig('demo');
   c.auth.idpRoleMapping.map.owner = ['software_owner'];
