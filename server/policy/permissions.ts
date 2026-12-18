@@ -142,7 +142,7 @@ export class Policy {
   ): Decision | undefined {
     if (
       perms.has('case:read:unit') &&
-      (c.reviewer_id === null || c.reviewer_supervisor_id === p.id)
+      (p.practice || c.reviewer_id === null || c.reviewer_supervisor_id === p.id)
     )
       return {allow: true, reason: 'QC unit access', rule: 'case:read:unit'};
     if (perms.has('case:read:assigned') && c.reviewer_id === p.id)

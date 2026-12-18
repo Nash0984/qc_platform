@@ -661,6 +661,6 @@ export async function loadMe() {
 }
 export async function loadContext() {
   S.pub = await api<PublicConfig>('GET', '/api/config/public');
-  if (S.me?.stage === 'full' && !S.me.practice)
+  if (S.me?.stage === 'full')
     S.ref = await api<Reference>('GET', '/api/reference');
 }

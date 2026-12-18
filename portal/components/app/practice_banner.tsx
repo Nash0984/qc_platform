@@ -58,10 +58,8 @@ export function PracticeSandboxBanner({
     setBusy(true);
     try {
       await api<PracticeWorkspace>('POST', '/api/practice/reset', {});
-      await loadMe();
-      window.dispatchEvent(new Event('qc:notes'));
       toast.success('Practice agency reset to fresh example cases.');
-      go(route || '/');
+      window.location.reload();
     } catch (e) {
       toast.error(errText(e));
     } finally {
