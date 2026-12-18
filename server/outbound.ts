@@ -82,8 +82,9 @@ export function onOutboundRefused(
 export function checkOutbound(
   url: string | URL,
   hosts: readonly string[],
+  options?: {allowInPractice?: boolean},
 ): void {
-  if (activePracticeAgencyId()) {
+  if (activePracticeAgencyId() && !options?.allowInPractice) {
     throw new DomainError(
       'PRACTICE_OUTBOUND_BLOCKED',
       'Outbound network requests are blocked inside the practice sandbox.',
