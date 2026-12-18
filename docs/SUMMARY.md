@@ -11,6 +11,7 @@
 ## Sign-in and accounts
 
 - [Authentication design](AUTH_DESIGN.md)
+- [Identity assurance levels (NIST SP 800-63-4)](IDENTITY_ASSURANCE_800_63_4.md)
 - [Account management](ACCOUNT_MANAGEMENT.md)
 - [Accounts from the identity provider](PROVISIONING.md)
 - [Signing in through Keycloak](KEYCLOAK.md)
@@ -36,6 +37,7 @@
 ## Compliance and ownership
 
 - [NIST SP 800-53 control map](NIST_800_53_MAP.md)
+- [Secure development practices map (NIST SP 800-218)](SSDF_MAP.md)
 - [Production controls design](PRODUCTION_CONTROLS_DESIGN.md)
 - [Ownership and licensing](OWNERSHIP_AND_LICENSING_277_18.md)
 - [Competitor parity](COMPETITOR_PARITY.md)
