@@ -207,9 +207,9 @@ Treat the JAWN portfolio as a white-label U.S. social-safety-net and tax operati
 
 **How to apply:** Trace how residents, community partners, staff, policy teams, agencies, and oversight users use the portfolio from access and application through decisions, delivery, renewals, appeals, filing, reconciliation, and program improvement. Build the full portfolio roadmap alongside the first independently governed QC Platform slice; distinguish where analytics helps from where rules or workflow design are better, keep sibling products independently owned and operated, and do not treat present implementation or compatibility as a ceiling.
 
-agency-benefits-and-tax-platform-jawn (formerly JAWN the Younger) is a reference example of the state integrated-eligibility systems QC Platform must be white-label compatible with, not a reason to move QC functionality into that product. Use its applicable research and technical requirements to shape QC interoperability and capability profiles, while verifying the specific artifact and revision before treating any capability as current.
+JAWN the Younger is a reference example of the state integrated-eligibility systems QC Platform must be white-label compatible with, not a reason to move QC functionality into that product. Use its applicable research and technical requirements to shape QC interoperability and capability profiles, while verifying the specific artifact and revision before treating any capability as current.
 
-**Why:** The owner clarified that agency-benefits-and-tax-platform-jawn represents the kind of state system QC Platform is being built to work with through white-label compatibility.
+**Why:** The owner clarified that JAWN the Younger represents the kind of state system QC Platform is being built to work with through white-label compatibility.
 
 **How to apply:** Translate verified state-system requirements into product-neutral API contracts, tenant configuration, evidence exchange, and end-to-end conformance tests. Keep QC Platform's independent product boundary and do not infer that a portal or integration is already implemented.
 
