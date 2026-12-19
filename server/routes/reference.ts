@@ -9,6 +9,7 @@
  * Access: a signed-in session; no extra permission.
  */
 import {z} from 'zod';
+import {currentPasswordMinimum} from '../auth/password_minimum.js';
 import {type Hub} from './hub.js';
 import {todayYmd} from '../domain/deadlines.js';
 import {CITES} from '../domain/citations.js';
@@ -181,7 +182,11 @@ export function registerReferenceRoutes(h: Hub): void {
         mfa: d.cfg.auth.mfa,
         session: d.cfg.auth.session,
         lockout: d.cfg.auth.lockout,
-        passwordMin: d.cfg.auth.password.minLength,
+        passwordMin: await currentPasswordMinimum(
+          d.db,
+          d.cfg.agencyId,
+          d.cfg.auth.password.minLength,
+        ),
       },
       workflow: d.cfg.workflow,
       params: qc.parametersInForce(

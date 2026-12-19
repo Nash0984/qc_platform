@@ -78,6 +78,7 @@ const MIGRATIONS = [
   '040_practice_password_reset.sql',
   '041_practice_sandbox.sql',
   '042_practice_sandbox_epoch.sql',
+  '043_password_minimum_length.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

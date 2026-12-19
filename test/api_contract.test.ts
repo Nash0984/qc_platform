@@ -23,6 +23,7 @@ const PUBLIC = [
   'get /api/config/public',
   'get /api/rules/public-glossary',
   'get /api/auth/providers',
+  'get /api/auth/password-rules',
   'get /api/auth/practice/config',
   'post /api/auth/practice/request',
   'post /api/auth/practice/verify',

@@ -16,6 +16,7 @@ import {one} from '../db/client.js';
 import {newlyPrivileged, refuseIeeRoles} from './account_roles.js';
 import {type AuthResources, AuthError} from './auth_context.js';
 import {checkPasswordPolicy, hashPassword} from './crypto.js';
+import {currentPasswordMinimum} from './password_minimum.js';
 import {requestGrant} from './role_grants.js';
 import type {AuthService} from './service.js';
 
@@ -305,7 +306,11 @@ async function newPasswordHash(
   const issues = checkPasswordPolicy(
     password,
     email,
-    resources.cfg.auth.password.minLength,
+    await currentPasswordMinimum(
+      resources.db,
+      resources.cfg.agencyId,
+      resources.cfg.auth.password.minLength,
+    ),
     resources.cfg.auth.password.denyCommon,
   );
   if (issues.length)

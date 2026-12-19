@@ -695,7 +695,7 @@
   "auth": {
     "localSignIn": "break_glass_only",
     "password": {
-      "minLength": 14,
+      "minLength": 8,
       "denyCommon": true,
       "pbkdf2Iterations": 210000
     },

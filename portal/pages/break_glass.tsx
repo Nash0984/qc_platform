@@ -96,8 +96,14 @@ export default function BreakGlass() {
       'Write at least 10 characters on what the emergency is',
     ],
   ]);
+  const rules = useApi<{minLength: number}>('/api/auth/password-rules');
+  const minLen = rules.data?.minLength ?? 0;
   const mk = useCheck([
-    ['pw', pw.length >= 14, 'Enter a password of at least 14 characters'],
+    [
+      'pw',
+      pw.length >= minLen,
+      `Enter a password of at least ${minLen} characters`,
+    ],
   ]);
   if (loading || st.loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
@@ -164,7 +170,7 @@ export default function BreakGlass() {
           id={mk.id('pw')}
           error={mk.err('pw')}
           label="Password for the emergency account"
-          hint="At least 14 characters. Store it in a sealed place, not in this system."
+          hint={`At least ${minLen} characters. Store it in a sealed place, not in this system.`}
           type="password"
           autoComplete="new-password"
           className="max-w-sm"

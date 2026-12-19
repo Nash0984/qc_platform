@@ -17,13 +17,14 @@ import {apiEnv, BASE_URL, bootWorld, openTestDb, WEB_ROOT} from './support.js';
 import {loadStateConfig} from '../server/config.js';
 import {buildApp} from '../server/app.js';
 
-/** Public on purpose: sign-in itself, the health check, the sign-in provider list, and the three callers that carry their own credential (provider signature, SCIM token, identity-provider redirect). */
+/** Public on purpose: sign-in itself, the health check, the sign-in provider list, the password rules the forms show, and the three callers that carry their own credential (provider signature, SCIM token, identity-provider redirect). */
 const PUBLIC = [
   /^\/api\/health$/,
   /^\/api\/config\/public$/,
   /^\/api\/auth\/login$/,
   /^\/api\/auth\/me$/,
   /^\/api\/auth\/providers$/,
+  /^\/api\/auth\/password-rules$/,
   /^\/api\/auth\/(oidc|saml)\//,
   /^\/api\/notifications\/inbound$/,
   /^\/scim\/v2\//,
