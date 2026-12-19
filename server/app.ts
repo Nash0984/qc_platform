@@ -105,6 +105,7 @@ import {registerPracticeRegistration} from './practice/registration.js';
 import {registerPracticeWorkspace} from './practice/workspace.js';
 import {registerDesignSystemRoutes} from './routes/design_system.js';
 import {registerWhiteLabelRoutes} from './routes/white_label.js';
+import {registerPasswordMinimumRoutes} from './routes/password_minimum.js';
 import {registerReferenceRoutes} from './routes/reference.js';
 import {registerPolicyPackageRoutes} from './routes/policy_package.js';
 import {registerCaseRoutes} from './routes/cases.js';
@@ -379,6 +380,7 @@ async function createCoreServices(d: Deps) {
   registerPracticeWorkspace(hub);
   registerDesignSystemRoutes(hub);
   registerWhiteLabelRoutes(hub);
+  registerPasswordMinimumRoutes(hub);
   registerReferenceRoutes(hub);
   registerPolicyPackageRoutes(hub);
   registerCaseRoutes(hub);

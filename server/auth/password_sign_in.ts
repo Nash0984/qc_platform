@@ -23,6 +23,7 @@ import {
   needsRehash,
   verifyPassword,
 } from './crypto.js';
+import {currentPasswordMinimum} from './password_minimum.js';
 import {newSession} from './sessions.js';
 import {recordFailedAttempt, refuseIfLocked} from './sign_in_attempts.js';
 
@@ -233,7 +234,11 @@ export async function changePassword(
   const issues = checkPasswordPolicy(
     next,
     u.email,
-    resources.cfg.auth.password.minLength,
+    await currentPasswordMinimum(
+      resources.db,
+      resources.cfg.agencyId,
+      resources.cfg.auth.password.minLength,
+    ),
     resources.cfg.auth.password.denyCommon,
   );
   if (next === current)

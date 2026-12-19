@@ -812,6 +812,164 @@
         "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
+    "/api/auth/password-rules": {
+      "get": {
+        "operationId": "auth.passwordRules",
+        "summary": "The password rules in force, for the hints on password forms",
+        "tags": ["auth"],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "minLength": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "denyCommon": {"type": "boolean"}
+                  },
+                  "required": ["minLength", "denyCommon"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/admin/password-minimum-length": {
+      "get": {
+        "operationId": "admin.passwordMinimumLength",
+        "summary": "The minimum password length, its range and who saved it",
+        "tags": ["admin"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "minLength": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "default": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "floor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "ceiling": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "source": {"type": "string", "enum": ["default", "saved"]},
+                    "updatedBy": {"type": ["string", "null"]},
+                    "updatedAt": {"type": ["string", "null"]}
+                  },
+                  "required": [
+                    "minLength",
+                    "default",
+                    "floor",
+                    "ceiling",
+                    "source",
+                    "updatedBy",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      },
+      "put": {
+        "operationId": "admin.savePasswordMinimumLength",
+        "summary": "Save the minimum password length (6 to 64); it applies to new or changed passwords only",
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"minLength": {}},
+                "required": ["minLength"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "minLength": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "default": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "floor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "ceiling": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "source": {"type": "string", "enum": ["default", "saved"]},
+                    "updatedBy": {"type": ["string", "null"]},
+                    "updatedAt": {"type": ["string", "null"]}
+                  },
+                  "required": [
+                    "minLength",
+                    "default",
+                    "floor",
+                    "ceiling",
+                    "source",
+                    "updatedBy",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
     "/api/reference": {
       "get": {
         "operationId": "reference.read",

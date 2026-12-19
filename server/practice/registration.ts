@@ -18,6 +18,7 @@ import {
   sha256,
   token,
 } from '../auth/crypto.js';
+import {currentPasswordMinimum} from '../auth/password_minimum.js';
 import {checkOutbound} from '../outbound.js';
 import {
   resendApiEndpoint,
@@ -100,10 +101,13 @@ export function registerPracticeRegistration(h: Hub) {
     mail?.close();
     done();
   });
-  app.get('/api/auth/practice/config', {config: {public: true}}, () => ({
+  /** The length a new or changed password needs now (the owner's saved value, or the setting). */
+  const minLength = () =>
+    currentPasswordMinimum(d.db, d.cfg.agencyId, d.cfg.auth.password.minLength);
+  app.get('/api/auth/practice/config', {config: {public: true}}, async () => ({
     enabled: enabled(),
     available: enabled() && configured(),
-    passwordMinLength: d.cfg.auth.password.minLength,
+    passwordMinLength: await minLength(),
   }));
   app.post(
     '/api/auth/practice/request',
@@ -215,7 +219,7 @@ export function registerPracticeRegistration(h: Hub) {
       const problems = checkPasswordPolicy(
         body.password,
         email,
-        d.cfg.auth.password.minLength,
+        await minLength(),
         d.cfg.auth.password.denyCommon,
       );
       if (problems.length)
@@ -385,7 +389,7 @@ export function registerPracticeRegistration(h: Hub) {
     const problems = checkPasswordPolicy(
       body.password,
       account.email,
-      d.cfg.auth.password.minLength,
+      await minLength(),
       d.cfg.auth.password.denyCommon,
     );
     if (problems.length)

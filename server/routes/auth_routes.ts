@@ -21,6 +21,7 @@ import {token} from '../auth/crypto.js';
 import type {RoundTrip} from '../auth/federation.js';
 import {z} from 'zod';
 import {AuthError} from '../auth/service.js';
+import {currentPasswordMinimum} from '../auth/password_minimum.js';
 import {stageMarks} from '../domain/stages.js';
 import {openDecisions} from '../domain/deployment.js';
 import {WhiteLabelService} from '../domain/white_label.js';
@@ -134,13 +135,17 @@ export function registerAuthRoutes(h: Hub): void {
         keyOnly: s.keyOnly,
         // The person must set their own password before the second sign-in step (an administrator set this one).
         mustChangePassword: s.mustChangePassword,
-        ...(s.mustChangePassword ? {passwordRules: passwordRules()} : {}),
+        ...(s.mustChangePassword ? {passwordRules: await passwordRules()} : {}),
       };
     },
   );
   /** The agency's password rules (auth.password) the screen shows before the person types a new one. */
-  const passwordRules = () => ({
-    minLength: d.cfg.auth.password.minLength,
+  const passwordRules = async () => ({
+    minLength: await currentPasswordMinimum(
+      d.db,
+      d.cfg.agencyId,
+      d.cfg.auth.password.minLength,
+    ),
     denyCommon: d.cfg.auth.password.denyCommon,
   });
   app.post(
@@ -199,7 +204,7 @@ export function registerAuthRoutes(h: Hub): void {
         stage: s.stage,
         csrf: s.csrf,
         mustChangePassword: true,
-        passwordRules: passwordRules(),
+        passwordRules: await passwordRules(),
       };
     // While the hourly check is due, the web app learns only that it must go back to the provider (DE-7.4).
     if (s.recheckDue)

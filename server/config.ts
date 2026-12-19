@@ -402,7 +402,8 @@ export const AgencyConfigSchema = z.object({
       .enum(['off', 'break_glass_only', 'demo'])
       .default('break_glass_only'),
     password: z.object({
-      minLength: z.number(),
+      /** Minimum password length used until the platform owner saves one. Whole number, 6 to 64: the server floor is 6. Graham O'Neill set 8 on 2026-12-19; NIST SP 800-63B-4 sec. 3.1.1.2 asks for 15 for password-only sign-in and 8 with a second factor. */
+      minLength: z.number().int().min(6).max(64),
       denyCommon: z.boolean(),
       /** PBKDF2-HMAC-SHA-512 iterations for platform-held passwords. 210,000 is the OWASP figure; tests lower it for speed. */
       pbkdf2Iterations: z.number().int().min(1000).default(210_000),

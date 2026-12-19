@@ -12,6 +12,15 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-19 Minimum password length is 8, and the platform owner can change it
+
+- The starting minimum password length falls from 14 to 8 (`auth.password.minLength` in `settings/policy/base.json`). The setting now allows only whole numbers from 6 to 64.
+- New table `agency_security_settings` (migration `043_password_minimum_length.sql`) holds the owner's saved length. `server/auth/password_minimum.ts` reads it at every password check: account creation, password change, practice sign-up and password reset. The server floor is 6 and the ceiling is 64.
+- New `GET /api/auth/password-rules` (public) returns the length in force for form hints. New `GET` and `PUT /api/admin/password-minimum-length` need `software:own`; anyone else gets 403 and a logged refusal. Each save is audited as `config.password_minimum_length` with the old value, the new value and the account.
+- The Configuration page shows "Minimum password length" to the owner. The emergency-account screen reads the same length instead of a fixed 14.
+- A change applies only to new or changed passwords. Sign-in does not check length, so existing accounts keep working.
+- NIST SP 800-63B-4 asks for 15 characters for password-only sign-in and 8 with a second factor. 8 is the owner's choice (Graham O'Neill, 2026-12-19).
+
 ## 2026-12-12 Copy check holds screens to the 25 word sentence limit
 
 - New `npm run check:copy` (`scripts/check_copy.ts`), a step of `npm run verify`. It fails any new screen sentence over 25 words (docs/COPY_STANDARD.md, "Reading level and sentences"). It reads JSX text, the attributes `title`, `aria-label`, `alt`, `placeholder`, `label`, `description` and `hint`, and strings that read as a sentence, in `portal/` outside `portal/components/ui/`.
