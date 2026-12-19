@@ -18,7 +18,7 @@ import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {storePredictiveReviews} from './predictive_review_fixture.js';
 import {storeForecastHistory} from './predictive_forecast_fixture.js';
-import {attachApplication} from './browser_transport.js';
+import {attachApplication, routeExternalServer} from './browser_transport.js';
 import type {TrainingRun} from '../server/domain/second_look_training.js';
 import {pendingCase} from './pre_approval_case_fixture.js';
 import {loadElementLists} from '../server/domain/second_look_elements.js';
@@ -280,9 +280,7 @@ test('owner trains and approves models, a signed-in worker sees exact-model sugg
     assert.equal((await preApproval.generate('browser-fixture'))?.flags, 1);
     const workerContext = await browser.newContext();
     await attachApplication(workerContext, e.app);
-    await workerContext.route(`${new URL(issuer).origin}/**`, route =>
-      route.continue(),
-    );
+    await routeExternalServer(workerContext, new URL(issuer).origin);
     const workerPage = await workerContext.newPage();
     workerPage.on('pageerror', error => errors.push(error.message));
     await workerPage.goto(BASE_URL);
