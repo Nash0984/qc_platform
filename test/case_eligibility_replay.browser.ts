@@ -140,11 +140,11 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
     const calculate = page.getByRole('button', {
       name: 'Calculate SNAP eligibility',
     });
-    assert.ok(
-      await calculate.isVisible(),
-      'the case calculation action is visible without expanding optional context',
-    );
+    // isVisible() answers at once, before the chat page has drawn after the link click; waitFor() waits for the button, which sits outside the collapsed context.
+    await calculate.waitFor({state: 'visible', timeout: 10_000});
     await calculate.click();
+    // The values sit under the "Calculation details" disclosure, closed until opened.
+    await page.getByText('Calculation details').click();
     await page
       .getByText('Advisory SNAP calculation — not a decision', {exact: true})
       .waitFor();
