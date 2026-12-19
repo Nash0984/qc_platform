@@ -21,6 +21,13 @@ import type {PracticeSandboxRole} from '../../shared/practice.js';
 
 /** NIST SP 800-63B-4 sec. 2.2: a step-up needs authentication assurance level 2 or higher. */
 const STEP_UP_AAL = 2;
+/** The separation-of-duties action each proposer-bound gate checks: the person who proposed a change cannot decide it. */
+const GATE_SOD_ACTION: Record<string, string | undefined> = {
+  'HG-7': 'param:decide',
+  'HG-10': 'second_look:configure',
+  'HG-11': 'iee:configure',
+  'HG-12': 'help:propose',
+};
 const MS_PER_MINUTE = 60_000;
 
 export interface Principal {
@@ -274,57 +281,61 @@ export class Policy {
   ): Decision {
     const g = this.gate(gateId);
     if (!g) return {allow: false, reason: `unknown gate ${gateId}`};
-    if (p.kind !== 'human')
-      return {
-        allow: false,
-        reason: 'only a human may make this decision',
+    return (
+      this.gateIdentityRefusal(p, g, ctx.now) ??
+      this.gateSeparationRefusal(p, g.id, ctx) ?? {
+        allow: true,
+        reason: 'human gate satisfied',
         rule: g.id,
-      };
+      }
+    );
+  }
+  /** The first of the gate's person checks that fails (human, required role, AAL2, fresh step-up), or undefined when all pass. */
+  private gateIdentityRefusal(
+    p: Principal,
+    g: {id: string; requiredRole: string; stepUp?: boolean},
+    now?: Date,
+  ): Decision | undefined {
+    const refuse = (
+      reason: string,
+      extra: Partial<Decision> = {},
+    ): Decision => ({
+      allow: false,
+      reason,
+      rule: g.id,
+      ...extra,
+    });
+    if (p.kind !== 'human')
+      return refuse('only a human may make this decision');
     if (
       !this.effectiveRoles(p).includes(g.requiredRole) &&
       !this.isSoftwareOwner(p)
     )
-      return {
-        allow: false,
-        reason: `requires role ${g.requiredRole}`,
-        rule: g.id,
-      };
+      return refuse(`requires role ${g.requiredRole}`);
     if (p.aal < STEP_UP_AAL)
-      return {
-        allow: false,
-        reason: 'multi-factor authentication required',
-        rule: g.id,
-      };
-    if (g.stepUp) {
-      if (!this.hasFreshStepUp(p, ctx.now))
-        return {
-          allow: false,
-          reason: 'recent multi-factor confirmation required',
-          rule: g.id,
-          needsStepUp: true,
-        };
-    }
-    if (ctx.case && gateId === 'HG-3') {
-      const sod = this.sod(p, 'case:clear', ctx.case);
-      if (!sod.allow) return sod;
-    }
-    const sodAction =
-      gateId === 'HG-7'
-        ? 'param:decide'
-        : gateId === 'HG-10'
-          ? 'second_look:configure'
-          : gateId === 'HG-11'
-            ? 'iee:configure'
-            : gateId === 'HG-12'
-              ? 'help:propose'
-              : null;
-    if (sodAction) {
-      const sod = this.sod(p, sodAction, undefined, {
-        proposedBy: ctx.proposedBy,
+      return refuse('multi-factor authentication required');
+    if (g.stepUp && !this.hasFreshStepUp(p, now))
+      return refuse('recent multi-factor confirmation required', {
+        needsStepUp: true,
       });
-      if (!sod.allow) return sod;
+    return undefined;
+  }
+  /** The separation-of-duties refusal for the gates that have one (HG-3 on the case, the others on the proposer), or undefined. */
+  private gateSeparationRefusal(
+    p: Principal,
+    gateId: string,
+    ctx: {case?: CaseRef; proposedBy?: string},
+  ): Decision | undefined {
+    if (gateId === 'HG-3' && ctx.case) {
+      const sod = this.sod(p, 'case:clear', ctx.case);
+      return sod.allow ? undefined : sod;
     }
-    return {allow: true, reason: 'human gate satisfied', rule: g.id};
+    const action = Object.hasOwn(GATE_SOD_ACTION, gateId)
+      ? GATE_SOD_ACTION[gateId]
+      : undefined;
+    if (!action) return undefined;
+    const sod = this.sod(p, action, undefined, {proposedBy: ctx.proposedBy});
+    return sod.allow ? undefined : sod;
   }
 
   sod(
