@@ -17,6 +17,7 @@ import {
 import {FEATURE_NAMES, type FeatureName} from './second_look_features.js';
 import {fairnessReport, type FairnessReport} from './second_look_fairness.js';
 import type {RuleIndex} from './second_look_rules.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 /** Standard Population Stability Index thresholds (Siddiqi; NIST AI RMF monitoring practice). */
 export const PSI_WARNING = 0.1;
@@ -452,7 +453,7 @@ export function evaluateOngoingFairness(
 ): OngoingFairnessSummary {
   const dims = [
     ...new Set(cases.flatMap(c => (c.groups ? Object.keys(c.groups) : []))),
-  ].sort((a, b) => a.localeCompare(b));
+  ].sort(comparePaths);
   if (!dims.length || !cases.length) {
     return {
       dimensionsChecked: 0,

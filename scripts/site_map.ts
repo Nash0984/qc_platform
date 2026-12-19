@@ -14,6 +14,7 @@ import {MENU_GROUPS, PAGES, pagesFor} from '../server/domain/page_registry.js';
 import {Policy} from '../server/policy/permissions.js';
 import {NESTED_DESTINATIONS} from '../portal/lib/nested_destinations.js';
 import {PUBLIC_POLICY_GLOSSARY_PATH} from '../shared/public_policy_glossary.js';
+import {comparePaths} from '../server/reference_data_storage/reference_manifest.js';
 
 const route = (key: string) =>
   key === 'case'
@@ -53,7 +54,7 @@ const configurations = readdirSync('settings/agencies', {withFileTypes: true})
             roles: [id],
             aal: 0,
           }),
-        ].sort((a, b) => a.localeCompare(b));
+        ].sort(comparePaths);
         return {
           id,
           name: roleName(cfg, id),

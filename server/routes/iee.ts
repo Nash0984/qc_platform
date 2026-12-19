@@ -19,6 +19,7 @@ import type {IeeScheduleService} from '../iee/schedule.js';
 import {prepareLoad} from '../iee/load_extract.js';
 import {ExtractRefused} from '../iee/readers.js';
 import {DomainError} from '../domain/errors.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const upload = z.object({
   stateCode: z.string().regex(/^[A-Za-z]{2}$/),
@@ -46,8 +47,8 @@ export function registerIeeRoutes(
   app.get('/api/iee', async req => {
     const p = await d.principalOf(req);
     const changes = await d.registry.list(p);
-    const states = [...new Set(changes.map(c => c.stateCode))].sort((a, b) =>
-      a.localeCompare(b),
+    const states = [...new Set(changes.map(c => c.stateCode))].sort(
+      comparePaths,
     );
     const active = Object.fromEntries(
       await Promise.all(

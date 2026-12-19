@@ -244,6 +244,21 @@ export default defineConfig([
     rules: {'no-restricted-syntax': ['error', ...bannedCopySelectors]},
   },
   {
+    // A sort that feeds a digest, an API reply or a stored list must not follow the host's language setting: `localeCompare` puts "a1" before "B2", code unit order does not. Use comparePaths (server/reference_data_storage/reference_manifest.ts), the order of the default Array.sort.
+    files: ['server/**/*.ts', 'scripts/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name='sort'] > ArrowFunctionExpression[params.length=2][params.0.type='Identifier'][params.1.type='Identifier'][body.type='CallExpression'][body.callee.property.name='localeCompare'][body.callee.object.name='a'][body.arguments.0.name='b']",
+          message:
+            'Sort with comparePaths, not localeCompare. localeCompare follows the host language setting, so the order and any digest built from it change from host to host.',
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.ts', '**/*.tsx'],
     languageOptions: {
       parserOptions: {

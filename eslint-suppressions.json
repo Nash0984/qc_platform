@@ -172,6 +172,11 @@
       "count": 7
     }
   },
+  "scripts/check_copy.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "server/app.ts": {
     "@typescript-eslint/require-await": {
       "count": 1
@@ -496,6 +501,9 @@
   "server/domain/second_look_rules.ts": {
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
     }
   },
   "server/domain/second_look_service.ts": {
@@ -642,6 +650,11 @@
       "count": 3
     }
   },
+  "server/routes/rules.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
   "server/routes/scim.ts": {
     "@typescript-eslint/require-await": {
       "count": 4
@@ -669,6 +682,16 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 20
+    }
+  },
+  "server/rules/inventory_glossary.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "server/rules/jawnarch_coverage.ts": {
+    "no-restricted-syntax": {
+      "count": 1
     }
   },
   "server/rules/jurisdictions.ts": {

@@ -26,6 +26,7 @@ import {
 } from './second_look_elements.js';
 import {runningCodeSha256, SECOND_LOOK_DIR} from './second_look_rules.js';
 import type {TrainResult} from './second_look_train.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const NAME = /^learned_[a-z0-9_]{1,60}\.csv$/;
 const sha = (b: string | Buffer) =>
@@ -174,7 +175,7 @@ export function publishElementLists(
   dir: string,
   model: ElementModel,
 ): PublishedLearned[] {
-  const codes = Object.keys(model.trained).sort((a, b) => a.localeCompare(b));
+  const codes = Object.keys(model.trained).sort(comparePaths);
   if (!codes.length)
     throw new Error('nothing to publish: no element code kept a rule');
   const out = codes.map(c =>

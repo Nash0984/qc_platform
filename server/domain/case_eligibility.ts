@@ -39,6 +39,7 @@ import {
   executeCapturedAxioms,
   snapCapturedAxiomFacts,
 } from '../rules/captured_axioms.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 export function eligibilityDigest(value: unknown): string {
   const json = JSON.stringify(value, (_key, v: unknown) =>
@@ -231,18 +232,16 @@ export async function calculateEligibility(
       'The calculation cannot allocate income and resources for a partially eligible household. Review those circumstances outside chat.',
       422,
     );
-  const rules = [...used]
-    .sort((a, b) => a.localeCompare(b))
-    .flatMap(id => {
-      const {rule, overrides} = ctx.rules.resolve(id, ctx.scope);
-      if (!rule.source.citation.trim())
-        throw new RuleError(
-          'bad_rule',
-          `Rule "${id}" has no citation to governing policy.`,
-          id,
-        );
-      return [rule, ...overrides];
-    });
+  const rules = [...used].sort(comparePaths).flatMap(id => {
+    const {rule, overrides} = ctx.rules.resolve(id, ctx.scope);
+    if (!rule.source.citation.trim())
+      throw new RuleError(
+        'bad_rule',
+        `Rule "${id}" has no citation to governing policy.`,
+        id,
+      );
+    return [rule, ...overrides];
+  });
   const archivedKeys = new Set(rules.map(ruleKey));
   for (const rule of capturedAxioms.consideredRules) {
     const key = ruleKey(rule);
@@ -255,9 +254,7 @@ export async function calculateEligibility(
   const ids = ctx.scope.jurisdiction
     ? tree.chain(ctx.scope.jurisdiction).map(j => j.id)
     : tree.roots();
-  const jurisdictions = ids
-    .sort((a, b) => a.localeCompare(b))
-    .map(id => tree.get(id));
+  const jurisdictions = ids.sort(comparePaths).map(id => tree.get(id));
   return {
     scope: ctx.scope,
     inputs,

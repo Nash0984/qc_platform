@@ -24,6 +24,7 @@ import {jawnarchAllZ3Axioms} from './jawnarch_all_z3.js';
 import {readRuleFiles} from './store.js';
 import {capturedRuleVersionHash} from './jawnarch_capture.js';
 import type {RuleRecord} from './types.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const sourceRowSchema = z
   .object({
@@ -551,7 +552,7 @@ export function buildJawnarchCoverage(
   );
   const outsideQcTree = [...sourceJurisdictions]
     .filter(id => !tree.has(id))
-    .sort((a, b) => a.localeCompare(b));
+    .sort(comparePaths);
   return {
     capture: source.capture,
     families: source.families,

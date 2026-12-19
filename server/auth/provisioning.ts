@@ -15,6 +15,7 @@ import {one, q} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {AuthError, type AuthService} from './service.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 /** A sign-in provider as the account model sees it. */
 export interface ProviderRef {
@@ -94,7 +95,7 @@ export class Provisioning {
       for (const r of this.cfg.auth.idpRoleMapping.map[g] ?? []) want.add(r);
     const roles: string[] = [];
     const withheld: RoleResult['withheld'] = [];
-    for (const r of [...want].sort((a, b) => a.localeCompare(b))) {
+    for (const r of [...want].sort(comparePaths)) {
       const def = this.cfg.roles[r];
       if (r === 'software_owner')
         withheld.push({
@@ -142,10 +143,10 @@ export class Provisioning {
       )
     )
       .map(r => r.role_id)
-      .sort((a, b) => a.localeCompare(b));
+      .sort(comparePaths);
     // Provider groups cannot grant ownership, but an already claimed owner keeps it.
     const effective = cur.includes('software_owner')
-      ? [...roles, 'software_owner'].sort((a, b) => a.localeCompare(b))
+      ? [...roles, 'software_owner'].sort(comparePaths)
       : roles;
     if (cur.join(',') !== effective.join(','))
       await this.auth.setRoles(userId, roles, via, true);

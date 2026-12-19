@@ -20,6 +20,7 @@ import {Policy, type Principal} from '../policy/permissions.js';
 import {loadRuleRecords, RuleSet, type RuleRecord} from '../rules/index.js';
 import {citedPages, type ManualPage} from '../manual/pages.js';
 import {DomainError} from './errors.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -155,7 +156,7 @@ export function generateDeskAid(i: {
       ),
     )
     .map(p => `${p.book}|${p.edition}|${p.section}|${p.hash}`)
-    .sort((a, b) => a.localeCompare(b));
+    .sort(comparePaths);
   const edition = sha(
     JSON.stringify({
       rules: entries.map(e => [e.ruleId, e.ruleEdition ?? 'none']),

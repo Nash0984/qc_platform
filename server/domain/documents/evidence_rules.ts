@@ -23,6 +23,7 @@ import type {
   WageObservation,
 } from '../../../contracts/case_evidence.js';
 import {DOC_TYPES} from './reference.js';
+import {comparePaths} from '../../reference_data_storage/reference_manifest.js';
 
 const evidence = z
   .object({
@@ -146,7 +147,7 @@ export async function currentEvidenceDocuments(
     ...new Set(
       sources.flatMap(s => (s.kind === 'document' ? [s.documentId] : [])),
     ),
-  ].sort((a, b) => a.localeCompare(b));
+  ].sort(comparePaths);
   if (!ids.length) return new Map<string, EvidenceDocumentVersion>();
   // Read versions after acquiring the document locks so we see a replacement
   // that committed while waiting for a lock.

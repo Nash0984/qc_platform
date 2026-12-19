@@ -39,6 +39,7 @@ import {
   jawnarchAllZ3Axiom,
   jawnarchAllZ3Axioms,
 } from '../rules/jawnarch_all_z3.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const isoDate = z
   .string()
@@ -245,7 +246,7 @@ const canon = (v: unknown): string =>
       ? '[' + v.map(canon).join(',') + ']'
       : '{' +
         Object.keys(v)
-          .sort((a, b) => a.localeCompare(b))
+          .sort(comparePaths)
           .map(
             k =>
               JSON.stringify(k) +

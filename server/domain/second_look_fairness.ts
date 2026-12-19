@@ -16,6 +16,7 @@ import type {
 } from './second_look_backtest.js';
 import {wilson} from './second_look_backtest.js';
 import {secondLookIndexed, type RuleIndex} from './second_look_rules.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 export const MIN_GROUP_DEFAULT = 30;
 /** Minimum errors (or flags) on each side before recall (or precision) is compared. */
@@ -194,7 +195,7 @@ export function fairnessReport(
     acc.set(g, a);
   }
   const totalFlags = [...acc.values()].reduce((s, a) => s + a.flagged, 0);
-  const names = [...acc.keys()].sort((a, b) => a.localeCompare(b));
+  const names = [...acc.keys()].sort(comparePaths);
   const rows: GroupRow[] = names.map(g => {
     const a = acc.get(g)!;
     const clean = a.scored - a.errors,

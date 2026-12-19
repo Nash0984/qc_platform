@@ -26,6 +26,7 @@ import type {
 import {currentJurisdictions} from './jurisdictions.js';
 
 import {resolveCapturedRules} from './captured_rule_resolutions.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 interface CombinedCapture {
   registryRuleVersions: number;
@@ -165,7 +166,7 @@ function executableSignature(record: RuleRecord): string {
     kind: record.kind,
     from: record.effective.from,
     to: record.effective.to ?? null,
-    inputs: [...(record.inputs ?? [])].sort((a, b) => a.localeCompare(b)),
+    inputs: [...(record.inputs ?? [])].sort(comparePaths),
     expr: record.expr ?? null,
   });
 }

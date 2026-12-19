@@ -15,6 +15,7 @@ import {
   type JurisdictionTree,
 } from './jurisdictions.js';
 import {RuleError, type RuleRecord, type Scope} from './types.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 function stableJson(value: unknown): string {
   if (value === undefined) return 'undefined';
@@ -22,7 +23,7 @@ function stableJson(value: unknown): string {
     return JSON.stringify(value) ?? 'undefined';
   if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
   return `{${Object.keys(value)
-    .sort((a, b) => a.localeCompare(b))
+    .sort(comparePaths)
     .map(
       key =>
         `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`,
@@ -54,7 +55,7 @@ export class RuleSet {
     return [...this.byId.values()].flat();
   }
   ids(): string[] {
-    return [...this.byId.keys()].sort((a, b) => a.localeCompare(b));
+    return [...this.byId.keys()].sort(comparePaths);
   }
   /** Every version of a rule, from the top of the tree down, then by start date. A rule whose jurisdiction is not in the tree sorts last. */
   versions(id: string): RuleRecord[] {
@@ -129,7 +130,7 @@ export class RuleSet {
     if (rivals.size > 1)
       throw new RuleError(
         'ambiguous',
-        `Rule "${id}" is in force from ${[...rivals].sort((a, b) => a.localeCompare(b)).join(' and ')}, which are equally near ${where ?? 'the top'}. Say which one wins before this rule can be used`,
+        `Rule "${id}" is in force from ${[...rivals].sort(comparePaths).join(' and ')}, which are equally near ${where ?? 'the top'}. Say which one wins before this rule can be used`,
         id,
       );
     return {
