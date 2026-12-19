@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-19 Demonstration sites show the name Benefits Quality Control System
+
+- The demonstration, hosted demonstration and training agencies now show "Benefits Quality Control System" as the product name (`brand.product` in `settings/agencies/demo`, `hosted-demonstration` and `training` `deployment.json`). That is the name on grahamoneill.com. The sign-in heading, page titles and the passkey issuer read this value.
+- Agency folders such as `de` and `dev-keycloak` keep their own names. The code fallback stays "QC Platform" for a deployment with no name set.
+- Owner's choice (Graham O'Neill, 2026-12-19), for the product videos.
+
 ## 2026-12-19 Minimum password length is 8, and the platform owner can change it
 
 - The starting minimum password length falls from 14 to 8 (`auth.password.minLength` in `settings/policy/base.json`). The setting now allows only whole numbers from 6 to 64.
