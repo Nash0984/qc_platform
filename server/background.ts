@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Starts the background work, where each timer skips a tick while its last run is still going or another server holds the job: the security-log export; staff timers for expiries, access changes, the account watch, alerts, the daily alert summary, the flagged-case list, extra checks before approval and training refreshers; and, only when the agency has set up household notifications, the timers that send them and queue reminders.
+ * @file Starts the background work, where each timer skips a tick while its last run is still going or another server holds the job: the security-log export; staff timers for expiries, access changes, the account watch, alerts, the daily alert summary, the flagged-case list, the model monitoring check, extra checks before approval and training refreshers; and, only when the agency has set up household notifications, the timers that send them and queue reminders.
  * @module background
  * @remarks
  * Data handled: Sends notifications and alerts that other services have queued; carries no data of its own beyond job lease rows.
@@ -20,6 +20,7 @@ import type {TrainingService} from './domain/training.js';
 import type {PreApprovalService} from './domain/pre_approval.js';
 import type {AccountWatch} from './domain/account_watch.js';
 import type {AiGovernanceService} from './domain/ai_governance.js';
+import type {ModelMonitoringService} from './domain/model_monitoring.js';
 import type {Queryable} from './db/client.js';
 import {leasedTicks} from './jobs/lease.js';
 import {startSecurityExport} from './audit/siem.js';
@@ -40,6 +41,7 @@ export function startBackground(
     trainingSvc?: TrainingService;
     preApproval?: PreApprovalService;
     aiGovernance?: AiGovernanceService;
+    modelMonitoring?: ModelMonitoringService;
     documentScans?: () => Promise<unknown>;
   },
 ): void {
@@ -56,6 +58,7 @@ export function startBackground(
     trainingSvc,
     preApproval,
     aiGovernance,
+    modelMonitoring,
     documentScans,
   } = s;
   if (process.env.SIEM_URL) {
@@ -127,6 +130,12 @@ export function startBackground(
         );
       }),
       ms(every.aiGovernanceReviews),
+    ),
+    setInterval(
+      safe('model monitoring', async () => {
+        await modelMonitoring?.runScheduled();
+      }),
+      ms(every.modelMonitoring),
     ),
     setInterval(
       safe('extra checks before approval', async () => {

@@ -448,6 +448,7 @@ async function createCoreServices(d: Deps) {
     trainingSvc,
     preApproval,
     aiGovernance,
+    modelMonitoring: secondLookMonitoring,
     documentScans: () => docSvc.processPendingScans(),
   });
 

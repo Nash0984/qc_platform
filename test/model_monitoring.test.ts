@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the second-look accuracy monitor: it measures the share of flagged cases with a QC error in their final result (the back-test's measure, not the recheck decision) for the approved list digest only; month classes (thin, ok, warning, alert), a seeded bad month that raises one alert for QA leads and no repeat on a second run, a thin month that is never judged, and the refusal of people without permission.
+ * @file Tests the second-look accuracy monitor, including its scheduled run as the system: it measures the share of flagged cases with a QC error in their final result (the back-test's measure, not the recheck decision) for the approved list digest only; month classes (thin, ok, warning, alert), a seeded bad month that raises one alert for QA leads and no repeat on a second run, a thin month that is never judged, and the refusal of people without permission.
  * @module model_monitoring.test
  * @see X-16.2; HG-10
  * @remarks
@@ -174,6 +174,19 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
   assert.ok(r1.alertsRaised >= 1);
   const r2 = await mon.check(admin);
   assert.equal(r2.alertsRaised, 0, 'a second run must not repeat the alert');
+  const scheduled = await mon.runScheduled();
+  assert.equal(
+    scheduled.alertsRaised,
+    0,
+    'the scheduled run reads the same alerts and repeats none',
+  );
+  assert.equal(scheduled.latest!.level, 'alert');
+  const systemRuns = (
+    await e.db.query<{n: number}>(
+      "SELECT count(*)::int AS n FROM audit_log WHERE action='second_look.monitoring.check' AND actor_id='system'",
+    )
+  ).rows[0].n;
+  assert.equal(systemRuns, 1, 'the scheduled run is audited as the system');
   const n = (
     await e.db.query<{n: number}>(
       "SELECT count(*)::int AS n FROM alerts WHERE subject_kind='model'",

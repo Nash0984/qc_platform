@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Checks that one server at a time runs each background job, and that the job intervals are settings.
+ * @file Checks that one server at a time runs each background job, that the job intervals are settings, and that the model monitoring timer runs its scheduled check.
  * @module background_lease.test
  * @see server/jobs/lease.ts
  * @remarks Data handled: job names and run ids only.
  * Access: test only.
  */
-import test from 'node:test';
+import test, {mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -17,6 +17,8 @@ import {openLocalDb} from '../server/db/client.js';
 import {acquireLease, leasedTicks, releaseLease} from '../server/jobs/lease.js';
 import {AgencyConfigSchema} from '../server/config.js';
 import {loadStateConfig} from '../server/config.js';
+import {startBackground} from '../server/background.js';
+import type {FastifyInstance} from 'fastify';
 
 async function withDb(
   fn: (db: Awaited<ReturnType<typeof openLocalDb>>) => Promise<void>,
@@ -102,6 +104,7 @@ test('background intervals default to the earlier fixed values, accept an overri
   assert.equal(base.background.intervalSeconds.breakGlassExpiry, 60);
   assert.equal(base.background.intervalSeconds.alerts, 900);
   assert.equal(base.background.intervalSeconds.flaggedCases, 3600);
+  assert.equal(base.background.intervalSeconds.modelMonitoring, 86400);
   assert.equal(base.background.leaseSeconds, 900);
   const withBackground = (background: unknown) =>
     AgencyConfigSchema.safeParse({...base, background});
@@ -117,5 +120,57 @@ test('background intervals default to the earlier fixed values, accept an overri
     false,
   );
   assert.equal(withBackground({intervalSeconds: {alerts: 1}}).success, false);
+  assert.equal(
+    withBackground({intervalSeconds: {modelMonitoring: 60}}).success,
+    false,
+    'monitoring judges whole months, so it runs at most hourly',
+  );
+  assert.equal(
+    withBackground({intervalSeconds: {modelMonitoring: 7200}}).success,
+    true,
+  );
   assert.equal(withBackground({leaseSeconds: 10}).success, false);
 });
+
+test('the model monitoring timer runs the scheduled check through the lease, on its own setting', async () =>
+  withDb(async db => {
+    const cfg = loadStateConfig('hosted-demonstration');
+    const calls: string[] = [];
+    // Every other service is a stub whose methods do nothing; only the monitor records its call.
+    const idle = new Proxy({}, {get: () => () => Promise.resolve(0)});
+    const hooks: (() => Promise<void>)[] = [];
+    const app = {
+      log: {error: () => undefined},
+      addHook: (_name: string, fn: () => Promise<void>) => hooks.push(fn),
+    } as unknown as FastifyInstance;
+    const before = process.env.QCP_SCHEDULER;
+    process.env.QCP_SCHEDULER = '1';
+    mock.timers.enable({apis: ['setInterval']});
+    try {
+      startBackground(app, {
+        db,
+        cfg,
+        audit: idle,
+        bg: idle,
+        access: idle,
+        notifySvc: idle,
+        alertSvc: idle,
+        qaFlags: idle,
+        modelMonitoring: {
+          runScheduled: () => {
+            calls.push('runScheduled');
+            return Promise.resolve();
+          },
+        },
+      } as unknown as Parameters<typeof startBackground>[1]);
+      mock.timers.tick(cfg.background.intervalSeconds.modelMonitoring * 1000);
+      for (let i = 0; i < 200 && !calls.length; i++)
+        await new Promise(r => setImmediate(r));
+      assert.deepEqual(calls, ['runScheduled']);
+    } finally {
+      mock.timers.reset();
+      for (const close of hooks) await close();
+      if (before === undefined) delete process.env.QCP_SCHEDULER;
+      else process.env.QCP_SCHEDULER = before;
+    }
+  }));

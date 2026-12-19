@@ -7,7 +7,7 @@
  * @see X-16.2; docs/SECOND_LOOK_DESIGN.md; HG-10
  * @remarks
  * Data handled: model-monitoring aggregates and, during separate impact analysis, opaque study keys, QC labels, and operational measures in memory; only aggregate outcomes are stored.
- * Access: `second_look:read` or `second_look:configure` to view; `second_look:configure` to run monitoring or an authorized impact analysis; ai_governance:read, ai_governance:manage, ai_governance:review, ai_governance:decide, and ai_governance:feedback may view aggregate evidence. Human actions raise alerts and are audited.
+ * Access: `second_look:read` or `second_look:configure` to view; `second_look:configure` to run monitoring or an authorized impact analysis. The scheduled run (`runScheduled`, from `server/background.ts` when `QCP_SCHEDULER=1`) runs as the system and checks no permission; ai_governance:read, ai_governance:manage, ai_governance:review, ai_governance:decide, and ai_governance:feedback may view aggregate evidence. Human actions raise alerts and are audited.
  */
 import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
@@ -463,6 +463,18 @@ export class ModelMonitoringService {
         'second_look.monitoring.check',
         'no permission to run extra check monitoring',
       );
+    return this.runCheck(p.id, p.roles);
+  }
+
+  /** The scheduled run (`background.intervalSeconds.modelMonitoring`). It makes the same check and the same alerts as `check`, as the system, and writes the same audit row. It reads, and raises alerts that repeat nothing already raised. */
+  async runScheduled(): Promise<MonitoringReport> {
+    return this.runCheck('system', []);
+  }
+
+  private async runCheck(
+    actorId: string,
+    actorRoles: string[],
+  ): Promise<MonitoringReport> {
     const r = await this.report();
     let raised = 0;
     for (const model of r.models) {
@@ -512,8 +524,8 @@ export class ModelMonitoringService {
       );
     }
     await this.audit.append({
-      actorId: p.id,
-      actorRoles: p.roles,
+      actorId,
+      actorRoles,
       action: 'second_look.monitoring.check',
       resourceType: 'second_look_monitoring',
       outcome: 'success',
