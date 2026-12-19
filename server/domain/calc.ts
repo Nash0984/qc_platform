@@ -141,9 +141,11 @@ export const CALC_TARGETS = [
   'snap.allotment',
 ] as const;
 
-/** The facts `calc()` hands to the rules for one set of inputs. */
-export function calcFacts(i: Inputs, ctx: RuleContext) {
-  const nf = i.elig ? evaluateEligibility(i.elig, i.ed, ctx) : undefined;
+/** The facts the rules read for one set of inputs, given the result of the categorical eligibility check (undefined when there is none). */
+function factsFor(
+  i: Inputs,
+  nf: ReturnType<typeof evaluateEligibility> | undefined,
+) {
   return {
     hh: Number.isFinite(i.hh) ? Math.max(1, Math.trunc(i.hh)) : 1,
     ed: i.ed,
@@ -159,6 +161,12 @@ export function calcFacts(i: Inputs, ctx: RuleContext) {
     homeless_actual: !!i.homelessActual,
     initial: !!i.initial,
   };
+}
+
+/** The facts `calc()` hands to the rules for one set of inputs. */
+export function calcFacts(i: Inputs, ctx: RuleContext) {
+  const nf = i.elig ? evaluateEligibility(i.elig, i.ed, ctx) : undefined;
+  return factsFor(i, nf);
 }
 
 const LINES = [
@@ -249,21 +257,7 @@ export function daysInSampleMonth(rulesInForceOn: string): number {
 
 export function calc(i: Inputs, ctx: RuleContext): CalcResult {
   const nf = i.elig ? evaluateEligibility(i.elig, i.ed, ctx) : undefined;
-  const facts = {
-    hh: Number.isFinite(i.hh) ? Math.max(1, Math.trunc(i.hh)) : 1,
-    ed: i.ed,
-    cat: nf ? nf.cat : i.cat,
-    earned: i.earned,
-    unearned: i.unearned,
-    medical: i.medical,
-    depcare: i.depcare,
-    child: i.child,
-    rent: i.rent,
-    util: i.util,
-    homeless: i.homeless,
-    homeless_actual: !!i.homelessActual,
-    initial: !!i.initial,
-  };
+  const facts = factsFor(i, nf);
   const ev = evaluate(
     ctx.rules,
     facts,

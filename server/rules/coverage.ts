@@ -82,7 +82,7 @@ export function summarizeRuleCoverage(
 ): RuleCoverageSummary {
   // UTF-16 code unit order, the same on every host. `localeCompare` follows the host's language setting.
   const programs = [...new Set(records.map(r => r.program))].sort(comparePaths);
-  const jurisdictions = tree.all().sort((a, b) => a.name.localeCompare(b.name));
+  const jurisdictions = tree.all().sort((a, b) => comparePaths(a.name, b.name));
   const jurisdictionIds = new Set(
     jurisdictions.map(jurisdiction => jurisdiction.id.toUpperCase()),
   );
