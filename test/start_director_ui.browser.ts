@@ -23,24 +23,41 @@ import {forecastErrorRate} from '../server/domain/error_rate_forecast.js';
 import {NO_COUNT_FORECAST} from '../portal/lib/director_start.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
-/** Made-up finished reviews: the sample month, how many were reviewed and how many had an error. */
-const MONTHS = [
-  {month: '2026-05', cases: 25, errors: 2, label: 'May 2026'},
-  {month: '2026-06', cases: 25, errors: 3, label: 'June 2026'},
-  {month: '2026-07', cases: 30, errors: 3, label: 'July 2026'},
-  {month: '2026-08', cases: 30, errors: 4, label: 'August 2026'},
-  {month: '2026-09', cases: 40, errors: 4, label: 'September 2026'},
-  {month: '2026-10', cases: 40, errors: 6, label: 'October 2026'},
+/** Made-up finished reviews, oldest month first: how many were reviewed and how many had an error. The 8 months end with the month before today. The forecast needs 8 months of at least 20 cases to check full windows two months ahead, and the first 2 months have no error so the 22 error cases below stay the same. */
+const COUNTS = [
+  {cases: 20, errors: 0},
+  {cases: 20, errors: 0},
+  {cases: 25, errors: 2},
+  {cases: 25, errors: 3},
+  {cases: 30, errors: 3},
+  {cases: 30, errors: 4},
+  {cases: 40, errors: 4},
+  {cases: 40, errors: 6},
 ];
-/** What the chart's table must say for each month, worked out by hand: the rate, and the 95 percent Wilson range for that many cases. */
-const EXPECTED_ROWS = [
-  ['May 2026', '25', '2', '8.0%', '2.2% to 25.0%'],
-  ['June 2026', '25', '3', '12.0%', '4.2% to 30.0%'],
-  ['July 2026', '30', '3', '10.0%', '3.5% to 25.6%'],
-  ['August 2026', '30', '4', '13.3%', '5.3% to 29.7%'],
-  ['September 2026', '40', '4', '10.0%', '4.0% to 23.1%'],
-  ['October 2026', '40', '6', '15.0%', '7.1% to 29.1%'],
+/** What the chart's table must say for each month of COUNTS, worked out by hand: the rate, and the 95 percent Wilson range for that many cases. */
+const EXPECTED_STATS = [
+  ['0.0%', '0.0% to 16.1%'],
+  ['0.0%', '0.0% to 16.1%'],
+  ['8.0%', '2.2% to 25.0%'],
+  ['12.0%', '4.2% to 30.0%'],
+  ['10.0%', '3.5% to 25.6%'],
+  ['13.3%', '5.3% to 29.7%'],
+  ['10.0%', '4.0% to 23.1%'],
+  ['15.0%', '7.1% to 29.1%'],
 ];
+const shiftMonth = (ym: string, by: number) => {
+  const [y, m] = ym.split('-').map(Number);
+  const i = y * 12 + (m - 1) + by;
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+};
+const monthLabel = (ym: string) => {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+};
 /** The error element found in each error case, in order: 12 of 311, 5 of 363 and 5 of 520 across the 22 error cases. */
 const ELEMENT_CYCLE = [311, 311, 363, 520];
 const PLANS = [
@@ -74,7 +91,19 @@ test('the director start page charts the payment error rate, error elements and 
     const [y, m] = ym.split('-').map(Number);
     return m >= 10 ? y + 1 : y;
   };
-  const fy = fiscalYearOf(todayYmd(e.cfg.accountManagement.workHours.timeZone));
+  const today = todayYmd(e.cfg.accountManagement.workHours.timeZone);
+  const fy = fiscalYearOf(today);
+  const thisMonth = today.slice(0, 7);
+  const MONTHS = COUNTS.map((c, i) => {
+    const month = shiftMonth(thisMonth, i - COUNTS.length);
+    return {...c, month, label: monthLabel(month)};
+  });
+  const EXPECTED_ROWS = MONTHS.map((m, i) => [
+    m.label,
+    String(m.cases),
+    String(m.errors),
+    ...EXPECTED_STATS[i],
+  ]);
 
   // Finished, sent reviews: the case data of the scenario case, copied for each review.
   const fixture = (
@@ -138,10 +167,11 @@ test('the director start page charts the payment error rate, error elements and 
   // What the server forecasts from these months: the page must show it unchanged.
   const forecast = forecastErrorRate(
     MONTHS.map(m => ({month: m.month, cases: m.cases, errors: m.errors})),
+    thisMonth,
   );
   assert.ok(forecast.rate !== null && forecast.range !== null);
   const forecastRow = [
-    'November 2026 (forecast)',
+    `${monthLabel(forecast.forMonth!)} (forecast)`,
     NO_COUNT_FORECAST,
     NO_COUNT_FORECAST,
     pct(forecast.rate),
@@ -321,14 +351,14 @@ test('the director start page charts the payment error rate, error elements and 
         assert.equal(marksOnChart.length, MONTHS.length + 1);
         assert.deepEqual(
           marksOnChart.map(m => m.month),
-          [...MONTHS.map(m => m.month), '2026-11'],
+          [...MONTHS.map(m => m.month), forecast.forMonth],
         );
         assert.deepEqual(
           marksOnChart.map(m => m.forecast),
-          [false, false, false, false, false, false, true],
+          [...MONTHS.map(() => false), true],
         );
         // The server's forecast and range reach the chart unchanged.
-        const f = marksOnChart[6];
+        const f = marksOnChart[MONTHS.length];
         assert.equal(f.rate, forecast.rate);
         assert.equal(f.low, forecast.range.low);
         assert.equal(f.high, forecast.range.high);
@@ -388,7 +418,7 @@ test('the director start page charts the payment error rate, error elements and 
         );
         await rate
           .getByText(
-            `was ${pct(0.15)} (6 of 40). November 2026 is a forecast of ${pct(forecast.rate)}`,
+            `was ${pct(0.15)} (6 of 40). ${monthLabel(forecast.forMonth!)} is a forecast of ${pct(forecast.rate)}`,
             {exact: false},
           )
           .waitFor();
@@ -397,9 +427,10 @@ test('the director start page charts the payment error rate, error elements and 
           .getByText(`Method: ${forecast.methodLabel}.`, {exact: false})
           .waitFor();
         await payment
-          .getByText(`about ${pct(forecast.rate)}, probably between`, {
-            exact: false,
-          })
+          .getByText(
+            `${monthLabel(forecast.forMonth!)}: planning estimate ${pct(forecast.rate)}.`,
+            {exact: false},
+          )
           .waitFor();
         await payment
           .getByText(`The months in the chart hold ${total} finished reviews`, {

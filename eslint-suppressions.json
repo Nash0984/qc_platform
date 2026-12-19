@@ -647,7 +647,7 @@
   },
   "server/routes/reference.ts": {
     "@typescript-eslint/require-await": {
-      "count": 3
+      "count": 2
     }
   },
   "server/routes/rules.ts": {

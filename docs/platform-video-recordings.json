@@ -2,7 +2,7 @@
   "note": "Written by npm run videos:render-platform. recordedFrom is the commit the clip was recorded from.",
   "clips": {
     "01-overview": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",
@@ -64,8 +64,9 @@
         "portal/pages/ai_governance.tsx": "928c7db63d9db91f309519788fd27fe566b5363a1164cf141ef8ea65645f3419",
         "portal/pages/case_page.tsx": "b7f49562e313830445397673cc6c4ec4e07c44a382b4ac70901389c69d066a41",
         "portal/pages/cases.tsx": "06de2ea02cca2ca916150a831adfeb42269eabdb8c78ae4abbb2e8deb6e390bd",
-        "portal/pages/configuration.tsx": "28b43241376b9db17128a3fbdb1ef6436bd77980ed126f8f1a3201a14392b600",
+        "portal/pages/configuration.tsx": "4e30f218abc53ab1e43e315ef1200f2decb691d4d022097d5359449fb4864dc3",
         "portal/pages/configuration/design_system_picker.tsx": "75810516a587414201ed6ad115a72271945fe20ca3fc7fbcf15b48b01e4023b7",
+        "portal/pages/configuration/password_minimum_setting.tsx": "ee94fc502c91e8f8e0f0129501e6bc157cb356f85c14eb30331a7096f95c56b1",
         "portal/pages/configuration/white_label_settings.tsx": "e140c5628a24f0494c56d13af0b6146fd21098531e7f847a700c6f3a9265f8fc",
         "portal/pages/home.tsx": "1d05a6c3e8a23c653936e51c472f7a298d8e559d00c95dd754206db6cf097039",
         "portal/pages/manual.tsx": "32a6e378efd30b23b3ec0e6c2b1185b017774158ff1ec6443b6ec210c95f79d8",
@@ -75,7 +76,7 @@
       }
     },
     "02-reviewer-submission": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",
@@ -141,7 +142,7 @@
       }
     },
     "03-supervisory-clearance": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",
@@ -207,7 +208,7 @@
       }
     },
     "04-casework": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",
@@ -270,7 +271,7 @@
       }
     },
     "05-policy": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",
@@ -354,7 +355,7 @@
       }
     },
     "06-quality": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",
@@ -412,7 +413,7 @@
       }
     },
     "07-performance": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",
@@ -474,7 +475,7 @@
       }
     },
     "08-administration": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",
@@ -529,9 +530,10 @@
         "portal/pages/administration/accounts.tsx": "46440f043016bb13bee45bd852b855bee7a99b212da44dbcc65620a11fe17eb3",
         "portal/pages/administration/audit_log.tsx": "5e010d6b1379eacde350cd00a137eafce2f2e26dbae9946e01e7a4dc65d1aa84",
         "portal/pages/administration/my_account.tsx": "e57f41b663a7e41fdb16bac3b15fae47aa48df79e78eca69721dcb315cea5943",
-        "portal/pages/break_glass.tsx": "d94ec7c5b62efe9191df7431d5e977a296ba0adf815750907500d522ce925c0e",
-        "portal/pages/configuration.tsx": "28b43241376b9db17128a3fbdb1ef6436bd77980ed126f8f1a3201a14392b600",
+        "portal/pages/break_glass.tsx": "4913990e03de19d1c14b11dcdd3abdc9303d6eafa3678e92d7d997f73021d99a",
+        "portal/pages/configuration.tsx": "4e30f218abc53ab1e43e315ef1200f2decb691d4d022097d5359449fb4864dc3",
         "portal/pages/configuration/design_system_picker.tsx": "75810516a587414201ed6ad115a72271945fe20ca3fc7fbcf15b48b01e4023b7",
+        "portal/pages/configuration/password_minimum_setting.tsx": "ee94fc502c91e8f8e0f0129501e6bc157cb356f85c14eb30331a7096f95c56b1",
         "portal/pages/configuration/white_label_settings.tsx": "e140c5628a24f0494c56d13af0b6146fd21098531e7f847a700c6f3a9265f8fc",
         "portal/pages/ops.tsx": "705df8fce99aef743febb2c3ff153e0658ded99493925de588e60e3df15e4ca0",
         "portal/pages/security_notices.tsx": "3fd55ca46b213bf139fe90084d2d68cd2997e4d8b49621ebf4da0d812e08eda3",
@@ -541,7 +543,7 @@
       }
     },
     "09-integrations-ai": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",
@@ -604,7 +606,7 @@
       }
     },
     "10-reviewer-work-queue": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",
@@ -680,7 +682,7 @@
       }
     },
     "11-policy-reader": {
-      "recordedFrom": "b9cdd3d49e9194b0742e420e9bd0d13b76069a23",
+      "recordedFrom": "e4d92eb5f7ff856fa95430ad6589c004e63d007b",
       "recordedOn": "2026-12-19",
       "files": {
         "portal/app.tsx": "444aa63cd2b7ac840223da223738eb306cff9f5cf26caf0df1fed9c8b16bd052",

@@ -13,7 +13,7 @@ import {cpSync} from 'node:fs';
 import {OAuth2Server} from 'oauth2-mock-server';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
-import {attachApplication} from './browser_transport.js';
+import {attachApplication, routeExternalServer} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {Provisioning} from '../server/auth/provisioning.js';
@@ -150,9 +150,7 @@ test(
         });
         try {
           await attachApplication(context, e.app, `192.0.2.${index + 1}`);
-          await context.route(`${new URL(issuer).origin}/**`, route =>
-            route.continue(),
-          );
+          await routeExternalServer(context, new URL(issuer).origin);
           const page = await context.newPage();
           const errors: string[] = [];
           page.on('pageerror', error => errors.push(error.message));
