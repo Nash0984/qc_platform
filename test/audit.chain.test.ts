@@ -269,3 +269,21 @@ test('QCP_AUDIT_KEY must be 64 hex characters, and none set means plain hashing'
     /64 hex characters/,
   );
 });
+
+test('a detail is stored with its keys in UTF-16 code unit order, whatever the host language (RFC 8785 section 3.2.3)', async () => {
+  const db = await openTestDb();
+  const a = new Audit(db, 'key-order');
+  // Code unit order: "Zeta" (Z is 90), then "aB" (B is 66), "a_b" (_ is 95), "alpha" (l is 108).
+  // A locale order puts "alpha" and "a_b" before "Zeta", so this fails on `localeCompare`.
+  await a.append({
+    action: 'probe',
+    outcome: 'success',
+    detail: {alpha: 2, a_b: 4, Zeta: 1, aB: 3},
+  });
+  const [row] = await q<{detail: string}>(
+    db,
+    "SELECT detail FROM audit_log WHERE agency_id = 'key-order'",
+  );
+  assert.equal(row.detail, '{"Zeta":1,"aB":3,"a_b":4,"alpha":2}');
+  assert.equal((await a.verify()).ok, true);
+});

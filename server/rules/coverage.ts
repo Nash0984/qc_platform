@@ -11,6 +11,7 @@
 import {hashSnippet} from './integrity.js';
 import {JurisdictionTree} from './jurisdictions.js';
 import {RuleSet} from './ruleset.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 import {RuleError, type RuleRecord} from './types.js';
 
 const US_CENSUS_ISLAND_AREAS = [
@@ -79,9 +80,8 @@ export function summarizeRuleCoverage(
   tree: JurisdictionTree,
   asOf: string,
 ): RuleCoverageSummary {
-  const programs = [...new Set(records.map(r => r.program))].sort((a, b) =>
-    a.localeCompare(b),
-  );
+  // UTF-16 code unit order, the same on every host. `localeCompare` follows the host's language setting.
+  const programs = [...new Set(records.map(r => r.program))].sort(comparePaths);
   const jurisdictions = tree.all().sort((a, b) => a.name.localeCompare(b.name));
   const jurisdictionIds = new Set(
     jurisdictions.map(jurisdiction => jurisdiction.id.toUpperCase()),

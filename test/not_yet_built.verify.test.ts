@@ -19,6 +19,7 @@ import {
   validateInvariants,
 } from '../server/config.js';
 import {checkOutbound, guardFetch, hostAllowed} from '../server/outbound.js';
+import {DEFAULT_RESEND_API_URL} from '../server/domain/notify/resend_email.js';
 import {
   bookInterpreter,
   registerInterpreterProvider,
@@ -99,13 +100,21 @@ test('X-19.14: filed chat exchanges carry a retention date and a hold', async ()
 
 test('X-21.1: the deployment file lists the outbound hosts the deployment may call', async () => {
   assert.ok('outboundHosts' in AgencyConfigSchema.shape);
-  // The demo explicitly permits its local document scanner, not arbitrary
-  // outbound services. Even a loopback scanner must be on the allowlist.
+  // The demo permits only the services it is set up to call: its local
+  // document scanner, and the mail service when it has a sender address.
+  // Every other host stays off the list, and even a loopback scanner is on it.
   const demo = loadStateConfig('demo');
   const scanner = demo.documents.virusScan;
-  assert.deepEqual(
-    demo.outboundHosts,
-    scanner ? [new URL(scanner.url).host] : [],
+  const needed = [
+    ...(scanner ? [scanner.url] : []),
+    ...(demo.brand.emailSender ? [DEFAULT_RESEND_API_URL] : []),
+  ];
+  for (const url of needed)
+    assert.ok(hostAllowed(url, demo.outboundHosts), `${url} is not listed`);
+  assert.equal(
+    demo.outboundHosts.length,
+    needed.length,
+    `outboundHosts holds a host the demo does not call: ${demo.outboundHosts.join(', ')}`,
   );
   if (scanner)
     assert.ok(

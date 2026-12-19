@@ -13,6 +13,7 @@ import {createHash, createHmac} from 'node:crypto';
 import type {Db, Queryable} from '../db/client.js';
 import {q, one} from '../db/client.js';
 import {activePracticeAgencyId} from '../practice/sandbox_context.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 export interface AuditEntry {
   actorId?: string | null;
@@ -38,7 +39,8 @@ function canonical(v: unknown): string {
     '{' +
     Object.keys(o)
       .filter(k => o[k] !== undefined)
-      .sort((a, b) => a.localeCompare(b))
+      // UTF-16 code unit order (RFC 8785 section 3.2.3), the same on every host. `localeCompare` follows the host's language setting and would store the same detail with its keys in another order. Verification hashes the stored text, so an entry already written still verifies.
+      .sort(comparePaths)
       .map(k => JSON.stringify(k) + ':' + canonical(o[k]))
       .join(',') +
     '}'
