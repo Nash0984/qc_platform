@@ -11,6 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {apiEnv} from './support.js';
 import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import {
@@ -317,6 +318,39 @@ test('prepare scores the delivered list, keeps only aggregates, needs the attest
     )
   ).rows;
   assert.equal(audit.length, 1);
+});
+
+test('the digest of the labelled cases does not depend on the row order or the host language, and matches the plain sort', async () => {
+  const {e, settings, admin} = await world();
+  // Keys that a locale order puts in another place than code unit order ("a1" before "B2").
+  const cases = syntheticCases({perGroup: 40}).map((c, i) =>
+    i < 4 ? {...c, key: ['B2', 'a1', 'B1', 'a2'][i]} : c,
+  );
+  const run = async (rows: typeof cases) => {
+    const r = await settings.evidence.prepare(admin, {
+      listFile: FILE,
+      roles: 'core',
+      cases: rows,
+      groupName: 'g',
+      attestRandomSample: true,
+    });
+    return (
+      await e.db.query<{cases_sha256: string}>(
+        'SELECT cases_sha256 FROM second_look_evidence WHERE id=$1',
+        [r.id],
+      )
+    ).rows[0].cases_sha256;
+  };
+  // The digest as the code had it before 2026-12-18: the rows as text, in the default `Array.sort` order.
+  const expected = createHash('sha256')
+    .update(
+      JSON.stringify(
+        cases.map(c => [c.key, c.month, c.error, c.errorDollars]).sort(),
+      ),
+    )
+    .digest('hex');
+  assert.equal(await run(cases), expected);
+  assert.equal(await run([...cases].reverse()), expected);
 });
 
 test('warningSummary: one line per kind of warning, however many inputs', () => {

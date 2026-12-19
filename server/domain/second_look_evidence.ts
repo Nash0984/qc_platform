@@ -14,6 +14,7 @@ import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {
@@ -589,11 +590,8 @@ export class SecondLookEvidenceService {
         JSON.stringify(
           cases
             .map(c => [c.key, c.month, c.error, c.errorDollars])
-            .sort(
-              (a, b) =>
-                String(a[0]).localeCompare(String(b[0])) ||
-                String(a[1]).localeCompare(String(b[1])),
-            ),
+            // The default `Array.sort` order: each row as text, by UTF-16 code unit. It does not depend on the row order of the file, the host language or a tie on key and month, so the same cases always give the same digest, and a digest stored before 2026-12-18 still matches.
+            .sort((a, b) => comparePaths(String(a), String(b))),
         ),
       )
       .digest('hex');
