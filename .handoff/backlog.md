@@ -358,8 +358,8 @@ _Ordered by priority as of 2026-12-12. Tiers run P2 to P7, then unprioritized, t
 - [P6] Outside this repo: the site tools in `graham-oneill-website` and `apsllccode` stub Z3 (`src/tools/rules-engine/z3-solver-stand-in.js`). Add the solver or a server check once the reasoning check lands. _(from: Rules engine checked against its research paper (2026-12-12))_
 - [P6] Each stated precision needs a "prior" or "measured" label. The provenance field exists in `second_look_service.ts`, but no per-precision badge does. _(from: qc_platform review, 2026-12-12)_
 - [P6] Stale planning documents: `ML_PIPELINE_REVIEW_2026-10-14.md` names model M6; `PIPELINE.md` says M1 to M7 are superseded; `NORTH_STAR_TECHNICAL.md` says no real-data back-test exists. Fix or retire each. _(from: qc_platform review, 2026-12-12)_
-- [P6] A test that fails when docs repeat known obsolete claims, such as M6 or "no real-data back-test". Port the pattern from agency-benefits-and-tax-platform-jawn `tests/documentationConsistency.test.js`. _(from: qc_platform review, 2026-12-12)_
-- [P6] A test that fails on a banned word in screen strings. Port the pattern from agency-benefits-and-tax-platform-jawn `tests/plainLanguageLabels.test.js`. Check first whether `eslint.config.js` `bannedCopy` already covers screen strings. _(from: qc_platform review, 2026-12-12)_
+- [P6] A test that fails when docs repeat known obsolete claims, such as M6 or "no real-data back-test". Port the pattern from jawn_the_younger `tests/documentationConsistency.test.js`. _(from: qc_platform review, 2026-12-12)_
+- [P6] A test that fails on a banned word in screen strings. Port the pattern from jawn_the_younger `tests/plainLanguageLabels.test.js`. Check first whether `eslint.config.js` `bannedCopy` already covers screen strings. _(from: qc_platform review, 2026-12-12)_
 
 ## P7: Path to a first agency (27)
 
