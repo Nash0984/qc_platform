@@ -145,7 +145,7 @@ export const CALC_TARGETS = [
 export function calcFacts(i: Inputs, ctx: RuleContext) {
   const nf = i.elig ? evaluateEligibility(i.elig, i.ed, ctx) : undefined;
   return {
-    hh: Math.max(1, Math.trunc(i.hh)),
+    hh: Number.isFinite(i.hh) ? Math.max(1, Math.trunc(i.hh)) : 1,
     ed: i.ed,
     cat: nf ? nf.cat : i.cat,
     earned: i.earned,
@@ -250,7 +250,7 @@ export function daysInSampleMonth(rulesInForceOn: string): number {
 export function calc(i: Inputs, ctx: RuleContext): CalcResult {
   const nf = i.elig ? evaluateEligibility(i.elig, i.ed, ctx) : undefined;
   const facts = {
-    hh: Math.max(1, Math.trunc(i.hh)),
+    hh: Number.isFinite(i.hh) ? Math.max(1, Math.trunc(i.hh)) : 1,
     ed: i.ed,
     cat: nf ? nf.cat : i.cat,
     earned: i.earned,
