@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shows the jurisdiction's own weighted payment error rate, marked as not the official rate, beside the published jurisdiction and national rates; the agency review results by month and county office; how often agency findings match Regional Office results; the cost-share tier; what-if budget scenarios with a spreadsheet download; and the sample plan, with the cases drawn so far, the year's reviews not on the sample list (with a warning that they do not count as drawn) and a warning when the sample list is too far behind the plan (7 CFR 275.11(c)(2)).
+ * @file Shows the jurisdiction's own weighted payment error rate, marked as not the official rate, beside the published jurisdiction and national rates; the agency review results by month and county office; how often agency findings match Regional Office results; the cost-share tier; what-if budget scenarios with a spreadsheet download; and the sample plan, with the cases drawn so far, the year's reviews not on the sample list (with a warning that they do not count as drawn) and a warning when the sample list is too far behind the plan (7 CFR 275.11(c)(2)). When the rate is blocked because a month has no active case count, people who manage the sample can enter that count here.
  * @module pages/payment_rate
  * @see 7 CFR 275.23; 7 CFR 275.11(c)(2)
  * @see X-15.1; X-15.2
  * @see P.L. 119-21
  * @remarks
- * Data handled: none - aggregate rates only; scenario figures are typed by the user and sent to the server for calculation, not stored.
- * Access: analytics:read:state.
+ * Data handled: none - aggregate rates only; scenario figures are typed by the user and sent to the server for calculation, not stored. The active case count is a number of cases per month, with no personal data.
+ * Access: analytics:read:state; sample:manage to enter an active case count (the server checks it again).
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, cite, fmtM, money, todayYmd} from '@/lib/api';
+import {api, cite, fmtM, has, money, todayYmd} from '@/lib/api';
 import {Input} from '@/components/ui/input';
 import {Button} from '@/components/ui/button';
 import {useApi, useUrlTab} from '@/lib/hooks';
@@ -28,7 +28,13 @@ import {
   Empty,
   SummaryBox,
 } from '@/components/app/bits';
-import {Actions, Form, TextField, useCheck} from '@/components/app/form';
+import {
+  Actions,
+  Form,
+  PickField,
+  TextField,
+  useCheck,
+} from '@/components/app/form';
 import {ReviewResults} from '@/components/app/review_results';
 import {ErrorRateForecast} from '@/components/app/error_rate_forecast';
 import {FederalAgreement} from '@/components/app/federal_agreement';
@@ -341,6 +347,74 @@ function WhatIf({fy}: {fy: string}) {
   );
 }
 
+/** The number of active cases in a sample month. The rate weights each month's finished reviews by it, so a month without it blocks the rate. Shown to people who manage the sample, under the message that names the months. The server checks the permission again. */
+function ActiveCaseCount({
+  months,
+  onSaved,
+}: {
+  months: string[];
+  onSaved: () => void;
+}) {
+  const [month, setMonth] = useState('');
+  const [count, setCount] = useState('');
+  const chosen = months.includes(month) ? month : months[0];
+  const size = Number(count.trim());
+  const chk = useCheck([
+    [
+      'count',
+      /^\d+$/.test(count.trim()) && size >= 1 && size <= 5_000_000,
+      'Enter the number of active cases as a whole number from 1 to 5,000,000',
+    ],
+  ]);
+  const save = chk.submit(async () => {
+    try {
+      await api('PUT', '/api/sample/frames', {
+        sampleMonth: chosen,
+        caseType: 'Active',
+        universeSize: size,
+      });
+      toast.success(`Saved the count for ${fmtM(chosen)}.`);
+      setCount('');
+      onSaved();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  });
+  return (
+    <Panel
+      title="Add the number of active cases"
+      hint="The rate needs this number for each month with finished reviews. Enter one month at a time."
+      className="mb-4"
+    >
+      <Form onSubmit={save} check={chk}>
+        <PickField
+          label="Sample month"
+          value={chosen}
+          onChange={setMonth}
+          options={months.map(m => ({value: m, label: fmtM(m)}))}
+          placeholder={null}
+          className="w-64"
+        />
+        <TextField
+          id={chk.id('count')}
+          label="Active cases that month"
+          hint="The count of active cases the state had that month, as a whole number."
+          value={count}
+          onChange={e => setCount(e.target.value)}
+          inputMode="numeric"
+          error={chk.err('count')}
+          className="w-64"
+        />
+        <Actions>
+          <Button type="submit" aria-disabled={chk.busy}>
+            Save the count
+          </Button>
+        </Actions>
+      </Form>
+    </Panel>
+  );
+}
+
 /** Turns a sample plan field name such as "sampleSize" into "Sample size". */
 const planLabel = (k: string) => {
   const t = k
@@ -357,10 +431,10 @@ const tierText = (t: TierResult) =>
     : !t.inForce
       ? 'Cost sharing is not in force this year.'
       : `The jurisdiction pays ${t.sharePct}% of benefit costs (tier ${t.tier}).`;
-/** Why no rate is shown: the months with no universe count, named, or no finished reviews at all. */
-const noRate = (missing: string[]) =>
+/** Why no rate is shown: the months with no count of active cases, named, or no finished reviews at all. People who manage the sample are pointed to the form below; others are told who to ask. */
+const noRate = (missing: string[], canEnter: boolean) =>
   missing.length
-    ? `No rate is shown. ${missing.map(fmtM).join(', ')} ${missing.length === 1 ? 'has' : 'have'} finished reviews but no universe count (the number of active cases that month). Ask an agency administrator to load the count for ${missing.length === 1 ? 'that month' : 'those months'} with the sample frame. A rate built on a guessed count would look right and be wrong.`
+    ? `No rate is shown. ${missing.map(fmtM).join(', ')} ${missing.length === 1 ? 'has' : 'have'} finished reviews but no count of active cases. ${canEnter ? 'Enter the count below.' : `Ask a person who manages the sample to add the count for ${missing.length === 1 ? 'that month' : 'those months'}.`} A rate built on a guessed count would look right and be wrong.`
     : 'No rate is shown. No finished reviews with benefits issued are on file for this year yet.';
 
 /** The jurisdiction's own weighted payment error rate beside the published jurisdiction and national rates, the review results, the cost-share tier, what-if scenarios and the sample plan. */
@@ -436,8 +510,18 @@ export default function PaymentRate() {
                 />
               </div>
               {c.rate === null && (
-                <Banner tone="warn">{noRate(c.missingFrames ?? [])}</Banner>
+                <Banner tone="warn">
+                  {noRate(c.missingFrames ?? [], has('sample:manage'))}
+                </Banner>
               )}
+              {c.rate === null &&
+                (c.missingFrames?.length ?? 0) > 0 &&
+                has('sample:manage') && (
+                  <ActiveCaseCount
+                    months={c.missingFrames!}
+                    onSaved={() => void rate.reload()}
+                  />
+                )}
               <SummaryBox title="Not the official rate">
                 <p>
                   This is the jurisdiction's own rate from its sample. FNA sets
@@ -451,9 +535,9 @@ export default function PaymentRate() {
               >
                 <p className="text-base">
                   Each finished review stands for the cases it was drawn from in
-                  its sample month. The universe count (the number of active
-                  cases that month) sets that weight. The rate is the weighted
-                  error dollars over the weighted dollars issued.
+                  its sample month. The count of active cases that month sets
+                  that weight. The rate is the weighted error dollars over the
+                  weighted dollars issued.
                 </p>
                 <p className="mt-2 text-base">
                   FNA then adjusts the jurisdiction's rate using its own

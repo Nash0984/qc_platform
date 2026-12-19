@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Exercises candidate evidence, owner decisions, exact-version monitoring and both forecast screens with real application sessions.
+ * @file Exercises candidate evidence, owner decisions, exact-version monitoring, both forecast screens and a director adding the active case count that blocks the payment error rate, with real application sessions.
  * @module predictive_workflows_ui.browser
  * @remarks Data handled: explicitly stored fabricated review history in isolated databases.
  * Access: ordinary sign-in routes create the server sessions used in the browser.
@@ -449,6 +449,63 @@ test('both forecast screens show stored results and distinguish uncertainty at a
     await page.keyboard.press('Enter');
     await page.getByText(/Pre-sample QA reviews are excluded/).waitFor();
     await dimensions(page, 'intake-forecast');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await e.app.close();
+  }
+});
+
+test('a director adds the active case count that blocks the payment error rate', async () => {
+  const e = await apiEnv();
+  const browser = await chromium.launch(pdfBrowserOptions());
+  try {
+    await storeForecastHistory(e);
+    const actor = await createTestActor(e, {
+      name: 'Case count browser director',
+      roles: ['qc_director'],
+    });
+    const jar = await actor.signIn();
+    const page = await authenticatedPage(browser, e, jar.cookie!);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(`${BASE_URL}/#/payment-error-rate`);
+    await page
+      .getByRole('heading', {name: 'Payment error rate', exact: true})
+      .waitFor();
+    // The stored reviews have no count of active cases, so the page names the months and takes the count.
+    await page
+      .getByText('Add the number of active cases', {exact: true})
+      .waitFor();
+    const months = page.getByLabel('Sample month');
+    const offered = await months.locator('option').allInnerTexts();
+    assert.ok(offered.length > 0, 'the form offers the months with no count');
+    await page.getByLabel('Active cases that month').fill('0');
+    await page.getByRole('button', {name: 'Save the count'}).click();
+    await page
+      .getByText(
+        'Enter the number of active cases as a whole number from 1 to 5,000,000',
+      )
+      .first()
+      .waitFor();
+    await page.getByLabel('Active cases that month').fill('12000');
+    await page.getByRole('button', {name: 'Save the count'}).click();
+    await page
+      .getByText(`Saved the count for ${offered[0]}.`, {exact: true})
+      .waitFor();
+    if (offered.length > 1) {
+      await months
+        .locator('option', {hasText: offered[0]})
+        .waitFor({state: 'detached'});
+      assert.deepEqual(
+        await months.locator('option').allInnerTexts(),
+        offered.slice(1),
+        'the saved month leaves the list',
+      );
+    } else
+      await page
+        .getByText('Add the number of active cases', {exact: true})
+        .waitFor({state: 'detached'});
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
