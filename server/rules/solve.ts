@@ -14,6 +14,7 @@ import {init, type Z3_context} from 'z3-solver';
 import type {RuleSet} from './ruleset.js';
 import {compile} from './smt.js';
 import type {Facts, Scope} from './types.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 /** The case lacks facts the rules read. Nothing is decided; the reviewer supplies them. */
 export class FactsNeeded extends Error {
@@ -319,6 +320,6 @@ async function explain(
     named
       .filter(x => x.startsWith(prefix))
       .map(x => x.slice(prefix.length))
-      .sort((a, b) => a.localeCompare(b));
+      .sort(comparePaths);
   return {rules: pick(RULE), facts: pick(FACT)};
 }

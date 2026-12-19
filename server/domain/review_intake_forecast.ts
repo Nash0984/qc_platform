@@ -14,6 +14,7 @@ import {
   empiricalPredictionInterval,
   type PredictionInterval,
 } from './error_rate_forecast.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 interface MonthCount {
   month: string;
@@ -111,7 +112,7 @@ export function forecastReviewIntake(
       .filter(row => row.month >= start && row.month < currentMonth)
       .map(row => [row.month, row.count]),
   );
-  const earliest = [...counts.keys()].sort((a, b) => a.localeCompare(b))[0];
+  const earliest = [...counts.keys()].sort(comparePaths)[0];
   const history: MonthCount[] = [];
   // The first recorded month might be a partial observation. Later months
   // with no intake are real zeroes, not skipped calendar time.
@@ -123,8 +124,7 @@ export function forecastReviewIntake(
     )
       history.push({month, count: counts.get(month) ?? 0});
 
-  const latest =
-    [...counts.keys()].sort((a, b) => a.localeCompare(b)).at(-1) ?? null;
+  const latest = [...counts.keys()].sort(comparePaths).at(-1) ?? null;
   const base = {
     forMonth: offsetMonth(currentMonth, 1),
     history,

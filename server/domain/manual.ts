@@ -32,6 +32,7 @@ import {
 } from '../manual/pages.js';
 import {Bm25, type Chunk} from './policy_chat/retrieval.js';
 import type {AlertService} from './alerts.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const text = (max: number) => z.string().trim().max(max);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -606,7 +607,7 @@ export class ManualService {
       on ? [this.cfg.agencyId, on] : [this.cfg.agencyId],
     );
     if (!books.length) return [];
-    const ids = books.map(b => b.id).sort((a, b) => a.localeCompare(b));
+    const ids = books.map(b => b.id).sort(comparePaths);
     const fp = ids.join(',');
     let index = this.chunkIndexes.get(fp);
     if (!index) {

@@ -20,6 +20,7 @@ import {assertSnippetsIntact} from './integrity.js';
 import {JurisdictionTree, type Jurisdiction} from './jurisdictions.js';
 import {RuleSet} from './ruleset.js';
 import type {RuleRecord} from './types.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 type Queryable = Pick<Db, 'query'>;
 
@@ -72,8 +73,8 @@ function savedSourceOccurrences(rule: RuleRecord): RuleRecord {
         {
           sourceId: origin.sourceId,
           sourcePath,
-          branches: [...branches].sort((a, b) => a.localeCompare(b)),
-          revisions: [...revisions].sort((a, b) => a.localeCompare(b)),
+          branches: [...branches].sort(comparePaths),
+          revisions: [...revisions].sort(comparePaths),
           sourceBodySha256: origin.versionSha256,
           recordSha256: origin.versionSha256,
         },

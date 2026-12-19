@@ -19,6 +19,7 @@ import {
   elementOutcomeKnown,
 } from './second_look_elements.js';
 import type {LabelledCase} from './second_look_backtest.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 /** One-sided 99% normal quantile matching PercepLog calibration specification. */
 export const WILSON_Z_99 = 2.3263478740408408;
@@ -101,7 +102,7 @@ function stableJson(value: unknown): string {
   if (value && typeof value === 'object') {
     const rec = value as Record<string, unknown>;
     return `{${Object.keys(rec)
-      .sort((a, b) => a.localeCompare(b))
+      .sort(comparePaths)
       .map(k => `${JSON.stringify(k)}:${stableJson(rec[k])}`)
       .join(',')}}`;
   }
@@ -166,7 +167,7 @@ export function buildQcCalibrationDigest(input: {
 }): SignedQcCalibrationDigest {
   const known = input.cases.filter(elementOutcomeKnown);
   const unknownElementReviews = input.cases.length - known.length;
-  const months = known.map(c => c.month).sort((a, b) => a.localeCompare(b));
+  const months = known.map(c => c.month).sort(comparePaths);
   const samplePeriodStart = months[0] ?? null;
   const samplePeriodEnd = months.at(-1) ?? null;
 

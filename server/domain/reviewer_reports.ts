@@ -17,6 +17,7 @@ import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {stageMarks} from './stages.js';
 import {diffDays, todayYmd} from './deadlines.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const HOUR = 3_600_000;
@@ -263,7 +264,7 @@ export class ReviewerReportService {
           (months[m] ??= {submitted: 0, returned: 0, days: []}).returned++;
       }
     const rows = Object.keys(months)
-      .sort((a, b) => a.localeCompare(b))
+      .sort(comparePaths)
       .map(m => ({
         month: m,
         submitted: months[m].submitted,

@@ -14,6 +14,7 @@ import {join} from 'node:path';
 import {format, resolveConfig} from 'prettier';
 import ts from 'typescript';
 import {runGuard} from './ratchet.js';
+import {comparePaths} from '../server/reference_data_storage/reference_manifest.js';
 
 /** The categories, in the order the baseline lists them. Each says what to use instead; the text is shown to the person who added the count. */
 export const CATEGORIES = {
@@ -117,7 +118,7 @@ function portalFiles(root: string): string[] {
     }
   };
   if (existsSync(join(root, 'portal'))) walk('portal');
-  return out.sort((a, b) => a.localeCompare(b));
+  return out.sort(comparePaths);
 }
 
 /** Blanks CSS comments but keeps every newline, so line numbers stay true. */

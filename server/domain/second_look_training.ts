@@ -52,6 +52,7 @@ import {
   elementOutcomeKnown,
   learnElementRules,
 } from './second_look_elements.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const STRATA = ['1', '2-3', '4+'] as const;
@@ -86,7 +87,7 @@ function stableJson(value: unknown): string {
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>;
     return `{${Object.keys(record)
-      .sort((a, b) => a.localeCompare(b))
+      .sort(comparePaths)
       .map(key => `${JSON.stringify(key)}:${stableJson(record[key])}`)
       .join(',')}}`;
   }
@@ -112,7 +113,7 @@ export function trainingInputSha256(
         errorDirection: c.errorDirection ?? null,
       }),
     )
-    .sort((a, b) => a.localeCompare(b));
+    .sort(comparePaths);
   return createHash('sha256')
     .update(
       stableJson({
@@ -270,8 +271,8 @@ const countErrors = (cases: readonly LabelledCase[]) =>
 
 /** Split by complete calendar years so a later case never contributes to an earlier stage. */
 export function splitTrainingYears(cases: readonly LabelledCase[]) {
-  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort((a, b) =>
-    a.localeCompare(b),
+  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort(
+    comparePaths,
   );
   if (years.length < 3)
     return {
@@ -391,7 +392,7 @@ export class SecondLookTrainingService {
     });
     const split = splitTrainingYears(labelled.cases);
     const years = [...new Set(labelled.cases.map(c => c.month.slice(0, 4)))]
-      .sort((a, b) => a.localeCompare(b))
+      .sort(comparePaths)
       .map(year => {
         const rows = labelled.cases.filter(c => c.month.slice(0, 4) === year);
         return {
@@ -666,7 +667,7 @@ export class SecondLookTrainingService {
       ...new Set(
         split.evaluation.flatMap(c => (c.groups ? Object.keys(c.groups) : [])),
       ),
-    ].sort((a, b) => a.localeCompare(b));
+    ].sort(comparePaths);
     const fairnessAll = groupDimensions.map(dim =>
       fairnessReport(split.evaluation, evalIndex, dim),
     );
@@ -794,7 +795,7 @@ export class SecondLookTrainingService {
     status: 'no_result' | 'evidence_failed' = 'no_result',
   ): Promise<TrainingRun> {
     const years = new Set(labelled.cases.map(c => c.month.slice(0, 4)));
-    const yearCounts = [...years].sort((a, b) => a.localeCompare(b));
+    const yearCounts = [...years].sort(comparePaths);
     const nErrors = countErrors(labelled.cases);
     const trainYears = split.trainYears ?? yearCounts;
     const trainCount =

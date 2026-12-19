@@ -27,6 +27,7 @@ import {
   OPTIONAL_PRODUCT_MODULE_IDS,
   TENANT_BRAND_FIELDS,
 } from '../shared/white_label.js';
+import {comparePaths} from './reference_data_storage/reference_manifest.js';
 
 /** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check an agency's brand color. */
 const USWDS_COLORS = new Set<string>(
@@ -42,9 +43,7 @@ const USWDS_COLORS = new Set<string>(
     ) as {colors: string[]}
   ).colors,
 );
-export const USWDS_SYSTEM_COLORS = [...USWDS_COLORS].sort((a, b) =>
-  a.localeCompare(b),
-);
+export const USWDS_SYSTEM_COLORS = [...USWDS_COLORS].sort(comparePaths);
 function contrastAgainstWhite(value: string) {
   const [r, g, b] = value
     .slice(1)

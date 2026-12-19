@@ -13,6 +13,7 @@ import {createHash} from 'node:crypto';
 import {evaluate} from './evaluate.js';
 import type {RuleSet} from './ruleset.js';
 import type {Expr, Facts, RuleRecord, Scope} from './types.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 export class SmtUnsupported extends Error {
   constructor(
@@ -520,8 +521,8 @@ export function compile(
     targets: out,
     codes: w.strings,
     ruleSetHash,
-    rulesUsed: [...w.used.keys()].sort((a, b) => a.localeCompare(b)),
-    missing: [...w.missing].sort((a, b) => a.localeCompare(b)),
+    rulesUsed: [...w.used.keys()].sort(comparePaths),
+    missing: [...w.missing].sort(comparePaths),
     named: w.named,
   };
 }

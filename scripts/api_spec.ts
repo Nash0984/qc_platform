@@ -17,6 +17,7 @@ import {loadStateConfig} from '../server/config.js';
 import {configureAgencyDatabase} from '../server/configure_agency.js';
 import {openLocalDb} from '../server/db/client.js';
 import {webRootFromEnv} from '../server/routes/web.js';
+import {comparePaths} from '../server/reference_data_storage/reference_manifest.js';
 
 const OUT = 'openapi.json';
 interface Operation {
@@ -95,7 +96,7 @@ if (process.argv[1]?.endsWith('api_spec.ts')) {
   const text = await contractText(doc);
   let total = 0;
   for (const [tag, t] of [...coverage(doc)].sort((a, b) =>
-    a[0].localeCompare(b[0]),
+    comparePaths(a[0], b[0]),
   )) {
     total += t.ops;
     console.log(

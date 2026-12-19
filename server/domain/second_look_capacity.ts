@@ -9,6 +9,7 @@
  */
 import {wilson, type LabelledCase} from './second_look_backtest.js';
 import {secondLookCase, type RuleList} from './second_look_rules.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 export function capacityAnalysis(
   cases: readonly LabelledCase[],
@@ -38,9 +39,7 @@ export function capacityAnalysis(
         ? 'Untouched later agency-local closed random SNAP QC reviews'
         : 'Untouched later edited USDA SNAP public-use reference records; not agency validation',
     denominator: cases.length,
-    months: [...new Set(cases.map(c => c.month))].sort((a, b) =>
-      a.localeCompare(b),
-    ),
+    months: [...new Set(cases.map(c => c.month))].sort(comparePaths),
     unavailable: eligible.filter(x => !x).length,
     baseline: {
       method: 'Uniform random review at the same case count' as const,

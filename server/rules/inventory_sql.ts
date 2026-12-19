@@ -11,6 +11,7 @@
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
 import type {summarizeSqlReconciliation} from './inventory_portfolio.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const auditSchema = z.object({
   schemaVersion: z.literal(1),
@@ -177,7 +178,7 @@ export function buildSqlDefinitionGroups(
     .map(group => {
       const proposedCategories = [
         ...new Set(group.occurrences.map(row => row.proposedCategory)),
-      ].sort((a, b) => a.localeCompare(b));
+      ].sort(comparePaths);
       const technicalReview = reviews.get(group.key) ?? null;
       if (
         technicalReview &&
@@ -208,11 +209,11 @@ export function buildSqlDefinitionGroups(
     c.occurrencesWithConflictingProposals !==
       conflicts.reduce((n, group) => n + group.occurrences.length, 0) ||
     JSON.stringify(
-      Object.entries(categoryCounts).sort((a, b) => a[0].localeCompare(b[0])),
+      Object.entries(categoryCounts).sort((a, b) => comparePaths(a[0], b[0])),
     ) !==
       JSON.stringify(
         Object.entries(c.proposedCategoryOccurrences).sort((a, b) =>
-          a[0].localeCompare(b[0]),
+          comparePaths(a[0], b[0]),
         ),
       )
   )

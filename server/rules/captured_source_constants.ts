@@ -16,6 +16,7 @@ import {
   referenceDataPath,
   referenceDataRoot,
 } from '../reference_data_storage/reference_data_location.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 export interface CapturedConstant<T> {
   value: T;
@@ -140,13 +141,10 @@ function loadConstants(): CapturedSourceConstants {
       const [[value, bodies]] = [...byValue.entries()];
       unanimousDates.set(name, {
         value,
-        sourceBodySha256s: [...bodies].sort((a, b) => a.localeCompare(b)),
+        sourceBodySha256s: [...bodies].sort(comparePaths),
       });
     } else {
-      conflictingDates.set(
-        name,
-        [...byValue.keys()].sort((a, b) => a.localeCompare(b)),
-      );
+      conflictingDates.set(name, [...byValue.keys()].sort(comparePaths));
     }
   }
 
@@ -157,7 +155,7 @@ function loadConstants(): CapturedSourceConstants {
       const [[value, bodies]] = [...byValue.entries()];
       unanimousIntegers.set(name, {
         value,
-        sourceBodySha256s: [...bodies].sort((a, b) => a.localeCompare(b)),
+        sourceBodySha256s: [...bodies].sort(comparePaths),
       });
     } else {
       conflictingIntegers.set(

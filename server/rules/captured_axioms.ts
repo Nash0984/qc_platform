@@ -19,6 +19,7 @@ import {RuleError, type Facts, type RuleRecord, type Scope} from './types.js';
 import type {JurisdictionTree} from './jurisdictions.js';
 import {createHash} from 'node:crypto';
 import {canonicalProgramOf} from './inventory.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const SOURCE_REPOSITORY = 'Nash0984/jawnarch';
 
@@ -156,7 +157,7 @@ export async function executeCapturedAxioms(input: {
       mappedFactUnits: Object.fromEntries(
         Object.keys(binding.facts)
           .filter(name => Object.hasOwn(binding.units, name))
-          .sort((a, b) => a.localeCompare(b))
+          .sort(comparePaths)
           .map(name => [name, binding.units[name]]),
       ),
     };

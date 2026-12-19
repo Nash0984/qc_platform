@@ -35,6 +35,7 @@ import {
   type InventoryTermDomain,
 } from './inventory_glossary.js';
 import {buildSqlDefinitionGroups} from './inventory_sql.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 export const INVENTORY_SCOPE =
   'The entire U.S. social safety net and tax preparation and filing, across federal, state, DC, territorial, tribal, county, city and other local jurisdictions, including historical policy periods. Discovery is not limited to programs currently installed.';
@@ -902,7 +903,7 @@ export function captureLocalRuleMetadata(
     byIdentity.get(record.identity)!.add(record.contentSha256);
   }
   const programs = [...new Set(records.map(r => r.program))]
-    .sort((a, b) => a.localeCompare(b))
+    .sort(comparePaths)
     .map(program => {
       const group = records.filter(r => r.program === program);
       return {
@@ -1018,21 +1019,15 @@ export function captureLocalRuleMetadata(
       mappingStatus: group.mappingStatus,
       occurrences: group.occurrences,
       distinctPayloads: group.distinctPayloads.size,
-      rawAliases: [...group.rawAliases].sort((a, b) => a.localeCompare(b)),
-      jurisdictions: [...group.jurisdictions].sort((a, b) =>
-        a.localeCompare(b),
-      ),
-      effectivePeriods: [...group.effectivePeriods].sort((a, b) =>
-        a.localeCompare(b),
-      ),
-      taxYears: [...group.taxYears].sort((a, b) => a.localeCompare(b)),
+      rawAliases: [...group.rawAliases].sort(comparePaths),
+      jurisdictions: [...group.jurisdictions].sort(comparePaths),
+      effectivePeriods: [...group.effectivePeriods].sort(comparePaths),
+      taxYears: [...group.taxYears].sort(comparePaths),
       ruleShapes: Object.fromEntries(
         [...group.ruleShapes.entries()].sort(([a], [b]) => a.localeCompare(b)),
       ),
       installedRecords: group.installedRecords,
-      installedRuleIds: [...group.installedRuleIds].sort((a, b) =>
-        a.localeCompare(b),
-      ),
+      installedRuleIds: [...group.installedRuleIds].sort(comparePaths),
       installedRuleShapes: Object.fromEntries(
         [...group.installedRuleShapes.entries()].sort(([a], [b]) =>
           a.localeCompare(b),

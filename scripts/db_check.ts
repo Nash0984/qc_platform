@@ -16,6 +16,7 @@ import {
 } from '../server/db/client.js';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {comparePaths} from '../server/reference_data_storage/reference_manifest.js';
 
 /** One hash and count per kind of schema object in the public schema. NOT NULL rows of pg_constraint are left out because Postgres versions record them differently; the column list already carries nullability. Functions an extension installs (pgvector's) are left out: they belong to the extension's version, and pg_get_functiondef cannot print its aggregates. Policies, the row-security flags and the group-role grants are what keep agencies apart (docs/DATABASE.md), so a change to any of them shows as a difference. */
 export const FINGERPRINT = `
@@ -57,7 +58,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const have = await fingerprint(hosted);
   await hosted.close();
   const kinds = [...new Set([...Object.keys(want), ...Object.keys(have)])].sort(
-    (a, b) => a.localeCompare(b),
+    comparePaths,
   );
   const diffs = kinds.filter(k => want[k]?.hash !== have[k]?.hash);
   for (const k of kinds)

@@ -23,6 +23,7 @@ import {
   OPTIONAL_PERMISSIONS,
   type RoleChange,
 } from '../policy/fixed_permission_limits.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 /** What a decider is told when another decision on the same change committed first. */
 const DECIDED_MEANWHILE =
@@ -209,7 +210,7 @@ export class AccessSettingsService {
         ...Object.values(this.baseRoles).flatMap(r => r.permissions),
         ...OPTIONAL_PERMISSIONS,
       ]),
-    ].sort((a, b) => a.localeCompare(b));
+    ].sort(comparePaths);
     return {
       catalog,
       baseline: this.baseRoles,

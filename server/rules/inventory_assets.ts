@@ -9,6 +9,7 @@
  */
 import {z} from 'zod';
 import type {InventorySource} from './inventory.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 const object = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -282,7 +283,7 @@ export function captureSupplementalAssets(
     records,
     totalOccurrences: records.length,
     byKind,
-    fieldNames: [...fieldNames].sort((a, b) => a.localeCompare(b)),
+    fieldNames: [...fieldNames].sort(comparePaths),
     ...(includeCapturedValues ? {sourceRecords} : {}),
     limitation:
       'Source assets are not additional approved or executable eligibility rules. Parameter namespaces and source statuses are preserved, not harmonized or promoted to application approval.',

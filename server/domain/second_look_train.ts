@@ -25,6 +25,7 @@ import type {
   PublicHypothesisSource,
   PublicHypothesisTemplate,
 } from './public_qc_hypotheses.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 export const TRAIN_LIMITS = {
   maxDepth: 4,
@@ -119,7 +120,7 @@ const holds = (c: LabelledCase, k: Condition): boolean => {
 const text = (cs: Condition[]) =>
   cs.map(k => `${k.feature} ${k.op} ${k.value}`).join(' & ');
 const months = (cs: readonly LabelledCase[]) =>
-  [...new Set(cs.map(c => c.month))].sort((a, b) => a.localeCompare(b));
+  [...new Set(cs.map(c => c.month))].sort(comparePaths);
 const rate = (cs: readonly LabelledCase[]) =>
   cs.length ? cs.filter(c => c.error).length / cs.length : null;
 

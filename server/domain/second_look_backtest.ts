@@ -12,6 +12,7 @@
 import type {FeatureSet} from './second_look_features.js';
 import {secondLookIndexed, type RuleIndex} from './second_look_rules.js';
 import {wilson, type Interval} from '../../shared/wilson.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 /** A sampled case as it stood at certification, with its final QC result. Only random-sample cases may be used as labels (cases sent for extra review by the screen never are). */
 export interface LabelledCase {
@@ -190,8 +191,8 @@ export function backtest(
 export function holdOutLatestYear(
   cases: readonly LabelledCase[],
 ): {train: LabelledCase[]; holdout: LabelledCase[]; year: string} | null {
-  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort((a, b) =>
-    a.localeCompare(b),
+  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort(
+    comparePaths,
   );
   if (years.length < 2) return null;
   const year = years[years.length - 1];

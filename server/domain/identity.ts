@@ -17,6 +17,7 @@ import type {Audit} from '../audit/chain.js';
 import {open, seal} from '../auth/crypto.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 /** A person number as people see it: P0000123. Issued once, never reused, never shared across States. */
 export const formatPersonNo = (n: number) => `P${String(n).padStart(7, '0')}`;
@@ -313,7 +314,7 @@ export class IdentityService {
       .filter(([, e]) => e.matched.size === 2)
       .map(([no, e]) => ({
         personNo: formatPersonNo(no),
-        matchedOn: [...e.matched].sort((a, b) => a.localeCompare(b)),
+        matchedOn: [...e.matched].sort(comparePaths),
         differsOn: (['dob', 'ssn4', 'family'] as Matcher[]).filter(
           k => !e.matched.has(k),
         ),

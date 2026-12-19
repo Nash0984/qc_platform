@@ -22,6 +22,7 @@ export {
   type ImpactOutcomeRow,
   type ImpactProtocolForAnalysis,
 } from './pilot_impact_evaluation.js';
+import {comparePaths} from '../reference_data_storage/reference_manifest.js';
 
 export async function evaluateClosedQcVersion(
   db: Db,
@@ -98,7 +99,7 @@ export async function evaluateClosedQcVersion(
     featureDrift: evaluateFeatureDrift(baselineCases, cases),
     ongoingFairness: evaluateOngoingFairness(cases, index),
     months: [...new Set(cases.map(c => c.month))]
-      .sort((a, b) => a.localeCompare(b))
+      .sort(comparePaths)
       .map(month => ({
         month,
         metrics: backtest(
