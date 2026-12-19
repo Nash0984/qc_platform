@@ -13,6 +13,7 @@ import {useApi} from '@/lib/hooks';
 import {has} from '@/lib/api';
 import {DesignSystemPicker} from './configuration/design_system_picker';
 import {WhiteLabelSettings} from './configuration/white_label_settings';
+import {PasswordMinimumSetting} from './configuration/password_minimum_setting';
 import {
   PageHead,
   Panel,
@@ -96,6 +97,7 @@ export default function Configuration() {
       />
       {has('config:admin') && <DesignSystemPicker />}
       {has('config:admin') && <WhiteLabelSettings />}
+      {has('software:own') && <PasswordMinimumSetting />}
       <Panel
         title="Decisions still open"
         hint={`${blockers.length === 0 ? 'Nothing blocks go-live.' : blockers.length === 1 ? '1 decision blocks go-live.' : `${blockers.length} decisions block go-live.`} Read from the settings themselves. A sample value counts as undecided.`}
