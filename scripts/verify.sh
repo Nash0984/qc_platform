@@ -6,7 +6,7 @@
 # @module scripts/verify
 # @remarks
 # Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
-# Access: run by a developer or CI from the repository root; CircleCI calls it from `.circleci/config.yml`. Needs local Node tooling, write access to a temp directory, and network access to download osv-scanner once into ~/.cache/qc-platform. When TEST_DATABASE_URL is set, tests connect to that disposable Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
+# Access: run by a developer from the repository root; no CI provider is configured. Needs local Node tooling, write access to a temp directory, and network access to download osv-scanner once into ~/.cache/qc-platform. When TEST_DATABASE_URL is set, tests connect to that disposable Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # The pinned Python tools live in .venv (npm run tools:python).
@@ -32,7 +32,7 @@ normalize_junit() {
   local file="${TEST_RESULTS_FILE:-}"
   [[ -n "$file" ]] && [[ -s "$file" ]] || return 0
   # Node's built-in junit reporter places top-level test() calls directly under <testsuites>;
-  # CircleCI's store_test_results requires every <testcase> to live inside a <testsuite>.
+  # JUnit consumers such as store_test_results need every <testcase> inside a <testsuite>.
   python3 -I - "$file" <<'PY'
 import os
 import sys

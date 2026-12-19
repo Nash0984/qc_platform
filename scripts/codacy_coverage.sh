@@ -7,7 +7,7 @@
 # @see https://github.com/codacy/codacy-coverage-reporter
 # @remarks
 # Data handled: no personal data. It sends line coverage counts and file paths of the repository's code to Codacy. The Codacy project token is read from the environment only; it is never printed or written to a file.
-# Access: optional coverage upload; the CircleCI verification gate does not require Codacy credentials. If run with CODACY_PROJECT_TOKEN, needs network access to github.com and app.codacy.com, and Java on a non-x86_64 machine.
+# Access: optional coverage upload; the local verification gate (`npm run verify`) does not require Codacy credentials. If run with CODACY_PROJECT_TOKEN, needs network access to github.com and app.codacy.com, and Java on a non-x86_64 machine.
 set -euo pipefail
 
 # Codacy coverage reporter release and the SHA-512 Codacy publishes for its x86_64 Linux build
