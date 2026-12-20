@@ -10,7 +10,7 @@
  */
 
 import {randomUUID} from 'node:crypto';
-import {roleName, rolesFor, roleSql} from '../config.js';
+import {roleName, rolesFor} from '../config.js';
 import type {Queryable} from '../db/client.js';
 import {one} from '../db/client.js';
 import {newlyPrivileged, refuseIeeRoles} from './account_roles.js';
@@ -211,10 +211,12 @@ async function checkSupervisor(
       'Only a QC reviewer reports to a supervisor',
       400,
     );
+  const supervisorRoles = rolesFor(resources.cfg, 'supervisor');
+  const rolePlaceholders = supervisorRoles.map((_, i) => `$${i + 3}`).join(',');
   const sup = await one(
     resources.db,
-    `SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(resources.cfg, 'supervisor')}) WHERE u.id=$1 AND u.agency_id=$2 AND u.status='active'`,
-    [supervisorId, resources.cfg.agencyId],
+    `SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${rolePlaceholders}) WHERE u.id=$1 AND u.agency_id=$2 AND u.status='active'`,
+    [supervisorId, resources.cfg.agencyId, ...supervisorRoles],
   );
   if (!sup)
     throw new AuthError(
