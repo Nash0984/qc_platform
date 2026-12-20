@@ -19,7 +19,7 @@ How to read an entry:
 - 22 dated figures that `settings/rules/` lacked now come from rules jawn. 12 are the utility allowances for federal fiscal year 2027 in New York, New York City, Nassau-Suffolk and Maryland. Before, a review for a sample month after September 2026 there found no allowance.
 - The other 10 are earlier federal figures: the elderly or disabled resource limit for 2018 to 2025 and two older error tolerances.
 - 10 figures stay in `settings/rules/` only, because rules jawn has no record with the same dates.
-- `npm run rules:jawn:pin -- <checkout>` pins a newer commit.
+- `npm run rules:jawn:pin` pins the commit checked out in `../rules-jawn`.
 - Owner's choice (Graham O'Neill, 2026-12-20), step 3 of the JAWN suite council plan.
 
 ## 2026-12-19 Demonstration sites show the name Benefits Quality Control System

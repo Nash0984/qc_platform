@@ -27,7 +27,7 @@ Rules jawn (`Nash0984/rules-jawn`) is the shared rules repository for the JAWN s
 - A parameter rules jawn has no record for keeps its own figure.
 - A pinned file that no longer matches its SHA-256 stops the server from loading rules.
 
-To pin a newer commit, check it out and run `npm run rules:jawn:pin -- <checkout>`. The script lists any record whose figure or quote differs from `settings/rules/` and leaves it out for review.
+To pin a newer commit, clone rules jawn next to this repository as `../rules-jawn`, check out the commit and run `npm run rules:jawn:pin`. The script lists any record whose figure or quote differs from `settings/rules/` and leaves it out for review.
 
 ### What a rule record holds
 
