@@ -12,13 +12,15 @@
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import {dirname, join, relative} from 'node:path';
+import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 interface SettingsRule {
@@ -46,21 +48,42 @@ const PIN_DIR = join(ROOT, 'settings', 'rules-jawn');
 const USAGE_EXIT_CODE = 2;
 const JSON_INDENT = 2;
 
-const checkout = process.argv[2];
-if (!checkout) {
+const requested = process.argv[2];
+if (!requested) {
   console.error('Usage: npm run rules:jawn:pin -- <rules jawn checkout>');
   process.exit(USAGE_EXIT_CODE);
 }
+/** The checkout's real folder. Only a git checkout with a rules folder is read. */
+const checkout = realpathSync(resolve(requested));
+if (
+  !existsSync(join(checkout, '.git')) ||
+  !existsSync(join(checkout, 'rules'))
+) {
+  console.error(
+    `${requested} is not a rules jawn checkout (no .git or rules folder).`,
+  );
+  process.exit(USAGE_EXIT_CODE);
+}
+const RULES_ROOT = join(checkout, 'rules');
+
+/** Throws unless `path` is inside `root`, so no file outside the checkout or the pin folder is read or written. */
+const inside = (root: string, path: string): string => {
+  const full = resolve(root, path);
+  if (full !== root && !full.startsWith(root + sep))
+    throw new Error(`${path} is outside ${root}`);
+  return full;
+};
 
 const listJson = (dir: string): string[] =>
-  readdirSync(dir, {withFileTypes: true}).flatMap(entry => {
-    if (entry.isDirectory()) return listJson(join(dir, entry.name));
-    return entry.name.endsWith('.json') ? [join(dir, entry.name)] : [];
+  readdirSync(inside(RULES_ROOT, dir), {withFileTypes: true}).flatMap(entry => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return listJson(path);
+    return entry.name.endsWith('.json') ? [path] : [];
   });
 
-const jawnFiles = listJson(join(checkout, 'rules')).map(file => ({
-  path: relative(join(checkout, 'rules'), file).split('\\').join('/'),
-  bytes: readFileSync(file),
+const jawnFiles = listJson('.').map(file => ({
+  path: relative(RULES_ROOT, inside(RULES_ROOT, file)).split(sep).join('/'),
+  bytes: readFileSync(inside(RULES_ROOT, file)),
 }));
 const jawnByKey = new Map(
   jawnFiles.flatMap(file => {
@@ -114,11 +137,11 @@ const pinnedFiles = [
 ].sort((a, b) => a.path.localeCompare(b.path));
 
 const git = (...args: string[]) =>
-  execFileSync('git', ['-C', checkout, ...args], {encoding: 'utf8'}).trim();
+  execFileSync('git', args, {cwd: checkout, encoding: 'utf8'}).trim();
 
 rmSync(join(PIN_DIR, 'rules'), {recursive: true, force: true});
 pinnedFiles.forEach(file => {
-  const target = join(PIN_DIR, 'rules', file.path);
+  const target = inside(join(PIN_DIR, 'rules'), file.path);
   mkdirSync(dirname(target), {recursive: true});
   writeFileSync(target, file.bytes);
 });
