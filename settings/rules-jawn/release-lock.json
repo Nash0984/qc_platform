@@ -1,0 +1,3832 @@
+{
+  "repository": "Nash0984/rules-jawn",
+  "commit": "9d2c97c9ad64707c34118a30e370bbc53bca4bbf",
+  "commit_time": "2026-12-20T07:38:46-05:00",
+  "records": [
+    {
+      "path": "AK/snap/snap-state-opt-bbce-gross-pct-ak.json",
+      "id": "snap.state.opt.bbce-gross-pct.ak",
+      "sha256": "29a40e3a74904f5b24f36ee4fc04197c46917786effa40d2a40533a825aec1c5"
+    },
+    {
+      "path": "AL/chip/chip-qc-renewal-limit-children.json",
+      "id": "chip.qc.renewal.limit.children",
+      "sha256": "8b251cbe0b99db37b16bc983818c51e9f0a66d2bdb3bae5575a92a7241e6f337"
+    },
+    {
+      "path": "AL/medicaid/medicaid-qc-renewal-limit-children.json",
+      "id": "medicaid.qc.renewal.limit.children",
+      "sha256": "ddf5d4b34ff47928228019b354027291174a65c78f279677c2cee7aecaf0e9f8"
+    },
+    {
+      "path": "AL/snap/snap-state-opt-bbce-gross-pct-al.json",
+      "id": "snap.state.opt.bbce-gross-pct.al",
+      "sha256": "c2f09f3dca4ea5f73815fea1596070d6b03d48024294f6c2d7f7344b6e492938"
+    },
+    {
+      "path": "AR/snap/snap-state-opt-bbce-gross-pct-with-elderly-or-disabled.json",
+      "id": "snap.state.opt.bbce-gross-pct-with-elderly-or-disabled",
+      "sha256": "911ecc2c38a84fb63e42c66c933b358c311c008893653ea9a7df6eda6f22b6de"
+    },
+    {
+      "path": "AR/snap/snap-state-opt-bbce-gross-pct-without-elderly-or-disabled.json",
+      "id": "snap.state.opt.bbce-gross-pct-without-elderly-or-disabled",
+      "sha256": "73735bfa4c8c325b22ad97d449563e7348f98409cd2938a0d13e590a1df94882"
+    },
+    {
+      "path": "AZ/snap/snap-state-hcsua-hh1-3-az.json",
+      "id": "snap.state.hcsua.hh1-3.az",
+      "sha256": "784706be21e1a288968b0711d09430176bdf58f7bd88db894fc147adb8965291"
+    },
+    {
+      "path": "AZ/snap/snap-state-hcsua-hh4plus-az.json",
+      "id": "snap.state.hcsua.hh4plus.az",
+      "sha256": "e43a51c8819715954a5e12b2bc11bfd84854bdff6ea8d629be3a97b99da02766"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-bbce-az.json",
+      "id": "snap.state.opt.bbce.az",
+      "sha256": "eb7e8f482372459fcd791ab3b0b6325eb735a71fc7beba1e115f1469e09d812e"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-bbce-gross-pct-az.json",
+      "id": "snap.state.opt.bbce-gross-pct.az",
+      "sha256": "4ac25801271f2a1e3ebea622fa21f3f58f72013f6c10274e829559c7dcfa0fa9"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-cert-period-lengths-az.json",
+      "id": "snap.state.opt.cert-period-lengths.az",
+      "sha256": "0bb6149b2da8cd50d3cf8e943bf7d34186076930cd9f54c932e864ade5ad8783"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-child-support-disq-az.json",
+      "id": "snap.state.opt.child-support-disq.az",
+      "sha256": "6e2e80fa630ef3e9058c8401df915e77a69790e5a2b9ee70e9e92cd392b07b2d"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-child-support-treatment-az.json",
+      "id": "snap.state.opt.child-support-treatment.az",
+      "sha256": "ca4296f248050d0935c093743cce984e474691409c9806d5ead4941bfcc67af0"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-comparable-disq-az.json",
+      "id": "snap.state.opt.comparable-disq.az",
+      "sha256": "926ab34ebd769a70c2d9ab326ae22fb2415108028ac6ebd8076ee719a91b45b5"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-drug-felony-az.json",
+      "id": "snap.state.opt.drug-felony.az",
+      "sha256": "66e9ec2465b10c778ad92e68e95437a3616e1bcd617ca844e523626be684ac5b"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-et-programs-az.json",
+      "id": "snap.state.opt.et-programs.az",
+      "sha256": "710ff23f3163c870c925e124e4cdd0ce310d11cb569bb8b26dded54517ea7198"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-program-admin-az.json",
+      "id": "snap.state.opt.program-admin.az",
+      "sha256": "28c7b44585778a9f0b58124e07ad9f4a47049dc11f6b7efc9ffcc1b9889e0d80"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-reporting-az.json",
+      "id": "snap.state.opt.reporting.az",
+      "sha256": "a0037cf1e6554d4049e563ebd10d6d3f2d7066d4301fcffe9ca316fb4da0c563"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-tba-az.json",
+      "id": "snap.state.opt.tba.az",
+      "sha256": "782bf5838658df1a1dc51b526e860864949f0307033338ab665b0d1191a0f38c"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-utility-treatment-az.json",
+      "id": "snap.state.opt.utility-treatment.az",
+      "sha256": "a7422d4fe6349939026cf5e11b8f45b684bb6df26f69d9fe30c438bf3bfa3f87"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-work-disq-household-az.json",
+      "id": "snap.state.opt.work-disq-household.az",
+      "sha256": "8593dc930b08d88c6e38b13ef7607d81ae1f7b433850be5e7371c5d97e6907ee"
+    },
+    {
+      "path": "AZ/snap/snap-state-opt-work-disq-period-az.json",
+      "id": "snap.state.opt.work-disq-period.az",
+      "sha256": "cc2573305c2afc05ae8482db59885b6bfb9ca58c59b6cac6accb371a00537456"
+    },
+    {
+      "path": "AZ/snap/snap-state-phone-allowance-az.json",
+      "id": "snap.state.phone-allowance.az",
+      "sha256": "5ab31105a28adbc4b6b54b7078d136e504db2d00ee9cc156d18cf752a5c02a23"
+    },
+    {
+      "path": "AZ/snap/snap-state-sua-hh1-3.json",
+      "id": "snap.state.sua.hh1-3",
+      "sha256": "858fd655cc9171bf2be226905b3763275aee0ab9384d5a30c5991b218a4c7172"
+    },
+    {
+      "path": "AZ/snap/snap-state-sua-hh4plus.json",
+      "id": "snap.state.sua.hh4plus",
+      "sha256": "05e1afc3713bf592d5d50eac941917d429c25ddc7743d6d27759ad4aa8b13d90"
+    },
+    {
+      "path": "CA/snap/snap-state-ca-medical-standard-deduction-verified-expense-ceiling.json",
+      "id": "snap.state.ca.medical-standard-deduction-verified-expense-ceiling",
+      "sha256": "3124fbf4c5d77dd9fceae00e773b4f544798d3f713df32938282aec03200a42b"
+    },
+    {
+      "path": "CA/snap/snap-state-ca-medical-standard-deduction.json",
+      "id": "snap.state.ca.medical-standard-deduction",
+      "sha256": "a183b40b0441aca96f3f700ebf71a931c64e668d9ad6b5afe5c6cfe6fc6aff1d"
+    },
+    {
+      "path": "CA/snap/snap-state-ca-qc-federal-active-reviewer.json",
+      "id": "snap.state.ca.qc-federal-active-reviewer",
+      "sha256": "c6acd7ab3a41ef5e53e1a10f9be1c32cb0c1bb1e7d83ee54f4f674664ddcad25"
+    },
+    {
+      "path": "CA/snap/snap-state-ca-qc-reduced-sample-active.json",
+      "id": "snap.state.ca.qc-reduced-sample-active",
+      "sha256": "5c45599053460fac9f144deda28f336ed058051061fd7ea7b11950245dce6653"
+    },
+    {
+      "path": "CA/snap/snap-state-ca-qc-reduced-sample-negative.json",
+      "id": "snap.state.ca.qc-reduced-sample-negative",
+      "sha256": "9757a6855f5e3caced56bb96ad8e190349cc6ed840f765b6c5b1242280209c01"
+    },
+    {
+      "path": "CA/snap/snap-state-ca-sua-offset.json",
+      "id": "snap.state.ca.sua-offset",
+      "sha256": "082e9c3f39403d8a055b202720073245c8ec2de9c5c0268abc94d902538d4b62"
+    },
+    {
+      "path": "CA/snap/snap-state-ca-suas-payment.json",
+      "id": "snap.state.ca.suas-payment",
+      "sha256": "abea4dbd239269dce9f9fa4fc3a27df8a6cc68de4400f38502ac84514d8dd019"
+    },
+    {
+      "path": "CA/snap/snap-state-ca-suas-requires-elderly-disabled-member.json",
+      "id": "snap.state.ca.suas-requires-elderly-disabled-member",
+      "sha256": "f6ab0085b12239a4497df73685a107035828368c513c5d71c06afc2e19b69c58"
+    },
+    {
+      "path": "CA/snap/snap-state-hcsua-ca.json",
+      "id": "snap.state.hcsua.ca",
+      "sha256": "bb47f0c02f613977e9fcfc5a87dc8c2ddec557f61f64693b2a5ac1034ee761a1"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-bbce-ca.json",
+      "id": "snap.state.opt.bbce.ca",
+      "sha256": "1c046aa6a92b3bb7ca4dacdbd93df59c97940a3630ef9a03fe839f48b5b1179b"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-bbce-gross-pct-ca.json",
+      "id": "snap.state.opt.bbce-gross-pct.ca",
+      "sha256": "1e3f799f2ad544c877981ed9f0baa4e14ee4c767992ae50e835ef4b6811b86dd"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-cert-period-lengths-ca.json",
+      "id": "snap.state.opt.cert-period-lengths.ca",
+      "sha256": "bfd8c93b68c89295f3a829d071162b4786e883d88a14950150c5f224680ff65c"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-child-support-disq-ca.json",
+      "id": "snap.state.opt.child-support-disq.ca",
+      "sha256": "38dee3654ae91515b6a3849c2a89897576cc9aa969b3b24667542341f01083ba"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-child-support-treatment-ca.json",
+      "id": "snap.state.opt.child-support-treatment.ca",
+      "sha256": "6fa1d5cf40ae008bc48211d0c23970a914051861eab09e9d68d83df77b4dfae0"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-comparable-disq-ca.json",
+      "id": "snap.state.opt.comparable-disq.ca",
+      "sha256": "76939b7102926966b74aa39a5a998bc57caf760e9d449aa650b82282ef796d1b"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-drug-felony-ca.json",
+      "id": "snap.state.opt.drug-felony.ca",
+      "sha256": "934ce02c1ef84d8a98b4876a1184863a9f1877428383b5bbda2e94ee7cbb2b90"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-et-programs-ca.json",
+      "id": "snap.state.opt.et-programs.ca",
+      "sha256": "5b5ec9fc90c782d85fd1db64b0149d963f50dd9a046cbc33fc57021ebd6d9fde"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-program-admin-ca.json",
+      "id": "snap.state.opt.program-admin.ca",
+      "sha256": "4290152c99148ff938052ef6fcade7525ad5f8f20d1c79db3120051da8214994"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-reporting-ca.json",
+      "id": "snap.state.opt.reporting.ca",
+      "sha256": "206907be9b7b23ff72bb48ef0bd34f1d77e61575773ebea66f3a79abab614f81"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-tba-ca.json",
+      "id": "snap.state.opt.tba.ca",
+      "sha256": "ecb33a4ff36461bec3f1b4d8fbd481774c2af0a1326c5da04cc9deeabff0a147"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-utility-treatment-ca.json",
+      "id": "snap.state.opt.utility-treatment.ca",
+      "sha256": "7c0baff00bfa1bec2c5b164a116e46e1169a23fb6bd4e10ab7e538dd10e9268a"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-work-disq-household-ca.json",
+      "id": "snap.state.opt.work-disq-household.ca",
+      "sha256": "250e1438f506e091e38f343c58909c4132c38360fccf550a724b3ee0ff7b3a89"
+    },
+    {
+      "path": "CA/snap/snap-state-opt-work-disq-period-ca.json",
+      "id": "snap.state.opt.work-disq-period.ca",
+      "sha256": "3585eee396bcea6c00fe7b9a36065de1052cd14e3d3aaecd4f94d5e91eb45f1c"
+    },
+    {
+      "path": "CA/snap/snap-state-phone-allowance-ca.json",
+      "id": "snap.state.phone-allowance.ca",
+      "sha256": "cf16e258c5b84bb4218b8ce7129be60d00b0fc8b2eaa456229f52fd36f1f4d70"
+    },
+    {
+      "path": "CA/snap/snap-state-sua-ca.json",
+      "id": "snap.state.sua.ca",
+      "sha256": "93c3b8d641b7728dea29d3499d6e6a1ac21fda8416311e8bcfe67a1674454343"
+    },
+    {
+      "path": "CO/snap/snap-state-opt-bbce-gross-pct-co.json",
+      "id": "snap.state.opt.bbce-gross-pct.co",
+      "sha256": "d90ddf3e0184c3094969cb772e2f12c4db480a377f087359f8075083bf96a1a8"
+    },
+    {
+      "path": "CT/snap/snap-state-opt-bbce-gross-pct-ct.json",
+      "id": "snap.state.opt.bbce-gross-pct.ct",
+      "sha256": "f66fdc2380888639dcb86c6a00f8f6071a8c16a152ffd3fae92bc2d82ad8fa32"
+    },
+    {
+      "path": "DC/snap/snap-state-opt-bbce-gross-pct-dc.json",
+      "id": "snap.state.opt.bbce-gross-pct.dc",
+      "sha256": "278794c53a5aa9667e9af3f618e429a864ba235cbbead13d7cbd831045be9bd5"
+    },
+    {
+      "path": "DE/snap/snap-state-de-cert-elderly-disabled-months.json",
+      "id": "snap.state.de.cert-elderly-disabled-months",
+      "sha256": "c84c84ce78b12143e8102b600cd5b40fbee0a5d2da5aa3d34d078270934a121c"
+    },
+    {
+      "path": "DE/snap/snap-state-de-cert-max-months.json",
+      "id": "snap.state.de.cert-max-months",
+      "sha256": "8cfa6dd35293c03182514d7d5f163c54c868f37a27e4725fa954700fb0444ee1"
+    },
+    {
+      "path": "DE/snap/snap-state-de-homeless-shelter-deduction.json",
+      "id": "snap.state.de.homeless-shelter-deduction",
+      "sha256": "33d5fb991d407f57ddd0efb2fa2f4eb5eabe3f226f7157a3f6a615291e040c08"
+    },
+    {
+      "path": "DE/snap/snap-state-de-income-report-days.json",
+      "id": "snap.state.de.income-report-days",
+      "sha256": "559eecf5d2b2fb33e95ae08f93a6496520878185a83918ec077ea879e8f9be35"
+    },
+    {
+      "path": "DE/snap/snap-state-de-interim-report-month-12mo.json",
+      "id": "snap.state.de.interim-report-month-12mo",
+      "sha256": "77b2d62e554ebfd1aab6ab5dbb1d9833d8b472aa0f53046188db44f7e7ec7e59"
+    },
+    {
+      "path": "DE/snap/snap-state-de-liheap-route-without-elderly-disabled.json",
+      "id": "snap.state.de.liheap-route-without-elderly-disabled",
+      "sha256": "8dcc99ce16a1fe05c23315b109f608ff810bec337228d426e93078c90f3cdc8d"
+    },
+    {
+      "path": "DE/snap/snap-state-de-resource-limit-elderly-disabled.json",
+      "id": "snap.state.de.resource-limit-elderly-disabled",
+      "sha256": "96d4230a3ed309ee762913c6f17e40f96740947c17fdef58bdf0e5fbf7c0230c"
+    },
+    {
+      "path": "DE/snap/snap-state-de-resource-limit-general.json",
+      "id": "snap.state.de.resource-limit-general",
+      "sha256": "7f57b5547e28fd48d886ba8d6c3a41265e41059741e58124054eddb33f0237da"
+    },
+    {
+      "path": "DE/snap/snap-state-de-unstable-cert-min-months.json",
+      "id": "snap.state.de.unstable-cert-min-months",
+      "sha256": "9361e6333dcc1cf888a0a11b32fda2ce1263123c9015f9137c2ee625e65b0ed0"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-bbce-de.json",
+      "id": "snap.state.opt.bbce.de",
+      "sha256": "eae4fc98e0322513ed37395efcf6233b8bea0e17b754506d469cd17163fd4a9b"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-bbce-gross-pct-de.json",
+      "id": "snap.state.opt.bbce-gross-pct.de",
+      "sha256": "a96b9f41fa9e029bfa8d6be7295b0e5304a8c3019f149a5d43dde033d8d0cb41"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-cert-period-lengths-de.json",
+      "id": "snap.state.opt.cert-period-lengths.de",
+      "sha256": "30d702424d9c0d6de792aef31a6f05eaffa222b0e50077a0a199a79c34b7569a"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-child-support-disq-de.json",
+      "id": "snap.state.opt.child-support-disq.de",
+      "sha256": "a0a20fee89c8f01d3581175dd3a21112d6be859edc91e30b3cf4a1163c6ef903"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-child-support-treatment-de.json",
+      "id": "snap.state.opt.child-support-treatment.de",
+      "sha256": "7f6e8b558443e0b423fc95fd0513ca6c434bbfe221061dc790e36ba8300ecc0c"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-comparable-disq-de.json",
+      "id": "snap.state.opt.comparable-disq.de",
+      "sha256": "915669b9131b856e3a9b9c237dd594a0e3e6821c6bcd62b05e07434ab252fe11"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-drug-felony-de.json",
+      "id": "snap.state.opt.drug-felony.de",
+      "sha256": "d0336f4553c7f8ee9ebe86144c452506656b0618750cd30806ac4323525ed969"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-et-programs-de.json",
+      "id": "snap.state.opt.et-programs.de",
+      "sha256": "6400cfc20e84bd8519d9ebc17649c12b4f6f704b59f208d2749fecab9570f7d5"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-program-admin-de.json",
+      "id": "snap.state.opt.program-admin.de",
+      "sha256": "780722f6c20d17db00679af0af20d417660a973d36f8adb78c2a1613c0a5a79b"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-reporting-de.json",
+      "id": "snap.state.opt.reporting.de",
+      "sha256": "bd98b0534d0efe346f54d06ba1daff2b516c655e297c95b90deedd31b10f054d"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-tba-de.json",
+      "id": "snap.state.opt.tba.de",
+      "sha256": "543f1430d3fad6c0924adbb5773223781c0fc39129f58882558c28431170a55a"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-utility-treatment-de.json",
+      "id": "snap.state.opt.utility-treatment.de",
+      "sha256": "8227cc737daa68f635995ff244d86af075b1e9650c45a75f7e25a9acb0414014"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-work-disq-household-de.json",
+      "id": "snap.state.opt.work-disq-household.de",
+      "sha256": "51ebfda2b951486f88c1a4fa02f603aab27a0fe669b9954e8888b0283be4a91c"
+    },
+    {
+      "path": "DE/snap/snap-state-opt-work-disq-period-de.json",
+      "id": "snap.state.opt.work-disq-period.de",
+      "sha256": "cd1d1f149cce1a6d2200f128c5e26b7dad26e7298047e045bf69792647214282"
+    },
+    {
+      "path": "FL/snap/snap-state-opt-bbce-gross-pct-fl.json",
+      "id": "snap.state.opt.bbce-gross-pct.fl",
+      "sha256": "9f85f79e7088ab094bc941d2eed36e81700cb505642923146d02e28e4691ed26"
+    },
+    {
+      "path": "GA/chip/chip-ga-income-limit-percent-peachcare-children.json",
+      "id": "chip.ga.income-limit-percent.peachcare-children",
+      "sha256": "50b6be3f74988da7e2959d0064ad7e7f4070ec28f688ae9e6452a9d27e5a5775"
+    },
+    {
+      "path": "GA/snap/snap-state-opt-bbce-gross-pct-ga.json",
+      "id": "snap.state.opt.bbce-gross-pct.ga",
+      "sha256": "ae9424bf425740b1a5c9c9f26f97f28232b440cbfb6a08d10bd61e49ed8c6577"
+    },
+    {
+      "path": "GU/snap/snap-state-opt-bbce-gross-pct-gu.json",
+      "id": "snap.state.opt.bbce-gross-pct.gu",
+      "sha256": "afb6610168bab8897aefcbfbf7a44492316336edb6e0f660ceda38b72dae2846"
+    },
+    {
+      "path": "HI/snap/snap-state-opt-bbce-gross-pct-hi.json",
+      "id": "snap.state.opt.bbce-gross-pct.hi",
+      "sha256": "89f3a5df6061c13e23d4c3041af6c1cfb54f09b5448d63c5b0d6fd1ef87edd27"
+    },
+    {
+      "path": "IA/snap/snap-state-opt-bbce-gross-pct-ia.json",
+      "id": "snap.state.opt.bbce-gross-pct.ia",
+      "sha256": "e65300bac45bfda952730e978b4e6a0477bba6f9ce9e02b4bd7fc2b6c21a1ce9"
+    },
+    {
+      "path": "IL/snap/snap-state-hcsua-il.json",
+      "id": "snap.state.hcsua.il",
+      "sha256": "57444a1831e8f7837fd6baf01dfa850a92db89746477db40d57fefe1fccde33e"
+    },
+    {
+      "path": "IL/snap/snap-state-il-cat-elig-ebd-gross-pct.json",
+      "id": "snap.state.il.cat-elig-ebd-gross-pct",
+      "sha256": "1038a69be3c64dde478c29330f478bb0fcd3ebe53c715e25a9a03e0dda3cc12c"
+    },
+    {
+      "path": "IL/snap/snap-state-il-homeless-shelter-deduction.json",
+      "id": "snap.state.il.homeless-shelter-deduction",
+      "sha256": "ffab6ed1f1fe91bfa20f1701e5bca26a307fdd1cd1e09e4bd5a715825f5c4d0e"
+    },
+    {
+      "path": "IL/snap/snap-state-il-interim-report-month.json",
+      "id": "snap.state.il.interim-report-month",
+      "sha256": "b3e043b2b6a7c80d3a0eaf40a1d8021740d9747a82070ec573cee48e97de6931"
+    },
+    {
+      "path": "IL/snap/snap-state-il-liheap-route-without-elderly-disabled.json",
+      "id": "snap.state.il.liheap-route-without-elderly-disabled",
+      "sha256": "a9513c9b9d01e2f12d660bed5e05e5f79e3250b7a8df75567cdf6eca8265478d"
+    },
+    {
+      "path": "IL/snap/snap-state-il-max-allotment-hh1.json",
+      "id": "snap.state.il.max-allotment-hh1",
+      "sha256": "4e52cf3181a1dbad7e194e120d66f93b0801654665bb12a133ca00c3013a3d29"
+    },
+    {
+      "path": "IL/snap/snap-state-il-minimum-benefit.json",
+      "id": "snap.state.il.minimum-benefit",
+      "sha256": "45722fa9d82ac538a5c3635ea4b1f63997d6e23b91470f1cf6b94c1e7801168d"
+    },
+    {
+      "path": "IL/snap/snap-state-il-net-income-standard-hh1.json",
+      "id": "snap.state.il.net-income-standard-hh1",
+      "sha256": "17bacbe764d3ec417a348a7663b98d8b444c800d55456672280390decabfaa76"
+    },
+    {
+      "path": "IL/snap/snap-state-il-redetermination-apply-by-day.json",
+      "id": "snap.state.il.redetermination-apply-by-day",
+      "sha256": "e10e178caf63be5074ca857735c8b3a1031acd379a05bbdedd03fc64f17a7b5b"
+    },
+    {
+      "path": "IL/snap/snap-state-il-redetermination-verification-days.json",
+      "id": "snap.state.il.redetermination-verification-days",
+      "sha256": "2c4a00ab75019eb8f66ef757778e9a15ce4648461c2a4cb9ac0280155ed697ff"
+    },
+    {
+      "path": "IL/snap/snap-state-il-shelter-deduction-cap.json",
+      "id": "snap.state.il.shelter-deduction-cap",
+      "sha256": "e8550fe2c76d8d5935de89541bd320cd01a984c3c7413433569125ab2266071f"
+    },
+    {
+      "path": "IL/snap/snap-state-il-simplified-reporting-cert-months.json",
+      "id": "snap.state.il.simplified-reporting-cert-months",
+      "sha256": "cffd398fec96ee6a804c36939ba9b334283058eb308c532d7183e03b512f8947"
+    },
+    {
+      "path": "IL/snap/snap-state-il-standard-deduction-by-size.json",
+      "id": "snap.state.il.standard-deduction-by-size",
+      "sha256": "aa979a1efd08ff7d58e659c498705330fe22db945f4bdc0a4c82b77b44867de1"
+    },
+    {
+      "path": "IL/snap/snap-state-il-sua-single.json",
+      "id": "snap.state.il.sua-single",
+      "sha256": "d4fd6f66968b7b41da2e167fe51f27ed2a31e7b2da3d2a31ac6ebff7f0e7e701"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-bbce-gross-pct-il.json",
+      "id": "snap.state.opt.bbce-gross-pct.il",
+      "sha256": "a7521c6c4a5f4abc90af609b2d79ed7776a065b2162c64396d6ef1da69c23b8e"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-bbce-il.json",
+      "id": "snap.state.opt.bbce.il",
+      "sha256": "ad8e1a258c8ff821e2016086d7a24da85b1ec201dec5477fcb5dabf9e6e3b435"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-cert-period-lengths-il.json",
+      "id": "snap.state.opt.cert-period-lengths.il",
+      "sha256": "92e5dff8ac3d551552c95f681621b4750b2a89901441d5265da39e21559b686c"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-child-support-disq-il.json",
+      "id": "snap.state.opt.child-support-disq.il",
+      "sha256": "637c2a56f01a27a50ca249f300efdb80a0e496ded4e81cb8db6b2a3ca75ff961"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-child-support-treatment-il.json",
+      "id": "snap.state.opt.child-support-treatment.il",
+      "sha256": "e2cec3e69acc76b84191607bb05bae0fad37df1fc8eb13dbd4239a4bb5bd7006"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-comparable-disq-il.json",
+      "id": "snap.state.opt.comparable-disq.il",
+      "sha256": "da53c35c88eab050b18beccf979c518cbf782aa53468490884d2904ba09995ad"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-drug-felony-il.json",
+      "id": "snap.state.opt.drug-felony.il",
+      "sha256": "4083f4a25023aabc1224df1a146b719f60dbe33d4dffa51ed0516c263921c3e1"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-et-programs-il.json",
+      "id": "snap.state.opt.et-programs.il",
+      "sha256": "02a7d31085fc7794369ec6578eefe5bf3ed85d757580d4a7cca7baf7e9508933"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-program-admin-il.json",
+      "id": "snap.state.opt.program-admin.il",
+      "sha256": "38ebd4743b92c9c17ccac150dcbf3b28e6dd0e1fd7abb0d1b33b36b5f7deecd3"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-reporting-il.json",
+      "id": "snap.state.opt.reporting.il",
+      "sha256": "681bc26885148f08b1a4c7d20860e9c23bc40d25fa2be73928b95560434d52eb"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-tba-il.json",
+      "id": "snap.state.opt.tba.il",
+      "sha256": "166574e0643b92184681165bf05aa007048a2f165dcd0dc0a2aa23518fe48ee9"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-utility-treatment-il.json",
+      "id": "snap.state.opt.utility-treatment.il",
+      "sha256": "3f9be980070a5cad9692185867bf0a923e0181533a5f753f4876ab73baa59986"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-work-disq-household-il.json",
+      "id": "snap.state.opt.work-disq-household.il",
+      "sha256": "ebfe3f06f48fea5969d4228a4b2e9b8fc8bd82e5452133a7c07b9236d40e05a5"
+    },
+    {
+      "path": "IL/snap/snap-state-opt-work-disq-period-il.json",
+      "id": "snap.state.opt.work-disq-period.il",
+      "sha256": "e7dcec18a2d5fccf21a5ca27b9e5ce3e8a56a368e1b53b8799b552d1f1daa011"
+    },
+    {
+      "path": "IL/snap/snap-state-phone-allowance-il.json",
+      "id": "snap.state.phone-allowance.il",
+      "sha256": "7fa13ffe09de0c618f1c76dcbcc1622c9c056360e1c72cc87ad85361bd789319"
+    },
+    {
+      "path": "IL/snap/snap-state-sua-il.json",
+      "id": "snap.state.sua.il",
+      "sha256": "8507590dc74e256af378122b181145ec97f5a42e9797b80a9c5470f7798c3dbc"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-active-frame-system.json",
+      "id": "snap.state.ks.sample.active-frame-system",
+      "sha256": "961a9f43b431806c58b03aa0015ec1d7ccd5ee80d96ba0180233dab3ce570a4d"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-active-minimum-annual.json",
+      "id": "snap.state.ks.sample.active-minimum-annual",
+      "sha256": "dd92df1a584112c3aa2e02650eb5c813727f7349fc25b15e500a27dc1eb48452"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-active-option-reduced.json",
+      "id": "snap.state.ks.sample.active-option-reduced",
+      "sha256": "418c4c03553a0b6ed25dd7a508e3ce6a5cd247c1cd8b3f3cf6338ff3f43d761c"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-frame-report-days.json",
+      "id": "snap.state.ks.sample.frame-report-days",
+      "sha256": "5c1d074615c7d710c49c3b62feb6c1818738b715619fe5993a99cbb11bb18c18"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-frame-retention-months.json",
+      "id": "snap.state.ks.sample.frame-retention-months",
+      "sha256": "2c403f2fd256c6739789edbc832dcbb74138748672bda5401a3bf31eb9021713"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-negative-minimum-annual.json",
+      "id": "snap.state.ks.sample.negative-minimum-annual",
+      "sha256": "e66f33a124943ed4ecfac2ce9554a8710c0085777bd73d4ffa59bff98adbddce"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-random-start-source.json",
+      "id": "snap.state.ks.sample.random-start-source",
+      "sha256": "135a5c340bcb92d7d8021ed86ff4af398c8bc85b4229b5733cff3be2ab4c1f9e"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-reselected-case-reviewed-each-time.json",
+      "id": "snap.state.ks.sample.reselected-case-reviewed-each-time",
+      "sha256": "d244e41af9b48cfa4de3507fef39fe7014d36eeb4ef222b67b69a673a9c4479a"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-review-completion-days.json",
+      "id": "snap.state.ks.sample.review-completion-days",
+      "sha256": "44001f36d233ef7dc00333f953bafc840dde4e123cd75372efc2403860e65b8c"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-selection-method.json",
+      "id": "snap.state.ks.sample.selection-method",
+      "sha256": "4740e5ed44656870f455700f9e34af5bd09ca17941f67210f97862e09f8653fa"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-strata.json",
+      "id": "snap.state.ks.sample.strata",
+      "sha256": "aa394ca5da070ea3bd0bed5b834b23fc6d21657fc5554192339b1cab408fe7ce"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-waives-caper-precision.json",
+      "id": "snap.state.ks.sample.waives-caper-precision",
+      "sha256": "84908990fab3e9a3467f00a67fdaa605c3a70d865cec436653c6ee4a8c3b84b5"
+    },
+    {
+      "path": "KS/snap/snap-state-ks-sample-waives-cper-precision.json",
+      "id": "snap.state.ks.sample.waives-cper-precision",
+      "sha256": "eed5feb27d73df33722f371b79611d31f1130aa2c814dc317ce1a10ae5ce3f7f"
+    },
+    {
+      "path": "KY/snap/snap-state-opt-bbce-gross-pct-ky.json",
+      "id": "snap.state.opt.bbce-gross-pct.ky",
+      "sha256": "38947ba0ae32295caaf35aa2eb05fa368790ac474cac9e749b9824f5876df1d0"
+    },
+    {
+      "path": "LA/snap/snap-state-opt-bbce-gross-pct-la.json",
+      "id": "snap.state.opt.bbce-gross-pct.la",
+      "sha256": "fdd2749b34410f6577d331c3d5305a690646e6e024bc60261114d2bf8196925e"
+    },
+    {
+      "path": "MA/snap/snap-state-opt-bbce-gross-pct-ma.json",
+      "id": "snap.state.opt.bbce-gross-pct.ma",
+      "sha256": "5e52fc224fcc46f8f00e82226530ba708a7fab8a7851f48ad9b5cd398297c708"
+    },
+    {
+      "path": "MD/snap/snap-state-hcsua-md.json",
+      "id": "snap.state.hcsua.md",
+      "sha256": "3242612691d66829927f4bb7ce2479ef82dbf9cde26113e8941c0f6cb722b12e"
+    },
+    {
+      "path": "MD/snap/snap-state-md-abawd-exempt-age-min.json",
+      "id": "snap.state.md.abawd-exempt-age-min",
+      "sha256": "094d71ae58c5a0351da42cc3d19dbd2a8a01073be532b63072f9e6629d9c911b"
+    },
+    {
+      "path": "MD/snap/snap-state-md-categorical-programs.json",
+      "id": "snap.state.md.categorical-programs",
+      "sha256": "3cd1713b50000bb7917765933504383adfd6697a931b88af7affa17331c6fea2"
+    },
+    {
+      "path": "MD/snap/snap-state-md-liheap-route-without-elderly-disabled.json",
+      "id": "snap.state.md.liheap-route-without-elderly-disabled",
+      "sha256": "78e1d2afc0541aa25388fd4484c402726f9049f1112c1436df3da6266f1b6e34"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-bbce-gross-pct-md.json",
+      "id": "snap.state.opt.bbce-gross-pct.md",
+      "sha256": "337af4f44a5ad6f472012211e666a0b6060a900c2594617269e322e2a910dc8d"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-bbce-md.json",
+      "id": "snap.state.opt.bbce.md",
+      "sha256": "b9be61b07e6beb124e08e67c981c0073a32919bed0331738949ec56715f442b5"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-cert-period-lengths-md.json",
+      "id": "snap.state.opt.cert-period-lengths.md",
+      "sha256": "929f834a10e79ab3e9391dd060bf0da868570c512265ddf0b8c8adafe3e62dd1"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-child-support-disq-md.json",
+      "id": "snap.state.opt.child-support-disq.md",
+      "sha256": "c86866d236be4a7420f823cec07173f452a88d5c4ff6c426de8ba944affa1daf"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-child-support-treatment-md.json",
+      "id": "snap.state.opt.child-support-treatment.md",
+      "sha256": "fa4093bbe6c396810781cd471f4cda57e4e27c02ee912dff243bc82eda24ed1c"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-comparable-disq-md.json",
+      "id": "snap.state.opt.comparable-disq.md",
+      "sha256": "3b69354899decf340719129516f7709f9945188c473732718d897adc7991c344"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-drug-felony-md.json",
+      "id": "snap.state.opt.drug-felony.md",
+      "sha256": "493d40c227a45be702f9ae7014cf933f0e0113b3bc3daa30eb240d23cadcbba6"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-et-programs-md.json",
+      "id": "snap.state.opt.et-programs.md",
+      "sha256": "d37c5e943bfb9279f3332a162f6af15be6a4b3b84acfdb71bad8170f005c9b4b"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-program-admin-md.json",
+      "id": "snap.state.opt.program-admin.md",
+      "sha256": "d8d85a3ec224d1103422a0121ce603d4265e0bf05af5bf79505c7b360bc519c7"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-reporting-md.json",
+      "id": "snap.state.opt.reporting.md",
+      "sha256": "b44994dfbd74969bbb7698b46efad58adcc50ab133591edfcccfb3771847efab"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-tba-md.json",
+      "id": "snap.state.opt.tba.md",
+      "sha256": "8777d2b689bcd92c1059b186ceb2c491289dcb0f95e614e4053b068ad69029ba"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-utility-treatment-md.json",
+      "id": "snap.state.opt.utility-treatment.md",
+      "sha256": "99f77db089afa25d9fd95d22542c00d9f00fecb4ed6b1ef4b1703296580250fb"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-work-disq-household-md.json",
+      "id": "snap.state.opt.work-disq-household.md",
+      "sha256": "9cc2e018dc371327bf140795b4f1b8971f2870082edd2b6b4d23b874d103b07d"
+    },
+    {
+      "path": "MD/snap/snap-state-opt-work-disq-period-md.json",
+      "id": "snap.state.opt.work-disq-period.md",
+      "sha256": "9fc36ad07d16a9f875cc58ed50df97abca2299bd440a33a4370c10ac5640fb3e"
+    },
+    {
+      "path": "MD/snap/snap-state-phone-allowance-md.json",
+      "id": "snap.state.phone-allowance.md",
+      "sha256": "077cdc88a1c584b68cce3eea834dd4248790c7807d39abb7f323b20fb77d5571"
+    },
+    {
+      "path": "MD/snap/snap-state-sua-md.json",
+      "id": "snap.state.sua.md",
+      "sha256": "fdd4016c9bf8c4511855023e9470f4a98db23b9ad8be49f049e6b80122909cd8"
+    },
+    {
+      "path": "ME/snap/snap-state-hcsua-me.json",
+      "id": "snap.state.hcsua.me",
+      "sha256": "546e470e132f8cc5474844c9f1d81556d51770f9ab2edc82a672c89e9bb9f7fe"
+    },
+    {
+      "path": "ME/snap/snap-state-me-fsua-liheap-requires-elderly-disabled.json",
+      "id": "snap.state.me.fsua-liheap-requires-elderly-disabled",
+      "sha256": "c925201cf4da2af0ac7021c305dd53114b6f08fee0879b7d4d07ffcc69008992"
+    },
+    {
+      "path": "ME/snap/snap-state-me-recert-interview-waived-elderly-disabled.json",
+      "id": "snap.state.me.recert-interview-waived-elderly-disabled",
+      "sha256": "91a08a19e81262bbd4184f6ce4f1a605229c580e27232f614344197c5a89336b"
+    },
+    {
+      "path": "ME/snap/snap-state-me-six-month-report-exempt-elderly-disabled.json",
+      "id": "snap.state.me.six-month-report-exempt-elderly-disabled",
+      "sha256": "6dc144c68927611e49ef3bee9b9061b070e8c4eed014200c94bafa5277d3c43d"
+    },
+    {
+      "path": "ME/snap/snap-state-me-standard-deduction-hh4.json",
+      "id": "snap.state.me.standard-deduction-hh4",
+      "sha256": "c059730693e04c7268bae78e7c317a1acba0effaa02e29526d7acab316e6c9ad"
+    },
+    {
+      "path": "ME/snap/snap-state-me-state-funded-snap-over-asset-limit.json",
+      "id": "snap.state.me.state-funded-snap-over-asset-limit",
+      "sha256": "03ad235e0807f5f958a5d56281f7ad0eb2515789ab3752044fc853817d568234"
+    },
+    {
+      "path": "ME/snap/snap-state-me-supplement-days.json",
+      "id": "snap.state.me.supplement-days",
+      "sha256": "b246dc54907de32720215c60e484b0c28fbfb5b4eaff5649a85f3a99ce931763"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-bbce-gross-pct-me.json",
+      "id": "snap.state.opt.bbce-gross-pct.me",
+      "sha256": "31274bff98496e2f211ce671dec7cf296b286c7157ad4accffec8d7ef785b83f"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-bbce-me.json",
+      "id": "snap.state.opt.bbce.me",
+      "sha256": "458b2550f8b8fa52134e1aca18a7c8689bfe595e9e7716637ea7e0f2a4f2d070"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-cert-period-lengths-me.json",
+      "id": "snap.state.opt.cert-period-lengths.me",
+      "sha256": "734e6480c3513d3b53bb641dcd4c122e49da590158532e5dfcda828b842f1c9e"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-child-support-disq-me.json",
+      "id": "snap.state.opt.child-support-disq.me",
+      "sha256": "a89f213f385aeee12e17eebbd2250fe0b049b1b4090b5762deb9dbe8544b2eb9"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-child-support-treatment-me.json",
+      "id": "snap.state.opt.child-support-treatment.me",
+      "sha256": "7735e2fff6e41d33cecd4c7e68a7b7814dcc7e0e04b8d6f53be8bb2d382cb417"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-comparable-disq-me.json",
+      "id": "snap.state.opt.comparable-disq.me",
+      "sha256": "fc53607d0976d12349af62b54d4a5a4987b70d0e31566bca73f8efe2440ea9d2"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-drug-felony-me.json",
+      "id": "snap.state.opt.drug-felony.me",
+      "sha256": "9a1e38331f1b44ef5015ea093b97831b3c48e749d3862a8c26011b134fbda6b1"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-et-programs-me.json",
+      "id": "snap.state.opt.et-programs.me",
+      "sha256": "a5501b22f8405879d0ee0e312fc9d865133ec7db15c308f31e22e94ea1307eb0"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-program-admin-me.json",
+      "id": "snap.state.opt.program-admin.me",
+      "sha256": "7d5f4ac89d993c1fbcf45035ba271882eee882ee77d8f23ce4493c7a32277dfd"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-reporting-me.json",
+      "id": "snap.state.opt.reporting.me",
+      "sha256": "78af0b87f8dd4e5c20432c479f0fac689554cd5c5f8a3e94260a4a70bff32d8a"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-tba-me.json",
+      "id": "snap.state.opt.tba.me",
+      "sha256": "2badb3e0a111112938f84571eaf1b2ac7014a04a3d2ec719ea1e1138d832b999"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-utility-treatment-me.json",
+      "id": "snap.state.opt.utility-treatment.me",
+      "sha256": "e4d0005a39fa4d62733cac0adb14faddd3a139414674cebd337326de5087cf44"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-work-disq-household-me.json",
+      "id": "snap.state.opt.work-disq-household.me",
+      "sha256": "1d8f4bbc829ef0150a158ba911340fcf1af110616a1c64df4bcaf036690ad466"
+    },
+    {
+      "path": "ME/snap/snap-state-opt-work-disq-period-me.json",
+      "id": "snap.state.opt.work-disq-period.me",
+      "sha256": "99b20d4fe4c329c7ae521411dc8b557ae2ac064bb2b1ef094a54a9d2cc1ae151"
+    },
+    {
+      "path": "ME/snap/snap-state-phone-allowance-me.json",
+      "id": "snap.state.phone-allowance.me",
+      "sha256": "9b8c320efbf32bf6167996ca523134cd790fe9465e8755da133f8cd50572dd93"
+    },
+    {
+      "path": "ME/snap/snap-state-sua-me.json",
+      "id": "snap.state.sua.me",
+      "sha256": "0ee2e5a519086fed612b6985985e2fecc8e697154ae5813a1e673fbed465935a"
+    },
+    {
+      "path": "MI/snap/snap-state-opt-bbce-gross-pct-mi.json",
+      "id": "snap.state.opt.bbce-gross-pct.mi",
+      "sha256": "b19604c39511d4b9b79006de300a01cf659201a4ac5f323c6c799febb4a9c7a2"
+    },
+    {
+      "path": "MN/chip/chip-mn-income-limit-percent-fcep.json",
+      "id": "chip.mn.income-limit-percent.fcep",
+      "sha256": "e1fd5f3720f9a976dd695e2fa98b266f6c809638789044f1a56005346f6f3806"
+    },
+    {
+      "path": "MN/medicaid/medicaid-mn-income-limit-percent-adult-without-children.json",
+      "id": "medicaid.mn.income-limit-percent.adult-without-children",
+      "sha256": "46cacef7fa3eb95c9b969600f2110ad093aa6276a3d004bd49350e6f43f7c224"
+    },
+    {
+      "path": "MN/medicaid/medicaid-mn-income-limit-percent-children-2-to-18.json",
+      "id": "medicaid.mn.income-limit-percent.children-2-to-18",
+      "sha256": "f7d584eb4a641af241122c34155a24f31567f2623fba260eefcc0e1eef9e8fcd"
+    },
+    {
+      "path": "MN/medicaid/medicaid-mn-income-limit-percent-infants-under-2.json",
+      "id": "medicaid.mn.income-limit-percent.infants-under-2",
+      "sha256": "30e2259a5551f4d035581ae003d5404df02cedbfd095d0880241e0acf26a27e4"
+    },
+    {
+      "path": "MN/medicaid/medicaid-mn-income-limit-percent-parent-caretaker.json",
+      "id": "medicaid.mn.income-limit-percent.parent-caretaker",
+      "sha256": "371442cc7eda066bc055df13c906ccfef3c86690cf009d716865fc8db45c2024"
+    },
+    {
+      "path": "MN/medicaid/medicaid-mn-income-limit-percent-pregnant.json",
+      "id": "medicaid.mn.income-limit-percent.pregnant",
+      "sha256": "b3a40582239fce74c30118172514bc67061940a71cd9b755b40499b3f3877fa5"
+    },
+    {
+      "path": "MN/medicaid/medicaid-mn-income-limit-percent-young-adults-19-to-20.json",
+      "id": "medicaid.mn.income-limit-percent.young-adults-19-to-20",
+      "sha256": "f9924c3c3b782cc8b1b385cd46d5074d044935d5b68154e527ca2d52d6a43acf"
+    },
+    {
+      "path": "MN/snap/snap-state-opt-bbce-gross-pct-mn.json",
+      "id": "snap.state.opt.bbce-gross-pct.mn",
+      "sha256": "b06a0a2dbc2eaaafa820d6b4a2e17ae968f3ee7ce69cff880b5b3a3d02b5c649"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-bbce-mo.json",
+      "id": "snap.state.opt.bbce.mo",
+      "sha256": "11586b6f46097316575e2d9481e31b87845447204930771de469f46d5ccc1058"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-cert-period-lengths-mo.json",
+      "id": "snap.state.opt.cert-period-lengths.mo",
+      "sha256": "b2bca37cf58b427569c0cbc8d52bc5886ffe4bb880f946e8dd4b1c5e58a0c8ea"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-child-support-disq-mo.json",
+      "id": "snap.state.opt.child-support-disq.mo",
+      "sha256": "3b34ea10890899e2df02249275374468761ba384ff5442858da27874ff8194e5"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-child-support-treatment-mo.json",
+      "id": "snap.state.opt.child-support-treatment.mo",
+      "sha256": "7c4e6a264b9501e0ffa77ab2c3739c672e693c2f90983230eaf1659512a85a06"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-comparable-disq-mo.json",
+      "id": "snap.state.opt.comparable-disq.mo",
+      "sha256": "8521e9f0718a579fc0b693fe41bcc21084b89a3866578948e5f7fc95f17f6628"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-drug-felony-mo.json",
+      "id": "snap.state.opt.drug-felony.mo",
+      "sha256": "2d51a6db4ba80eee7f87c63047fc18c335d3d792b4335d749ecf5a35acd16225"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-et-programs-mo.json",
+      "id": "snap.state.opt.et-programs.mo",
+      "sha256": "0a18d2575b332bfb6a9619ded939199924fda5140d243370e1dc141536c7c14b"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-program-admin-mo.json",
+      "id": "snap.state.opt.program-admin.mo",
+      "sha256": "d928166adda4aa32a598f77c0a763dd172976fb08cee463b31a92da4bd9564db"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-reporting-mo.json",
+      "id": "snap.state.opt.reporting.mo",
+      "sha256": "b83b63bb21d07c2a134ef619b277fb98b8a00159a8df3e34cc2b0d3ad98162eb"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-tba-mo.json",
+      "id": "snap.state.opt.tba.mo",
+      "sha256": "4769115181318509c3e2a1776d4046292b164742b7e5ba275fc0b98b8660bfc2"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-utility-treatment-mo.json",
+      "id": "snap.state.opt.utility-treatment.mo",
+      "sha256": "7bd7504540d5386a5bd4fe892bba347eba24bdaf81d31c0eafc6ebf3720cff82"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-work-disq-household-mo.json",
+      "id": "snap.state.opt.work-disq-household.mo",
+      "sha256": "55de6d9c4f8f8471097a0d03f86c2727929cd68dabb48fc49442f44fbb63c587"
+    },
+    {
+      "path": "MO/snap/snap-state-opt-work-disq-period-mo.json",
+      "id": "snap.state.opt.work-disq-period.mo",
+      "sha256": "e1e4ec8d7237d22b80d09c0f40099bddfae594c0b76063da9c2b0a7a1a3dfe4b"
+    },
+    {
+      "path": "MT/snap/snap-state-opt-bbce-gross-pct-mt.json",
+      "id": "snap.state.opt.bbce-gross-pct.mt",
+      "sha256": "d7ff5250439db71000bd6600e02c97126abbd3b94495e289505b845df2688257"
+    },
+    {
+      "path": "NC/snap/snap-state-opt-bbce-gross-pct-nc.json",
+      "id": "snap.state.opt.bbce-gross-pct.nc",
+      "sha256": "a08aca4c4b1bf887cd5632f0c6029ba0ff7226a0194cfc66ab2fe67a8c1722e0"
+    },
+    {
+      "path": "ND/snap/snap-state-opt-bbce-gross-pct-nd.json",
+      "id": "snap.state.opt.bbce-gross-pct.nd",
+      "sha256": "038dce3d548dc4143b1aaadd82185c65fc6098779605cff9d659055e7d2a9765"
+    },
+    {
+      "path": "NE/snap/snap-state-opt-bbce-gross-pct-ne.json",
+      "id": "snap.state.opt.bbce-gross-pct.ne",
+      "sha256": "c358b2582cfd79cb6536ba8e06aa151b9a6b1ec4a8d8818e25294e61e8b05ebf"
+    },
+    {
+      "path": "NH/snap/snap-state-opt-bbce-gross-pct-nh.json",
+      "id": "snap.state.opt.bbce-gross-pct.nh",
+      "sha256": "9bc8c67fc03928368bcd46c376f062a428538919e378de7072069b41bacdc382"
+    },
+    {
+      "path": "NJ/snap/snap-state-nj-cert-period-min-months.json",
+      "id": "snap.state.nj.cert-period-min-months",
+      "sha256": "131f4fd5583d7b46823bab6c268de08dc65829ef6b3bedd182f98c22c24e6b2c"
+    },
+    {
+      "path": "NJ/snap/snap-state-nj-change-report-days.json",
+      "id": "snap.state.nj.change-report-days",
+      "sha256": "946144f8d66af8d0d11d41049cb57b410723602684beb5e54eb157035b7b8a10"
+    },
+    {
+      "path": "NJ/snap/snap-state-nj-interim-earned-change-cents.json",
+      "id": "snap.state.nj.interim-earned-change-cents",
+      "sha256": "19cb0dc9bbc026d610285202ec719747c9b31422444694795a60932b3991788d"
+    },
+    {
+      "path": "NJ/snap/snap-state-nj-interim-unearned-change-cents.json",
+      "id": "snap.state.nj.interim-unearned-change-cents",
+      "sha256": "464ec0a8a0c6acc7b5c08d846c5429e71abadf8c5dfd04a42c5705f66191fcd5"
+    },
+    {
+      "path": "NJ/snap/snap-state-nj-liheap-route-without-elderly-disabled.json",
+      "id": "snap.state.nj.liheap-route-without-elderly-disabled",
+      "sha256": "33a2f4a9da9bfdda60167549c383085036392193a4faff49402dafee2f5a5da4"
+    },
+    {
+      "path": "NJ/snap/snap-state-nj-resource-limit-elderly.json",
+      "id": "snap.state.nj.resource-limit-elderly",
+      "sha256": "5e0f5285adfe21e59fec5b0628aadd93c47e2a0b0a4d02d874bce4959aa6e96e"
+    },
+    {
+      "path": "NJ/snap/snap-state-nj-resource-limit-general.json",
+      "id": "snap.state.nj.resource-limit-general",
+      "sha256": "dc2dd37b6d11e0bb5de157edde93b1baf55dc6b4316cab4f0ad06abf33879bbd"
+    },
+    {
+      "path": "NJ/snap/snap-state-nj-simplified-reporting-cert-months.json",
+      "id": "snap.state.nj.simplified-reporting-cert-months",
+      "sha256": "57db218d5233a7e6702fcf2364d1ab6111199419a026878f04e9d5cff4904a1a"
+    },
+    {
+      "path": "NJ/snap/snap-state-nj-simplified-reporting-elderly-cert-months.json",
+      "id": "snap.state.nj.simplified-reporting-elderly-cert-months",
+      "sha256": "f63a1401c2719096a99d5eab4cd2769e4d7d57f42c15c51b988541a87ff2f7fe"
+    },
+    {
+      "path": "NJ/snap/snap-state-nj-sua-update-method.json",
+      "id": "snap.state.nj.sua-update-method",
+      "sha256": "3a50920ad0b3768683427c582cd90a6b0e3e8eb5e82aeca26471e5ae7eb0e4f6"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-bbce-gross-pct-nj.json",
+      "id": "snap.state.opt.bbce-gross-pct.nj",
+      "sha256": "44a81cbd118fd0362dcd3fb958926e27edbc58f15da9e20753211d43e7719db4"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-bbce-nj.json",
+      "id": "snap.state.opt.bbce.nj",
+      "sha256": "366e6c03bf92f41d71fb4cdeeff095471ce3f0a7c469fbc37707f976d1511a0c"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-cert-period-lengths-nj.json",
+      "id": "snap.state.opt.cert-period-lengths.nj",
+      "sha256": "8eddb7a77f9779dafa6357f3ed7578faaba6eda098957639bef493756d4a7674"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-child-support-disq-nj.json",
+      "id": "snap.state.opt.child-support-disq.nj",
+      "sha256": "5b6f7654e7a3847fd73ab3d8a96bc88d67c95c185bfd47a460167f4e3b8bb0a2"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-child-support-treatment-nj.json",
+      "id": "snap.state.opt.child-support-treatment.nj",
+      "sha256": "3945d6b7d5c6a84d793cf5b635cd04234a99b328b0149d2a6d6b7a48fd0fbad1"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-comparable-disq-nj.json",
+      "id": "snap.state.opt.comparable-disq.nj",
+      "sha256": "0d35038775757e20c5717288fa935ff5e9f103baabfe4a6a50297ced915fa343"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-drug-felony-nj.json",
+      "id": "snap.state.opt.drug-felony.nj",
+      "sha256": "b4322d79c880f2294695f36b413d19067a14aaaae2f2fe00ad2c650c3045c2ff"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-et-programs-nj.json",
+      "id": "snap.state.opt.et-programs.nj",
+      "sha256": "79aef1c7f5e429a30f124bf0f4b46e744b93dfca40e6441d724db9e6aaa71a77"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-program-admin-nj.json",
+      "id": "snap.state.opt.program-admin.nj",
+      "sha256": "7827306f054f4d4b2de003fca07193254a4a65d328157c1e7aedf0a4b76ba476"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-reporting-nj.json",
+      "id": "snap.state.opt.reporting.nj",
+      "sha256": "fc89d9205ff973281cdb8a7706331ce6d9dbaa4991dcd6c04481f5af8105a542"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-tba-nj.json",
+      "id": "snap.state.opt.tba.nj",
+      "sha256": "7135b0123dd3e4ab10fd1578ce43aa28d87fde3085baea503a01f8184733422a"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-utility-treatment-nj.json",
+      "id": "snap.state.opt.utility-treatment.nj",
+      "sha256": "b204eb2ba3a3595273f6ef68587e44b69b1cd741827f1081a1ef540e34654a67"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-work-disq-household-nj.json",
+      "id": "snap.state.opt.work-disq-household.nj",
+      "sha256": "763b2a3fb56b7b59d4361fb5336cf455dbc91c1156c926d4e6ae201f119bb753"
+    },
+    {
+      "path": "NJ/snap/snap-state-opt-work-disq-period-nj.json",
+      "id": "snap.state.opt.work-disq-period.nj",
+      "sha256": "ee5a2abfaff353ac7a619043a0c2cb45d13e3312dea4a96a39ea9ae1f2e07549"
+    },
+    {
+      "path": "NM/snap/snap-state-opt-bbce-gross-pct-nm.json",
+      "id": "snap.state.opt.bbce-gross-pct.nm",
+      "sha256": "17102a33580dae5085a37d651b83cc65824fc104d906b5a464abc79d4a995a1b"
+    },
+    {
+      "path": "NV/snap/snap-state-opt-bbce-gross-pct-nv.json",
+      "id": "snap.state.opt.bbce-gross-pct.nv",
+      "sha256": "ff909d1f2fee348c5ab5029a309846384308b2239e68c7f31650283dcb396c93"
+    },
+    {
+      "path": "NY/snap/snap-state-hcsua-nassau-suffolk.json",
+      "id": "snap.state.hcsua-nassau-suffolk",
+      "sha256": "5a7243b3ed8eb823c39b6d96679d822e2042e942f094d3c8e7da02e5b1bf0b14"
+    },
+    {
+      "path": "NY/snap/snap-state-hcsua-ny.json",
+      "id": "snap.state.hcsua.ny",
+      "sha256": "8a0c80ea25746b1ffae576357fced93cca1c095fecfcc1622b78ecb91cee67da"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-cert-period-elderly-disabled-months.json",
+      "id": "snap.state.ny.cert-period-elderly-disabled-months",
+      "sha256": "996bb2c0c57f0f8c58d595e4d35c2b2124ebcedaddcb6e5abd257656b471ac69"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-cert-period-stable-months.json",
+      "id": "snap.state.ny.cert-period-stable-months",
+      "sha256": "d90b407085261c60a526c2071d2ad0c0204045f81ec9c99a28ed1f640eb0520b"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-change-report-days.json",
+      "id": "snap.state.ny.change-report-days",
+      "sha256": "4a9c1072845ca0573249b3683498bc4761ce971966ea15ee4cb813b30f8327bf"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-change-report-earned-cents.json",
+      "id": "snap.state.ny.change-report-earned-cents",
+      "sha256": "c31a10b5b55af75c41dafb09cbff3e64fa25e81fc4389e9a212f1f3aff1590a2"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-change-report-private-unearned-cents.json",
+      "id": "snap.state.ny.change-report-private-unearned-cents",
+      "sha256": "a526ab7362390f1358dd0882728132731f3719d3ea3dea70dafc04f1b9cf3468"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-change-report-public-unearned-cents.json",
+      "id": "snap.state.ny.change-report-public-unearned-cents",
+      "sha256": "622fdf770caefec321e65cc0abe5303380deaa2d655d09b3d0e7185a5d5a586c"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-change-report-utility-cents.json",
+      "id": "snap.state.ny.change-report-utility-cents",
+      "sha256": "a336a839373bc229c4f69de7f3150626a2a731f51c33b83e1722fe850cbda102"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-expedited-gross-income-cents.json",
+      "id": "snap.state.ny.expedited-gross-income-cents",
+      "sha256": "ed93e2cf4a2a432d2e62d0aaba9b2c372f1c07beb425bd3756956326d2068fba"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-expedited-liquid-resources-cents.json",
+      "id": "snap.state.ny.expedited-liquid-resources-cents",
+      "sha256": "fc0e4caacb1728351019de3d9770f8520c3376e9692b1018fbac2114562f6a9e"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-liheap-route-without-elderly-disabled.json",
+      "id": "snap.state.ny.liheap-route-without-elderly-disabled",
+      "sha256": "23b18aba0817945eac076395fce95dd592936ba7a4b48851e7957b47e778840d"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-recert-timely-day.json",
+      "id": "snap.state.ny.recert-timely-day",
+      "sha256": "83038c8a9cc4a85716857ad39b32f978c3b006c40dea4853614fd74dd1fb4665"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-resource-limit-elderly.json",
+      "id": "snap.state.ny.resource-limit-elderly",
+      "sha256": "55980154578e1a4d4c7b7b07783a23d90af992ec42f0919b0792e1d16118dfc4"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-resource-limit-general.json",
+      "id": "snap.state.ny.resource-limit-general",
+      "sha256": "39ab0138dfa5d20bd1fa49c34d65908501625d01e0bd4a2ca21a11393be1b0d8"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-six-month-reporting-cert-months.json",
+      "id": "snap.state.ny.six-month-reporting-cert-months",
+      "sha256": "023cdcfd66b29d2f67f8f990fdbd80984bdb6a44d2649fb86caf57f2b063d497"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-vehicle-value-threshold.json",
+      "id": "snap.state.ny.vehicle-value-threshold",
+      "sha256": "8978c373d9e1014cfb9153032ab054e4f9bad16a69991bab4349b606e2b04391"
+    },
+    {
+      "path": "NY/snap/snap-state-ny-verification-days-initial.json",
+      "id": "snap.state.ny.verification-days-initial",
+      "sha256": "f1c02aeabfebbdb1250d7eb56f50dd1d457805aad8c270a84283699b62cf4809"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-bbce-gross-pct-depcare.json",
+      "id": "snap.state.opt.bbce-gross-pct-depcare",
+      "sha256": "8563c1c0030a831da8dfb8365ee4365909877d5394139aeb77f53286f262b6a8"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-bbce-gross-pct-earned.json",
+      "id": "snap.state.opt.bbce-gross-pct-earned",
+      "sha256": "335567272df68e8a88214c0e48b095f6fb66341ffd6a5d022039d77f56c82ec9"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-bbce-ny.json",
+      "id": "snap.state.opt.bbce.ny",
+      "sha256": "a1678e0bcc755b3f030b5fbcca281265db9f9ec9acdbf2ffaeb69611856b7048"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-cert-period-lengths-ny.json",
+      "id": "snap.state.opt.cert-period-lengths.ny",
+      "sha256": "379251f8dec0deb560e1ffd361c8d607a11baae0d3694e27d66d9e425886a5f2"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-child-support-disq-ny.json",
+      "id": "snap.state.opt.child-support-disq.ny",
+      "sha256": "aa928f05cba0aac4f4b686f9cb9730cce8bdf6d1c2166e4d612284b4d83772b9"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-child-support-treatment-ny.json",
+      "id": "snap.state.opt.child-support-treatment.ny",
+      "sha256": "17b11bd4b55731f51b435ad07cbbc182bfb23a0073ffc76bfc8cdc42e2664832"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-comparable-disq-ny.json",
+      "id": "snap.state.opt.comparable-disq.ny",
+      "sha256": "b015e9cfc034a2c6f00916c595684fdf600a513cb3e93d9cb637f1c6e610bce2"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-drug-felony-ny.json",
+      "id": "snap.state.opt.drug-felony.ny",
+      "sha256": "873bd785f732d302d2a269f646cb5fd4aeba3050b4acbbf83bbd26e7e93544d7"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-et-programs-ny.json",
+      "id": "snap.state.opt.et-programs.ny",
+      "sha256": "d583efd9f1d3868822a515f9663ad108a5dbef71329b2a47d1bb48941d9007f5"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-program-admin-ny.json",
+      "id": "snap.state.opt.program-admin.ny",
+      "sha256": "bf726c0fa40e1b5481b8ca91b61d1475e25ab7ef040c40416fc88a88a43349bd"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-reporting-ny.json",
+      "id": "snap.state.opt.reporting.ny",
+      "sha256": "ebdc30455b6c113c93689fa15ba79c81b2dd6df5e6fc058db01a19450b653068"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-tba-ny.json",
+      "id": "snap.state.opt.tba.ny",
+      "sha256": "0c0c87cc9db7f527898995a27f3e2454be7f3b8c6fa2ba3356bbf15db58035b3"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-utility-treatment-ny.json",
+      "id": "snap.state.opt.utility-treatment.ny",
+      "sha256": "1cf84e9e3f4f3c2735ae156ebf4c62e85aecb9c5f73c0a8ff70bbee13c9687a2"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-work-disq-household-ny.json",
+      "id": "snap.state.opt.work-disq-household.ny",
+      "sha256": "6be6f9d17a1666d5e3045aac76e1b614e0a2bb868517f79606afb42979ef2066"
+    },
+    {
+      "path": "NY/snap/snap-state-opt-work-disq-period-ny.json",
+      "id": "snap.state.opt.work-disq-period.ny",
+      "sha256": "ec0ceab687997a879e72d3d4461d5cdb29f84ce3b5a4102ff29b45bf5c093240"
+    },
+    {
+      "path": "NY/snap/snap-state-phone-allowance-nassau-suffolk.json",
+      "id": "snap.state.phone-allowance-nassau-suffolk",
+      "sha256": "1dd49d25c6e235b50b80255cd16b70f557240a73d009ab6372610ca7f505e7c5"
+    },
+    {
+      "path": "NY/snap/snap-state-phone-allowance-ny.json",
+      "id": "snap.state.phone-allowance.ny",
+      "sha256": "bbdfb75b677a1a80331eb6cf40488c129109501b40621f74c289aa5460a12d6b"
+    },
+    {
+      "path": "NY/snap/snap-state-sua-nassau-suffolk.json",
+      "id": "snap.state.sua-nassau-suffolk",
+      "sha256": "c40669cfff42a22466f62aed124d902bd286292b34644b560db5477ecdba1acc"
+    },
+    {
+      "path": "NY/snap/snap-state-sua-ny.json",
+      "id": "snap.state.sua.ny",
+      "sha256": "5d28917f1f7d4d439ce948edd4780c3e0e788f6b04e6e9a2f4cb452e8b0eaf60"
+    },
+    {
+      "path": "NYC/snap/snap-state-hcsua-nyc.json",
+      "id": "snap.state.hcsua.nyc",
+      "sha256": "bebb29261d6ae0888186c26a9c1736766f5ece0985e473ea34fcf6a905af7f8b"
+    },
+    {
+      "path": "NYC/snap/snap-state-phone-allowance-nyc.json",
+      "id": "snap.state.phone-allowance.nyc",
+      "sha256": "16cfc41f0855fb2906d9561560532e7d441e7c08bd3dbe9e001e20b2e19d28e0"
+    },
+    {
+      "path": "NYC/snap/snap-state-sua-nyc.json",
+      "id": "snap.state.sua.nyc",
+      "sha256": "7c79678cf0d84a89c09dd875a41ac57f408ccb768853d4b6338ebd956b1ba238"
+    },
+    {
+      "path": "OK/snap/snap-state-opt-bbce-gross-pct-ok.json",
+      "id": "snap.state.opt.bbce-gross-pct.ok",
+      "sha256": "9de0192da722693ecaa0422d1b6cc2a98decbe898bb1e1df9adef2e63ac349f6"
+    },
+    {
+      "path": "OR/snap/snap-state-opt-bbce-gross-pct-or.json",
+      "id": "snap.state.opt.bbce-gross-pct.or",
+      "sha256": "90128a1a434188fe89c7c45fa0914fc01e0649c79a025eaf7cfbbfc85076870d"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-bbce-gross-pct-pa.json",
+      "id": "snap.state.opt.bbce-gross-pct.pa",
+      "sha256": "78471fc244a81e8fd1f029117e7f2a9532c0f4d0f54ab370fed404f8726797b5"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-bbce-pa.json",
+      "id": "snap.state.opt.bbce.pa",
+      "sha256": "930df9c0fc97f1987d5ed9be65ceb34d4abcc1d7867959ca53e26f816cf35210"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-cert-period-lengths-pa.json",
+      "id": "snap.state.opt.cert-period-lengths.pa",
+      "sha256": "1973594b26f8f59b0fd1a2215047a798fd178e5619af7ba7785adef743a5ae7c"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-child-support-disq-pa.json",
+      "id": "snap.state.opt.child-support-disq.pa",
+      "sha256": "96f1cab1d787d4981d9fb9c8051a3036c5abdb43a464cd7aa1694503da2a34d4"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-child-support-treatment-pa.json",
+      "id": "snap.state.opt.child-support-treatment.pa",
+      "sha256": "8364e418191f5185afbdd908ec833be9443fceb628472a86d2875d2c9c41a3ab"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-comparable-disq-pa.json",
+      "id": "snap.state.opt.comparable-disq.pa",
+      "sha256": "95fdd308603d5bdc52dc94c4d966936c484ef5a1bd6b212c45c290a36d200a2c"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-drug-felony-pa.json",
+      "id": "snap.state.opt.drug-felony.pa",
+      "sha256": "30130966b9083995ed108aa27e564d2d2ee8c55a262bf75ed977aa764518d713"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-et-programs-pa.json",
+      "id": "snap.state.opt.et-programs.pa",
+      "sha256": "f003e43fbaf870d902877722213b48d271fe254d0e6a571dbaff10adfa3330b4"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-program-admin-pa.json",
+      "id": "snap.state.opt.program-admin.pa",
+      "sha256": "cc735027332c3e4e13f8dc9b2ffa44aee7decc351b99887643fddd328251ad3a"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-reporting-pa.json",
+      "id": "snap.state.opt.reporting.pa",
+      "sha256": "9e857883c24a53c305237e2c6d9193324b79faad3945774da540ecb0eba259b3"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-tba-pa.json",
+      "id": "snap.state.opt.tba.pa",
+      "sha256": "db2a02b29f654e9f3fbe5e83ad10670cabe19aac32dd9cba19e4435e9d40fc2d"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-utility-treatment-pa.json",
+      "id": "snap.state.opt.utility-treatment.pa",
+      "sha256": "960a81fd2befcb7130de70da2dc1cd3f1e5c0109e5837519f648db621c21b4fc"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-work-disq-household-pa.json",
+      "id": "snap.state.opt.work-disq-household.pa",
+      "sha256": "70d4e37057cf3f6b7906a2d34801db92311f77b34d8b9cb7b136063944c85182"
+    },
+    {
+      "path": "PA/snap/snap-state-opt-work-disq-period-pa.json",
+      "id": "snap.state.opt.work-disq-period.pa",
+      "sha256": "6e32bdafd096ae008a3d2e3ced17f94d273a518f0f2e334eebacc812679bdbdb"
+    },
+    {
+      "path": "PA/snap/snap-state-pa-claim-collection-min.json",
+      "id": "snap.state.pa.claim-collection-min",
+      "sha256": "0654e4d64f5d91cece04a9f7062e4a5e8ad2d0608debb9cd772c078d3ed027e5"
+    },
+    {
+      "path": "PA/snap/snap-state-pa-claim-lookback-months.json",
+      "id": "snap.state.pa.claim-lookback-months",
+      "sha256": "8a13e26ce9d93af6f63d5fb0490aee87d4de3cc1681be480b9f9c07b359cb5d4"
+    },
+    {
+      "path": "PA/snap/snap-state-pa-et-exempt-remote-hours.json",
+      "id": "snap.state.pa.et-exempt-remote-hours",
+      "sha256": "f79fabf9f0e9f9c552b1ea688a1a4c3a1bd3433de26e6b14123729780e5f1962"
+    },
+    {
+      "path": "PA/snap/snap-state-pa-homeless-shelter-allowance.json",
+      "id": "snap.state.pa.homeless-shelter-allowance",
+      "sha256": "f34397bbff8662c9e4bce75451a653c054449847bd0257c157d4041174b60fc4"
+    },
+    {
+      "path": "PA/snap/snap-state-pa-liheap-route-without-elderly-disabled.json",
+      "id": "snap.state.pa.liheap-route-without-elderly-disabled",
+      "sha256": "c7229b2cf48877ac2524f33ce634107195418783709713fa35243030bca546f0"
+    },
+    {
+      "path": "PA/snap/snap-state-pa-monthly-reporting-cert-months.json",
+      "id": "snap.state.pa.monthly-reporting-cert-months",
+      "sha256": "98128c2ab8640afd80f9a1949bca8b8f59df1cd3550cdea618b935055b5717b6"
+    },
+    {
+      "path": "PA/snap/snap-state-pa-phone-allowance.json",
+      "id": "snap.state.pa.phone-allowance",
+      "sha256": "3910fe08e027e06706361c209a8fe83f3bd2b2d7a5097a87e845779046c76c0f"
+    },
+    {
+      "path": "PA/snap/snap-state-pa-recert-verification-days.json",
+      "id": "snap.state.pa.recert-verification-days",
+      "sha256": "ba4fd132d2765358fc988e0cf687a2bc2a2388a6920d2b9d0f057b7fa4e3cf13"
+    },
+    {
+      "path": "PA/snap/snap-state-pa-sua-heating.json",
+      "id": "snap.state.pa.sua-heating",
+      "sha256": "ceceadf2786726a363ae42e45e934b1a8b49e17d43c860c54bb3b69ae79d0cf8"
+    },
+    {
+      "path": "PA/snap/snap-state-pa-sua-nonheating.json",
+      "id": "snap.state.pa.sua-nonheating",
+      "sha256": "7a914d5955579d0e8e681e76248f05a9730556656e2516917afa8122818271d7"
+    },
+    {
+      "path": "RI/snap/snap-state-opt-bbce-gross-pct-ri.json",
+      "id": "snap.state.opt.bbce-gross-pct.ri",
+      "sha256": "26b2dd2f5d0c8af6d6c54ac4b2a9360a9076214f1ef0c25fcacf7cc981015afd"
+    },
+    {
+      "path": "SC/snap/snap-state-opt-bbce-gross-pct-sc.json",
+      "id": "snap.state.opt.bbce-gross-pct.sc",
+      "sha256": "0c14caa1c9f01d5cb922bc372c6744c697531394572f6c4ce261e13b1fde6d01"
+    },
+    {
+      "path": "TX/snap/snap-state-opt-bbce-gross-pct-tx.json",
+      "id": "snap.state.opt.bbce-gross-pct.tx",
+      "sha256": "8f8752986599c133c000bbbee50fb6d3d99ebdaf06939e6203795cc964b4a500"
+    },
+    {
+      "path": "US/earned-income-tax-credit/federal-eitc-agi-limit-joint.json",
+      "id": "federal.eitc.agi-limit.joint",
+      "sha256": "01405acc39c97593568854121fbc6b5db200809e383be65b9748f1408b6fe78f"
+    },
+    {
+      "path": "US/earned-income-tax-credit/federal-eitc-agi-limit-nonjoint.json",
+      "id": "federal.eitc.agi-limit.nonjoint",
+      "sha256": "aba6027ce405a56bd04c68504c9c1872b8edfd1bf3ef62a29a8fd25984973627"
+    },
+    {
+      "path": "US/earned-income-tax-credit/federal-eitc-investment-income-limit.json",
+      "id": "federal.eitc.investment-income-limit",
+      "sha256": "61d66b469869d4c5d4e9807a055503335bf16995ef4e206aeb1f9638bd823c35"
+    },
+    {
+      "path": "US/earned-income-tax-credit/federal-eitc-maximum-credit.json",
+      "id": "federal.eitc.maximum-credit",
+      "sha256": "efe360646631a5c615eb8f33d4d4a4b769b9531a5dbcb4794dcac47ead1ebcfc"
+    },
+    {
+      "path": "US/education-credit/education-credit-income-phaseout-joint-end.json",
+      "id": "education-credit.income-phaseout.joint-end",
+      "sha256": "7b37f710b47ad8163db0ad5480f60d2539c1375ee8e1ea6060dd8438e800bc7b"
+    },
+    {
+      "path": "US/education-credit/education-credit-income-phaseout-joint-start.json",
+      "id": "education-credit.income-phaseout.joint-start",
+      "sha256": "42de744999768a04f5b624dc4bc415ef5765d848a95c61593e306c9228fd3165"
+    },
+    {
+      "path": "US/education-credit/education-credit-income-phaseout-single-end.json",
+      "id": "education-credit.income-phaseout.single-end",
+      "sha256": "394ed26b3309ee9590d4f86e3ee708d3754e8a0c2471a3261ad2cc06a6974816"
+    },
+    {
+      "path": "US/education-credit/education-credit-income-phaseout-single-start.json",
+      "id": "education-credit.income-phaseout.single-start",
+      "sha256": "51a4d243a7bae45ee5a850e4efb2fe4891cd42bfd613bbdc4f47029596a6e20b"
+    },
+    {
+      "path": "US/medicaid/medicaid-qc-renewal-noncompliance-receipt-days.json",
+      "id": "medicaid.qc.renewal.noncompliance.receipt-days",
+      "sha256": "77d1db0bb493790e991ffb3e4a4adfc326ea3d45e518e4e1d4d342a7a2aedcf0"
+    },
+    {
+      "path": "US/medicaid/medicaid-qc-renewal-noncompliance-response-days.json",
+      "id": "medicaid.qc.renewal.noncompliance.response-days",
+      "sha256": "1e8e55dfe18f6eae03b6f5c9a961a888b017f2d3d1026dcfa819609bdbc916bd"
+    },
+    {
+      "path": "US/snap/qc-any-element-natures.json",
+      "id": "qc.any-element-natures",
+      "sha256": "e86967c785702a42b8a10b24307991bd3ab1a3b56941f53a5f9d472471e8c39a"
+    },
+    {
+      "path": "US/snap/qc-appeal-federal-match-pct-new-investment-when-state-wins.json",
+      "id": "qc.appeal.federal-match-pct-new-investment-when-state-wins",
+      "sha256": "5beaca139c00ad81f36422de03e929e8c598d466099484915045c0a29db61ce7"
+    },
+    {
+      "path": "US/snap/qc-arbitration-days.json",
+      "id": "qc.arbitration-days",
+      "sha256": "4959bb6ebddb4939644caff9cabe076f02139ced0ed0715a8beb55eb81b6be4b"
+    },
+    {
+      "path": "US/snap/qc-cap-negative-error-trigger-pct.json",
+      "id": "qc.cap.negative-error-trigger-pct",
+      "sha256": "751f93236a124bdde8bb5cebe5dfb677c8a56741d9f51925c91e3932649f6e63"
+    },
+    {
+      "path": "US/snap/qc-cap-not-complete-trigger-pct.json",
+      "id": "qc.cap.not-complete-trigger-pct",
+      "sha256": "c290f6e8da221ca924df4fa3ac4b5aab3cfd50bb39dff608200411e63260ff05"
+    },
+    {
+      "path": "US/snap/qc-cap-payment-error-trigger-pct.json",
+      "id": "qc.cap.payment-error-trigger-pct",
+      "sha256": "f4f17fb76bc6a2d64eddcac5aa37a57c1dc9a148da14e28f0f4e40db19338c02"
+    },
+    {
+      "path": "US/snap/qc-cap-priority-factors.json",
+      "id": "qc.cap.priority-factors",
+      "sha256": "ecc0278fcf1e627c850b3dd2551ef6458134409bb62fc418e57729edbbfb5a0d"
+    },
+    {
+      "path": "US/snap/qc-cap-project-area-report-days.json",
+      "id": "qc.cap.project-area-report-days",
+      "sha256": "ef7eb32cf54c4661c1796e907d8eb090c2c417dd8513e3e64889fcc21d582540"
+    },
+    {
+      "path": "US/snap/qc-cap-update-due-may.json",
+      "id": "qc.cap.update-due-may",
+      "sha256": "dfcb61005fd8e333dd8e5d4b604553ff0d827c84b10979624e6ad06be9c31030"
+    },
+    {
+      "path": "US/snap/qc-cap-update-due-nov.json",
+      "id": "qc.cap.update-due-nov",
+      "sha256": "26696f9743a0786bbfab665f1d0ba72a44e5c525eb23f9032d2c37b90ecf5006"
+    },
+    {
+      "path": "US/snap/qc-corrective-action-plan-days.json",
+      "id": "qc.corrective-action.plan-days",
+      "sha256": "65b21ef67d505dda06aea541eb6ab9f507f439002dc2f74d92ece7fed6d2c028"
+    },
+    {
+      "path": "US/snap/qc-disposition-days.json",
+      "id": "qc.disposition-days",
+      "sha256": "9e9fca00608080b6b4d88fe2c481389dd8bcb47b924260be7e82ff21d7c4fd00"
+    },
+    {
+      "path": "US/snap/qc-fed-active-subsample-floor.json",
+      "id": "qc.fed.active-subsample-floor",
+      "sha256": "abdd82826bb17ac6e464c4a34d320d12721d6ea89744021ad7cdfcfae3d18342"
+    },
+    {
+      "path": "US/snap/qc-fed-active-subsample-ii-formula.json",
+      "id": "qc.fed.active-subsample-ii-formula",
+      "sha256": "ba24fb5fb979e7bb4388e8ca546612c6b6040b9ff86e26620efce1cd437165b9"
+    },
+    {
+      "path": "US/snap/qc-fed-active-subsample-iii-formula.json",
+      "id": "qc.fed.active-subsample-iii-formula",
+      "sha256": "4144a733c585e427f1f5e1b5be9acee908d26054ec6ae06ffcb33a290c5cb538"
+    },
+    {
+      "path": "US/snap/qc-fed-active-subsample-max.json",
+      "id": "qc.fed.active-subsample-max",
+      "sha256": "b9f8eeb3429fa1704a4e8c3cedb763fd1a4dd4a74522fbe11e4fb2522ab5d5c4"
+    },
+    {
+      "path": "US/snap/qc-fed-me-review-interval-months.json",
+      "id": "qc.fed.me-review-interval-months",
+      "sha256": "c02ecad17de014936511fb9140afc3cf4481d201d953068f6e59a884e1cf0c29"
+    },
+    {
+      "path": "US/snap/qc-fed-negative-subsample-formula.json",
+      "id": "qc.fed.negative-subsample-formula",
+      "sha256": "6728d8c14b3283d0b6961c6ee276495bdbd2cf29599637729756273e034dc808"
+    },
+    {
+      "path": "US/snap/qc-fed-qc-system-me-min-per-year.json",
+      "id": "qc.fed.qc-system-me-min-per-year",
+      "sha256": "df2cc8aaac5023740c57db9e4a41203ee54533c755533c6e2dfffcf292fb597a"
+    },
+    {
+      "path": "US/snap/qc-fed-sampling-change-report-days.json",
+      "id": "qc.fed.sampling-change-report-days",
+      "sha256": "917c123b7a31f2ea421ac989fde547ea2623311d45b22bf3832e3475c2a31555"
+    },
+    {
+      "path": "US/snap/qc-fns-notice-target-areas-days.json",
+      "id": "qc.fns-notice-target-areas-days",
+      "sha256": "67305d3b2107949a4467b973580fa68440feb744d9b918f860ef318c81f8173b"
+    },
+    {
+      "path": "US/snap/qc-goodcause-caseload-growth-base-months.json",
+      "id": "qc.goodcause.caseload-growth-base-months",
+      "sha256": "37d389bee294c9c79583b157bcf9da2f9f047299e6bb3e792440cfdcd0a0537d"
+    },
+    {
+      "path": "US/snap/qc-goodcause-caseload-growth-excluded-final-months.json",
+      "id": "qc.goodcause.caseload-growth-excluded-final-months",
+      "sha256": "350241cdc152bac850cc6efc477d0577b24f8381712b4b5d3ce0636ea3779fc7"
+    },
+    {
+      "path": "US/snap/qc-goodcause-caseload-growth-min-pct.json",
+      "id": "qc.goodcause.caseload-growth-min-pct",
+      "sha256": "248c6ee0bb7f820deef637f7b2d3c3e5e602c90a70dc7e4b79d8c9c6abe659e4"
+    },
+    {
+      "path": "US/snap/qc-goodcause-event-categories.json",
+      "id": "qc.goodcause.event-categories",
+      "sha256": "7a66dfa5b7ad29587d1f5e15c4a3a30c14ea399f3d648f764e3be7aa7cc2626e"
+    },
+    {
+      "path": "US/snap/qc-holiday-rules.json",
+      "id": "qc.holiday-rules",
+      "sha256": "e659e0a256600b96dc3513c21b09ed0ce474e3c07b4c09085385e858c63de533"
+    },
+    {
+      "path": "US/snap/qc-household-release-return-days.json",
+      "id": "qc.household.release-return-days",
+      "sha256": "202a0cedefd1a7009b6035afbfd0950bee9cd4754a6efce1d4e2cca4b1ea8c57"
+    },
+    {
+      "path": "US/snap/qc-household-reschedule-interview-days.json",
+      "id": "qc.household.reschedule-interview-days",
+      "sha256": "f9c0a34c70ae67a713e7a2e78a584dea91fdc0bd9eb2f97d51b500e2bab3a2b6"
+    },
+    {
+      "path": "US/snap/qc-interest-appeal-accrual-max-months.json",
+      "id": "qc.interest.appeal-accrual-max-months",
+      "sha256": "3669b26d78de9e72565ccbde00d012766bf149a93ab3f63b1aed560be6b29aa0"
+    },
+    {
+      "path": "US/snap/qc-interest-rate-basis.json",
+      "id": "qc.interest.rate-basis",
+      "sha256": "0ab56cd95be4912385d815f12e95636aa3dd6930d3944baa65b49f6ecdccc2b6"
+    },
+    {
+      "path": "US/snap/qc-invest-nonexpenditure-payback-days.json",
+      "id": "qc.invest.nonexpenditure-payback-days",
+      "sha256": "632c2839d34538e3b811d38234023f58075733cc0516abd7696cbee686c0a434"
+    },
+    {
+      "path": "US/snap/qc-liability-at-risk-max-pct.json",
+      "id": "qc.liability.at-risk-max-pct",
+      "sha256": "eefbad25de5cf8af3f80e8e0ff2819b314a955d8af12beed7b3b552a43a29c96"
+    },
+    {
+      "path": "US/snap/qc-liability-at-risk-payment-days.json",
+      "id": "qc.liability.at-risk-payment-days",
+      "sha256": "543e349a279868226504bca6ba1973c026ac8075ef324b999d8249f48540c2c3"
+    },
+    {
+      "path": "US/snap/qc-liability-confidence-pct.json",
+      "id": "qc.liability.confidence-pct",
+      "sha256": "716f13da8e0ecde0beb0a80256dfb032c33456933ffbec25f00d5c0fc001cc2c"
+    },
+    {
+      "path": "US/snap/qc-me-alt-schedule-max-years.json",
+      "id": "qc.me.alt-schedule-max-years",
+      "sha256": "97e557ae1005ebd7445bde247f577afbafbf5d53d1346a7003d650faf04a96fb"
+    },
+    {
+      "path": "US/snap/qc-me-review-interval-years.json",
+      "id": "qc.me.review-interval-years",
+      "sha256": "446faea1c1907966a5b502c95704c19dd78b8f679bd293855636c070a63fc400"
+    },
+    {
+      "path": "US/snap/qc-me-schedule-submit-days-before.json",
+      "id": "qc.me-schedule.submit-days-before",
+      "sha256": "76d664d0cb0939b6d797226ee3bb4bbeab8fccd535f0eaab1cf8453cc41e48c5"
+    },
+    {
+      "path": "US/snap/qc-me-target-area-plan-schedule-days.json",
+      "id": "qc.me.target-area-plan-schedule-days",
+      "sha256": "742cb29ff4459402f995a27612a7446563feba72e8d526a6b1147f47af60e7ba"
+    },
+    {
+      "path": "US/snap/qc-progress-report-days.json",
+      "id": "qc.progress-report-days",
+      "sha256": "6778298329220020886d33413fb969c9347be65546b4374d2c2fb438329c1fc7"
+    },
+    {
+      "path": "US/snap/qc-rate-announce-by.json",
+      "id": "qc.rate.announce-by",
+      "sha256": "2bffd221feae46f6114a81f4c3d21edaacba41119bc0eb96e3681b99de32ba28"
+    },
+    {
+      "path": "US/snap/qc-rate-case-review-arbitration-done-by.json",
+      "id": "qc.rate.case-review-arbitration-done-by",
+      "sha256": "b6e3a3324d351a7c4308bcdc46236e6718fcd1cd2c02bfd726fd8e0c201b6811"
+    },
+    {
+      "path": "US/snap/qc-rate-completion-adjust-threshold.json",
+      "id": "qc.rate.completion-adjust-threshold",
+      "sha256": "0e8e3f8cffbb22d5bbb2f757903cac615d60975b7bd5368cf4380471c6ffcb45"
+    },
+    {
+      "path": "US/snap/qc-records-retention-months.json",
+      "id": "qc.records.retention-months",
+      "sha256": "6f431429b59b6cf715e72c241a200d229667c2dd2b6a089485b8d3f4e40d33a2"
+    },
+    {
+      "path": "US/snap/qc-refusal-reapply-ineligibility-days.json",
+      "id": "qc.refusal.reapply-ineligibility-days",
+      "sha256": "54ea3bbfaa5c75646a5eb3a06c5289d18f77a1a057265522530ef2978dcf7617"
+    },
+    {
+      "path": "US/snap/qc-report-pending-case-report-days.json",
+      "id": "qc.report.pending-case-report-days",
+      "sha256": "3909aee8cc35ac0c8e7229263632590895523205458edfd979baa2020f7c64bd"
+    },
+    {
+      "path": "US/snap/qc-report-records-to-regional-office-days.json",
+      "id": "qc.report.records-to-regional-office-days",
+      "sha256": "aeb97eaf4d3e18bb819b211912cbdcbceea48abcfd1bad8740d8996f6b023c2a"
+    },
+    {
+      "path": "US/snap/qc-review-certified-mail-response-days.json",
+      "id": "qc.review.certified-mail-response-days",
+      "sha256": "2bd3e1f5ca4d4756518d71aaa66baa87a35c4ec2afb6cfa9835acf85f2c99cf1"
+    },
+    {
+      "path": "US/snap/qc-review-eligibility-error-overrides-boi.json",
+      "id": "qc.review.eligibility-error-overrides-boi",
+      "sha256": "9038aae48d90956246c92b96fbbbc00037ec5c0b5ab67dd1b1e488e47efd6f40"
+    },
+    {
+      "path": "US/snap/qc-review-locate-household-min-sources.json",
+      "id": "qc.review.locate-household-min-sources",
+      "sha256": "a7893b1ca6340c7aa842b5fac58d475a54cd170b9af0c54c8fc1d46ddf8ee947"
+    },
+    {
+      "path": "US/snap/qc-review-restored-benefits-excluded.json",
+      "id": "qc.review.restored-benefits-excluded",
+      "sha256": "e56e72bbdc12450a3a7bb0364397c3ca10983dd5ef6b1ddcc9bfae48b1b86424"
+    },
+    {
+      "path": "US/snap/qc-sample-active-reduced.json",
+      "id": "qc.sample.active.reduced",
+      "sha256": "0b83a4d1be1d0a74fbb1297219d30b18c22d4970ea6c0ca438133c4af2b1b1ab"
+    },
+    {
+      "path": "US/snap/qc-sample-active-standard.json",
+      "id": "qc.sample.active.standard",
+      "sha256": "6bde9e6003d7c9d7d3443caa985d20ef4346b754b433d642ecd5f209a297c011"
+    },
+    {
+      "path": "US/snap/qc-sample-alternative-design-requires-fns-approval.json",
+      "id": "qc.sample.alternative-design-requires-fns-approval",
+      "sha256": "f51a92204c390906f3034bd8d0c27474c7bec8554eb00ef59e9a6e5a2af18692"
+    },
+    {
+      "path": "US/snap/qc-sample-caseload-change-tolerance-pct.json",
+      "id": "qc.sample.caseload-change-tolerance-pct",
+      "sha256": "d783236c652774bb29109ff8694bda458af716863b9ff06ab9cbe1a8e20d19d2"
+    },
+    {
+      "path": "US/snap/qc-sample-caseload-growth-tolerance-pct.json",
+      "id": "qc.sample.caseload-growth-tolerance-pct",
+      "sha256": "a4089dbfc23db851ae941fdea1c4f20d3a56e9d0ed174afcae598534d94da6da"
+    },
+    {
+      "path": "US/snap/qc-sample-draws-per-year.json",
+      "id": "qc.sample.draws-per-year",
+      "sha256": "668cca3d587ca4f922600b411f78545376a74faab88674d7e0647add78e129ea"
+    },
+    {
+      "path": "US/snap/qc-sample-negative-reduced.json",
+      "id": "qc.sample.negative.reduced",
+      "sha256": "9868077ea6dc9dc4c02e20e76919c97a677a67194bd5075e36e5221aadb8f068"
+    },
+    {
+      "path": "US/snap/qc-sample-negative-standard.json",
+      "id": "qc.sample.negative.standard",
+      "sha256": "d2ce943e7336ef65810c9fb072397e33dc5035b19cc86ce0d0ecee8adaffd889"
+    },
+    {
+      "path": "US/snap/qc-sample-oversampling-correction-optional.json",
+      "id": "qc.sample.oversampling-correction-optional",
+      "sha256": "47bfcc6d583de0f42bbb007303d1a5db28ab6ab01f783e88598e50a2841cc5cc"
+    },
+    {
+      "path": "US/snap/qc-sample-plan-annual-submission-required.json",
+      "id": "qc.sample.plan-annual-submission-required",
+      "sha256": "e2ba9d3ffbf44dd320c4eee25509828958d7d16b14f5e0ae51f5da4ccf8198b1"
+    },
+    {
+      "path": "US/snap/qc-sample-plan-initial-or-major-change-days.json",
+      "id": "qc.sample.plan-initial-or-major-change-days",
+      "sha256": "2514f43f4474a28a902a118c9850cddf3b880f80932b0e2c08531ba57e5f2215"
+    },
+    {
+      "path": "US/snap/qc-sample-plan-minor-change-days.json",
+      "id": "qc.sample.plan-minor-change-days",
+      "sha256": "19f1c3d37de45cfcbad42e27cd4433c02c21c5f7b8ad020bbf4653e57ea7b733"
+    },
+    {
+      "path": "US/snap/qc-sample-reduced-active-statement-required.json",
+      "id": "qc.sample.reduced-active-statement-required",
+      "sha256": "3dfe19614e24a647b9273aa3c5356dc3b24822f426ba52006812c6ac8a0bf5d4"
+    },
+    {
+      "path": "US/snap/qc-sample-reselected-case-reviewed-each-time.json",
+      "id": "qc.sample.reselected-case-reviewed-each-time",
+      "sha256": "5a14f0f953f45bfca95a0b104aca611039ef0b6fb64e7b52e38251949a20d257"
+    },
+    {
+      "path": "US/snap/qc-sample-substitution-allowed.json",
+      "id": "qc.sample.substitution-allowed",
+      "sha256": "dcd040481b7fe594b922d67f4be0cc5c7bcd60486178912bb48eb2df08b47345"
+    },
+    {
+      "path": "US/snap/qc-sample-undersampling-correction-required.json",
+      "id": "qc.sample.undersampling-correction-required",
+      "sha256": "f1bbde2cec7e3a041fc0547ff08b171cf60ce995a6f4365d5a59dc06b8a45b47"
+    },
+    {
+      "path": "US/snap/qc-variance-exclusion-new-provision-days.json",
+      "id": "qc.variance-exclusion.new-provision-days",
+      "sha256": "c6c22595ef14c907176212606c80c74e8bf70d549849eb861c03b8271d6abe1d"
+    },
+    {
+      "path": "US/snap/snap-abawd-additional-months.json",
+      "id": "snap.abawd.additional-months",
+      "sha256": "88cbb0673d232ad58cb6241334953af1bb6aaee6e3306711e88d6d6b7b4210b1"
+    },
+    {
+      "path": "US/snap/snap-abawd-age-over-exempt.json",
+      "id": "snap.abawd.age-over-exempt",
+      "sha256": "86d71d3cc9deb2be06a63efc6ca37aa5160a54bdeedbeac6a934349b50167f0e"
+    },
+    {
+      "path": "US/snap/snap-abawd-age-under-exempt.json",
+      "id": "snap.abawd.age-under-exempt",
+      "sha256": "cceb1b75262864dac673b89adb0d2ac14419cc3763f53580f624f84a68f5250c"
+    },
+    {
+      "path": "US/snap/snap-abawd-countable-months.json",
+      "id": "snap.abawd.countable-months",
+      "sha256": "4cf2fe3603577ed92841f0af3a942e4cecd6b5885667ab5f88e9bec4c54d94b3"
+    },
+    {
+      "path": "US/snap/snap-abawd-dependent-child-age.json",
+      "id": "snap.abawd.dependent-child-age",
+      "sha256": "aab0bc8d3bf39a636aba0992f17f5523eea6db1e92eac11f50410d1be0120bf8"
+    },
+    {
+      "path": "US/snap/snap-abawd-elderly-no-mandatory-et-age.json",
+      "id": "snap.abawd.elderly-no-mandatory-et-age",
+      "sha256": "d2972bb99785e536836f0878b6803b8f0bfeed606efd8075275aee8b9d33e870"
+    },
+    {
+      "path": "US/snap/snap-abawd-hours-per-month.json",
+      "id": "snap.abawd.hours-per-month",
+      "sha256": "6726e5a029dc5ce09842ed35ab45fd98a84b418e49763581d3897eca1ed0232f"
+    },
+    {
+      "path": "US/snap/snap-abawd-hours-per-week.json",
+      "id": "snap.abawd.hours-per-week",
+      "sha256": "7094c8d0506b6e9eab603225bdea640c0c452e0a0adba06705c97540013b7e96"
+    },
+    {
+      "path": "US/snap/snap-abawd-regain-hours.json",
+      "id": "snap.abawd.regain-hours",
+      "sha256": "b1f6d9bd1487549a52a414a9dfeda44fe225c2e3c0abc92c1952913967613a2e"
+    },
+    {
+      "path": "US/snap/snap-abawd-regain-proration-option.json",
+      "id": "snap.abawd.regain-proration-option",
+      "sha256": "98cf6ac3e62fc9340a161ef014f5f962c179792df52aa997aed659a3740d110d"
+    },
+    {
+      "path": "US/snap/snap-abawd-regain-state-option-prospective.json",
+      "id": "snap.abawd.regain-state-option-prospective",
+      "sha256": "20538255007da0fc34f2a96bd348872ec012afe65048b9c50e7a1f9592db6e7b"
+    },
+    {
+      "path": "US/snap/snap-abawd-regain-window-days.json",
+      "id": "snap.abawd.regain-window-days",
+      "sha256": "508c8879f35821cf27bae7baeced263b3971006602de6e1e949fd2d01d6b22b6"
+    },
+    {
+      "path": "US/snap/snap-abawd-waiver-good-faith-end.json",
+      "id": "snap.abawd.waiver-good-faith-end",
+      "sha256": "34eb5cb31d54f4644205ac83baff8e1e1c802038a9bbc6cf483ddc5e9fb6c99a"
+    },
+    {
+      "path": "US/snap/snap-abawd-waiver-noncontiguous-multiple-pct.json",
+      "id": "snap.abawd.waiver-noncontiguous-multiple-pct",
+      "sha256": "e21777c83b25709ec47c3070b3c0b033e817cdef6bb2c87f9f93dda41006cee9"
+    },
+    {
+      "path": "US/snap/snap-abawd-waiver-unemployment-pct.json",
+      "id": "snap.abawd.waiver-unemployment-pct",
+      "sha256": "ea6a3018caeeefc8301d78c0f88f0502616f06edb6ec10c7c707f9d6eb931a05"
+    },
+    {
+      "path": "US/snap/snap-abawd-window-months.json",
+      "id": "snap.abawd.window-months",
+      "sha256": "80e43781545cb3fb4abf6f3b329de4d9a57298e2b07f2967ea1c2edb54ce2633"
+    },
+    {
+      "path": "US/snap/snap-abawd-work-program-job-search-max-share.json",
+      "id": "snap.abawd.work-program-job-search-max-share",
+      "sha256": "8772ce33380464db088e2fcc1dca595252f106e0379d33add742058c95a4505e"
+    },
+    {
+      "path": "US/snap/snap-admin-adp-plan-resubmit-days.json",
+      "id": "snap.admin.adp-plan-resubmit-days",
+      "sha256": "d37851b9ded360e73b49470a56455c6a7bee4988d16ef771b7351a7876ba2bac"
+    },
+    {
+      "path": "US/snap/snap-admin-audit-workpaper-retention-years.json",
+      "id": "snap.admin.audit-workpaper-retention-years",
+      "sha256": "947276c1804c60b27428eda4efc8933c60810dc843f6064e30d9d0b962f6788e"
+    },
+    {
+      "path": "US/snap/snap-admin-budget-projection-due-date.json",
+      "id": "snap.admin.budget-projection-due-date",
+      "sha256": "54d45e239d1992d069911b827b05c9806379b25e3566349a9ca86e6c508a11ff"
+    },
+    {
+      "path": "US/snap/snap-admin-discrimination-complaint-days.json",
+      "id": "snap.admin.discrimination-complaint-days",
+      "sha256": "57d933e5792a9f64ced2e43b9b63b5e874569723b65dcc74b4db014ea1ab6c30"
+    },
+    {
+      "path": "US/snap/snap-admin-expenditure-report-amend-years.json",
+      "id": "snap.admin.expenditure-report-amend-years",
+      "sha256": "59637d49a913b0d010af0706cfced4345b425e9a6e6a1796ada7901cfb986f19"
+    },
+    {
+      "path": "US/snap/snap-admin-federal-share-pct.json",
+      "id": "snap.admin.federal-share-pct",
+      "sha256": "db9c095c084686029848f2d26f8f0aa8cfac1d3004d85d8326ba33b9b3b8cf21"
+    },
+    {
+      "path": "US/snap/snap-admin-fee-agent-change-report-working-days.json",
+      "id": "snap.admin.fee-agent-change-report-working-days",
+      "sha256": "7ae0c9f4e48e6a6a29d6d13efbcf57a5fb1c7d03b1cd1f38c6bcc08a9e805cfa"
+    },
+    {
+      "path": "US/snap/snap-admin-fee-agent-mail-application-days.json",
+      "id": "snap.admin.fee-agent-mail-application-days",
+      "sha256": "a2c238014919dda7104ee88bdc19d28792ac573d7d1d357f0d0d78b7a90a4a51"
+    },
+    {
+      "path": "US/snap/snap-admin-financial-records-retention-years.json",
+      "id": "snap.admin.financial-records-retention-years",
+      "sha256": "1729cee0928a58b0ee5b95db6f17cc79e86735df2525a5b1db945bcf122ec331"
+    },
+    {
+      "path": "US/snap/snap-admin-fiscal-records-retention-years.json",
+      "id": "snap.admin.fiscal-records-retention-years",
+      "sha256": "77aa5541c135ceb22ff502c38b179202572af6ea72e544861652de46b5dd5ec5"
+    },
+    {
+      "path": "US/snap/snap-admin-fns-plan-decision-after-info-days.json",
+      "id": "snap.admin.fns-plan-decision-after-info-days",
+      "sha256": "b46329f1c45fcdd575994c36e5165289a46b266446024ab38062e8e5186ac81d"
+    },
+    {
+      "path": "US/snap/snap-admin-fns-plan-deemed-approved-days.json",
+      "id": "snap.admin.fns-plan-deemed-approved-days",
+      "sha256": "f2a984d1ede69b9cf691a67149e8e8f2259ae01ccdb5318cc1200afc73d00824"
+    },
+    {
+      "path": "US/snap/snap-admin-household-report-via-fee-agent-days.json",
+      "id": "snap.admin.household-report-via-fee-agent-days",
+      "sha256": "1d7296e00d019bd92ee191a2df1f4ee5a6c864f50fd34f93a3616a1926c62982"
+    },
+    {
+      "path": "US/snap/snap-admin-interstate-verification-response-working-days.json",
+      "id": "snap.admin.interstate-verification-response-working-days",
+      "sha256": "81055e55e8754a02a668bff3b7215643f7fb6315eb36afb32fc9932164a00189"
+    },
+    {
+      "path": "US/snap/snap-admin-ipv-case-records-purge-age-years.json",
+      "id": "snap.admin.ipv-case-records-purge-age-years",
+      "sha256": "5ec56cdf5fe4ee0c4ad06ce8740ef620548621fb284e98026c89600f9b9bc39e"
+    },
+    {
+      "path": "US/snap/snap-admin-major-change-notice-days.json",
+      "id": "snap.admin.major-change-notice-days",
+      "sha256": "37798dff492076def6dba014e1878579b7b29ad61695a9e22fcbe3594e763d5c"
+    },
+    {
+      "path": "US/snap/snap-admin-recipient-info-action-days.json",
+      "id": "snap.admin.recipient-info-action-days",
+      "sha256": "6cddac56db4285f1d40afd2c4d486b92cb8d0f2a5cc8a7fc9081d61d489336d4"
+    },
+    {
+      "path": "US/snap/snap-admin-records-retention-months.json",
+      "id": "snap.admin.records-retention-months",
+      "sha256": "781b5d7bf3cd77bd4ad39252f8cc9443c4885bfcb0cc8b534b5dcec210de1798"
+    },
+    {
+      "path": "US/snap/snap-admin-report-correction-days.json",
+      "id": "snap.admin.report-correction-days",
+      "sha256": "415c633d2b9df47817a4b7d15afb9e636827f700c0d970ee64ac47cc18f664a5"
+    },
+    {
+      "path": "US/snap/snap-admin-sampling-plan-major-change-days.json",
+      "id": "snap.admin.sampling-plan-major-change-days",
+      "sha256": "c3f0acca41403db46d2be3d64d57c832601d533479623e1678b8740e73d8194c"
+    },
+    {
+      "path": "US/snap/snap-admin-sampling-plan-minor-change-days.json",
+      "id": "snap.admin.sampling-plan-minor-change-days",
+      "sha256": "5f93699ff295565e6f9fe703794f4fa66a3642a519fdf37b54b95d6964357b05"
+    },
+    {
+      "path": "US/snap/snap-admin-ssa-mail-application-days.json",
+      "id": "snap.admin.ssa-mail-application-days",
+      "sha256": "a7455863233d4152a3ff0c54f75ed1250740b6f9d62e8ef6865461235a1b7944"
+    },
+    {
+      "path": "US/snap/snap-alien-absence-interrupts-residency-months.json",
+      "id": "snap.alien.absence-interrupts-residency-months",
+      "sha256": "bf2f328639d4893e0a1cecfa254d13a1e7bd401f9622b29c6da3b2edf1c41986"
+    },
+    {
+      "path": "US/snap/snap-alien-battered-deeming-exempt-months.json",
+      "id": "snap.alien.battered-deeming-exempt-months",
+      "sha256": "edca78df611c6c20a47692c1bc0eda839d96d4b2a3be4992c921a3ee5e6d67fe"
+    },
+    {
+      "path": "US/snap/snap-alien-deeming-exempt-child-age-under.json",
+      "id": "snap.alien.deeming-exempt-child-age-under",
+      "sha256": "95d7001d67de28f6de1e2fc765e95ccae0e31073a1cd6cbdc27f4ded403f99d6"
+    },
+    {
+      "path": "US/snap/snap-alien-elderly-born-on-or-before.json",
+      "id": "snap.alien.elderly-born-on-or-before",
+      "sha256": "0e306ff5fe61cbb72f9dceedd6169c9e3cad79877a4266a2cac616bd8698bb24"
+    },
+    {
+      "path": "US/snap/snap-alien-indigent-deeming-months.json",
+      "id": "snap.alien.indigent-deeming-months",
+      "sha256": "71485822f52d19a58bcd0d17552f309c7750f4ea0f588258bc067eb8e97e9197"
+    },
+    {
+      "path": "US/snap/snap-alien-indigent-income-pct-poverty.json",
+      "id": "snap.alien.indigent-income-pct-poverty",
+      "sha256": "3e0b1b76c0be978a0e3f0549e462382988790f435cfb33380a6da4a7422963f3"
+    },
+    {
+      "path": "US/snap/snap-alien-minor-exempt-age-under.json",
+      "id": "snap.alien.minor-exempt-age-under",
+      "sha256": "a173ee9dc3ce1943c12352ce5ea8af7c16e651ddd9309b693532ba45c4a08f06"
+    },
+    {
+      "path": "US/snap/snap-alien-pending-investigation-max-months.json",
+      "id": "snap.alien.pending-investigation-max-months",
+      "sha256": "a456e510663d031eeaef4ae27e6be1f04bb614cb921090609a9ea6f29ffc6aed"
+    },
+    {
+      "path": "US/snap/snap-alien-reasonable-opportunity-min-days.json",
+      "id": "snap.alien.reasonable-opportunity-min-days",
+      "sha256": "38504fd98c5abbaa9434a6a51ae87f0f7106a40f18a01856449ccb9d718ee33a"
+    },
+    {
+      "path": "US/snap/snap-alien-sponsor-resource-deeming-reduction-cents.json",
+      "id": "snap.alien.sponsor-resource-deeming-reduction-cents",
+      "sha256": "06a38d05b190480e6b008cbe6910830508c8637491b4e71ce21f6d2035bad8f9"
+    },
+    {
+      "path": "US/snap/snap-alien-undocumented-member-classified-ineligible.json",
+      "id": "snap.alien.undocumented-member-classified-ineligible",
+      "sha256": "312f15395c0db0a97a683bac2a5651847d1f236f2e7efaf70f5ffc6b5b2992fd"
+    },
+    {
+      "path": "US/snap/snap-alien-waiting-period-months.json",
+      "id": "snap.alien.waiting-period-months",
+      "sha256": "a9023c4e50cdba9b433b886b74d7719bfbc7aefdd075c47bd0de29f8888c8f90"
+    },
+    {
+      "path": "US/snap/snap-alien-work-quarters-required.json",
+      "id": "snap.alien.work-quarters-required",
+      "sha256": "23fda5123ca747fdafbe536e496e60cd75c097d0000a00fd25403c7cc2f685aa"
+    },
+    {
+      "path": "US/snap/snap-app-denial-notice-days.json",
+      "id": "snap.app.denial-notice-days",
+      "sha256": "e2523ce7ae8b7e739584e9b3ac251c12993598fdd7e5466fa09386e404cc1670"
+    },
+    {
+      "path": "US/snap/snap-app-expedited-residential-issue-days.json",
+      "id": "snap.app.expedited-residential-issue-days",
+      "sha256": "bd3d4c1f998aff1b71f1b02db54bec983dd4815dba2e6f668c9bdb940ea10b8a"
+    },
+    {
+      "path": "US/snap/snap-app-federal-qc-refusal-reapply-verify-months.json",
+      "id": "snap.app.federal-qc-refusal-reapply-verify-months",
+      "sha256": "17cee3b1ba47184a48a08bac94704dd956c11d403b57b54ce74321e2ab758ef4"
+    },
+    {
+      "path": "US/snap/snap-app-interview-every-months.json",
+      "id": "snap.app.interview-every-months",
+      "sha256": "319e51e3b33169b7ecdcff4bc2d2cb4fc0971e45fe94e6ac31b3d79ac278d738"
+    },
+    {
+      "path": "US/snap/snap-app-misdirected-forward-working-days.json",
+      "id": "snap.app.misdirected-forward-working-days",
+      "sha256": "bae2f49c8fe2e4e395132e60d7d6879b0d3a8baee456cb4d705486ebead5da56"
+    },
+    {
+      "path": "US/snap/snap-app-no-denial-before-day-for-missed-interview.json",
+      "id": "snap.app.no-denial-before-day-for-missed-interview",
+      "sha256": "bce61bf0d1d34803589c9401b56ee114ff94400e746ac9fa78fa993664c2ad0a"
+    },
+    {
+      "path": "US/snap/snap-app-pending-additional-period-days.json",
+      "id": "snap.app.pending-additional-period-days",
+      "sha256": "50232b716e71e4d00448527aa60b381fb0bd9fb2e5bbaa3f98e5cb5afc21fd05"
+    },
+    {
+      "path": "US/snap/snap-app-processing-days.json",
+      "id": "snap.app.processing-days",
+      "sha256": "470e66e7886d9328f364f4b1797a73490d5ded68ce55765759aa7fcd18d1c60a"
+    },
+    {
+      "path": "US/snap/snap-app-public-institution-release-days.json",
+      "id": "snap.app.public-institution-release-days",
+      "sha256": "490392392682e8df6f90add90c8e6d7a1573f594e7f5cc30d3e9a2519257352e"
+    },
+    {
+      "path": "US/snap/snap-app-reopen-without-new-application-days.json",
+      "id": "snap.app.reopen-without-new-application-days",
+      "sha256": "4397c761e6524709af15159dcda83aa3b0d077fc6392797b0cb32a530311adae"
+    },
+    {
+      "path": "US/snap/snap-app-second-interview-window-days.json",
+      "id": "snap.app.second-interview-window-days",
+      "sha256": "7de0476309a197b61ade995414bc1f9b7f10b93aad4031b2a5aa561415650428"
+    },
+    {
+      "path": "US/snap/snap-app-ssa-forward-working-days.json",
+      "id": "snap.app.ssa-forward-working-days",
+      "sha256": "8620b53697cdf91c0f42232386ccabe4dce934c1aed014f0760532faff6adcf5"
+    },
+    {
+      "path": "US/snap/snap-app-ssi-determination-action-days.json",
+      "id": "snap.app.ssi-determination-action-days",
+      "sha256": "1bbb3c928cfee3b84a10b6db64c75c087eecc97cb21bf34c32a57781c42e3b16"
+    },
+    {
+      "path": "US/snap/snap-app-ssi-household-issue-days.json",
+      "id": "snap.app.ssi-household-issue-days",
+      "sha256": "0fe6640b720f03cffb90771916f17f08449bfd72138898e7288146c8a5954e9e"
+    },
+    {
+      "path": "US/snap/snap-app-state-qc-refusal-reapply-verify-days.json",
+      "id": "snap.app.state-qc-refusal-reapply-verify-days",
+      "sha256": "64a9d1f99d96e51d0f36b457c2202c09b84f3d5c027a8e35dfc0bfe04f332096"
+    },
+    {
+      "path": "US/snap/snap-benefit-reduction-min-benefit-waived-pct.json",
+      "id": "snap.benefit-reduction.min-benefit-waived-pct",
+      "sha256": "d96a94c6b4c7353e12261662055cf4233cd273b0cd61e214e7e6a891c48ab1ad"
+    },
+    {
+      "path": "US/snap/snap-benefit-reduction-rounding.json",
+      "id": "snap.benefit-reduction.rounding",
+      "sha256": "0db69f737c5e81aac0f9c5cab05dff63416cb6a0958d2d4842edd92e81a71c79"
+    },
+    {
+      "path": "US/snap/snap-cat-moe-state-funding-pct.json",
+      "id": "snap.cat.moe-state-funding-pct",
+      "sha256": "2d1062725c6a821373300e41ae9a317fe5afed22a1778a95b3104ff72257e349"
+    },
+    {
+      "path": "US/snap/snap-cert-long-period-contact-months.json",
+      "id": "snap.cert.long-period-contact-months",
+      "sha256": "3288064373aefc2c581fb30f6f07eb585644ff11ba06dc6fe75930f33039b392"
+    },
+    {
+      "path": "US/snap/snap-cert-max-months-elderly-disabled.json",
+      "id": "snap.cert.max-months-elderly-disabled",
+      "sha256": "dc4ac16581b3214deea60e4466d0bd2269d00d73ac978329da0fcde19ee1b5ee"
+    },
+    {
+      "path": "US/snap/snap-cert-max-months-standard.json",
+      "id": "snap.cert.max-months-standard",
+      "sha256": "8ca9c0189669cf119968af3ea6f7873825d16960df16d8c5298df07be6bbf1c1"
+    },
+    {
+      "path": "US/snap/snap-cert-min-months-default.json",
+      "id": "snap.cert.min-months-default",
+      "sha256": "fa9198cc707277321fc3103248f102d1bb8dbfe00ba4cb59959ea8a5dc995fb4"
+    },
+    {
+      "path": "US/snap/snap-cert-min-months-unstable-or-abawd.json",
+      "id": "snap.cert.min-months-unstable-or-abawd",
+      "sha256": "f705fa15965837328c9ad3db559b5852d45d2faa8b1924ea0f4f1e8c587277f7"
+    },
+    {
+      "path": "US/snap/snap-cert-reservation-months.json",
+      "id": "snap.cert.reservation-months",
+      "sha256": "4b53db6bdb6bfadeedf4d0c65c6c1a092d6b9677eac62c8900b9b3b0f4afd9ce"
+    },
+    {
+      "path": "US/snap/snap-cert-short-period-max-months.json",
+      "id": "snap.cert.short-period-max-months",
+      "sha256": "54abd9792e29c63cddd3ec128381a4d1c97b529f0dc95e230174bf6a138468b9"
+    },
+    {
+      "path": "US/snap/snap-cert-shorten-not-for-pa-loss-or-job-change.json",
+      "id": "snap.cert.shorten-not-for-pa-loss-or-job-change",
+      "sha256": "585195bb66b10f0058397494a621452902b6dd6b0ee1d9646c8ae02409e44448"
+    },
+    {
+      "path": "US/snap/snap-change-adverse-notice-days.json",
+      "id": "snap.change.adverse-notice-days",
+      "sha256": "58e502c711b8e27d6069537b727e273623a329dbb0227b82bb3ce07844d10c87"
+    },
+    {
+      "path": "US/snap/snap-change-deduction-disregard-months.json",
+      "id": "snap.change.deduction-disregard-months",
+      "sha256": "df7f0969f2a74edd7818119019d1d4400a1e46e70b620623f2ad1bc6c08c2401"
+    },
+    {
+      "path": "US/snap/snap-change-earned-threshold-cents.json",
+      "id": "snap.change.earned-threshold-cents",
+      "sha256": "34b19b8c5bb1e10b6ec4b1b3bf9c7671b5eccfb4e0646492108e33212d4e1a17"
+    },
+    {
+      "path": "US/snap/snap-change-fast-effect-decrease-threshold-cents.json",
+      "id": "snap.change.fast-effect-decrease-threshold-cents",
+      "sha256": "1ee2036be89793a70a102ab0b10eaa0bdd443af93545f07ff36afaaeadfb0579"
+    },
+    {
+      "path": "US/snap/snap-change-increase-effect-days.json",
+      "id": "snap.change.increase-effect-days",
+      "sha256": "8712d3a767209706702c4a6e7ad1d1fa1f8f43155da0d0fe61c0c3ad68e6fec2"
+    },
+    {
+      "path": "US/snap/snap-change-match-resolution-days.json",
+      "id": "snap.change.match-resolution-days",
+      "sha256": "c681af32149e777e85e9fa7ca2b02abfc88822c082be5df9990fce08f44b6586"
+    },
+    {
+      "path": "US/snap/snap-change-pa-adjustment-advance-days.json",
+      "id": "snap.change.pa-adjustment-advance-days",
+      "sha256": "0404da18c9fab28586e9faf8dc4e051f71938a463589f33a584f79ec1437a0a8"
+    },
+    {
+      "path": "US/snap/snap-change-report-days.json",
+      "id": "snap.change.report-days",
+      "sha256": "e203faa6ae367fd9a036b62b845b875efdbefb2ccddb6dc9b2e2fa36961188f6"
+    },
+    {
+      "path": "US/snap/snap-change-rfc-response-days.json",
+      "id": "snap.change.rfc-response-days",
+      "sha256": "4d8d94e9cc9bae049f944a62e385a057ac75ca10af360cfba17b799f9ffd6138"
+    },
+    {
+      "path": "US/snap/snap-change-threshold-cpi-rounding-cents.json",
+      "id": "snap.change.threshold-cpi-rounding-cents",
+      "sha256": "11f5cb458cd02eb1823d3360597267750f246bd40443b88b7f9446dd6f7c8b93"
+    },
+    {
+      "path": "US/snap/snap-change-unclear-info-max-age-days.json",
+      "id": "snap.change.unclear-info-max-age-days",
+      "sha256": "4a0787f4190e25788da26829e8a45d45c81da02b2edcff0f537f264032aeee46"
+    },
+    {
+      "path": "US/snap/snap-change-unearned-threshold-cents.json",
+      "id": "snap.change.unearned-threshold-cents",
+      "sha256": "a912fa0d588a24dd4b5638472cdedad346cfc29ea558961d3b716c0fb6532ad1"
+    },
+    {
+      "path": "US/snap/snap-change-verification-days.json",
+      "id": "snap.change.verification-days",
+      "sha256": "0a2778943a2dc899b9649db9581d6c99b8b740adea7f783bd36f53e0c6a020f5"
+    },
+    {
+      "path": "US/snap/snap-change-wage-report-max-cert-months.json",
+      "id": "snap.change.wage-report-max-cert-months",
+      "sha256": "06c1df30d42da4c36a9e6f0cb67346e1afd4296de9489267781cbb9eb2ef48b8"
+    },
+    {
+      "path": "US/snap/snap-claims-compromise-years.json",
+      "id": "snap.claims.compromise-years",
+      "sha256": "11475acc7dfbd38c9d58f4b1f7813ecdabba5e049648f8133bbe213a3e64ae6c"
+    },
+    {
+      "path": "US/snap/snap-claims-demand-due-days.json",
+      "id": "snap.claims.demand-due-days",
+      "sha256": "1b049dae19cd3fc6216b3efa516e187a652707f548bae8e8967ceb69ef76e35e"
+    },
+    {
+      "path": "US/snap/snap-claims-ebt-offset-notice-days.json",
+      "id": "snap.claims.ebt-offset-notice-days",
+      "sha256": "c4979cf8c462f1a754502064be7512e279c86edf7d45c4e1fd7c47879119ddee"
+    },
+    {
+      "path": "US/snap/snap-claims-establish-quarters-after.json",
+      "id": "snap.claims.establish-quarters-after",
+      "sha256": "fa985d8641ff01a15bad921554f3e7ee0763405fff4070b3214daeea79d67803"
+    },
+    {
+      "path": "US/snap/snap-claims-hearing-request-days.json",
+      "id": "snap.claims.hearing-request-days",
+      "sha256": "f53fbd0ea7cd39d8e631db9528d2b69a3c6d7b92f320914e33730c3bcb72105e"
+    },
+    {
+      "path": "US/snap/snap-claims-lookback-months.json",
+      "id": "snap.claims.lookback-months",
+      "sha256": "e69adeec635f74e350f019681b8c8fb8ea222c4816b78a71ba8b1bb3d202045d"
+    },
+    {
+      "path": "US/snap/snap-claims-max-age-years.json",
+      "id": "snap.claims.max-age-years",
+      "sha256": "e981301303b6007557ce4cde7e6498eaa8075152f9b1464362cecbb4a638659c"
+    },
+    {
+      "path": "US/snap/snap-claims-min-claim-cents.json",
+      "id": "snap.claims.min-claim-cents",
+      "sha256": "107e8af9450420a201f3d1cfdcf55af4b844d3763432edb9aa3e5f5450517589"
+    },
+    {
+      "path": "US/snap/snap-claims-oral-reduction-receipt-days.json",
+      "id": "snap.claims.oral-reduction-receipt-days",
+      "sha256": "64f5161c5897748b82abeb39640d3b1d7e5afc1b338e142e50c7776df3f7f666"
+    },
+    {
+      "path": "US/snap/snap-claims-reduction-min-cents-ipv.json",
+      "id": "snap.claims.reduction-min-cents.ipv",
+      "sha256": "9d32e0624fb223114de6edc33acfe422f9b12aa23d4e500820e7c8105df73e09"
+    },
+    {
+      "path": "US/snap/snap-claims-reduction-min-cents-non-ipv.json",
+      "id": "snap.claims.reduction-min-cents.non-ipv",
+      "sha256": "fc15b8c2fe20e4bcf212d435e9f4b7c844776eb3833db99dfb383f77d35e32d2"
+    },
+    {
+      "path": "US/snap/snap-claims-reduction-pct-ipv.json",
+      "id": "snap.claims.reduction-pct.ipv",
+      "sha256": "babc836fdc18435c66cfe1416877f9d2a0d8dba026ef3daa3e58b78a28cc3faa"
+    },
+    {
+      "path": "US/snap/snap-claims-reduction-pct-non-ipv.json",
+      "id": "snap.claims.reduction-pct.non-ipv",
+      "sha256": "7697bac512cd6b075ebf67a03bed24efed788ebd8aa1434b46db0ef0c9d15ce5"
+    },
+    {
+      "path": "US/snap/snap-claims-referral-established-pct.json",
+      "id": "snap.claims.referral-established-pct",
+      "sha256": "2fdbd3346aa42548fe3e75689648162fc61bf87ac917dcf5e05b8d6b3608787e"
+    },
+    {
+      "path": "US/snap/snap-claims-retention-pct-ae.json",
+      "id": "snap.claims.retention-pct.ae",
+      "sha256": "394ea4b2ebb7e2aa8a9b10a4cc35886089cd71c8c881ae5ed84b918b12abe7b8"
+    },
+    {
+      "path": "US/snap/snap-claims-retention-pct-ihe.json",
+      "id": "snap.claims.retention-pct.ihe",
+      "sha256": "2c6b8cbaa66a2bc863d89e3a696bd91fe4fff4021a4827ad308bfd94af5874c0"
+    },
+    {
+      "path": "US/snap/snap-claims-retention-pct-ipv.json",
+      "id": "snap.claims.retention-pct.ipv",
+      "sha256": "7613d5ae650e3bd3e4742833b66c0d6248347694221df93857283b9dfc002a3a"
+    },
+    {
+      "path": "US/snap/snap-claims-writeoff-delinquent-years.json",
+      "id": "snap.claims.writeoff-delinquent-years",
+      "sha256": "3b3374eeacb0b8bf35b80277884e95b4eb5379d802da4a1cf136035bf5565103"
+    },
+    {
+      "path": "US/snap/snap-claims-writeoff-small-balance-cents.json",
+      "id": "snap.claims.writeoff-small-balance-cents",
+      "sha256": "b66422a4bdfe052ebebc76f7a58bea72dfe12c9ae7132c5317eeda41df240219"
+    },
+    {
+      "path": "US/snap/snap-cost-share-tiers.json",
+      "id": "snap.cost-share.tiers",
+      "sha256": "ae68e75ae2c2e1f95f6b95801c610da8503302e136353796102bf6e94e38e887"
+    },
+    {
+      "path": "US/snap/snap-ded-dependent-care-child-age.json",
+      "id": "snap.ded.dependent-care-child-age",
+      "sha256": "e75a3c87f4260a37f47fb2e4037461c9bb7d841409452adc9f6ffe7c595e3d4b"
+    },
+    {
+      "path": "US/snap/snap-ded-medical-schedule-i-excluded.json",
+      "id": "snap.ded.medical-schedule-i-excluded",
+      "sha256": "6b0b8ebf7f5974248d217a974ea3072a03e41de64d3b023e22498d753bf48206"
+    },
+    {
+      "path": "US/snap/snap-ded-onetime-medical-first-period-months.json",
+      "id": "snap.ded.onetime-medical-first-period-months",
+      "sha256": "6328ee0384d5fd29b3e73f8a08ed39aa25878a40459f3c55dbfb364d506ae81b"
+    },
+    {
+      "path": "US/snap/snap-ded-std-pct-of-net-limit.json",
+      "id": "snap.ded.std-pct-of-net-limit",
+      "sha256": "eeca842143f59b082a2284879bc993b90928de1ce09a3dc02cfd7d2455aafc04"
+    },
+    {
+      "path": "US/snap/snap-ded-std-size-cap.json",
+      "id": "snap.ded.std-size-cap",
+      "sha256": "8936d393b5893121555e3b74d279be1547312f0c4f5f98e85334e2578109b419"
+    },
+    {
+      "path": "US/snap/snap-def-federal-fiscal-year-months.json",
+      "id": "snap.def.federal-fiscal-year-months",
+      "sha256": "c42822d312e8ab4c4e9fa35882d6c01adaaf2171dfa2c0fb30cffc7eb013b241"
+    },
+    {
+      "path": "US/snap/snap-def-federal-fiscal-year-start-month.json",
+      "id": "snap.def.federal-fiscal-year-start-month",
+      "sha256": "d2bb073cdeb973bae29414658ca37023d162c8e7f9c6555231e9e0519bb98e25"
+    },
+    {
+      "path": "US/snap/snap-disq-drug-felony-conduct-after.json",
+      "id": "snap.disq.drug-felony-conduct-after",
+      "sha256": "ca5d1d934f5635ad39bf2968077bc2aae555850787d2eef1ec2eb3dde94331a9"
+    },
+    {
+      "path": "US/snap/snap-disq-listed-felon-conduct-after.json",
+      "id": "snap.disq.listed-felon-conduct-after",
+      "sha256": "21e577b6e3abacc7259319bf13cc6c6cce87d977da1607ead34d462c3ec6ea70"
+    },
+    {
+      "path": "US/snap/snap-disq-multiple-benefits-months.json",
+      "id": "snap.disq.multiple-benefits-months",
+      "sha256": "909eb2262bbc20f3ba0a544f42d95c45780b671308dd997d8d1575ae00ac7d9f"
+    },
+    {
+      "path": "US/snap/snap-elig-asset-transfer-max-months.json",
+      "id": "snap.elig.asset-transfer-max-months",
+      "sha256": "9342dbc7e7e8418a5d1af1d97d87807ea7c20bb4937b0d81cfc168832dd11d5a"
+    },
+    {
+      "path": "US/snap/snap-elig-elderly-age.json",
+      "id": "snap.elig.elderly-age",
+      "sha256": "ecb042ab6ff7b6013f1cc2224576d0580bde368ca1f7985f8efad7bf6a6f2d1f"
+    },
+    {
+      "path": "US/snap/snap-et-activity-report-days-after-quarter.json",
+      "id": "snap.et.activity-report-days-after-quarter",
+      "sha256": "0437243c60f664dd4b0cc1478e19b55eac85d86aab0d5fc32f3697d0a4fcfedd"
+    },
+    {
+      "path": "US/snap/snap-et-dependent-care-reimbursement-age.json",
+      "id": "snap.et.dependent-care-reimbursement-age",
+      "sha256": "efe50ca2d7ed9454dfda33cadf86737a3f180bcf6eec2b62e6f17412b6c6cb4c"
+    },
+    {
+      "path": "US/snap/snap-et-job-retention-services-max-days.json",
+      "id": "snap.et.job-retention-services-max-days",
+      "sha256": "8429420f971583d3e75db298ce7fcbd5c6b9e1cded61ef5a53913b687131f3b7"
+    },
+    {
+      "path": "US/snap/snap-et-monthly-hours-cap.json",
+      "id": "snap.et.monthly-hours-cap",
+      "sha256": "a44ef95a0c3c7633a801ebe42be6703228ab27d78e0edcd0259381cec161c08e"
+    },
+    {
+      "path": "US/snap/snap-et-plan-submit-days-before-fy.json",
+      "id": "snap.et.plan-submit-days-before-fy",
+      "sha256": "2a81b56240c0a4498a65fd24b560a02195066dd31c6ab3e4bfc83ee8dd5d3c36"
+    },
+    {
+      "path": "US/snap/snap-et-provider-determination-notify-days.json",
+      "id": "snap.et.provider-determination-notify-days",
+      "sha256": "6ef68214dbe9816af149ec73933a507c2361a2597da9c44dbe866bd4f09d34a3"
+    },
+    {
+      "path": "US/snap/snap-exp-gross-income-max.json",
+      "id": "snap.exp.gross-income-max",
+      "sha256": "79bf49aac55e3508cf016f68c258067cb93d4605754a937a8421ca418ce8656f"
+    },
+    {
+      "path": "US/snap/snap-exp-issue-days.json",
+      "id": "snap.exp.issue-days",
+      "sha256": "05aba0fd97efe35729a23686c669e0032bfff3275ac12bf7da244851bb3a8424"
+    },
+    {
+      "path": "US/snap/snap-exp-liquid-resources-max.json",
+      "id": "snap.exp.liquid-resources-max",
+      "sha256": "dc09262866e9744dbdd34ce03ac64aa613c9db3c1c5be6b56f7d3303297132ab"
+    },
+    {
+      "path": "US/snap/snap-exp-postponed-third-month-issue-working-days.json",
+      "id": "snap.exp.postponed-third-month-issue-working-days",
+      "sha256": "40221416518feb38572309b47234e678ddeac02de2258f2c4537861ca8907265"
+    },
+    {
+      "path": "US/snap/snap-exp-short-cert-cutoff-day.json",
+      "id": "snap.exp.short-cert-cutoff-day",
+      "sha256": "50bb6ab582d92e1f069ed6881edfdce832f9acf124edea3a27027f1d787098af"
+    },
+    {
+      "path": "US/snap/snap-fleeing-actively-seeking-intent-days.json",
+      "id": "snap.fleeing.actively-seeking-intent-days",
+      "sha256": "7d922e732af73529399a15492d7dde967eea03e1f22c111bc1d56b523f9044b7"
+    },
+    {
+      "path": "US/snap/snap-fleeing-actively-seeking-state-request-days.json",
+      "id": "snap.fleeing.actively-seeking-state-request-days",
+      "sha256": "f22ca07eed53e918ebc34cc03aa491daeb8c710c5a3a2bb33824b0b0298940fd"
+    },
+    {
+      "path": "US/snap/snap-fleeing-alternative-ncic-codes.json",
+      "id": "snap.fleeing.alternative-ncic-codes",
+      "sha256": "b73d183d999230bc5ab6e95965af9bda4d37b10a71cc0634d83c2f8f101c04cc"
+    },
+    {
+      "path": "US/snap/snap-fleeing-response-wait-days.json",
+      "id": "snap.fleeing.response-wait-days",
+      "sha256": "1671d732d5fe22c96ef2cf550014a80c7588da486d729f95397f9bd8b0200b04"
+    },
+    {
+      "path": "US/snap/snap-hearing-advance-notice-days.json",
+      "id": "snap.hearing.advance-notice-days",
+      "sha256": "1b8c63ed58558723451e60b06d6a4cec659756fc71453c1a9c33174e60b8741f"
+    },
+    {
+      "path": "US/snap/snap-hearing-continue-benefits-working-days.json",
+      "id": "snap.hearing.continue-benefits-working-days",
+      "sha256": "7c355ef24b929b382d4e9e6b71e0ede690c09ec54e95499f3c19ef4a374e7a71"
+    },
+    {
+      "path": "US/snap/snap-hearing-expedited-conference-working-days.json",
+      "id": "snap.hearing.expedited-conference-working-days",
+      "sha256": "aa28a651a159018f3d4d5b01ad06584ea26ff8a672771c09b24e5a199bf8b248"
+    },
+    {
+      "path": "US/snap/snap-hearing-increase-reflected-days.json",
+      "id": "snap.hearing.increase-reflected-days",
+      "sha256": "2e7faf8d7486a4cebe13a30df3454384556b189aac7fa08a7cc4afe9f7334645"
+    },
+    {
+      "path": "US/snap/snap-hearing-local-appeal-state-review-days.json",
+      "id": "snap.hearing.local-appeal-state-review-days",
+      "sha256": "8522a4e5027b7e53d4ea6bd9156cbf4433457613afe5997f674f0f784522d0ec"
+    },
+    {
+      "path": "US/snap/snap-hearing-local-level-days.json",
+      "id": "snap.hearing.local-level-days",
+      "sha256": "baaa282edbe5e1e283c4eebfda1ac0d162f73c3e476ba392fabd198043629a4e"
+    },
+    {
+      "path": "US/snap/snap-hearing-postponement-max-days.json",
+      "id": "snap.hearing.postponement-max-days",
+      "sha256": "ee5ea60d2228d5d65d1231e688b5b917e0c419e9cf4dd60a0c2bbc870b80fe7f"
+    },
+    {
+      "path": "US/snap/snap-hearing-request-window-days.json",
+      "id": "snap.hearing.request-window-days",
+      "sha256": "f2c0c5d703ce41d21fb8e766c3e3b8725590468eb1cfadccfc623286fbae43c8"
+    },
+    {
+      "path": "US/snap/snap-hearing-restoration-denial-window-days.json",
+      "id": "snap.hearing.restoration-denial-window-days",
+      "sha256": "0df2c739eb60c693bc0372d61400ce211bc0ca2161c10d6e0481d6c4dd10fbfb"
+    },
+    {
+      "path": "US/snap/snap-hearing-state-level-days.json",
+      "id": "snap.hearing.state-level-days",
+      "sha256": "2181dd8e53b10dcfad2138aa91de456106e252a81f5ff992a86560eb714b33b9"
+    },
+    {
+      "path": "US/snap/snap-hearing-withdrawal-confirmation-days.json",
+      "id": "snap.hearing.withdrawal-confirmation-days",
+      "sha256": "dfeeaab5232b471656f03d44bf35d8b17908698942ea3b5825beb593f65616ec"
+    },
+    {
+      "path": "US/snap/snap-hearing-withdrawal-reinstate-days.json",
+      "id": "snap.hearing.withdrawal-reinstate-days",
+      "sha256": "97447740fd1580c286035f00d299dd7b62b7a1da33fbad96aba569f69f8bdf2b"
+    },
+    {
+      "path": "US/snap/snap-hh-boarder-reasonable-pct-of-max-allotment-over-two-meals.json",
+      "id": "snap.hh.boarder-reasonable-pct-of-max-allotment-over-two-meals",
+      "sha256": "72c715b87915b522e4a7432579508b30c09154e80eeda66b8921408fa18c2989"
+    },
+    {
+      "path": "US/snap/snap-hh-boarder-reasonable-pct-of-max-allotment-two-meals-or-less.json",
+      "id": "snap.hh.boarder-reasonable-pct-of-max-allotment-two-meals-or-less",
+      "sha256": "923e37d56e4582b65b3bdb81bdee27fe1609b328b38b0ad7dabb9445c771f2af"
+    },
+    {
+      "path": "US/snap/snap-hh-combine-under-age-with-parent.json",
+      "id": "snap.hh.combine-under-age-with-parent",
+      "sha256": "436fcc224a7b5fda37d63b42888d58e751a056745d174878a9ba86a961c3bea7"
+    },
+    {
+      "path": "US/snap/snap-hh-elderly-disabled-separate-min-age.json",
+      "id": "snap.hh.elderly-disabled-separate-min-age",
+      "sha256": "b741003291567f12f90563d18410f4dfa19361576a99209567331d27b38380bb"
+    },
+    {
+      "path": "US/snap/snap-hh-elderly-disabled-separate-others-income-max-pct-poverty.json",
+      "id": "snap.hh.elderly-disabled-separate-others-income-max-pct-poverty",
+      "sha256": "e05a4758d272f3eb83b86e77ca549a47197d4591f8d49febd3fc5b42f7b17b5f"
+    },
+    {
+      "path": "US/snap/snap-hh-head-principal-earner-lookback-months.json",
+      "id": "snap.hh.head-principal-earner-lookback-months",
+      "sha256": "24927a8aa9e5244bc83bbae809cc42b5428ad5b6cc3b7ad0b6f4d21d5948d28f"
+    },
+    {
+      "path": "US/snap/snap-hh-head-principal-earner-min-hours.json",
+      "id": "snap.hh.head-principal-earner-min-hours",
+      "sha256": "bdbc651fcaa25a39717d7329f980b14090eb3dcdc380f6be6c44bbec173f411a"
+    },
+    {
+      "path": "US/snap/snap-hh-ineligible-member-excluded-from-size.json",
+      "id": "snap.hh.ineligible-member-excluded-from-size",
+      "sha256": "7b1b4116549597804c373087a52ec1cab93e2a87a50eee1c406012fe97e2762f"
+    },
+    {
+      "path": "US/snap/snap-hh-institution-resident-meals-pct.json",
+      "id": "snap.hh.institution-resident-meals-pct",
+      "sha256": "d24fa87cc9abdbc7137dacbc72df1a195b9460437c837bc9cf5893190db90608"
+    },
+    {
+      "path": "US/snap/snap-hh-nonhousehold-member-income-not-counted.json",
+      "id": "snap.hh.nonhousehold-member-income-not-counted",
+      "sha256": "789606cb7689ae161a1b94c74883ee0c4f299056318da2e3c13da57f9f8d90bc"
+    },
+    {
+      "path": "US/snap/snap-hh-pa-reduction-penalty-max-pct.json",
+      "id": "snap.hh.pa-reduction-penalty-max-pct",
+      "sha256": "c35fd286132a8cf19d9044f06bb2afac8b66c6cd997309b2ccd83c3c55ec315d"
+    },
+    {
+      "path": "US/snap/snap-hh-parental-control-child-age-under.json",
+      "id": "snap.hh.parental-control-child-age-under",
+      "sha256": "ba422669d44b3f7f2152dec881982551c3115c1593d7cf327dc3174e7cc6fced"
+    },
+    {
+      "path": "US/snap/snap-hh-shelter-extra-allotment-once-monthly.json",
+      "id": "snap.hh.shelter-extra-allotment-once-monthly",
+      "sha256": "d0c70361ba2d55e456824cecfd30b3d72b403bda321bddb18d5ad0b400646613"
+    },
+    {
+      "path": "US/snap/snap-idh-disqualification-start-days.json",
+      "id": "snap.idh.disqualification-start-days",
+      "sha256": "745cba6dc0447bfae8d46383de827404b6358f314bcd884c37e599d4894d5d12"
+    },
+    {
+      "path": "US/snap/snap-idh-drdb-recert-match-years.json",
+      "id": "snap.idh.drdb-recert-match-years",
+      "sha256": "abd0c19b30e5d90b7b60084b3936ad14f1a4597fc340b8cabcb5c2247da4fa82"
+    },
+    {
+      "path": "US/snap/snap-idh-good-cause-nonreceipt-days.json",
+      "id": "snap.idh.good-cause-nonreceipt-days",
+      "sha256": "1bc0a46f0cb2867fddeb2623d2a3a8d4ad65062f98da258814c9d071898a7cc3"
+    },
+    {
+      "path": "US/snap/snap-idh-good-cause-other-days.json",
+      "id": "snap.idh.good-cause-other-days",
+      "sha256": "9e5cff66a796d22f05b109404e2ce356e2dc63c9aebd0206ee739c7a6e9ddca2"
+    },
+    {
+      "path": "US/snap/snap-idh-local-decision-appeal-days.json",
+      "id": "snap.idh.local-decision-appeal-days",
+      "sha256": "e1fb4c3dcd68b0fdb6258c21d8e3a199ce3bf21472298bb7864e09607548cca0"
+    },
+    {
+      "path": "US/snap/snap-idh-notice-advance-days.json",
+      "id": "snap.idh.notice-advance-days",
+      "sha256": "1a2146e219710ac7184b71fa8afa3040f0a7122c63649ba758dbe1341c83b229"
+    },
+    {
+      "path": "US/snap/snap-idh-postponement-max-total-days.json",
+      "id": "snap.idh.postponement-max-total-days",
+      "sha256": "a38131c89e3307635f1dd316dfc934713c95b4aaf31dabd1ec67b87feb865ff4"
+    },
+    {
+      "path": "US/snap/snap-idh-postponement-request-days-before.json",
+      "id": "snap.idh.postponement-request-days-before",
+      "sha256": "62130e63ff9707ebeb122d445a913acf671231c02cd9d8a60373b2671f67ab2f"
+    },
+    {
+      "path": "US/snap/snap-idh-report-to-fns-days.json",
+      "id": "snap.idh.report-to-fns-days",
+      "sha256": "eb5540c13e002c3ac94c70923bcaa5a8cc3973b483ac450a9ae0bf9b8965e94e"
+    },
+    {
+      "path": "US/snap/snap-idh-state-hearing-decision-days.json",
+      "id": "snap.idh.state-hearing-decision-days",
+      "sha256": "4e311657d829d0f320486786e9e8b09a51fb04fa58410bc270e77045a333d99c"
+    },
+    {
+      "path": "US/snap/snap-idh-state-level-decision-days.json",
+      "id": "snap.idh.state-level-decision-days",
+      "sha256": "b9cdbe5bddad98f16f8e8ad50de5e8d1fb8a42b90f61ccbd17c6fac4988f05e1"
+    },
+    {
+      "path": "US/snap/snap-idh-state-level-notice-days.json",
+      "id": "snap.idh.state-level-notice-days",
+      "sha256": "4e1c787ecdc3b60050f92fa9ee2e9d4669a05156644978a49f200babb3c43e9b"
+    },
+    {
+      "path": "US/snap/snap-idh-summary-postmark-days.json",
+      "id": "snap.idh.summary-postmark-days",
+      "sha256": "72e2c07c520c016d16ff3dae02628f8a2ee4e120087a9071f455270afc24a7ce"
+    },
+    {
+      "path": "US/snap/snap-income-biweekly-to-monthly-factor.json",
+      "id": "snap.income.biweekly-to-monthly-factor",
+      "sha256": "4b5e4364f9ae013ca1154e0c73dca755a99357da83df78bef46aaefbaac67005"
+    },
+    {
+      "path": "US/snap/snap-income-charity-quarterly-max-cents.json",
+      "id": "snap.income.charity-quarterly-max-cents",
+      "sha256": "44d9592396c1e0da08cae3b5a34efd8184d57afa9b485c630bd14975e68eabbc"
+    },
+    {
+      "path": "US/snap/snap-income-gross-limit-pct-poverty.json",
+      "id": "snap.income.gross-limit-pct-poverty",
+      "sha256": "a6514b944936bbacda31ef50d174a93d15ae0d3da434afe12ffe5523d9e705f5"
+    },
+    {
+      "path": "US/snap/snap-income-infrequent-quarterly-max-cents.json",
+      "id": "snap.income.infrequent-quarterly-max-cents",
+      "sha256": "dd70d9bc46a9db2688fcaa6e99787f422f695fed5be231e8a38ce42f2fce951a"
+    },
+    {
+      "path": "US/snap/snap-income-limit-rounding.json",
+      "id": "snap.income.limit-rounding",
+      "sha256": "2c32637d0eca08ece0ace6c08953e3984006d5777e0241a1e1c6ca3a4a4518d7"
+    },
+    {
+      "path": "US/snap/snap-income-loan-deferral-max-repay-days.json",
+      "id": "snap.income.loan-deferral-max-repay-days",
+      "sha256": "b516f1dc98b2c00d5aaca1638c10985d3876cf79d3be72ebf5b13387650ce118"
+    },
+    {
+      "path": "US/snap/snap-income-net-limit-pct-poverty.json",
+      "id": "snap.income.net-limit-pct-poverty",
+      "sha256": "c557bd7d96787424bb6b9ecb4da0ab8dce248f8e8b44b448265b0eda212a8efd"
+    },
+    {
+      "path": "US/snap/snap-income-past-indicator-days.json",
+      "id": "snap.income.past-indicator-days",
+      "sha256": "3703e56e6760f6374973712d8db74e96b2a798b5a073caac38fdd1f6baa67875"
+    },
+    {
+      "path": "US/snap/snap-income-rental-active-mgmt-hours.json",
+      "id": "snap.income.rental-active-mgmt-hours",
+      "sha256": "3302704368603daab4547ff4481a393cdc8987828561a4c886b468cccdd2a086"
+    },
+    {
+      "path": "US/snap/snap-income-statutory-exclusions.json",
+      "id": "snap.income.statutory-exclusions",
+      "sha256": "a36e87f68b16829c8cb4d9199a4c0e2dfb750ceb482e5a70b008a728f57c0585"
+    },
+    {
+      "path": "US/snap/snap-income-weekly-to-monthly-factor.json",
+      "id": "snap.income.weekly-to-monthly-factor",
+      "sha256": "9444e7028c53e64ee745effd9d8652383ea65977d6977db1db2e294363320a36"
+    },
+    {
+      "path": "US/snap/snap-initial-month-msfw-gap-months.json",
+      "id": "snap.initial-month.msfw-gap-months",
+      "sha256": "ec7d25279a186e77ea54f4d13b05e278b3122cde61b9e0cdbbc6b3671ede5e7f"
+    },
+    {
+      "path": "US/snap/snap-ipv-controlled-substance-sale-first-months.json",
+      "id": "snap.ipv.controlled-substance-sale-first-months",
+      "sha256": "79574d37ca1d9536319415e0c4c49f0a15a7b6ce7d0361f6b4028c41887692d5"
+    },
+    {
+      "path": "US/snap/snap-ipv-firearms-sale-permanent.json",
+      "id": "snap.ipv.firearms-sale-permanent",
+      "sha256": "09dedbe6f195b32d4393e437ace73846aabf0c260de2dcbde020a9b0979552b6"
+    },
+    {
+      "path": "US/snap/snap-ipv-first-months.json",
+      "id": "snap.ipv.first-months",
+      "sha256": "c3da3007f7871a926f1c55afdf55d9b40063e4081984ccdeec9d1ca94aa934dc"
+    },
+    {
+      "path": "US/snap/snap-ipv-multiple-benefit-fraud-years.json",
+      "id": "snap.ipv.multiple-benefit-fraud-years",
+      "sha256": "3a8771d51f32dfdec4dd67fcf018781255aeb6223971a18acdf41e95e825b446"
+    },
+    {
+      "path": "US/snap/snap-ipv-permanent-disqualification.json",
+      "id": "snap.ipv.permanent-disqualification",
+      "sha256": "801448d786f768c9926d953f48b3c11ad6a96b8c375f89aea5c71f472c87daa7"
+    },
+    {
+      "path": "US/snap/snap-ipv-second-months.json",
+      "id": "snap.ipv.second-months",
+      "sha256": "c8d12076f7c19fdb59ed6b019f2b63c1e39bc9ec6469a765f4fe2482c9d9e8e7"
+    },
+    {
+      "path": "US/snap/snap-ipv-trafficking-permanent-threshold-cents.json",
+      "id": "snap.ipv.trafficking-permanent-threshold-cents",
+      "sha256": "b1d14d42b55cb276671b5d2ed1e806ecbfb6b45b9789cbb5e14165ca6e2c1fa7"
+    },
+    {
+      "path": "US/snap/snap-issue-adjustment-decision-business-days.json",
+      "id": "snap.issue.adjustment-decision-business-days",
+      "sha256": "79ccaf18893043c16eee611b2c1bf954723d0481f85b5ac9aa63f04b4bcd1c2f"
+    },
+    {
+      "path": "US/snap/snap-issue-adjustment-provisional-credit-hours.json",
+      "id": "snap.issue.adjustment-provisional-credit-hours",
+      "sha256": "7e96fa26d6f7eb2d800df30fa300ba6becdc4d30f10bf8f19b2c7ff51be52387"
+    },
+    {
+      "path": "US/snap/snap-issue-adjustment-request-calendar-days.json",
+      "id": "snap.issue.adjustment-request-calendar-days",
+      "sha256": "455ab7223a6adb1e21e13ad53173738f036d48dd57fe8db8b50f6994a4bf2885"
+    },
+    {
+      "path": "US/snap/snap-issue-card-replacement-business-days.json",
+      "id": "snap.issue.card-replacement-business-days",
+      "sha256": "e08c792e512698ca788ed4a7e5a039e947f08a0ed0bec85fcd94e908925a1f94"
+    },
+    {
+      "path": "US/snap/snap-issue-excessive-replacement-requests.json",
+      "id": "snap.issue.excessive-replacement-requests",
+      "sha256": "850324b5774ed1b3fed535ffd317bcef67c0c635a9b227352b132afe34b3aee4"
+    },
+    {
+      "path": "US/snap/snap-issue-expunge-days.json",
+      "id": "snap.issue.expunge-days",
+      "sha256": "07e236ec13b64ab7dd1f4185604da8fff0772a99cf663421536d4a32442a659b"
+    },
+    {
+      "path": "US/snap/snap-issue-expunge-notice-days.json",
+      "id": "snap.issue.expunge-notice-days",
+      "sha256": "69b4999944405bde76699b3dd142c5cefc2a4c44816bf7f05e5968525bac54d5"
+    },
+    {
+      "path": "US/snap/snap-issue-insufficient-funds-recoup.json",
+      "id": "snap.issue.insufficient-funds-recoup",
+      "sha256": "fbc7d79421973e1710de828af41437ea86976e381a446a6e85d15473d1064fd1"
+    },
+    {
+      "path": "US/snap/snap-issue-max-days-between-allotments.json",
+      "id": "snap.issue.max-days-between-allotments",
+      "sha256": "ed38618f139e93dbaabcffd61a8613696cbe1e312d753e0fb2fb6126dae77aa1"
+    },
+    {
+      "path": "US/snap/snap-issue-misfortune-report-days.json",
+      "id": "snap.issue.misfortune-report-days",
+      "sha256": "f018a72c4a254948f83f99bd46d352ae4299a40660864077c7e71c874837e646"
+    },
+    {
+      "path": "US/snap/snap-issue-offline-inactive-days.json",
+      "id": "snap.issue.offline-inactive-days",
+      "sha256": "18bce3b2f6e6b62707dafc588d60d2fa0f44917f3e22d2be9a1188c53566f369"
+    },
+    {
+      "path": "US/snap/snap-issue-opportunity-days.json",
+      "id": "snap.issue.opportunity-days",
+      "sha256": "904f8192c03d870b643b4c2d0b066802bf8c6ddefe3610ca26990d372d917ec1"
+    },
+    {
+      "path": "US/snap/snap-issue-photo-ebt-fed-match-pct.json",
+      "id": "snap.issue.photo-ebt-fed-match-pct",
+      "sha256": "a2cc097486b520de22fe3883c6c2941ecdecf41bc28970a4c0ca27ba3a947087"
+    },
+    {
+      "path": "US/snap/snap-issue-photo-ebt-noncompliant-issue-business-days.json",
+      "id": "snap.issue.photo-ebt-noncompliant-issue-business-days",
+      "sha256": "1eace7d26dd8b93cb492fc036496ed20d360e5605ca6fe163b97e0fd1a0beb4c"
+    },
+    {
+      "path": "US/snap/snap-issue-pin-separate-mailing-business-days.json",
+      "id": "snap.issue.pin-separate-mailing-business-days",
+      "sha256": "4e9f7fa8630f4140cf68d0100f3303614d215c570e535bbdc8eff4a098d8fbb6"
+    },
+    {
+      "path": "US/snap/snap-issue-record-retention-years.json",
+      "id": "snap.issue.record-retention-years",
+      "sha256": "d3ba58d2efcd92ff7e2aa3b6f234909e4aa8341f6779b6ae31b5a8f356981215"
+    },
+    {
+      "path": "US/snap/snap-issue-replacement-affidavit-days.json",
+      "id": "snap.issue.replacement-affidavit-days",
+      "sha256": "d6161d49d230dc5be875285e7a04b65183513ced6fcbe1677e29e158504c3445"
+    },
+    {
+      "path": "US/snap/snap-issue-reservation-stagger-days.json",
+      "id": "snap.issue.reservation-stagger-days",
+      "sha256": "e3620a85fe6d63717fecf222ba9454639cb859c25a0cd2715325b1dd38c4c5e0"
+    },
+    {
+      "path": "US/snap/snap-issue-sas70-report-days.json",
+      "id": "snap.issue.sas70-report-days",
+      "sha256": "1ba15ff8b7706afdfd0703e3ef9a9e8eb16b833652f17494e238e44ecfc18ba9"
+    },
+    {
+      "path": "US/snap/snap-issue-transaction-history-months.json",
+      "id": "snap.issue.transaction-history-months",
+      "sha256": "5101e6f261ab384117795eb18827deda8184ece88ab383a3d93d650b1faca374"
+    },
+    {
+      "path": "US/snap/snap-mail-after-hours.json",
+      "id": "snap.mail.after-hours",
+      "sha256": "8cce49875c1c7acad46b37307e97a4191715a19cdd6d65b2c7cf9bd31cd9970a"
+    },
+    {
+      "path": "US/snap/snap-mail-filing.json",
+      "id": "snap.mail.filing",
+      "sha256": "1d50754ca93d62ace921cc01c3397c9e8b760e10154aa721b9edece8d0977e4c"
+    },
+    {
+      "path": "US/snap/snap-mail-institutional-release.json",
+      "id": "snap.mail.institutional-release",
+      "sha256": "bda3be6368e5d5bc38ab056fd72b8699bbcc8fbcf0fd38e4bbbd4ec498d9fc99"
+    },
+    {
+      "path": "US/snap/snap-mail-late-discovery.json",
+      "id": "snap.mail.late-discovery",
+      "sha256": "a727dfd2d71bb0be4d98399c59bfd6d6707653a327910d23dd9289264c5d15ba"
+    },
+    {
+      "path": "US/snap/snap-mail-screen-at-filing.json",
+      "id": "snap.mail.screen-at-filing",
+      "sha256": "8e689bf7814dc0ddf1ed66e8187c4fa6ba16652a51f55f9b58aef937255eb1d5"
+    },
+    {
+      "path": "US/snap/snap-mrrb-continued-benefits-working-days.json",
+      "id": "snap.mrrb.continued-benefits-working-days",
+      "sha256": "d70787c22a95d6022ddbdb2d582a35add80195c39ba62277a07fccee5d6426d2"
+    },
+    {
+      "path": "US/snap/snap-mrrb-exempt-notice-days.json",
+      "id": "snap.mrrb.exempt-notice-days",
+      "sha256": "6c84f94f20b7a240506f79ab61ba8defe3de235603a18d77dc7e756bf9a72aa9"
+    },
+    {
+      "path": "US/snap/snap-mrrb-issuance-after-late-report-days.json",
+      "id": "snap.mrrb.issuance-after-late-report-days",
+      "sha256": "f2786e2a76c8059e0ec1da8de1353b783d893b02efcdbfc7d40247be528f88a0"
+    },
+    {
+      "path": "US/snap/snap-mrrb-late-report-extension-days.json",
+      "id": "snap.mrrb.late-report-extension-days",
+      "sha256": "6e1547f2b337233b9abd4c1e8760f9a98fcc4232620ce249efc5d5995939ac6e"
+    },
+    {
+      "path": "US/snap/snap-mrrb-late-report-notice-days.json",
+      "id": "snap.mrrb.late-report-notice-days",
+      "sha256": "c0364fb149bb474ce46a8f42f0a682e4e3de869e19560428a9e13467c7e25a0b"
+    },
+    {
+      "path": "US/snap/snap-msfw-new-source-days-after-application.json",
+      "id": "snap.msfw.new-source-days-after-application",
+      "sha256": "eaf0bc88cdb760f4cbbe9c9b91aa1eb6ab80fac00652a43db5f0566eb365714e"
+    },
+    {
+      "path": "US/snap/snap-msfw-new-source-income-threshold-cents.json",
+      "id": "snap.msfw.new-source-income-threshold-cents",
+      "sha256": "f281666fd9b6313c2ad3e55c11621b73a10c47e9e513c67a8c3178af7fe3fa00"
+    },
+    {
+      "path": "US/snap/snap-msfw-new-source-lookback-days.json",
+      "id": "snap.msfw.new-source-lookback-days",
+      "sha256": "8e72397774049cd3cc4dfc3a9aa223b05ea4d69f198af8deec4b43580a37771e"
+    },
+    {
+      "path": "US/snap/snap-notice-initial-application-days.json",
+      "id": "snap.notice.initial-application-days",
+      "sha256": "65c637826547e59ea701ae2e26f70c6fe747838e97fe8835e38154c7d3f2250f"
+    },
+    {
+      "path": "US/snap/snap-notice-no-individual-notice-cases.json",
+      "id": "snap.notice.no-individual-notice-cases",
+      "sha256": "c0acb5271d72620b569699ccb21a295653cf3d11ca3dcbbaff0704674ccb3989"
+    },
+    {
+      "path": "US/snap/snap-notice-pending-denial-days.json",
+      "id": "snap.notice.pending-denial-days",
+      "sha256": "709af3e682ba455e6f1ad01e710543e003656b6cf20826459b52b5091a3178cc"
+    },
+    {
+      "path": "US/snap/snap-notice-reopen-after-denial-days.json",
+      "id": "snap.notice.reopen-after-denial-days",
+      "sha256": "5a6a5c73dffa27fc2dce8b9166dcfb4f46df4d8106c533f803a684b5411806b9"
+    },
+    {
+      "path": "US/snap/snap-opt-broad-based-categorical-eligibility.json",
+      "id": "snap.opt.broad-based-categorical-eligibility",
+      "sha256": "41661da548889cc172fae775a4efd0b3e398e451ccfdf01446ee40fc8f582f61"
+    },
+    {
+      "path": "US/snap/snap-opt-child-support-arrears-disqualification.json",
+      "id": "snap.opt.child-support-arrears-disqualification",
+      "sha256": "0a50797353ba114cc3bca22e86c82dc321e8bce74b1afe957e45298898ed8e83"
+    },
+    {
+      "path": "US/snap/snap-opt-child-support-deduction-instead-of-exclusion.json",
+      "id": "snap.opt.child-support-deduction-instead-of-exclusion",
+      "sha256": "7181d3cd0efa3c97e645c615250e2ff037bccd67d629137800bdc9b491c0b530"
+    },
+    {
+      "path": "US/snap/snap-opt-comparable-disqualification.json",
+      "id": "snap.opt.comparable-disqualification",
+      "sha256": "be621ec7eb749c793d010df6e013cbe283d7062b0968ef0684f7589e56465096"
+    },
+    {
+      "path": "US/snap/snap-opt-complementary-assistance-exclusion.json",
+      "id": "snap.opt.complementary-assistance-exclusion",
+      "sha256": "9576670dc6132620bf9b6a8ad105c3907fc12a5644c8d2ebfaecb40525e3088d"
+    },
+    {
+      "path": "US/snap/snap-opt-custodial-parent-cooperation.json",
+      "id": "snap.opt.custodial-parent-cooperation",
+      "sha256": "a03442f382aad80b93bcf2a157e2aa1c16bea568a36c757e012a0844814b88d7"
+    },
+    {
+      "path": "US/snap/snap-opt-educational-assistance-medicaid-exclusion.json",
+      "id": "snap.opt.educational-assistance-medicaid-exclusion",
+      "sha256": "b3e4c40aae487428d2942b99b9f5242f4812e80c36c90b9be74389721e1814d3"
+    },
+    {
+      "path": "US/snap/snap-opt-homeless-deduction-denied-extremely-low-shelter.json",
+      "id": "snap.opt.homeless-deduction-denied-extremely-low-shelter",
+      "sha256": "57159aa7f4226c57774707611d8d8960c84612f656010cef66117e0a305cce42"
+    },
+    {
+      "path": "US/snap/snap-opt-ineligible-alien-income-treatment.json",
+      "id": "snap.opt.ineligible-alien-income-treatment",
+      "sha256": "b05f8e2ae86e44046ae17216a8f8469400b672bb51dfe17b30cb8ee59c68eca1"
+    },
+    {
+      "path": "US/snap/snap-opt-noncustodial-parent-cooperation.json",
+      "id": "snap.opt.noncustodial-parent-cooperation",
+      "sha256": "57deb458f9893fd26db17d8d31bb2f6cfdb3e8661897b99936c6e91d9ca2cc3c"
+    },
+    {
+      "path": "US/snap/snap-opt-resource-exclusions-aligned-with-tanf-medicaid.json",
+      "id": "snap.opt.resource-exclusions-aligned-with-tanf-medicaid",
+      "sha256": "720cdcb9aef7cd2da7a10d1525c54581c9736f3cdec56eda5926579e65535c11"
+    },
+    {
+      "path": "US/snap/snap-opt-round-income-to-dollar.json",
+      "id": "snap.opt.round-income-to-dollar",
+      "sha256": "bf12281f93c8066b0bf8dc62f76da2e5b87745005fa11158f998eae4cf808484"
+    },
+    {
+      "path": "US/snap/snap-opt-student-work-hours-averaging.json",
+      "id": "snap.opt.student-work-hours-averaging",
+      "sha256": "7939dec4b0469c4192220b6f9de3ada0a1767c703a501792fee2fd578f840a0e"
+    },
+    {
+      "path": "US/snap/snap-opt-sua-mandatory.json",
+      "id": "snap.opt.sua-mandatory",
+      "sha256": "f206df4052c5101f766d726760380d9601448dfaaa64fed167b6cdd8cc14a854"
+    },
+    {
+      "path": "US/snap/snap-opt-tanf-medicaid-aligned-income-exclusions.json",
+      "id": "snap.opt.tanf-medicaid-aligned-income-exclusions",
+      "sha256": "c56e5b02cf9e4ea09f768e37e98d6946e8eb440bdb887d25ddf418fcdad7c74d"
+    },
+    {
+      "path": "US/snap/snap-param-earned-ded-pct.json",
+      "id": "snap.param.earned-ded-pct",
+      "sha256": "cae16243e05a92d24db790c017fe491f760e9413ad66f9b26e98d04a6345a719"
+    },
+    {
+      "path": "US/snap/snap-param-gross-addl.json",
+      "id": "snap.param.gross-addl",
+      "sha256": "ee049bb4503b4856fd8bea9ed62827986fbad478d2b00faa93ecabe300a438e2"
+    },
+    {
+      "path": "US/snap/snap-param-gross-limit.json",
+      "id": "snap.param.gross-limit",
+      "sha256": "22229bb24256863af54a9ce1be3d327d36d67def2ee307dff19403e2c63b12aa"
+    },
+    {
+      "path": "US/snap/snap-param-homeless-ded.json",
+      "id": "snap.param.homeless-ded",
+      "sha256": "7d4bfb2d7403f99d2590077891e1557f00383986d036257297e6a627e637a442"
+    },
+    {
+      "path": "US/snap/snap-param-initial-month-min.json",
+      "id": "snap.param.initial-month-min",
+      "sha256": "ff1ef146a764b88339bbe564984e4ec19b487c1e92455f27b7589c4abf572f81"
+    },
+    {
+      "path": "US/snap/snap-param-medical-threshold.json",
+      "id": "snap.param.medical-threshold",
+      "sha256": "6c330b383932c52585fbacd58f4ed53331c08bda1587ac552d1d816499c8309a"
+    },
+    {
+      "path": "US/snap/snap-param-min-benefit-pct.json",
+      "id": "snap.param.min-benefit-pct",
+      "sha256": "ba81cd9647a76ad18604dc0ac914963d99794d1132087a6cd7ec1b52f1850f9e"
+    },
+    {
+      "path": "US/snap/snap-param-min-benefit.json",
+      "id": "snap.param.min-benefit",
+      "sha256": "882bae49fa6face6b150dc4e55c45864101ea43ec892fd20a828b625eae03c79"
+    },
+    {
+      "path": "US/snap/snap-param-net-addl.json",
+      "id": "snap.param.net-addl",
+      "sha256": "50553c38e73be49fb8e1a4c8abbb16c2090211b7088fd66b7e20d1bd632f64c3"
+    },
+    {
+      "path": "US/snap/snap-param-net-income-pct.json",
+      "id": "snap.param.net-income-pct",
+      "sha256": "a7155af8dabb28feb1543f6b3b6d167dfb85cefe1f2bd8a290d99d6ebc07c47b"
+    },
+    {
+      "path": "US/snap/snap-param-net-limit.json",
+      "id": "snap.param.net-limit",
+      "sha256": "11bf99302e23be2627b6f5a8b1be8e2ed4587436c77573b27685cd9f565672d5"
+    },
+    {
+      "path": "US/snap/snap-param-resource-limit-ed.json",
+      "id": "snap.param.resource-limit-ed",
+      "sha256": "9c182519bfd369b1b3c6ce624d695570d4efcc78b404ef5bc7ad1a95b00223e6"
+    },
+    {
+      "path": "US/snap/snap-param-resource-limit.json",
+      "id": "snap.param.resource-limit",
+      "sha256": "90e157e8de039bfd1c9cb2d2e7c2b1883ea28aae0f131820824de6901f0c0527"
+    },
+    {
+      "path": "US/snap/snap-param-shelter-cap.json",
+      "id": "snap.param.shelter-cap",
+      "sha256": "9baa939b7b2359e524ff1ad4a6d88799c26e2bc65541015011e25723293f7d52"
+    },
+    {
+      "path": "US/snap/snap-param-shelter-threshold-pct.json",
+      "id": "snap.param.shelter-threshold-pct",
+      "sha256": "18f40d0b5d5b3783b305141184b3e5ef1036bab4ec315cb7f21016ea3dd9d417"
+    },
+    {
+      "path": "US/snap/snap-param-std-ded.json",
+      "id": "snap.param.std-ded",
+      "sha256": "ff79b0b24ab17005a3e5e917249f1b494e2c61cef50372d3e04a4e33830bc89e"
+    },
+    {
+      "path": "US/snap/snap-param-tfp-18-plus.json",
+      "id": "snap.param.tfp-18-plus",
+      "sha256": "ae0f21a0df2e8cbe2597b7df2aa5f1cfaa225fa1e03e3bb4a7d6634ad64f0ada"
+    },
+    {
+      "path": "US/snap/snap-param-tfp-addl.json",
+      "id": "snap.param.tfp-addl",
+      "sha256": "42decc42bf080465f292759303e689f875b4dbfe55ac9329c1028990891aa241"
+    },
+    {
+      "path": "US/snap/snap-param-tfp.json",
+      "id": "snap.param.tfp",
+      "sha256": "d1fd658bd5a0a44b2813aabf7cbd4438d3f0beea77f9658b6e11e497a887562d"
+    },
+    {
+      "path": "US/snap/snap-param-tolerance.json",
+      "id": "snap.param.tolerance",
+      "sha256": "cfa55cb8f7bf47e9e76c9f581b42cf43f5a4ac7057b22007f7e34481663d54e8"
+    },
+    {
+      "path": "US/snap/snap-param-vehicle-fmv-threshold.json",
+      "id": "snap.param.vehicle-fmv-threshold",
+      "sha256": "d1507446df608ce4799a57552e6d4bfff4cd9a16fadb517156c53b269f90fcf0"
+    },
+    {
+      "path": "US/snap/snap-proc-daa-resident-list-frequency.json",
+      "id": "snap.proc.daa-resident-list-frequency",
+      "sha256": "d93c249f30e22708dffc8118901a7b35f287a34ad2b49eee203f0e9e12ddf401"
+    },
+    {
+      "path": "US/snap/snap-proc-residential-half-allotment-day.json",
+      "id": "snap.proc.residential-half-allotment-day",
+      "sha256": "7d5376947c30b5e95b55bfc97de384e1e3ee04afa8f71f0f66c822560889465a"
+    },
+    {
+      "path": "US/snap/snap-proc-residential-leave-change-form-days.json",
+      "id": "snap.proc.residential-leave-change-form-days",
+      "sha256": "c770853ec5fd4d5899605bc60de093444f545d79ba099979e43ea41de21e7774"
+    },
+    {
+      "path": "US/snap/snap-proration-round.json",
+      "id": "snap.proration.round",
+      "sha256": "b9216f33d8cb4b2fd061029bb52217d160a2b26101efa69de02269862b2b7f7d"
+    },
+    {
+      "path": "US/snap/snap-proration-standard-month-days.json",
+      "id": "snap.proration.standard-month-days",
+      "sha256": "2b9486e0d0708a8ba848e0cf93b096e892f1b91fb132eee849238f94b4a2456f"
+    },
+    {
+      "path": "US/snap/snap-qc-liability-base-error-rate-pct.json",
+      "id": "snap.qc.liability.base-error-rate-pct",
+      "sha256": "b26bfa5ba29e2441cc9b12140360f4ecb26f5173f1db3819593636597d8f862a"
+    },
+    {
+      "path": "US/snap/snap-qc-liability-consecutive-years.json",
+      "id": "snap.qc.liability.consecutive-years",
+      "sha256": "0a424e953f56e5f2a5d70baccd57c6a98adbe3f1d16c1a10e9d17a6ce2b423cc"
+    },
+    {
+      "path": "US/snap/snap-qc-liability-max-investment-pct.json",
+      "id": "snap.qc.liability.max-investment-pct",
+      "sha256": "8b668dd437407425978c7a7db79070d1c9038dbfa895e1f1c6b15f359d052ade"
+    },
+    {
+      "path": "US/snap/snap-qc-liability-multiplier-pct.json",
+      "id": "snap.qc.liability.multiplier-pct",
+      "sha256": "15e68e714263bbb98ffd1f98bc90efc3c33ad369af1ff67d7fc308843f20d2f3"
+    },
+    {
+      "path": "US/snap/snap-qc-liability-trigger-pct-of-national.json",
+      "id": "snap.qc.liability.trigger-pct-of-national",
+      "sha256": "c2ac538102057e9b33dc485f7fe0652b2597cb7f9ced9ae5ddfc2690f83bd22f"
+    },
+    {
+      "path": "US/snap/snap-qc-obbb-abawd-misapplication-exclusion-end.json",
+      "id": "snap.qc.obbb-abawd-misapplication-exclusion-end",
+      "sha256": "4a9f2390d02d873a69cd30cec008728d50313978a01984fac2ee62964fad3f47"
+    },
+    {
+      "path": "US/snap/snap-qc-obbb-alien-misapplication-exclusion-end.json",
+      "id": "snap.qc.obbb-alien-misapplication-exclusion-end",
+      "sha256": "56909974e6c5887cb09393e4bd66e39f11c82910ff3383856b90cb57cc3e353b"
+    },
+    {
+      "path": "US/snap/snap-recert-interview-max-months.json",
+      "id": "snap.recert.interview-max-months",
+      "sha256": "546c128873b122cb37a6751d6c8fe8a8f34391554fe075f3236c457161b4e4b0"
+    },
+    {
+      "path": "US/snap/snap-recert-late-completion-days.json",
+      "id": "snap.recert.late-completion-days",
+      "sha256": "bffdedecf21ac4bbe958d51d40c3e6b48a1516ede755d371b19ab7dbc1b0bdde"
+    },
+    {
+      "path": "US/snap/snap-recert-missing-verification-issue-working-days.json",
+      "id": "snap.recert.missing-verification-issue-working-days",
+      "sha256": "dbc0fb47647f556e8504d73c7de9fdf438e1c1cd529c791ae26107f9bbb9cec5"
+    },
+    {
+      "path": "US/snap/snap-recert-noe-latest-before-last-month.json",
+      "id": "snap.recert.noe-latest-before-last-month",
+      "sha256": "6568a85ce94962230e067ef91492170c6605565591db5d0b2a47e6cb2f29b7f4"
+    },
+    {
+      "path": "US/snap/snap-recert-post-interview-verification-days.json",
+      "id": "snap.recert.post-interview-verification-days",
+      "sha256": "8688599dfde06b1eba429bd396933a9173ce4f1609f7c5c91011d0fe2a22a10f"
+    },
+    {
+      "path": "US/snap/snap-recert-short-period-benefit-days.json",
+      "id": "snap.recert.short-period-benefit-days",
+      "sha256": "a187e1c3a433525fcf57dffa468826f2f9009daa77bbd43caf99133be986edac"
+    },
+    {
+      "path": "US/snap/snap-recert-short-period-filing-days.json",
+      "id": "snap.recert.short-period-filing-days",
+      "sha256": "c220eeed7df03705141a5838e03d451e9c0ef33045a26fc01934cff746a0aebd"
+    },
+    {
+      "path": "US/snap/snap-recert-timely-filing-day-of-last-month.json",
+      "id": "snap.recert.timely-filing-day-of-last-month",
+      "sha256": "3298e6d1fd3dce704d53fdc8c09a4eaed3ef82e4fe05d34aa7200895b58f127c"
+    },
+    {
+      "path": "US/snap/snap-rep-disqualify-max-months.json",
+      "id": "snap.rep.disqualify-max-months",
+      "sha256": "d88129dd4aa27024c14841f85c8a31851d2ef16f245bd96dc60ee5eabcbdc1f4"
+    },
+    {
+      "path": "US/snap/snap-rep-disqualify-notice-days.json",
+      "id": "snap.rep.disqualify-notice-days",
+      "sha256": "d30871fbc70eb2a876133933bb53474d49b0c5ae64ac86bcedf939f0ec2e99cb"
+    },
+    {
+      "path": "US/snap/snap-res-cpi-rounding-step-cents.json",
+      "id": "snap.res.cpi-rounding-step-cents",
+      "sha256": "528e6e7490e1d0f369c1153ff68cfd03028f50b883117e8d548d054641749b67"
+    },
+    {
+      "path": "US/snap/snap-res-eitc-any-level-exclusion-months.json",
+      "id": "snap.res.eitc-any-level-exclusion-months",
+      "sha256": "ea1d2174a35b1ddcf4896a12ff765bd3c77b641ad8644008f54ed92f60dcc24a"
+    },
+    {
+      "path": "US/snap/snap-res-eitc-federal-exclusion-months.json",
+      "id": "snap.res.eitc-federal-exclusion-months",
+      "sha256": "9d765ca95ace0a8de80fd9a5d7aa3c9f74061b63bb6bc7b5350d7ffe6e4373e3"
+    },
+    {
+      "path": "US/snap/snap-res-inaccessible-sale-return-max-cents.json",
+      "id": "snap.res.inaccessible-sale-return-max-cents",
+      "sha256": "175b2427a7b5c06a4cd98dd257d3ede7b48c454b7a3e38418862965c02e79f49"
+    },
+    {
+      "path": "US/snap/snap-res-no-durational-residency.json",
+      "id": "snap.res.no-durational-residency",
+      "sha256": "aad753bb6413e0c577b2415d49afe212b5fb71d6e26c8312ffe60058a463f875"
+    },
+    {
+      "path": "US/snap/snap-res-no-fixed-address-required.json",
+      "id": "snap.res.no-fixed-address-required",
+      "sha256": "249f733178b64c411aa6cd6ea9f53c5ad863df54d2ca41714ba701495ff21a85"
+    },
+    {
+      "path": "US/snap/snap-res-nonexempt-value-basis.json",
+      "id": "snap.res.nonexempt-value-basis",
+      "sha256": "899c69ca5f7516ab042c43ea251f1782dcd4817da92733e1338744f2c778159f"
+    },
+    {
+      "path": "US/snap/snap-restore-disagree-hearing-days.json",
+      "id": "snap.restore.disagree-hearing-days",
+      "sha256": "f876bb8d5ae660bb1cb0127405cf18bf0dde6a3e47b12b4a614ef4fdc40557ce"
+    },
+    {
+      "path": "US/snap/snap-restore-discovery-window-months.json",
+      "id": "snap.restore.discovery-window-months",
+      "sha256": "82dfb8429182581a55f02959eef0c858eb0646f88d49e9b0be04ad237c7a9e90"
+    },
+    {
+      "path": "US/snap/snap-restore-ipv-disqualified-months.json",
+      "id": "snap.restore.ipv-disqualified-months",
+      "sha256": "aa61493c7708f0db7622cf891bfac81a1ef4dbb7f18a1de2b906a2c39ad7ba12"
+    },
+    {
+      "path": "US/snap/snap-restore-max-months.json",
+      "id": "snap.restore.max-months",
+      "sha256": "603edae3ace53a2ad2dd4c76e24c4506a34d75a1ac412592560e3694840e2ac7"
+    },
+    {
+      "path": "US/snap/snap-selfemp-averaging-months.json",
+      "id": "snap.selfemp.averaging-months",
+      "sha256": "bd51ac986e2c96fe1558337d0dacb4d365e489bb9f5c458e1f0c3b3bffa37d8e"
+    },
+    {
+      "path": "US/snap/snap-selfemp-capital-gain-counts-in-full.json",
+      "id": "snap.selfemp.capital-gain-counts-in-full",
+      "sha256": "b7a4a03679bbc5150bc8d8afb6d099a0f00a50a210eb0922169cb554a367aadb"
+    },
+    {
+      "path": "US/snap/snap-selfemp-costs-not-allowable.json",
+      "id": "snap.selfemp.costs-not-allowable",
+      "sha256": "f7399b36a4e23c719e913dfb7eacc999cae7abaad71ae4467b7b62988959aebf"
+    },
+    {
+      "path": "US/snap/snap-selfemp-farmer-min-gross-proceeds-cents.json",
+      "id": "snap.selfemp.farmer-min-gross-proceeds-cents",
+      "sha256": "4f1e408609ebab713b84b56d10ff20fe3ea6d11de13a64201862f6497d16b2a0"
+    },
+    {
+      "path": "US/snap/snap-selfemp-new-business-months.json",
+      "id": "snap.selfemp.new-business-months",
+      "sha256": "938b68984b9ee962b779e51165f835cf91c47a40661dd40d269d2c3b8564a753"
+    },
+    {
+      "path": "US/snap/snap-shelter-internet-excluded.json",
+      "id": "snap.shelter.internet-excluded",
+      "sha256": "9702973f01063c330db0b90b1dbca573763cfbda6f4c9520b6577e05e4b806c3"
+    },
+    {
+      "path": "US/snap/snap-shelter-onetime-deposits-excluded.json",
+      "id": "snap.shelter.onetime-deposits-excluded",
+      "sha256": "f9b4ee36413285d8f957860b1a4e2cbcd6c1863b7685699fa860763bf176c362"
+    },
+    {
+      "path": "US/snap/snap-simplified-app-evaluation-results-months.json",
+      "id": "snap.simplified-app.evaluation-results-months",
+      "sha256": "6e322e6a62f156962438f265315bb2efc5b3fa0fa6b124440a894ac9656c247c"
+    },
+    {
+      "path": "US/snap/snap-simplified-app-first-onsite-review-months.json",
+      "id": "snap.simplified-app.first-onsite-review-months",
+      "sha256": "eb0db120a478b16fdf4b15a3e8708fef0cfcca3b543618b242ce951273534fc9"
+    },
+    {
+      "path": "US/snap/snap-simplified-app-max-benefit-decrease-cents.json",
+      "id": "snap.simplified-app.max-benefit-decrease-cents",
+      "sha256": "2589d8a59a6e8e593ac98fac02dcfc94ea193d0bd303e80b725d1458ba9f5eb2"
+    },
+    {
+      "path": "US/snap/snap-simplified-app-max-benefit-decrease-pct.json",
+      "id": "snap.simplified-app.max-benefit-decrease-pct",
+      "sha256": "471494b8e9cdbf72ce6339fa2cfbcd16b82f93f66120b28c93a9deae5aced1b7"
+    },
+    {
+      "path": "US/snap/snap-simplified-app-mixed-cert-max-months.json",
+      "id": "snap.simplified-app.mixed-cert-max-months",
+      "sha256": "b36f9b2ae6545312f2945e598a9fd94942a437bb9ea98188dabc45391978b1b8"
+    },
+    {
+      "path": "US/snap/snap-simplified-app-processing-days.json",
+      "id": "snap.simplified-app.processing-days",
+      "sha256": "66f406f47bef0f0d2a66c50b2c577d9579dd6e41b0798e33f0a344030c0df12a"
+    },
+    {
+      "path": "US/snap/snap-simplified-app-self-evaluation-months.json",
+      "id": "snap.simplified-app.self-evaluation-months",
+      "sha256": "6f5c692453af3fb0093c6538f288a39e39f5322c4a9f3aa1f3c8050797fcf684"
+    },
+    {
+      "path": "US/snap/snap-simplified-app-termination-notice-days.json",
+      "id": "snap.simplified-app.termination-notice-days",
+      "sha256": "f1861021099053c7285506084c03b850d2b698c0bb6178287c5175d62dff7ddd"
+    },
+    {
+      "path": "US/snap/snap-simplified-gross-limit-report-trigger.json",
+      "id": "snap.simplified.gross-limit-report-trigger",
+      "sha256": "096e0bec90c968ad9ca4366c0844ea7ac073d9ba3f9dca0738198a0a9dc35420"
+    },
+    {
+      "path": "US/snap/snap-simplified-min-cert-months.json",
+      "id": "snap.simplified.min-cert-months",
+      "sha256": "6e6d5905b1e104ce0697822e32a7076b524d294f53706796a0f4dd65ddaaa8bc"
+    },
+    {
+      "path": "US/snap/snap-simplified-missing-report-notice-days.json",
+      "id": "snap.simplified.missing-report-notice-days",
+      "sha256": "4154835f68f859eed866bee706c852f7ece3cb6485228dc1ea6c9dcda8f40eee"
+    },
+    {
+      "path": "US/snap/snap-simplified-no-periodic-report-max-cert-months.json",
+      "id": "snap.simplified.no-periodic-report-max-cert-months",
+      "sha256": "6b175bbef3f28b63926bb6726382a15074cd3580f8726aeb6aa03faaf125eff0"
+    },
+    {
+      "path": "US/snap/snap-simplified-periodic-report-earliest-month.json",
+      "id": "snap.simplified.periodic-report-earliest-month",
+      "sha256": "d44a5b783756e184f18095469399af78b9768f369087c0ed09c82fdbfb8c4e1b"
+    },
+    {
+      "path": "US/snap/snap-simplified-periodic-report-latest-month.json",
+      "id": "snap.simplified.periodic-report-latest-month",
+      "sha256": "710a9b9000965f11cc901c9db6f125f5671f282da366fa22fb2c1f873a3a66af"
+    },
+    {
+      "path": "US/snap/snap-simplified-reminder-notice-days.json",
+      "id": "snap.simplified.reminder-notice-days",
+      "sha256": "d9d11505c527527babee608824183b0dafd9b39abcad36994bea0f6032537abb"
+    },
+    {
+      "path": "US/snap/snap-ssn-good-cause-extra-months.json",
+      "id": "snap.ssn.good-cause-extra-months",
+      "sha256": "7deffa2e859478797be0212f7472465ad790287a4f9f34d00ffcb1f84dce27d1"
+    },
+    {
+      "path": "US/snap/snap-ssn-newborn-proof-months.json",
+      "id": "snap.ssn.newborn-proof-months",
+      "sha256": "0f4d26960082e79c6f4747f60741b08730f7a2823bda63320a928aea788783fa"
+    },
+    {
+      "path": "US/snap/snap-student-caregiver-child-age-under.json",
+      "id": "snap.student.caregiver-child-age-under",
+      "sha256": "5dd16332cf236b114b180bc6802093ed434f2fcc454b04ab75f2c4a231cdb73a"
+    },
+    {
+      "path": "US/snap/snap-student-childcare-unavailable-child-age-under.json",
+      "id": "snap.student.childcare-unavailable-child-age-under",
+      "sha256": "58a34ddcd93210848deaf563c39c41c6a3256131d74d4a46dfdf86b9599084f5"
+    },
+    {
+      "path": "US/snap/snap-student-enrollment-continues-through-breaks.json",
+      "id": "snap.student.enrollment-continues-through-breaks",
+      "sha256": "77387fb9b255788a91cf784c26ed29b55494fa2a6b0d8b543a1404564f0daba8"
+    },
+    {
+      "path": "US/snap/snap-student-exempt-age-max.json",
+      "id": "snap.student.exempt-age-max",
+      "sha256": "3f0c0c11684a110ad187cfa456199a65b8065d92e612df73ee39377cbe7fa557"
+    },
+    {
+      "path": "US/snap/snap-student-exempt-age-min.json",
+      "id": "snap.student.exempt-age-min",
+      "sha256": "c8b72b39696e4155ebc73c61035b2d3e0aed5b070d2360f3ac6aa6ff6158d081"
+    },
+    {
+      "path": "US/snap/snap-student-single-parent-child-age-under.json",
+      "id": "snap.student.single-parent-child-age-under",
+      "sha256": "70064cfaf8f1c0b92a13c72852707e34ea30709387e3f1501a54149d05ad2395"
+    },
+    {
+      "path": "US/snap/snap-student-work-hours-per-week.json",
+      "id": "snap.student.work-hours-per-week",
+      "sha256": "e1ab9f55a61840ec025e6eb35a8636fa5b6b3333241ee8f9351e0043e55a0dc8"
+    },
+    {
+      "path": "US/snap/snap-sua-household-election-at-certification-end.json",
+      "id": "snap.sua.household-election-at-certification-end",
+      "sha256": "4867344f8a831316c7cc8ab8d37a5427fc1601fdf1fdc97b8c8cf776c917e2a6"
+    },
+    {
+      "path": "US/snap/snap-sua-individual-standards-no-overlap.json",
+      "id": "snap.sua.individual-standards-no-overlap",
+      "sha256": "c19152f47576e9ad1c6e68cd61f1c99128b7cf819300c91e28f3085583d9bcb4"
+    },
+    {
+      "path": "US/snap/snap-sua-liheap-prorated-over-season.json",
+      "id": "snap.sua.liheap-prorated-over-season",
+      "sha256": "4abf84c8b82612a704f27acbfccced8291cdaa0e77385c85d9b34fbfddb083c2"
+    },
+    {
+      "path": "US/snap/snap-sua-liheap-requires-elderly-disabled.json",
+      "id": "snap.sua.liheap-requires-elderly-disabled",
+      "sha256": "06f1d37f81e883fd00e4fafae0fe21c17efa87473def13b15e0e02e2d16fb149"
+    },
+    {
+      "path": "US/snap/snap-sua-lua-min-utilities.json",
+      "id": "snap.sua.lua-min-utilities",
+      "sha256": "a0a633c7bd61d9b5b4bdfdbd2085f480ffa379250138be24ec7c38d9694fa14e"
+    },
+    {
+      "path": "US/snap/snap-sua-methodology-resubmit-months.json",
+      "id": "snap.sua.methodology-resubmit-months",
+      "sha256": "97df2253252cb868d554dc3ddd0ec37e83cf2a13688c0720232204e7dba84287"
+    },
+    {
+      "path": "US/snap/snap-sua-review-frequency-months.json",
+      "id": "snap.sua.review-frequency-months",
+      "sha256": "1cd2d72c82611f6c8f53f8fcc200404007d174d563659b706d3196f48e734f09"
+    },
+    {
+      "path": "US/snap/snap-suspension-convert-to-issuance-days.json",
+      "id": "snap.suspension.convert-to-issuance-days",
+      "sha256": "0ad844b62716a44629a9cf99bd12bbaa6bc2b6e95b8e7d2ad7b905014ba1f067"
+    },
+    {
+      "path": "US/snap/snap-transitional-max-months.json",
+      "id": "snap.transitional.max-months",
+      "sha256": "916cd55bfbbed44d3bda21ee41223fb4d9d1f2d6038feb47981baf1a230a6b77"
+    },
+    {
+      "path": "US/snap/snap-transitional-recert-decision-days.json",
+      "id": "snap.transitional.recert-decision-days",
+      "sha256": "9191a219bbe79810bd8135da6faa960ae58d194b42e0f4ba8094d05d37828974"
+    },
+    {
+      "path": "US/snap/snap-verif-expense-change-threshold-cents.json",
+      "id": "snap.verif.expense-change-threshold-cents",
+      "sha256": "b1ab8c656a41046fce24604c3f777a886cc1a79937372e2ee3bdb4ceb7d2ffda"
+    },
+    {
+      "path": "US/snap/snap-verif-ievs-discrepancy-response-days.json",
+      "id": "snap.verif.ievs-discrepancy-response-days",
+      "sha256": "1c0929194fb94871a320eb108c7d3312fcbedba89d6e3b11274235c9cb0c1abc"
+    },
+    {
+      "path": "US/snap/snap-verif-income-change-threshold-cents.json",
+      "id": "snap.verif.income-change-threshold-cents",
+      "sha256": "29548ed83cb0f3e3cc3044d2c6b2a5755e99121b7658db9f72896f80d462acd8"
+    },
+    {
+      "path": "US/snap/snap-verif-min-days-to-provide.json",
+      "id": "snap.verif.min-days-to-provide",
+      "sha256": "7e589d07c717b81fc23091056939dd4bc15bc16cd07e96a25424626e77f390ed"
+    },
+    {
+      "path": "US/snap/snap-verif-unverified-expense-days.json",
+      "id": "snap.verif.unverified-expense-days",
+      "sha256": "ae2d3e7a7e946d8f22bf4febf209f63bb72c74ac02eb46a7220c765c9b05a4fa"
+    },
+    {
+      "path": "US/snap/snap-work-disq-first-months.json",
+      "id": "snap.work.disq-first-months",
+      "sha256": "31a39243ae9b0f1ce3762ea16579145f4d2b33da5569a6ff76e42b06f83f444d"
+    },
+    {
+      "path": "US/snap/snap-work-disq-second-months.json",
+      "id": "snap.work.disq-second-months",
+      "sha256": "ba5d7d67a68ce85dc9535fa6667c94c7f775acf85c0f36fe4d3440d513c01355"
+    },
+    {
+      "path": "US/snap/snap-work-disq-third-months.json",
+      "id": "snap.work.disq-third-months",
+      "sha256": "bc2e088930ad57c1ab8eb1b1d2d29f5b03f911418c31301f88e678a74316fe5d"
+    },
+    {
+      "path": "US/snap/snap-work-exempt-caregiver-child-age.json",
+      "id": "snap.work.exempt-caregiver-child-age",
+      "sha256": "ffd6d9d041c955f9c923974de156a1192225f09ae4b146f0d51606ff57d5cdee"
+    },
+    {
+      "path": "US/snap/snap-work-exempt-hours-per-week.json",
+      "id": "snap.work.exempt-hours-per-week",
+      "sha256": "98f02f832e6971d65fccd66d79a6a48f76d14177b626b39b3ef69f4719bba002"
+    },
+    {
+      "path": "US/snap/snap-work-exempt-under-age.json",
+      "id": "snap.work.exempt-under-age",
+      "sha256": "ae1011814acb1edddfa2d5d30fd5c667a437f20786666f2d0fb64f3bf60cee29"
+    },
+    {
+      "path": "US/snap/snap-work-good-cause-child-age-max.json",
+      "id": "snap.work.good-cause-child-age-max",
+      "sha256": "450854e003e255f16700a7cc5b7dc9a0573828920714afc3550157052e403f09"
+    },
+    {
+      "path": "US/snap/snap-work-good-cause-child-age-min.json",
+      "id": "snap.work.good-cause-child-age-min",
+      "sha256": "cce976df375224fee19e1a588c43231002df4c0e014b7d04ff808048c0409ded"
+    },
+    {
+      "path": "US/snap/snap-work-household-disqualification-max-days.json",
+      "id": "snap.work.household-disqualification-max-days",
+      "sha256": "588fcadf3d88a9eef5bf6b31233adb54a2b10d79ae99dea0ff83fa8d62417727"
+    },
+    {
+      "path": "US/snap/snap-work-noncompliance-notice-days.json",
+      "id": "snap.work.noncompliance-notice-days",
+      "sha256": "46455cc9067520fe41c85c74f410a451eaf6ff3db412af36992287a301502bd3"
+    },
+    {
+      "path": "US/snap/snap-work-registration-renewal-months.json",
+      "id": "snap.work.registration-renewal-months",
+      "sha256": "3f70671964f31c974eecbd4c4b33f15552ff724e5cb4bd136636e4a935f91399"
+    },
+    {
+      "path": "US/snap/snap-work-suitable-commute-max-hours-per-day.json",
+      "id": "snap.work.suitable-commute-max-hours-per-day",
+      "sha256": "90c59cb66629446d725ff027b603af63a270b67c7d6be89c6a7a49a1f2ce3020"
+    },
+    {
+      "path": "US/snap/snap-work-suitable-major-field-days.json",
+      "id": "snap.work.suitable-major-field-days",
+      "sha256": "ad230d9b878c24bab0440d5702bb81ee9ba903fac7c52a2e1edde22cd13f8f4d"
+    },
+    {
+      "path": "US/snap/snap-work-suitable-wage-pct-of-federal-min.json",
+      "id": "snap.work.suitable-wage-pct-of-federal-min",
+      "sha256": "f62ec738c3c49058d23da266b18e314458985cf274b14435446548ae9cbb0e51"
+    },
+    {
+      "path": "US/snap/snap-work-vq-lookback-max-days.json",
+      "id": "snap.work.vq-lookback-max-days",
+      "sha256": "574377ca8bca722a4d227633e5468e658a095ea3f4818c52e1cbc8750184b2cf"
+    },
+    {
+      "path": "US/snap/snap-work-vq-lookback-min-days.json",
+      "id": "snap.work.vq-lookback-min-days",
+      "sha256": "3428ee95b8019aa10bfd6f35ea92ed2df2663523e3f6cebf44d719195b2d560a"
+    },
+    {
+      "path": "US/snap/snap-workfare-job-search-max-days.json",
+      "id": "snap.workfare.job-search-max-days",
+      "sha256": "878f82bdc5e3ef18f79fa50d04a821350d03ee751e0ae7981b424cdd0a37f1ad"
+    },
+    {
+      "path": "US/snap/snap-workfare-max-hours-per-week.json",
+      "id": "snap.workfare.max-hours-per-week",
+      "sha256": "f7b76dcb162bf224d272ef0315971f56742bdd696e4be6eb5768169b01ff6f47"
+    },
+    {
+      "path": "VA/snap/snap-state-hcsua-hh1-3-va.json",
+      "id": "snap.state.hcsua.hh1-3.va",
+      "sha256": "e354286e6be668f7ee234a13ca193564439152bb4357f015290eade24cf77b21"
+    },
+    {
+      "path": "VA/snap/snap-state-hcsua-hh4plus-va.json",
+      "id": "snap.state.hcsua.hh4plus.va",
+      "sha256": "574f30a1c51fb1e355140725b378bb3c0470b2aaf1e8ccfbcb1cf9b01ec39e2f"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-bbce-gross-pct-va.json",
+      "id": "snap.state.opt.bbce-gross-pct.va",
+      "sha256": "86a100f27a68ce6632fb2adea8be4286ddfa6bd56c25ae56114016b33930ad15"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-bbce-va.json",
+      "id": "snap.state.opt.bbce.va",
+      "sha256": "cf412fd5590cc109ab7f66e4ed9261072548c51a92415dc5ec77583a0acd9b16"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-cert-period-lengths-va.json",
+      "id": "snap.state.opt.cert-period-lengths.va",
+      "sha256": "abc0de00f77f500a686d1c65322116be2b6ec0fc18337d5691b016e291ec2a44"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-child-support-disq-va.json",
+      "id": "snap.state.opt.child-support-disq.va",
+      "sha256": "4034715e2e80cf8cb4ee3a7a2c2b990c994c8c6410763dfcb7484638d48d37ae"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-child-support-treatment-va.json",
+      "id": "snap.state.opt.child-support-treatment.va",
+      "sha256": "e092ff17df9fc9d10166714c048b6886e2b0406987a11f420c71c9412bbd82d8"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-comparable-disq-va.json",
+      "id": "snap.state.opt.comparable-disq.va",
+      "sha256": "c7c22b0c3a5c33f51ff5d5282c3633ba8695b6dda68311c93ff91fbcf58bb14b"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-drug-felony-va.json",
+      "id": "snap.state.opt.drug-felony.va",
+      "sha256": "a9e8f2f8643311a12ad439e852075f56605238ecf105d3c8769fe2a64f7e7eb2"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-et-programs-va.json",
+      "id": "snap.state.opt.et-programs.va",
+      "sha256": "bf40a904bc022406a36c0125e10bfa88fc0db08f296461b6d4e49429b10d4f55"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-program-admin-va.json",
+      "id": "snap.state.opt.program-admin.va",
+      "sha256": "4f46739218fb7746b6c5a73037ed5ec8738067d6e1565251f619fbc1c7b397a0"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-reporting-va.json",
+      "id": "snap.state.opt.reporting.va",
+      "sha256": "4e0efe852f88da972a234b1b5e68597e2bf3395bf27a1cab637e935762bab7ed"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-tba-va.json",
+      "id": "snap.state.opt.tba.va",
+      "sha256": "4301c62900c28259c1cd95126da317b5191fe439af7f7fadc4985a2c57947c3e"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-utility-treatment-va.json",
+      "id": "snap.state.opt.utility-treatment.va",
+      "sha256": "120df224a4629832ab2914a67f9135b453b5b2989cec8dc7ee83ed4d277e6e42"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-work-disq-household-va.json",
+      "id": "snap.state.opt.work-disq-household.va",
+      "sha256": "f7c1341700e701ee5a0d6290b3e5ebb456517ff1951f9d7daff183b9567c14d0"
+    },
+    {
+      "path": "VA/snap/snap-state-opt-work-disq-period-va.json",
+      "id": "snap.state.opt.work-disq-period.va",
+      "sha256": "21771e20b4febe083a3fa2d658f36c2a0510d4c9fc9d2435e467c747faf7a350"
+    },
+    {
+      "path": "VA/snap/snap-state-phone-allowance-va.json",
+      "id": "snap.state.phone-allowance.va",
+      "sha256": "729cf1bde377da75eeedfad2f8e6a56bb09b795742361a90d0c84c50fa15b540"
+    },
+    {
+      "path": "VA/snap/snap-state-va-liheap-requires-elderly-disabled.json",
+      "id": "snap.state.va.liheap-requires-elderly-disabled",
+      "sha256": "6cb5936d272863a41f98dbf16c2590b92103d4388ab5a7fa93fce43f69bc20a7"
+    },
+    {
+      "path": "VA/snap/snap-state-va-medical-opt-out-threshold.json",
+      "id": "snap.state.va.medical-opt-out-threshold",
+      "sha256": "dd727295ead5d1923df576b902ef93b558cd1d29ed995c8f506f8415fcb8df7e"
+    },
+    {
+      "path": "VA/snap/snap-state-va-medical-standard-deduction.json",
+      "id": "snap.state.va.medical-standard-deduction",
+      "sha256": "1e10edfb645aa3c26632593db74c57801f0b76c680bd997ef76ea501cf2db709"
+    },
+    {
+      "path": "VA/snap/snap-state-va-qc-error-committee-decision-days.json",
+      "id": "snap.state.va.qc-error-committee-decision-days",
+      "sha256": "47a5e786616a914aef69bbcac9e1b041d399b7c0103fade30a91d0808241919b"
+    },
+    {
+      "path": "VA/snap/snap-state-va-qc-scar-response-days.json",
+      "id": "snap.state.va.qc-scar-response-days",
+      "sha256": "d66e3e11bd93da24bb6b1ec5b896de67cc6e55e6d7d2bd16d76104549fecf81d"
+    },
+    {
+      "path": "VA/snap/snap-state-va-vacap-high-benefit.json",
+      "id": "snap.state.va.vacap-high-benefit",
+      "sha256": "f98889a3dcfc883228f965aa42ec836e461ea49635ec3effb115cdf4b3d3ab31"
+    },
+    {
+      "path": "VA/snap/snap-state-va-vacap-low-benefit.json",
+      "id": "snap.state.va.vacap-low-benefit",
+      "sha256": "34167873ff16362ae1503c4513089231f7fe3c048c27516adb40a412e4c0f7fe"
+    },
+    {
+      "path": "VI/snap/snap-state-opt-bbce-gross-pct-vi.json",
+      "id": "snap.state.opt.bbce-gross-pct.vi",
+      "sha256": "3d4a71047515b9b3a9776eb40a4fc41b5906b7d89e2d24d179a1801231bca5ed"
+    },
+    {
+      "path": "VT/snap/snap-state-opt-bbce-gross-pct-vt.json",
+      "id": "snap.state.opt.bbce-gross-pct.vt",
+      "sha256": "a7fc71e55ab58305bfc8f45373c2d875a9b6786626e668fb34b042bab61c1742"
+    },
+    {
+      "path": "WA/snap/snap-state-opt-bbce-gross-pct-wa.json",
+      "id": "snap.state.opt.bbce-gross-pct.wa",
+      "sha256": "7e593500088ab47c0fc32adb9cb188201eb6fa84fe4dcb44479548ae6c5fad90"
+    },
+    {
+      "path": "WI/snap/snap-state-opt-bbce-gross-pct-wi.json",
+      "id": "snap.state.opt.bbce-gross-pct.wi",
+      "sha256": "396553d223ababf84c521a12e46f46a4cdd8ab1cda54873516851e74584fad93"
+    },
+    {
+      "path": "WV/snap/snap-state-opt-bbce-gross-pct-wv.json",
+      "id": "snap.state.opt.bbce-gross-pct.wv",
+      "sha256": "d5cce670410dfee5f49cbd1fed9455680ac11bcf4263cb14036bb7d0b289aa8f"
+    }
+  ]
+}

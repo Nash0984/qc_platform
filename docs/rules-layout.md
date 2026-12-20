@@ -17,6 +17,18 @@ Delivered rule records sit in `settings/rules/`. Each file is one JSON object wi
 | Jurisdiction options and utility allowances | `snap-state-options.json`, `snap-state-bbce.json`, `snap-state-utility.json`                                                                                                                            |
 | One file per jurisdiction for its own rules | `snap-state-regs-<code>.json` for CA, DE, IL, MD, ME, NJ, NY, PA and VA. Kansas sampling rules are in `snap-state-sampling-ks.json`.                                                                    |
 
+### Figures from rules jawn
+
+Rules jawn (`Nash0984/rules-jawn`) is the shared rules repository for the JAWN suite.
+
+- `settings/rules-jawn/release-lock.json` pins one rules jawn commit. It lists each record copied into `settings/rules-jawn/rules/` with its SHA-256.
+- A parameter takes its figure from the pinned record with the same id or former id, jurisdiction and dates (`server/rules/rules_jawn.ts`).
+- A dated rules jawn figure that `settings/rules/` has no version for is added as evidence tier 2. Its record names the person rules jawn says checked the quote.
+- A parameter rules jawn has no record for keeps its own figure.
+- A pinned file that no longer matches its SHA-256 stops the server from loading rules.
+
+To pin a newer commit, check it out and run `npm run rules:jawn:pin -- <checkout>`. The script lists any record whose figure or quote differs from `settings/rules/` and leaves it out for review.
+
 ### What a rule record holds
 
 - `id`, `jurisdiction`, `program`, `kind` and `title`.

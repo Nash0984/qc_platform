@@ -318,13 +318,25 @@ test('X-21.3: a release is a versioned package that lists the rule editions it c
       file: 'docs/CHANGELOG.md',
       text: '## 2026-10-17 Release\n\n- A change.\n',
     },
+    rulesJawnLock: {
+      file: 'settings/rules-jawn/release-lock.json',
+      text: readFileSync(
+        new URL('../settings/rules-jawn/release-lock.json', import.meta.url),
+        'utf8',
+      ),
+    },
   };
   const m = buildReleasePackage(input);
+  // The figures added from rules jawn are fixed by the lock's commit and hash, not by a settings/rules file.
+  // A full git commit id: 40 lowercase hex digits. Matches "9d2c97c9ad64707c34118a30e370bbc53bca4bbf"; rejects "9d2c97c9".
+  assert.match(m.rulesJawn?.commit ?? '', /^[0-9a-f]{40}$/);
   assert.equal(m.version, version);
   assert.equal(m.commit, input.commit);
   assert.equal(m.changeNotes.latest, '2026-10-17 Release');
   // Every rule edition in settings/rules, once, with its effective dates and source hash.
-  const rules = readRuleFiles();
+  const rules = readRuleFiles().filter(
+    ({rule}) => !rule.notes?.startsWith('From rules jawn'),
+  );
   assert.equal(m.editions.length, rules.length);
   for (const {file, rule} of rules) {
     const ed = m.editions.filter(

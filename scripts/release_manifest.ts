@@ -15,6 +15,7 @@ import {join} from 'node:path';
 import {buildReleasePackage} from '../server/domain/release_package.js';
 
 const RULES_DIR = 'settings/rules';
+const RULES_JAWN_LOCK = 'settings/rules-jawn/release-lock.json';
 const NOTES = 'docs/CHANGELOG.md';
 
 const args = process.argv.slice(2);
@@ -33,7 +34,15 @@ const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
 const manifest = buildReleasePackage({
   version: pkg.version,
   commit: git('rev-parse', 'HEAD'),
-  uncommitted: git('status', '--porcelain', '--', RULES_DIR, 'server') !== '',
+  uncommitted:
+    git(
+      'status',
+      '--porcelain',
+      '--',
+      RULES_DIR,
+      'settings/rules-jawn',
+      'server',
+    ) !== '',
   ruleFiles: readdirSync(RULES_DIR)
     .filter(f => f.endsWith('.json'))
     .map(file => ({
@@ -41,6 +50,10 @@ const manifest = buildReleasePackage({
       text: readFileSync(join(RULES_DIR, file), 'utf8'),
     })),
   changeNotes: {file: NOTES, text: readFileSync(NOTES, 'utf8')},
+  rulesJawnLock: {
+    file: RULES_JAWN_LOCK,
+    text: readFileSync(RULES_JAWN_LOCK, 'utf8'),
+  },
 });
 const text = JSON.stringify(manifest, null, 2) + '\n';
 if (out) {

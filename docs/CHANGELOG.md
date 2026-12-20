@@ -12,6 +12,16 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-20 Rule figures come from rules jawn at a pinned commit
+
+- Rules jawn is the shared rules repository. The pin is commit `9d2c97c9` in `settings/rules-jawn/release-lock.json`.
+- 855 of the 865 parameter figures in `settings/rules/` now come from rules jawn. They were already equal, so none changed.
+- 22 dated figures that `settings/rules/` lacked now come from rules jawn. 12 are the utility allowances for federal fiscal year 2027 in New York, New York City, Nassau-Suffolk and Maryland. Before, a review for a sample month after September 2026 there found no allowance.
+- The other 10 are earlier federal figures: the elderly or disabled resource limit for 2018 to 2025 and two older error tolerances.
+- 10 figures stay in `settings/rules/` only, because rules jawn has no record with the same dates.
+- `npm run rules:jawn:pin -- <checkout>` pins a newer commit.
+- Owner's choice (Graham O'Neill, 2026-12-20), step 3 of the JAWN suite council plan.
+
 ## 2026-12-19 Demonstration sites show the name Benefits Quality Control System
 
 - The demonstration, hosted demonstration and training agencies now show "Benefits Quality Control System" as the product name (`brand.product` in `settings/agencies/demo`, `hosted-demonstration` and `training` `deployment.json`). That is the name on grahamoneill.com. The sign-in heading, page titles and the passkey issuer read this value.

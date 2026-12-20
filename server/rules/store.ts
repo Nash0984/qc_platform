@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reads rule source files and loads rule records, the rule set and the jurisdiction tree from the database, refusing a rule whose quote no longer matches its hash.
+ * @file Reads rule source files, setting each shared figure from its pinned rules jawn record, and loads rule records, the rule set and the jurisdiction tree from the database, refusing a rule whose quote no longer matches its hash.
  * @module rules/store
- * @see DE-9.1 (docs/TEST_MAP.md); settings/rules; docs/rules-layout.md
+ * @see DE-9.1 (docs/TEST_MAP.md); settings/rules; settings/rules-jawn/release-lock.json; docs/rules-layout.md
  * @remarks
  * Data handled: none - rule records only.
  * Access: enforced by caller; this file does no permission check.
@@ -17,6 +17,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import type {Db} from '../db/client.js';
 import {q} from '../db/client.js';
 import {assertSnippetsIntact} from './integrity.js';
+import {applyPinnedFigures} from './rules_jawn.js';
 import {JurisdictionTree, type Jurisdiction} from './jurisdictions.js';
 import {RuleSet} from './ruleset.js';
 import type {RuleRecord} from './types.js';
@@ -89,7 +90,7 @@ export const ruleKey = (r: RuleRecord): string => {
   return r.origin ? `${identity}|${r.origin.versionSha256}` : identity;
 };
 
-/** Reads settings/rules/*.json with the file each rule came from. */
+/** Reads settings/rules/*.json with the file each rule came from. A parameter's figure comes from its pinned rules jawn record when there is one (rules/rules_jawn). */
 export function readRuleFiles(
   dir = new URL('../../settings/rules/', import.meta.url),
 ): {file: string; rule: RuleRecord}[] {
@@ -104,7 +105,18 @@ export function readRuleFiles(
       out.push({file, rule: savedSourceOccurrences(unhydrated)});
     }
   }
-  return out;
+  // Figures added from rules jawn come after the settings/rules records; each is listed under the file of its newest settings/rules version.
+  const fileOf = new Map(
+    [...out]
+      .sort((a, b) =>
+        a.rule.effective.from.localeCompare(b.rule.effective.from),
+      )
+      .map(x => [`${x.rule.id}|${x.rule.jurisdiction}`, x.file]),
+  );
+  return applyPinnedFigures(out.map(x => x.rule)).map((rule, i) => ({
+    file: out[i]?.file ?? fileOf.get(`${rule.id}|${rule.jurisdiction}`) ?? '',
+    rule,
+  }));
 }
 
 /** Every rule record in the database, unchecked. Screens that report problems use this; evaluation uses loadRuleSet. */
