@@ -38,6 +38,8 @@ export interface ReleasePackage {
   changeNotes: {file: string; sha256: string; latest: string | null};
   ruleFiles: {file: string; sha256: string; editions: number}[];
   editions: ReleaseEdition[];
+  /** The rules jawn commit the release's shared figures come from (settings/rules-jawn/release-lock.json), and the lock's SHA-256. Null when the build had no lock. */
+  rulesJawn: {file: string; sha256: string; commit: string} | null;
 }
 
 export interface ReleaseInput {
@@ -48,10 +50,12 @@ export interface ReleaseInput {
   ruleFiles: {file: string; text: string}[];
   /** The change notes file (docs/CHANGELOG.md) by name, with its text. */
   changeNotes: {file: string; text: string};
+  /** The rules jawn lock (settings/rules-jawn/release-lock.json) by name, with its exact text. */
+  rulesJawnLock?: {file: string; text: string};
 }
 
 /**
- * X-21.3: the manifest of a release package. It names the app version and commit, the change notes, and every rule edition with its effective dates and source hash.
+ * X-21.3: the manifest of a release package. It names the app version and commit, the change notes, every rule edition in settings/rules with its effective dates and source hash, and the rules jawn commit its shared figures come from.
  * The same input always gives the same manifest. The State applies a package on its own schedule; nothing here fetches or installs anything.
  */
 export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
@@ -115,5 +119,13 @@ export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
     },
     ruleFiles,
     editions,
+    rulesJawn: input.rulesJawnLock
+      ? {
+          file: input.rulesJawnLock.file,
+          sha256: sha256(input.rulesJawnLock.text),
+          commit: (JSON.parse(input.rulesJawnLock.text) as {commit: string})
+            .commit,
+        }
+      : null,
   };
 }

@@ -98,10 +98,16 @@ test('a draft figure is never used: Maine FFY2027 is a draft, so there is no rul
 });
 test('no figure is borrowed from another State or year', () => {
   assert.equal(utilityStandard(F(), at('DE', '2026-03-01')).status, 'no_rule');
+  const md = utilityStandard(F(), at('MD', '2026-10-01'));
+  assert.deepEqual(
+    [md.status, md.amount],
+    ['resolved', 59200],
+    'Maryland FFY2027 heating and cooling allowance, from rules jawn (FIA Action Transmittal 27-06)',
+  );
   assert.equal(
-    utilityStandard(F(), at('MD', '2026-10-01')).status,
+    utilityStandard(F(), at('MD', '2027-10-01')).status,
     'no_rule',
-    'Maryland FFY2026 ended 2026-09-30',
+    'Maryland FFY2027 ends 2027-09-30',
   );
   const pa = utilityStandard(F(), at('PA', '2026-03-01'));
   assert.deepEqual(

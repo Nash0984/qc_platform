@@ -78,6 +78,7 @@
     "docs:sitemap": "tsx scripts/site_map.ts",
     "check:sitemap": "tsx scripts/site_map.ts --check",
     "rules:hash": "tsx scripts/backfill_snippet_hashes.ts",
+    "rules:jawn:pin": "tsx scripts/pin_rules_jawn.ts",
     "rules:inventory": "node --import tsx tools/dev/rules_inventory.ts",
     "rules:inventory:check": "node --import tsx tools/dev/rules_inventory.ts --check",
     "rules:jawnarch:extract": "node --import tsx tools/dev/extract_jawnarch_rules.ts",

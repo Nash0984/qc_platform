@@ -1,0 +1,160 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Pins the rules jawn commit checked out in a folder: copies every rules jawn record that gives a settings/rules parameter its figure into settings/rules-jawn/rules, and writes settings/rules-jawn/release-lock.json with the commit and each file's SHA-256. A record whose figure or quote differs from the settings/rules parameter is left out and listed, so a difference is reviewed before it changes a figure.
+ * @module scripts/pin_rules_jawn
+ * @see server/rules/rules_jawn.ts; settings/rules-jawn/release-lock.json
+ * @remarks
+ * Data handled: none; it copies public rule records with no personal data.
+ * Access: run by a developer from the command line with a rules jawn checkout; needs read access to that checkout and write access to settings/rules-jawn, with no credentials.
+ */
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import {dirname, join, relative} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+interface SettingsRule {
+  id: string;
+  jurisdiction: string;
+  value?: unknown;
+  effective: {from: string; to?: string};
+  source: {snippetHash?: string};
+}
+interface JawnVersion {
+  effective: {from?: string; to?: string};
+  value?: unknown;
+  legal_basis?: {quote_sha256?: string}[];
+}
+interface JawnRule {
+  id: string;
+  former_ids?: string[];
+  jurisdiction: string;
+  versions: JawnVersion[];
+}
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SETTINGS_RULES = join(ROOT, 'settings', 'rules');
+const PIN_DIR = join(ROOT, 'settings', 'rules-jawn');
+const USAGE_EXIT_CODE = 2;
+const JSON_INDENT = 2;
+
+const checkout = process.argv[2];
+if (!checkout) {
+  console.error('Usage: npm run rules:jawn:pin -- <rules jawn checkout>');
+  process.exit(USAGE_EXIT_CODE);
+}
+
+const listJson = (dir: string): string[] =>
+  readdirSync(dir, {withFileTypes: true}).flatMap(entry => {
+    if (entry.isDirectory()) return listJson(join(dir, entry.name));
+    return entry.name.endsWith('.json') ? [join(dir, entry.name)] : [];
+  });
+
+const jawnFiles = listJson(join(checkout, 'rules')).map(file => ({
+  path: relative(join(checkout, 'rules'), file).split('\\').join('/'),
+  bytes: readFileSync(file),
+}));
+const jawnByKey = new Map(
+  jawnFiles.flatMap(file => {
+    const rule = JSON.parse(file.bytes.toString('utf8')) as JawnRule;
+    return [rule.id, ...(rule.former_ids ?? [])].map(
+      (id): [string, {file: typeof file; rule: JawnRule}] => [
+        `${id}|${rule.jurisdiction}`,
+        {file, rule},
+      ],
+    );
+  }),
+);
+
+const parameters = readdirSync(SETTINGS_RULES)
+  .filter(name => name.endsWith('.json'))
+  .sort()
+  .flatMap(
+    name =>
+      (
+        JSON.parse(readFileSync(join(SETTINGS_RULES, name), 'utf8')) as {
+          rules: SettingsRule[];
+        }
+      ).rules,
+  )
+  .filter(rule => rule.value !== undefined);
+
+const checked = parameters.map(rule => {
+  const jawn = jawnByKey.get(`${rule.id}|${rule.jurisdiction}`);
+  const version = jawn?.rule.versions.find(
+    v =>
+      v.effective.from === rule.effective.from &&
+      v.effective.to === rule.effective.to,
+  );
+  const sameFigure =
+    version !== undefined &&
+    JSON.stringify(version.value) === JSON.stringify(rule.value) &&
+    (version.legal_basis ?? []).some(
+      b => b.quote_sha256 === rule.source.snippetHash,
+    );
+  return {rule, jawn, version, sameFigure};
+});
+
+const held = checked.filter(x => x.version !== undefined && !x.sameFigure);
+const heldPaths = new Set(held.map(x => x.jawn?.file.path));
+const pinnedFiles = [
+  ...new Map(
+    checked
+      .filter(x => x.sameFigure && x.jawn && !heldPaths.has(x.jawn.file.path))
+      .map(x => [x.jawn!.file.path, x.jawn!.file]),
+  ).values(),
+].sort((a, b) => a.path.localeCompare(b.path));
+
+const git = (...args: string[]) =>
+  execFileSync('git', ['-C', checkout, ...args], {encoding: 'utf8'}).trim();
+
+rmSync(join(PIN_DIR, 'rules'), {recursive: true, force: true});
+pinnedFiles.forEach(file => {
+  const target = join(PIN_DIR, 'rules', file.path);
+  mkdirSync(dirname(target), {recursive: true});
+  writeFileSync(target, file.bytes);
+});
+writeFileSync(
+  join(PIN_DIR, 'release-lock.json'),
+  JSON.stringify(
+    {
+      repository: 'Nash0984/rules-jawn',
+      commit: git('rev-parse', 'HEAD'),
+      commit_time: git('show', '-s', '--format=%cI', 'HEAD'),
+      records: pinnedFiles.map(file => ({
+        path: file.path,
+        id: (JSON.parse(file.bytes.toString('utf8')) as JawnRule).id,
+        sha256: createHash('sha256').update(file.bytes).digest('hex'),
+      })),
+    },
+    null,
+    JSON_INDENT,
+  ) + '\n',
+);
+
+const pinnedCount = checked.filter(
+  x => x.sameFigure && x.jawn && !heldPaths.has(x.jawn.file.path),
+).length;
+console.log(
+  `Pinned ${pinnedFiles.length} rules jawn records giving ${pinnedCount} of ${parameters.length} figures.`,
+);
+held.forEach(x =>
+  console.log(
+    `Held: ${x.rule.id} (${x.rule.jurisdiction}, from ${x.rule.effective.from}) differs from ${x.jawn?.file.path}.`,
+  ),
+);
+checked
+  .filter(x => x.version === undefined)
+  .forEach(x =>
+    console.log(
+      `Not in rules jawn: ${x.rule.id} (${x.rule.jurisdiction}, from ${x.rule.effective.from}) keeps its settings/rules figure.`,
+    ),
+  );
