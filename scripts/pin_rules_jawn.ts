@@ -9,7 +9,6 @@
  * Data handled: none; it copies public rule records with no personal data.
  * Access: run by a developer from the command line, with rules jawn checked out in ../rules-jawn; needs read access to that checkout and write access to settings/rules-jawn, with no credentials.
  */
-import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {
   existsSync,
@@ -132,8 +131,33 @@ const pinnedFiles = [
   ).values(),
 ].sort((a, b) => a.path.localeCompare(b.path));
 
-const git = (...args: string[]) =>
-  execFileSync('git', args, {cwd: checkout, encoding: 'utf8'}).trim();
+const GIT_DIR = join(checkout, '.git');
+// A full git commit id: 40 lowercase hex digits. Matches "9d2c97c9ad64707c34118a30e370bbc53bca4bbf"; rejects "9d2c97c9".
+const COMMIT_ID = /^[0-9a-f]{40}$/;
+
+/** The commit checked out in the rules jawn folder, read from .git/HEAD and its branch ref (loose or packed), so no git program runs. */
+function headCommit(): string {
+  const head = readFileSync(join(GIT_DIR, 'HEAD'), 'utf8').trim();
+  if (!head.startsWith('ref: ')) return checkedCommit(head);
+  const ref = head.slice('ref: '.length);
+  const loose = inside(GIT_DIR, ref);
+  if (existsSync(loose))
+    return checkedCommit(readFileSync(loose, 'utf8').trim());
+  const packedRefs = join(GIT_DIR, 'packed-refs');
+  const packed = existsSync(packedRefs)
+    ? readFileSync(packedRefs, 'utf8')
+        .split('\n')
+        .map(line => line.split(' '))
+        .find(([, name]) => name === ref)?.[0]
+    : undefined;
+  return checkedCommit(packed ?? '');
+}
+
+function checkedCommit(commit: string): string {
+  if (!COMMIT_ID.test(commit))
+    throw new Error(`Could not read the checked-out commit in ${checkout}.`);
+  return commit;
+}
 
 rmSync(join(PIN_DIR, 'rules'), {recursive: true, force: true});
 pinnedFiles.forEach(file => {
@@ -146,8 +170,7 @@ writeFileSync(
   JSON.stringify(
     {
       repository: 'Nash0984/rules-jawn',
-      commit: git('rev-parse', 'HEAD'),
-      commit_time: git('show', '-s', '--format=%cI', 'HEAD'),
+      commit: headCommit(),
       records: pinnedFiles.map(file => ({
         path: file.path,
         id: (JSON.parse(file.bytes.toString('utf8')) as JawnRule).id,

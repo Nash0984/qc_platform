@@ -30,7 +30,6 @@ export interface PinnedRecord {
 export interface ReleaseLock {
   repository: string;
   commit: string;
-  commit_time: string;
   records: PinnedRecord[];
 }
 
