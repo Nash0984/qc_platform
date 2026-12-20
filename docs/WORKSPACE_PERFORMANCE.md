@@ -160,44 +160,37 @@ return Home 1,992 ms, and repeat Cases 411 ms. The original three profiles'
 approved baselines and all download limits are unchanged.
 Machine scheduling, CPU performance, and browser
 changes can affect time without changing downloads; three local samples do not
-establish a reliable CI timing distribution. Do not raise byte budgets merely
+establish a reliable timing distribution. Do not raise byte budgets merely
 to suppress a timing warning.
 
-CircleCI's **workspace-performance** job runs
-`npm run test:workspace-performance:ci` in its own Docker job, using the pinned
-base image and Playwright-matched Chromium installation.
+No CI provider runs the workspace performance check. A developer runs
+`npm run test:workspace-performance:ci` by hand when a change touches the workspace pages, using the
+pinned base image and Playwright-matched Chromium installation.
 The production fixture build completes before measurement; all four profiles
 and their three runs execute sequentially, with test concurrency one.
-Other pipeline jobs run on separate agents, not alongside measurement on this
-job's machine. The runner clears partial-profile overrides. The existing
+Run it alone on the machine, with no other heavy job beside it. The runner clears partial-profile overrides. The existing
 browser runner removes external database connections and uses isolated
 fictional records with actual password sign-in and browser passkey enrollment.
 No authentication response is mocked. This remains a Chromium performance
 check, not a cross-browser navigation claim.
 
-Run the exact CI command locally with:
+Run the command with:
 
 ```sh
 npm run test:workspace-performance:ci
 ```
 
-The job uploads `generated-artifacts/workspace-performance/` to **job artifacts**
-on success and after ordinary failures. `current.json` contains raw resources,
+The run writes `generated-artifacts/workspace-performance/`. `current.json` contains raw resources,
 all samples, browser version, selected profiles, measurement status, byte-budget
 failures, readiness warnings, and medians. It is checkpointed after each
 completed sample; a failed build or browser launch may leave only `run.log`.
 That log preserves build output, test failures, and readiness warnings.
 The runner removes previous report/log files so stale successes cannot pass.
-Its 25-minute timeout leaves the normal job time limit available for failure
-artifact upload; a force-stopped or canceled CircleCI job cannot guarantee
-artifact upload. On a successful test, upload failure also fails the job.
-Retention follows CircleCI's account settings. Its documented maximum is
-30 days; this configuration does not change account-wide retention or
-branch-protection settings.
+Its 25-minute timeout stops a hung run.
 
-An oversized transfer fails the same test command used in CI. Review the
+An oversized transfer fails this test command. Review the
 reported asset paths and compare response-body sizes before changing budgets.
-For timing warnings, compare multiple isolated CI runs with the same browser
+For timing warnings, compare multiple isolated runs with the same browser
 and machine type before treating a difference as a regression.
 
 ## Primary guidance
@@ -212,12 +205,6 @@ and machine type before treating a difference as a regression.
   lazy declarations, loading boundaries, caching, and error-boundary handling.
 - [Vite: build optimizations](https://vite.dev/guide/features.html#build-optimizations)
   documents dynamic-import chunking and parallel dependency loading.
-- [CircleCI: Docker execution environment](https://circleci.com/docs/guides/execution-managed/using-docker/)
-  documents isolated job containers and resource classes.
-- [CircleCI: storing build artifacts](https://circleci.com/docs/guides/optimize/artifacts)
-  documents job artifact uploads and retrieval.
-- [CircleCI: optimization reference](https://circleci.com/docs/guides/optimize/optimizations)
-  documents account-level artifact retention settings.
 
 These sources do not prescribe a universal agency laptop or connection speed.
 

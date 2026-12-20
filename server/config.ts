@@ -350,6 +350,7 @@ export const AgencyConfigSchema = z.object({
             .min(60)
             .max(86400)
             .default(3600),
+          modelMonitoring: z.number().int().min(3600).max(86400).default(86400),
           extraChecks: z.number().int().min(60).max(86400).default(3600),
           trainingRefreshers: z.number().int().min(60).max(86400).default(3600),
           householdNotifications: z
@@ -369,6 +370,7 @@ export const AgencyConfigSchema = z.object({
           alerts: 900,
           flaggedCases: 3600,
           aiGovernanceReviews: 3600,
+          modelMonitoring: 86400,
           extraChecks: 3600,
           trainingRefreshers: 3600,
           householdNotifications: 60,
@@ -387,6 +389,7 @@ export const AgencyConfigSchema = z.object({
         alerts: 900,
         flaggedCases: 3600,
         aiGovernanceReviews: 3600,
+        modelMonitoring: 86400,
         extraChecks: 3600,
         trainingRefreshers: 3600,
         householdNotifications: 60,

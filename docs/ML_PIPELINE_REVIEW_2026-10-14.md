@@ -49,7 +49,7 @@ A case whose program is not SNAP returns `unavailable` with the reason `program_
 
 {% stepper %}
 {% step %}
-The monitor shows a warning or an alert. A person must start the check with `POST /api/second-look/monitoring/check`. No scheduled job runs it.
+The monitor shows a warning or an alert. A person can start the check with `POST /api/second-look/monitoring/check`. The scheduler also runs it once a day when `QCP_SCHEDULER=1` (`background.intervalSeconds.modelMonitoring`).
 {% endstep %}
 {% step %}
 A QA lead collects new labelled cases from the random sample.
