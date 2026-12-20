@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Pins the rules jawn commit checked out in a folder: copies every rules jawn record that gives a settings/rules parameter its figure into settings/rules-jawn/rules, and writes settings/rules-jawn/release-lock.json with the commit and each file's SHA-256. A record whose figure or quote differs from the settings/rules parameter is left out and listed, so a difference is reviewed before it changes a figure.
+ * @file Pins the rules jawn commit checked out in ../rules-jawn, the folder next to this repository: copies every rules jawn record that gives a settings/rules parameter its figure into settings/rules-jawn/rules, and writes settings/rules-jawn/release-lock.json with the commit and each file's SHA-256. A record whose figure or quote differs from the settings/rules parameter is left out and listed, so a difference is reviewed before it changes a figure.
  * @module scripts/pin_rules_jawn
  * @see server/rules/rules_jawn.ts; settings/rules-jawn/release-lock.json
  * @remarks
  * Data handled: none; it copies public rule records with no personal data.
- * Access: run by a developer from the command line with a rules jawn checkout; needs read access to that checkout and write access to settings/rules-jawn, with no credentials.
+ * Access: run by a developer from the command line, with rules jawn checked out in ../rules-jawn; needs read access to that checkout and write access to settings/rules-jawn, with no credentials.
  */
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -48,19 +48,15 @@ const PIN_DIR = join(ROOT, 'settings', 'rules-jawn');
 const USAGE_EXIT_CODE = 2;
 const JSON_INDENT = 2;
 
-const requested = process.argv[2];
-if (!requested) {
-  console.error('Usage: npm run rules:jawn:pin -- <rules jawn checkout>');
-  process.exit(USAGE_EXIT_CODE);
-}
-/** The checkout's real folder. Only a git checkout with a rules folder is read. */
-const checkout = realpathSync(resolve(requested));
+/** The rules jawn checkout is always the folder named rules-jawn next to this repository, so no command-line path is read. */
+const SIBLING = join(ROOT, '..', 'rules-jawn');
+const checkout = existsSync(SIBLING) ? realpathSync(SIBLING) : SIBLING;
 if (
   !existsSync(join(checkout, '.git')) ||
   !existsSync(join(checkout, 'rules'))
 ) {
   console.error(
-    `${requested} is not a rules jawn checkout (no .git or rules folder).`,
+    'Clone Nash0984/rules-jawn next to this repository as ../rules-jawn, check out the commit to pin, then run npm run rules:jawn:pin.',
   );
   process.exit(USAGE_EXIT_CODE);
 }
