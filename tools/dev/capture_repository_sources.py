@@ -18,6 +18,7 @@ import gzip
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -429,6 +430,10 @@ def capture_branches(repository: str, download: bool) -> dict:
     branches = list_branches(repository)
     name = repository.split("/")[1]
     register = ROOT / f"research/rules-mining/{name}-branch-capture.json"
+    base_real = os.path.realpath(ROOT / "research/rules-mining")
+    target_real = os.path.realpath(register)
+    if os.path.commonpath([base_real, target_real]) != base_real:
+        raise ValueError("Invalid file path")
     previous = json.loads(register.read_text()) if register.exists() else {}
     if not download and previous.get("branches") != branches:
         raise ValueError(

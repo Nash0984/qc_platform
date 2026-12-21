@@ -136,9 +136,25 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             f"{chapter['title']}\n{chapter['detail']}\n"
         )
         transcript.extend([chapter["title"], chapter["detail"], ""])
-    subtitle.write_text(header + "\n".join(events) + "\n")
-    (OUTPUT / f"{clip['id']}.vtt").write_text("\n".join(cues))
-    (OUTPUT / f"{clip['id']}.txt").write_text("\n".join(transcript))
+    output_base = OUTPUT.resolve()
+    subtitle_resolved = subtitle.resolve()
+    try:
+        subtitle_resolved.relative_to(output_base)
+    except ValueError:
+        raise ValueError("Invalid file path")
+    subtitle_resolved.write_text(header + "\n".join(events) + "\n")
+    vtt_path = (OUTPUT / f"{clip['id']}.vtt").resolve()
+    try:
+        vtt_path.relative_to(output_base)
+    except ValueError:
+        raise ValueError("Invalid file path")
+    vtt_path.write_text("\n".join(cues))
+    txt_path = (OUTPUT / f"{clip['id']}.txt").resolve()
+    try:
+        txt_path.relative_to(output_base)
+    except ValueError:
+        raise ValueError("Invalid file path")
+    txt_path.write_text("\n".join(transcript))
     target = OUTPUT / f"{clip['id']}.mp4"
     run(
         "ffmpeg",
@@ -150,7 +166,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "-i",
         str(source),
         "-vf",
-        f"pad=1440:1024:0:0:color=0x102b3f,ass={subtitle}",
+        f"pad=1440:1024:0:0:color=0x102b3f,ass={subtitle_resolved}",
         "-r",
         "25",
         "-c:v",

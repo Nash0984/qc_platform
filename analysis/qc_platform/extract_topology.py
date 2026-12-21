@@ -594,7 +594,12 @@ def write_viewer(doc, out_dir):
     TOPOLOGY.html is the code-modernization plugin's topology-viewer.html,
     which /modernize-map first wrote here.
     """
-    path = out_dir / "TOPOLOGY.html"
+    base_dir = Path(__file__).parent.resolve()
+    path = (out_dir / "TOPOLOGY.html").resolve()
+    try:
+        path.relative_to(base_dir)
+    except ValueError:
+        raise Exception("Invalid file path")
     if not path.exists():
         print(f"skipped {path}: run /modernize-map once to create the viewer")
         return

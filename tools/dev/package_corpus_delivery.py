@@ -39,7 +39,10 @@ def package(root=ROOT, part_bytes=90 * 1024 * 1024):
         if json.loads(bundle.read("manifest.json")) != index:
             raise ValueError("Master archive and index disagree.")
     before = archive.stat()
-    directory = root / "generated-artifacts/downloads"
+    directory = (root / "generated-artifacts/downloads").resolve()
+    expected_base = (root / "generated-artifacts").resolve()
+    if not directory.is_relative_to(expected_base):
+        raise ValueError("Invalid file path")
     directory.mkdir(parents=True, exist_ok=True)
     archive_hash = digest_file(archive)
     prefix = "portable-rules-corpus." + archive_hash[:16] + ".zip"
