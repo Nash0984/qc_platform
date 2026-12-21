@@ -24,6 +24,7 @@ import subprocess
 import tarfile
 import tomllib
 import xml.etree.ElementTree as ET
+import defusedxml.ElementTree as DefusedET
 import zipfile
 
 MEMBER_LIMIT = 64 * 1024 * 1024
@@ -107,7 +108,7 @@ def read_data_body(raw, suffix, sha):
                 }
 
             unit["syntax"] = "xml_document"
-            unit["parsedStructure"] = node(ET.fromstring(text))
+            unit["parsedStructure"] = node(DefusedET.fromstring(text))
             result["state"] = "complete_xml_parse_not_semantic_review"
         elif suffix in [".html", ".htm"]:
 
