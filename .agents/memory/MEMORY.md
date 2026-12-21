@@ -48,4 +48,4 @@
 - [Workspace performance policy](workspace-performance-policy.md) — Owner-approved download limits block regressions; three-run readiness medians warn pending CI timing calibration.
 - [Visitor practice onboarding](visitor-practice-onboarding.md) — Self-registration and guided practice belong in the real QC Platform, with isolated cases and no separate demo service.
 - [Project work history](project-work-history.md) — The owner says only they and Replit Agent have worked in this folder and code.
-- [SonarQube server](sonarqube-server.md) — The active QC Platform Sonar project is on sonarqube.us; verify its gate there, not sonarcloud.io.
+- [SonarQube Cloud US region](sonarqube-cloud-us.md) — The active project is in SonarQube Cloud’s US region; use its documented region setting for supported scanners.
