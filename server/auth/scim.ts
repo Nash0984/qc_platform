@@ -41,9 +41,21 @@ const notFound = (what: string) => new ScimError(404, `${what} not found`);
 
 /** Paging (RFC 7644 sec. 3.4.2.4): startIndex is 1-based, below 1 means 1; count below 0 means 0; Okta asks for 100. */
 export function paging(qs: Record<string, unknown>) {
-  const si = Number.parseInt(String(qs.startIndex ?? '1'), 10);
+  const si = Number.parseInt(
+    typeof qs.startIndex === 'string' || typeof qs.startIndex === 'number'
+      ? String(qs.startIndex)
+      : '1',
+    10,
+  );
   const ct =
-    qs.count === undefined ? 100 : Number.parseInt(String(qs.count), 10);
+    qs.count === undefined
+      ? 100
+      : Number.parseInt(
+          typeof qs.count === 'string' || typeof qs.count === 'number'
+            ? String(qs.count)
+            : '0',
+          10,
+        );
   return {
     startIndex: Number.isFinite(si) && si > 0 ? si : 1,
     count: Math.min(Number.isFinite(ct) && ct > 0 ? ct : 0, 200),
@@ -58,7 +70,7 @@ export function parseEqFilter(
 ): {attr: string; value: string} | null {
   if (raw === undefined || raw === '') return null;
   const m = /^\s*([A-Za-z][\w.:]*)\s+eq\s+"((?:[^"\\]|\\.)*)"\s*$/i.exec(
-    String(raw),
+    typeof raw === 'string' || typeof raw === 'number' ? String(raw) : '',
   );
   if (!m)
     throw bad(
@@ -145,7 +157,10 @@ export function applyUserPatchOp(
   f: UserFields,
   op: {op?: string; path?: string; value?: unknown},
 ): void {
-  const kind = String(op.op ?? '').toLowerCase();
+  const kind =
+    typeof op.op === 'string' || typeof op.op === 'number'
+      ? String(op.op).toLowerCase()
+      : '';
   if (!['add', 'replace', 'remove'].includes(kind))
     throw bad(`Unknown operation ${op.op}`, 'invalidSyntax');
   const set = (path: string, value: unknown) => {
@@ -604,7 +619,7 @@ export class ScimService {
   /** With "subject" resolution the external id is the provider's subject, so the account is bound when provisioned (NIST SP 800-63C-4 sec. 4.6.3). */
   private async bindIfSubject(id: string, externalId: string | null) {
     const p = this.prov.scimProvider();
-    if (!p || p.accountResolution !== 'subject' || !externalId) return;
+    if (p?.accountResolution !== 'subject' || !externalId) return;
     try {
       await this.prov.bind(id, p.issuer, externalId);
     } catch (e) {
@@ -683,11 +698,15 @@ export class ScimService {
   }
   async getGroup(id: string, qs: Record<string, unknown> = {}) {
     const g = await this.groupRow(id);
-    const skip = String(qs.excludedAttributes ?? '')
-      .toLowerCase()
-      .split(',')
-      .map(s => s.trim())
-      .includes('members');
+    const skip =
+      (typeof qs.excludedAttributes === 'string'
+        ? qs.excludedAttributes
+        : ''
+      )
+        .toLowerCase()
+        .split(',')
+        .map(s => s.trim())
+        .includes('members');
     return this.groupJson(
       g,
       skip ? null : ((await this.membersOf([g.id])).get(g.id) ?? []),
@@ -726,10 +745,13 @@ export class ScimService {
             updated_at: Date;
           }>(
             this.db,
-            `SELECT * FROM scim_groups WHERE ${where} ORDER BY created_at, id LIMIT ${pg.count || 100} OFFSET ${pg.startIndex - 1}`,
-            params,
+            `SELECT * FROM scim_groups WHERE ${where} ORDER BY created_at, id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+            [...params, pg.count || 100, pg.startIndex - 1],
           );
-    const skip = String(qs.excludedAttributes ?? '')
+    const skip = (typeof qs.excludedAttributes === 'string'
+      ? qs.excludedAttributes
+      : ''
+    )
       .toLowerCase()
       .includes('members');
     const ms = skip ? new Map() : await this.membersOf(rows.map(r => r.id));
@@ -739,16 +761,20 @@ export class ScimService {
       startIndex: pg.startIndex,
       itemsPerPage: rows.length,
       Resources: rows.map(r =>
-        this.groupJson(r, skip ? null : (ms.get(r.id) ?? [])),
+        this.groupJson(
+          r,
+          skip ? null : (ms.get(r.id) as {value: string; display: string}[] | undefined) ?? [],
+        ),
       ),
     };
   }
 
   /** Member ids from a SCIM members value. Each must be a person this client can see. */
   private async memberIds(v: unknown): Promise<string[]> {
-    const list = (Array.isArray(v) ? v : v ? [v] : []).map((m: unknown) =>
-      String(json(m).value ?? ''),
-    );
+    const list = (Array.isArray(v) ? v : v ? [v] : []).map((m: unknown) => {
+      const val = json(m).value;
+      return typeof val === 'string' || typeof val === 'number' ? String(val) : '';
+    });
     const ids = [...new Set(list.filter(Boolean))];
     const vis = this.visible();
     for (const id of ids)
@@ -882,7 +908,10 @@ export class ScimService {
     await this.commitGroup(
       id,
       {
-        displayName: String(body.displayName ?? ''),
+        displayName:
+          typeof body.displayName === 'string' || typeof body.displayName === 'number'
+            ? String(body.displayName)
+            : '',
         externalId: str(body.externalId, 200, 'externalId'),
         members: await this.memberIds(body.members),
       },
@@ -896,7 +925,10 @@ export class ScimService {
     await this.commitGroup(
       id,
       {
-        displayName: String(body.displayName ?? ''),
+        displayName:
+          typeof body.displayName === 'string' || typeof body.displayName === 'number'
+            ? String(body.displayName)
+            : '',
         externalId: str(body.externalId, 200, 'externalId'),
         members: await this.memberIds(body.members),
       },
@@ -923,40 +955,59 @@ export class ScimService {
     ).map(r => r.user_id);
     for (const item of Operations as unknown[]) {
       const op = json(item);
-      const kind = String(op.op ?? '').toLowerCase();
-      const path = String(op.path ?? '');
+      const kind =
+        typeof op.op === 'string' || typeof op.op === 'number'
+          ? String(op.op)
+          : '';
+      const lowerKind = kind.toLowerCase();
+      const path =
+        typeof op.path === 'string' || typeof op.path === 'number'
+          ? String(op.path)
+          : '';
       const lp = path.toLowerCase();
       const one1 = /^members\[value eq "([^"]+)"\]$/i.exec(path);
-      if (kind === 'replace' && !path) {
+      if (lowerKind === 'replace' && !path) {
         const value = op.value ?? {};
         if (typeof value !== 'object')
           throw bad('The operation needs a value object', 'invalidSyntax');
         const v = json(value);
-        if (v.displayName !== undefined) name = String(v.displayName);
+        if (v.displayName !== undefined)
+          name =
+            typeof v.displayName === 'string' || typeof v.displayName === 'number'
+              ? String(v.displayName)
+              : '';
         if (v.externalId !== undefined)
           ext = str(v.externalId, 200, 'externalId');
         if (v.members !== undefined) members = await this.memberIds(v.members);
-      } else if ((kind === 'replace' || kind === 'add') && lp === 'displayname')
-        name = String(op.value ?? '');
-      else if ((kind === 'replace' || kind === 'add') && lp === 'externalid')
+      } else if ((lowerKind === 'replace' || lowerKind === 'add') && lp === 'displayname')
+        name =
+          typeof op.value === 'string' || typeof op.value === 'number'
+            ? String(op.value)
+            : '';
+      else if ((lowerKind === 'replace' || lowerKind === 'add') && lp === 'externalid')
         ext = str(op.value, 200, 'externalId');
-      else if (kind === 'add' && lp === 'members')
+      else if (lowerKind === 'add' && lp === 'members')
         members = [
           ...new Set([...members, ...(await this.memberIds(op.value))]),
         ];
-      else if (kind === 'replace' && lp === 'members')
+      else if (lowerKind === 'replace' && lp === 'members')
         members = await this.memberIds(op.value);
-      else if (kind === 'remove' && one1)
+      else if (lowerKind === 'remove' && one1)
         members = members.filter(m => m !== one1[1]);
-      else if (kind === 'remove' && lp === 'members') {
+      else if (lowerKind === 'remove' && lp === 'members') {
         if (op.value === undefined) members = [];
         else {
           const drop = (Array.isArray(op.value) ? op.value : [op.value]).map(
-            (m: unknown) => String(json(m).value ?? ''),
+            (m: unknown) => {
+              const val = json(m).value;
+              return typeof val === 'string' || typeof val === 'number'
+                ? String(val)
+                : '';
+            },
           );
           members = members.filter(m => !drop.includes(m));
         }
-      } else if (kind === 'add' && !path && json(op.value).members)
+      } else if (lowerKind === 'add' && !path && json(op.value).members)
         members = [
           ...new Set([
             ...members,
@@ -965,7 +1016,7 @@ export class ScimService {
         ];
       else
         throw bad(
-          `Unsupported operation ${op.op} ${path}`.trim(),
+          `Unsupported operation ${typeof op.op === 'string' || typeof op.op === 'number' ? String(op.op) : ''} ${path}`.trim(),
           'invalidPath',
         );
     }
