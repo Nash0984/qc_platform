@@ -133,7 +133,7 @@ In the evidence column, "code" is a source file, "test" is an automated test, "p
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| SA-11 | Developer testing and evaluation | Partial | Explicit local verification runs automated tests, type checks, linting, secret scanning, and dependency and license checks. SonarQube Cloud provides static application security testing. | code: `scripts/verify.sh`<br>code: `scripts/scan_secrets.ts`<br>code: `.sonarcloud.properties` |
+| SA-11 | Developer testing and evaluation | Partial | Explicit local verification runs automated tests, type checks, linting, secret scanning, and dependency and license checks. SonarQube Cloud provides static application security testing in the US region. | code: `scripts/verify.sh`<br>code: `scripts/scan_secrets.ts`<br>code: `sonar-project.properties` |
 | SA-22 | Unsupported system components | Partial | Dependencies are pinned in a lock file; no automated end-of-life check. | code: `package.json` |
 
 ## SC: System and communications protection

@@ -713,7 +713,7 @@
       "family": "SA",
       "title": "Developer testing and evaluation",
       "status": "partial",
-      "how": "Explicit local verification runs automated tests, type checks, linting, secret scanning, and dependency and license checks. SonarQube Cloud provides static application security testing.",
+      "how": "Explicit local verification runs automated tests, type checks, linting, secret scanning, and dependency and license checks. SonarQube Cloud provides static application security testing in the US region.",
       "evidence": [
         {
           "type": "code",
@@ -725,7 +725,7 @@
         },
         {
           "type": "code",
-          "ref": ".sonarcloud.properties"
+          "ref": "sonar-project.properties"
         }
       ]
     },
