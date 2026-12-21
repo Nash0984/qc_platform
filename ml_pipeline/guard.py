@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from datetime import date
 from itertools import combinations
@@ -256,6 +257,10 @@ def split(
     state_dir = Path(state_dir)
     state_dir.mkdir(parents=True, exist_ok=True)
     state_path = state_dir / STATE_FILE
+    base_real = os.path.realpath(state_dir)
+    target_real = os.path.realpath(state_path)
+    if os.path.commonpath([base_real, target_real]) != base_real:
+        raise Exception("Invalid file path")
     if (
         state_path.is_file()
         and json.loads(state_path.read_text()).get("test_touches", 0) >= 1
@@ -300,6 +305,10 @@ def _override_count(pipeline_md: Path, what: str) -> int:
     """
     if not pipeline_md.is_file():
         return 0
+    base_real = os.path.realpath(pipeline_md.parent)
+    target_real = os.path.realpath(pipeline_md)
+    if os.path.commonpath([base_real, target_real]) != base_real:
+        raise Exception("Invalid file path")
     line = re.compile(
         r"^\s*[-*]\s*overrid(?:e|den):\s*"
         + re.escape(what)
@@ -340,6 +349,10 @@ def final_test(
         raise LeakageError(
             "no frozen test set: call guard.split() at step 6 first"
         )
+    base_real = os.path.realpath(state_dir)
+    target_real = os.path.realpath(state_path)
+    if os.path.commonpath([base_real, target_real]) != base_real:
+        raise Exception("Invalid file path")
     state = json.loads(state_path.read_text())
     if _fingerprint(test) != state["test_fingerprint"]:
         raise TestSetTampered("this is not the test set frozen at step 6")
@@ -358,10 +371,18 @@ def final_test(
     )
 
     state["test_touches"] += 1
+    base_real = os.path.realpath(state_dir)
+    target_real = os.path.realpath(state_path)
+    if os.path.commonpath([base_real, target_real]) != base_real:
+        raise Exception("Invalid file path")
     state_path.write_text(json.dumps(state, indent=2))
     name = getattr(metric_fn, "__name__", "metric")
     line = f"- Step 14 final test: {name}={score:.4f} (touch {state['test_touches']}, {date.today().isoformat()})\n"
     pipeline_md.parent.mkdir(parents=True, exist_ok=True)
+    base_real = os.path.realpath(pipeline_md.parent)
+    target_real = os.path.realpath(pipeline_md)
+    if os.path.commonpath([base_real, target_real]) != base_real:
+        raise Exception("Invalid file path")
     existing = (
         pipeline_md.read_text().rstrip("\n") + "\n"
         if pipeline_md.is_file()
@@ -673,7 +694,12 @@ def profile(
     }
     state_dir = Path(state_dir)
     state_dir.mkdir(parents=True, exist_ok=True)
-    (state_dir / PROFILE_FILE).write_text(
+    profile_path = state_dir / PROFILE_FILE
+    base_real = os.path.realpath(state_dir)
+    target_real = os.path.realpath(profile_path)
+    if os.path.commonpath([base_real, target_real]) != base_real:
+        raise Exception("Invalid file path")
+    profile_path.write_text(
         json.dumps(result, indent=2, default=str)
     )
     return result
@@ -699,6 +725,10 @@ def _plt():
 def _ledger(pipeline_md: Path, filename: str, explanation: str) -> None:
     line = f"- Figure {filename}: {explanation.strip()}\n"
     pipeline_md.parent.mkdir(parents=True, exist_ok=True)
+    base_real = os.path.realpath(pipeline_md.parent)
+    target_real = os.path.realpath(pipeline_md)
+    if os.path.commonpath([base_real, target_real]) != base_real:
+        raise Exception("Invalid file path")
     existing = (
         pipeline_md.read_text().rstrip("\n") + "\n"
         if pipeline_md.is_file()
