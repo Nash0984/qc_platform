@@ -9,9 +9,9 @@
  * Data handled: counts and rates by sample month and element; arbitration decision counts; no household or worker detail.
  * Access: none of its own. The route allows State-level analytics readers only.
  */
-import type {Db} from '../db/client.js';
-import {q} from '../db/client.js';
-import {ELNAME} from './codes.js';
+import type { Db } from "../db/client.js";
+import { q } from "../db/client.js";
+import { ELNAME } from "./codes.js";
 
 export interface AgreementRow {
   month: string;
@@ -46,7 +46,7 @@ const out = (month: string, element: number | null, a: Acc): AgreementRow => ({
   element,
   elementName:
     element === null || element === undefined
-      ? 'All elements'
+      ? "All elements"
       : (ELNAME[String(element)] ?? String(element)),
   ...a,
   agreementPct: pct(a.agreed, a.compared),
@@ -60,26 +60,26 @@ export async function federalAgreement(
   db: Db,
   agencyId: string,
   releasedStage: number,
-  range?: {from?: string; to?: string},
+  range?: { from?: string; to?: string },
 ) {
-  const cases = await q<{id: string; sample_month: string; data: string}>(
+  const cases = await q<{ id: string; sample_month: string; data: string }>(
     db,
     "SELECT id, sample_month, data FROM cases WHERE agency_id=$1 AND kind='qc' AND case_type='Active' AND stage>=$2",
     [agencyId, releasedStage],
   );
   const inRange = (m: string) =>
     (!range?.from || m >= range.from) && (!range?.to || m <= range.to);
-  const used = cases.filter(c => inRange(c.sample_month));
-  const ids = used.map(c => c.id);
+  const used = cases.filter((c) => inRange(c.sample_month));
+  const ids = used.map((c) => c.id);
   const outs = ids.length
     ? await q<{
         case_id: string;
-        outcome: 'approved' | 'returned' | 'disagreement';
+        outcome: "approved" | "returned" | "disagreement";
         elements: string;
         dispute_id: string | null;
       }>(
         db,
-        'SELECT case_id, outcome, elements, dispute_id FROM regional_outcomes WHERE agency_id=$1 AND case_id = ANY($2)',
+        "SELECT case_id, outcome, elements, dispute_id FROM regional_outcomes WHERE agency_id=$1 AND case_id = ANY($2)",
         [agencyId, ids],
       )
     : [];
@@ -87,13 +87,13 @@ export async function federalAgreement(
     ? await q<{
         case_id: string;
         decision:
-          | 'State finding upheld'
-          | 'Regional finding upheld'
-          | 'Alternate finding'
+          | "State finding upheld"
+          | "Regional finding upheld"
+          | "Alternate finding"
           | null;
       }>(
         db,
-        'SELECT case_id, decision FROM disputes WHERE agency_id=$1 AND case_id = ANY($2)',
+        "SELECT case_id, decision FROM disputes WHERE agency_id=$1 AND case_id = ANY($2)",
         [agencyId, ids],
       )
     : [];
@@ -122,9 +122,9 @@ export async function federalAgreement(
       return;
     }
     a.differed++;
-    if (dec === 'State finding upheld') a.stateUpheld++;
-    else if (dec === 'Regional finding upheld') a.regionalUpheld++;
-    else if (dec === 'Alternate finding') a.alternate++;
+    if (dec === "State finding upheld") a.stateUpheld++;
+    else if (dec === "Regional finding upheld") a.regionalUpheld++;
+    else if (dec === "Alternate finding") a.alternate++;
     else if (noDispute) a.returned++;
     else a.undecided++;
   };
@@ -134,9 +134,9 @@ export async function federalAgreement(
       notCompared[c.sample_month] = (notCompared[c.sample_month] ?? 0) + 1;
       continue;
     }
-    const differed = os.some(o => o.outcome !== 'approved');
+    const differed = os.some((o) => o.outcome !== "approved");
     const named = new Set<number>(
-      os.flatMap(o => JSON.parse(o.elements) as number[]),
+      os.flatMap((o) => JSON.parse(o.elements) as number[]),
     );
     const found = new Set<number>(
       (
@@ -145,17 +145,17 @@ export async function federalAgreement(
           exclusion?: unknown;
         }[]
       )
-        .filter(f => !f.exclusion)
-        .map(f => f.elem),
+        .filter((f) => !f.exclusion)
+        .map((f) => f.elem),
     );
     const ds = decOf.get(c.id) ?? [];
     const noDispute = ds.length === 0;
-    const dec = ds.includes('Regional finding upheld')
-      ? 'Regional finding upheld'
-      : ds.includes('Alternate finding')
-        ? 'Alternate finding'
-        : ds.includes('State finding upheld')
-          ? 'State finding upheld'
+    const dec = ds.includes("Regional finding upheld")
+      ? "Regional finding upheld"
+      : ds.includes("Alternate finding")
+        ? "Alternate finding"
+        : ds.includes("State finding upheld")
+          ? "State finding upheld"
           : undefined;
     tally((months[c.sample_month] ??= blank()), differed, dec, noDispute);
     for (const e of new Set([...found, ...named]))
@@ -169,7 +169,7 @@ export async function federalAgreement(
   const rows: AgreementRow[] = [
     ...Object.entries(months).map(([m, a]) => out(m, null, a)),
     ...Object.entries(cells).map(([k, a]) => {
-      const [m, e] = k.split('|');
+      const [m, e] = k.split("|");
       return out(m, Number(e), a);
     }),
   ].sort(
@@ -181,15 +181,15 @@ export async function federalAgreement(
     for (const k of Object.keys(total) as (keyof Acc)[]) total[k] += a[k];
   return {
     rows,
-    total: out('Total', null, total),
+    total: out("Total", null, total),
     notCompared: Object.entries(notCompared)
-      .map(([month, cases]) => ({month, cases}))
+      .map(([month, cases]) => ({ month, cases }))
       .sort((a, b) => a.month.localeCompare(b.month)),
   };
 }
 
 const cell = (v: unknown) => {
-  const s = v === null || v === undefined ? '' : String(v);
+  const s = v === null || v === undefined ? "" : String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 /** The spreadsheet file: the all-elements line and one line per element for each month, then the total. */
@@ -197,17 +197,17 @@ export function federalAgreementCsv(
   r: Awaited<ReturnType<typeof federalAgreement>>,
 ): string {
   const head = [
-    'Sample month',
-    'Element',
-    'Compared',
-    'Agreed',
-    'Differed',
-    'Agreement (%)',
-    'Arbitration: State upheld',
-    'Arbitration: Regional upheld',
-    'Arbitration: alternate finding',
-    'Arbitration not decided',
-    'Returned, no arbitration',
+    "Sample month",
+    "Element",
+    "Compared",
+    "Agreed",
+    "Differed",
+    "Agreement (%)",
+    "Arbitration: State upheld",
+    "Arbitration: Regional upheld",
+    "Arbitration: alternate finding",
+    "Arbitration not decided",
+    "Returned, no arbitration",
   ];
   const line = (x: AgreementRow) =>
     [
@@ -218,7 +218,7 @@ export function federalAgreementCsv(
       x.compared,
       x.agreed,
       x.differed,
-      x.agreementPct ?? '',
+      x.agreementPct ?? "",
       x.stateUpheld,
       x.regionalUpheld,
       x.alternate,
@@ -226,9 +226,9 @@ export function federalAgreementCsv(
       x.returned,
     ]
       .map(cell)
-      .join(',');
+      .join(",");
   return (
-    [head.map(cell).join(','), ...r.rows.map(line), line(r.total)].join('\n') +
-    '\n'
+    [head.map(cell).join(","), ...r.rows.map(line), line(r.total)].join("\n") +
+    "\n"
   );
 }

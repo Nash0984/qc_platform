@@ -1,5 +1,5 @@
 ---
-description: 'How qc_platform meets its Phase 4 production controls: role grants, logging, SIEM delivery, outbound checks, rate limits, agency sign-in, encryption, code scanning and component lists, in the order they get built.'
+description: "How qc_platform meets its Phase 4 production controls: role grants, logging, SIEM delivery, outbound checks, rate limits, agency sign-in, encryption, code scanning and component lists, in the order they get built."
 ---
 
 # Designing the qc_platform production controls (Phase 4)

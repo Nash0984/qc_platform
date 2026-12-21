@@ -8,11 +8,11 @@
  * Data handled: Shows the signed-in user's name and roles. Counts come from the case list and the decision queue; no case details are shown here.
  * Access: The menu order comes from the role's `menu` in /api/auth/me and only orders pages the server already lists; it grants nothing. Each navigation entry appears only when has()/hasAny() allows it (for example case:clear, transmit:create, user:admin, audit:read, ops:read). The server enforces the same permissions.
  */
-import {soloApprovalLabel} from '@/lib/solo_approval';
-import {safely} from '@/lib/safely';
-import {toast} from 'sonner';
-import {PracticeSandboxBanner} from './practice_banner';
-import {useEffect, useState, type ReactNode} from 'react';
+import { soloApprovalLabel } from "@/lib/solo_approval";
+import { safely } from "@/lib/safely";
+import { toast } from "sonner";
+import { PracticeSandboxBanner } from "./practice_banner";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   S,
   api,
@@ -25,38 +25,38 @@ import {
   canOpen,
   type Case,
   type HitlTask,
-} from '@/lib/api';
-import {cn} from '@/lib/utils';
+} from "@/lib/api";
+import { cn } from "@/lib/utils";
 import {
   getDesignSystemPreview,
   previewDesignSystem,
   subscribeToDesignSystemPreview,
-} from '@/design-systems/apply';
+} from "@/design-systems/apply";
 import {
   DESIGN_SYSTEMS,
   type DesignSystemId,
-} from '../../../shared/design_systems.js';
-import {textToneOnAccent} from '../../../shared/contrast.js';
-import {loadNotes, unreadCount} from '@/pages/notifications';
+} from "../../../shared/design_systems.js";
+import { textToneOnAccent } from "../../../shared/contrast.js";
+import { loadNotes, unreadCount } from "@/pages/notifications";
 import {
   activeEntry,
   menuBlocks,
   isActivePath,
   type MenuBlock,
   type MenuEntry,
-} from '@/lib/menu_groups';
-import {JumpTo} from '@/components/app/jump_to';
-import {destinationLabelForLocation} from '@/lib/authorized_nested_destinations';
-import {PUBLIC_POLICY_GLOSSARY_PATH} from '../../../shared/public_policy_glossary.js';
-import {AccountNotices} from '@/components/app/account_notices';
-import {RecheckSignIn} from '@/components/app/recheck_sign_in';
-import {HelpButton, HelpDrawer, openHelp} from '@/components/app/help_drawer';
+} from "@/lib/menu_groups";
+import { JumpTo } from "@/components/app/jump_to";
+import { destinationLabelForLocation } from "@/lib/authorized_nested_destinations";
+import { PUBLIC_POLICY_GLOSSARY_PATH } from "../../../shared/public_policy_glossary.js";
+import { AccountNotices } from "@/components/app/account_notices";
+import { RecheckSignIn } from "@/components/app/recheck_sign_in";
+import { HelpButton, HelpDrawer, openHelp } from "@/components/app/help_drawer";
 import {
   Sheet,
   SheetContent,
   SheetTitle,
   SheetDescription,
-} from '@/components/ui/sheet';
+} from "@/components/ui/sheet";
 import {
   Menu,
   Search,
@@ -93,10 +93,10 @@ import {
   Activity,
   Database,
   Inbox,
-} from 'lucide-react';
-import './workspace.css';
+} from "lucide-react";
+import "./workspace.css";
 
-export const canCases = () => canOpen('cases');
+export const canCases = () => canOpen("cases");
 
 function DesignSystemPreviewNotice() {
   const [preview, setPreview] = useState<DesignSystemId | null>(
@@ -111,7 +111,7 @@ function DesignSystemPreviewNotice() {
   );
   if (!preview) return null;
   const name =
-    DESIGN_SYSTEMS.find(system => system.id === preview)?.name ?? preview;
+    DESIGN_SYSTEMS.find((system) => system.id === preview)?.name ?? preview;
 
   return (
     <div
@@ -137,10 +137,10 @@ function DesignSystemPreviewNotice() {
 }
 
 const ICONS: Record<string, ReactNode> = {
-  '': <Home size={16} />,
+  "": <Home size={16} />,
   cases: <LayoutGrid size={16} />,
-  'my-tasks': <ListChecks size={16} />,
-  'pre-approval': <ClipboardCheck size={16} />,
+  "my-tasks": <ListChecks size={16} />,
+  "pre-approval": <ClipboardCheck size={16} />,
   review: <ClipboardCheck size={16} />,
   board: <Columns3 size={16} />,
   alerts: <AlarmClock size={16} />,
@@ -148,36 +148,36 @@ const ICONS: Record<string, ReactNode> = {
   letters: <Send size={16} />,
   manual: <BookOpen size={16} />,
   hearings: <Gavel size={16} />,
-  'language-access': <Languages size={16} />,
+  "language-access": <Languages size={16} />,
   calls: <Phone size={16} />,
   mailroom: <Inbox size={16} />,
   transmittal: <Upload size={16} />,
   disputes: <Gavel size={16} />,
-  'qa-reviews': <ClipboardCheck size={16} />,
-  'qa-follow-up': <ListChecks size={16} />,
-  'document-checks': <ClipboardCheck size={16} />,
-  'qa-audits': <ClipboardCheck size={16} />,
+  "qa-reviews": <ClipboardCheck size={16} />,
+  "qa-follow-up": <ListChecks size={16} />,
+  "document-checks": <ClipboardCheck size={16} />,
+  "qa-audits": <ClipboardCheck size={16} />,
   assurance: <ClipboardCheck size={16} />,
-  'qa-flagged': <ShieldAlert size={16} />,
+  "qa-flagged": <ShieldAlert size={16} />,
   qc: <Gauge size={16} />,
   timeliness: <Clock size={16} />,
-  'payment-error-rate': <Percent size={16} />,
+  "payment-error-rate": <Percent size={16} />,
   results: <BarChart3 size={16} />,
-  'corrective-actions': <ListChecks size={16} />,
-  'my-findings': <ListChecks size={16} />,
+  "corrective-actions": <ListChecks size={16} />,
+  "my-findings": <ListChecks size={16} />,
   training: <GraduationCap size={16} />,
   reports: <BarChart3 size={16} />,
-  'unit-workload': <Users size={16} />,
+  "unit-workload": <Users size={16} />,
   chat: <BookOpen size={16} />,
   rules: <Library size={16} />,
-  'how-it-works': <CircleHelp size={16} />,
+  "how-it-works": <CircleHelp size={16} />,
   configuration: <Settings size={16} />,
   accounts: <UserCog size={16} />,
   staff: <Users size={16} />,
   audit: <ScrollText size={16} />,
-  'eligibility-system': <Database size={16} />,
-  'second-look': <Gauge size={16} />,
-  'ai-governance': <ShieldCheck size={16} />,
+  "eligibility-system": <Database size={16} />,
+  "second-look": <Gauge size={16} />,
+  "ai-governance": <ShieldCheck size={16} />,
   access: <KeyRound size={16} />,
   emergency: <ShieldAlert size={16} />,
   ops: <Activity size={16} />,
@@ -198,25 +198,25 @@ export const navIcon = (key: string): ReactNode => ICONS[key];
 
 /** State brand block at the top of the menu: the State's logo or a two-letter mark, the agency name and the product name, on the State's accent color. */
 function BrandMark() {
-  const b: Partial<NonNullable<typeof S.pub>['brand']> = S.pub?.brand ?? {};
-  const accent = /^#[0-9a-f]{6}$/i.test(b.accent ?? '') ? b.accent! : null;
-  const bg = accent ?? 'var(--color-brand-ink)';
+  const b: Partial<NonNullable<typeof S.pub>["brand"]> = S.pub?.brand ?? {};
+  const accent = /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent! : null;
+  const bg = accent ?? "var(--color-brand-ink)";
   // Text on the State's accent color: the theme's light or dark text color, whichever reads better (shared/contrast.ts).
   const fg =
-    !accent || textToneOnAccent(accent) === 'light'
-      ? 'var(--color-on-brand-light)'
-      : 'var(--color-on-brand-dark)';
-  const initials = String(b.agency ?? b.product ?? '')
+    !accent || textToneOnAccent(accent) === "light"
+      ? "var(--color-on-brand-light)"
+      : "var(--color-on-brand-dark)";
+  const initials = String(b.agency ?? b.product ?? "")
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((w: string) => w[0])
-    .join('')
+    .join("")
     .toUpperCase();
   return (
     <div
       className="flex items-center gap-3 px-4 py-3"
-      style={{background: bg, color: fg}}
+      style={{ background: bg, color: fg }}
     >
       {b.logoUrl ? (
         <img
@@ -228,7 +228,7 @@ function BrandMark() {
         <span
           aria-hidden="true"
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded border-2 text-sm font-bold"
-          style={{borderColor: fg}}
+          style={{ borderColor: fg }}
         >
           {initials}
         </span>
@@ -257,19 +257,19 @@ export function Shell({
   const [locationVersion, setLocationVersion] = useState(0);
   const [expandedGroups, setExpandedGroups] = useState<string[] | null>(null);
   useEffect(() => {
-    const f = () => setTick(t => t + 1);
-    window.addEventListener('qc:notes', f);
-    return () => window.removeEventListener('qc:notes', f);
+    const f = () => setTick((t) => t + 1);
+    window.addEventListener("qc:notes", f);
+    return () => window.removeEventListener("qc:notes", f);
   }, []);
   useEffect(() => {
-    const update = () => setLocationVersion(value => value + 1);
-    window.addEventListener('hashchange', update);
-    window.addEventListener('popstate', update);
-    window.addEventListener('qc:tab', update);
+    const update = () => setLocationVersion((value) => value + 1);
+    window.addEventListener("hashchange", update);
+    window.addEventListener("popstate", update);
+    window.addEventListener("qc:tab", update);
     return () => {
-      window.removeEventListener('hashchange', update);
-      window.removeEventListener('popstate', update);
-      window.removeEventListener('qc:tab', update);
+      window.removeEventListener("hashchange", update);
+      window.removeEventListener("popstate", update);
+      window.removeEventListener("qc:tab", update);
     };
   }, []);
   useEffect(() => {
@@ -279,9 +279,9 @@ export function Shell({
       // A failed load keeps the last counts. Showing 0 would tell the person that nothing is open or late.
       try {
         const unread = unreadCount(await loadNotes());
-        const cases: Case[] = await api<Case[]>('GET', '/api/cases');
-        const tasks: HitlTask[] = has('case:clear')
-          ? await api<HitlTask[]>('GET', '/api/hitl')
+        const cases: Case[] = await api<Case[]>("GET", "/api/cases");
+        const tasks: HitlTask[] = has("case:clear")
+          ? await api<HitlTask[]>("GET", "/api/hitl")
           : [];
         const open = cases.filter(isOpen);
         if (live)
@@ -320,29 +320,29 @@ export function Shell({
           'nav[aria-label="Main"] a[aria-current="page"]',
         ),
       )
-        .find(link => link.getClientRects().length > 0)
-        ?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+        .find((link) => link.getClientRects().length > 0)
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
     return () => cancelAnimationFrame(frame);
   }, [route, menu]);
   const toggleGroup = (group: string) =>
-    setExpandedGroups(current => {
+    setExpandedGroups((current) => {
       const expanded = current ?? (currentBlock ? [currentBlock] : []);
       return expanded.includes(group)
-        ? expanded.filter(name => name !== group)
+        ? expanded.filter((name) => name !== group)
         : [...expanded, group];
     });
   const navLinks = (items: MenuEntry[]) =>
-    items.map(x => (
+    items.map((x) => (
       <li key={x.to}>
         <a
-          href={'#' + x.to}
-          onClick={e => {
+          href={"#" + x.to}
+          onClick={(e) => {
             e.preventDefault();
             go(x.to);
           }}
           className="workspace-nav-link flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm"
-          aria-current={active(x.to) ? 'page' : undefined}
+          aria-current={active(x.to) ? "page" : undefined}
         >
           <span aria-hidden="true" className="shrink-0">
             {navIcon(x.key) ?? <ChevronRight size={16} />}
@@ -352,9 +352,9 @@ export function Shell({
         </a>
       </li>
     ));
-  const navBody = (surface: 'desktop' | 'mobile') => (
+  const navBody = (surface: "desktop" | "mobile") => (
     <div className="workspace-nav-scroll flex-1 overflow-y-auto px-3 pb-4">
-      {blocks.map(g => {
+      {blocks.map((g) => {
         // The main tasks have no heading and are always shown.
         if (g.group === null)
           return (
@@ -364,7 +364,7 @@ export function Shell({
           );
         const sectionId = `${surface}-nav-${g.group
           .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')}`;
+          .replace(/[^a-z0-9]+/g, "-")}`;
         const expanded =
           expandedGroups === null
             ? g.group === currentBlock
@@ -389,15 +389,15 @@ export function Shell({
                   aria-hidden="true"
                   size={16}
                   className={cn(
-                    'shrink-0 motion-safe:transition-transform',
-                    expanded && 'rotate-180',
+                    "shrink-0 motion-safe:transition-transform",
+                    expanded && "rotate-180",
                   )}
                 />
               </button>
             </h2>
             {g.subgroups ? (
               <div id={`${sectionId}-links`} hidden={!expanded}>
-                {g.subgroups.map(sub => (
+                {g.subgroups.map((sub) => (
                   <div key={sub.group}>
                     <h3 className="workspace-nav-muted m-0 px-2.5 pt-3 pb-1 text-xs font-semibold">
                       {sub.group}
@@ -420,34 +420,34 @@ export function Shell({
       })}
     </div>
   );
-  const routeKey = route.split('/').find(Boolean) ?? '';
+  const routeKey = route.split("/").find(Boolean) ?? "";
   const currentLocation = new URLSearchParams(
-    location.hash.split('?')[1] ?? '',
+    location.hash.split("?")[1] ?? "",
   );
   const nestedLabel = destinationLabelForLocation(routeKey, currentLocation);
   const pageLabel =
-    routeKey === 'case'
-      ? 'Case details'
-      : routeKey === 'manual'
-        ? 'Living policy manual'
-        : (S.me?.pages?.find(p => p.key === routeKey)?.label ??
-          (routeKey ? 'Page' : 'Home'));
+    routeKey === "case"
+      ? "Case details"
+      : routeKey === "manual"
+        ? "Living policy manual"
+        : (S.me?.pages?.find((p) => p.key === routeKey)?.label ??
+          (routeKey ? "Page" : "Home"));
   const currentPageLabel = nestedLabel
     ? `${pageLabel} · ${nestedLabel}`
     : pageLabel;
   void locationVersion;
-  const isProduction = S.pub?.environment === 'production';
+  const isProduction = S.pub?.environment === "production";
   const environmentLabel = isProduction
-    ? 'Production'
-    : S.pub?.environment === 'training'
-      ? 'Training environment'
-      : 'Test environment';
+    ? "Production"
+    : S.pub?.environment === "training"
+      ? "Training environment"
+      : "Test environment";
   const navFoot = (
     <div className="workspace-nav-foot shrink-0 border-t p-4 text-sm">
       <div className="font-medium">{S.me?.user?.name}</div>
       {S.me?.softwareOwner?.enabled && (
         <p className="workspace-nav-muted mt-1 text-xs leading-5">
-          Software owner ·{' '}
+          Software owner ·{" "}
           {
             soloApprovalLabel(
               S.me.softwareOwner.soloApproval,
@@ -457,16 +457,16 @@ export function Shell({
         </p>
       )}
       <div className="workspace-nav-muted max-h-14 overflow-y-auto">
-        {S.me?.user?.roles?.map(roleName).join(', ')}
+        {S.me?.user?.roles?.map(roleName).join(", ")}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3">
         <a
           href="#/account"
-          onClick={e => {
+          onClick={(e) => {
             e.preventDefault();
-            go('/account');
+            go("/account");
           }}
-          aria-current={route.startsWith('/account') ? 'page' : undefined}
+          aria-current={route.startsWith("/account") ? "page" : undefined}
           className="workspace-nav-utility inline-flex min-h-11 items-center underline-offset-4"
         >
           My account
@@ -492,9 +492,9 @@ export function Shell({
     <div className="workspace-shell flex min-h-screen">
       <a
         href="#main"
-        onClick={e => {
+        onClick={(e) => {
           e.preventDefault();
-          document.getElementById('main')?.focus();
+          document.getElementById("main")?.focus();
         }}
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring"
       >
@@ -523,7 +523,7 @@ export function Shell({
             </kbd>
           </button>
         </div>
-        {navBody('desktop')}
+        {navBody("desktop")}
         {navFoot}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -541,7 +541,7 @@ export function Shell({
           </button>
           <div className="flex min-w-0 flex-1 flex-col leading-tight lg:hidden">
             <span className="truncate text-xs font-semibold text-muted-foreground">
-              {currentGroup ?? 'Home'}
+              {currentGroup ?? "Home"}
             </span>
             <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
               <span aria-hidden="true" className="shrink-0">
@@ -555,7 +555,7 @@ export function Shell({
           <nav aria-label="Location" className="hidden min-w-0 flex-1 lg:block">
             <ol className="flex flex-wrap items-center gap-2 text-sm">
               <li>
-                {route === '/' ? (
+                {route === "/" ? (
                   <span aria-current="page" className="font-semibold">
                     Home
                   </span>
@@ -565,7 +565,7 @@ export function Shell({
                   </a>
                 )}
               </li>
-              {route !== '/' && (
+              {route !== "/" && (
                 <>
                   {currentGroup && (
                     <li className="flex items-center gap-2 text-muted-foreground">
@@ -597,14 +597,14 @@ export function Shell({
           >
             <span
               className={cn(
-                'workspace-environment-tag',
-                isProduction && 'is-production',
+                "workspace-environment-tag",
+                isProduction && "is-production",
               )}
             >
               {environmentLabel}
             </span>
             <span className="text-muted-foreground">
-              {isProduction ? 'Live cases' : 'Fictional cases only'}
+              {isProduction ? "Live cases" : "Fictional cases only"}
             </span>
           </aside>
         </header>
@@ -621,7 +621,7 @@ export function Shell({
             </SheetDescription>
             <BrandMark />
             <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
-              {navBody('mobile')}
+              {navBody("mobile")}
             </nav>
             {navFoot}
           </SheetContent>
@@ -638,9 +638,9 @@ export function Shell({
             <p className="workspace-reference-note mb-4 rounded-md border px-3 py-2 text-sm">
               {S.ref.figures.unchecked} of {S.ref.figures.inForce} benefit
               figures have not been checked against the source yet.
-              {canOpen('rules') && (
+              {canOpen("rules") && (
                 <>
-                  {' '}
+                  {" "}
                   <a href="#/rules" className="workspace-utility-link">
                     See Rules and sources
                   </a>
@@ -662,14 +662,14 @@ export function Shell({
               <span className="font-bold text-foreground">
                 {S.pub?.brand?.agency}
               </span>
-              {S.pub?.environment === 'production' ? (
+              {S.pub?.environment === "production" ? (
                 S.pub?.brand?.legalFooter && <> · {S.pub.brand.legalFooter}</>
               ) : (
                 <>
-                  {' '}
-                  · {S.pub?.environment === 'training'
-                    ? 'Training'
-                    : 'Test'}{' '}
+                  {" "}
+                  · {S.pub?.environment === "training"
+                    ? "Training"
+                    : "Test"}{" "}
                   environment
                 </>
               )}
@@ -694,10 +694,10 @@ export function Shell({
               <a className="underline" href={PUBLIC_POLICY_GLOSSARY_PATH}>
                 Public benefits glossary
               </a>
-              {S.pub?.environment === 'production' &&
+              {S.pub?.environment === "production" &&
                 S.pub?.brand?.webAddress && (
                   <a className="underline" href={S.pub.brand.webAddress}>
-                    {S.pub.brand.webAddress.replace(/^https:\/\//, '')}
+                    {S.pub.brand.webAddress.replace(/^https:\/\//, "")}
                   </a>
                 )}
               <button type="button" className="underline" onClick={openHelp}>

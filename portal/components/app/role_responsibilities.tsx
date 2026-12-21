@@ -8,18 +8,18 @@
  * Data handled: effective role labels, duty text and source descriptions returned by /api/how-it-works.
  * Access: rendered for authenticated human roles; the server supplies the agency's current role configuration.
  */
-import type {JobFunction} from '@/lib/api';
+import type { JobFunction } from "@/lib/api";
 
 interface RoleDefinition {
   kind: string;
   label: string;
-  duties: {text: string; source: string}[];
+  duties: { text: string; source: string }[];
 }
 
 const JOB_FUNCTION_LABELS: Record<JobFunction, string> = {
-  reviewer: 'Case reviewer',
-  supervisor: 'Supervisor',
-  qaLead: 'Quality assurance lead',
+  reviewer: "Case reviewer",
+  supervisor: "Supervisor",
+  qaLead: "Quality assurance lead",
 };
 
 export function RoleResponsibilities({
@@ -31,12 +31,12 @@ export function RoleResponsibilities({
   definitions?: Record<string, RoleDefinition>;
   jobFunctions?: JobFunction[];
 }) {
-  const functions = jobFunctions.map(name => JOB_FUNCTION_LABELS[name]);
+  const functions = jobFunctions.map((name) => JOB_FUNCTION_LABELS[name]);
   const roles = roleIds
-    .map(id => ({id, role: definitions?.[id]}))
+    .map((id) => ({ id, role: definitions?.[id] }))
     .filter(
-      (entry): entry is {id: string; role: RoleDefinition} =>
-        entry.role?.kind === 'human',
+      (entry): entry is { id: string; role: RoleDefinition } =>
+        entry.role?.kind === "human",
     );
   if (!roles.length) return null;
 
@@ -58,14 +58,14 @@ export function RoleResponsibilities({
             Agency-assigned work functions
           </h3>
           <ul className="mt-2 list-disc space-y-1 pl-6">
-            {functions.map(name => (
+            {functions.map((name) => (
               <li key={name}>{name}</li>
             ))}
           </ul>
         </section>
       )}
       <div className="space-y-4">
-        {roles.map(({id, role}) => (
+        {roles.map(({ id, role }) => (
           <section
             key={id}
             aria-labelledby={`role-duties-${id}`}
@@ -79,7 +79,7 @@ export function RoleResponsibilities({
             </h3>
             {role.duties.length ? (
               <ul className="mt-2 space-y-2">
-                {role.duties.map(duty => (
+                {role.duties.map((duty) => (
                   <li key={`${duty.text}:${duty.source}`}>
                     <p className="m-0">{duty.text}</p>
                     <p className="m-0 text-sm text-muted-foreground">

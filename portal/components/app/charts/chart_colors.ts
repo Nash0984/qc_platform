@@ -12,26 +12,26 @@
 
 /** A chart color: the CSS token, and either the token it must stand out from with the lowest ratio, or `decorative` when the color carries no meaning (a gridline whose value is also written as text). */
 export type ChartColor =
-  | {cssVar: string; against: string; min: number}
-  | {cssVar: string; decorative: true};
+  | { cssVar: string; against: string; min: number }
+  | { cssVar: string; decorative: true };
 
 export const CHART_COLORS = {
   /** Lines, dots, range lines and bars. Every value they show is also written as text and in the table. */
-  series: {cssVar: '--color-action', against: '--color-surface', min: 3},
+  series: { cssVar: "--color-action", against: "--color-surface", min: 3 },
   /** The baseline and the tick marks. */
-  axis: {cssVar: '--color-border-input', against: '--color-surface', min: 3},
+  axis: { cssVar: "--color-border-input", against: "--color-surface", min: 3 },
   /** Values, axis numbers and names. */
-  text: {cssVar: '--color-text', against: '--color-surface', min: 4.5},
+  text: { cssVar: "--color-text", against: "--color-surface", min: 4.5 },
   /** Notes, units and the axis numbers that are not a finding. */
   textMuted: {
-    cssVar: '--color-text-muted',
-    against: '--color-surface',
+    cssVar: "--color-text-muted",
+    against: "--color-surface",
     min: 4.5,
   },
   /** The chart background. */
-  surface: {cssVar: '--color-surface', decorative: true},
+  surface: { cssVar: "--color-surface", decorative: true },
   /** Gridlines. Each gridline's value is written on the axis. */
-  grid: {cssVar: '--color-border', decorative: true},
+  grid: { cssVar: "--color-border", decorative: true },
 } as const satisfies Record<string, ChartColor>;
 
 /** `var(--token)` for a chart color, for an inline style. */
@@ -39,4 +39,4 @@ export const cv = (role: keyof typeof CHART_COLORS): string =>
   `var(${CHART_COLORS[role].cssVar})`;
 
 /** A see-through wash of the series color over the surface, for the forecast range. The edges of the range are drawn with the full series color, so the range stays visible without the wash. */
-export const SERIES_WASH = `color-mix(in srgb, ${cv('series')} 14%, ${cv('surface')})`;
+export const SERIES_WASH = `color-mix(in srgb, ${cv("series")} 14%, ${cv("surface")})`;

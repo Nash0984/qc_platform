@@ -8,18 +8,18 @@
  * Data handled: aggregate closed-QC counts by FNS-380-1 element code only; no case IDs, household names, or raw rows leave this module.
  * Access: callers enforce state-level analytics or model configuration permissions; strictly agency-scoped.
  */
-import {createHash, createHmac, timingSafeEqual} from 'node:crypto';
-import type {Db} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {QcRules} from './qc_rules.js';
-import {loadLabelledCases} from './labelled_cases.js';
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import type { Db } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { QcRules } from "./qc_rules.js";
+import { loadLabelledCases } from "./labelled_cases.js";
 import {
   ELEMENT_CODES,
   elementLabel,
   elementOutcomeKnown,
-} from './second_look_elements.js';
-import type {LabelledCase} from './second_look_backtest.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+} from "./second_look_elements.js";
+import type { LabelledCase } from "./second_look_backtest.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 /** One-sided 99% normal quantile matching PercepLog calibration specification. */
 export const WILSON_Z_99 = 2.3263478740408408;
@@ -29,24 +29,24 @@ export const DOC011_MAX_CEILING_BPS = 9500;
 
 /** Known intake verification subfields keyed by FNS-310 element code (aligned with Tax & Benefits Policy Navigator). */
 const ELEMENT_SUBFIELDS: Record<string, readonly string[]> = {
-  '311': [
-    'pay_period_start_date',
-    'pay_period_end_date',
-    'pay_frequency',
-    'ytd_gross_cents',
+  "311": [
+    "pay_period_start_date",
+    "pay_period_end_date",
+    "pay_frequency",
+    "ytd_gross_cents",
   ],
-  '363': [
-    'utility_obligation_type',
-    'heating_cooling_indicator',
-    'lease_base_rent_cents',
+  "363": [
+    "utility_obligation_type",
+    "heating_cooling_indicator",
+    "lease_base_rent_cents",
   ],
-  '170': [
-    'hours_worked',
-    'activity_period_month',
-    'partner_certification_id',
-    'exemption_code_evidence',
+  "170": [
+    "hours_worked",
+    "activity_period_month",
+    "partner_certification_id",
+    "exemption_code_evidence",
   ],
-  '365': ['expense_recurring_flag', 'medical_expense_receipt_date'],
+  "365": ["expense_recurring_flag", "medical_expense_receipt_date"],
 };
 
 export interface QcErrorCluster {
@@ -72,7 +72,7 @@ export interface SignedQcCalibrationDigest {
   clusters: QcErrorCluster[];
   clustersSha256: string;
   signed: boolean;
-  signatureAlgorithm: 'hmac-sha256' | null;
+  signatureAlgorithm: "hmac-sha256" | null;
   signatureHex: string | null;
   note: string;
 }
@@ -98,34 +98,34 @@ export function computeWilsonLcbBps(
 }
 
 function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
-  if (value && typeof value === 'object') {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
     const rec = value as Record<string, unknown>;
     return `{${Object.keys(rec)
       .sort(comparePaths)
-      .map(k => `${JSON.stringify(k)}:${stableJson(rec[k])}`)
-      .join(',')}}`;
+      .map((k) => `${JSON.stringify(k)}:${stableJson(rec[k])}`)
+      .join(",")}}`;
   }
-  return JSON.stringify(value) ?? 'null';
+  return JSON.stringify(value) ?? "null";
 }
 
 /** Computes the deterministic SHA-256 digest of the sorted error clusters. */
 export function clustersDigestSha256(
   clusters: readonly QcErrorCluster[],
 ): string {
-  return createHash('sha256').update(stableJson(clusters)).digest('hex');
+  return createHash("sha256").update(stableJson(clusters)).digest("hex");
 }
 
 type DigestEnvelope = Pick<
   SignedQcCalibrationDigest,
-  | 'schemaVersion'
-  | 'agencyId'
-  | 'generatedAt'
-  | 'samplePeriodStart'
-  | 'samplePeriodEnd'
-  | 'totalClosedReviews'
-  | 'unknownElementReviews'
-  | 'clustersSha256'
+  | "schemaVersion"
+  | "agencyId"
+  | "generatedAt"
+  | "samplePeriodStart"
+  | "samplePeriodEnd"
+  | "totalClosedReviews"
+  | "unknownElementReviews"
+  | "clustersSha256"
 >;
 
 function digestSigningPayload(envelope: DigestEnvelope): string {
@@ -144,17 +144,17 @@ function digestSigningPayload(envelope: DigestEnvelope): string {
 /** Verifies an HMAC-SHA256 calibration digest signature in constant time. */
 export function verifyQcCalibrationDigest(
   digest: DigestEnvelope &
-    Pick<SignedQcCalibrationDigest, 'clusters' | 'signatureHex'>,
+    Pick<SignedQcCalibrationDigest, "clusters" | "signatureHex">,
   signingKey: string,
 ): boolean {
   const expectedHash = clustersDigestSha256(digest.clusters);
   if (expectedHash !== digest.clustersSha256 || !digest.signatureHex)
     return false;
-  const expectedSig = createHmac('sha256', signingKey)
-    .update(digestSigningPayload({...digest, clustersSha256: expectedHash}))
-    .digest('hex');
-  const a = Buffer.from(digest.signatureHex, 'utf8');
-  const b = Buffer.from(expectedSig, 'utf8');
+  const expectedSig = createHmac("sha256", signingKey)
+    .update(digestSigningPayload({ ...digest, clustersSha256: expectedHash }))
+    .digest("hex");
+  const a = Buffer.from(digest.signatureHex, "utf8");
+  const b = Buffer.from(expectedSig, "utf8");
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
@@ -167,7 +167,7 @@ export function buildQcCalibrationDigest(input: {
 }): SignedQcCalibrationDigest {
   const known = input.cases.filter(elementOutcomeKnown);
   const unknownElementReviews = input.cases.length - known.length;
-  const months = known.map(c => c.month).sort(comparePaths);
+  const months = known.map((c) => c.month).sort(comparePaths);
   const samplePeriodStart = months[0] ?? null;
   const samplePeriodEnd = months.at(-1) ?? null;
 
@@ -175,7 +175,7 @@ export function buildQcCalibrationDigest(input: {
   if (known.length > 0) {
     for (const el of ELEMENT_CODES) {
       const errorCount = known.filter(
-        c => elementLabel(c, el.code).error,
+        (c) => elementLabel(c, el.code).error,
       ).length;
       if (errorCount === 0) continue;
       const errorRateBps = Math.round((errorCount / known.length) * 10_000);
@@ -204,7 +204,7 @@ export function buildQcCalibrationDigest(input: {
 
   const generatedAt = (input.now ?? new Date()).toISOString();
   const clustersSha256 = clustersDigestSha256(clusters);
-  const trimmedKey = input.signingKey?.trim() ?? '';
+  const trimmedKey = input.signingKey?.trim() ?? "";
   const key = trimmedKey.length > 0 ? trimmedKey : null;
   const envelope: DigestEnvelope = {
     schemaVersion: 1,
@@ -217,20 +217,20 @@ export function buildQcCalibrationDigest(input: {
     clustersSha256,
   };
   const signatureHex = key
-    ? createHmac('sha256', key)
+    ? createHmac("sha256", key)
         .update(digestSigningPayload(envelope))
-        .digest('hex')
+        .digest("hex")
     : null;
 
   return {
     ...envelope,
     clusters,
     signed: signatureHex !== null,
-    signatureAlgorithm: signatureHex !== null ? 'hmac-sha256' : null,
+    signatureAlgorithm: signatureHex !== null ? "hmac-sha256" : null,
     signatureHex,
     note: signatureHex
-      ? 'HMAC-SHA256 signed aggregate FNS-380-1 error-cluster digest from closed random SNAP QC reviews. Contains aggregate counts only.'
-      : 'Unsigned aggregate digest: set QC_CALIBRATION_SIGNING_KEY to enable HMAC-SHA256 attestation for downstream intake systems.',
+      ? "HMAC-SHA256 signed aggregate FNS-380-1 error-cluster digest from closed random SNAP QC reviews. Contains aggregate counts only."
+      : "Unsigned aggregate digest: set QC_CALIBRATION_SIGNING_KEY to enable HMAC-SHA256 attestation for downstream intake systems.",
   };
 }
 
@@ -249,7 +249,7 @@ export async function generateAgencyQcCalibrationDigest(
   const labelled = await loadLabelledCases(db, cfg.agencyId, qc, {
     fromMonth: opts.fromMonth,
     toMonth: opts.toMonth,
-    errorLabel: cfg.qcSafeguards?.errorLabel ?? 'fns',
+    errorLabel: cfg.qcSafeguards?.errorLabel ?? "fns",
     releasedOnly: opts.releasedOnly,
   });
   return buildQcCalibrationDigest({

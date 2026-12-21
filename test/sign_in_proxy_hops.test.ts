@@ -8,13 +8,13 @@
  * Data handled: invented sign-in emails and a fake password in a test database; no real accounts.
  * Access: test runner only; no permission needed.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {apiEnv, type Jar} from './support.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { apiEnv, type Jar } from "./support.js";
 
 /** Sends one sign-in per fake client address and returns how many were refused for too many tries from one address. */
 async function refusedCount(proxyHops: number): Promise<number> {
-  const e = await apiEnv(cfg => {
+  const e = await apiEnv((cfg) => {
     cfg.network.proxyHops = proxyHops;
   });
   try {
@@ -23,10 +23,10 @@ async function refusedCount(proxyHops: number): Promise<number> {
       const jar: Jar = {};
       const r = await e.call(
         jar,
-        'POST',
-        '/api/auth/login',
-        {email: `nobody${i}@example.test`, password: 'not-a-password'},
-        {'x-forwarded-for': `203.0.113.${i + 1}`},
+        "POST",
+        "/api/auth/login",
+        { email: `nobody${i}@example.test`, password: "not-a-password" },
+        { "x-forwarded-for": `203.0.113.${i + 1}` },
       );
       if (r.status === 429) refused++;
     }
@@ -36,10 +36,10 @@ async function refusedCount(proxyHops: number): Promise<number> {
   }
 }
 
-test('with no proxy the address list is ignored, so 25 sign-ins from one socket hit the 20 a minute limit', async () => {
+test("with no proxy the address list is ignored, so 25 sign-ins from one socket hit the 20 a minute limit", async () => {
   assert.equal(await refusedCount(0), 5);
 });
 
-test('with one proxy hop each forwarded client address has its own count, so none is refused', async () => {
+test("with one proxy hop each forwarded client address has its own count, so none is refused", async () => {
   assert.equal(await refusedCount(1), 0);
 });

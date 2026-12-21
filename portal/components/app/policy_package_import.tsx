@@ -7,22 +7,22 @@
  * @remarks Data handled: package digest, counts and conflict keys only.
  * Access: owner-only UI; the server independently checks ownership.
  */
-import {useState} from 'react';
-import {api, errText} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
-import {ErrorBox, Loading, Panel} from './bits';
-import {CheckRow} from './form';
+import { useState } from "react";
+import { api, errText } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
+import { ErrorBox, Loading, Panel } from "./bits";
+import { CheckRow } from "./form";
 
-type PackageEndpoint = '/api/policy-package' | '/api/captured-policy-package';
+type PackageEndpoint = "/api/policy-package" | "/api/captured-policy-package";
 
 export function PolicyPackageImport({
   onInstalled,
-  endpoint = '/api/policy-package',
-  title = 'Install delivered policy rules',
-  description = 'Import the policy package shipped with this application. This adds missing rules and jurisdiction records, preserves existing rules, and records the import in the audit trail. It creates no accounts or case records. Future policy changes still use the rule-change review.',
-  approvalLabel = 'I approve importing this policy package into this agency database.',
-  importLabel = 'Import delivered policy rules',
+  endpoint = "/api/policy-package",
+  title = "Install delivered policy rules",
+  description = "Import the policy package shipped with this application. This adds missing rules and jurisdiction records, preserves existing rules, and records the import in the audit trail. It creates no accounts or case records. Future policy changes still use the rule-change review.",
+  approvalLabel = "I approve importing this policy package into this agency database.",
+  importLabel = "Import delivered policy rules",
 }: {
   onInstalled: () => void;
   endpoint?: PackageEndpoint;
@@ -31,7 +31,7 @@ export function PolicyPackageImport({
   approvalLabel?: string;
   importLabel?: string;
 }) {
-  const {data, error, loading, reload} = useApi<{
+  const { data, error, loading, reload } = useApi<{
     digest: string;
     total: number;
     missing: number;
@@ -43,7 +43,7 @@ export function PolicyPackageImport({
     reusedEducationRules?: number;
   }>(endpoint);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState('');
+  const [failure, setFailure] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   return (
     <Panel title={title}>
@@ -97,7 +97,7 @@ export function PolicyPackageImport({
               <details className="my-3">
                 <summary>Conflicting rule records</summary>
                 <ul className="list-disc pl-6">
-                  {data.conflicts.map(key => (
+                  {data.conflicts.map((key) => (
                     <li key={key} className="break-all">
                       {key}
                     </li>
@@ -120,9 +120,9 @@ export function PolicyPackageImport({
                 onClick={() =>
                   void (async () => {
                     setBusy(true);
-                    setFailure('');
+                    setFailure("");
                     try {
-                      await api('POST', `${endpoint}/import`, {
+                      await api("POST", `${endpoint}/import`, {
                         digest: data.digest,
                       });
                       onInstalled();
@@ -135,7 +135,7 @@ export function PolicyPackageImport({
                   })()
                 }
               >
-                {busy ? 'Importing rules…' : importLabel}
+                {busy ? "Importing rules…" : importLabel}
               </Button>
             </>
           )}

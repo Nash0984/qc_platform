@@ -32,7 +32,7 @@
       "key": "",
       "label": "Home",
       "group": "My queue",
-      "rule": {"open": true},
+      "rule": { "open": true },
       "address": "/#/"
     },
     {
@@ -68,21 +68,21 @@
       "key": "my-tasks",
       "label": "My tasks",
       "group": "My queue",
-      "rule": {"any": ["case:work:assigned"]},
+      "rule": { "any": ["case:work:assigned"] },
       "address": "/#/my-tasks"
     },
     {
       "key": "pre-approval",
       "label": "Extra checks before approval",
       "group": "Casework",
-      "rule": {"any": ["preapproval:read"]},
+      "rule": { "any": ["preapproval:read"] },
       "address": "/#/pre-approval"
     },
     {
       "key": "review",
       "label": "Supervisory review",
       "group": "Casework",
-      "rule": {"any": ["case:clear"]},
+      "rule": { "any": ["case:clear"] },
       "address": "/#/review"
     },
     {
@@ -104,35 +104,35 @@
       "key": "alerts",
       "label": "Alerts",
       "group": "My queue",
-      "rule": {"any": ["alert:own", "alert:admin"]},
+      "rule": { "any": ["alert:own", "alert:admin"] },
       "address": "/#/alerts"
     },
     {
       "key": "notifications",
       "label": "Notifications",
       "group": "My queue",
-      "rule": {"open": true},
+      "rule": { "open": true },
       "address": "/#/notifications"
     },
     {
       "key": "letters",
       "label": "Letters",
       "group": "Casework",
-      "rule": {"any": ["letter:send", "letter:edit", "letter:approve"]},
+      "rule": { "any": ["letter:send", "letter:edit", "letter:approve"] },
       "address": "/#/letters"
     },
     {
       "key": "manual",
       "label": "Policy manual",
       "group": "Policy and guidance",
-      "rule": {"open": true},
+      "rule": { "open": true },
       "address": "/#/manual (or /#/manual/:caseId)"
     },
     {
       "key": "hearings",
       "label": "Fair hearings",
       "group": "Casework",
-      "rule": {"any": ["hearing:manage", "hearing:decide"]},
+      "rule": { "any": ["hearing:manage", "hearing:decide"] },
       "address": "/#/hearings"
     },
     {
@@ -154,7 +154,7 @@
       "key": "calls",
       "label": "Calls",
       "group": "Casework",
-      "rule": {"any": ["call:handle"]},
+      "rule": { "any": ["call:handle"] },
       "flag": "callCenter",
       "address": "/#/calls"
     },
@@ -162,28 +162,28 @@
       "key": "mailroom",
       "label": "Benefits mailroom",
       "group": "Casework",
-      "rule": {"any": ["mailroom:work", "mailroom:configure"]},
+      "rule": { "any": ["mailroom:work", "mailroom:configure"] },
       "address": "/#/mailroom"
     },
     {
       "key": "transmittal",
       "label": "Federal upload file",
       "group": "Casework",
-      "rule": {"any": ["transmit:create"]},
+      "rule": { "any": ["transmit:create"] },
       "address": "/#/transmittal"
     },
     {
       "key": "disputes",
       "label": "Disputes and arbitration",
       "group": "Casework",
-      "rule": {"any": ["dispute:respond", "dispute:decide"]},
+      "rule": { "any": ["dispute:respond", "dispute:decide"] },
       "address": "/#/disputes"
     },
     {
       "key": "qa-reviews",
       "label": "QA reviews",
       "group": "Quality control",
-      "rule": {"any": ["sample:manage"]},
+      "rule": { "any": ["sample:manage"] },
       "address": "/#/qa-reviews"
     },
     {
@@ -199,28 +199,28 @@
       "key": "document-checks",
       "label": "Document checks",
       "group": "Quality control",
-      "rule": {"any": ["doc:requirements:approve"]},
+      "rule": { "any": ["doc:requirements:approve"] },
       "address": "/#/document-checks"
     },
     {
       "key": "qa-audits",
       "label": "Post-QA audits",
       "group": "Quality control",
-      "rule": {"any": ["sample:manage", "audit:work:assigned"]},
+      "rule": { "any": ["sample:manage", "audit:work:assigned"] },
       "address": "/#/qa-audits"
     },
     {
       "key": "assurance",
       "label": "Independent assurance",
       "group": "Quality control",
-      "rule": {"any": ["assurance:read"]},
+      "rule": { "any": ["assurance:read"] },
       "address": "/#/assurance"
     },
     {
       "key": "qa-flagged",
       "label": "Flagged cases",
       "group": "Quality control",
-      "rule": {"any": ["sample:manage"]},
+      "rule": { "any": ["sample:manage"] },
       "address": "/#/qa-flagged"
     },
     {
@@ -257,7 +257,7 @@
       "key": "payment-error-rate",
       "label": "Payment error rate",
       "group": "Quality control",
-      "rule": {"any": ["analytics:read:state"]},
+      "rule": { "any": ["analytics:read:state"] },
       "address": "/#/payment-error-rate"
     },
     {
@@ -277,84 +277,84 @@
       "key": "corrective-actions",
       "label": "Corrective actions",
       "group": "Performance and improvement",
-      "rule": {"any": ["ca:read"]},
+      "rule": { "any": ["ca:read"] },
       "address": "/#/corrective-actions"
     },
     {
       "key": "my-findings",
       "label": "Findings for my work",
       "group": "Performance and improvement",
-      "rule": {"any": ["finding:read:own", "finding:read:team"]},
+      "rule": { "any": ["finding:read:own", "finding:read:team"] },
       "address": "/#/my-findings"
     },
     {
       "key": "training",
       "label": "Training",
       "group": "Policy and guidance",
-      "rule": {"open": true},
+      "rule": { "open": true },
       "address": "/#/training"
     },
     {
       "key": "reports",
       "label": "Reviewer reports",
       "group": "Performance and improvement",
-      "rule": {"any": ["coaching:read:unit", "coaching:read:state"]},
+      "rule": { "any": ["coaching:read:unit", "coaching:read:state"] },
       "address": "/#/reports"
     },
     {
       "key": "unit-workload",
       "label": "Unit workload",
       "group": "Performance and improvement",
-      "rule": {"any": ["coaching:read:unit"]},
+      "rule": { "any": ["coaching:read:unit"] },
       "address": "/#/unit-workload"
     },
     {
       "key": "rules",
       "label": "Rules and sources",
       "group": "Policy and guidance",
-      "rule": {"open": true},
+      "rule": { "open": true },
       "address": "/#/rules"
     },
     {
       "key": "how-it-works",
       "label": "How it works",
       "group": "Policy and guidance",
-      "rule": {"open": true},
+      "rule": { "open": true },
       "address": "/#/how-it-works"
     },
     {
       "key": "configuration",
       "label": "Jurisdiction configuration",
       "group": "Administration",
-      "rule": {"open": true},
+      "rule": { "open": true },
       "address": "/#/configuration"
     },
     {
       "key": "accounts",
       "label": "Accounts",
       "group": "Administration",
-      "rule": {"any": ["user:admin"]},
+      "rule": { "any": ["user:admin"] },
       "address": "/#/accounts"
     },
     {
       "key": "staff",
       "label": "Staff",
       "group": "Administration",
-      "rule": {"any": ["case:assign", "user:admin", "audit:read"]},
+      "rule": { "any": ["case:assign", "user:admin", "audit:read"] },
       "address": "/#/staff"
     },
     {
       "key": "audit",
       "label": "Audit log",
       "group": "Administration",
-      "rule": {"any": ["audit:read"]},
+      "rule": { "any": ["audit:read"] },
       "address": "/#/audit"
     },
     {
       "key": "eligibility-system",
       "label": "Eligibility system",
       "group": "Administration",
-      "rule": {"any": ["iee:read", "iee:configure"]},
+      "rule": { "any": ["iee:read", "iee:configure"] },
       "address": "/#/eligibility-system"
     },
     {
@@ -390,21 +390,21 @@
       "key": "access",
       "label": "Access settings",
       "group": "Administration",
-      "rule": {"any": ["access:read"]},
+      "rule": { "any": ["access:read"] },
       "address": "/#/access"
     },
     {
       "key": "security-notices",
       "label": "Security notices",
       "group": "Administration",
-      "rule": {"any": ["access:notices"]},
+      "rule": { "any": ["access:notices"] },
       "address": "/#/security-notices"
     },
     {
       "key": "access-reviews",
       "label": "Access reviews",
       "group": "Administration",
-      "rule": {"any": ["access:notices"]},
+      "rule": { "any": ["access:notices"] },
       "address": "/#/access-reviews"
     },
     {
@@ -420,13 +420,13 @@
       "key": "ops",
       "label": "System health",
       "group": "Administration",
-      "rule": {"any": ["ops:read", "ops:manage"]},
+      "rule": { "any": ["ops:read", "ops:manage"] },
       "address": "/#/ops"
     },
     {
       "key": "account",
       "label": "My account",
-      "rule": {"open": true},
+      "rule": { "open": true },
       "address": "/#/account"
     }
   ],

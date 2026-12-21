@@ -14,19 +14,19 @@ import {
   capturedRuleVersionHash,
   jawnarchCapturedAxioms,
   type JawnarchCapturedRule,
-} from './jawnarch_capture.js';
-import {jawnarchWorkbookZ3Axioms} from './jawnarch_workbook_capture.js';
-import {applyTaxRuleCorrections} from './tax_rule_corrections.js';
-import {canonicalJson} from './inventory.js';
+} from "./jawnarch_capture.js";
+import { jawnarchWorkbookZ3Axioms } from "./jawnarch_workbook_capture.js";
+import { applyTaxRuleCorrections } from "./tax_rule_corrections.js";
+import { canonicalJson } from "./inventory.js";
 import type {
   RuleRecord,
   RuleSourceCopy,
   RuleSourceOccurrence,
-} from './types.js';
-import {currentJurisdictions} from './jurisdictions.js';
+} from "./types.js";
+import { currentJurisdictions } from "./jurisdictions.js";
 
-import {resolveCapturedRules} from './captured_rule_resolutions.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+import { resolveCapturedRules } from "./captured_rule_resolutions.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 interface CombinedCapture {
   registryRuleVersions: number;
@@ -52,12 +52,12 @@ function copyOf(rule: JawnarchCapturedRule): RuleSourceCopy {
       `Captured rule ${rule.sourceKey} is missing source-copy provenance.`,
     );
   return {
-    family: rule.sourceFamily === 'workbook_z3' ? 'workbook_z3' : 'registry_z3',
+    family: rule.sourceFamily === "workbook_z3" ? "workbook_z3" : "registry_z3",
     sourceKey: rule.sourceKey,
     sourceId: occurrence?.sourceId ?? rule.sourceKey,
     sourcePath: occurrence?.sourcePath ?? rule.sourceKey,
     ...(occurrence?.sourcePointer
-      ? {sourcePointer: occurrence.sourcePointer}
+      ? { sourcePointer: occurrence.sourcePointer }
       : {}),
     sourcePayloadSha256: rule.sourcePayloadSha256,
     captureRecordSha256: rule.captureSourceRecordSha256,
@@ -80,11 +80,11 @@ function sourceOccurrences(
 function mergeVersion(rules: JawnarchCapturedRule[]): JawnarchCapturedRule {
   const preferred =
     rules.find(
-      rule => rule.proposal.available && rule.sourceFamily === 'registry_z3',
+      (rule) => rule.proposal.available && rule.sourceFamily === "registry_z3",
     ) ??
-    rules.find(rule => rule.proposal.available) ??
+    rules.find((rule) => rule.proposal.available) ??
     rules[0];
-  const families = new Set(rules.map(rule => rule.sourceFamily));
+  const families = new Set(rules.map((rule) => rule.sourceFamily));
   const copiesByKey = new Map<string, RuleSourceCopy>();
   for (const rule of rules) {
     for (const copy of rule.sourceRecordCopies ?? []) {
@@ -103,14 +103,16 @@ function mergeVersion(rules: JawnarchCapturedRule[]): JawnarchCapturedRule {
   }
   const copies = [...copiesByKey.values()];
   const occurrences = sourceOccurrences(rules);
-  const proposalStatuses = new Set(rules.map(rule => rule.proposal.available));
+  const proposalStatuses = new Set(
+    rules.map((rule) => rule.proposal.available),
+  );
   const onlyMissingDateDiff =
     proposalStatuses.size > 1 &&
     rules.every(
-      rule =>
+      (rule) =>
         rule.proposal.available ||
         rule.proposal.reason.startsWith(
-          'The captured source has no effective start date.',
+          "The captured source has no effective start date.",
         ),
     );
   const proposal =
@@ -118,7 +120,7 @@ function mergeVersion(rules: JawnarchCapturedRule[]): JawnarchCapturedRule {
       ? {
           available: false as const,
           reason:
-            'Matching policy-version bodies produced different import results; review the linked source copies before proposing.',
+            "Matching policy-version bodies produced different import results; review the linked source copies before proposing.",
         }
       : preferred.proposal;
   const preferredOrigin = preferred.proposal.available
@@ -140,19 +142,19 @@ function mergeVersion(rules: JawnarchCapturedRule[]): JawnarchCapturedRule {
     ...preferred,
     captureId: preferred.versionSha256,
     sourceFamily:
-      familyList.includes('registry_z3') && familyList.includes('workbook_z3')
-        ? ('registry_and_workbook_z3' as const)
+      familyList.includes("registry_z3") && familyList.includes("workbook_z3")
+        ? ("registry_and_workbook_z3" as const)
         : preferred.sourceFamily,
     sourceOccurrenceCount: occurrences.length,
     sourceOccurrences: occurrences,
     sourceRecordCopies: copies,
     proposal:
       record && proposal.available
-        ? {available: true, record}
+        ? { available: true, record }
         : {
             available: false,
             reason: proposal.available
-              ? 'No validated source rule record is available.'
+              ? "No validated source rule record is available."
               : proposal.reason,
           },
   };
@@ -181,8 +183,8 @@ function linkRecoveredWorkbookCopies(
   for (let i = 0; i < result.length; i++) {
     const rule = result[i];
     if (
-      rule.sourceFamily !== 'registry_z3' &&
-      rule.sourceFamily !== 'registry_and_workbook_z3'
+      rule.sourceFamily !== "registry_z3" &&
+      rule.sourceFamily !== "registry_and_workbook_z3"
     )
       continue;
     registryByVersion.set(rule.versionSha256, i);
@@ -196,11 +198,11 @@ function linkRecoveredWorkbookCopies(
   for (let i = 0; i < result.length; i++) {
     const rule = result[i];
     if (
-      rule.sourceFamily !== 'workbook_z3' ||
+      rule.sourceFamily !== "workbook_z3" ||
       !rule.proposal.available ||
       !rule.sourceRecordJson ||
       !rule.proposal.record.notes?.includes(
-        'recovered from unanimous captured source constant',
+        "recovered from unanimous captured source constant",
       )
     )
       continue;
@@ -240,12 +242,12 @@ function load(): CombinedCapture {
       resolveCapturedRules([...grouped.values()].map(mergeVersion)),
     ),
   ).sort((a, b) =>
-    `${a.canonicalProgram ?? a.program ?? ''}|${a.canonicalJurisdiction ?? a.jurisdiction ?? ''}|${a.ruleId ?? ''}|${a.versionSha256}`.localeCompare(
-      `${b.canonicalProgram ?? b.program ?? ''}|${b.canonicalJurisdiction ?? b.jurisdiction ?? ''}|${b.ruleId ?? ''}|${b.versionSha256}`,
+    `${a.canonicalProgram ?? a.program ?? ""}|${a.canonicalJurisdiction ?? a.jurisdiction ?? ""}|${a.ruleId ?? ""}|${a.versionSha256}`.localeCompare(
+      `${b.canonicalProgram ?? b.program ?? ""}|${b.canonicalJurisdiction ?? b.jurisdiction ?? ""}|${b.ruleId ?? ""}|${b.versionSha256}`,
     ),
   );
   const linkedVersionGroups = rules.filter(
-    rule => rule.sourceFamily === 'registry_and_workbook_z3',
+    (rule) => rule.sourceFamily === "registry_and_workbook_z3",
   ).length;
   cached = {
     registryRuleVersions: registry.rules.length,
@@ -266,5 +268,5 @@ export function jawnarchAllZ3Axioms() {
 
 /** Looks up an imported source candidate by its stable rule-version hash. */
 export function jawnarchAllZ3Axiom(captureId: string) {
-  return load().rules.find(rule => rule.captureId === captureId) ?? null;
+  return load().rules.find((rule) => rule.captureId === captureId) ?? null;
 }

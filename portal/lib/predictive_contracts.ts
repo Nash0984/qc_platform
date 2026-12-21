@@ -16,7 +16,7 @@ interface Confusion {
 export interface ElementTrainingResult {
   code: string;
   name: string;
-  status: 'no_result' | 'candidate' | 'evidence_failed';
+  status: "no_result" | "candidate" | "evidence_failed";
   nTrain: number;
   nValidation: number;
   nEvaluation: number;
@@ -27,27 +27,27 @@ export interface ElementTrainingResult {
   candidateSha256: string | null;
   evidenceId: string | null;
   evidencePassed: boolean | null;
-  evaluation: {confusion: Confusion; nUnavailable: number} | null;
+  evaluation: { confusion: Confusion; nUnavailable: number } | null;
 }
 export interface VersionMonitoring {
   version: number;
   elementCode: string | null;
   listFile: string;
   rulesSha256: string | null;
-  status: 'active' | 'superseded';
+  status: "active" | "superseded";
   measured: boolean;
   note: string;
   afterMonth: string | null;
   unlinkedPreapprovalFlags: number;
   unknownElementOutcomes: number;
   statedPrecision: number | null;
-  months: {month: string; level: string; note: string}[];
+  months: { month: string; level: string; note: string }[];
   metrics: {
     nCases: number;
     nScored: number;
     nUnavailable: number;
     confusion: Confusion;
-    precision: {estimate: number | null};
+    precision: { estimate: number | null };
   } | null;
   recallDrift?: {
     level: string;
@@ -82,7 +82,7 @@ export interface VersionMonitoring {
     note: string;
   };
   retrainingTrigger?: {
-    recommendation: 'none' | 'review' | 'retrain_recommended';
+    recommendation: "none" | "review" | "retrain_recommended";
     reasons: string[];
     note: string;
   };

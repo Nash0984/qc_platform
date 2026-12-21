@@ -13,15 +13,15 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": {"service": "api"}
+      "destination": { "service": "api" }
     },
     {
       "source": "/scim/(.*)",
-      "destination": {"service": "api"}
+      "destination": { "service": "api" }
     },
     {
       "source": "/(.*)",
-      "destination": {"service": "portal"}
+      "destination": { "service": "portal" }
     }
   ]
 }

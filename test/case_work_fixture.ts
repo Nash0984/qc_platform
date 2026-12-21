@@ -8,9 +8,9 @@
  * Data handled: synthetic test data only.
  * Access: none - test helper.
  */
-import type {CaseService} from '../server/domain/cases.js';
-import type {Principal} from '../server/policy/permissions.js';
-import {DISP_COMPLETE} from '../server/domain/codes.js';
+import type { CaseService } from "../server/domain/cases.js";
+import type { Principal } from "../server/policy/permissions.js";
+import { DISP_COMPLETE } from "../server/domain/codes.js";
 
 /** Takes a case from Open to the Determination stage with every gate on it met (tasks done, open suggestions decided, comparison reviewed, findings entered when over tolerance, an active case's disposition recorded), ready to leave Determination. `disposition` null records none. */
 export async function workCaseToDetermination(
@@ -26,30 +26,30 @@ export async function workCaseToDetermination(
   await svc.update(
     rev,
     caseId,
-    {tasks: g.data.tasks.map(t => ({...t, st: 'Done' as const}))},
+    { tasks: g.data.tasks.map((t) => ({ ...t, st: "Done" as const })) },
     g.summary.version,
   );
   // decide open model suggestions
-  for (const t of g.hitl.filter(x => x.status === 'open'))
+  for (const t of g.hitl.filter((x) => x.status === "open"))
     await svc.decideSuggestion(
       rev,
       t.id,
       false,
-      'Reviewed; not needed for this case',
+      "Reviewed; not needed for this case",
     );
   g = await svc.get(rev, caseId);
   await svc.advance(rev, caseId, g.summary.version);
   g = await svc.get(rev, caseId);
   let V = g.variance!;
   // Comparison II (Handbook 310 s.621.4): here the verified budget-month circumstances are the same as the sample month's.
-  if (V.comparisonII === 'required') {
-    await svc.update(rev, caseId, {cmp2: g.data.sq}, g.summary.version);
+  if (V.comparisonII === "required") {
+    await svc.update(rev, caseId, { cmp2: g.data.sq }, g.summary.version);
     g = await svc.get(rev, caseId);
     V = g.variance!;
   }
   // The reviewer confirms each QC figure copied from the agency figure before accepting the computation.
-  const patch: Record<string, unknown> = {sqCopied: [], compReviewed: true};
-  if (disposition !== null && g.summary.type === 'Active')
+  const patch: Record<string, unknown> = { sqCopied: [], compReviewed: true };
+  if (disposition !== null && g.summary.type === "Active")
     patch.disposition = disposition;
   if (V.over)
     patch.findings = [
@@ -80,7 +80,7 @@ export async function workCase(
   await svc.advance(rev, caseId, g.summary.version);
   g = await svc.get(rev, caseId);
   const words =
-    'The reviewer completed the independent review of the household record and verified each element against collateral sources before coding the result of the review, and recorded each variance with its cause.';
+    "The reviewer completed the independent review of the household record and verified each element against collateral sources before coding the result of the review, and recorded each variance with its cause.";
   await svc.update(
     rev,
     caseId,
@@ -88,7 +88,7 @@ export async function workCase(
       narrE: words,
       narrF: words,
       // Filed needs a document on the case; these tests add none, so each item is marked Requested.
-      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
+      docs: g.data.docs.map((d) => ({ ...d, st: "Requested" as const })),
     },
     g.summary.version,
   );

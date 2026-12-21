@@ -1,5 +1,5 @@
 ---
-description: 'Dated list of what changed in qc-platform, newest first, with the commit that made each change.'
+description: "Dated list of what changed in qc-platform, newest first, with the commit that made each change."
 ---
 
 # Changelog

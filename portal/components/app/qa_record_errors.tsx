@@ -9,14 +9,14 @@
  * Data handled: finding element and amount shown from the QA case; nothing is kept in the browser.
  * Access: sample:manage, enforced by the server.
  */
-import {safely} from '@/lib/safely';
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api, money, todayYmd} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
-import {Actions, Form, PickField, TextField} from '@/components/app/form';
-import {Banner, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
+import { safely } from "@/lib/safely";
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, money, todayYmd } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
+import { Actions, Form, PickField, TextField } from "@/components/app/form";
+import { Banner, Empty, ErrorBox, Loading, Panel } from "@/components/app/bits";
 
 const plusDays = (n: number) => todayYmd(new Date(Date.now() + n * 86_400_000));
 
@@ -37,19 +37,19 @@ export default function QaRecordErrors({
       recorded?: boolean;
     }[]
   >(`/api/qa/reviews/${reviewId}/findings`);
-  const causes = useApi<{id: string; name: string}[]>('/api/qa/causes');
+  const causes = useApi<{ id: string; name: string }[]>("/api/qa/causes");
   const [pick, setPick] = useState<
-    Record<number, {cause: string; due: string}>
+    Record<number, { cause: string; due: string }>
   >({});
   if (findings.loading || causes.loading) return <Loading />;
   if (findings.error) return <ErrorBox e={findings.error} />;
-  const get = (i: number) => pick[i] ?? {cause: '', due: plusDays(14)};
-  const set = (i: number, v: Partial<{cause: string; due: string}>) =>
-    setPick({...pick, [i]: {...get(i), ...v}});
+  const get = (i: number) => pick[i] ?? { cause: "", due: plusDays(14) };
+  const set = (i: number, v: Partial<{ cause: string; due: string }>) =>
+    setPick({ ...pick, [i]: { ...get(i), ...v } });
   const record = async (i: number) => {
     try {
-      const r = await api<{workerFound: boolean}>(
-        'POST',
+      const r = await api<{ workerFound: boolean }>(
+        "POST",
         `/api/qa/reviews/${reviewId}/errors`,
         {
           findingIndex: i,
@@ -59,8 +59,8 @@ export default function QaRecordErrors({
       );
       toast.success(
         r.workerFound
-          ? 'Error recorded and sent to the worker and supervisor'
-          : 'Error recorded. No staff record matched the worker, so only the supervisor was named.',
+          ? "Error recorded and sent to the worker and supervisor"
+          : "Error recorded. No staff record matched the worker, so only the supervisor was named.",
       );
       void findings.reload();
     } catch (e) {
@@ -79,11 +79,11 @@ export default function QaRecordErrors({
           The reviewer has not recorded any findings on this case yet.
         </Empty>
       ) : (
-        findings.data.map(f => (
+        findings.data.map((f) => (
           <div key={f.index} className="mb-3 rounded border p-3">
             <p className="mb-2 text-sm">
               Finding {f.index + 1}: element {f.element}, {money(f.amount)}
-              {f.note ? `. ${f.note}` : ''}
+              {f.note ? `. ${f.note}` : ""}
             </p>
             {f.recorded ? (
               <p className="text-sm text-muted-foreground">
@@ -94,8 +94,8 @@ export default function QaRecordErrors({
                 <PickField
                   label="Cause"
                   value={get(f.index).cause}
-                  onChange={v => set(f.index, {cause: v})}
-                  options={(causes.data ?? []).map(c => ({
+                  onChange={(v) => set(f.index, { cause: v })}
+                  options={(causes.data ?? []).map((c) => ({
                     value: c.id,
                     label: c.name,
                   }))}
@@ -104,7 +104,7 @@ export default function QaRecordErrors({
                   label="Correction due"
                   type="date"
                   value={get(f.index).due}
-                  onChange={e => set(f.index, {due: e.target.value})}
+                  onChange={(e) => set(f.index, { due: e.target.value })}
                 />
                 <Actions>
                   <Button type="submit" disabled={!get(f.index).cause}>

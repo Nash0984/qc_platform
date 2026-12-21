@@ -28,16 +28,16 @@
     outline-offset: -3px;
   }
 
-  .workspace-rail[role='dialog'] > button {
+  .workspace-rail[role="dialog"] > button {
     color: var(--rail-fg);
   }
 
-  .workspace-rail[role='dialog'] > button:hover {
+  .workspace-rail[role="dialog"] > button:hover {
     background: var(--color-rail-hover);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .workspace-rail[role='dialog'] {
+    .workspace-rail[role="dialog"] {
       animation: none;
       transition: none;
     }
@@ -69,14 +69,14 @@
     color: var(--rail-fg);
   }
 
-  .workspace-nav-link[aria-current='page'] {
+  .workspace-nav-link[aria-current="page"] {
     background: var(--color-rail-current);
     box-shadow: inset 3px 0 var(--color-rail-current-bar);
     color: var(--color-rail-current-text);
     font-weight: 700;
   }
 
-  .workspace-nav-link[aria-current='page']:focus-visible {
+  .workspace-nav-link[aria-current="page"]:focus-visible {
     --color-focus: var(--color-rail-current-focus);
   }
 

@@ -9,27 +9,27 @@
  * Data handled: coded review facts, dates and findings narrative. Do not include household identifiers in the narrative.
  * Access: case service and SNAP-QCS exporter; no external reads or writes.
  */
-import {z} from 'zod';
+import { z } from "zod";
 import {
   FNS245_FIELDS,
   FNS245_VARIANCES,
   fns245Fields,
   type Fns245Field,
   type Fns245Report,
-} from '../../shared/fns245_fields.js';
+} from "../../shared/fns245_fields.js";
 
 const entries = Object.entries(FNS245_FIELDS) as [
   Fns245Field,
-  {label: string; choices?: Record<string, string>; kind?: string},
+  { label: string; choices?: Record<string, string>; kind?: string },
 ][];
 const date = z.iso.date();
 const variance = z.strictObject({
-  element: z.string().refine(v => Object.hasOwn(FNS245_VARIANCES, v)),
+  element: z.string().refine((v) => Object.hasOwn(FNS245_VARIANCES, v)),
   nature: z
     .string()
     .regex(/^\d{3}$/)
-    .refine(v =>
-      Object.values(FNS245_VARIANCES).some(e => Object.hasOwn(e.natures, v)),
+    .refine((v) =>
+      Object.values(FNS245_VARIANCES).some((e) => Object.hasOwn(e.natures, v)),
     ),
 });
 const fieldSchema = (
@@ -40,10 +40,10 @@ const fieldSchema = (
   choices
     ? z
         .string()
-        .refine(v => Object.hasOwn(choices, v), `Choose a code for ${label}.`)
-    : kind === 'date'
+        .refine((v) => Object.hasOwn(choices, v), `Choose a code for ${label}.`)
+    : kind === "date"
       ? date
-      : kind === 'narrative'
+      : kind === "narrative"
         ? z
             .string()
             .trim()
@@ -53,7 +53,7 @@ const fieldSchema = (
         : z.string().regex(/^\d{1,2}$/);
 
 const fields = {} as Record<Fns245Field, z.ZodOptional<z.ZodType<string>>>;
-for (const [key, {label, choices, kind}] of entries)
+for (const [key, { label, choices, kind }] of entries)
   fields[key] = fieldSchema(label, choices, kind).optional();
 
 export const Fns245ReportSchema = z.strictObject({
@@ -68,43 +68,45 @@ export function fns245Problems(
 ): string[] {
   const parsed = Fns245ReportSchema.safeParse(value ?? {});
   if (!parsed.success)
-    return parsed.error.issues.map(i => `Correct FNS-245 ${i.path.join('.')}.`);
+    return parsed.error.issues.map(
+      (i) => `Correct FNS-245 ${i.path.join(".")}.`,
+    );
   const data = parsed.data;
   const errors = fns245Fields(disposition, data)
     .filter(([key, spec]) => !spec.optional && !data[key])
     .map(([, spec]) => `Record FNS-245 ${spec.label}.`);
   if (data.stratum && !/^\d{2}$/.test(data.stratum))
-    errors.push('Enter the sample stratum as two digits.');
-  if (disposition !== '1') return errors;
-  if (data.finding === '2' && !data.variances?.length)
+    errors.push("Enter the sample stratum as two digits.");
+  if (disposition !== "1") return errors;
+  if (data.finding === "2" && !data.variances?.length)
     errors.push(
-      'Record at least one element and nature code for an invalid finding.',
+      "Record at least one element and nature code for an invalid finding.",
     );
-  if (data.finding === '1' && data.recordedReasonAccuracy === '2')
-    errors.push('An inaccurate recorded reason requires an invalid finding.');
+  if (data.finding === "1" && data.recordedReasonAccuracy === "2")
+    errors.push("An inaccurate recorded reason requires an invalid finding.");
   if (
-    data.finding === '1' &&
-    (data.noticeRequirements === '2' ||
-      data.noticeLanguage === '2' ||
-      data.noticeClarity === '2' ||
-      ['12', '21', '22'].includes(data.noticeReasonAccuracy ?? ''))
+    data.finding === "1" &&
+    (data.noticeRequirements === "2" ||
+      data.noticeLanguage === "2" ||
+      data.noticeClarity === "2" ||
+      ["12", "21", "22"].includes(data.noticeReasonAccuracy ?? ""))
   )
     errors.push(
-      'A missing required notice or a deficient notice requires an invalid finding.',
+      "A missing required notice or a deficient notice requires an invalid finding.",
     );
   if (
     data.noticeSent &&
     data.noticeRequirements &&
-    (data.noticeSent === 'yes') !== ['1', '3'].includes(data.noticeRequirements)
+    (data.noticeSent === "yes") !== ["1", "3"].includes(data.noticeRequirements)
   )
-    errors.push('Item 13 must agree with whether a notice was sent.');
-  const noNotice = data.noticeSent === 'no';
+    errors.push("Item 13 must agree with whether a notice was sent.");
+  const noNotice = data.noticeSent === "no";
   for (const [key, absent] of [
-    ['noticeLanguage', '3'],
-    ['noticeClarity', '3'],
-    ['noticeReason', '00'],
-    ['noticeReasonAccuracy', '99'],
-    ['noticeTimeliness', '3'],
+    ["noticeLanguage", "3"],
+    ["noticeClarity", "3"],
+    ["noticeReason", "00"],
+    ["noticeReasonAccuracy", "99"],
+    ["noticeTimeliness", "3"],
   ] as const) {
     if (data.noticeSent && data[key] && (data[key] === absent) !== noNotice)
       errors.push(
@@ -112,18 +114,18 @@ export function fns245Problems(
       );
   }
   if (
-    data.noticeSent === 'yes' &&
+    data.noticeSent === "yes" &&
     data.noticeReason &&
     data.recordedReason &&
     data.noticeReasonAccuracy &&
-    data.recordedReason !== '00' &&
+    data.recordedReason !== "00" &&
     (data.noticeReason === data.recordedReason) !==
-      ['11', '21'].includes(data.noticeReasonAccuracy)
+      ["11", "21"].includes(data.noticeReasonAccuracy)
   )
     errors.push(
-      'Item 14(d) must agree with whether the notice reason matches the case record.',
+      "Item 14(d) must agree with whether the notice reason matches the case record.",
     );
-  for (const key of ['actionDays', 'noticeDays'] as const)
+  for (const key of ["actionDays", "noticeDays"] as const)
     if (
       fns245Fields(disposition, data).some(([k]) => k === key) &&
       data[key] &&
@@ -145,8 +147,8 @@ export function reportableFns245(
   );
   return {
     ...selected,
-    ...(disposition === '1' && data.variances?.length
-      ? {variances: data.variances}
+    ...(disposition === "1" && data.variances?.length
+      ? { variances: data.variances }
       : {}),
   };
 }

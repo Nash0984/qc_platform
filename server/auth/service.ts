@@ -8,11 +8,11 @@
  * @remarks Data handled: agency accounts and authentication state; secrets remain server-side.
  * Access: internal authentication operations; QC permissions, role gates and audit checks remain enforced.
  */
-import type {Audit} from '../audit/chain.js';
-import {type AgencyConfig} from '../config.js';
-import type {Db, Queryable} from '../db/client.js';
-import {Policy, type Principal} from '../policy/permissions.js';
-import {createAccount, createUser} from './account_creation.js';
+import type { Audit } from "../audit/chain.js";
+import { type AgencyConfig } from "../config.js";
+import type { Db, Queryable } from "../db/client.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import { createAccount, createUser } from "./account_creation.js";
 import {
   closeGrantsOnStatus,
   disableAccount,
@@ -22,12 +22,12 @@ import {
   lockDeciders,
   setRoles,
   watchersLeftWithout,
-} from './account_roles.js';
+} from "./account_roles.js";
 import {
   type AuthResources,
   type Ctx,
   type SessionInfo,
-} from './auth_context.js';
+} from "./auth_context.js";
 import {
   accountNotices,
   confirmTotpEnroll,
@@ -39,15 +39,23 @@ import {
   resetSignIn,
   startTotpEnroll,
   verifyTotp,
-} from './authenticators.js';
-import {changePassword, localSignInRefusal, login} from './password_sign_in.js';
-import {createApiKey, principalFromApiKey, principalOf} from './principals.js';
+} from "./authenticators.js";
+import {
+  changePassword,
+  localSignInRefusal,
+  login,
+} from "./password_sign_in.js";
+import {
+  createApiKey,
+  principalFromApiKey,
+  principalOf,
+} from "./principals.js";
 import {
   decideRoleGrant,
   deciderWords,
   mustDecideGrants,
   pendingRoleGrants,
-} from './role_grants.js';
+} from "./role_grants.js";
 import {
   confirmFromProvider,
   confirmStepUpFromProvider,
@@ -58,14 +66,14 @@ import {
   promote,
   revokeSessions,
   sessionStillValid,
-} from './sessions.js';
+} from "./sessions.js";
 export {
   AuthError,
   LAST_WATCHERS,
   NO_USER,
   PASSWORD_FIRST_MESSAGE,
-} from './auth_context.js';
-export type {Ctx, SessionInfo} from './auth_context.js';
+} from "./auth_context.js";
+export type { Ctx, SessionInfo } from "./auth_context.js";
 
 export class AuthService {
   readonly policy: Policy;
@@ -81,7 +89,7 @@ export class AuthService {
       roleDefs: new Map(Object.entries(cfg.roles)),
     };
   }
-  createUser(a: Parameters<AuthService['createAccount']>[0]) {
+  createUser(a: Parameters<AuthService["createAccount"]>[0]) {
     return createUser(this.resources, a);
   }
 
@@ -90,7 +98,7 @@ export class AuthService {
     name: string;
     password?: string;
     roles: string[];
-    kind?: 'human' | 'service';
+    kind?: "human" | "service";
     office?: string;
     staffRef?: string;
     mustChange?: boolean;
@@ -98,7 +106,7 @@ export class AuthService {
     supervisorId?: string;
     viaIdp?: boolean;
     /** Where the account came from. "scim" and "sign_in" accounts belong to the agency's identity provider: no platform password, roles from provider groups. */
-    provisionedBy?: 'admin' | 'sign_in' | 'scim';
+    provisionedBy?: "admin" | "sign_in" | "scim";
     givenName?: string;
     familyName?: string;
     /** True only where another two-person control already covers the grant: the break-glass account is turned on only after two other people approve (server/auth/break_glass.ts). */
@@ -125,7 +133,7 @@ export class AuthService {
     return pendingRoleGrants(this.resources, userId);
   }
 
-  deciderWords(gateId = 'HG-14'): string {
+  deciderWords(gateId = "HG-14"): string {
     return deciderWords(this.resources, gateId);
   }
 
@@ -144,9 +152,9 @@ export class AuthService {
   decideRoleGrant(
     p: Principal,
     id: string,
-    decision: 'approve' | 'refuse',
+    decision: "approve" | "refuse",
     reason: string,
-  ): Promise<{status: 'approved' | 'refused'; roles: string[]}> {
+  ): Promise<{ status: "approved" | "refused"; roles: string[] }> {
     return decideRoleGrant(this.resources, p, id, decision, reason);
   }
 
@@ -182,7 +190,7 @@ export class AuthService {
     s: SessionInfo,
     current: string,
     next: string,
-  ): Promise<{stage: SessionInfo['stage']}> {
+  ): Promise<{ stage: SessionInfo["stage"] }> {
     return changePassword(this.resources, s, current, next);
   }
 
@@ -196,7 +204,7 @@ export class AuthService {
 
   newSession(
     userId: string,
-    stage: 'pending' | 'enroll' | 'full',
+    stage: "pending" | "enroll" | "full",
     ctx: Ctx,
     aal = 1,
     idpProvider?: string,
@@ -219,7 +227,7 @@ export class AuthService {
     oldHash: string,
     userId: string,
     providerId: string,
-  ): Promise<{token: string; csrf: string} | null> {
+  ): Promise<{ token: string; csrf: string } | null> {
     return confirmFromProvider(this.resources, oldHash, userId, providerId);
   }
 
@@ -228,7 +236,7 @@ export class AuthService {
     userId: string,
     providerId: string,
     authenticatedAt: Date,
-  ): Promise<{token: string; csrf: string} | null> {
+  ): Promise<{ token: string; csrf: string } | null> {
     return confirmStepUpFromProvider(
       this.resources,
       oldHash,
@@ -240,14 +248,14 @@ export class AuthService {
 
   disableAccount(
     userId: string,
-    by: {actorId: string; reason: string},
+    by: { actorId: string; reason: string },
   ): Promise<boolean> {
     return disableAccount(this.resources, userId, by);
   }
 
   enableAccount(
     userId: string,
-    by: {actorId: string; reason: string},
+    by: { actorId: string; reason: string },
   ): Promise<boolean> {
     return enableAccount(this.resources, userId, by);
   }
@@ -275,7 +283,7 @@ export class AuthService {
 
   getSession(
     tok: string | undefined,
-    seen?: {ip?: string | null; ua?: string | null},
+    seen?: { ip?: string | null; ua?: string | null },
   ): Promise<
     | (SessionInfo & {
         principal: Principal;
@@ -284,7 +292,7 @@ export class AuthService {
           email: string;
           display_name: string;
           office: string | null;
-          status: 'active' | 'disabled' | 'pending';
+          status: "active" | "disabled" | "pending";
           /** The person signed in with a password an administrator set and must choose their own before anything else. */
           must_change_password: boolean;
         };
@@ -310,7 +318,7 @@ export class AuthService {
     return mustMayAddMethod(this.resources, s);
   }
 
-  noteMethodAdded(s: SessionInfo, method: 'webauthn' | 'totp') {
+  noteMethodAdded(s: SessionInfo, method: "webauthn" | "totp") {
     return noteMethodAdded(this.resources, s, method);
   }
 
@@ -322,7 +330,7 @@ export class AuthService {
     return confirmTotpEnroll(this.resources, s, code, _ctx);
   }
 
-  verifyTotp(s: SessionInfo, code: string, purpose: 'login' | 'stepup') {
+  verifyTotp(s: SessionInfo, code: string, purpose: "login" | "stepup") {
     return verifyTotp(this.resources, s, code, purpose);
   }
 
@@ -334,7 +342,7 @@ export class AuthService {
     p: Principal,
     userId: string,
     reason: string,
-  ): Promise<{passkeys: number; appCode: boolean; sessions: number}> {
+  ): Promise<{ passkeys: number; appCode: boolean; sessions: number }> {
     return resetSignIn(this.resources, p, userId, reason);
   }
 

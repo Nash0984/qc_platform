@@ -7,9 +7,9 @@
  * Data handled: invented workbook metadata and grid values in temporary directories.
  * Access: local test only; no credentials or external provider calls.
  */
-import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {test} from 'node:test';
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { test } from "node:test";
 
 const setup = String.raw`
 import assert from 'node:assert/strict';
@@ -29,12 +29,12 @@ const meta=version=>new Response(JSON.stringify({id:'synthetic_workbook',version
 const destination='generated-artifacts/source-census/sheets/portfolio/synthetic_workbook';
 `;
 
-test('known native workbook capture preserves all fields and reuses verified bytes', () => {
+test("known native workbook capture preserves all fields and reuses verified bytes", () => {
   const output = execFileSync(
-    'node',
+    "node",
     [
-      '--input-type=module',
-      '-e',
+      "--input-type=module",
+      "-e",
       setup +
         String.raw`
 try{
@@ -56,17 +56,17 @@ try{
 }finally{await rm(folder,{recursive:true,force:true});}
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /full-field and hash-bound reuse verified/);
 });
 
-test('changing native workbook versions cannot become coherent source claims', () => {
+test("changing native workbook versions cannot become coherent source claims", () => {
   const output = execFileSync(
-    'node',
+    "node",
     [
-      '--input-type=module',
-      '-e',
+      "--input-type=module",
+      "-e",
       setup +
         String.raw`
 try{
@@ -82,7 +82,7 @@ try{
 }finally{await rm(folder,{recursive:true,force:true});}
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /version drift and separate provenance retained/);
 });

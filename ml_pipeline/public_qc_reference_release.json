@@ -9,9 +9,9 @@
   "rows": 130058,
   "jurisdictions": 53,
   "source_years": [
-    {"year": 2022, "rows": 41391},
-    {"year": 2023, "rows": 43776},
-    {"year": 2024, "rows": 44891}
+    { "year": 2022, "rows": 41391 },
+    { "year": 2023, "rows": 43776 },
+    { "year": 2024, "rows": 44891 }
   ],
   "authority_url": "https://www.fna.usda.gov/snap/qc/database",
   "technical_documentation": "Current source URLs, versions, checksums and exclusions are pinned in public_qc_sources.json; full build evidence is reproducible with build_public_qc.py.",

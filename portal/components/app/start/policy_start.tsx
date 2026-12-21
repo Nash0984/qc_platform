@@ -8,12 +8,12 @@
  * Data handled: rule titles, citations and effective dates; the name of the person who proposed a rule change and the reason given; role duty text from /api/how-it-works. No household or worker detail.
  * Access: shown for a role whose settings menu.start is "policy". It reads GET /api/rules (open to any signed-in user), /api/how-it-works and, only with config:read or param:propose, /api/rule-changes. The next step for rules that ended needs param:propose. It adds no permission; the server limits each list and the page list comes from /api/auth/me.
  */
-import type {ReactNode} from 'react';
-import jurisdictionFile from '../../../../reference_data/jurisdictions.json';
-import {S, fmtD, hasAny, dueSoonDays} from '@/lib/api';
-import {plural} from '@/lib/terms';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import type { ReactNode } from "react";
+import jurisdictionFile from "../../../../reference_data/jurisdictions.json";
+import { S, fmtD, hasAny, dueSoonDays } from "@/lib/api";
+import { plural } from "@/lib/terms";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Chip,
   ErrorBox,
@@ -21,12 +21,12 @@ import {
   PageHead,
   Panel,
   Stat,
-} from '@/components/app/bits';
-import {canCases} from '@/components/app/shell';
-import {RoleWorkAreas} from '@/components/app/role_work_areas';
-import {RoleResponsibilities} from '@/components/app/role_responsibilities';
-import {NextStepCard, nextStepEnv} from '@/components/app/start/next_step';
-import {nextStep} from '@/lib/next_step';
+} from "@/components/app/bits";
+import { canCases } from "@/components/app/shell";
+import { RoleWorkAreas } from "@/components/app/role_work_areas";
+import { RoleResponsibilities } from "@/components/app/role_responsibilities";
+import { NextStepCard, nextStepEnv } from "@/components/app/start/next_step";
+import { nextStep } from "@/lib/next_step";
 import {
   changeView,
   changesToDecide,
@@ -40,14 +40,14 @@ import {
   type RuleIn,
   type RuleList,
   type TextEnv,
-} from '@/lib/policy_start';
-import {place, span, type Health} from '@/pages/rules/rule_display';
-import type {RuleChangeRow, RuleRow} from '@/pages/rules/rule_display';
+} from "@/lib/policy_start";
+import { place, span, type Health } from "@/pages/rules/rule_display";
+import type { RuleChangeRow, RuleRow } from "@/pages/rules/rule_display";
 
-const env: TextEnv = {plural};
+const env: TextEnv = { plural };
 
 /** One rule: its title, the citation exactly as the rule record gives it, who issued it and its effective dates, and a note beside it when there is one. */
-function RuleItem({rule, note}: {rule: RuleIn; note?: ReactNode}) {
+function RuleItem({ rule, note }: { rule: RuleIn; note?: ReactNode }) {
   return (
     <li className="min-w-0 py-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -87,7 +87,7 @@ function RuleGroup({
         <p className="m-0 text-sm text-muted-foreground">{empty}</p>
       ) : (
         <ul className="m-0 list-none divide-y p-0">
-          {list.shown.map(r => (
+          {list.shown.map((r) => (
             <RuleItem
               key={`${r.id}|${r.jurisdiction}|${r.from}`}
               rule={r}
@@ -119,13 +119,13 @@ function ChangeGroup({
     <section aria-labelledby="rule-changes-waiting" className="mt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="rule-changes-waiting" className="m-0 text-base font-bold">
-          Rule changes waiting{' '}
+          Rule changes waiting{" "}
           <span className="font-normal">({view.count})</span>
         </h3>
         <Button
           variant="outline"
           size="sm"
-          onClick={() => go('/rules?tab=changes')}
+          onClick={() => go("/rules?tab=changes")}
         >
           Open rule changes
         </Button>
@@ -137,13 +137,13 @@ function ChangeGroup({
         </p>
       ) : (
         <ul className="m-0 list-none divide-y p-0">
-          {view.shown.map(c => (
+          {view.shown.map((c) => (
             <li key={c.id} className="min-w-0 py-2">
               <div className="font-medium wrap-break-word">{c.title}</div>
               <div className="text-sm text-muted-foreground">
-                {c.proposedBy ? `Proposed by ${c.proposedBy}` : 'Proposed'} on{' '}
+                {c.proposedBy ? `Proposed by ${c.proposedBy}` : "Proposed"} on{" "}
                 {fmtD(c.proposedAt)}. Waiting for a decision
-                {decider ? ` by the ${decider}` : ''}.
+                {decider ? ` by the ${decider}` : ""}.
               </div>
               <div className="text-sm wrap-break-word">Reason: {c.reason}</div>
             </li>
@@ -159,11 +159,11 @@ function ChangeGroup({
   );
 }
 
-export function PolicyStart({go}: {go: (to: string) => void}) {
-  const rules = useApi<{rows: RuleRow[]; health: Health}>('/api/rules');
-  const canChanges = hasAny('config:read', 'param:propose');
+export function PolicyStart({ go }: { go: (to: string) => void }) {
+  const rules = useApi<{ rows: RuleRow[]; health: Health }>("/api/rules");
+  const canChanges = hasAny("config:read", "param:propose");
   const changes = useApi<RuleChangeRow[]>(
-    canChanges ? '/api/rule-changes?status=proposed' : null,
+    canChanges ? "/api/rule-changes?status=proposed" : null,
   );
   const how = useApi<{
     roles: Record<
@@ -171,11 +171,11 @@ export function PolicyStart({go}: {go: (to: string) => void}) {
       {
         kind: string;
         label: string;
-        duties: {text: string; source: string}[];
+        duties: { text: string; source: string }[];
       }
     >;
-    gates?: {id: string; requiredRole: string}[];
-  }>('/api/how-it-works');
+    gates?: { id: string; requiredRole: string }[];
+  }>("/api/how-it-works");
   if (rules.loading) return <Loading />;
   const view = rules.data
     ? rulesView(
@@ -191,7 +191,9 @@ export function PolicyStart({go}: {go: (to: string) => void}) {
     : null;
   const waiting = changes.data ? changeView(changes.data) : null;
   // The role that decides a rule change (gate HG-7), in the words of the role list. Unknown until the list loads.
-  const deciderRole = how.data?.gates?.find(g => g.id === 'HG-7')?.requiredRole;
+  const deciderRole = how.data?.gates?.find(
+    (g) => g.id === "HG-7",
+  )?.requiredRole;
   const decider = deciderRole
     ? (how.data?.roles[deciderRole]?.label ?? null)
     : null;
@@ -218,7 +220,7 @@ export function PolicyStart({go}: {go: (to: string) => void}) {
       <PageHead
         featured
         title="Home"
-        sub={`Welcome, ${S.me!.user!.name.split(' ')[0]}`}
+        sub={`Welcome, ${S.me!.user!.name.split(" ")[0]}`}
       />
       <NextStepCard step={step} go={go} />
       <div className="mb-6">
@@ -226,7 +228,7 @@ export function PolicyStart({go}: {go: (to: string) => void}) {
           title="Rules and sources"
           hint="Each rule in force with the citation its record gives, rules that cite the Code of Federal Regulations (CFR) first. Every rule, version and source is on the Rules and sources page."
           actions={
-            <Button variant="outline" size="sm" onClick={() => go('/rules')}>
+            <Button variant="outline" size="sm" onClick={() => go("/rules")}>
               Open rules and sources
             </Button>
           }
@@ -249,18 +251,18 @@ export function PolicyStart({go}: {go: (to: string) => void}) {
                   <Stat
                     label="Rules in force"
                     value={view.inForce}
-                    note={`On ${fmtD(view.asOf)}. ${view.cfr} cite a CFR section. ${plural(view.total, 'rule version')} in all.`}
+                    note={`On ${fmtD(view.asOf)}. ${view.cfr} cite a CFR section. ${plural(view.total, "rule version")} in all.`}
                   />
                   <Stat
                     label="Ending soon"
                     value={view.ending.count}
-                    tone={view.ending.count ? 'warn' : undefined}
-                    note={`Within ${plural(dueSoonDays(), 'day')}, with no later version.`}
+                    tone={view.ending.count ? "warn" : undefined}
+                    note={`Within ${plural(dueSoonDays(), "day")}, with no later version.`}
                   />
                   <Stat
                     label="No version in force"
                     value={view.lapsed.count}
-                    tone={view.lapsed.count ? 'bad' : undefined}
+                    tone={view.lapsed.count ? "bad" : undefined}
                     note="Ended, and no later version has started."
                   />
                   {canChanges && waiting && (
@@ -297,14 +299,14 @@ export function PolicyStart({go}: {go: (to: string) => void}) {
                           id={`program-${i}`}
                           className="m-0 text-base font-semibold"
                         >
-                          {g.program}{' '}
+                          {g.program}{" "}
                           <span className="font-normal">
-                            ({plural(g.inForce, 'rule')} in force, {g.cfr} cite
+                            ({plural(g.inForce, "rule")} in force, {g.cfr} cite
                             a CFR section)
                           </span>
                         </h4>
                         <ul className="m-0 list-none divide-y p-0">
-                          {g.shown.map(r => (
+                          {g.shown.map((r) => (
                             <RuleItem
                               key={`${r.id}|${r.jurisdiction}|${r.from}`}
                               rule={r}
@@ -324,8 +326,8 @@ export function PolicyStart({go}: {go: (to: string) => void}) {
                   id="rules-ending-soon"
                   title="Ending soon"
                   list={view.ending}
-                  empty={`No rule in force ends within ${plural(dueSoonDays(), 'day')} without a later version.`}
-                  note={r => (
+                  empty={`No rule in force ends within ${plural(dueSoonDays(), "day")} without a later version.`}
+                  note={(r) => (
                     <Chip tone="warn">
                       {endsIn(daysBetween(view.asOf, r.to!), env)}
                     </Chip>
@@ -336,7 +338,7 @@ export function PolicyStart({go}: {go: (to: string) => void}) {
                   title="No version in force"
                   list={view.lapsed}
                   empty="Every active rule has a version in force or one that starts later."
-                  note={r => <Chip tone="bad">Ended {fmtD(r.to!)}</Chip>}
+                  note={(r) => <Chip tone="bad">Ended {fmtD(r.to!)}</Chip>}
                 />
                 {canChanges &&
                   (changes.error ? (

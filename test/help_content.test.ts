@@ -9,15 +9,15 @@
  * Data handled: invented contacts and test users only; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {apiEnv} from './support.js';
-import {createTestActor} from './actor_fixture.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { apiEnv } from "./support.js";
+import { createTestActor } from "./actor_fixture.js";
 import {
   HelpContentService,
   defaultHelp,
-} from '../server/domain/help_content.js';
-import type {Principal} from '../server/policy/permissions.js';
+} from "../server/domain/help_content.js";
+import type { Principal } from "../server/policy/permissions.js";
 
 async function world() {
   const e = await apiEnv();
@@ -32,23 +32,23 @@ async function world() {
       [id, agency, `${id}@example.test`, `Name ${id}`, supervisor ?? null],
     );
     await e.db.query(
-      'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
+      "INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)",
       [id, role],
     );
     return {
       id,
-      kind: 'human',
+      kind: "human",
       roles: [role],
       aal: 2,
       office: null,
       mfaAt: new Date(),
     };
   };
-  const sup = await mk('sup-1', 'qc_supervisor');
-  const rev = await mk('rev-1', 'qc_reviewer', 'sup-1');
-  const admin = await mk('adm-1', 'system_admin'),
-    dir = await mk('dir-1', 'qc_director'),
-    auditor = await mk('aud-1', 'security_auditor');
+  const sup = await mk("sup-1", "qc_supervisor");
+  const rev = await mk("rev-1", "qc_reviewer", "sup-1");
+  const admin = await mk("adm-1", "system_admin"),
+    dir = await mk("dir-1", "qc_director"),
+    auditor = await mk("aud-1", "security_auditor");
   return {
     e,
     cfg: e.cfg,
@@ -61,87 +61,88 @@ async function world() {
   };
 }
 
-test('with nothing approved each role sees the default contacts for that role, and a reviewer sees their own supervisor', async () => {
-  const {svc, rev, auditor} = await world();
+test("with nothing approved each role sees the default contacts for that role, and a reviewer sees their own supervisor", async () => {
+  const { svc, rev, auditor } = await world();
   const r = await svc.forUser(rev);
-  assert.equal(r.source, 'default');
-  assert.equal(r.contacts[0].name, 'Name sup-1 (your supervisor)');
-  assert.ok(r.contacts.some(c => c.name === 'State QC office'));
+  assert.equal(r.source, "default");
+  assert.equal(r.contacts[0].name, "Name sup-1 (your supervisor)");
+  assert.ok(r.contacts.some((c) => c.name === "State QC office"));
   assert.equal(r.policyChat, true);
   const a = await svc.forUser(auditor);
   assert.deepEqual(
-    a.contacts.map(c => c.name),
-    ['State CISO office', 'System support'],
-    'the auditor is not sent to the security manager it audits',
+    a.contacts.map((c) => c.name),
+    ["State CISO office", "System support"],
+    "the auditor is not sent to the security manager it audits",
   );
   assert.equal(a.policyChat, false);
 });
 
-test('a change is proposed by one person and approved by a different director with a reason; then it is what users see', async () => {
-  const {cfg, svc, rev, admin, dir} = await world();
+test("a change is proposed by one person and approved by a different director with a reason; then it is what users see", async () => {
+  const { cfg, svc, rev, admin, dir } = await world();
   const body = structuredClone(defaultHelp(cfg));
-  body.contacts.find(c => c.id === 'state_qc_office')!.phone = '555-0199';
+  body.contacts.find((c) => c.id === "state_qc_office")!.phone = "555-0199";
   await assert.rejects(
-    () => svc.propose(rev, {body, reason: 'Adding the QC office number'}),
-    (x: {status?: number}) => x.status === 403,
+    () => svc.propose(rev, { body, reason: "Adding the QC office number" }),
+    (x: { status?: number }) => x.status === 403,
   );
-  const {id} = await svc.propose(admin, {
+  const { id } = await svc.propose(admin, {
     body,
-    reason: 'Adding the QC office number',
+    reason: "Adding the QC office number",
   });
   assert.equal(
     (await svc.forUser(rev)).source,
-    'default',
-    'a proposal changes nothing',
+    "default",
+    "a proposal changes nothing",
   );
   await assert.rejects(
     () =>
-      svc.decide(admin, id, {approve: true, note: 'Approving my own change'}),
-    (x: {status?: number}) => x.status === 403,
+      svc.decide(admin, id, { approve: true, note: "Approving my own change" }),
+    (x: { status?: number }) => x.status === 403,
   );
   await assert.rejects(
-    () => svc.decide(dir, id, {approve: true, note: 'ok'}),
-    (x: {status?: number}) => x.status === 400,
+    () => svc.decide(dir, id, { approve: true, note: "ok" }),
+    (x: { status?: number }) => x.status === 400,
   );
   assert.deepEqual(
     await svc.decide(dir, id, {
       approve: true,
-      note: 'Number checked with the QC office',
+      note: "Number checked with the QC office",
     }),
-    {status: 'active', version: 1},
+    { status: "active", version: 1 },
   );
   const r = await svc.forUser(rev);
-  assert.equal(r.source, 'approved');
+  assert.equal(r.source, "approved");
   assert.equal(
-    r.contacts.find(c => c.name === 'State QC office')?.phone,
-    '555-0199',
+    r.contacts.find((c) => c.name === "State QC office")?.phone,
+    "555-0199",
   );
 });
 
-test('a director cannot approve their own proposal, and only the proposer can withdraw', async () => {
-  const {cfg, svc, admin, dir} = await world();
+test("a director cannot approve their own proposal, and only the proposer can withdraw", async () => {
+  const { cfg, svc, admin, dir } = await world();
   const body = defaultHelp(cfg);
-  const {id} = await svc.propose(dir, {
+  const { id } = await svc.propose(dir, {
     body,
-    reason: 'Director proposing a change',
+    reason: "Director proposing a change",
   });
   await assert.rejects(
-    () => svc.decide(dir, id, {approve: true, note: 'Approving my own change'}),
-    (x: {status?: number}) => x.status === 403,
+    () =>
+      svc.decide(dir, id, { approve: true, note: "Approving my own change" }),
+    (x: { status?: number }) => x.status === 403,
   );
   await assert.rejects(
     () => svc.withdraw(admin, id),
-    (x: {status?: number}) => x.status === 403,
+    (x: { status?: number }) => x.status === 403,
   );
   await svc.withdraw(dir, id);
   await assert.rejects(
     () => svc.withdraw(dir, id),
-    (x: {status?: number}) => x.status === 409,
+    (x: { status?: number }) => x.status === 409,
   );
 });
 
-test('unknown roles, unlisted contacts and bad emails are refused; a stale proposal cannot be approved', async () => {
-  const {cfg, svc, admin, dir} = await world();
+test("unknown roles, unlisted contacts and bad emails are refused; a stale proposal cannot be approved", async () => {
+  const { cfg, svc, admin, dir } = await world();
   const base = defaultHelp(cfg);
   await assert.rejects(
     () =>
@@ -150,15 +151,15 @@ test('unknown roles, unlisted contacts and bad emails are refused; a stale propo
           ...base,
           roles: {
             ...base.roles,
-            nobody: {contacts: [], policyChat: false, topics: []},
+            nobody: { contacts: [], policyChat: false, topics: [] },
           },
         },
-        reason: 'Adding a role that does not exist',
+        reason: "Adding a role that does not exist",
       }),
-    (x: {status?: number}) => x.status === 400,
+    (x: { status?: number }) => x.status === 400,
   );
   // An inherited name is not a role either.
-  for (const name of ['constructor', 'toString'])
+  for (const name of ["constructor", "toString"])
     await assert.rejects(
       () =>
         svc.propose(admin, {
@@ -166,12 +167,12 @@ test('unknown roles, unlisted contacts and bad emails are refused; a stale propo
             ...base,
             roles: {
               ...base.roles,
-              [name]: {contacts: [], policyChat: false, topics: []},
+              [name]: { contacts: [], policyChat: false, topics: [] },
             },
           },
-          reason: 'Adding a role named after an inherited name',
+          reason: "Adding a role named after an inherited name",
         }),
-      (x: {status?: number; message?: string}) =>
+      (x: { status?: number; message?: string }) =>
         x.status === 400 && x.message === `There is no role called ${name}`,
     );
   await assert.rejects(
@@ -182,58 +183,58 @@ test('unknown roles, unlisted contacts and bad emails are refused; a stale propo
           roles: {
             ...base.roles,
             qc_reviewer: {
-              contacts: ['missing'],
+              contacts: ["missing"],
               policyChat: true,
               topics: [],
             },
           },
         },
-        reason: 'Naming a contact that is not listed',
+        reason: "Naming a contact that is not listed",
       }),
-    (x: {status?: number}) => x.status === 400,
+    (x: { status?: number }) => x.status === 400,
   );
   await assert.rejects(
     () =>
       svc.propose(admin, {
         body: {
           ...base,
-          contacts: [{id: 'x_1', name: 'Someone', email: 'not-an-email'}],
+          contacts: [{ id: "x_1", name: "Someone", email: "not-an-email" }],
         },
-        reason: 'A contact with a bad email address',
+        reason: "A contact with a bad email address",
       }),
-    (x: {status?: number}) => x.status === 400,
+    (x: { status?: number }) => x.status === 400,
   );
   const a = await svc.propose(admin, {
     body: base,
-    reason: 'First change to the help',
+    reason: "First change to the help",
   });
   const b = await svc.propose(admin, {
     body: base,
-    reason: 'Second change to the help',
+    reason: "Second change to the help",
   });
-  await svc.decide(dir, a.id, {approve: true, note: 'First change approved'});
+  await svc.decide(dir, a.id, { approve: true, note: "First change approved" });
   await assert.rejects(
     () =>
-      svc.decide(dir, b.id, {approve: true, note: 'Second change approved'}),
-    (x: {status?: number; code?: string; message?: string}) =>
-      x.status === 409 && x.code === 'stale',
+      svc.decide(dir, b.id, { approve: true, note: "Second change approved" }),
+    (x: { status?: number; code?: string; message?: string }) =>
+      x.status === 409 && x.code === "stale",
   );
 });
 
-test('the help routes return the signed-in user their own help', async () => {
+test("the help routes return the signed-in user their own help", async () => {
   const e = await apiEnv();
   const supervisor = await createTestActor(e, {
-    name: 'Test QC supervisor',
-    roles: ['qc_supervisor'],
+    name: "Test QC supervisor",
+    roles: ["qc_supervisor"],
   });
   const reviewer = await createTestActor(e, {
-    name: 'Test QC reviewer',
-    roles: ['qc_reviewer'],
+    name: "Test QC reviewer",
+    roles: ["qc_reviewer"],
     supervisorId: supervisor.id,
   });
   const jar = await reviewer.signIn();
-  const r = await e.call(jar, 'GET', '/api/help/me');
+  const r = await e.call(jar, "GET", "/api/help/me");
   assert.equal(r.status, 200);
   assert.ok(Array.isArray(r.json.contacts) && r.json.topics.length > 0);
-  assert.equal((await e.call(jar, 'GET', '/api/help/changes')).status, 403);
+  assert.equal((await e.call(jar, "GET", "/api/help/changes")).status, 403);
 });

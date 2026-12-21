@@ -8,20 +8,20 @@
  * Data handled: synthetic public policy text; no database or external service.
  * Access: local tests only.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {readPolicyEvents} from '../portal/lib/policy_events.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readPolicyEvents } from "../portal/lib/policy_events.js";
 
 const stream = (...chunks: string[]) =>
   new ReadableStream<Uint8Array>({
     start(controller) {
       const encoder = new TextEncoder();
-      chunks.forEach(chunk => controller.enqueue(encoder.encode(chunk)));
+      chunks.forEach((chunk) => controller.enqueue(encoder.encode(chunk)));
       controller.close();
     },
   });
 
-test('policy stream delivers sources, progressive checked text, and the audited answer in order', async () => {
+test("policy stream delivers sources, progressive checked text, and the audited answer in order", async () => {
   const events: string[] = [];
   await readPolicyEvents(
     stream(
@@ -33,34 +33,34 @@ test('policy stream delivers sources, progressive checked text, and the audited 
     ),
     (event, data) => {
       events.push(event);
-      if (event === 'sources') assert.equal(data.passages?.[0].id, 'synthetic');
-      if (event === 'answer_delta')
-        assert.ok(data.text === 'Checked ' || data.text === 'sample answer');
-      if (event === 'answer')
-        assert.equal(data.answer, 'Checked sample answer');
+      if (event === "sources") assert.equal(data.passages?.[0].id, "synthetic");
+      if (event === "answer_delta")
+        assert.ok(data.text === "Checked " || data.text === "sample answer");
+      if (event === "answer")
+        assert.equal(data.answer, "Checked sample answer");
     },
   );
   assert.deepEqual(events, [
-    'sources',
-    'answer_delta',
-    'answer_delta',
-    'answer',
+    "sources",
+    "answer_delta",
+    "answer_delta",
+    "answer",
   ]);
 });
 
-test('policy stream rejects an incomplete final frame rather than presenting a finished answer', async () => {
+test("policy stream rejects an incomplete final frame rather than presenting a finished answer", async () => {
   await assert.rejects(
     readPolicyEvents(
       stream('event: answer\ndata: {"answer":"Incomplete"}'),
-      () => assert.fail('No complete event'),
+      () => assert.fail("No complete event"),
     ),
     /ended before/,
   );
 });
 
-test('policy stream rejects malformed data and preserves problem events', async () => {
+test("policy stream rejects malformed data and preserves problem events", async () => {
   await assert.rejects(
-    readPolicyEvents(stream('event: answer\ndata: not-json\n\n'), () => {}),
+    readPolicyEvents(stream("event: answer\ndata: not-json\n\n"), () => {}),
   );
   const events: string[] = [];
   await readPolicyEvents(
@@ -70,18 +70,18 @@ test('policy stream rejects malformed data and preserves problem events', async 
       assert.equal(data.status, 503);
     },
   );
-  assert.deepEqual(events, ['problem']);
+  assert.deepEqual(events, ["problem"]);
 });
 
-test('policy stream rejects invalid payload shapes before calling the UI', async () => {
+test("policy stream rejects invalid payload shapes before calling the UI", async () => {
   for (const payload of [
-    'null',
+    "null",
     '{"passages":"not an array"}',
     '{"passages":[{"id":7}]}',
   ]) {
     await assert.rejects(
       readPolicyEvents(stream(`event: sources\ndata: ${payload}\n\n`), () =>
-        assert.fail('Invalid event delivered'),
+        assert.fail("Invalid event delivered"),
       ),
       /invalid event/,
     );
@@ -90,24 +90,24 @@ test('policy stream rejects invalid payload shapes before calling the UI', async
     readPolicyEvents(
       stream(
         'event: sources\ndata: {"passages":[]}\n\n' +
-          'event: answer\ndata: {}\n\n',
+          "event: answer\ndata: {}\n\n",
       ),
-      event => {
-        if (event === 'answer') assert.fail('Incomplete answer delivered');
+      (event) => {
+        if (event === "answer") assert.fail("Incomplete answer delivered");
       },
     ),
     /invalid event/,
   );
-  for (const payload of [{}, {text: ''}, {text: 'x'.repeat(513)}]) {
+  for (const payload of [{}, { text: "" }, { text: "x".repeat(513) }]) {
     await assert.rejects(
       readPolicyEvents(
         stream(
           'event: sources\ndata: {"passages":[]}\n\n' +
             `event: answer_delta\ndata: ${JSON.stringify(payload)}\n\n`,
         ),
-        event => {
-          if (event === 'answer_delta')
-            assert.fail('Invalid progressive text delivered');
+        (event) => {
+          if (event === "answer_delta")
+            assert.fail("Invalid progressive text delivered");
         },
       ),
       /invalid event/,
@@ -116,13 +116,13 @@ test('policy stream rejects invalid payload shapes before calling the UI', async
   await assert.rejects(
     readPolicyEvents(
       stream('event: answer_delta\ndata: {"text":"out of order"}\n\n'),
-      () => assert.fail('Out-of-order answer text delivered'),
+      () => assert.fail("Out-of-order answer text delivered"),
     ),
     /events out of order/,
   );
 });
 
-test('policy stream preserves split UTF-8 characters', async () => {
+test("policy stream preserves split UTF-8 characters", async () => {
   const bytes = new TextEncoder().encode(
     'event: sources\ndata: {"passages":[{"id":"sample","label":"Policy café"}]}\n\n',
   );
@@ -133,14 +133,14 @@ test('policy stream preserves split UTF-8 characters', async () => {
     },
   });
   await readPolicyEvents(body, (_event, data) => {
-    assert.equal(data.passages?.[0].label, 'Policy café');
+    assert.equal(data.passages?.[0].label, "Policy café");
   });
 });
 
-test('policy stream reports a dropped connection and releases its reader', async () => {
+test("policy stream reports a dropped connection and releases its reader", async () => {
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.error(new Error('Connection lost'));
+      controller.error(new Error("Connection lost"));
     },
   });
   await assert.rejects(
@@ -151,12 +151,12 @@ test('policy stream reports a dropped connection and releases its reader', async
 });
 
 test(
-  'policy sources reach the caller while the answer stream is still open',
-  {timeout: 2000},
+  "policy sources reach the caller while the answer stream is still open",
+  { timeout: 2000 },
   async () => {
     const encoder = new TextEncoder();
     let markSourceSeen!: () => void;
-    const sourceSeen = new Promise<void>(resolve => {
+    const sourceSeen = new Promise<void>((resolve) => {
       markSourceSeen = resolve;
     });
     let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -169,12 +169,12 @@ test(
       },
     });
     const events: string[] = [];
-    const reading = readPolicyEvents(body, event => {
+    const reading = readPolicyEvents(body, (event) => {
       events.push(event);
-      if (event === 'sources') markSourceSeen();
+      if (event === "sources") markSourceSeen();
     });
     await sourceSeen;
-    assert.deepEqual(events, ['sources']);
+    assert.deepEqual(events, ["sources"]);
     controller.enqueue(
       encoder.encode(
         'event: answer\ndata: {"id":"sample","threadId":"sample-thread","mode":"retrieval_only","passages":[],"answer":null}\n\n',
@@ -182,6 +182,6 @@ test(
     );
     controller.close();
     await reading;
-    assert.deepEqual(events, ['sources', 'answer']);
+    assert.deepEqual(events, ["sources", "answer"]);
   },
 );

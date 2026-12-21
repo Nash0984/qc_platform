@@ -20,12 +20,12 @@ export interface FindingChoices {
 
 /** The numbers of the FNS-380-1 items a reviewer must choose, with the choice each one is read from. */
 const CHOSEN_ITEMS: [item: number, key: keyof FindingChoices][] = [
-  [12, 'elem'],
-  [13, 'nature'],
-  [14, 'cause'],
-  [17, 'discovery'],
-  [18, 'verified'],
-  [19, 'occurrence'],
+  [12, "elem"],
+  [13, "nature"],
+  [14, "cause"],
+  [17, "discovery"],
+  [18, "verified"],
+  [19, "occurrence"],
 ];
 
 /** The natures the chosen element allows, or every nature when no element is chosen or the element has no list of its own. */
@@ -54,12 +54,12 @@ export function itemsToChoose(
   nature: number | undefined,
 ): number[] {
   return CHOSEN_ITEMS.filter(
-    ([, key]) => (key === 'nature' ? nature : v[key]) === undefined,
+    ([, key]) => (key === "nature" ? nature : v[key]) === undefined,
   ).map(([item]) => item);
 }
 
 /** "items 13 and 17", "items 12, 13 and 19" or "item 14": the numbers in plain words. */
 export function itemsInWords(items: number[]): string {
   if (items.length === 1) return `item ${items[0]}`;
-  return `items ${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+  return `items ${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }

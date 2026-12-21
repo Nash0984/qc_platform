@@ -9,7 +9,7 @@
  * Data handled: writes the reference files (public policy sources and research files) under the cache folder; no personal data.
  * Access: none - the server calls it at start-up. It writes only inside the cache folder it is given.
  */
-import {randomBytes} from 'node:crypto';
+import { randomBytes } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
@@ -18,16 +18,16 @@ import {
   rename,
   rm,
   stat,
-} from 'node:fs/promises';
-import {join} from 'node:path';
-import {extract} from 'tar';
-import {DomainError} from '../domain/errors.js';
+} from "node:fs/promises";
+import { join } from "node:path";
+import { extract } from "tar";
+import { DomainError } from "../domain/errors.js";
 import {
   type BucketAccess,
   fetchReferenceArchive,
-} from './fetch_reference_archive.js';
-import type {ReferenceManifest} from './reference_manifest.js';
-import {verifyReferenceFiles} from './verify_reference_files.js';
+} from "./fetch_reference_archive.js";
+import type { ReferenceManifest } from "./reference_manifest.js";
+import { verifyReferenceFiles } from "./verify_reference_files.js";
 
 export interface InstallOptions {
   manifest: ReferenceManifest;
@@ -47,13 +47,13 @@ export interface InstalledReferenceData {
   downloaded: boolean;
 }
 
-function mismatchError(problems: {path: string; problem: string}[]) {
+function mismatchError(problems: { path: string; problem: string }[]) {
   const first = problems
     .slice(0, 5)
-    .map(p => `${p.path} (${p.problem})`)
-    .join(', ');
+    .map((p) => `${p.path} (${p.problem})`)
+    .join(", ");
   return new DomainError(
-    'reference_data_mismatch',
+    "reference_data_mismatch",
     `${problems.length} reference file(s) do not match the manifest, for example ${first}. Nothing was installed.`,
     500,
   );
@@ -73,11 +73,11 @@ async function removeOldWorkFolders(cacheDir: string, sha256: string) {
       continue;
     const path = join(cacheDir, name);
     const modified = await stat(path).then(
-      s => s.mtimeMs,
+      (s) => s.mtimeMs,
       () => Date.now(),
     );
     if (Date.now() - modified > STALE_WORK_MS)
-      await rm(path, {recursive: true, force: true});
+      await rm(path, { recursive: true, force: true });
   }
 }
 
@@ -91,32 +91,32 @@ async function withArchiveLock<T>(
   const deadline = Date.now() + 30_000;
   for (;;) {
     try {
-      const fh = await open(lockPath, 'wx');
+      const fh = await open(lockPath, "wx");
       await fh.close();
       break;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
       const modified = await stat(lockPath).then(
-        s => s.mtimeMs,
+        (s) => s.mtimeMs,
         () => Date.now(),
       );
       if (Date.now() - modified > STALE_WORK_MS) {
-        await rm(lockPath, {force: true});
+        await rm(lockPath, { force: true });
         continue;
       }
       if (Date.now() >= deadline)
         throw new DomainError(
-          'reference_data_lock_timeout',
-          'Timed out waiting for another start-up to finish installing reference data.',
+          "reference_data_lock_timeout",
+          "Timed out waiting for another start-up to finish installing reference data.",
           503,
         );
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
   try {
     return await work();
   } finally {
-    await rm(lockPath, {force: true});
+    await rm(lockPath, { force: true });
   }
 }
 
@@ -125,19 +125,19 @@ async function withArchiveLock<T>(
 export async function installReferenceData(
   options: InstallOptions,
 ): Promise<InstalledReferenceData> {
-  const {manifest, cacheDir} = options;
+  const { manifest, cacheDir } = options;
   const root = join(cacheDir, manifest.archive.sha256);
-  await mkdir(cacheDir, {recursive: true});
+  await mkdir(cacheDir, { recursive: true });
   await removeOldWorkFolders(cacheDir, manifest.archive.sha256);
 
   if ((await verifyReferenceFiles(root, manifest)).length === 0)
-    return {root, downloaded: false};
+    return { root, downloaded: false };
 
   const work = await mkdtemp(
     join(cacheDir, `${manifest.archive.sha256}.partial-`),
   );
-  const archiveFile = join(work, 'archive.tar.gz');
-  const unpacked = join(work, 'files');
+  const archiveFile = join(work, "archive.tar.gz");
+  const unpacked = join(work, "files");
   await mkdir(unpacked);
   try {
     await fetchReferenceArchive({
@@ -155,8 +155,8 @@ export async function installReferenceData(
       cwd: unpacked,
       strict: true,
       filter: (_path, entry) =>
-        'type' in entry &&
-        (entry.type === 'File' || entry.type === 'Directory'),
+        "type" in entry &&
+        (entry.type === "File" || entry.type === "Directory"),
     });
     const problems = await verifyReferenceFiles(unpacked, manifest);
     if (problems.length > 0) throw mismatchError(problems);
@@ -170,10 +170,10 @@ export async function installReferenceData(
         if ((await verifyReferenceFiles(root, manifest)).length === 0) return;
         const aside = join(
           cacheDir,
-          `${manifest.archive.sha256}.stale-${randomBytes(6).toString('hex')}`,
+          `${manifest.archive.sha256}.stale-${randomBytes(6).toString("hex")}`,
         );
         await rename(root, aside).catch((err: NodeJS.ErrnoException) => {
-          if (err.code !== 'ENOENT') throw err;
+          if (err.code !== "ENOENT") throw err;
         });
         try {
           await rename(unpacked, root);
@@ -181,11 +181,11 @@ export async function installReferenceData(
           if ((await verifyReferenceFiles(root, manifest)).length > 0)
             throw retry;
         }
-        await rm(aside, {recursive: true, force: true});
+        await rm(aside, { recursive: true, force: true });
       }
     });
-    return {root, downloaded: true};
+    return { root, downloaded: true };
   } finally {
-    await rm(work, {recursive: true, force: true});
+    await rm(work, { recursive: true, force: true });
   }
 }

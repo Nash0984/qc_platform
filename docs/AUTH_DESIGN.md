@@ -1,5 +1,5 @@
 ---
-description: 'How staff sign in, how the second sign-in step, sessions and the hourly identity provider check work, and which settings control them.'
+description: "How staff sign in, how the second sign-in step, sessions and the hourly identity provider check work, and which settings control them."
 ---
 
 # Authentication design

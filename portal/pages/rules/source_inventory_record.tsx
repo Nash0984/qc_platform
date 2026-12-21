@@ -8,8 +8,8 @@
  * Data handled: captured policy records and source provenance, rendered as text.
  * Access: the source-detail API independently requires sign-in and config:read.
  */
-import {useState, type FormEvent} from 'react';
-import {api, errText, has} from '@/lib/api';
+import { useState, type FormEvent } from "react";
+import { api, errText, has } from "@/lib/api";
 import type {
   CapturedRecord,
   CapturedRuleTestInfo,
@@ -17,16 +17,16 @@ import type {
   CapturedRuleSourceDetail,
   CapturedRuleSourceField,
   InventoryGlossaryEntry,
-} from './source_inventory_types';
-import {InventoryTerm} from './source_inventory_glossary';
+} from "./source_inventory_types";
+import { InventoryTerm } from "./source_inventory_glossary";
 
 const pretty = (value: unknown) =>
   JSON.stringify(value, null, 2) ?? String(value);
 const readableTerm = (value: string) =>
-  value.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  value.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
 const todayIso = () => {
   const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
 function SourceFieldList({
@@ -51,7 +51,7 @@ function SourceFieldList({
               className="min-w-0 rounded border p-2"
             >
               <dt className="break-all font-mono text-xs">
-                {field.path}{' '}
+                {field.path}{" "}
                 <span className="font-sans">
                   (
                   <InventoryTerm
@@ -77,7 +77,7 @@ function SourceFieldList({
   );
 }
 
-function SourceJson({title, value}: {title: string; value: unknown}) {
+function SourceJson({ title, value }: { title: string; value: unknown }) {
   return (
     <details className="min-w-0 rounded border p-3">
       <summary className="cursor-pointer font-semibold">{title}</summary>
@@ -103,22 +103,22 @@ export function SourceInventoryRecord({
   const [expanded, setExpanded] = useState(false);
   const [detail, setDetail] = useState<CapturedRuleSourceDetail | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [testInfo, setTestInfo] = useState<CapturedRuleTestInfo | null>(null);
   const [testInfoLoaded, setTestInfoLoaded] = useState(false);
   const [testInfoLoading, setTestInfoLoading] = useState(false);
-  const [testInfoError, setTestInfoError] = useState('');
-  const [testDate, setTestDate] = useState('');
+  const [testInfoError, setTestInfoError] = useState("");
+  const [testDate, setTestDate] = useState("");
   const [facts, setFacts] = useState<Record<string, string>>({});
   const [testSubmitting, setTestSubmitting] = useState(false);
-  const [testError, setTestError] = useState('');
+  const [testError, setTestError] = useState("");
   const [testResult, setTestResult] = useState<CapturedRuleTestResponse | null>(
     null,
   );
-  const [proposalReason, setProposalReason] = useState('');
+  const [proposalReason, setProposalReason] = useState("");
   const [proposalSubmitting, setProposalSubmitting] = useState(false);
-  const [proposalError, setProposalError] = useState('');
-  const [proposalId, setProposalId] = useState('');
+  const [proposalError, setProposalError] = useState("");
+  const [proposalId, setProposalId] = useState("");
   const [testedInputs, setTestedInputs] = useState<{
     rulesInForceOn: string;
     facts: Record<string, number | boolean>;
@@ -128,22 +128,22 @@ export function SourceInventoryRecord({
   const loadTestInfo = async () => {
     if (testInfoLoaded || testInfoLoading) return;
     setTestInfoLoading(true);
-    setTestInfoError('');
+    setTestInfoError("");
     try {
       const result = await api<CapturedRuleTestInfo>(
-        'GET',
+        "GET",
         `/api/rules/inventory/records/${encodeURIComponent(record.occurrenceId)}/test-info`,
       );
       setTestInfo(result);
       setTestInfoLoaded(true);
       if (result.testable) {
-        setTestDate(current => {
+        setTestDate((current) => {
           if (current) return current;
           return result.rule.sourceEffectiveFrom ?? todayIso();
         });
         setFacts(
           Object.fromEntries(
-            Object.keys(result.rule.inputTypes).map(name => [name, '']),
+            Object.keys(result.rule.inputTypes).map((name) => [name, ""]),
           ),
         );
       }
@@ -163,10 +163,10 @@ export function SourceInventoryRecord({
     void loadTestInfo();
     if (detail || loading) return;
     setLoading(true);
-    setError('');
+    setError("");
     try {
       const result = await api<CapturedRuleSourceDetail>(
-        'GET',
+        "GET",
         `/api/rules/inventory/records/${encodeURIComponent(record.occurrenceId)}`,
       );
       setDetail(result);
@@ -180,37 +180,37 @@ export function SourceInventoryRecord({
   const submitTest = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!testInfo?.testable) return;
-    setTestError('');
+    setTestError("");
     setTestResult(null);
     const submittedFacts: Record<string, number | boolean> = {};
     for (const [name, kind] of Object.entries(testInfo.rule.inputTypes)) {
-      const value = facts[name] ?? '';
-      if (kind === 'number') {
+      const value = facts[name] ?? "";
+      if (kind === "number") {
         const numberValue = Number(value);
-        if (value.trim() === '' || !Number.isSafeInteger(numberValue)) {
+        if (value.trim() === "" || !Number.isSafeInteger(numberValue)) {
           setTestError(`Enter a whole number for ${name}.`);
           return;
         }
         submittedFacts[name] = numberValue;
       } else {
-        if (value !== 'true' && value !== 'false') {
+        if (value !== "true" && value !== "false") {
           setTestError(`Choose true or false for ${name}.`);
           return;
         }
-        submittedFacts[name] = value === 'true';
+        submittedFacts[name] = value === "true";
       }
     }
     if (!testDate) {
-      setTestError('Choose the date to test.');
+      setTestError("Choose the date to test.");
       return;
     }
-    const requestInputs = {rulesInForceOn: testDate, facts: submittedFacts};
+    const requestInputs = { rulesInForceOn: testDate, facts: submittedFacts };
     setTestSubmitting(true);
     setTestResult(null);
-    setProposalError('');
+    setProposalError("");
     try {
       const result = await api<CapturedRuleTestResponse>(
-        'POST',
+        "POST",
         `/api/rules/inventory/records/${encodeURIComponent(record.occurrenceId)}/test`,
         requestInputs,
       );
@@ -233,9 +233,9 @@ export function SourceInventoryRecord({
     )
       return;
     setProposalSubmitting(true);
-    setProposalError('');
+    setProposalError("");
     try {
-      const result = await api<{id: string}>('POST', '/api/rule-changes', {
+      const result = await api<{ id: string }>("POST", "/api/rule-changes", {
         record: testInfo.proposal.record,
         reason: proposalReason.trim(),
       });
@@ -256,20 +256,20 @@ export function SourceInventoryRecord({
           value={record.program}
           glossary={glossary}
         />
-        ·{' '}
+        ·{" "}
         <InventoryTerm
           termKey={record.termKeys.jurisdiction}
           value={record.jurisdiction}
           glossary={glossary}
         />
-        ·{' '}
+        ·{" "}
         <InventoryTerm
           termKey={record.termKeys.kind}
           value={record.kind}
           displayValue={readableTerm(record.kind)}
           glossary={glossary}
         />
-        ·{' '}
+        ·{" "}
         <InventoryTerm
           termKey={record.termKeys.status}
           value={record.status}
@@ -277,14 +277,14 @@ export function SourceInventoryRecord({
         />
       </p>
       <p className="flex flex-wrap items-center gap-1">
-        Representation:{' '}
+        Representation:{" "}
         <InventoryTerm
           termKey={record.termKeys.representation}
           value={record.representation}
           displayValue={readableTerm(record.representation)}
           glossary={glossary}
         />
-        . Source-declared product:{' '}
+        . Source-declared product:{" "}
         {record.sourceDeclaredProduct && record.termKeys.product ? (
           <InventoryTerm
             termKey={record.termKeys.product}
@@ -292,7 +292,7 @@ export function SourceInventoryRecord({
             glossary={glossary}
           />
         ) : (
-          'not specified'
+          "not specified"
         )}
         .
       </p>
@@ -302,20 +302,20 @@ export function SourceInventoryRecord({
         label remains {record.program}.
       </p>
       <p>
-        Tax year declared in source:{' '}
-        {record.declaredTaxYear ?? 'Unknown / not recorded'}
+        Tax year declared in source:{" "}
+        {record.declaredTaxYear ?? "Unknown / not recorded"}
       </p>
       <p>
-        Effective {record.effective.from ?? 'date not recorded'} through{' '}
-        {record.effective.to ?? 'open ended'}
+        Effective {record.effective.from ?? "date not recorded"} through{" "}
+        {record.effective.to ?? "open ended"}
       </p>
       <p className="break-all">
         {record.locator}#{record.jsonPointer}
       </p>
       <p>
         {record.matchesInstalledPayload
-          ? 'Exact payload also present in this runtime'
-          : 'No exact payload match in this runtime'}
+          ? "Exact payload also present in this runtime"
+          : "No exact payload match in this runtime"}
         . Inspection: {record.inspection}.
       </p>
       <p className="break-all font-mono text-xs">
@@ -335,12 +335,12 @@ export function SourceInventoryRecord({
         disabled={loading}
       >
         {loading
-          ? 'Loading source record…'
+          ? "Loading source record…"
           : expanded
-            ? 'Hide full source record'
+            ? "Hide full source record"
             : error
-              ? 'Retry source record'
-              : 'Show citation, logic, and full record'}
+              ? "Retry source record"
+              : "Show citation, logic, and full record"}
       </button>
       <section
         id={panelId}
@@ -394,7 +394,7 @@ export function SourceInventoryRecord({
                   <div>
                     <dt className="font-semibold">Source file SHA-256</dt>
                     <dd className="break-all font-mono">
-                      {detail.sourceSha256 ?? 'Not recorded'}
+                      {detail.sourceSha256 ?? "Not recorded"}
                     </dd>
                   </div>
                   <div>
@@ -464,7 +464,7 @@ export function SourceInventoryRecord({
                     className="usa-button usa-button--outline min-h-11"
                     onClick={() => void loadTestInfo()}
                   >
-                    {testInfoError ? 'Retry test details' : 'Load test details'}
+                    {testInfoError ? "Retry test details" : "Load test details"}
                   </button>
                 )}
               </div>
@@ -507,9 +507,9 @@ export function SourceInventoryRecord({
                         {testInfo.rule.title} · {testInfo.rule.program}
                       </dd>
                       <dd className="break-words text-muted-foreground">
-                        Program mapping:{' '}
+                        Program mapping:{" "}
                         {testInfo.proposal.programMapping.mappingStatus ===
-                        'mapped'
+                        "mapped"
                           ? `${testInfo.proposal.programMapping.canonicalProgram} (${testInfo.proposal.programMapping.mappingBasis})`
                           : testInfo.proposal.programMapping.canonicalProgram}
                       </dd>
@@ -530,10 +530,10 @@ export function SourceInventoryRecord({
                       <dt className="font-semibold">Source effective dates</dt>
                       <dd className="mt-1 break-words">
                         {testInfo.rule.sourceEffectiveFrom ??
-                          'Start date not recorded'}
-                        {' — '}
+                          "Start date not recorded"}
+                        {" — "}
                         {testInfo.rule.sourceEffectiveTo ??
-                          'End date not recorded'}
+                          "End date not recorded"}
                       </dd>
                     </div>
                     <div className="min-w-0 sm:col-span-2">
@@ -549,7 +549,7 @@ export function SourceInventoryRecord({
                   </dl>
                   <form
                     className="mt-4 space-y-4"
-                    onSubmit={event => void submitTest(event)}
+                    onSubmit={(event) => void submitTest(event)}
                   >
                     <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
@@ -565,16 +565,16 @@ export function SourceInventoryRecord({
                           type="date"
                           required
                           value={testDate}
-                          onChange={event => setTestDate(event.target.value)}
+                          onChange={(event) => setTestDate(event.target.value)}
                         />
                         <p className="mt-1 text-xs text-muted-foreground">
-                          The selected date is only a test input. Source period:{' '}
-                          {testInfo.rule.sourceEffectiveFrom ?? 'not recorded'}{' '}
-                          to {testInfo.rule.sourceEffectiveTo ?? 'not recorded'}
+                          The selected date is only a test input. Source period:{" "}
+                          {testInfo.rule.sourceEffectiveFrom ?? "not recorded"}{" "}
+                          to {testInfo.rule.sourceEffectiveTo ?? "not recorded"}
                           .
                           {(!testInfo.rule.sourceEffectiveFrom ||
                             !testInfo.rule.sourceEffectiveTo) &&
-                            ' At least one source effective date is not recorded; this date does not fill that evidence gap.'}
+                            " At least one source effective date is not recorded; this date does not fill that evidence gap."}
                         </p>
                       </div>
                       <div className="min-w-0">
@@ -591,21 +591,21 @@ export function SourceInventoryRecord({
                                   htmlFor={`${panelId}-fact-${index}`}
                                   className="mb-1 block break-words font-medium"
                                 >
-                                  {name}{' '}
+                                  {name}{" "}
                                   <span className="font-normal text-muted-foreground">
                                     ({kind})
                                   </span>
                                 </label>
-                                {kind === 'number' ? (
+                                {kind === "number" ? (
                                   <input
                                     id={`${panelId}-fact-${index}`}
                                     className="usa-input min-h-11 w-full"
                                     type="number"
                                     step="1"
                                     required
-                                    value={facts[name] ?? ''}
-                                    onChange={event =>
-                                      setFacts(current => ({
+                                    value={facts[name] ?? ""}
+                                    onChange={(event) =>
+                                      setFacts((current) => ({
                                         ...current,
                                         [name]: event.target.value,
                                       }))
@@ -616,9 +616,9 @@ export function SourceInventoryRecord({
                                     id={`${panelId}-fact-${index}`}
                                     className="usa-select min-h-11 w-full"
                                     required
-                                    value={facts[name] ?? ''}
-                                    onChange={event =>
-                                      setFacts(current => ({
+                                    value={facts[name] ?? ""}
+                                    onChange={(event) =>
+                                      setFacts((current) => ({
                                         ...current,
                                         [name]: event.target.value,
                                       }))
@@ -655,8 +655,8 @@ export function SourceInventoryRecord({
                       disabled={testSubmitting}
                     >
                       {testSubmitting
-                        ? 'Evaluating captured rule…'
-                        : 'Run test only'}
+                        ? "Evaluating captured rule…"
+                        : "Run test only"}
                     </button>
                   </form>
                   {testResult && testedInputs && (
@@ -674,11 +674,11 @@ export function SourceInventoryRecord({
                         </span>
                       </div>
                       <p className="mt-2 text-sm">
-                        Test date:{' '}
+                        Test date:{" "}
                         <span className="font-mono">
                           {testedInputs.rulesInForceOn}
                         </span>
-                        {' · '}date basis: {testResult.testDateBasis}
+                        {" · "}date basis: {testResult.testDateBasis}
                       </p>
                       <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
                         <div className="min-w-0">
@@ -738,7 +738,7 @@ export function SourceInventoryRecord({
                           Evidence bound to this test
                         </p>
                         <p className="mt-1 break-all">
-                          {testResult.evidence.sourceId} ·{' '}
+                          {testResult.evidence.sourceId} ·{" "}
                           {testResult.evidence.locator}#
                           {testResult.evidence.jsonPointer}
                         </p>
@@ -746,12 +746,12 @@ export function SourceInventoryRecord({
                           Content SHA-256: {testResult.evidence.contentSha256}
                         </p>
                         <p className="mt-1">
-                          Source effective period:{' '}
+                          Source effective period:{" "}
                           {testResult.evidence.sourceEffectiveFrom ??
-                            'not recorded'}
-                          {' — '}
+                            "not recorded"}
+                          {" — "}
                           {testResult.evidence.sourceEffectiveTo ??
-                            'not recorded'}
+                            "not recorded"}
                         </p>
                       </div>
                       <p className="mt-3 text-sm text-muted-foreground">
@@ -762,7 +762,7 @@ export function SourceInventoryRecord({
                       </p>
                     </section>
                   )}
-                  {has('param:propose') && (
+                  {has("param:propose") && (
                     <section
                       aria-labelledby={`${panelId}-proposal-heading`}
                       className="mt-5 min-w-0 rounded-md border p-3 sm:p-5"
@@ -785,7 +785,7 @@ export function SourceInventoryRecord({
                           role="status"
                           className="mt-3 rounded border p-3 text-sm"
                         >
-                          This source cannot be proposed yet:{' '}
+                          This source cannot be proposed yet:{" "}
                           {testInfo.proposal.reason}
                         </p>
                       ) : proposalId ? (
@@ -800,18 +800,18 @@ export function SourceInventoryRecord({
                       ) : testResult ? (
                         <form
                           className="mt-3 space-y-3"
-                          onSubmit={event => void submitProposal(event)}
+                          onSubmit={(event) => void submitProposal(event)}
                         >
                           <p className="break-all text-sm">
-                            The source date is{' '}
+                            The source date is{" "}
                             {testInfo.rule.sourceEffectiveFrom}; program label
-                            maps to{' '}
+                            maps to{" "}
                             {testInfo.proposal.programMapping.canonicalProgram}
-                            {'. Source: '}
+                            {". Source: "}
                             {testInfo.rule.sourceId}
-                            {'#'}
+                            {"#"}
                             {testInfo.rule.jsonPointer}
-                            {'.'}
+                            {"."}
                           </p>
                           <label
                             htmlFor={`${panelId}-proposal-reason`}
@@ -825,7 +825,7 @@ export function SourceInventoryRecord({
                             minLength={5}
                             maxLength={2000}
                             value={proposalReason}
-                            onChange={event =>
+                            onChange={(event) =>
                               setProposalReason(event.target.value)
                             }
                             disabled={proposalSubmitting}
@@ -849,8 +849,8 @@ export function SourceInventoryRecord({
                             }
                           >
                             {proposalSubmitting
-                              ? 'Creating proposal…'
-                              : 'Create rule proposal'}
+                              ? "Creating proposal…"
+                              : "Create rule proposal"}
                           </button>
                         </form>
                       ) : (

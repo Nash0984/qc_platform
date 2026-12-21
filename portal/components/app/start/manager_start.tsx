@@ -20,10 +20,10 @@ import {
   supervisoryReviewQueue,
   type Case,
   type HitlTask,
-} from '@/lib/api';
-import {inSentence, plural, supervisoryReviewStage} from '@/lib/terms';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+} from "@/lib/api";
+import { inSentence, plural, supervisoryReviewStage } from "@/lib/terms";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   CaseRow,
   DueChip,
@@ -33,15 +33,15 @@ import {
   PageHead,
   Panel,
   Stat,
-} from '@/components/app/bits';
-import {canCases} from '@/components/app/shell';
-import {RoleWorkAreas} from '@/components/app/role_work_areas';
-import {RoleResponsibilities} from '@/components/app/role_responsibilities';
-import {NextStepCard, nextStepEnv} from '@/components/app/start/next_step';
-import {nextStep} from '@/lib/next_step';
-import {earliestFirst, firstCases, moreNotShown} from '@/lib/reviewer_start';
-import {StartCaseRow} from '@/components/app/start/case_row';
-import {UNIT_GROUP_LIMIT, groupUnitWork} from '@/lib/manager_start';
+} from "@/components/app/bits";
+import { canCases } from "@/components/app/shell";
+import { RoleWorkAreas } from "@/components/app/role_work_areas";
+import { RoleResponsibilities } from "@/components/app/role_responsibilities";
+import { NextStepCard, nextStepEnv } from "@/components/app/start/next_step";
+import { nextStep } from "@/lib/next_step";
+import { earliestFirst, firstCases, moreNotShown } from "@/lib/reviewer_start";
+import { StartCaseRow } from "@/components/app/start/case_row";
+import { UNIT_GROUP_LIMIT, groupUnitWork } from "@/lib/manager_start";
 
 /** One group of the unit's cases: a heading with the number of cases, the first few cases and what to do when there are none. */
 function UnitGroup({
@@ -57,18 +57,18 @@ function UnitGroup({
   empty: string;
   go: (to: string) => void;
 }) {
-  const {shown, more} = firstCases(cases, UNIT_GROUP_LIMIT);
+  const { shown, more } = firstCases(cases, UNIT_GROUP_LIMIT);
   return (
     <section aria-labelledby={id} className="mt-5">
       <h3 id={id} className="mb-1 text-base font-bold">
-        {title}{' '}
-        <span className="font-normal">({plural(cases.length, 'case')})</span>
+        {title}{" "}
+        <span className="font-normal">({plural(cases.length, "case")})</span>
       </h3>
       {shown.length === 0 ? (
         <p className="m-0 text-sm text-muted-foreground">{empty}</p>
       ) : (
         <ul className="divide-y">
-          {shown.map(c => (
+          {shown.map((c) => (
             <li key={c.id}>
               <StartCaseRow c={c} go={go} />
             </li>
@@ -84,12 +84,12 @@ function UnitGroup({
   );
 }
 
-export function ManagerStart({go}: {go: (to: string) => void}) {
-  const cases = useApi<Case[]>(canCases() ? '/api/cases' : null);
-  const tasks = useApi<HitlTask[]>(has('case:clear') ? '/api/hitl' : null);
-  const canRules = hasAny('config:read', 'param:propose');
+export function ManagerStart({ go }: { go: (to: string) => void }) {
+  const cases = useApi<Case[]>(canCases() ? "/api/cases" : null);
+  const tasks = useApi<HitlTask[]>(has("case:clear") ? "/api/hitl" : null);
+  const canRules = hasAny("config:read", "param:propose");
   const changes = useApi<unknown[]>(
-    canRules ? '/api/rule-changes?status=proposed' : null,
+    canRules ? "/api/rule-changes?status=proposed" : null,
   );
   const how = useApi<{
     roles: Record<
@@ -97,10 +97,10 @@ export function ManagerStart({go}: {go: (to: string) => void}) {
       {
         kind: string;
         label: string;
-        duties: {text: string; source: string}[];
+        duties: { text: string; source: string }[];
       }
     >;
-  }>('/api/how-it-works');
+  }>("/api/how-it-works");
   if (cases.loading || tasks.loading) return <Loading />;
   if (cases.error) return <ErrorBox e={cases.error} />;
   const all = cases.data ?? [];
@@ -112,7 +112,7 @@ export function ManagerStart({go}: {go: (to: string) => void}) {
   const shownWaiting = firstCases(waiting, UNIT_GROUP_LIMIT);
   const late = unit.open.filter(isLate).length;
   const soon = unit.open.filter(isDueSoon).length;
-  const openNote = `of ${plural(unit.open.length, 'open case')}`;
+  const openNote = `of ${plural(unit.open.length, "open case")}`;
   const step = nextStep(
     {
       open: unit.open,
@@ -132,7 +132,7 @@ export function ManagerStart({go}: {go: (to: string) => void}) {
       <PageHead
         featured
         title="Home"
-        sub={`Welcome, ${S.me!.user!.name.split(' ')[0]}`}
+        sub={`Welcome, ${S.me!.user!.name.split(" ")[0]}`}
       />
       <NextStepCard step={step} go={go} />
       <div className="mb-6">
@@ -140,7 +140,7 @@ export function ManagerStart({go}: {go: (to: string) => void}) {
           title="Unit work"
           hint={`Open cases in your unit, plus cases with no reviewer, which all supervisors share. Earliest due date first. The limit for a final decision is ${S.ref!.dispositionDays} days.`}
           actions={
-            <Button variant="outline" size="sm" onClick={() => go('/cases')}>
+            <Button variant="outline" size="sm" onClick={() => go("/cases")}>
               See all cases
             </Button>
           }
@@ -149,18 +149,18 @@ export function ManagerStart({go}: {go: (to: string) => void}) {
             <Stat
               label="Open cases"
               value={unit.open.length}
-              note={`${plural(unit.open.length - unit.atReview.length, 'case')} listed below, ${plural(unit.atReview.length, 'case')} at ${review}`}
+              note={`${plural(unit.open.length - unit.atReview.length, "case")} listed below, ${plural(unit.atReview.length, "case")} at ${review}`}
             />
             <Stat
-              label={`Due within ${plural(dueSoonDays(), 'day')}`}
+              label={`Due within ${plural(dueSoonDays(), "day")}`}
               value={soon}
-              tone={soon ? 'warn' : undefined}
+              tone={soon ? "warn" : undefined}
               note={openNote}
             />
             <Stat
               label={`Past the ${S.ref!.dispositionDays}-day limit`}
               value={late}
-              tone={late ? 'bad' : undefined}
+              tone={late ? "bad" : undefined}
               note={openNote}
             />
           </div>
@@ -196,13 +196,13 @@ export function ManagerStart({go}: {go: (to: string) => void}) {
           )}
         </Panel>
       </div>
-      {has('case:clear') && (
+      {has("case:clear") && (
         <div className="mb-6">
           <Panel
             title={`Waiting for ${review}`}
             hint="Completed cases from your unit. Clear each case or return it to its reviewer. A case you reviewed yourself is not listed."
             actions={
-              <Button variant="outline" size="sm" onClick={() => go('/review')}>
+              <Button variant="outline" size="sm" onClick={() => go("/review")}>
                 Open {review}
               </Button>
             }
@@ -216,7 +216,7 @@ export function ManagerStart({go}: {go: (to: string) => void}) {
             ) : (
               <>
                 <p className="mb-2 text-sm font-bold">
-                  {plural(waiting.length, 'case')} waiting
+                  {plural(waiting.length, "case")} waiting
                 </p>
                 {shownWaiting.shown.length === 0 ? (
                   <Empty>
@@ -225,14 +225,14 @@ export function ManagerStart({go}: {go: (to: string) => void}) {
                   </Empty>
                 ) : (
                   <ul className="divide-y">
-                    {shownWaiting.shown.map(t => (
+                    {shownWaiting.shown.map((t) => (
                       <li key={t.id}>
                         <CaseRow
                           onOpen={() =>
                             go(
                               t.caseId
                                 ? `/case/${t.caseId}?from=workspace`
-                                : '/review',
+                                : "/review",
                             )
                           }
                         >
@@ -241,10 +241,10 @@ export function ManagerStart({go}: {go: (to: string) => void}) {
                             <div className="text-xs text-muted-foreground">
                               {t.reviewerName
                                 ? `Reviewer ${t.reviewerName}`
-                                : 'No reviewer'}
+                                : "No reviewer"}
                               {t.due && (
                                 <>
-                                  {' · '}
+                                  {" · "}
                                   <span className="whitespace-nowrap">
                                     due {fmtD(t.due)}
                                   </span>

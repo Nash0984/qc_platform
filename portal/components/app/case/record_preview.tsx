@@ -8,9 +8,9 @@
  * Data handled: Household schedule items by person number (age, employment, income, resources and citizenship status, with no name, SSN, date of birth or address) and the disposition; not stored in the browser.
  * Access: Needs a case read permission; the server builds the record and enforces access.
  */
-import {S, money, fmtD, fmtM} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {ErrorBox, Loading, Panel} from '@/components/app/bits';
+import { S, money, fmtD, fmtM } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { ErrorBox, Loading, Panel } from "@/components/app/bits";
 import {
   Table,
   TableBody,
@@ -18,7 +18,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   HOUSEHOLD_FIELDS,
   INCOME_AMOUNT_LABEL,
@@ -30,9 +30,9 @@ import {
   plain,
   recordText,
   type ScheduleField,
-} from '../../../../shared/fns380_schedule_fields.js';
-import {TERMS, fmtLong} from '@/lib/terms';
-import {FIND} from '@/components/app/case/waterfall';
+} from "../../../../shared/fns380_schedule_fields.js";
+import { TERMS, fmtLong } from "@/lib/terms";
+import { FIND } from "@/components/app/case/waterfall";
 
 /** The case record preview as /api/cases/:id/record sends it. Money is whole dollars, as the record holds it. */
 interface RecordData {
@@ -61,37 +61,37 @@ interface RecordData {
 }
 /** Whole dollars as the record holds them. */
 const dollars = (n: number | null) =>
-  n === null ? 'Not recorded' : money(n * 100);
+  n === null ? "Not recorded" : money(n * 100);
 /** The record's finding items, by FNS-380-1 item number. */
 const RECORD_FINDING_ITEMS: [string, string][] = [
-  ['item12_element', 'Item 12, element'],
-  ['item13_nature', 'Item 13, nature'],
-  ['item14_cause', 'Item 14, cause'],
-  ['item15_finding', 'Item 15, finding'],
-  ['item16_amount', 'Item 16, amount'],
-  ['item17_discovery', 'Item 17, discovery'],
-  ['item18_verified', 'Item 18, verified'],
-  ['item19_occurrence', 'Item 19, occurrence'],
+  ["item12_element", "Item 12, element"],
+  ["item13_nature", "Item 13, nature"],
+  ["item14_cause", "Item 14, cause"],
+  ["item15_finding", "Item 15, finding"],
+  ["item16_amount", "Item 16, amount"],
+  ["item17_discovery", "Item 17, discovery"],
+  ["item18_verified", "Item 18, verified"],
+  ["item19_occurrence", "Item 19, occurrence"],
 ];
 
 /** One schedule item as the record preview shows it: a code with its words, a date, whole dollars or a number. A blank is "Not recorded". */
 const itemText = (f: ScheduleField, v: unknown): string => {
   if (v === null || v === undefined) return recordText(null);
-  if (f.kind === 'code')
-    return `${plain(v)} ${S.ref!.SCHEDULE.lists[f.list!]?.[plain(v)] ?? ''}`.trim();
-  if (f.kind === 'date') return fmtD(plain(v));
-  if (f.kind === 'dollars' && typeof v === 'number') return money(v * 100);
+  if (f.kind === "code")
+    return `${plain(v)} ${S.ref!.SCHEDULE.lists[f.list!]?.[plain(v)] ?? ""}`.trim();
+  if (f.kind === "date") return fmtD(plain(v));
+  if (f.kind === "dollars" && typeof v === "number") return money(v * 100);
   return plain(v);
 };
 const incomeTypeText = (v: unknown) =>
   v === null || v === undefined
     ? recordText(null)
-    : `${plain(v)} ${S.ref!.SCHEDULE.lists.incomeType[plain(v)] ?? ''}`.trim();
+    : `${plain(v)} ${S.ref!.SCHEDULE.lists.incomeType[plain(v)] ?? ""}`.trim();
 const incomeAmountText = (v: unknown) =>
-  typeof v === 'number' ? money(v * 100) : recordText(v);
+  typeof v === "number" ? money(v * 100) : recordText(v);
 
-export function RecordPreview({id}: {id: string}) {
-  const {data, error, loading} = useApi<{record: RecordData}>(
+export function RecordPreview({ id }: { id: string }) {
+  const { data, error, loading } = useApi<{ record: RecordData }>(
     `/api/cases/${id}/record`,
   );
   if (loading) return <Loading />;
@@ -99,26 +99,26 @@ export function RecordPreview({id}: {id: string}) {
   const r = data?.record;
   if (!r) return <Loading />;
   const rows: [string, string][] = [
-    ['Review number', r.review_no],
-    ['Case number', r.case_number],
-    ['Sample month', fmtM(r.sample_month)],
-    ['Case type', r.review_type],
+    ["Review number", r.review_no],
+    ["Case number", r.case_number],
+    ["Sample month", fmtM(r.sample_month)],
+    ["Case type", r.review_type],
     [
-      'Item 7, disposition',
+      "Item 7, disposition",
       r.item7_disposition === null
-        ? 'Not recorded'
-        : `${r.item7_disposition} ${S.ref!.DISP[r.item7_disposition] ?? ''}`.trim(),
+        ? "Not recorded"
+        : `${r.item7_disposition} ${S.ref!.DISP[r.item7_disposition] ?? ""}`.trim(),
     ],
     [
-      'Item 8, finding',
+      "Item 8, finding",
       r.item8_finding === null
-        ? 'Not recorded'
-        : `${r.item8_finding} ${r.item8_finding === 1 ? 'Correct' : (FIND[r.item8_finding] ?? '')}`.trim(),
+        ? "Not recorded"
+        : `${r.item8_finding} ${r.item8_finding === 1 ? "Correct" : (FIND[r.item8_finding] ?? "")}`.trim(),
     ],
-    ['Item 9, allotment under review', dollars(r.item9_allotment_under_review)],
-    ['Item 10, error amount', dollars(r.item10_error_amount)],
+    ["Item 9, allotment under review", dollars(r.item9_allotment_under_review)],
+    ["Item 10, error amount", dollars(r.item10_error_amount)],
     [
-      'Item 11, case classification',
+      "Item 11, case classification",
       itemText(
         HOUSEHOLD_FIELDS.caseClassification,
         r.item11_case_classification,
@@ -130,19 +130,19 @@ export function RecordPreview({id}: {id: string}) {
       dollars(r.ew_recomputed_allotment),
     ],
     [
-      'Allotment test (item 71)',
+      "Allotment test (item 71)",
       r.item71_allotment_test === null
-        ? 'Not needed'
+        ? "Not needed"
         : String(r.item71_allotment_test),
     ],
-    ['Due', fmtLong(r.due_by)],
+    ["Due", fmtLong(r.due_by)],
     [
-      'Cleared by',
-      r.cleared_by ? (r.cleared_by_name ?? 'A supervisor') : 'Not cleared yet',
+      "Cleared by",
+      r.cleared_by ? (r.cleared_by_name ?? "A supervisor") : "Not cleared yet",
     ],
     [
-      'Sent to the Federal office',
-      r.transmitted_at ? fmtLong(r.transmitted_at) : 'Not sent yet',
+      "Sent to the Federal office",
+      r.transmitted_at ? fmtLong(r.transmitted_at) : "Not sent yet",
     ],
   ];
   return (
@@ -173,7 +173,7 @@ export function RecordPreview({id}: {id: string}) {
                 <TableRow key={i}>
                   {RECORD_FINDING_ITEMS.map(([k]) => (
                     <TableCell key={k} className="mono">
-                      {k === 'item16_amount' ? dollars(f[k]) : f[k]}
+                      {k === "item16_amount" ? dollars(f[k]) : f[k]}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -191,8 +191,8 @@ export function RecordPreview({id}: {id: string}) {
       </h3>
       <dl className="mt-2 grid grid-cols-[minmax(12rem,auto)_1fr] gap-x-4 gap-y-1 text-sm">
         {(Object.values(HOUSEHOLD_FIELDS) as ScheduleField[])
-          .filter(f => f.item !== '11')
-          .map(f => (
+          .filter((f) => f.item !== "11")
+          .map((f) => (
             <div key={f.preview} className="contents">
               <dt className="text-muted-foreground">
                 Item {f.item}, {f.label}
@@ -213,10 +213,10 @@ export function RecordPreview({id}: {id: string}) {
                   [
                     MEMBER_FIELDS.personNumber,
                     ...Object.values(MEMBER_FIELDS).filter(
-                      f => f.item !== '46',
+                      (f) => f.item !== "46",
                     ),
                   ] as ScheduleField[]
-                ).map(f => (
+                ).map((f) => (
                   <TableHead key={f.preview}>
                     Item {f.item}, {f.label}
                   </TableHead>
@@ -230,10 +230,10 @@ export function RecordPreview({id}: {id: string}) {
                     [
                       MEMBER_FIELDS.personNumber,
                       ...Object.values(MEMBER_FIELDS).filter(
-                        f => f.item !== '46',
+                        (f) => f.item !== "46",
                       ),
                     ] as ScheduleField[]
-                  ).map(f => (
+                  ).map((f) => (
                     <TableCell key={f.preview} className="mono">
                       {itemText(f, m[f.preview])}
                     </TableCell>
@@ -275,7 +275,7 @@ export function RecordPreview({id}: {id: string}) {
                   <TableCell className="mono">
                     {String(row[INCOME_PERSON_FIELD.preview])}
                   </TableCell>
-                  {INCOME_SOURCE_FIELDS.flatMap(f => [
+                  {INCOME_SOURCE_FIELDS.flatMap((f) => [
                     <TableCell key={f.type.preview} className="mono">
                       {incomeTypeText(row[f.type.preview])}
                     </TableCell>,
@@ -299,7 +299,7 @@ export function RecordPreview({id}: {id: string}) {
             Still missing, or does not fit the case
           </h3>
           <ul className="mt-2 list-disc pl-5 text-sm">
-            {r.schedule_problems.map(p => (
+            {r.schedule_problems.map((p) => (
               <li key={p}>{p}</li>
             ))}
           </ul>
@@ -308,8 +308,8 @@ export function RecordPreview({id}: {id: string}) {
       <p className="mt-3 text-xs text-muted-foreground">
         The FNS-380-1 record layout is not verified, and the Federal upload file
         does not carry the household schedule yet. Item 8, item 10 and items 12
-        to 19 follow the Handbook code tables. Not collected:{' '}
-        {NOT_COLLECTED.map(([n, why]) => `item ${n} (${why})`).join(' ')}
+        to 19 follow the Handbook code tables. Not collected:{" "}
+        {NOT_COLLECTED.map(([n, why]) => `item ${n} (${why})`).join(" ")}
       </p>
     </Panel>
   );

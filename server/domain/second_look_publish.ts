@@ -9,7 +9,7 @@
  * Data handled: rule text and counts only; no case data.
  * Access: none - a release step run from the command line. Lists with seeded labels are refused for the live delivery folder.
  */
-import {createHash} from 'node:crypto';
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -17,36 +17,36 @@ import {
   renameSync,
   rmSync,
   writeFileSync,
-} from 'node:fs';
-import {join, resolve} from 'node:path';
+} from "node:fs";
+import { join, resolve } from "node:path";
 import {
   elementListFile,
   isElementCode,
   type ElementModel,
-} from './second_look_elements.js';
-import {runningCodeSha256, SECOND_LOOK_DIR} from './second_look_rules.js';
-import type {TrainResult} from './second_look_train.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+} from "./second_look_elements.js";
+import { runningCodeSha256, SECOND_LOOK_DIR } from "./second_look_rules.js";
+import type { TrainResult } from "./second_look_train.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 const NAME = /^learned_[a-z0-9_]{1,60}\.csv$/;
 const sha = (b: string | Buffer) =>
-  createHash('sha256').update(b).digest('hex');
+  createHash("sha256").update(b).digest("hex");
 const fixed = (n: number, d: number) => n.toFixed(d);
 const cell = (s: string) => `"${s.replace(/"/g, '""')}"`;
 
 export function learnedCsv(r: TrainResult): string {
   const head = [
-    'rank',
-    'role',
-    'rule',
-    'hh',
-    'pool',
-    'precision_train',
-    'precision_train_lcb',
-    'dollars_per_flag_train',
-    'n_flagged_state',
+    "rank",
+    "role",
+    "rule",
+    "hh",
+    "pool",
+    "precision_train",
+    "precision_train_lcb",
+    "dollars_per_flag_train",
+    "n_flagged_state",
   ];
-  const rows = r.list.rules.map(x =>
+  const rows = r.list.rules.map((x) =>
     [
       x.rank,
       cell(x.role),
@@ -57,9 +57,9 @@ export function learnedCsv(r: TrainResult): string {
       fixed(x.precisionTrainLcb, 6),
       fixed(x.dollarsPerFlagTrain, 2),
       x.nFlaggedState,
-    ].join(','),
+    ].join(","),
   );
-  return [head.map(cell).join(','), ...rows].join('\n') + '\n';
+  return [head.map(cell).join(","), ...rows].join("\n") + "\n";
 }
 
 export interface PublishedLearned {
@@ -80,40 +80,40 @@ export function publishLearned(
   elementCode?: string,
 ): PublishedLearned {
   if (!NAME.test(file))
-    throw new Error('learned list file names look like learned_name.csv');
-  if (r.card.provenance === 'public_reference')
+    throw new Error("learned list file names look like learned_name.csv");
+  if (r.card.provenance === "public_reference")
     throw new Error(
-      'Public-reference hypotheses cannot be published as agency candidates. Evaluate them on the agency’s own closed random QC reviews through the local training workflow.',
+      "Public-reference hypotheses cannot be published as agency candidates. Evaluate them on the agency’s own closed random QC reviews through the local training workflow.",
     );
   if (!r.list.rules.length)
-    throw new Error('nothing to publish: the learner kept no rules');
+    throw new Error("nothing to publish: the learner kept no rules");
   if (
     elementCode !== undefined &&
     (!isElementCode(elementCode) ||
       !new RegExp(`^learned_el${elementCode}_[a-f0-9]{32}\\.csv$`).test(file))
   )
     throw new Error(
-      'element candidate file must identify its code and unique run',
+      "element candidate file must identify its code and unique run",
     );
   if (
-    r.card.provenance === 'seeded' &&
+    r.card.provenance === "seeded" &&
     resolve(dir) === resolve(SECOND_LOOK_DIR)
   )
     throw new Error(
-      'seeded labels cannot be published into the live delivery folder',
+      "seeded labels cannot be published into the live delivery folder",
     );
-  mkdirSync(join(dir, 'lists'), {recursive: true});
-  mkdirSync(join(dir, 'cards'), {recursive: true});
+  mkdirSync(join(dir, "lists"), { recursive: true });
+  mkdirSync(join(dir, "cards"), { recursive: true });
   // Atomic mkdir is a cross-process exclusion primitive. A busy publisher is
   // reported explicitly; never delete someone else's lock or replace a manifest.
-  const lock = join(dir, '.publish.lock');
+  const lock = join(dir, ".publish.lock");
   mkdirSync(lock);
   try {
     const code = runningCodeSha256();
     const csv = learnedCsv(r);
-    const cardFile = file.replace(/\.csv$/, '.card.json');
-    const card = JSON.stringify(r.card, null, 1) + '\n';
-    const mp = join(dir, 'MANIFEST.json');
+    const cardFile = file.replace(/\.csv$/, ".card.json");
+    const card = JSON.stringify(r.card, null, 1) + "\n";
+    const mp = join(dir, "MANIFEST.json");
     let m: {
       sha256?: Record<string, string>;
       learned?: Record<string, unknown>;
@@ -121,10 +121,10 @@ export function publishLearned(
       [k: string]: unknown;
     } = {};
     if (existsSync(mp)) {
-      m = JSON.parse(readFileSync(mp, 'utf8'));
+      m = JSON.parse(readFileSync(mp, "utf8"));
     }
     const prior = m.learned?.[file] as
-      {cardSha256?: string; codeSha256?: string} | undefined;
+      { cardSha256?: string; codeSha256?: string } | undefined;
     if (
       prior &&
       (m.sha256?.[file] !== sha(csv) ||
@@ -135,17 +135,17 @@ export function publishLearned(
         `Published artifacts are immutable: choose a new candidate name for ${file}`,
       );
     for (const [path, bytes] of [
-      [join(dir, 'lists', file), csv],
-      [join(dir, 'cards', cardFile), card],
+      [join(dir, "lists", file), csv],
+      [join(dir, "cards", cardFile), card],
     ]) {
       if (existsSync(path)) {
-        if (readFileSync(path, 'utf8') !== bytes)
+        if (readFileSync(path, "utf8") !== bytes)
           throw new Error(
             `Published artifacts are immutable: choose a new candidate name for ${file}`,
           );
-      } else writeFileSync(path, bytes, {flag: 'wx'});
+      } else writeFileSync(path, bytes, { flag: "wx" });
     }
-    m.sha256 = {...(m.sha256 ?? {}), [file]: sha(csv)};
+    m.sha256 = { ...(m.sha256 ?? {}), [file]: sha(csv) };
     m.learned = {
       ...(m.learned ?? {}),
       [file]: {
@@ -157,12 +157,17 @@ export function publishLearned(
       },
     };
     if (elementCode)
-      m.elementCandidates = {...m.elementCandidates, [file]: elementCode};
-    writeFileSync(mp + '.tmp', JSON.stringify(m, null, 2) + '\n');
-    renameSync(mp + '.tmp', mp);
-    return {file, csvSha256: sha(csv), cardSha256: sha(card), codeSha256: code};
+      m.elementCandidates = { ...m.elementCandidates, [file]: elementCode };
+    writeFileSync(mp + ".tmp", JSON.stringify(m, null, 2) + "\n");
+    renameSync(mp + ".tmp", mp);
+    return {
+      file,
+      csvSha256: sha(csv),
+      cardSha256: sha(card),
+      codeSha256: code,
+    };
   } finally {
-    rmSync(lock, {recursive: true});
+    rmSync(lock, { recursive: true });
   }
 }
 
@@ -177,25 +182,25 @@ export function publishElementLists(
 ): PublishedLearned[] {
   const codes = Object.keys(model.trained).sort(comparePaths);
   if (!codes.length)
-    throw new Error('nothing to publish: no element code kept a rule');
-  const out = codes.map(c =>
+    throw new Error("nothing to publish: no element code kept a rule");
+  const out = codes.map((c) =>
     publishLearned(dir, elementListFile(c), model.trained[c]),
   );
-  const mp = join(dir, 'MANIFEST.json');
-  const lock = join(dir, '.publish.lock');
+  const mp = join(dir, "MANIFEST.json");
+  const lock = join(dir, ".publish.lock");
   mkdirSync(lock);
   try {
-    const m = JSON.parse(readFileSync(mp, 'utf8')) as {
+    const m = JSON.parse(readFileSync(mp, "utf8")) as {
       elements?: Record<string, string>;
     };
     m.elements = {
       ...m.elements,
-      ...Object.fromEntries(codes.map(c => [c, elementListFile(c)])),
+      ...Object.fromEntries(codes.map((c) => [c, elementListFile(c)])),
     };
-    writeFileSync(mp + '.tmp', JSON.stringify(m, null, 2) + '\n');
-    renameSync(mp + '.tmp', mp);
+    writeFileSync(mp + ".tmp", JSON.stringify(m, null, 2) + "\n");
+    renameSync(mp + ".tmp", mp);
   } finally {
-    rmSync(lock, {recursive: true});
+    rmSync(lock, { recursive: true });
   }
   return out;
 }

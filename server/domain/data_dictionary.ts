@@ -9,18 +9,18 @@
  * Data handled: identifier formats and the names of State system fields; no case data. Every change is audited with the old and new format.
  * Access: `param:propose` to set an entry; `config:read` or `param:propose` to read. Reading the format for a check needs no permission because the check runs inside another service.
  */
-import {z} from 'zod';
-import type {Db} from '../db/client.js';
-import {one, q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
-import {DomainError} from './errors.js';
+import { z } from "zod";
+import type { Db } from "../db/client.js";
+import { one, q } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import { DomainError } from "./errors.js";
 
 export const IDENTIFIERS = [
-  'case_number',
-  'household_id',
-  'client_id',
+  "case_number",
+  "household_id",
+  "client_id",
 ] as const;
 export type IdentifierName = (typeof IDENTIFIERS)[number];
 const CHARSETS = {
@@ -29,15 +29,15 @@ const CHARSETS = {
   letters_digits_dash: /^[A-Za-z0-9-]+$/,
 } as const;
 const CHARSET_WORDS = {
-  digits: 'digits only',
-  letters_digits: 'letters and digits',
-  letters_digits_dash: 'letters, digits and dashes',
+  digits: "digits only",
+  letters_digits: "letters and digits",
+  letters_digits_dash: "letters, digits and dashes",
 } as const;
 
 export const EntrySchema = z
   .object({
     identifier: z.enum(IDENTIFIERS),
-    charset: z.enum(['digits', 'letters_digits', 'letters_digits_dash']),
+    charset: z.enum(["digits", "letters_digits", "letters_digits_dash"]),
     minLength: z.number().int().min(1).max(40),
     maxLength: z.number().int().min(1).max(40),
     prefix: z
@@ -49,8 +49,8 @@ export const EntrySchema = z
   })
   .strict()
   .refine(
-    e => e.minLength <= e.maxLength,
-    'The shortest length cannot be longer than the longest',
+    (e) => e.minLength <= e.maxLength,
+    "The shortest length cannot be longer than the longest",
   );
 
 export interface Entry {
@@ -65,7 +65,7 @@ export interface Entry {
 
 /** Checks one value against an entry. Returns a plain sentence when it does not fit, otherwise null. The value is never changed. */
 export function checkIdentifier(
-  e: Pick<Entry, 'charset' | 'minLength' | 'maxLength' | 'prefix'>,
+  e: Pick<Entry, "charset" | "minLength" | "maxLength" | "prefix">,
   value: string,
 ): string | null {
   if (!CHARSETS[e.charset].test(value))
@@ -96,11 +96,11 @@ export class DataDictionaryService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'data_dictionary',
-      outcome: 'deny',
-      detail: {reason: why},
+      resourceType: "data_dictionary",
+      outcome: "deny",
+      detail: { reason: why },
     });
-    throw new DomainError('forbidden', why, 403);
+    throw new DomainError("forbidden", why, 403);
   }
 
   async entries(): Promise<Entry[]> {
@@ -122,19 +122,19 @@ export class DataDictionaryService {
 
   async list(p: Principal) {
     if (
-      p.kind !== 'human' ||
+      p.kind !== "human" ||
       !(
-        this.policy.has(p, 'config:read') || this.policy.has(p, 'param:propose')
+        this.policy.has(p, "config:read") || this.policy.has(p, "param:propose")
       )
     )
       return this.deny(
         p,
-        'data_dictionary.list',
-        'no permission to view the data dictionary',
+        "data_dictionary.list",
+        "no permission to view the data dictionary",
       );
-    const have = new Map((await this.entries()).map(e => [e.identifier, e]));
+    const have = new Map((await this.entries()).map((e) => [e.identifier, e]));
     return IDENTIFIERS.map(
-      id =>
+      (id) =>
         have.get(id) ?? {
           identifier: id,
           charset: null,
@@ -149,11 +149,11 @@ export class DataDictionaryService {
   }
 
   async set(p: Principal, input: unknown): Promise<void> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'param:propose'))
+    if (p.kind !== "human" || !this.policy.has(p, "param:propose"))
       return this.deny(
         p,
-        'data_dictionary.set',
-        'no permission to change the data dictionary',
+        "data_dictionary.set",
+        "no permission to change the data dictionary",
       );
     const b = EntrySchema.parse(input);
     const old = await this.entry(b.identifier);
@@ -175,10 +175,10 @@ export class DataDictionaryService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'data_dictionary.set',
-      resourceType: 'data_dictionary',
+      action: "data_dictionary.set",
+      resourceType: "data_dictionary",
       resourceId: b.identifier,
-      outcome: 'success',
+      outcome: "success",
       detail: {
         before: old,
         after: {
@@ -201,16 +201,16 @@ export class DataDictionaryService {
       clientId?: string;
     }[],
   ): Promise<string[]> {
-    const dict = new Map((await this.entries()).map(e => [e.identifier, e]));
+    const dict = new Map((await this.entries()).map((e) => [e.identifier, e]));
     const out: string[] = [];
     const pairs: [
       IdentifierName,
-      'caseNumber' | 'householdId' | 'clientId',
+      "caseNumber" | "householdId" | "clientId",
       string,
     ][] = [
-      ['case_number', 'caseNumber', 'Case number'],
-      ['household_id', 'householdId', 'Household identifier'],
-      ['client_id', 'clientId', 'Client identifier'],
+      ["case_number", "caseNumber", "Case number"],
+      ["household_id", "householdId", "Household identifier"],
+      ["client_id", "clientId", "Client identifier"],
     ];
     rows.forEach((r, i) => {
       for (const [name, key, label] of pairs) {
@@ -220,7 +220,7 @@ export class DataDictionaryService {
         const bad = checkIdentifier(e, v);
         if (bad)
           out.push(
-            `Row ${i + 1}${r.reviewNo ? ` (review ${r.reviewNo})` : ''}: ${label} ${bad}`,
+            `Row ${i + 1}${r.reviewNo ? ` (review ${r.reviewNo})` : ""}: ${label} ${bad}`,
           );
       }
     });

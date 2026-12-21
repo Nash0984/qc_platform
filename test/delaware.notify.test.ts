@@ -9,68 +9,68 @@
  * Data handled: isolated test records (fabricated phone numbers and contact preferences); checks that messages hold only the case reference, action and phone.
  * Access: enforced by the application under test; the tests run as administrator and supervisor roles.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {createHmac, randomBytes} from 'node:crypto';
-import {apiEnv} from './support.js';
-import {createTestActor} from './actor_fixture.js';
-import {NotificationService} from '../server/domain/notify/service.js';
-import {startBackground} from '../server/background.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac, randomBytes } from "node:crypto";
+import { apiEnv } from "./support.js";
+import { createTestActor } from "./actor_fixture.js";
+import { NotificationService } from "../server/domain/notify/service.js";
+import { startBackground } from "../server/background.js";
 import {
   ConsoleProvider,
   DeliveryRejected,
   registerProvider,
   type Provider,
-} from '../server/domain/notify/providers.js';
+} from "../server/domain/notify/providers.js";
 
-const SECRET = randomBytes(32).toString('hex');
+const SECRET = randomBytes(32).toString("hex");
 const console_ = new ConsoleProvider(SECRET);
 registerProvider(console_);
 class Flaky implements Provider {
-  name = 'flaky';
+  name = "flaky";
   calls = 0;
-  async send(): Promise<{providerRef: string}> {
+  async send(): Promise<{ providerRef: string }> {
     this.calls++;
-    throw new DeliveryRejected('SEND_FAILED', 'Carrier refused the notice.');
+    throw new DeliveryRejected("SEND_FAILED", "Carrier refused the notice.");
   }
 }
 const flaky = new Flaky();
 registerProvider(flaky);
 /** Holds its first send until let go, so a test can run a second send run while the first is mid-send. */
 class Slow implements Provider {
-  name = 'slow';
+  name = "slow";
   sent: string[] = [];
   release = () => {};
   started = Promise.resolve();
   private first = true;
   private began = () => {};
   constructor() {
-    this.started = new Promise(r => (this.began = r));
+    this.started = new Promise((r) => (this.began = r));
   }
-  async send(m: {body: string}): Promise<{providerRef: string}> {
+  async send(m: { body: string }): Promise<{ providerRef: string }> {
     if (this.first) {
       this.first = false;
       this.began();
-      await new Promise<void>(r => (this.release = r));
+      await new Promise<void>((r) => (this.release = r));
     }
     this.sent.push(m.body);
-    return {providerRef: `slow-${this.sent.length}`};
+    return { providerRef: `slow-${this.sent.length}` };
   }
 }
 const slow = new Slow();
 registerProvider(slow);
 
-async function world(provider = 'console') {
-  const e = await apiEnv(c => {
+async function world(provider = "console") {
+  const e = await apiEnv((c) => {
     c.messageProvider = provider;
   });
   const admin = await createTestActor(e, {
-    name: 'Test notification administrator',
-    roles: ['system_admin'],
+    name: "Test notification administrator",
+    roles: ["system_admin"],
   });
   const reviewer = await createTestActor(e, {
-    name: 'Test QC reviewer',
-    roles: ['qc_reviewer'],
+    name: "Test QC reviewer",
+    roles: ["qc_reviewer"],
   });
   console_.sent.length = 0;
   flaky.calls = 0;
@@ -84,24 +84,24 @@ async function world(provider = 'console') {
   };
 }
 const consent = (over: Record<string, unknown> = {}) => ({
-  caseRef: '260001',
-  channel: 'sms',
-  address: '+13025550123',
-  source: 'told the reviewer by phone',
-  language: 'en',
-  timezone: 'America/New_York',
+  caseRef: "260001",
+  channel: "sms",
+  address: "+13025550123",
+  source: "told the reviewer by phone",
+  language: "en",
+  timezone: "America/New_York",
   ...over,
 });
 const sched = (over: Record<string, unknown> = {}) => ({
-  caseRef: '260001',
-  channel: 'sms',
-  template: 'interview',
-  milestone: 'interview-7d',
-  action: 'Call to book your interview',
+  caseRef: "260001",
+  channel: "sms",
+  template: "interview",
+  milestone: "interview-7d",
+  action: "Call to book your interview",
   ...over,
 });
 
-test('reminders: nothing is sent without consent; messages hold only the case reference, the action and a phone number', async () => {
+test("reminders: nothing is sent without consent; messages hold only the case reference, the action and a phone number", async () => {
   const w = await world();
   await assert.rejects(
     w.n.schedule(w.admin, sched()),
@@ -109,85 +109,85 @@ test('reminders: nothing is sent without consent; messages hold only the case re
   );
   await assert.rejects(
     w.n.grantConsent(w.reviewer, consent()),
-    'only the notification manager records consent',
+    "only the notification manager records consent",
   );
   await w.n.grantConsent(w.admin, consent());
   const s = await w.n.schedule(
     w.admin,
-    sched({sendAfter: '2026-10-14T15:00:00Z'}),
+    sched({ sendAfter: "2026-10-14T15:00:00Z" }),
   );
   await assert.rejects(
-    w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'})),
+    w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" })),
     /already scheduled/,
-    'the same milestone is not sent twice',
+    "the same milestone is not sent twice",
   );
-  const r = await w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'));
+  const r = await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
   assert.equal(r.sent, 1);
   assert.equal(console_.sent.length, 1);
   assert.equal(
     console_.sent[0].body,
-    'Case 260001: Call to book your interview. Call 555-0100. Reply STOP to opt out.',
+    "Case 260001: Call to book your interview. Call 555-0100. Reply STOP to opt out.",
   );
-  assert.equal(console_.sent[0].to, '+13025550123');
-  const list = await w.n.list(w.admin, '260001');
-  assert.equal(list[0].status, 'sent');
+  assert.equal(console_.sent[0].to, "+13025550123");
+  const list = await w.n.list(w.admin, "260001");
+  assert.equal(list[0].status, "sent");
   assert.ok(s.id);
-  const long = 'R'.repeat(60);
-  await w.n.grantConsent(w.admin, consent({caseRef: long}));
+  const long = "R".repeat(60);
+  await w.n.grantConsent(w.admin, consent({ caseRef: long }));
   await assert.rejects(
     w.n.schedule(
       w.admin,
-      sched({caseRef: long, milestone: 'long', action: 'x'.repeat(100)}),
+      sched({ caseRef: long, milestone: "long", action: "x".repeat(100) }),
     ),
     /limit is 160/,
-    'a text that cannot fit with the opt-out line is refused, never cut',
+    "a text that cannot fit with the opt-out line is refused, never cut",
   );
 });
 
-test('reminders: a STOP reply from the phone ends texts at once, cancels what is waiting, and is logged; a bad signature does nothing', async () => {
+test("reminders: a STOP reply from the phone ends texts at once, cancels what is waiting, and is logged; a bad signature does nothing", async () => {
   const w = await world();
   await w.n.grantConsent(w.admin, consent());
-  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
-  const body = {from: '+13025550123', text: ' stop '};
+  await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" }));
+  const body = { from: "+13025550123", text: " stop " };
   await assert.rejects(
-    w.n.handleInbound({'x-signature': 'nope'}, body, 'http://x'),
+    w.n.handleInbound({ "x-signature": "nope" }, body, "http://x"),
     /Signature/,
   );
   assert.deepEqual(
     await w.n.handleInbound(
       {
-        'x-signature': createHmac('sha256', SECRET)
-          .update(JSON.stringify({from: '+13025550123', text: 'hello'}))
-          .digest('hex'),
+        "x-signature": createHmac("sha256", SECRET)
+          .update(JSON.stringify({ from: "+13025550123", text: "hello" }))
+          .digest("hex"),
       },
-      {from: '+13025550123', text: 'hello'},
-      'http://x',
+      { from: "+13025550123", text: "hello" },
+      "http://x",
     ),
-    {revoked: 0},
+    { revoked: 0 },
   );
-  const sig = createHmac('sha256', SECRET)
+  const sig = createHmac("sha256", SECRET)
     .update(JSON.stringify(body))
-    .digest('hex');
+    .digest("hex");
   assert.deepEqual(
-    await w.n.handleInbound({'x-signature': sig}, body, 'http://x'),
-    {revoked: 1},
+    await w.n.handleInbound({ "x-signature": sig }, body, "http://x"),
+    { revoked: 1 },
   );
   assert.equal(
-    (await w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'))).sent,
+    (await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"))).sent,
     0,
   );
-  assert.equal(console_.sent.length, 0, 'nothing was sent after STOP');
-  assert.equal((await w.n.list(w.admin, '260001'))[0].status, 'cancelled');
+  assert.equal(console_.sent.length, 0, "nothing was sent after STOP");
+  assert.equal((await w.n.list(w.admin, "260001"))[0].status, "cancelled");
   await assert.rejects(
-    w.n.schedule(w.admin, sched({milestone: 'again'})),
+    w.n.schedule(w.admin, sched({ milestone: "again" })),
     /has not agreed to messages on this channel/,
   );
   const ev = (
-    await w.db.query('SELECT event, source FROM consent_events ORDER BY at')
-  ).rows as {event: string; source: string}[];
+    await w.db.query("SELECT event, source FROM consent_events ORDER BY at")
+  ).rows as { event: string; source: string }[];
   assert.deepEqual(
-    ev.map(e => e.event),
-    ['granted', 'revoked'],
+    ev.map((e) => e.event),
+    ["granted", "revoked"],
   );
   assert.match(ev[1].source, /STOP/);
 });
@@ -198,126 +198,126 @@ test("reminders: a message due at night waits for the client's next allowed time
   // 03:00Z on 14 Oct is 23:00 in New York: inside quiet hours (21:00 to 08:00). The send moves to 08:00 New York = 12:00Z.
   const s = await w.n.schedule(
     w.admin,
-    sched({sendAfter: '2026-10-14T03:00:00Z'}),
+    sched({ sendAfter: "2026-10-14T03:00:00Z" }),
   );
-  assert.equal(s.sendAfter, '2026-10-14T12:00:00.000Z');
+  assert.equal(s.sendAfter, "2026-10-14T12:00:00.000Z");
   assert.equal(
-    (await w.n.dispatchDue(new Date('2026-10-14T05:00:00Z'))).sent,
+    (await w.n.dispatchDue(new Date("2026-10-14T05:00:00Z"))).sent,
     0,
-    'still night',
+    "still night",
   );
   assert.equal(
-    (await w.n.dispatchDue(new Date('2026-10-14T12:30:00Z'))).sent,
+    (await w.n.dispatchDue(new Date("2026-10-14T12:30:00Z"))).sent,
     1,
   );
   // A client in Los Angeles has a different night: the same instant is 20:00 there, so it goes at once.
   await w.n.grantConsent(
     w.admin,
     consent({
-      caseRef: '260002',
-      address: '+13025550124',
-      timezone: 'America/Los_Angeles',
+      caseRef: "260002",
+      address: "+13025550124",
+      timezone: "America/Los_Angeles",
     }),
   );
   const la = await w.n.schedule(
     w.admin,
     sched({
-      caseRef: '260002',
-      milestone: 'la',
-      sendAfter: '2026-10-14T03:00:00Z',
+      caseRef: "260002",
+      milestone: "la",
+      sendAfter: "2026-10-14T03:00:00Z",
     }),
   );
-  assert.equal(la.sendAfter, '2026-10-14T03:00:00.000Z');
+  assert.equal(la.sendAfter, "2026-10-14T03:00:00.000Z");
 });
 
-test('reminders: a failed send is retried on the set schedule, then shown as failed', async () => {
-  const w = await world('flaky');
+test("reminders: a failed send is retried on the set schedule, then shown as failed", async () => {
+  const w = await world("flaky");
   await w.n.grantConsent(w.admin, consent());
-  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
-  const t0 = new Date('2026-10-14T15:01:00Z');
+  await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" }));
+  const t0 = new Date("2026-10-14T15:01:00Z");
   assert.equal((await w.n.dispatchDue(t0)).failed, 1);
   assert.equal(
     (await w.n.list(w.admin))[0].status,
-    'scheduled',
-    'still waiting for a retry',
+    "scheduled",
+    "still waiting for a retry",
   );
   assert.equal(
     (await w.n.dispatchDue(new Date(t0.getTime() + 60_000))).failed,
     0,
-    'not retried before its wait is over',
+    "not retried before its wait is over",
   );
   assert.equal(
     (await w.n.dispatchDue(new Date(t0.getTime() + 6 * 60_000))).failed,
     1,
-    'second try after 5 minutes',
+    "second try after 5 minutes",
   );
   assert.equal(
     (await w.n.dispatchDue(new Date(t0.getTime() + 60 * 60_000))).failed,
     1,
-    'third and last try',
+    "third and last try",
   );
   const m = (await w.n.list(w.admin))[0];
-  assert.equal(m.status, 'failed');
+  assert.equal(m.status, "failed");
   assert.equal(m.attempts, 3);
   assert.equal(flaky.calls, 3);
 });
 
-test('reminders: an unknown or missing provider fails closed', async () => {
-  const w = await world('not-registered');
+test("reminders: an unknown or missing provider fails closed", async () => {
+  const w = await world("not-registered");
   await w.n.grantConsent(w.admin, consent());
-  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
+  await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" }));
   await assert.rejects(
-    w.n.dispatchDue(new Date('2026-10-14T15:01:00Z')),
+    w.n.dispatchDue(new Date("2026-10-14T15:01:00Z")),
     /not registered/,
   );
 });
 
-test('an accepted household notice is never resent when its audit write fails', async t => {
+test("an accepted household notice is never resent when its audit write fails", async (t) => {
   const w = await world();
   await w.n.grantConsent(w.admin, consent());
-  const {id} = await w.n.schedule(
+  const { id } = await w.n.schedule(
     w.admin,
-    sched({sendAfter: '2026-10-14T15:00:00Z'}),
+    sched({ sendAfter: "2026-10-14T15:00:00Z" }),
   );
   const append = w.audit.appendIn.bind(w.audit);
   t.mock.method(
     w.audit,
-    'appendIn',
+    "appendIn",
     async (...args: Parameters<typeof append>) => {
-      if (args[1].action === 'notify.send' && args[1].outcome === 'success')
-        throw new Error('test audit write failure');
+      if (args[1].action === "notify.send" && args[1].outcome === "success")
+        throw new Error("test audit write failure");
       return append(...args);
     },
   );
   const status = () =>
     w.db.query(
-      'SELECT status, attempts, provider_ref, delivery_audit_pending FROM notification_messages WHERE id=$1',
+      "SELECT status, attempts, provider_ref, delivery_audit_pending FROM notification_messages WHERE id=$1",
       [id],
     );
   await assert.rejects(
-    w.n.dispatchDue(new Date('2026-10-14T15:01:00Z')),
+    w.n.dispatchDue(new Date("2026-10-14T15:01:00Z")),
     /test audit write failure/,
   );
   assert.equal(console_.sent.length, 1);
   assert.deepEqual((await status()).rows, [
     {
-      status: 'sent',
+      status: "sent",
       attempts: 1,
-      provider_ref: 'console-1',
+      provider_ref: "console-1",
       delivery_audit_pending: true,
     },
   ]);
 
   t.mock.restoreAll();
   const restarted = new NotificationService(w.db, w.cfg, w.audit);
-  const later = new Date('2026-10-14T16:00:00Z');
+  const later = new Date("2026-10-14T16:00:00Z");
   await Promise.all([w.n.dispatchDue(later), restarted.dispatchDue(later)]);
   assert.equal(console_.sent.length, 1);
   assert.deepEqual((await status()).rows, [
     {
-      status: 'sent',
+      status: "sent",
       attempts: 1,
-      provider_ref: 'console-1',
+      provider_ref: "console-1",
       delivery_audit_pending: false,
     },
   ]);
@@ -328,37 +328,37 @@ test('an accepted household notice is never resent when its audit write fails', 
         [id],
       )
     ).rows,
-    [{outcome: 'success'}],
+    [{ outcome: "success" }],
   );
   assert.equal((await w.audit.verify()).ok, true);
 });
 
-test('a worker holds an unconfirmed notice for review even after its lease would have expired', async () => {
+test("a worker holds an unconfirmed notice for review even after its lease would have expired", async () => {
   let calls = 0;
   let failSend!: () => void;
   let notifyStarted!: () => void;
-  const started = new Promise<void>(r => (notifyStarted = r));
+  const started = new Promise<void>((r) => (notifyStarted = r));
   registerProvider({
-    name: 'lost-notice-response',
+    name: "lost-notice-response",
     async send() {
       calls++;
       notifyStarted();
-      await new Promise<void>(r => (failSend = r));
-      throw new Error('Connection closed before acknowledgement');
+      await new Promise<void>((r) => (failSend = r));
+      throw new Error("Connection closed before acknowledgement");
     },
   });
-  const w = await world('lost-notice-response');
+  const w = await world("lost-notice-response");
   await w.n.grantConsent(w.admin, consent());
-  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
-  const first = w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'));
+  await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" }));
+  const first = w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
   await started;
   const restarted = new NotificationService(w.db, w.cfg, w.audit);
-  const later = new Date('2026-10-14T16:00:00Z');
+  const later = new Date("2026-10-14T16:00:00Z");
   try {
     assert.equal((await restarted.dispatchDue(later)).sent, 0);
     assert.equal(calls, 1);
     const [row] = await w.n.list(w.admin);
-    assert.equal(row.status, 'blocked');
+    assert.equal(row.status, "blocked");
     assert.match(String(row.blockReason), /Delivery unconfirmed/);
   } finally {
     failSend();
@@ -368,49 +368,49 @@ test('a worker holds an unconfirmed notice for review even after its lease would
   assert.equal(calls, 1);
 });
 
-test('reminders: two send runs at the same time (two servers, or a slow run and the next tick) send each message once', async () => {
+test("reminders: two send runs at the same time (two servers, or a slow run and the next tick) send each message once", async () => {
   const w = await world();
   await w.n.grantConsent(w.admin, consent());
-  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
+  await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" }));
   await w.n.schedule(
     w.admin,
-    sched({milestone: 'interview-3d', sendAfter: '2026-10-14T15:00:00Z'}),
+    sched({ milestone: "interview-3d", sendAfter: "2026-10-14T15:00:00Z" }),
   );
   const other = new NotificationService(w.db, w.cfg, w.audit);
-  const now = new Date('2026-10-14T15:01:00Z');
+  const now = new Date("2026-10-14T15:01:00Z");
   const [a, b] = await Promise.all([
     w.n.dispatchDue(now),
     other.dispatchDue(now),
   ]);
-  assert.equal(a.sent + b.sent, 2, 'two messages, two sends in all');
+  assert.equal(a.sent + b.sent, 2, "two messages, two sends in all");
   assert.equal(
     console_.sent.length,
     2,
-    'the provider was called once per message',
+    "the provider was called once per message",
   );
   assert.equal(
-    (await w.n.dispatchDue(new Date('2026-10-14T16:00:00Z'))).sent,
+    (await w.n.dispatchDue(new Date("2026-10-14T16:00:00Z"))).sent,
     0,
-    'a later run finds nothing left to send',
+    "a later run finds nothing left to send",
   );
 });
 
-test('reminders: a run that held its claim past the retry wait skips messages another run has since claimed, so none goes twice', async t => {
+test("reminders: a run that held its claim past the retry wait skips messages another run has since claimed, so none goes twice", async (t) => {
   // Lease renewal uses the wall clock, unlike the historical batch timestamp.
   // Keep that clock after the batch lease, during the recipient's allowed hours.
   // Otherwise a legitimate nighttime deferral makes this concurrency test fail.
   t.mock.timers.enable({
-    apis: ['Date'],
-    now: new Date('2026-10-14T15:20:00Z'),
+    apis: ["Date"],
+    now: new Date("2026-10-14T15:20:00Z"),
   });
-  const w = await world('slow');
+  const w = await world("slow");
   await w.n.grantConsent(w.admin, consent());
-  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
+  await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" }));
   await w.n.schedule(
     w.admin,
-    sched({milestone: 'interview-3d', sendAfter: '2026-10-14T15:00:00Z'}),
+    sched({ milestone: "interview-3d", sendAfter: "2026-10-14T15:00:00Z" }),
   );
-  const first = w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'));
+  const first = w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
   await slow.started;
   // The first run claimed both at 15:01 for one retry wait and is stuck on its first send, which renewed only that row.
   // A run after the batch claim ran out finds the second message due again and sends it.
@@ -422,15 +422,15 @@ test('reminders: a run that held its claim past the retry wait skips messages an
   ).dispatchDue(later);
   slow.release();
   const a = await first;
-  assert.equal(a.sent + second.sent, 2, 'two messages, two sends in all');
-  assert.equal(slow.sent.length, 2, 'the provider sent each message once');
+  assert.equal(a.sent + second.sent, 2, "two messages, two sends in all");
+  assert.equal(slow.sent.length, 2, "the provider sent each message once");
 });
 
-test('reminders: the send timer skips its tick while the last send run is still going', async t => {
+test("reminders: the send timer skips its tick while the last send run is still going", async (t) => {
   const w = await world();
-  t.mock.timers.enable({apis: ['setInterval']});
+  t.mock.timers.enable({ apis: ["setInterval"] });
   const before = process.env.QCP_SCHEDULER;
-  process.env.QCP_SCHEDULER = '1';
+  process.env.QCP_SCHEDULER = "1";
   t.after(() => {
     if (before === undefined) delete process.env.QCP_SCHEDULER;
     else process.env.QCP_SCHEDULER = before;
@@ -440,7 +440,7 @@ test('reminders: the send timer skips its tick while the last send run is still 
   const slow = {
     dispatchDue: () => {
       calls++;
-      return new Promise<void>(r => {
+      return new Promise<void>((r) => {
         finish = r;
       });
     },
@@ -450,7 +450,7 @@ test('reminders: the send timer skips its tick while the last send run is still 
   const hooks: (() => Promise<void>)[] = [];
   const app = {
     addHook: (_n: string, f: () => Promise<void>) => hooks.push(f),
-    log: {error: () => {}},
+    log: { error: () => {} },
   };
   startBackground(
     app as never,
@@ -458,19 +458,19 @@ test('reminders: the send timer skips its tick while the last send run is still 
       cfg: w.cfg,
       audit: w.audit,
       db: w.db,
-      bg: {sweep: idle},
-      access: {sweep: idle},
+      bg: { sweep: idle },
+      access: { sweep: idle },
       notifySvc: slow,
-      alertSvc: {evaluate: idle, sendSummariesIfDue: idle},
-      qaFlags: {generate: idle},
+      alertSvc: { evaluate: idle, sendSummariesIfDue: idle },
+      qaFlags: { generate: idle },
     } as never,
   );
   assert.ok(
     w.cfg.notifications,
-    'the test agency has household notifications set up',
+    "the test agency has household notifications set up",
   );
   // A tick first takes the job lease in the database, so a run starts after that query, not inside the tick.
-  const settle = () => new Promise(r => setImmediate(r));
+  const settle = () => new Promise((r) => setImmediate(r));
   const until = async (done: () => boolean) => {
     for (let i = 0; i < 200 && !done(); i++) await settle();
   };
@@ -479,13 +479,13 @@ test('reminders: the send timer skips its tick while the last send run is still 
   t.mock.timers.tick(60_000);
   t.mock.timers.tick(60_000);
   for (let i = 0; i < 20; i++) await settle();
-  assert.equal(calls, 1, 'no second run while the first is still sending');
+  assert.equal(calls, 1, "no second run while the first is still sending");
   finish();
   for (let i = 0; i < 200 && calls < 2; i++) {
     await settle();
     t.mock.timers.tick(60_000);
   }
   await until(() => calls === 2);
-  assert.equal(calls, 2, 'the next tick after the run ends starts a new run');
+  assert.equal(calls, 2, "the next tick after the run ends starts a new run");
   for (const h of hooks) await h();
 });

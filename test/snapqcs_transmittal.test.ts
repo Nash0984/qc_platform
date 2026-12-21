@@ -9,70 +9,70 @@
  * Data handled: fabricated reviews only; no federal endpoint is contacted.
  * Access: real application password/passkey sessions in an isolated test database.
  */
-import assert from 'node:assert/strict';
-import {createHash, randomUUID} from 'node:crypto';
-import {test} from 'node:test';
-import {z} from 'zod';
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { z } from "zod";
 import {
   buildNegativeUpload,
   validateNegativeExport,
-} from '../server/export/snapqcs_negative.js';
-import {completeFns245, fns245Identification} from './fns245_fixture.js';
-import {apiEnv} from './support.js';
-import {workCase} from './case_work_fixture.js';
-import {stageMarks} from '../server/domain/stages.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+} from "../server/export/snapqcs_negative.js";
+import { completeFns245, fns245Identification } from "./fns245_fixture.js";
+import { apiEnv } from "./support.js";
+import { workCase } from "./case_work_fixture.js";
+import { stageMarks } from "../server/domain/stages.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 
 const options = {
   fy: 2026,
-  jurisdictionFips: '42',
-  jurisdictionName: 'Pennsylvania',
+  jurisdictionFips: "42",
+  jurisdictionName: "Pennsylvania",
 };
 const negative = {
-  reviewNo: '900001',
-  caseNumber: 'SYN-N-01',
-  lac: '047',
-  sampleMonth: '2025-10',
-  disposition: '1',
+  reviewNo: "900001",
+  caseNumber: "SYN-N-01",
+  lac: "047",
+  sampleMonth: "2025-10",
+  disposition: "1",
   report: completeFns245,
 };
 
-test('a complete negative export uses current numbered FNS-245 fields and omits Section I', () => {
+test("a complete negative export uses current numbered FNS-245 fields and omits Section I", () => {
   const file = buildNegativeUpload([negative], options);
   for (const line of [
-    '$Negative',
-    '900001',
-    '{245.2}SYN-N-01',
-    '{245.3}047',
-    '{245.4}202510',
-    '{245.6}10/07/2025',
-    '{245.7}10/10/2025',
-    '{245.10a}1',
-    '{245.11}1',
-    '{245.12a}11',
-    '{245.13}1',
-    '{245.14d}11',
-    '{245.19.1}01',
-    '{245.20.1}04',
-    '$TRAIL$2026$42$Pennsylvania$1',
+    "$Negative",
+    "900001",
+    "{245.2}SYN-N-01",
+    "{245.3}047",
+    "{245.4}202510",
+    "{245.6}10/07/2025",
+    "{245.7}10/10/2025",
+    "{245.10a}1",
+    "{245.11}1",
+    "{245.12a}11",
+    "{245.13}1",
+    "{245.14d}11",
+    "{245.19.1}01",
+    "{245.20.1}04",
+    "$TRAIL$2026$42$Pennsylvania$1",
   ])
-    assert.ok(file.split('\n').includes(line), line);
+    assert.ok(file.split("\n").includes(line), line);
   assert.doesNotMatch(file, /\{(?:380\.|245\.[A-G]|\b245\.10b)/);
-  assert.equal(file.split('\n').filter(l => l === '900001').length, 1);
+  assert.equal(file.split("\n").filter((l) => l === "900001").length, 1);
 });
 
-test('the negative exporter rejects missing NSTR and completed findings, and omits inapplicable answers', () => {
-  const notSubject = {...negative, disposition: '2'};
+test("the negative exporter rejects missing NSTR and completed findings, and omits inapplicable answers", () => {
+  const notSubject = { ...negative, disposition: "2" };
   assert.ok(
-    validateNegativeExport([notSubject], options).some(p =>
-      p.includes('10(b)'),
+    validateNegativeExport([notSubject], options).some((p) =>
+      p.includes("10(b)"),
     ),
   );
   const file = buildNegativeUpload(
     [
       {
         ...notSubject,
-        report: {...completeFns245, noticeSent: 'no', nstrReason: '08'},
+        report: { ...completeFns245, noticeSent: "no", nstrReason: "08" },
       },
     ],
     options,
@@ -86,7 +86,7 @@ test('the negative exporter rejects missing NSTR and completed findings, and omi
         [
           {
             ...negative,
-            report: {...completeFns245, finding: '2'},
+            report: { ...completeFns245, finding: "2" },
           },
         ],
         options,
@@ -99,9 +99,9 @@ test('the negative exporter rejects missing NSTR and completed findings, and omi
   );
 });
 
-test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
-  const e = await apiEnv(c => {
-    c.workflow.returnedReopensAt = 'determination';
+test("overlapping drafts and empty years", { timeout: 60_000 }, async (t) => {
+  const e = await apiEnv((c) => {
+    c.workflow.returnedReopensAt = "determination";
   });
   const scenario = await createCaseEligibilityScenario(e, {
     caseCount: 1,
@@ -118,22 +118,22 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
   const principal = (role: keyof typeof scenario.ids) =>
     e.auth.principalOf(scenario.ids[role], 2, new Date());
   const [reviewer, supervisor] = await Promise.all([
-    principal('reviewerOne'),
-    principal('supervisor'),
+    principal("reviewerOne"),
+    principal("supervisor"),
   ]);
   const id = await e.svc.intake(await e.auth.principalOf(scenario.adapterId), {
     reviewNo: negative.reviewNo,
     caseNumber: negative.caseNumber,
-    type: 'Negative',
+    type: "Negative",
     sampleMonth: negative.sampleMonth,
     office: reviewer.office!,
     localAgencyCode: negative.lac,
     face: {
-      head: 'Test negative household',
+      head: "Test negative household",
       hh: 1,
-      program: 'SNAP',
-      participation: 'Not Participating',
-      address: '999 Test Avenue, Test City',
+      program: "SNAP",
+      participation: "Not Participating",
+      address: "999 Test Avenue, Test City",
     },
     ew: {
       hh: 1,
@@ -148,7 +148,7 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
       util: 0,
       homeless: false,
     },
-    authorized: {cents: 0},
+    authorized: { cents: 0 },
   });
   await e.svc.assign(supervisor, id, reviewer.id);
   const get = () => e.svc.get(reviewer, id);
@@ -159,21 +159,21 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
     reviewer,
     id,
     {
-      tasks: record.data.tasks.map(t => ({...t, st: 'Done' as const})),
+      tasks: record.data.tasks.map((t) => ({ ...t, st: "Done" as const })),
     },
     record.summary.version,
   );
   record = await get();
   await e.svc.advance(reviewer, id, record.summary.version);
   const save = async (fns245: typeof completeFns245, disposition?: string) =>
-    e.call(reviewerJar, 'PATCH', `/api/cases/${id}`, {
+    e.call(reviewerJar, "PATCH", `/api/cases/${id}`, {
       version: (await get()).summary.version,
-      patch: {fns245, ...(disposition ? {disposition} : {})},
+      patch: { fns245, ...(disposition ? { disposition } : {}) },
     });
-  assert.equal((await save(fns245Identification, '1')).status, 200);
+  assert.equal((await save(fns245Identification, "1")).status, 200);
   await assert.rejects(
     async () => e.svc.advance(reviewer, id, (await get()).summary.version),
-    (err: {code?: string}) => err.code === 'gate_open',
+    (err: { code?: string }) => err.code === "gate_open",
   );
   assert.equal((await save(completeFns245)).status, 200);
   await e.svc.advance(reviewer, id, (await get()).summary.version);
@@ -184,64 +184,64 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
     {
       narrE: completeFns245.narrative!,
       narrF: completeFns245.narrative!,
-      docs: record.data.docs.map(d => ({...d, st: 'Requested' as const})),
+      docs: record.data.docs.map((d) => ({ ...d, st: "Requested" as const })),
     },
     record.summary.version,
   );
   await e.svc.advance(reviewer, id, (await get()).summary.version);
-  await e.svc.clearance(supervisor, id, {decision: 'cleared'});
+  await e.svc.clearance(supervisor, id, { decision: "cleared" });
   const [activeId] = scenario.caseIds;
   await workCase(e.svc, reviewer, activeId);
-  await e.svc.clearance(supervisor, activeId, {decision: 'cleared'});
+  await e.svc.clearance(supervisor, activeId, { decision: "cleared" });
 
-  const requestDraft = (caseType: 'Active' | 'Negative', fiscalYear = 2026) =>
-    e.call(directorJar, 'POST', '/api/transmittals', {
+  const requestDraft = (caseType: "Active" | "Negative", fiscalYear = 2026) =>
+    e.call(directorJar, "POST", "/api/transmittals", {
       fiscalYear,
       caseType,
     });
   function draftId(result: Awaited<ReturnType<typeof requestDraft>>) {
     assert.equal(result.status, 200, JSON.stringify(result.json));
     const payload = z
-      .object({count: z.literal(1), id: z.string().uuid()})
+      .object({ count: z.literal(1), id: z.string().uuid() })
       .parse(result.json);
     return payload.id;
   }
   const fetchFile = async (tx: string) => {
-    const result = await e.call(directorJar, 'GET', `/api/transmittals/${tx}`);
+    const result = await e.call(directorJar, "GET", `/api/transmittals/${tx}`);
     assert.equal(result.status, 200);
     return z
-      .object({file: z.string(), hash: z.string(), status: z.string()})
+      .object({ file: z.string(), hash: z.string(), status: z.string() })
       .parse(result.json);
   };
   const approve = (tx: string) =>
-    e.call(directorJar, 'POST', `/api/transmittals/${tx}/approve`, {});
+    e.call(directorJar, "POST", `/api/transmittals/${tx}/approve`, {});
   const recordSent = (tx: string, confirmed: boolean) =>
-    e.call(directorJar, 'POST', `/api/transmittals/${tx}/record-sent`, {
+    e.call(directorJar, "POST", `/api/transmittals/${tx}/record-sent`, {
       confirmed,
     });
   assert.equal(
     (
-      await e.call(reviewerJar, 'POST', '/api/transmittals', {
+      await e.call(reviewerJar, "POST", "/api/transmittals", {
         fiscalYear: 2026,
-        caseType: 'Negative',
+        caseType: "Negative",
       })
     ).status,
     403,
   );
   assert.equal(
     (
-      await e.call(directorJar, 'POST', '/api/transmittals', {
+      await e.call(directorJar, "POST", "/api/transmittals", {
         fiscalYear: 2026,
-        caseType: 'Other',
+        caseType: "Other",
       })
     ).status,
     400,
   );
-  const active = draftId(await requestDraft('Active'));
+  const active = draftId(await requestDraft("Active"));
   const overlappingDrafts = async (year: number) => {
     const draft = e.svc.draftTransmittal.bind(e.svc);
     let release!: () => void;
-    const bothEntered = new Promise<void>(resolve => {
+    const bothEntered = new Promise<void>((resolve) => {
       release = resolve;
     });
     let entered = 0;
@@ -249,7 +249,7 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
     // reach the service before running the unchanged database operations.
     const overlap = t.mock.method(
       e.svc,
-      'draftTransmittal',
+      "draftTransmittal",
       async (...args: Parameters<typeof draft>) => {
         if (++entered === 2) release();
         await bothEntered;
@@ -258,8 +258,8 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
     );
     try {
       return await Promise.all([
-        requestDraft('Negative', year),
-        requestDraft('Negative', year),
+        requestDraft("Negative", year),
+        requestDraft("Negative", year),
       ]);
     } finally {
       overlap.mock.restore();
@@ -269,8 +269,8 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
   for (const result of empty) {
     assert.equal(result.status, 409);
     assert.deepEqual(result.json, {
-      error: 'nothing_to_send',
-      message: 'No cleared negative cases for fiscal year 2031.',
+      error: "nothing_to_send",
+      message: "No cleared negative cases for fiscal year 2031.",
     });
   }
   const [winner, loser] = (await overlappingDrafts(2026)).sort(
@@ -279,43 +279,43 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
   const first = draftId(winner);
   assert.equal(loser.status, 409);
   assert.deepEqual(loser.json, {
-    error: 'review_already_reserved',
+    error: "review_already_reserved",
     message:
-      'The cleared negative reviews for fiscal year 2026 are already in an upload file.',
+      "The cleared negative reviews for fiscal year 2026 are already in an upload file.",
     detail: [first],
   });
   const reservations = async () =>
     (
-      await e.db.query<{transmittal_id: string; review_round: number}>(
-        'SELECT transmittal_id, review_round FROM transmittal_review_reservations WHERE agency_id=$1 AND case_id=$2',
+      await e.db.query<{ transmittal_id: string; review_round: number }>(
+        "SELECT transmittal_id, review_round FROM transmittal_review_reservations WHERE agency_id=$1 AND case_id=$2",
         [e.cfg.agencyId, id],
       )
     ).rows;
   assert.deepEqual(await reservations(), [
-    {transmittal_id: first, review_round: 1},
+    { transmittal_id: first, review_round: 1 },
   ]);
-  const files = await e.call(directorJar, 'GET', '/api/transmittals');
+  const files = await e.call(directorJar, "GET", "/api/transmittals");
   assert.equal(files.status, 200);
   assert.deepEqual(
     z
-      .array(z.object({id: z.uuid()}))
+      .array(z.object({ id: z.uuid() }))
       .parse(files.json)
-      .map(t => t.id)
+      .map((t) => t.id)
       .sort(),
     [active, first].sort(),
   );
   const payload = await fetchFile(first);
-  assert.equal(payload.status, 'drafted');
+  assert.equal(payload.status, "drafted");
   assert.match(payload.file, /^\$Negative\n900001\n/);
   assert.match((await fetchFile(active)).file, /^\$Active\n/);
   assert.equal(
     payload.hash,
-    createHash('sha256').update(payload.file).digest('hex'),
+    createHash("sha256").update(payload.file).digest("hex"),
   );
   assert.equal(
     (await recordSent(first, true)).status,
     409,
-    'draft cannot be recorded sent',
+    "draft cannot be recorded sent",
   );
   assert.equal((await approve(first)).status, 200);
   const duplicate = randomUUID();
@@ -332,51 +332,51 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
        VALUES ($1,$2,1,$3)`,
       [e.cfg.agencyId, id, duplicate],
     ),
-    (err: {code?: string}) => err.code === '23505',
+    (err: { code?: string }) => err.code === "23505",
   );
   const approval = await approve(duplicate);
   assert.equal(approval.status, 409);
   assert.match(JSON.stringify(approval.json), /review_already_reserved/);
-  assert.equal((await fetchFile(first)).status, 'approved');
-  assert.equal((await fetchFile(duplicate)).status, 'drafted');
+  assert.equal((await fetchFile(first)).status, "approved");
+  assert.equal((await fetchFile(duplicate)).status, "drafted");
 
   const reopened = await e.svc.reopen(
     supervisor,
     id,
-    'The file needs to be regenerated',
+    "The file needs to be regenerated",
   );
   assert.deepEqual(reopened.withdrawn.sort(), [first, duplicate].sort());
   assert.deepEqual(await reservations(), []);
-  assert.equal((await fetchFile(first)).status, 'withdrawn');
+  assert.equal((await fetchFile(first)).status, "withdrawn");
   assert.equal((await recordSent(first, true)).status, 409);
-  await e.svc.clearance(supervisor, id, {decision: 'cleared'});
-  const replacement = draftId(await requestDraft('Negative'));
+  await e.svc.clearance(supervisor, id, { decision: "cleared" });
+  const replacement = draftId(await requestDraft("Negative"));
   assert.notEqual(replacement, first);
   assert.deepEqual(await reservations(), [
-    {transmittal_id: replacement, review_round: 2},
+    { transmittal_id: replacement, review_round: 2 },
   ]);
   assert.equal((await approve(replacement)).status, 200);
   assert.equal((await recordSent(replacement, false)).status, 400);
   assert.equal((await recordSent(replacement, true)).status, 200);
-  assert.equal((await fetchFile(replacement)).status, 'released');
+  assert.equal((await fetchFile(replacement)).status, "released");
   for (const result of await overlappingDrafts(2026)) {
     assert.equal(result.status, 409);
     const conflict = z
-      .object({error: z.string(), detail: z.array(z.uuid())})
+      .object({ error: z.string(), detail: z.array(z.uuid()) })
       .parse(result.json);
-    assert.equal(conflict.error, 'reviews_already_sent');
+    assert.equal(conflict.error, "reviews_already_sent");
     assert.deepEqual(conflict.detail, [replacement]);
   }
   assert.deepEqual(await reservations(), [
-    {transmittal_id: replacement, review_round: 2},
+    { transmittal_id: replacement, review_round: 2 },
   ]);
-  assert.equal((await fetchFile(active)).status, 'drafted');
-  const row = await e.db.query<{note: string}>(
+  assert.equal((await fetchFile(active)).status, "drafted");
+  const row = await e.db.query<{ note: string }>(
     "SELECT detail::jsonb->>'note' AS note FROM audit_log WHERE resource_id=$1 AND action='transmittal.record_sent' AND outcome='success'",
     [replacement],
   );
   assert.deepEqual(row.rows, [
-    {note: 'Staff confirmed an external upload; not a federal acceptance'},
+    { note: "Staff confirmed an external upload; not a federal acceptance" },
   ]);
 
   // The Regional Office returns the sent review. Once it is cleared again it is
@@ -384,12 +384,12 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
   // block it.
   const returned = await e.call(
     directorJar,
-    'POST',
+    "POST",
     `/api/cases/${id}/regional-outcomes`,
     {
-      outcome: 'returned',
-      letterDate: '2026-10-01',
-      note: 'Returned for a correction, see the Regional letter',
+      outcome: "returned",
+      letterDate: "2026-10-01",
+      note: "Returned for a correction, see the Regional letter",
       elements: [311],
     },
   );
@@ -403,16 +403,16 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
      INSERT INTO negative_case_results SELECT * FROM next_round;
      DROP TABLE next_round;`,
   );
-  await e.db.query('UPDATE cases SET stage=$2 WHERE id=$1', [
+  await e.db.query("UPDATE cases SET stage=$2 WHERE id=$1", [
     id,
     stageMarks(e.cfg).cleared,
   ]);
-  const secondRound = draftId(await requestDraft('Negative'));
+  const secondRound = draftId(await requestDraft("Negative"));
   assert.notEqual(secondRound, replacement);
-  assert.equal((await fetchFile(replacement)).status, 'released');
+  assert.equal((await fetchFile(replacement)).status, "released");
   assert.deepEqual(await reservations(), [
-    {transmittal_id: replacement, review_round: 2},
-    {transmittal_id: secondRound, review_round: 3},
+    { transmittal_id: replacement, review_round: 2 },
+    { transmittal_id: secondRound, review_round: 3 },
   ]);
   assert.equal((await approve(secondRound)).status, 200);
 });

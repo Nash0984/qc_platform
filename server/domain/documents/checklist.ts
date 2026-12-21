@@ -9,13 +9,13 @@
  * Access: none - pure computation.
  */
 export type ReqStatus =
-  | 'verified'
-  | 'awaiting_verification'
-  | 'reverify'
-  | 'stale'
-  | 'needs_period'
-  | 'not_acceptable'
-  | 'missing';
+  | "verified"
+  | "awaiting_verification"
+  | "reverify"
+  | "stale"
+  | "needs_period"
+  | "not_acceptable"
+  | "missing";
 export interface ReqRow {
   code: string;
   title: string;
@@ -34,7 +34,7 @@ export interface VerRow {
   requirement_code: string;
   document_id: string;
   version: number;
-  outcome: 'verified' | 'not_acceptable';
+  outcome: "verified" | "not_acceptable";
   verified_at: string;
 }
 export interface CheckItem {
@@ -70,40 +70,40 @@ export function checklist(
   vers: VerRow[],
   rulesInForceOn: string,
 ): CheckItem[] {
-  return reqs.map(r => {
+  return reqs.map((r) => {
     let best: CheckItem = {
       code: r.code,
       title: r.title,
       plainLanguage: r.plain_language,
-      status: 'missing',
+      status: "missing",
       documentId: null,
       detail: {},
     };
     for (const d of docs) {
       if (
         !r.accepted_types.includes(d.doc_type) ||
-        d.state === 'disposed' ||
-        d.state === 'superseded'
+        d.state === "disposed" ||
+        d.state === "superseded"
       )
         continue;
       // The newest verification decision for this document and requirement is the one that counts.
       const mine = vers
-        .filter(v => v.requirement_code === r.code && v.document_id === d.id)
+        .filter((v) => v.requirement_code === r.code && v.document_id === d.id)
         .sort((a, b) => (a.verified_at < b.verified_at ? 1 : -1));
       const v = mine[0];
       let item: CheckItem = {
         ...best,
-        status: 'awaiting_verification',
+        status: "awaiting_verification",
         documentId: d.id,
         detail: {},
       };
       if (v) {
-        if (v.outcome === 'not_acceptable')
-          item = {...item, status: 'not_acceptable'};
+        if (v.outcome === "not_acceptable")
+          item = { ...item, status: "not_acceptable" };
         else if (v.version < d.latest_version)
           item = {
             ...item,
-            status: 'reverify',
+            status: "reverify",
             detail: {
               verifiedVersion: v.version,
               latestVersion: d.latest_version,
@@ -114,8 +114,8 @@ export function checklist(
           if (!d.period_end)
             item = {
               ...item,
-              status: 'needs_period',
-              detail: {maxAgeDays: r.max_age_days},
+              status: "needs_period",
+              detail: { maxAgeDays: r.max_age_days },
             };
           else {
             const age = day(rulesInForceOn) - day(d.period_end);
@@ -123,16 +123,16 @@ export function checklist(
               age > r.max_age_days
                 ? {
                     ...item,
-                    status: 'stale',
-                    detail: {ageDays: age, maxAgeDays: r.max_age_days},
+                    status: "stale",
+                    detail: { ageDays: age, maxAgeDays: r.max_age_days },
                   }
                 : {
                     ...item,
-                    status: 'verified',
-                    detail: {ageDays: age, maxAgeDays: r.max_age_days},
+                    status: "verified",
+                    detail: { ageDays: age, maxAgeDays: r.max_age_days },
                   };
           }
-        } else item = {...item, status: 'verified'};
+        } else item = { ...item, status: "verified" };
       }
       if (RANK[item.status] > RANK[best.status]) best = item;
     }

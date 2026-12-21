@@ -9,11 +9,11 @@
  * Data handled: Household size, earned and unearned income and expense amounts in whole cents, yes/no facts and member age in years, keyed by a keyed digest of the case number; no names, case numbers, addresses, dates of birth or identifiers.
  * Access: none - pure data definitions.
  */
-import {z} from 'zod';
+import { z } from "zod";
 
 /** A value the source supplied, or the reason it is not available. Nothing is ever defaulted. */
-export type Fact<T> = {ok: true; value: T} | {ok: false; reason: string};
-export const has = <T>(v: T): Fact<T> => ({ok: true, value: v});
+export type Fact<T> = { ok: true; value: T } | { ok: false; reason: string };
+export const has = <T>(v: T): Fact<T> => ({ ok: true, value: v });
 export const lack = <T = never>(reason: string): Fact<T> => ({
   ok: false,
   reason,
@@ -21,11 +21,11 @@ export const lack = <T = never>(reason: string): Fact<T> => ({
 
 const factOf = <S extends z.ZodTypeAny>(s: S) =>
   z.union([
-    z.object({ok: z.literal(true), value: s}),
-    z.object({ok: z.literal(false), reason: z.string().min(1)}),
+    z.object({ ok: z.literal(true), value: s }),
+    z.object({ ok: z.literal(false), reason: z.string().min(1) }),
   ]);
 const cents = z.number().int().nonnegative();
-const unavailable = lack<never>('not_supplied');
+const unavailable = lack<never>("not_supplied");
 
 export const CANONICAL_VERSION = 1 as const;
 
@@ -77,7 +77,7 @@ export const caseSchema = z.object({
   agencyAllotmentCents: factOf(cents),
   agencyMonthlyIncomeCents: factOf(cents),
   /** Provenance per canonical field: S seen in a real layout, J JAWN schema only, R required with no layout seen. */
-  provenance: z.record(z.string(), z.enum(['S', 'J', 'R'])).default({}),
+  provenance: z.record(z.string(), z.enum(["S", "J", "R"])).default({}),
 });
 export type CanonicalCase = z.infer<typeof caseSchema>;
 /** The case fields an extract mapping may fill: each caseSchema field that holds a fact. Read from caseSchema, so a new fact field needs no second list; caseKey, members, provenance and the other fields are never mappable. */
@@ -89,7 +89,7 @@ export const MAPPABLE_CASE_FIELDS: ReadonlySet<string> = new Set(
 export type Member = z.infer<typeof memberSchema>;
 
 /** A case with every fact unavailable; mappers fill what the source supplied. */
-export function emptyCase(caseKey: string, program = 'SNAP'): CanonicalCase {
+export function emptyCase(caseKey: string, program = "SNAP"): CanonicalCase {
   const u = unavailable;
   return {
     version: CANONICAL_VERSION,

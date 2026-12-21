@@ -7,16 +7,16 @@
  * Data handled: synthetic graph and temporary files only.
  * Access: offline; no live databases, credentials or external sources.
  */
-import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {test} from 'node:test';
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { test } from "node:test";
 
-test('stale inputs do not invalidate preserved evidence, while corruption and broken links still fail', () => {
+test("stale inputs do not invalidate preserved evidence, while corruption and broken links still fail", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util, json, tempfile, zipfile, collections
 from pathlib import Path
@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory() as tmp:
 print("separation: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /separation: ok/);
 });

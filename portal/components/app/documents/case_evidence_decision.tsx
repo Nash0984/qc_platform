@@ -8,27 +8,32 @@
  * Data handled: private case evidence, wages, and staff reasons.
  * Access: the server enforces `doc:verify` and case access.
  */
-import {useRef, useState, type FormEvent} from 'react';
-import {api, errText, type CaseDocument} from '@/lib/api';
-import {Button} from '@/components/ui/button';
-import {AreaField, CheckRow, PickField, TextField} from '@/components/app/form';
+import { useRef, useState, type FormEvent } from "react";
+import { api, errText, type CaseDocument } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import {
+  AreaField,
+  CheckRow,
+  PickField,
+  TextField,
+} from "@/components/app/form";
 import {
   blankWageSource,
   WageEvidenceSourceFields,
   wageSourceDocument,
-} from './wage_evidence_source_fields';
-import {WageRevisionSources, wageSourceLabel} from './wage_revision_sources';
+} from "./wage_evidence_source_fields";
+import { WageRevisionSources, wageSourceLabel } from "./wage_revision_sources";
 import type {
   EvidenceReview,
   EvidenceSheet as Sheet,
   EvidenceRule,
   WageObservation,
-} from '../../../../contracts/case_evidence';
+} from "../../../../contracts/case_evidence";
 
 export const evidenceOutcomes = [
-  {value: 'confirmed', label: 'Confirmed'},
-  {value: 'insufficient', label: 'Insufficient evidence'},
-  {value: 'contradictory', label: 'Contradictory evidence'},
+  { value: "confirmed", label: "Confirmed" },
+  { value: "insufficient", label: "Insufficient evidence" },
+  { value: "contradictory", label: "Contradictory evidence" },
 ];
 
 function cents(text: string) {
@@ -43,7 +48,7 @@ function sourceInput(
   number: number,
 ) {
   const prefix = `Source ${number}: `;
-  const {unit, paidOn, periodStart, periodEnd} = draft;
+  const { unit, paidOn, periodStart, periodEnd } = draft;
   let observation: WageObservation | undefined;
   if (unit) {
     const amount = cents(draft.amount);
@@ -56,15 +61,15 @@ function sourceInput(
       throw new Error(
         `${prefix}enter both period dates in chronological order.`,
       );
-    if (unit === 'cents/payment' && paidOn)
+    if (unit === "cents/payment" && paidOn)
       observation = {
         unit,
         grossPayCents: amount,
         paidOn,
-        ...(periodStart && periodEnd ? {periodStart, periodEnd} : {}),
+        ...(periodStart && periodEnd ? { periodStart, periodEnd } : {}),
       };
-    else if (unit === 'cents/month' && periodStart && periodEnd)
-      observation = {unit, amountCents: amount, periodStart, periodEnd};
+    else if (unit === "cents/month" && periodStart && periodEnd)
+      observation = { unit, amountCents: amount, periodStart, periodEnd };
     else throw new Error(`${prefix}enter the pay date or monthly period.`);
   }
   const details = {
@@ -72,20 +77,20 @@ function sourceInput(
     payFrequency: draft.payFrequency || undefined,
     observation,
   };
-  if (draft.kind === 'employer')
+  if (draft.kind === "employer")
     return {
       ...details,
-      kind: 'employer',
+      kind: "employer",
       reference: draft.reference,
       observedOn: draft.observedOn,
     };
-  if (draft.kind !== 'document')
+  if (draft.kind !== "document")
     throw new Error(`${prefix}choose the kind of evidence you reviewed.`);
   const original = wageSourceDocument(draft, docs);
   if (!original) throw new Error(`${prefix}choose the document you reviewed.`);
   return {
     ...details,
-    kind: 'document',
+    kind: "document",
     documentId: draft.documentId,
     version: original.file.version,
     page: draft.page ? Number(draft.page) : undefined,
@@ -121,20 +126,20 @@ export function EvidenceDecision({
   const latestReviewId = latest?.id ?? null;
   const statuses = latest && sheet.revisionSources[latest.id];
   const [rows, setRows] = useState<SourceRow[]>([
-    {key: 0, value: blankWageSource()},
+    { key: 0, value: blankWageSource() },
   ]);
   const [revision, setRevision] = useState<{
     carried: number[];
     pendingContacts: number[];
   } | null>(null);
   const [previousReviewId, setPreviousReviewId] = useState(latestReviewId);
-  const [outcome, setOutcome] = useState('confirmed');
-  const [monthly, setMonthly] = useState('');
-  const [reason, setReason] = useState('');
+  const [outcome, setOutcome] = useState("confirmed");
+  const [monthly, setMonthly] = useState("");
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState('');
-  const [error, setError] = useState('');
-  const confirmed = outcome === 'confirmed';
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const confirmed = outcome === "confirmed";
   const outdated = latestReviewId !== previousReviewId;
   const sourceCount = rows.length + (revision?.carried.length ?? 0);
 
@@ -145,33 +150,33 @@ export function EvidenceDecision({
     const replacements: SourceRow[] = [];
     statuses.forEach((status, i) => {
       const source = latest.sources[i];
-      if (status.status === 'unchanged') carried.push(i);
-      if (status.status === 'check_contact') pendingContacts.push(i);
-      if (status.status === 'replaced' && source.kind === 'document') {
+      if (status.status === "unchanged") carried.push(i);
+      if (status.status === "check_contact") pendingContacts.push(i);
+      if (status.status === "replaced" && source.kind === "document") {
         replacements.push({
           key: ++sequence.current,
           priorIndex: i,
-          value: {...blankWageSource(), documentId: source.documentId},
+          value: { ...blankWageSource(), documentId: source.documentId },
         });
       }
     });
-    setRevision({carried, pendingContacts});
+    setRevision({ carried, pendingContacts });
     setRows(replacements);
-    setOutcome('confirmed');
-    setMonthly('');
-    setReason('');
-    setError('');
-    setStatus('');
+    setOutcome("confirmed");
+    setMonthly("");
+    setReason("");
+    setError("");
+    setStatus("");
   }
 
   function choosePrior(i: number, carry: boolean) {
     setRevision(
-      old =>
+      (old) =>
         old && {
           carried: carry
             ? [...old.carried, i].sort((a, b) => a - b)
-            : old.carried.filter(n => n !== i),
-          pendingContacts: old.pendingContacts.filter(n => n !== i),
+            : old.carried.filter((n) => n !== i),
+          pendingContacts: old.pendingContacts.filter((n) => n !== i),
         },
     );
   }
@@ -179,7 +184,7 @@ export function EvidenceDecision({
   async function run(work: () => Promise<void>) {
     if (running.current) return;
     running.current = true;
-    setError('');
+    setError("");
     setBusy(true);
     try {
       await work();
@@ -194,37 +199,37 @@ export function EvidenceDecision({
   async function submit(e: FormEvent) {
     e.preventDefault();
     await run(async () => {
-      setStatus('');
+      setStatus("");
       const amountCents = cents(monthly);
       if (confirmed && amountCents === null)
         throw new Error(
-          'Enter the confirmed monthly gross amount in dollars and cents.',
+          "Enter the confirmed monthly gross amount in dollars and cents.",
         );
       if (revision?.pendingContacts.length)
         throw new Error(
-          'Decide whether to keep, correct, or leave out each prior employer contact.',
+          "Decide whether to keep, correct, or leave out each prior employer contact.",
         );
       if (!sourceCount)
         throw new Error(
-          'Attach at least one source for the evidence decision.',
+          "Attach at least one source for the evidence decision.",
         );
       const sources = [
-        ...(revision?.carried ?? []).map(sourceIndex => ({
-          kind: 'carried',
+        ...(revision?.carried ?? []).map((sourceIndex) => ({
+          kind: "carried",
           sourceIndex,
         })),
-        ...rows.map(({value, reviewed}, index) => {
+        ...rows.map(({ value, reviewed }, index) => {
           if (revision && !reviewed)
             throw new Error(
               `Source ${index + 1}: review the new evidence before recording the revision.`,
             );
           return {
             ...sourceInput(value, docs, index + 1),
-            ...(revision ? {reviewed: true} : {}),
+            ...(revision ? { reviewed: true } : {}),
           };
         }),
       ];
-      const result = await api<{id: string}>('POST', `${path}/decisions`, {
+      const result = await api<{ id: string }>("POST", `${path}/decisions`, {
         ruleId: rule.id,
         ruleDigest: rule.digest,
         caseVersion: sheet.caseVersion,
@@ -236,7 +241,7 @@ export function EvidenceDecision({
           ? {
               fact: {
                 amountCents,
-                unit: 'cents/month',
+                unit: "cents/month",
                 periodStart: sheet.scope.rulesInForceOn,
                 periodEnd: sheet.periodEnd,
               },
@@ -244,17 +249,17 @@ export function EvidenceDecision({
           : {}),
       });
       setPreviousReviewId(result.id);
-      setReason('');
-      setMonthly('');
-      setRows([{key: ++sequence.current, value: blankWageSource()}]);
+      setReason("");
+      setMonthly("");
+      setRows([{ key: ++sequence.current, value: blankWageSource() }]);
       setRevision(null);
-      setStatus('Decision recorded. The case calculation has not changed.');
+      setStatus("Decision recorded. The case calculation has not changed.");
       saved();
     });
   }
 
   return (
-    <form onSubmit={e => void submit(e)} className="mt-3 space-y-3">
+    <form onSubmit={(e) => void submit(e)} className="mt-3 space-y-3">
       <fieldset disabled={busy} className="min-w-0 space-y-3">
         <legend className="font-medium">Record or revise a verification</legend>
         <p className="text-sm">
@@ -280,32 +285,32 @@ export function EvidenceDecision({
               statuses={statuses}
               carried={revision.carried}
               pendingContacts={revision.pendingContacts}
-              reviewing={rows.flatMap(row =>
+              reviewing={rows.flatMap((row) =>
                 row.priorIndex === undefined ? [] : [row.priorIndex],
               )}
-              carry={i => {
+              carry={(i) => {
                 if (sourceCount < 50) choosePrior(i, true);
                 else
                   setError(
-                    'Leave out a source before adding another. A decision can include up to 50 sources.',
+                    "Leave out a source before adding another. A decision can include up to 50 sources.",
                   );
               }}
-              omit={i => choosePrior(i, false)}
-              correct={i => {
+              omit={(i) => choosePrior(i, false)}
+              correct={(i) => {
                 if (sourceCount >= 50 && !revision.carried.includes(i)) {
                   setError(
-                    'Leave out a source before adding another. A decision can include up to 50 sources.',
+                    "Leave out a source before adding another. A decision can include up to 50 sources.",
                   );
                   return;
                 }
                 choosePrior(i, false);
                 const key = ++sequence.current;
-                setRows(old => [
+                setRows((old) => [
                   ...old,
                   {
                     key,
                     priorIndex: i,
-                    value: {...blankWageSource(), kind: 'employer'},
+                    value: { ...blankWageSource(), kind: "employer" },
                   },
                 ]);
               }}
@@ -320,7 +325,7 @@ export function EvidenceDecision({
               onChange={setOutcome}
               options={evidenceOutcomes}
             />
-            {rows.map(({key, value, priorIndex, opened, reviewed}, i) => (
+            {rows.map(({ key, value, priorIndex, opened, reviewed }, i) => (
               <fieldset
                 key={key}
                 className="min-w-0 space-y-3 rounded border p-3"
@@ -333,7 +338,7 @@ export function EvidenceDecision({
                   priorIndex !== undefined &&
                   !outdated && (
                     <p className="break-words text-sm">
-                      New review for{' '}
+                      New review for{" "}
                       {wageSourceLabel(latest.sources[priorIndex])}.
                     </p>
                   )}
@@ -345,15 +350,15 @@ export function EvidenceDecision({
                   confirmed={confirmed}
                   run={run}
                   onOpenOriginal={() =>
-                    setRows(old =>
-                      old.map(row =>
-                        row.key === key ? {...row, opened: true} : row,
+                    setRows((old) =>
+                      old.map((row) =>
+                        row.key === key ? { ...row, opened: true } : row,
                       ),
                     )
                   }
-                  change={next =>
-                    setRows(old =>
-                      old.map(row =>
+                  change={(next) =>
+                    setRows((old) =>
+                      old.map((row) =>
                         row.key === key
                           ? {
                               ...row,
@@ -374,18 +379,18 @@ export function EvidenceDecision({
                     className="items-start gap-2 text-sm"
                     checked={!!reviewed}
                     required
-                    disabled={value.kind === 'document' && !opened}
-                    onChange={checked =>
-                      setRows(old =>
-                        old.map(row =>
-                          row.key === key ? {...row, reviewed: checked} : row,
+                    disabled={value.kind === "document" && !opened}
+                    onChange={(checked) =>
+                      setRows((old) =>
+                        old.map((row) =>
+                          row.key === key ? { ...row, reviewed: checked } : row,
                         ),
                       )
                     }
                     label={
-                      value.kind === 'document'
-                        ? 'I inspected the original or replacement document and reviewed the details above.'
-                        : 'I reviewed this employer contact and checked the details above.'
+                      value.kind === "document"
+                        ? "I inspected the original or replacement document and reviewed the details above."
+                        : "I reviewed this employer contact and checked the details above."
                     }
                   />
                 )}
@@ -394,7 +399,7 @@ export function EvidenceDecision({
                     type="button"
                     variant="outline"
                     onClick={() =>
-                      setRows(old => old.filter(row => row.key !== key))
+                      setRows((old) => old.filter((row) => row.key !== key))
                     }
                   >
                     Remove source {i + 1}
@@ -408,7 +413,7 @@ export function EvidenceDecision({
               disabled={sourceCount >= 50}
               onClick={() => {
                 const key = ++sequence.current;
-                setRows(old => [...old, {key, value: blankWageSource()}]);
+                setRows((old) => [...old, { key, value: blankWageSource() }]);
               }}
             >
               Add evidence source
@@ -419,7 +424,7 @@ export function EvidenceDecision({
                 inputMode="decimal"
                 required
                 value={monthly}
-                onChange={e => setMonthly(e.target.value)}
+                onChange={(e) => setMonthly(e.target.value)}
                 hint={`Enter the entire household total for ${sheet.scope.rulesInForceOn} to ${sheet.periodEnd}. The sheet does not add or convert source amounts.`}
               />
             )}
@@ -429,11 +434,11 @@ export function EvidenceDecision({
               minLength={5}
               maxLength={1200}
               value={reason}
-              onChange={e => setReason(e.target.value)}
+              onChange={(e) => setReason(e.target.value)}
               hint={
                 confirmed
-                  ? 'Explain how the sources, pay schedules, and budgeting policy support the full monthly figure.'
-                  : 'Describe what evidence changed, was missing, or conflicts.'
+                  ? "Explain how the sources, pay schedules, and budgeting policy support the full monthly figure."
+                  : "Describe what evidence changed, was missing, or conflicts."
               }
             />
             {outdated && !status && (

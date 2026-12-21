@@ -15,10 +15,10 @@
  * when the two differ. Import globally; opt in with <html data-design-system="qc-standard">.
  */
 
-:root[data-design-system='qc-standard'] {
+:root[data-design-system="qc-standard"] {
   /* Type and shape. */
   --design-font-body:
-    'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
+    "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
   --design-font-heading: var(--design-font-body);
   --radius: 0.25rem;
 

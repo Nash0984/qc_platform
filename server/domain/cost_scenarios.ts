@@ -9,16 +9,16 @@
  * Data handled: none - aggregate rates and dollars typed in by the user; nothing is stored.
  * Access: none here; the route checks the analytics scope.
  */
-import {z} from 'zod';
-import {costShare, type CostShareTier} from './costshare.js';
+import { z } from "zod";
+import { costShare, type CostShareTier } from "./costshare.js";
 
 export const ScenarioSchema = z
   .object({
     name: z.string().trim().min(1).max(60),
     fiscalYear: z.number().int().min(2000).max(2100),
     perPercent: z.number().min(0).max(100),
-    benefitCosts: z.number().int().min(0).describe('whole cents'),
-    adminCosts: z.number().int().min(0).describe('whole cents'),
+    benefitCosts: z.number().int().min(0).describe("whole cents"),
+    adminCosts: z.number().int().min(0).describe("whole cents"),
   })
   .strict();
 export const ScenarioListSchema = z.array(ScenarioSchema).min(1).max(8);
@@ -90,20 +90,20 @@ const dollars = (cents: number): string => (cents / 100).toFixed(2);
 /** A file budget staff can open in a spreadsheet: one row per scenario, dollars with two decimals. */
 export function scenariosCsv(rows: ScenarioResult[]): string {
   const head = [
-    'Scenario',
-    'Fiscal year',
-    'Payment error rate (%)',
-    'Benefit costs ($)',
-    'Benefit cost share (%)',
-    'Tier',
-    'State benefit cost ($)',
-    'Administrative costs ($)',
-    'State administrative share (%)',
-    'State administrative cost ($)',
-    'State total ($)',
-    'Change from first scenario ($)',
+    "Scenario",
+    "Fiscal year",
+    "Payment error rate (%)",
+    "Benefit costs ($)",
+    "Benefit cost share (%)",
+    "Tier",
+    "State benefit cost ($)",
+    "Administrative costs ($)",
+    "State administrative share (%)",
+    "State administrative cost ($)",
+    "State total ($)",
+    "Change from first scenario ($)",
   ];
-  const lines = rows.map(r =>
+  const lines = rows.map((r) =>
     [
       r.name,
       r.fiscalYear,
@@ -119,7 +119,7 @@ export function scenariosCsv(rows: ScenarioResult[]): string {
       dollars(r.changeFromFirst),
     ]
       .map(cell)
-      .join(','),
+      .join(","),
   );
-  return [head.map(cell).join(','), ...lines].join('\r\n');
+  return [head.map(cell).join(","), ...lines].join("\r\n");
 }

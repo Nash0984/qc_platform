@@ -9,10 +9,10 @@
  * Data handled: reads tracked and non-ignored repository text; reports only file, line number and kind of match, never the matched text.
  * Access: read-only in a Git working tree; Git-ignored local files and environment state are not read.
  */
-import {execFileSync} from 'node:child_process';
-import {lstatSync, readFileSync, realpathSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {basename, join, relative, resolve, sep} from 'node:path';
+import { execFileSync } from "node:child_process";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join, relative, resolve, sep } from "node:path";
 
 const allowedBases = [realpathSync(process.cwd()), realpathSync(tmpdir())];
 
@@ -22,34 +22,34 @@ function safeRoot(requested: string): string {
   for (const base of allowedBases)
     if (resolved === base || resolved.startsWith(base + sep)) return resolved;
   console.error(
-    'Secret scan root must be inside the current workspace or temp directory.',
+    "Secret scan root must be inside the current workspace or temp directory.",
   );
   process.exit(2);
 }
-const root = safeRoot(process.argv[2] ?? '.');
+const root = safeRoot(process.argv[2] ?? ".");
 const PATTERNS: [string, RegExp][] = [
   [
-    'private key block',
+    "private key block",
     /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/,
   ],
-  ['AWS access key id', /\bAKIA[0-9A-Z]{16}\b/],
-  ['GitHub fine-grained token', /\bgithub_pat_[A-Za-z0-9_]{22,}\b/],
-  ['npm access token', /\bnpm_[A-Za-z0-9]{36}\b/],
-  ['Google API key', /\bAIza[0-9A-Za-z_-]{35}\b/],
+  ["AWS access key id", /\bAKIA[0-9A-Z]{16}\b/],
+  ["GitHub fine-grained token", /\bgithub_pat_[A-Za-z0-9_]{22,}\b/],
+  ["npm access token", /\bnpm_[A-Za-z0-9]{36}\b/],
+  ["Google API key", /\bAIza[0-9A-Za-z_-]{35}\b/],
   [
-    'JSON web token',
+    "JSON web token",
     /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
   ],
   [
-    'bearer or API token',
+    "bearer or API token",
     /\b(?:ghp|gho|ghs|sk|xox[abp])[-_][A-Za-z0-9_-]{20,}\b/,
   ],
   [
-    'connection string with password',
+    "connection string with password",
     /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^:\s/]+:[^@\s]{3,}@/,
   ],
   [
-    'secret assigned in a file',
+    "secret assigned in a file",
     /\b(?:password|passwd|secret|api[_-]?key|token|private[_-]?key)\b["']?\s*[:=]\s*["'][A-Za-z0-9+/=_-]{16,}["']/i,
   ],
 ];
@@ -59,24 +59,24 @@ const ALLOW =
 // Captured third-party source text, kept byte for byte as evidence. Every hit there was read and is a test fixture
 // (password words such as "secret" or "unused", placeholder hosts, "must-never-be-..." API keys), so the scanner skips the folder.
 const CAPTURED_FIXTURES = [
-  'research/rules-mining/jawnarch-axioms/source-bodies/',
+  "research/rules-mining/jawnarch-axioms/source-bodies/",
 ];
 // Hits read and confirmed as public page content in saved copies of government web pages, allowed by file and kind.
 const PUBLIC_PAGE_HITS: [string, string, string][] = [
   [
-    'research/sources/federal-workflow-02-ecfr-part-275.md',
-    'JSON web token',
-    'a sign-in link on the eCFR page whose token only carries a redirect notice',
+    "research/sources/federal-workflow-02-ecfr-part-275.md",
+    "JSON web token",
+    "a sign-in link on the eCFR page whose token only carries a redirect notice",
   ],
   [
-    'settings/sources/raw/va-medicaid-expansion-adults-page-2026-10-17.htm',
-    'secret assigned in a file',
-    'the public translation widget key in the Virginia page source',
+    "settings/sources/raw/va-medicaid-expansion-adults-page-2026-10-17.htm",
+    "secret assigned in a file",
+    "the public translation widget key in the Virginia page source",
   ],
   [
-    'settings/sources/raw/va-medicaid-work-requirement-page-2026-10-17.htm',
-    'secret assigned in a file',
-    'the public translation widget key in the Virginia page source',
+    "settings/sources/raw/va-medicaid-work-requirement-page-2026-10-17.htm",
+    "secret assigned in a file",
+    "the public translation widget key in the Virginia page source",
   ],
 ];
 const TEXT =
@@ -90,27 +90,27 @@ const hits: string[] = [];
 let files: string[];
 try {
   files = execFileSync(
-    'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
-    {cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+    "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+    { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   )
-    .split('\0')
+    .split("\0")
     .filter(Boolean);
 } catch {
   console.error(
-    'Secret scan requires a Git working tree and could not list its files.',
+    "Secret scan requires a Git working tree and could not list its files.",
   );
   process.exit(2);
 }
 for (const name of files) {
   if (!TEXT.test(name) && !SECRET_FILE.test(basename(name))) continue;
-  if (CAPTURED_FIXTURES.some(prefix => name.startsWith(prefix))) continue;
+  if (CAPTURED_FIXTURES.some((prefix) => name.startsWith(prefix))) continue;
   const p = join(root, name);
   let st;
   try {
     st = lstatSync(p);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
     throw error;
   }
   if (!st.isFile()) continue;
@@ -118,8 +118,8 @@ for (const name of files) {
     hits.push(`${name}:0  file too large to scan (${st.size} bytes)`);
     continue;
   }
-  readFileSync(p, 'utf8')
-    .split('\n')
+  readFileSync(p, "utf8")
+    .split("\n")
     .forEach((line, i) => {
       for (const [label, re] of PATTERNS)
         if (
@@ -133,7 +133,7 @@ for (const name of files) {
     });
 }
 if (hits.length) {
-  console.error(`Possible secrets found (${hits.length}):\n${hits.join('\n')}`);
+  console.error(`Possible secrets found (${hits.length}):\n${hits.join("\n")}`);
   process.exit(1);
 }
-console.log('No secrets found.');
+console.log("No secrets found.");

@@ -8,16 +8,16 @@
  * Data handled: fabricated public-rule bytes in temporary directories.
  * Access: no network, accounts or database; GitHub responses are test fixtures.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 
-test('branch capture preserves duplicate tips, checks every page and detects moved tips', () => {
+test("branch capture preserves duplicate tips, checks every page and detects moved tips", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import gzip, hashlib, importlib.util, io, json, tarfile, tempfile
 from pathlib import Path
@@ -115,17 +115,17 @@ with tempfile.TemporaryDirectory() as directory:
 print("branch-capture: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /branch-capture: ok/);
 });
 
-test('durable rule-source export retains versions and deduplicates identical bodies', () => {
+test("durable rule-source export retains versions and deduplicates identical bodies", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import gzip, hashlib, importlib.util, io, json, tarfile, tempfile
 from pathlib import Path
@@ -241,17 +241,17 @@ with tempfile.TemporaryDirectory() as directory:
 print("rule-source-export: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /rule-source-export: ok/);
 });
 
-test('GitHub reads accept only one Git blob or tree named by a full object id', () => {
+test("GitHub reads accept only one Git blob or tree named by a full object id", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util, tempfile
 from pathlib import Path
@@ -299,7 +299,7 @@ with tempfile.TemporaryDirectory() as directory:
 print("ok")
 `,
     ],
-    {cwd: process.cwd(), encoding: 'utf8'},
+    { cwd: process.cwd(), encoding: "utf8" },
   );
-  assert.equal(output.trim(), 'ok');
+  assert.equal(output.trim(), "ok");
 });

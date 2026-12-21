@@ -8,12 +8,12 @@
  * @remarks Data handled: signed provider assertions, browser-bound challenges and QC sessions; provider credentials stay server-side.
  * Access: internal federation operations; assertion validation and QC account authorization are preserved.
  */
-import {SAML, ValidateInResponseTo} from '@node-saml/node-saml';
-import {randomUUID} from 'node:crypto';
-import {z} from 'zod';
-import {one} from '../db/client.js';
-import {sha256, token} from './crypto.js';
-import {finish, recheckFailed, staffRefOf} from './federated_session.js';
+import { SAML, ValidateInResponseTo } from "@node-saml/node-saml";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { one } from "../db/client.js";
+import { sha256, token } from "./crypto.js";
+import { finish, recheckFailed, staffRefOf } from "./federated_session.js";
 import {
   CHALLENGE_MS,
   type FederationResources,
@@ -23,9 +23,9 @@ import {
   samlName,
   stringValues,
   SamlRequestIds,
-} from './federation_context.js';
-import {purgeExpired, redirectUri} from './federation_trips.js';
-import {AuthError} from './service.js';
+} from "./federation_context.js";
+import { purgeExpired, redirectUri } from "./federation_trips.js";
+import { AuthError } from "./service.js";
 
 const SamlTripSchema = z
   .object({
@@ -51,27 +51,27 @@ function samlFor(
   id: string,
   requestId?: string,
 ) {
-  const p = resources.cfg.auth.saml.providers.find(x => x.id === id);
+  const p = resources.cfg.auth.saml.providers.find((x) => x.id === id);
   if (!p)
-    throw new AuthError('unknown_provider', 'Unknown sign-in provider', 404);
+    throw new AuthError("unknown_provider", "Unknown sign-in provider", 404);
   return {
     p,
     saml: new SAML({
       entryPoint: p.entryPoint,
       issuer: p.issuer,
       idpCert: p.idpCert,
-      callbackUrl: p.callbackUrl || redirectUri(resources, id, 'saml'),
+      callbackUrl: p.callbackUrl || redirectUri(resources, id, "saml"),
       wantAssertionsSigned: true,
       wantAuthnResponseSigned: false,
       audience: p.issuer,
-      ...(p.idpEntityId ? {idpIssuer: p.idpEntityId} : {}),
-      signatureAlgorithm: 'sha256',
-      digestAlgorithm: 'sha256',
+      ...(p.idpEntityId ? { idpIssuer: p.idpEntityId } : {}),
+      signatureAlgorithm: "sha256",
+      digestAlgorithm: "sha256",
       // Only answers to this platform's own requests are accepted; unrequested (IdP-initiated) responses are refused.
       validateInResponseTo: ValidateInResponseTo.always,
       requestIdExpirationPeriodMs: CHALLENGE_MS,
       cacheProvider: new SamlRequestIds(resources.db),
-      ...(requestId ? {generateUniqueId: () => requestId} : {}),
+      ...(requestId ? { generateUniqueId: () => requestId } : {}),
     }),
   };
 }
@@ -83,12 +83,12 @@ export async function samlStart(
 ) {
   await purgeExpired(resources);
   // XML ids must not start with a digit, hence the underscore.
-  const requestId = '_' + randomUUID().replace(/-/g, '');
-  const {saml} = samlFor(resources, id, requestId);
+  const requestId = "_" + randomUUID().replace(/-/g, "");
+  const { saml } = samlFor(resources, id, requestId);
   await resources.db.query(
     "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml',$2,$3)",
     [
-      'samltrip:' + requestId,
+      "samltrip:" + requestId,
       JSON.stringify({
         id,
         returnTo: safeReturnTo(trip.returnTo),
@@ -113,16 +113,16 @@ export async function samlAcs(
   },
   browser?: string,
 ) {
-  const {p, saml} = samlFor(resources, id);
+  const { p, saml } = samlFor(resources, id);
   let profile;
   try {
-    ({profile} = await saml.validatePostResponseAsync(body));
+    ({ profile } = await saml.validatePostResponseAsync(body));
   } catch {
     await samlFailedTrip(resources, id, body, browser);
-    throw new AuthError('saml_invalid', 'Sign-in response was not valid', 400);
+    throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
   }
   if (!profile)
-    throw new AuthError('saml_invalid', 'Sign-in response was not valid', 400);
+    throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
   // Each signed assertion is used once, whatever response carries it (SAML 2.0 Profiles sec. 4.1.4.5). Its id is kept for 10 minutes,
   // longer than the provider's assertion lifetime.
   const assertion = profile.getAssertion?.()?.Assertion as
@@ -140,16 +140,16 @@ export async function samlAcs(
         resources.db,
         "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml_assertion','used',$2) ON CONFLICT (id) DO NOTHING RETURNING id",
         [
-          'samlassert:' + String(assertionId).slice(0, 200),
+          "samlassert:" + String(assertionId).slice(0, 200),
           new Date(Date.now() + CHALLENGE_MS),
         ],
       )
     : null;
   if (!fresh)
-    throw new AuthError('saml_invalid', 'Sign-in response was not valid', 400);
+    throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
   // Each request is answered once: the round-trip row for this request id is deleted as it is read.
   const requestId =
-    typeof profile.inResponseTo === 'string' ? profile.inResponseTo : '';
+    typeof profile.inResponseTo === "string" ? profile.inResponseTo : "";
   const tripRow = await one<{
     value: string;
     expires_at: Date;
@@ -164,27 +164,27 @@ export async function samlAcs(
     trip?.id !== id ||
     new Date(tripRow.expires_at).getTime() <= Date.now()
   )
-    throw new AuthError('saml_invalid', 'Sign-in response was not valid', 400);
+    throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
   if (!sameBrowser(trip.browser, browser))
     throw new AuthError(
-      'bad_state',
-      'Sign-in must finish in the browser that started it',
+      "bad_state",
+      "Sign-in must finish in the browser that started it",
       400,
     );
   const attributes = z
     .record(z.string(), z.unknown())
     .safeParse(profile.attributes ?? {});
   if (!attributes.success)
-    throw new AuthError('saml_invalid', 'Sign-in response was not valid', 400);
+    throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
   const attrs = attributes.data;
   const emailValue = profile.email ?? attrs.email;
-  const email = typeof emailValue === 'string' ? emailValue : undefined;
+  const email = typeof emailValue === "string" ? emailValue : undefined;
   const groups = p.groupAttribute
     ? (stringValues(attrs[p.groupAttribute]) ?? [])
     : undefined;
   return finish(
     resources,
-    {...p, kind: 'saml'},
+    { ...p, kind: "saml" },
     {
       sub: String(profile.nameID),
       email,
@@ -197,7 +197,7 @@ export async function samlAcs(
       mfa: false,
     },
     ctx,
-    {returnTo: trip.returnTo, sessionHash: trip.sessionHash},
+    { returnTo: trip.returnTo, sessionHash: trip.sessionHash },
   );
 }
 
@@ -217,7 +217,7 @@ async function samlFailedTrip(
   let reqId: string | undefined;
   try {
     reqId = /\bInResponseTo="([A-Za-z0-9_-]{1,100})"/.exec(
-      Buffer.from(String(body.SAMLResponse ?? ''), 'base64').toString('utf8'),
+      Buffer.from(String(body.SAMLResponse ?? ""), "base64").toString("utf8"),
     )?.[1];
   } catch {
     return;
@@ -226,7 +226,7 @@ async function samlFailedTrip(
   const row = await one<{
     value: string;
   }>(resources.db, "SELECT value FROM challenges WHERE id=$1 AND kind='saml'", [
-    'samltrip:' + reqId,
+    "samltrip:" + reqId,
   ]);
   const trip = row ? readSamlTrip(row.value) : null;
   if (
@@ -237,7 +237,7 @@ async function samlFailedTrip(
     return;
   await resources.db.query(
     "DELETE FROM challenges WHERE id=$1 AND kind='saml'",
-    ['samltrip:' + reqId],
+    ["samltrip:" + reqId],
   );
-  await recheckFailed(resources, trip.sessionHash, id, 'provider_refused');
+  await recheckFailed(resources, trip.sessionHash, id, "provider_refused");
 }

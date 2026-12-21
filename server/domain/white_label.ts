@@ -8,33 +8,33 @@
  * Data handled: public agency labels and contact details only: agency and product names, the letter return address (a business mailing address), help phone, help email and notices. No case or personal data. Inputs are checked for length and format, saved per agency, and each change is audited. Provider endpoints, credentials, jurisdiction policy, roles and required review workflows stay deployment- or policy-owned.
  * Access: none checked here. The caller (routes/white_label) requires `config:admin` before it calls the update methods.
  */
-import {z} from 'zod';
-import type {AgencyConfig} from '../config.js';
+import { z } from "zod";
+import type { AgencyConfig } from "../config.js";
 import {
   isAccessibleUswdsSystemColor,
   USWDS_ACCESSIBLE_ACCENTS,
-} from '../config.js';
-import type {Db, Queryable} from '../db/client.js';
-import {one, q} from '../db/client.js';
-import type {Audit} from '../audit/chain.js';
-import type {Principal} from '../policy/permissions.js';
-import {DomainError} from './errors.js';
+} from "../config.js";
+import type { Db, Queryable } from "../db/client.js";
+import { one, q } from "../db/client.js";
+import type { Audit } from "../audit/chain.js";
+import type { Principal } from "../policy/permissions.js";
+import { DomainError } from "./errors.js";
 import {
   OPTIONAL_PRODUCT_MODULES,
   type OptionalProductModule,
   TENANT_BRAND_FIELDS,
   type TenantBrandField,
-} from '../../shared/white_label.js';
+} from "../../shared/white_label.js";
 
 const BRAND_COLUMNS = {
-  agency: 'agency_name',
-  product: 'product_name',
-  returnAddress: 'return_address',
-  accent: 'accent',
-  legalFooter: 'legal_footer',
-  helpPhone: 'help_phone',
-  helpEmail: 'help_email',
-  languageAccessNotice: 'language_access_notice',
+  agency: "agency_name",
+  product: "product_name",
+  returnAddress: "return_address",
+  accent: "accent",
+  legalFooter: "legal_footer",
+  helpPhone: "help_phone",
+  helpEmail: "help_email",
+  languageAccessNotice: "language_access_notice",
 } as const satisfies Record<TenantBrandField, keyof BrandingRow>;
 
 const BrandingInput = z
@@ -47,7 +47,7 @@ const BrandingInput = z
       .regex(/^#[0-9a-f]{6}$/i)
       .refine(
         isAccessibleUswdsSystemColor,
-        'Choose an accessible U.S. Web Design System color',
+        "Choose an accessible U.S. Web Design System color",
       )
       .nullable(),
     legalFooter: z.string().trim().max(600).nullable(),
@@ -62,7 +62,7 @@ const ModulesInput = z
     modules: z
       .array(
         z.strictObject({
-          id: z.enum(['policy-chat', 'call-center']),
+          id: z.enum(["policy-chat", "call-center"]),
           enabled: z.boolean().nullable(),
         }),
       )
@@ -70,10 +70,10 @@ const ModulesInput = z
       .max(2),
   })
   .refine(
-    body =>
-      new Set(body.modules.map(module => module.id)).size ===
+    (body) =>
+      new Set(body.modules.map((module) => module.id)).size ===
       body.modules.length,
-    'List each module once',
+    "List each module once",
   );
 
 interface BrandingRow {
@@ -96,7 +96,7 @@ interface ModuleRow {
 
 const baseBrands = new WeakMap<
   AgencyConfig,
-  {brand: AgencyConfig['brand']; returnAddress: string | null}
+  { brand: AgencyConfig["brand"]; returnAddress: string | null }
 >();
 
 function baseBrand(cfg: AgencyConfig) {
@@ -113,7 +113,7 @@ function baseBrand(cfg: AgencyConfig) {
 
 function editableBrandFields(cfg: AgencyConfig) {
   return (cfg.deploymentProfile?.editableBrandFields ?? []).filter(
-    field => field !== 'returnAddress' || !!cfg.letters,
+    (field) => field !== "returnAddress" || !!cfg.letters,
   );
 }
 
@@ -121,7 +121,7 @@ function savedBrand(
   row?: BrandingRow,
 ): Record<TenantBrandField, string | null> {
   return Object.fromEntries(
-    TENANT_BRAND_FIELDS.map(field => [
+    TENANT_BRAND_FIELDS.map((field) => [
       field,
       row?.[BRAND_COLUMNS[field]] ?? null,
     ]),
@@ -150,14 +150,14 @@ function effectiveBrand(
     helpEmail: base.brand.helpEmail ?? null,
     languageAccessNotice: base.brand.languageAccessNotice ?? null,
   };
-  const sources = {} as Record<TenantBrandField, 'agency' | 'deployment'>;
+  const sources = {} as Record<TenantBrandField, "agency" | "deployment">;
   for (const field of TENANT_BRAND_FIELDS) {
     const value = overrides[field];
     const useAgencyValue = editable.has(field) && value !== null;
-    sources[field] = useAgencyValue ? 'agency' : 'deployment';
+    sources[field] = useAgencyValue ? "agency" : "deployment";
     if (useAgencyValue) effective[field] = value;
   }
-  return {effective, sources};
+  return { effective, sources };
 }
 
 async function brandingRow(db: Queryable, agencyId: string) {
@@ -173,7 +173,7 @@ async function brandingRow(db: Queryable, agencyId: string) {
 async function moduleRows(db: Queryable, agencyId: string) {
   return q<ModuleRow>(
     db,
-    'SELECT module_id,enabled FROM agency_module_settings WHERE agency_id=$1',
+    "SELECT module_id,enabled FROM agency_module_settings WHERE agency_id=$1",
     [agencyId],
   );
 }
@@ -181,10 +181,10 @@ async function moduleRows(db: Queryable, agencyId: string) {
 function moduleAvailability(
   cfg: AgencyConfig,
   id: OptionalProductModule,
-): {available: boolean; defaultEnabled: boolean; editable: boolean} {
+): { available: boolean; defaultEnabled: boolean; editable: boolean } {
   const profile = cfg.deploymentProfile;
   if (!profile) {
-    if (id === 'policy-chat') {
+    if (id === "policy-chat") {
       return {
         available: !!cfg.policyChat,
         defaultEnabled: !!cfg.policyChat && cfg.policyChat.enabled !== false,
@@ -200,7 +200,7 @@ function moduleAvailability(
   const listed = profile.availableModules.includes(id);
   const available =
     listed &&
-    (id === 'policy-chat'
+    (id === "policy-chat"
       ? !!cfg.policyChat
       : !!cfg.callCenter && !!process.env.CALL_HASH_KEY);
   return {
@@ -212,9 +212,9 @@ function moduleAvailability(
 
 function applyModuleFlags(cfg: AgencyConfig, state: WhiteLabelModuleState[]) {
   for (const module of state) {
-    if (module.id === 'policy-chat' && cfg.policyChat)
+    if (module.id === "policy-chat" && cfg.policyChat)
       cfg.policyChat.enabled = module.enabled;
-    if (module.id === 'call-center' && cfg.callCenter)
+    if (module.id === "call-center" && cfg.callCenter)
       cfg.callCenter.enabled = module.enabled;
   }
 }
@@ -226,8 +226,8 @@ export interface WhiteLabelModuleState {
   available: boolean;
   enabled: boolean;
   editable: boolean;
-  source: 'agency' | 'deployment';
-  compatibility: 'compatible' | 'unavailable' | 'deployment_disallows';
+  source: "agency" | "deployment";
+  compatibility: "compatible" | "unavailable" | "deployment_disallows";
   savedOverride: boolean | null;
 }
 
@@ -241,31 +241,31 @@ export class WhiteLabelService {
   async branding() {
     const row = await brandingRow(this.db, this.cfg.agencyId);
     const overrides = validatedSavedBrand(row ?? undefined);
-    const {effective, sources} = effectiveBrand(this.cfg, overrides);
+    const { effective, sources } = effectiveBrand(this.cfg, overrides);
     return {
       profile: this.cfg.deploymentProfile
         ? {
             id: this.cfg.deploymentProfile.id,
             dataBoundary: this.cfg.deploymentProfile.dataBoundary,
-            status: 'declared_not_independently_verified' as const,
+            status: "declared_not_independently_verified" as const,
           }
         : null,
       allowedFields: editableBrandFields(this.cfg),
       allowedAccents: USWDS_ACCESSIBLE_ACCENTS,
       effective: Object.fromEntries(
-        TENANT_BRAND_FIELDS.map(field => [field, effective[field] ?? null]),
+        TENANT_BRAND_FIELDS.map((field) => [field, effective[field] ?? null]),
       ),
       sources,
       savedOverrides: overrides,
       installedDesignSystems: this.cfg.deploymentProfile
-        ?.allowedDesignSystems ?? ['qc-standard'],
+        ?.allowedDesignSystems ?? ["qc-standard"],
       updatedAt: row?.updated_at ?? null,
     };
   }
 
   async applySavedSettings() {
     const row = await brandingRow(this.db, this.cfg.agencyId);
-    const {effective} = effectiveBrand(
+    const { effective } = effectiveBrand(
       this.cfg,
       validatedSavedBrand(row ?? undefined),
     );
@@ -281,7 +281,7 @@ export class WhiteLabelService {
     });
     if (this.cfg.letters)
       this.cfg.letters.returnAddress =
-        effective.returnAddress ?? base.returnAddress ?? '';
+        effective.returnAddress ?? base.returnAddress ?? "";
     const modules = await this.modules();
     applyModuleFlags(this.cfg, modules);
   }
@@ -292,7 +292,7 @@ export class WhiteLabelService {
     for (const field of TENANT_BRAND_FIELDS) {
       if (!allowed.has(field) && body[field] !== null)
         throw new DomainError(
-          'tenant_option_not_allowed',
+          "tenant_option_not_allowed",
           `The deployment profile does not allow the agency to change ${field}.`,
           403,
         );
@@ -302,13 +302,13 @@ export class WhiteLabelService {
     const next = body as Record<TenantBrandField, string | null>;
     const previous = validatedSavedBrand(prior ?? undefined);
     const changed = TENANT_BRAND_FIELDS.filter(
-      field => previous[field] !== next[field],
+      (field) => previous[field] !== next[field],
     );
     if (changed.length) {
-      const notify = await this.db.transaction(async tx => {
-        if (TENANT_BRAND_FIELDS.every(field => next[field] === null)) {
+      const notify = await this.db.transaction(async (tx) => {
+        if (TENANT_BRAND_FIELDS.every((field) => next[field] === null)) {
           await tx.query(
-            'DELETE FROM agency_branding_overrides WHERE agency_id=$1',
+            "DELETE FROM agency_branding_overrides WHERE agency_id=$1",
             [this.cfg.agencyId],
           );
         } else {
@@ -345,11 +345,11 @@ export class WhiteLabelService {
         return this.audit.appendIn(tx, {
           actorId: actor.id,
           actorRoles: actor.roles,
-          action: 'config.agency_branding',
-          resourceType: 'agency',
+          action: "config.agency_branding",
+          resourceType: "agency",
           resourceId: this.cfg.agencyId,
-          outcome: 'success',
-          detail: {changedFields: changed},
+          outcome: "success",
+          detail: { changedFields: changed },
         });
       });
       notify?.();
@@ -360,13 +360,13 @@ export class WhiteLabelService {
 
   async modules(): Promise<WhiteLabelModuleState[]> {
     const saved = new Map(
-      (await moduleRows(this.db, this.cfg.agencyId)).map(row => [
+      (await moduleRows(this.db, this.cfg.agencyId)).map((row) => [
         row.module_id,
         row.enabled,
       ]),
     );
     const profile = this.cfg.deploymentProfile;
-    return OPTIONAL_PRODUCT_MODULES.map(({id, label, description}) => {
+    return OPTIONAL_PRODUCT_MODULES.map(({ id, label, description }) => {
       const capability = moduleAvailability(this.cfg, id);
       const hasProfile = !!profile;
       const savedOverride = saved.get(id) ?? null;
@@ -387,13 +387,13 @@ export class WhiteLabelService {
         editable: capability.editable && capability.available,
         source:
           savedOverride !== null && capability.editable
-            ? 'agency'
-            : 'deployment',
+            ? "agency"
+            : "deployment",
         compatibility: deploymentDisallows
-          ? 'deployment_disallows'
+          ? "deployment_disallows"
           : !capability.available
-            ? 'unavailable'
-            : 'compatible',
+            ? "unavailable"
+            : "compatible",
         savedOverride,
       };
     });
@@ -402,25 +402,25 @@ export class WhiteLabelService {
   async updateModules(actor: Principal, input: unknown) {
     const body = ModulesInput.parse(input);
     const before = await this.modules();
-    const byId = new Map(before.map(module => [module.id, module]));
+    const byId = new Map(before.map((module) => [module.id, module]));
     for (const requested of body.modules) {
       const current = byId.get(requested.id)!;
       if (!current.editable && requested.enabled !== null)
         throw new DomainError(
-          'tenant_option_not_allowed',
+          "tenant_option_not_allowed",
           `The deployment profile does not allow the agency to change ${current.label}.`,
           403,
         );
       if (requested.enabled === true && !current.available)
         throw new DomainError(
-          'module_unavailable',
+          "module_unavailable",
           `${current.label} is not configured and available in this deployment.`,
           409,
         );
     }
 
-    const notify = await this.db.transaction(async tx => {
-      const changed: {id: OptionalProductModule; enabled: boolean | null}[] =
+    const notify = await this.db.transaction(async (tx) => {
+      const changed: { id: OptionalProductModule; enabled: boolean | null }[] =
         [];
       for (const requested of body.modules) {
         const current = byId.get(requested.id)!;
@@ -428,7 +428,7 @@ export class WhiteLabelService {
         if (current.savedOverride === next) continue;
         if (next === null) {
           await tx.query(
-            'DELETE FROM agency_module_settings WHERE agency_id=$1 AND module_id=$2',
+            "DELETE FROM agency_module_settings WHERE agency_id=$1 AND module_id=$2",
             [this.cfg.agencyId, requested.id],
           );
         } else {
@@ -441,17 +441,17 @@ export class WhiteLabelService {
             [this.cfg.agencyId, requested.id, next, actor.id],
           );
         }
-        changed.push({id: requested.id, enabled: next});
+        changed.push({ id: requested.id, enabled: next });
       }
       if (!changed.length) return undefined;
       return this.audit.appendIn(tx, {
         actorId: actor.id,
         actorRoles: actor.roles,
-        action: 'config.agency_modules',
-        resourceType: 'agency',
+        action: "config.agency_modules",
+        resourceType: "agency",
         resourceId: this.cfg.agencyId,
-        outcome: 'success',
-        detail: {changes: changed},
+        outcome: "success",
+        detail: { changes: changed },
       });
     });
     notify?.();

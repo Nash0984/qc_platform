@@ -9,46 +9,46 @@
  * Data handled: keyed case digests, worker references, offices and element codes from the eligibility-system extract; never names, case numbers, addresses or figures. A case number typed for a lookup is turned into its digest and not kept.
  * Access: preapproval:read (a worker sees flags on their own cases, a supervisor on their team's, county and call center staff on their office's) and preapproval:record (a worker or supervisor records what was done). The run is started by a job. No QC role holds either permission. This file reads the QC sample list only through domain/sampleWall, to leave sampled cases out of every run, and never writes it. It reads the extra check list settings in force and the stored evidence for each element list through domain/second_look_settings and domain/second_look_evidence, and writes neither; an emergency off stops every run and hides earlier flags. It never reads case due dates, documents, letters or the review queue. A flag is advice: nothing here can hold up an approval or move the 30-day clock.
  */
-import {sampledCaseKeys} from './sample_wall.js';
-import {createHash, randomUUID} from 'node:crypto';
-import {z} from 'zod';
-import type {Db} from '../db/client.js';
-import {one, q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
-import {DomainError} from './errors.js';
-import {calc} from './calc.js';
-import {QcRules} from './qc_rules.js';
-import {caseSchema} from '../iee/canonical.js';
-import {caseKeyOf} from '../iee/mapping.js';
-import {toCertFacts, toInputs} from '../iee/case_for_recompute.js';
-import {withStateParameters} from '../iee/parameters.js';
-import {secondLookFeatures} from './second_look_features.js';
+import { sampledCaseKeys } from "./sample_wall.js";
+import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Db } from "../db/client.js";
+import { one, q } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import { DomainError } from "./errors.js";
+import { calc } from "./calc.js";
+import { QcRules } from "./qc_rules.js";
+import { caseSchema } from "../iee/canonical.js";
+import { caseKeyOf } from "../iee/mapping.js";
+import { toCertFacts, toInputs } from "../iee/case_for_recompute.js";
+import { withStateParameters } from "../iee/parameters.js";
+import { secondLookFeatures } from "./second_look_features.js";
 import {
   indexRules,
   secondLookIndexed,
   SECOND_LOOK_DIR,
-} from './second_look_rules.js';
+} from "./second_look_rules.js";
 import {
   loadElementLists,
   type DeliveredElementList,
-} from './second_look_elements.js';
-import {loadSecondLookModel} from './second_look_service.js';
-import {SecondLookSettingsService} from './second_look_settings.js';
-import {plainRule} from './second_look_plain.js';
-import {todayYmd} from './deadlines.js';
+} from "./second_look_elements.js";
+import { loadSecondLookModel } from "./second_look_service.js";
+import { SecondLookSettingsService } from "./second_look_settings.js";
+import { plainRule } from "./second_look_plain.js";
+import { todayYmd } from "./deadlines.js";
 
 export const OUTCOMES = [
-  'checked_no_change',
-  'checked_fixed',
-  'not_needed',
+  "checked_no_change",
+  "checked_fixed",
+  "not_needed",
 ] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 export const OUTCOME_LABEL: Record<Outcome, string> = {
-  checked_no_change: 'Checked, no change needed',
-  checked_fixed: 'Checked and fixed',
-  not_needed: 'Not needed',
+  checked_no_change: "Checked, no change needed",
+  checked_fixed: "Checked and fixed",
+  not_needed: "Not needed",
 };
 const Respond = z
   .object({
@@ -59,21 +59,21 @@ const Respond = z
   .strict();
 
 type Scope =
-  | {kind: 'all'}
-  | {kind: 'self'; ref: string}
-  | {kind: 'team'; ref: string}
-  | {kind: 'office'; office: string};
+  | { kind: "all" }
+  | { kind: "self"; ref: string }
+  | { kind: "team"; ref: string }
+  | { kind: "office"; office: string };
 
 export interface FlagView {
   id: string;
-  element: {code: string; name: string};
+  element: { code: string; name: string };
   model: {
     id: string;
     version: string;
     listFile: string;
     sha256: string;
-    program: 'SNAP';
-    scope: 'element';
+    program: "SNAP";
+    scope: "element";
   };
   /** The rules that fired, in plain words. */
   why: string[];
@@ -100,10 +100,10 @@ export interface PreApprovalView {
   uncheckedCases: number;
   items: CaseItem[];
   /** A supervisor's counts per element, with no counts per person. */
-  summary?: {code: string; name: string; flagged: number; answered: number}[];
+  summary?: { code: string; name: string; flagged: number; answered: number }[];
 }
 
-const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 /** One flag from `PreApprovalService.SELECT`, with the latest response to it. */
 interface FlagRow {
   id: string;
@@ -127,14 +127,14 @@ const asView = (
   const modelFor = (file: string, digest: string) => {
     try {
       if (!models.has(file))
-        models.set(file, loadSecondLookModel(file, dir, ['core', 'buffer']));
+        models.set(file, loadSecondLookModel(file, dir, ["core", "buffer"]));
       const model = models.get(file)!;
-      if (model.list.fileSha256 !== digest) throw new Error('digest mismatch');
+      if (model.list.fileSha256 !== digest) throw new Error("digest mismatch");
       return model;
     } catch {
       throw new DomainError(
-        'preapproval_model_unavailable',
-        'The saved suggestions do not match an available approved model. Ask an administrator to verify the model and run the checks again.',
+        "preapproval_model_unavailable",
+        "The saved suggestions do not match an available approved model. Ask an administrator to verify the model and run the checks again.",
         409,
       );
     }
@@ -143,32 +143,32 @@ const asView = (
   for (const r of rows) {
     const item = byCase.get(r.case_key) ?? {
       caseCode: String(r.case_key).slice(0, 12),
-      ...(withWorker && r.worker_ref ? {workerRef: r.worker_ref} : {}),
+      ...(withWorker && r.worker_ref ? { workerRef: r.worker_ref } : {}),
       flags: [],
     };
     const model = modelFor(r.list_file, r.list_sha256);
     const fired = JSON.parse(r.fired_ranks) as number[];
     const rules = new Map(
-      model.list.rules.map(rule => [rule.rank, plainRule(rule)]),
+      model.list.rules.map((rule) => [rule.rank, plainRule(rule)]),
     );
-    if (fired.some(rank => !rules.has(rank)))
+    if (fired.some((rank) => !rules.has(rank)))
       throw new DomainError(
-        'preapproval_model_unavailable',
-        'A saved suggestion cannot be explained by its recorded model. Ask an administrator to run the checks again.',
+        "preapproval_model_unavailable",
+        "A saved suggestion cannot be explained by its recorded model. Ask an administrator to run the checks again.",
         409,
       );
     item.flags.push({
       id: r.id,
-      element: {code: r.element_code, name: r.element_name},
+      element: { code: r.element_code, name: r.element_name },
       model: {
         id: model.id,
         version: model.version,
         listFile: model.listFile,
         sha256: r.list_sha256,
-        program: 'SNAP',
-        scope: 'element',
+        program: "SNAP",
+        scope: "element",
       },
-      why: fired.map(rank => rules.get(rank)!),
+      why: fired.map((rank) => rules.get(rank)!),
       response: r.outcome
         ? {
             outcome: r.outcome,
@@ -204,7 +204,7 @@ export class PreApprovalService {
    * The same extract with the same lists is checked once. A case the lists cannot be applied to is counted as unchecked, never as clear.
    */
   async generate(
-    runBy = 'system',
+    runBy = "system",
     now = new Date(),
   ): Promise<{
     runId: string;
@@ -217,22 +217,22 @@ export class PreApprovalService {
     const state = this.cfg.brand.jurisdictionId;
     if (!state)
       throw new DomainError(
-        'no_state',
-        'Name the State in the deployment settings before extra checks can run.',
+        "no_state",
+        "Name the State in the deployment settings before extra checks can run.",
         409,
       );
-    const ex = await one<{id: string}>(
+    const ex = await one<{ id: string }>(
       this.db,
-      'SELECT id FROM iee_extracts WHERE agency_id=$1 AND source_label=$2 ORDER BY loaded_at DESC, id LIMIT 1',
+      "SELECT id FROM iee_extracts WHERE agency_id=$1 AND source_label=$2 ORDER BY loaded_at DESC, id LIMIT 1",
       [this.cfg.agencyId, pa.sourceLabel],
     );
     if (!ex) return null;
     const approved = await this.approvedModels(now);
     if (!approved) return null;
-    const {lists, digest} = approved;
-    const had = await one<{id: string; n_flags: number; n_unchecked: number}>(
+    const { lists, digest } = approved;
+    const had = await one<{ id: string; n_flags: number; n_unchecked: number }>(
       this.db,
-      'SELECT id, n_flags, n_unchecked FROM preapproval_runs WHERE agency_id=$1 AND extract_id=$2 AND lists_sha256=$3',
+      "SELECT id, n_flags, n_unchecked FROM preapproval_runs WHERE agency_id=$1 AND extract_id=$2 AND lists_sha256=$3",
       [this.cfg.agencyId, ex.id, digest],
     );
     if (had)
@@ -252,14 +252,14 @@ export class PreApprovalService {
     ).context(
       todayYmd(this.cfg.accountManagement.workHours.timeZone, now).slice(0, 7),
     );
-    const indexed = lists.map(l => ({
+    const indexed = lists.map((l) => ({
       l,
       idx: indexRules(l.list, approved.roles[l.code]),
     }));
     const offices = new Map<string, string>();
-    for (const u of await q<{staff_ref: string; office: string}>(
+    for (const u of await q<{ staff_ref: string; office: string }>(
       this.db,
-      'SELECT staff_ref, office FROM users WHERE agency_id=$1 AND staff_ref IS NOT NULL AND office IS NOT NULL',
+      "SELECT staff_ref, office FROM users WHERE agency_id=$1 AND staff_ref IS NOT NULL AND office IS NOT NULL",
       [this.cfg.agencyId],
     ))
       offices.set(u.staff_ref, u.office);
@@ -280,10 +280,10 @@ export class PreApprovalService {
       now,
     );
     let skippedSampled = 0;
-    for (let last = ''; ;) {
-      const page = await q<{case_key: string; canonical: string}>(
+    for (let last = ""; ;) {
+      const page = await q<{ case_key: string; canonical: string }>(
         this.db,
-        'SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 AND case_key > $3 ORDER BY case_key LIMIT 500',
+        "SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 AND case_key > $3 ORDER BY case_key LIMIT 500",
         [ex.id, this.cfg.agencyId, last],
       );
       if (!page.length) break;
@@ -306,7 +306,7 @@ export class PreApprovalService {
         }
         // The lists were learned from SNAP cases only (X-16.6), so any other program is not checked.
         const inputs = toInputs(canon);
-        if (canon.program.trim().toUpperCase() !== 'SNAP' || !inputs.ok) {
+        if (canon.program.trim().toUpperCase() !== "SNAP" || !inputs.ok) {
           unchecked++;
           continue;
         }
@@ -323,10 +323,10 @@ export class PreApprovalService {
           cert: toCertFacts(canon),
         });
         let evaluated = 0;
-        for (const {l, idx} of indexed) {
+        for (const { l, idx } of indexed) {
           const s = secondLookIndexed(idx, f);
-          if (s.status !== 'unavailable') evaluated++;
-          if (s.status !== 'flagged') continue;
+          if (s.status !== "unavailable") evaluated++;
+          if (s.status !== "flagged") continue;
           flaggedCases.add(row.case_key);
           flags.push([
             randomUUID(),
@@ -345,12 +345,12 @@ export class PreApprovalService {
         if (evaluated === 0) unchecked++;
       }
     }
-    const provenance = lists.some(l => l.provenance === 'seeded')
-      ? 'seeded'
-      : 'real';
-    const done = await this.db.transaction(async tx => {
+    const provenance = lists.some((l) => l.provenance === "seeded")
+      ? "seeded"
+      : "real";
+    const done = await this.db.transaction(async (tx) => {
       await tx.query(
-        'INSERT INTO preapproval_runs (id, agency_id, extract_id, lists_sha256, n_lists, n_cases, n_unchecked, n_flagged_cases, n_flags, provenance, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+        "INSERT INTO preapproval_runs (id, agency_id, extract_id, lists_sha256, n_lists, n_cases, n_unchecked, n_flagged_cases, n_flags, provenance, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
         [
           runId,
           this.cfg.agencyId,
@@ -367,23 +367,23 @@ export class PreApprovalService {
       );
       for (const f of flags)
         await tx.query(
-          'INSERT INTO preapproval_flags (id, agency_id, run_id, case_key, worker_ref, office, element_code, element_name, list_file, list_sha256, fired_ranks) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+          "INSERT INTO preapproval_flags (id, agency_id, run_id, case_key, worker_ref, office, element_code, element_name, list_file, list_sha256, fired_ranks) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
           f,
         );
       return this.audit.appendIn(tx, {
         actorId: runBy,
         actorRoles: [],
-        action: 'preapproval.run',
-        resourceType: 'preapproval_run',
+        action: "preapproval.run",
+        resourceType: "preapproval_run",
         resourceId: runId,
-        outcome: 'success',
+        outcome: "success",
         detail: {
           extract: ex.id,
           lists: lists.length,
           cases: nCases,
           unchecked,
           skippedSampled,
-          sampleWallMonths: wall ?? 'all',
+          sampleWallMonths: wall ?? "all",
           flaggedCases: flaggedCases.size,
           flags: flags.length,
           provenance,
@@ -391,7 +391,7 @@ export class PreApprovalService {
       });
     });
     done();
-    return {runId, created: true, flags: flags.length, unchecked};
+    return { runId, created: true, flags: flags.length, unchecked };
   }
 
   // ---------- who sees what ----------
@@ -405,11 +405,11 @@ export class PreApprovalService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'preapproval_flag',
-      outcome: 'deny',
-      detail: {reason: why},
+      resourceType: "preapproval_flag",
+      outcome: "deny",
+      detail: { reason: why },
     });
-    throw new DomainError('forbidden', why, 403);
+    throw new DomainError("forbidden", why, 403);
   }
 
   private async scopeOf(
@@ -417,49 +417,50 @@ export class PreApprovalService {
     perm: string,
     action: string,
   ): Promise<Scope> {
-    if (this.policy.isSoftwareOwner(p)) return {kind: 'all'};
-    if (p.kind !== 'human' || !this.policy.has(p, perm))
+    if (this.policy.isSoftwareOwner(p)) return { kind: "all" };
+    if (p.kind !== "human" || !this.policy.has(p, perm))
       return this.deny(
         p,
         action,
-        'You do not have permission to see extra checks before approval.',
+        "You do not have permission to see extra checks before approval.",
       );
     const staff = this.policy.staffScope(p);
     if (staff) {
       if (!p.staffRef)
         throw new DomainError(
-          'no_staff_ref',
-          'Your sign-in did not carry your staff id from the eligibility system, so your cases cannot be found. Ask the eligibility system team to send it.',
+          "no_staff_ref",
+          "Your sign-in did not carry your staff id from the eligibility system, so your cases cannot be found. Ask the eligibility system team to send it.",
           409,
         );
-      return {kind: staff, ref: p.staffRef};
+      return { kind: staff, ref: p.staffRef };
     }
-    if (p.roles.some(r => this.cfg.roles[r]?.officeScoped)) {
+    if (p.roles.some((r) => this.cfg.roles[r]?.officeScoped)) {
       if (!p.office)
         throw new DomainError(
-          'no_office',
-          'Your account has no office, so the cases in your office cannot be found. Ask your administrator to set it.',
+          "no_office",
+          "Your account has no office, so the cases in your office cannot be found. Ask your administrator to set it.",
           409,
         );
-      return {kind: 'office', office: p.office};
+      return { kind: "office", office: p.office };
     }
     return this.deny(
       p,
       action,
-      'You do not have permission to see extra checks before approval.',
+      "You do not have permission to see extra checks before approval.",
     );
   }
 
-  private scopeSql(s: Scope, at: number): {sql: string; args: unknown[]} {
+  private scopeSql(s: Scope, at: number): { sql: string; args: unknown[] } {
     // Every caller also filters by this agency and the current approved run.
-    if (s.kind === 'all') return {sql: 'true', args: []};
-    if (s.kind === 'self') return {sql: `f.worker_ref = $${at}`, args: [s.ref]};
-    if (s.kind === 'team')
+    if (s.kind === "all") return { sql: "true", args: [] };
+    if (s.kind === "self")
+      return { sql: `f.worker_ref = $${at}`, args: [s.ref] };
+    if (s.kind === "team")
       return {
         sql: `f.worker_ref IN (SELECT staff_ref FROM users WHERE agency_id=f.agency_id AND staff_manager_ref=$${at} AND staff_ref IS NOT NULL)`,
         args: [s.ref],
       };
-    return {sql: `f.office = $${at}`, args: [s.office]};
+    return { sql: `f.office = $${at}`, args: [s.office] };
   }
 
   /** Approval editions form part of a run's identity, even when the file bytes have not changed. */
@@ -475,16 +476,16 @@ export class PreApprovalService {
     const active = await settings.elements();
     const files = new Set(
       Object.values(active)
-        .filter(s => s.enabled)
-        .map(s => s.listFile),
+        .filter((s) => s.enabled)
+        .map((s) => s.listFile),
     );
     let delivered: DeliveredElementList[];
     try {
       delivered = loadElementLists(this.dir, files);
     } catch {
       throw new DomainError(
-        'preapproval_model_unavailable',
-        'An approved model is missing or its digest has changed. Ask an administrator to verify the model before running or using these checks.',
+        "preapproval_model_unavailable",
+        "An approved model is missing or its digest has changed. Ask an administrator to verify the model before running or using these checks.",
         409,
       );
     }
@@ -494,7 +495,7 @@ export class PreApprovalService {
       JSON.stringify({
         schema: 2,
         mainVersion: main.version,
-        models: lists.map(l => ({
+        models: lists.map((l) => ({
           element: l.code,
           file: l.file,
           sha256: l.list.fileSha256,
@@ -505,9 +506,9 @@ export class PreApprovalService {
       }),
     );
     const roles = Object.fromEntries(
-      lists.map(l => [l.code, active[l.code].roles]),
+      lists.map((l) => [l.code, active[l.code].roles]),
     );
-    return {lists, digest, roles};
+    return { lists, digest, roles };
   }
 
   /**
@@ -550,18 +551,18 @@ export class PreApprovalService {
     const run = await one<{
       id: string;
       created_at: Date;
-      provenance: 'seeded' | 'real';
+      provenance: "seeded" | "real";
       n_unchecked: number;
       lists_sha256: string;
     }>(
       this.db,
-      'SELECT id, created_at, provenance, n_unchecked, lists_sha256 FROM preapproval_runs WHERE agency_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1',
+      "SELECT id, created_at, provenance, n_unchecked, lists_sha256 FROM preapproval_runs WHERE agency_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1",
       [this.cfg.agencyId],
     );
     if (run && run.lists_sha256 !== approved.digest)
       throw new DomainError(
-        'preapproval_approval_changed',
-        'The approved models have changed since these checks ran. Run the checks again before using or answering earlier suggestions.',
+        "preapproval_approval_changed",
+        "The approved models have changed since these checks ran. Run the checks again before using or answering earlier suggestions.",
         409,
       );
     return run;
@@ -578,7 +579,7 @@ export class PreApprovalService {
    * nothing here ranks cases or people. A supervisor also gets counts per element and each case's worker, never counts per person.
    */
   async list(p: Principal): Promise<PreApprovalView> {
-    const scope = await this.scopeOf(p, 'preapproval:read', 'preapproval.read');
+    const scope = await this.scopeOf(p, "preapproval:read", "preapproval.read");
     const run = await this.latestRun();
     if (!run)
       return {
@@ -593,25 +594,25 @@ export class PreApprovalService {
       `${PreApprovalService.SELECT} WHERE f.agency_id=$1 AND f.run_id=$2 AND ${sc.sql} ORDER BY f.case_key, f.element_code LIMIT 2000`,
       [this.cfg.agencyId, run.id, ...sc.args],
     );
-    const items = asView(rows, this.dir, scope.kind === 'team');
+    const items = asView(rows, this.dir, scope.kind === "team");
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'preapproval.read',
-      resourceType: 'preapproval_flag',
-      outcome: 'success',
-      detail: {scope: scope.kind, cases: items.length, flags: rows.length},
+      action: "preapproval.read",
+      resourceType: "preapproval_flag",
+      outcome: "success",
+      detail: { scope: scope.kind, cases: items.length, flags: rows.length },
     });
     const view: PreApprovalView = {
       checkedAt: new Date(run.created_at).toISOString(),
-      practiceData: run.provenance === 'seeded',
+      practiceData: run.provenance === "seeded",
       uncheckedCases: run.n_unchecked,
       items,
     };
-    if (scope.kind === 'team') {
+    if (scope.kind === "team") {
       const by = new Map<
         string,
-        {code: string; name: string; flagged: number; answered: number}
+        { code: string; name: string; flagged: number; answered: number }
       >();
       for (const r of rows) {
         const e = by.get(r.element_code) ?? {
@@ -637,12 +638,12 @@ export class PreApprovalService {
    * so the lookup cannot be used to learn whether a case exists.
    */
   async forCase(p: Principal, caseNumber: string): Promise<PreApprovalView> {
-    const scope = await this.scopeOf(p, 'preapproval:read', 'preapproval.read');
-    const number = String(caseNumber ?? '').trim();
+    const scope = await this.scopeOf(p, "preapproval:read", "preapproval.read");
+    const number = String(caseNumber ?? "").trim();
     if (!number || number.length > 40)
       throw new DomainError(
-        'bad_case_number',
-        'Enter the case number, up to 40 characters.',
+        "bad_case_number",
+        "Enter the case number, up to 40 characters.",
         400,
       );
     const run = await this.latestRun();
@@ -667,16 +668,16 @@ export class PreApprovalService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'preapproval.read',
-      resourceType: 'preapproval_flag',
-      outcome: 'success',
-      detail: {scope: scope.kind, lookup: true, flags: rows.length},
+      action: "preapproval.read",
+      resourceType: "preapproval_flag",
+      outcome: "success",
+      detail: { scope: scope.kind, lookup: true, flags: rows.length },
     });
     return {
       checkedAt: new Date(run.created_at).toISOString(),
-      practiceData: run.provenance === 'seeded',
+      practiceData: run.provenance === "seeded",
       uncheckedCases: run.n_unchecked,
-      items: asView(rows, this.dir, scope.kind === 'team'),
+      items: asView(rows, this.dir, scope.kind === "team"),
     };
   }
 
@@ -689,29 +690,29 @@ export class PreApprovalService {
   async respond(
     p: Principal,
     input: unknown,
-  ): Promise<{outcome: Outcome; label: string}> {
+  ): Promise<{ outcome: Outcome; label: string }> {
     const scope = await this.scopeOf(
       p,
-      'preapproval:record',
-      'preapproval.respond',
+      "preapproval:record",
+      "preapproval.respond",
     );
-    if (scope.kind === 'office')
+    if (scope.kind === "office")
       return this.deny(
         p,
-        'preapproval.respond',
-        'Only the worker or the supervisor can record what was done.',
+        "preapproval.respond",
+        "Only the worker or the supervisor can record what was done.",
       );
     const b = Respond.parse(input);
-    if (b.outcome === 'not_needed' && (b.reason ?? '').length < 10)
+    if (b.outcome === "not_needed" && (b.reason ?? "").length < 10)
       throw new DomainError(
-        'reason_needed',
-        'Say why the check is not needed, in at least 10 characters.',
+        "reason_needed",
+        "Say why the check is not needed, in at least 10 characters.",
         400,
       );
     const run = await this.latestRun();
     const sc = this.scopeSql(scope, 4);
     const flag = run
-      ? await one<{id: string; case_key: string; element_code: string}>(
+      ? await one<{ id: string; case_key: string; element_code: string }>(
           this.db,
           `SELECT f.id, f.case_key, f.element_code FROM preapproval_flags f WHERE f.agency_id=$1 AND f.run_id=$2 AND f.id=$3 AND ${sc.sql}`,
           [this.cfg.agencyId, run.id, b.flagId, ...sc.args],
@@ -719,13 +720,13 @@ export class PreApprovalService {
       : null;
     if (!flag)
       throw new DomainError(
-        'not_found',
-        'That check was not found. The case may have been checked again. Open the list to see the current checks.',
+        "not_found",
+        "That check was not found. The case may have been checked again. Open the list to see the current checks.",
         404,
       );
-    const done = await this.db.transaction(async tx => {
+    const done = await this.db.transaction(async (tx) => {
       await tx.query(
-        'INSERT INTO preapproval_responses (id, agency_id, flag_id, case_key, element_code, outcome, reason, responded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        "INSERT INTO preapproval_responses (id, agency_id, flag_id, case_key, element_code, outcome, reason, responded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
         [
           randomUUID(),
           this.cfg.agencyId,
@@ -733,21 +734,21 @@ export class PreApprovalService {
           flag.case_key,
           flag.element_code,
           b.outcome,
-          b.outcome === 'not_needed' ? b.reason : null,
+          b.outcome === "not_needed" ? b.reason : null,
           p.id,
         ],
       );
       return this.audit.appendIn(tx, {
         actorId: p.id,
         actorRoles: p.roles,
-        action: 'preapproval.respond',
-        resourceType: 'preapproval_flag',
+        action: "preapproval.respond",
+        resourceType: "preapproval_flag",
         resourceId: flag.id,
-        outcome: 'success',
-        detail: {outcome: b.outcome, element: flag.element_code},
+        outcome: "success",
+        detail: { outcome: b.outcome, element: flag.element_code },
       });
     });
     done();
-    return {outcome: b.outcome, label: OUTCOME_LABEL[b.outcome]};
+    return { outcome: b.outcome, label: OUTCOME_LABEL[b.outcome] };
   }
 }

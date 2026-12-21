@@ -8,7 +8,7 @@
  * Data handled: policy terminology, source labels and common term keys.
  * Access: rendered within the permission-gated source inventory.
  */
-import type {InventoryGlossaryEntry} from './source_inventory_types';
+import type { InventoryGlossaryEntry } from "./source_inventory_types";
 
 function TermDefinition({
   termKey,
@@ -21,7 +21,7 @@ function TermDefinition({
   displayValue?: string;
   glossary: InventoryGlossaryEntry[];
 }) {
-  const entry = glossary.find(item => item.key === termKey);
+  const entry = glossary.find((item) => item.key === termKey);
   return (
     <details className="inline-block max-w-full align-middle">
       <summary
@@ -32,7 +32,7 @@ function TermDefinition({
       </summary>
       <div className="mt-1 max-w-xl rounded border bg-background p-2 text-sm shadow-sm">
         <p>
-          {entry?.definition ?? 'No glossary entry is available for this term.'}
+          {entry?.definition ?? "No glossary entry is available for this term."}
         </p>
         {entry && (
           <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
@@ -73,9 +73,9 @@ export function SourceInventoryGlossary({
   search: string;
 }) {
   const needle = search.trim().toLocaleLowerCase();
-  const visible = entries.filter(entry =>
+  const visible = entries.filter((entry) =>
     [entry.term, entry.domain, entry.key, entry.definition, ...entry.aliases]
-      .join(' ')
+      .join(" ")
       .toLocaleLowerCase()
       .includes(needle),
   );
@@ -87,7 +87,7 @@ export function SourceInventoryGlossary({
           id="source-inventory-glossary-heading"
           className="cursor-pointer font-semibold"
         >
-          Shared glossary ({visible.length.toLocaleString()} of{' '}
+          Shared glossary ({visible.length.toLocaleString()} of{" "}
           {entries.length.toLocaleString()} terms)
         </summary>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -97,27 +97,27 @@ export function SourceInventoryGlossary({
         </p>
         {visible.length ? (
           <dl className="mt-3 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-            {visible.map(entry => (
+            {visible.map((entry) => (
               <div key={entry.key} className="min-w-0 rounded border p-3">
                 <dt className="flex flex-wrap items-center gap-2 font-semibold">
                   <span className="break-words">{entry.term}</span>
                   <span className="rounded bg-muted px-2 py-0.5 text-xs font-normal">
-                    {entry.domain.replaceAll('_', ' ')}
+                    {entry.domain.replaceAll("_", " ")}
                   </span>
                 </dt>
                 <dd className="mt-1 text-sm">{entry.definition}</dd>
                 {entry.aliases.length > 1 && (
                   <dd className="mt-1 break-words text-xs text-muted-foreground">
-                    Source spellings: {entry.aliases.join(', ')}
+                    Source spellings: {entry.aliases.join(", ")}
                   </dd>
                 )}
                 <dd className="mt-2 break-all font-mono text-xs text-muted-foreground">
                   {entry.key}
                 </dd>
                 <dd className="mt-1 text-xs text-muted-foreground">
-                  {entry.definitionBasis === 'curated_common_vocabulary'
-                    ? 'Shared inventory definition'
-                    : 'Source label preserved; expanded meaning not verified'}
+                  {entry.definitionBasis === "curated_common_vocabulary"
+                    ? "Shared inventory definition"
+                    : "Source label preserved; expanded meaning not verified"}
                 </dd>
               </div>
             ))}

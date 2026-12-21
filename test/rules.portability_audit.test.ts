@@ -7,16 +7,16 @@
  * Data handled: synthetic files only.
  * Access: developer-only test; no live databases or provider calls.
  */
-import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import test from 'node:test';
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import test from "node:test";
 
-test('portability audit protects private state and rejects incomplete or corrupt archives', () => {
+test("portability audit protects private state and rejects incomplete or corrupt archives", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import hashlib, importlib.util, tempfile, zipfile
 from pathlib import Path
@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory() as temp:
 print("ok")
 `,
     ],
-    {encoding: 'utf8'},
+    { encoding: "utf8" },
   );
-  assert.equal(output.trim(), 'ok');
+  assert.equal(output.trim(), "ok");
 });

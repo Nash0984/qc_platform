@@ -8,27 +8,27 @@
  * Data handled: Reviewer findings, narratives and the facts that support an exclusion, tied to a case; nothing is stored in the browser.
  * Access: Editing needs case:work:assigned and being the assigned reviewer before supervisory review; the server enforces this.
  */
-import {TextField} from '@/components/app/form';
-import {type Reference} from '@/lib/api';
-import {Button} from '@/components/ui/button';
-import {Label} from '@/components/ui/label';
-import {Checkbox} from '@/components/ui/checkbox';
+import { TextField } from "@/components/app/form";
+import { type Reference } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import {type NegReview} from '@/components/app/case/case_data';
+} from "@/components/ui/select";
+import { type NegReview } from "@/components/app/case/case_data";
 
 /** The item M(b) codes item M allows: with code 2 a reason code, with codes 1 and 3 only the entry the reference names "Not applicable" (FNS-245 instructions, item M). */
 function otherReasonCodes(R: Reference, expanded: unknown) {
   const all = R.FNS245.otherReason ?? R.FNS245.reason;
-  const notApplicable = Object.keys(all).filter(k => !(k in R.FNS245.reason));
+  const notApplicable = Object.keys(all).filter((k) => !(k in R.FNS245.reason));
   return Object.fromEntries(
     Object.entries(all).filter(
-      ([k]) => notApplicable.includes(k) === (expanded !== '2'),
+      ([k]) => notApplicable.includes(k) === (expanded !== "2"),
     ),
   );
 }
@@ -40,12 +40,12 @@ export function pick(
   key: string,
   code: string,
 ) {
-  const next: NegReview = {...value, [key]: code};
-  if (next.reasonValid !== '2') delete next.expanded;
+  const next: NegReview = { ...value, [key]: code };
+  if (next.reasonValid !== "2") delete next.expanded;
   const allowed = otherReasonCodes(R, next.expanded);
   if (!next.expanded) delete next.otherReason;
   else if (
-    typeof next.otherReason !== 'string' ||
+    typeof next.otherReason !== "string" ||
     !(next.otherReason in allowed)
   ) {
     const only = Object.keys(allowed);
@@ -69,28 +69,28 @@ export function NegativeReviewForm({
 }) {
   const T = R.FNS245;
   const code = (k: string) =>
-    typeof value[k] === 'string' ? value[k] : undefined;
+    typeof value[k] === "string" ? value[k] : undefined;
   const fields: [string, string, Record<string, string>, boolean][] = [
-    ['actionType', 'Action type (Form FNS-245 item H)', T.actionType, true],
-    ['notice', 'Notice (Form FNS-245 item J)', T.notice, true],
-    ['reason', 'Reason the agency gave (Form FNS-245 item K)', T.reason, true],
+    ["actionType", "Action type (Form FNS-245 item H)", T.actionType, true],
+    ["notice", "Notice (Form FNS-245 item J)", T.notice, true],
+    ["reason", "Reason the agency gave (Form FNS-245 item K)", T.reason, true],
     [
-      'reasonValid',
-      'Is that reason valid? (Form FNS-245 item L)',
+      "reasonValid",
+      "Is that reason valid? (Form FNS-245 item L)",
       T.reasonValidity,
       true,
     ],
     [
-      'expanded',
-      'Review beyond the case record (Form FNS-245 item M)',
+      "expanded",
+      "Review beyond the case record (Form FNS-245 item M)",
       T.expandedReview,
-      value.reasonValid === '2',
+      value.reasonValid === "2",
     ],
     [
-      'otherReason',
-      value.expanded === '2'
-        ? 'The other reason it was valid for (Form FNS-245 item M(b))'
-        : 'Other reason (Form FNS-245 item M(b))',
+      "otherReason",
+      value.expanded === "2"
+        ? "The other reason it was valid for (Form FNS-245 item M(b))"
+        : "Other reason (Form FNS-245 item M(b))",
       otherReasonCodes(R, value.expanded),
       !!value.expanded,
     ],
@@ -98,14 +98,14 @@ export function NegativeReviewForm({
   return (
     <div className="mt-3 max-w-xl space-y-3">
       {fields
-        .filter(f => f[3])
+        .filter((f) => f[3])
         .map(([key, label, codes]) => (
           <div key={key} className="space-y-1">
             <Label htmlFor={`neg-${key}`}>{label}</Label>
             {editable ? (
               <Select
-                value={code(key) ?? ''}
-                onValueChange={x => onChange(pick(R, value, key, x))}
+                value={code(key) ?? ""}
+                onValueChange={(x) => onChange(pick(R, value, key, x))}
               >
                 <SelectTrigger id={`neg-${key}`} aria-label={label}>
                   <SelectValue placeholder="Choose one" />
@@ -122,7 +122,7 @@ export function NegativeReviewForm({
               <p id={`neg-${key}`} className="text-sm">
                 {code(key)
                   ? `${code(key)} ${codes[code(key)!]}`
-                  : 'Not recorded yet'}
+                  : "Not recorded yet"}
               </p>
             )}
           </div>
@@ -154,7 +154,7 @@ function VarianceFields({
     nature: string;
   }[];
   const required =
-    (value.reasonValid === '2' && !value.expanded) || value.expanded === '3';
+    (value.reasonValid === "2" && !value.expanded) || value.expanded === "3";
   const V = R.FNS245.variance;
   const elementCodes = Object.keys(V.element);
   // Every element also takes the natures that apply to any element (98 and 99).
@@ -165,11 +165,11 @@ function VarianceFields({
     ]),
   ];
   const natureLabel = (element: string, nature: string) =>
-    V.element[element]?.natures[nature] ?? V.anyElement[nature] ?? '';
-  const set = (next: {element: string; nature: string}[]) =>
-    onChange({...value, variances: next});
-  const change = (i: number, patch: {element?: string; nature?: string}) => {
-    const row = {...rows[i], ...patch};
+    V.element[element]?.natures[nature] ?? V.anyElement[nature] ?? "";
+  const set = (next: { element: string; nature: string }[]) =>
+    onChange({ ...value, variances: next });
+  const change = (i: number, patch: { element?: string; nature?: string }) => {
+    const row = { ...rows[i], ...patch };
     if (!naturesOf(row.element).includes(row.nature))
       row.nature = naturesOf(row.element)[0];
     set(rows.map((r, k) => (k === i ? row : r)));
@@ -177,7 +177,7 @@ function VarianceFields({
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">
-        Variances (Form FNS-245 items O and P){required ? ' (required)' : ''}
+        Variances (Form FNS-245 items O and P){required ? " (required)" : ""}
       </legend>
       {required && rows.length === 0 && (
         <p className="text-sm text-muted-foreground">
@@ -191,7 +191,7 @@ function VarianceFields({
             {editable ? (
               <Select
                 value={row.element}
-                onValueChange={x => change(i, {element: x})}
+                onValueChange={(x) => change(i, { element: x })}
               >
                 <SelectTrigger
                   id={`neg-var-el-${i}`}
@@ -200,7 +200,7 @@ function VarianceFields({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {elementCodes.map(k => (
+                  {elementCodes.map((k) => (
                     <SelectItem key={k} value={k}>
                       {k} {V.element[k]?.name}
                     </SelectItem>
@@ -218,7 +218,7 @@ function VarianceFields({
             {editable ? (
               <Select
                 value={row.nature}
-                onValueChange={x => change(i, {nature: x})}
+                onValueChange={(x) => change(i, { nature: x })}
               >
                 <SelectTrigger
                   id={`neg-var-nat-${i}`}
@@ -227,7 +227,7 @@ function VarianceFields({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {naturesOf(row.element).map(k => (
+                  {naturesOf(row.element).map((k) => (
                     <SelectItem key={k} value={k}>
                       {k} {natureLabel(row.element, k)}
                     </SelectItem>
@@ -257,7 +257,7 @@ function VarianceFields({
           variant="outline"
           onClick={() => {
             const element = elementCodes[0];
-            set([...rows, {element, nature: naturesOf(element)[0]}]);
+            set([...rows, { element, nature: naturesOf(element)[0] }]);
           }}
         >
           Add a variance
@@ -274,24 +274,24 @@ export function ExclusionFields({
   onChange,
 }: {
   R: Reference;
-  value?: {rule: string; facts: Record<string, boolean | string>};
+  value?: { rule: string; facts: Record<string, boolean | string> };
   onChange: (v?: {
     rule: string;
     facts: Record<string, boolean | string>;
   }) => void;
 }) {
-  const label = 'Leave this variance out of the error? (7 CFR 275.12(d)(2))';
-  const chosen = R.EXCLUSIONS.find(x => x.rule === value?.rule);
+  const label = "Leave this variance out of the error? (7 CFR 275.12(d)(2))";
+  const chosen = R.EXCLUSIONS.find((x) => x.rule === value?.rule);
   const facts = value?.facts ?? {};
   const set = (fact: string, x: boolean | string) =>
-    value && onChange({...value, facts: {...facts, [fact]: x}});
+    value && onChange({ ...value, facts: { ...facts, [fact]: x } });
   return (
     <div className="space-y-2">
       <Label htmlFor="finding-exclusion">{label}</Label>
       <Select
-        value={value?.rule ?? 'none'}
-        onValueChange={x =>
-          onChange(x === 'none' ? undefined : {rule: x, facts: {}})
+        value={value?.rule ?? "none"}
+        onValueChange={(x) =>
+          onChange(x === "none" ? undefined : { rule: x, facts: {} })
         }
       >
         <SelectTrigger id="finding-exclusion" aria-label={label}>
@@ -301,7 +301,7 @@ export function ExclusionFields({
           <SelectItem value="none">
             No: the variance counts in the error
           </SelectItem>
-          {R.EXCLUSIONS.map(x => (
+          {R.EXCLUSIONS.map((x) => (
             <SelectItem key={x.rule} value={x.rule}>
               {x.label} ({x.citation})
             </SelectItem>
@@ -314,13 +314,13 @@ export function ExclusionFields({
             Answer from the case record. The variance is left out only when the
             answers meet {chosen.citation}.
           </legend>
-          {chosen.questions.map(q =>
-            q.kind === 'yes_no' ? (
+          {chosen.questions.map((q) =>
+            q.kind === "yes_no" ? (
               <div key={q.fact} className="flex items-start gap-2">
                 <Checkbox
                   id={`ex-${q.fact}`}
                   checked={facts[q.fact] === true}
-                  onCheckedChange={x => set(q.fact, x === true)}
+                  onCheckedChange={(x) => set(q.fact, x === true)}
                 />
                 <Label htmlFor={`ex-${q.fact}`} className="font-normal">
                   {q.label}
@@ -333,23 +333,23 @@ export function ExclusionFields({
                 label={q.label}
                 options={q.options}
                 value={
-                  typeof facts[q.fact] === 'string'
+                  typeof facts[q.fact] === "string"
                     ? (facts[q.fact] as string)
-                    : ''
+                    : ""
                 }
-                onChange={x => set(q.fact, x)}
+                onChange={(x) => set(q.fact, x)}
               />
             ) : (
               <TextField
                 key={q.fact}
                 label={q.label}
-                type={q.kind === 'date' ? 'date' : 'text'}
+                type={q.kind === "date" ? "date" : "text"}
                 value={
-                  typeof facts[q.fact] === 'string'
+                  typeof facts[q.fact] === "string"
                     ? (facts[q.fact] as string)
-                    : ''
+                    : ""
                 }
-                onChange={e => set(q.fact, e.target.value)}
+                onChange={(e) => set(q.fact, e.target.value)}
               />
             ),
           )}
@@ -373,17 +373,17 @@ function ProvisionPicker({
   value: string;
   onChange: (v: string) => void;
 }) {
-  const none = 'none';
+  const none = "none";
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
       <Select
         value={
           options.find(
-            o => o.trim().toLowerCase() === value.trim().toLowerCase(),
+            (o) => o.trim().toLowerCase() === value.trim().toLowerCase(),
           ) ?? none
         }
-        onValueChange={x => onChange(x === none ? '' : x)}
+        onValueChange={(x) => onChange(x === none ? "" : x)}
       >
         <SelectTrigger id={id} aria-label={label}>
           <SelectValue />
@@ -392,7 +392,7 @@ function ProvisionPicker({
           <SelectItem value={none}>
             None of these: the change starts on the required date
           </SelectItem>
-          {options.map(o => (
+          {options.map((o) => (
             <SelectItem key={o} value={o}>
               {o}
             </SelectItem>
@@ -435,10 +435,10 @@ export function SaveExclusionForm({
             id={`save-${fact}`}
             checked={facts[fact] === true}
             disabled={!editable}
-            onCheckedChange={v =>
+            onCheckedChange={(v) =>
               onChange({
                 ...value,
-                saveExclusion: {...facts, [fact]: v === true},
+                saveExclusion: { ...facts, [fact]: v === true },
               })
             }
           />
@@ -452,7 +452,7 @@ export function SaveExclusionForm({
           size="sm"
           variant="outline"
           onClick={() => {
-            const next = {...value};
+            const next = { ...value };
             delete next.saveExclusion;
             onChange(next);
           }}
@@ -476,15 +476,15 @@ export function NotCompleteReasonPicker({
   R: Reference;
   onChange: (v: NegReview) => void;
 }) {
-  const label = 'Why the review is not complete (7 CFR 275.13(e)(1))';
+  const label = "Why the review is not complete (7 CFR 275.13(e)(1))";
   const chosen = value.notCompleteReason;
   return (
     <div className="mt-3 max-w-xl space-y-1">
       <Label htmlFor="not-complete-reason">{label}</Label>
       {editable ? (
         <Select
-          value={chosen ?? ''}
-          onValueChange={x => onChange({...value, notCompleteReason: x})}
+          value={chosen ?? ""}
+          onValueChange={(x) => onChange({ ...value, notCompleteReason: x })}
         >
           <SelectTrigger id="not-complete-reason" aria-label={label}>
             <SelectValue placeholder="Choose one" />
@@ -499,7 +499,7 @@ export function NotCompleteReasonPicker({
         </Select>
       ) : (
         <p id="not-complete-reason" className="text-sm">
-          {chosen ? R.NOT_COMPLETE_REASONS[chosen] : 'Not recorded yet'}
+          {chosen ? R.NOT_COMPLETE_REASONS[chosen] : "Not recorded yet"}
         </p>
       )}
       <p className="text-sm text-muted-foreground">
@@ -525,14 +525,14 @@ export function DispositionPicker({
   onPick: (code: string) => void;
 }) {
   const [codes, label] =
-    type === 'Negative'
-      ? [R.NEGATIVE_DISP, 'Disposition (Form FNS-245 item 10(a))']
-      : [R.DISP, 'Disposition (Form FNS-380-1 item 7)'];
+    type === "Negative"
+      ? [R.NEGATIVE_DISP, "Disposition (Form FNS-245 item 10(a))"]
+      : [R.DISP, "Disposition (Form FNS-380-1 item 7)"];
   return (
     <div className="mt-3 max-w-sm space-y-2">
       <Label htmlFor="disposition">{label}</Label>
       {editable ? (
-        <Select value={value ?? ''} onValueChange={onPick}>
+        <Select value={value ?? ""} onValueChange={onPick}>
           <SelectTrigger id="disposition" aria-label={label}>
             <SelectValue placeholder="Choose one" />
           </SelectTrigger>
@@ -546,7 +546,7 @@ export function DispositionPicker({
         </Select>
       ) : (
         <p id="disposition" className="text-sm">
-          {value ? `${value} ${codes[value]}` : 'Not recorded yet'}
+          {value ? `${value} ${codes[value]}` : "Not recorded yet"}
         </p>
       )}
     </div>

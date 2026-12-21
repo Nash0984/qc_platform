@@ -8,11 +8,11 @@
  * Data handled: Letter text, household head name and mailing address pass through memory to the browser and back as PDF bytes; nothing is written to disk. The browser gets only the environment it needs to run (no secrets), JavaScript is off, each page is offline and every request for anything but the page's own content is aborted.
  * Access: none - helper code; the callers in domain/letters check `letter:send` and case access before asking for a PDF.
  */
-import {createHash} from 'node:crypto';
-import {isAbsolute} from 'node:path';
-import {PDFDocument, PDFName} from 'pdf-lib';
-import {chromium, type Browser, type BrowserContext} from 'playwright-core';
-import {DomainError} from './errors.js';
+import { createHash } from "node:crypto";
+import { isAbsolute } from "node:path";
+import { PDFDocument, PDFName } from "pdf-lib";
+import { chromium, type Browser, type BrowserContext } from "playwright-core";
+import { DomainError } from "./errors.js";
 
 const HTTP_SERVICE_UNAVAILABLE = 503;
 
@@ -44,14 +44,14 @@ export interface LetterPage {
 /** Makes text safe inside HTML: `<b>` becomes `&lt;b&gt;`. Each pattern matches one character, `&`, `<`, `>` or `"`; "a" has none to change. */
 export const esc = (s: string): string =>
   s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 /** One letter as a block of HTML. The mail-house print file and the PDF share it, so the two cannot differ. */
 export function letterBlockHtml(l: LetterPage): string {
-  return `<div class="l" lang="${esc(l.language)}" dir="${l.rtl ? 'rtl' : 'ltr'}"><div>${esc(l.returnAddress)}</div><br><div>${esc(l.date)}</div><br><div>${esc(l.name ?? '')}</div><div>${esc(l.address ?? '')}</div><br>${esc(l.rendered)}</div>`;
+  return `<div class="l" lang="${esc(l.language)}" dir="${l.rtl ? "rtl" : "ltr"}"><div>${esc(l.returnAddress)}</div><br><div>${esc(l.date)}</div><br><div>${esc(l.name ?? "")}</div><div>${esc(l.address ?? "")}</div><br>${esc(l.rendered)}</div>`;
 }
 
 /** Fonts that cover the scripts of the agency's languages. The server needs them installed (Noto Sans, Noto Sans CJK, Noto Naskh Arabic). */
@@ -60,7 +60,7 @@ export const LETTER_FONTS =
 
 /** One whole HTML document for one letter, sized for US Letter paper with 1 inch margins. The page language and direction are the letter's, so the PDF names its language correctly. */
 function pdfDocumentHtml(l: LetterPage): string {
-  return `<!doctype html><html lang="${esc(l.language)}" dir="${l.rtl ? 'rtl' : 'ltr'}"><meta charset="utf-8"><title>${esc(l.title)}</title><style>@page{size:Letter;margin:1in}body{margin:0}.l{white-space:pre-wrap;font:12pt ${LETTER_FONTS}}</style><body>${letterBlockHtml(l)}</body></html>`;
+  return `<!doctype html><html lang="${esc(l.language)}" dir="${l.rtl ? "rtl" : "ltr"}"><meta charset="utf-8"><title>${esc(l.title)}</title><style>@page{size:Letter;margin:1in}body{margin:0}.l{white-space:pre-wrap;font:12pt ${LETTER_FONTS}}</style><body>${letterBlockHtml(l)}</body></html>`;
 }
 
 /**
@@ -70,21 +70,21 @@ function pdfDocumentHtml(l: LetterPage): string {
  * in place of `process.env`.
  */
 const BROWSER_ENV = [
-  'PATH',
-  'HOME',
-  'TMPDIR',
-  'LANG',
-  'LANGUAGE',
-  'LC_ALL',
-  'LC_CTYPE',
-  'TZ',
-  'FONTCONFIG_FILE',
-  'FONTCONFIG_PATH',
-  'XDG_CACHE_HOME',
-  'XDG_CONFIG_HOME',
-  'XDG_DATA_DIRS',
-  'XDG_DATA_HOME',
-  'XDG_RUNTIME_DIR',
+  "PATH",
+  "HOME",
+  "TMPDIR",
+  "LANG",
+  "LANGUAGE",
+  "LC_ALL",
+  "LC_CTYPE",
+  "TZ",
+  "FONTCONFIG_FILE",
+  "FONTCONFIG_PATH",
+  "XDG_CACHE_HOME",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_DIRS",
+  "XDG_DATA_HOME",
+  "XDG_RUNTIME_DIR",
 ] as const;
 
 /** The browser's environment: the names in BROWSER_ENV that are set in `from`, and nothing else. */
@@ -104,14 +104,14 @@ export function pdfBrowserOptions(from: NodeJS.ProcessEnv = process.env) {
   const executablePath = from.QCP_PDF_BROWSER_EXECUTABLE;
   if (executablePath !== undefined && !isAbsolute(executablePath))
     throw new DomainError(
-      'pdf_unavailable',
-      'The PDF browser configuration needs an absolute executable path. Ask your administrator to correct QCP_PDF_BROWSER_EXECUTABLE.',
+      "pdf_unavailable",
+      "The PDF browser configuration needs an absolute executable path. Ask your administrator to correct QCP_PDF_BROWSER_EXECUTABLE.",
       HTTP_SERVICE_UNAVAILABLE,
     );
   return {
     headless: true,
     env: browserEnv(from),
-    ...(executablePath !== undefined ? {executablePath} : {}),
+    ...(executablePath !== undefined ? { executablePath } : {}),
   };
 }
 
@@ -120,11 +120,11 @@ export function pdfBrowserOptions(from: NodeJS.ProcessEnv = process.env) {
  * (`about:` and `data:` addresses). A letter that names an outside picture, font or style sheet still prints, without it.
  */
 async function letterContext(b: Browser): Promise<BrowserContext> {
-  const ctx = await b.newContext({javaScriptEnabled: false, offline: true});
-  await ctx.route('**/*', route =>
+  const ctx = await b.newContext({ javaScriptEnabled: false, offline: true });
+  await ctx.route("**/*", (route) =>
     /^(about|data):/.test(route.request().url())
       ? route.continue()
-      : route.abort('blockedbyclient'),
+      : route.abort("blockedbyclient"),
   );
   return ctx;
 }
@@ -145,10 +145,10 @@ async function browser(): Promise<Browser> {
   } catch (e) {
     browserPromise = undefined;
     throw new DomainError(
-      'pdf_unavailable',
-      'Letters cannot be made as PDFs on this server yet. Ask your administrator to install the PDF browser (see the agency setup guide).',
+      "pdf_unavailable",
+      "Letters cannot be made as PDFs on this server yet. Ask your administrator to install the PDF browser (see the agency setup guide).",
       HTTP_SERVICE_UNAVAILABLE,
-      {cause: String((e as Error).message).split('\n')[0]},
+      { cause: String((e as Error).message).split("\n")[0] },
     );
   }
 }
@@ -171,11 +171,11 @@ async function withPdfUaMetadata(
   const doc = await PDFDocument.load(pdf);
   const xmp = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/"><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${esc(l.title)}</rdf:li></rdf:Alt></dc:title><dc:language><rdf:Bag><rdf:li>${esc(l.language)}</rdf:li></rdf:Bag></dc:language><pdfuaid:part>1</pdfuaid:part></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
   const stream = doc.context.stream(xmp, {
-    Type: 'Metadata',
-    Subtype: 'XML',
+    Type: "Metadata",
+    Subtype: "XML",
   });
-  doc.catalog.set(PDFName.of('Metadata'), doc.context.register(stream));
-  return Buffer.from(await doc.save({useObjectStreams: false}));
+  doc.catalog.set(PDFName.of("Metadata"), doc.context.register(stream));
+  return Buffer.from(await doc.save({ useObjectStreams: false }));
 }
 
 /** Letters per browser page at one time. Each page is a small, short job. */
@@ -190,26 +190,26 @@ export async function printHtmlPdfs(docs: string[]): Promise<Uint8Array[]> {
   const b = await browser();
   // Lane n takes documents n, n + 4, n + 8 and so on, each lane on its own browser page.
   const lanes = Array.from(
-    {length: Math.min(PARALLEL_PAGES, docs.length)},
+    { length: Math.min(PARALLEL_PAGES, docs.length) },
     (_, n) =>
       docs
-        .map((html, i) => ({html, i}))
-        .filter(({i}) => i % PARALLEL_PAGES === n),
+        .map((html, i) => ({ html, i }))
+        .filter(({ i }) => i % PARALLEL_PAGES === n),
   );
   const made = await Promise.all(
-    lanes.map(async lane => {
+    lanes.map(async (lane) => {
       const ctx = await letterContext(b);
       try {
         const page = await ctx.newPage();
-        return await inOrder(lane, async ({html, i}) => {
-          await page.setContent(html, {waitUntil: 'load'});
+        return await inOrder(lane, async ({ html, i }) => {
+          await page.setContent(html, { waitUntil: "load" });
           const pdf = await page.pdf({
-            format: 'Letter',
+            format: "Letter",
             preferCSSPageSize: true,
             printBackground: false,
             tagged: true,
           });
-          return {i, pdf};
+          return { i, pdf };
         });
       } finally {
         await ctx.close();
@@ -219,7 +219,7 @@ export async function printHtmlPdfs(docs: string[]): Promise<Uint8Array[]> {
   return made
     .flat()
     .sort((a, b2) => a.i - b2.i)
-    .map(x => x.pdf);
+    .map((x) => x.pdf);
 }
 
 /**
@@ -237,14 +237,14 @@ export async function makeLetterPdfs(letters: LetterPage[]): Promise<Buffer[]> {
 /** Joins finished PDFs into one, in the order given. */
 export async function mergePdfs(parts: Uint8Array[]): Promise<Uint8Array> {
   const merged = await PDFDocument.create();
-  await inOrder(parts, async part => {
+  await inOrder(parts, async (part) => {
     const doc = await PDFDocument.load(part);
     const pages = await merged.copyPages(doc, doc.getPageIndices());
-    pages.forEach(pg => merged.addPage(pg));
+    pages.forEach((pg) => merged.addPage(pg));
   });
   return merged.save();
 }
 
 /** The fingerprint saved with each PDF: `sha256:` and 64 hex digits. */
 export const pdfHash = (pdf: Uint8Array): string =>
-  `sha256:${createHash('sha256').update(pdf).digest('hex')}`;
+  `sha256:${createHash("sha256").update(pdf).digest("hex")}`;

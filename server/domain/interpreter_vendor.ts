@@ -9,7 +9,7 @@
  * Data handled: the language, type of help, place and date needed pass to the provider and a booking reference and time come back. No household name, address or case number is sent. The test provider keeps nothing. No real provider is shipped: the contract, price and approval are the State's to settle.
  * Access: none - a pure helper; the language access service decides who may request or retry a booking.
  */
-import {guardFetch} from '../outbound.js';
+import { guardFetch } from "../outbound.js";
 
 export interface BookingRequest {
   language: string;
@@ -18,8 +18,8 @@ export interface BookingRequest {
   neededOn: string | null;
 }
 export type BookingResult =
-  | {result: 'booked'; reference: string; scheduledFor: string | null}
-  | {result: 'declined'; reason: string};
+  | { result: "booked"; reference: string; scheduledFor: string | null }
+  | { result: "declined"; reason: string };
 /** What a provider is handed for each booking. A provider that calls a service over the network must use this `fetch`: it refuses a host not on the deployment's outboundHosts (X-21.1). */
 export interface BookingContext {
   fetch: typeof fetch;
@@ -30,22 +30,22 @@ export interface InterpreterProvider {
 }
 /** What the request record keeps. `unavailable` means the service did not answer; the request stays open. */
 export type BookingOutcome =
-  | (BookingResult & {provider: string})
-  | {result: 'unavailable'; provider: string}
-  | {result: 'not_booked'; provider: null};
+  | (BookingResult & { provider: string })
+  | { result: "unavailable"; provider: string }
+  | { result: "not_booked"; provider: null };
 
 /**
  * For tests and demos only. A language code of `xx` is declined ("no interpreter for that language"), `yy` makes the service fail, and anything else is booked with a made-up reference.
  * It is refused in a production deployment.
  */
 export const testInterpreterProvider: InterpreterProvider = {
-  name: 'test-interpreters',
+  name: "test-interpreters",
   async book(req) {
-    if (req.language === 'yy') throw new Error('service unavailable');
-    if (req.language === 'xx')
-      return {result: 'declined', reason: 'No interpreter for that language'};
+    if (req.language === "yy") throw new Error("service unavailable");
+    if (req.language === "xx")
+      return { result: "declined", reason: "No interpreter for that language" };
     return {
-      result: 'booked',
+      result: "booked",
       reference: `TEST-${req.language}-${req.serviceType}`,
       scheduledFor: req.neededOn,
     };
@@ -72,23 +72,23 @@ export async function bookInterpreter(
     outboundHosts: readonly string[];
   },
 ): Promise<BookingOutcome> {
-  if (!cfg.provider) return {result: 'not_booked', provider: null};
+  if (!cfg.provider) return { result: "not_booked", provider: null };
   const p = registry.get(cfg.provider);
   if (!p || (p.name === testInterpreterProvider.name && cfg.production))
-    return {result: 'unavailable', provider: cfg.provider};
+    return { result: "unavailable", provider: cfg.provider };
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const r = await Promise.race([
-      p.book(req, {fetch: guardFetch(cfg.outboundHosts)}),
+      p.book(req, { fetch: guardFetch(cfg.outboundHosts) }),
       new Promise<never>((_, no) => {
         timer = setTimeout(() => {
-          no(new Error('timeout'));
+          no(new Error("timeout"));
         }, cfg.timeoutMs ?? 10000);
       }),
     ]);
-    return {...r, provider: p.name};
+    return { ...r, provider: p.name };
   } catch {
-    return {result: 'unavailable', provider: p.name};
+    return { result: "unavailable", provider: p.name };
   } finally {
     if (timer) clearTimeout(timer);
   }

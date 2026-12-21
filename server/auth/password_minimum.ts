@@ -9,11 +9,11 @@
  * Data handled: one whole number per agency (6 to 64) and the id of the account that saved it; no password or personal data. Each change is audited with the old value, the new value and the account that made it.
  * Access: none checked here. The route (routes/password_minimum) lets only a human holding `software:own` call `savePasswordMinimum`. The length applies to a new or changed password only; sign-in never checks it, so no one is locked out.
  */
-import {z} from 'zod';
-import type {Audit} from '../audit/chain.js';
-import type {Db, Queryable} from '../db/client.js';
-import {one} from '../db/client.js';
-import type {Principal} from '../policy/permissions.js';
+import { z } from "zod";
+import type { Audit } from "../audit/chain.js";
+import type { Db, Queryable } from "../db/client.js";
+import { one } from "../db/client.js";
+import type { Principal } from "../policy/permissions.js";
 
 /** The lowest length the server accepts, whatever is saved or configured. */
 export const PASSWORD_MINIMUM_FLOOR = 6;
@@ -23,10 +23,10 @@ export const PASSWORD_MINIMUM_CEILING = 64;
 export const PASSWORD_MINIMUM_DEFAULT = 8;
 
 const Value = z
-  .number({message: 'Enter a whole number from 6 to 64'})
-  .int('Enter a whole number from 6 to 64')
-  .min(PASSWORD_MINIMUM_FLOOR, 'The minimum length cannot be below 6')
-  .max(PASSWORD_MINIMUM_CEILING, 'The minimum length cannot be above 64');
+  .number({ message: "Enter a whole number from 6 to 64" })
+  .int("Enter a whole number from 6 to 64")
+  .min(PASSWORD_MINIMUM_FLOOR, "The minimum length cannot be below 6")
+  .max(PASSWORD_MINIMUM_CEILING, "The minimum length cannot be above 64");
 
 /** Keeps a configured value inside the server's range, so a bad setting file cannot lower the floor. */
 const clamp = (n: number) =>
@@ -41,7 +41,7 @@ interface Saved {
 const savedRow = (db: Queryable, agencyId: string) =>
   one<Saved>(
     db,
-    'SELECT password_minimum_length, updated_by, updated_at FROM agency_security_settings WHERE agency_id=$1',
+    "SELECT password_minimum_length, updated_by, updated_at FROM agency_security_settings WHERE agency_id=$1",
     [agencyId],
   );
 
@@ -67,7 +67,7 @@ export async function passwordMinimumState(
     default: clamp(configured),
     floor: PASSWORD_MINIMUM_FLOOR,
     ceiling: PASSWORD_MINIMUM_CEILING,
-    source: row ? ('saved' as const) : ('default' as const),
+    source: row ? ("saved" as const) : ("default" as const),
     updatedBy: row?.updated_by ?? null,
     updatedAt: row?.updated_at.toISOString() ?? null,
   };
@@ -83,8 +83,8 @@ export async function savePasswordMinimum(
   configured: number,
 ): Promise<void> {
   const next = Value.parse(input);
-  const notify = await db.transaction(async tx => {
-    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+  const notify = await db.transaction(async (tx) => {
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
       `password-minimum:${agencyId}`,
     ]);
     const before = await currentPasswordMinimum(tx, agencyId, configured);
@@ -101,11 +101,11 @@ export async function savePasswordMinimum(
     return audit.appendIn(tx, {
       actorId: actor.id,
       actorRoles: actor.roles,
-      action: 'config.password_minimum_length',
-      resourceType: 'agency',
+      action: "config.password_minimum_length",
+      resourceType: "agency",
       resourceId: agencyId,
-      outcome: 'success',
-      detail: {oldValue: before, newValue: next, changedBy: actor.id},
+      outcome: "success",
+      detail: { oldValue: before, newValue: next, changedBy: actor.id },
     });
   });
   notify();

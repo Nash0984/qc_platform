@@ -1,5 +1,5 @@
 ---
-description: 'How to run the development Keycloak identity provider and sign in to the platform through it. Not for production.'
+description: "How to run the development Keycloak identity provider and sign in to the platform through it. Not for production."
 ---
 
 # Signing in through Keycloak (development)

@@ -8,20 +8,20 @@
  * Data handled: generated credentials and fabricated households in a disposable test database.
  * Access: test-only fixture; never used by application startup or deployment.
  */
-import {readRuleFiles} from '../server/rules/store.js';
-import {apiEnv} from './support.js';
-import {installRuleFixture} from './rule_fixture.js';
-import {randomPassword} from './actor_fixture.js';
+import { readRuleFiles } from "../server/rules/store.js";
+import { apiEnv } from "./support.js";
+import { installRuleFixture } from "./rule_fixture.js";
+import { randomPassword } from "./actor_fixture.js";
 
 type Environment = Pick<
   Awaited<ReturnType<typeof apiEnv>>,
-  'auth' | 'cfg' | 'db' | 'qc' | 'svc'
+  "auth" | "cfg" | "db" | "qc" | "svc"
 >;
 
 async function loadPolicyFixtures(e: Environment) {
   await installRuleFixture(
     e,
-    readRuleFiles().map(({rule}) => rule),
+    readRuleFiles().map(({ rule }) => rule),
   );
 }
 
@@ -37,61 +37,61 @@ interface CaseScenarioOptions {
 async function createScenarioRecords(
   e: Environment,
   {
-    reviewerRole = 'qc_reviewer',
+    reviewerRole = "qc_reviewer",
     includeStaffReferences = false,
     caseCount = 3,
-    sampleMonth = '2026-10',
+    sampleMonth = "2026-10",
     localAgencyCode,
     authorizedCents = 0,
   }: CaseScenarioOptions = {},
 ) {
   if (!Number.isInteger(caseCount) || caseCount < 0)
     throw new Error(
-      'A test scenario case count must be a non-negative integer.',
+      "A test scenario case count must be a non-negative integer.",
     );
   if (!Number.isSafeInteger(authorizedCents) || authorizedCents < 0)
     throw new Error(
-      'A test scenario authorization must be non-negative cents.',
+      "A test scenario authorization must be non-negative cents.",
     );
-  const password = randomPassword('reviewer.one@example.test');
+  const password = randomPassword("reviewer.one@example.test");
   const identities = [
     {
-      key: 'reviewerOne',
-      email: 'reviewer.one@example.test',
-      name: 'Test Reviewer One',
+      key: "reviewerOne",
+      email: "reviewer.one@example.test",
+      name: "Test Reviewer One",
       roles: [reviewerRole],
-      office: 'Test County',
-      ...(includeStaffReferences ? {staffRef: 'REVIEWER-001'} : {}),
+      office: "Test County",
+      ...(includeStaffReferences ? { staffRef: "REVIEWER-001" } : {}),
     },
     {
-      key: 'reviewerTwo',
-      email: 'reviewer.two@example.test',
-      name: 'Test Reviewer Two',
+      key: "reviewerTwo",
+      email: "reviewer.two@example.test",
+      name: "Test Reviewer Two",
       roles: [reviewerRole],
-      office: 'Test County',
-      ...(includeStaffReferences ? {staffRef: 'REVIEWER-002'} : {}),
+      office: "Test County",
+      ...(includeStaffReferences ? { staffRef: "REVIEWER-002" } : {}),
     },
     {
-      key: 'supervisor',
-      email: 'supervisor@example.test',
-      name: 'Test Supervisor',
-      roles: ['qc_supervisor'],
-      office: 'Test QC Unit',
-      ...(includeStaffReferences ? {staffRef: 'SUPERVISOR-001'} : {}),
+      key: "supervisor",
+      email: "supervisor@example.test",
+      name: "Test Supervisor",
+      roles: ["qc_supervisor"],
+      office: "Test QC Unit",
+      ...(includeStaffReferences ? { staffRef: "SUPERVISOR-001" } : {}),
     },
     {
-      key: 'director',
-      email: 'director@example.test',
-      name: 'Test Director',
-      roles: ['qc_director'],
-      office: 'Test QC Unit',
+      key: "director",
+      email: "director@example.test",
+      name: "Test Director",
+      roles: ["qc_director"],
+      office: "Test QC Unit",
     },
   ] as const;
-  const ids: Record<(typeof identities)[number]['key'], string> = {
-    reviewerOne: '',
-    reviewerTwo: '',
-    supervisor: '',
-    director: '',
+  const ids: Record<(typeof identities)[number]["key"], string> = {
+    reviewerOne: "",
+    reviewerTwo: "",
+    supervisor: "",
+    director: "",
   };
 
   for (const person of [
@@ -106,23 +106,23 @@ async function createScenarioRecords(
       password,
       roles: [...person.roles],
       office: person.office,
-      ...('staffRef' in person ? {staffRef: person.staffRef} : {}),
-      ...(person.key === 'reviewerOne' || person.key === 'reviewerTwo'
-        ? {supervisorId: ids.supervisor}
+      ...("staffRef" in person ? { staffRef: person.staffRef } : {}),
+      ...(person.key === "reviewerOne" || person.key === "reviewerTwo"
+        ? { supervisorId: ids.supervisor }
         : {}),
     });
   }
 
   const adapterId = await e.auth.createUser({
-    email: 'extract-adapter@example.test',
-    name: 'Test eligibility extract',
-    kind: 'service',
-    roles: ['service_adapter'],
+    email: "extract-adapter@example.test",
+    name: "Test eligibility extract",
+    kind: "service",
+    roles: ["service_adapter"],
   });
   const adapter = await e.auth.principalOf(adapterId);
   const supervisor = await e.auth.principalOf(ids.supervisor, 2, new Date());
   const caseIds: string[] = [];
-  const caseReviewers = Array.from({length: caseCount}, (_, index) =>
+  const caseReviewers = Array.from({ length: caseCount }, (_, index) =>
     index % 2 === 0 ? ids.reviewerOne : ids.reviewerTwo,
   );
 
@@ -130,15 +130,15 @@ async function createScenarioRecords(
     const id = await e.svc.intake(adapter, {
       reviewNo: String(990001 + index),
       caseNumber: `TST-ELIG-${index + 1}`,
-      type: 'Active',
+      type: "Active",
       sampleMonth,
-      office: 'Test County',
-      ...(localAgencyCode !== undefined ? {localAgencyCode} : {}),
+      office: "Test County",
+      ...(localAgencyCode !== undefined ? { localAgencyCode } : {}),
       face: {
         head: `Test household ${index + 1}`,
-        program: 'SNAP',
+        program: "SNAP",
         hh: 1,
-        participation: 'Participating',
+        participation: "Participating",
         address: `${100 + index} Test Avenue, Test City`,
       },
       ew: {
@@ -154,17 +154,17 @@ async function createScenarioRecords(
         util: 0,
         homeless: false,
       },
-      authorized: {cents: authorizedCents},
+      authorized: { cents: authorizedCents },
     });
     await e.svc.assign(supervisor, id, caseReviewers[index]);
     caseIds.push(id);
   }
 
   const emails = Object.fromEntries(
-    identities.map(({key, email}) => [key, email]),
-  ) as Record<(typeof identities)[number]['key'], string>;
+    identities.map(({ key, email }) => [key, email]),
+  ) as Record<(typeof identities)[number]["key"], string>;
 
-  return {password, ids, emails, adapterId, caseIds};
+  return { password, ids, emails, adapterId, caseIds };
 }
 
 /** Create only the staff and cases requested by a test in its isolated database. */
@@ -173,14 +173,14 @@ export async function createAssignedCaseScenario(
   options: CaseScenarioOptions = {},
 ) {
   const intakeRuleIds = new Set([
-    'qc.sample.reselected_case_reviewed_each_time',
-    'qc.disposition_days',
+    "qc.sample.reselected_case_reviewed_each_time",
+    "qc.disposition_days",
   ]);
   const intakeRules = readRuleFiles()
-    .filter(({rule}) => intakeRuleIds.has(rule.id))
-    .map(({rule}) => rule);
+    .filter(({ rule }) => intakeRuleIds.has(rule.id))
+    .map(({ rule }) => rule);
   if (intakeRules.length !== intakeRuleIds.size)
-    throw new Error('A source rule required for case intake is missing.');
+    throw new Error("A source rule required for case intake is missing.");
   await installRuleFixture(e, intakeRules);
   return createScenarioRecords(e, options);
 }

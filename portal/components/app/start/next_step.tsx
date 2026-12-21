@@ -8,10 +8,10 @@
  * Data handled: the step text built by lib/next_step (a household head name, review number and a supervisor's return comment).
  * Access: any signed-in user; it reads the session and agency settings the portal already holds and checks no permission.
  */
-import {Button} from '@/components/ui/button';
-import {S, has, fmtD, daysLeft, dueSoonDays, marks} from '@/lib/api';
-import {TERMS, supervisoryReviewStage, inSentence, plural} from '@/lib/terms';
-import type {NextStepEnv, Step} from '@/lib/next_step';
+import { Button } from "@/components/ui/button";
+import { S, has, fmtD, daysLeft, dueSoonDays, marks } from "@/lib/api";
+import { TERMS, supervisoryReviewStage, inSentence, plural } from "@/lib/terms";
+import type { NextStepEnv, Step } from "@/lib/next_step";
 
 /** The signed-in session and agency settings that lib/next_step reads, taken from the portal's own helpers. */
 export function nextStepEnv(): NextStepEnv {
@@ -24,7 +24,7 @@ export function nextStepEnv(): NextStepEnv {
     dueSoonDays: dueSoonDays(),
     dispositionDays: S.ref!.dispositionDays,
     soloApproval: S.me?.softwareOwner?.soloApproval === true,
-    isQaLead: S.me?.jobFunctions?.includes('qaLead') === true,
+    isQaLead: S.me?.jobFunctions?.includes("qaLead") === true,
     reviewStage: inSentence(supervisoryReviewStage()),
     uploadFile: TERMS.uploadFile,
     plural,

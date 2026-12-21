@@ -9,29 +9,32 @@
  * Data handled: none - a fixed sample page with no person's data and no sign-in.
  * Access: none - test; reads the built style sheets from QCP_BROWSER_BUILD_DIR (default public) and makes no network call.
  */
-import assert from 'node:assert/strict';
-import {readdirSync, readFileSync} from 'node:fs';
-import {join} from 'node:path';
-import {test} from 'node:test';
-import {chromium, type Page} from 'playwright-core';
-import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
-import {DESIGN_SYSTEMS} from '../shared/design_systems.js';
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { chromium, type Page } from "playwright-core";
+import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
+import { DESIGN_SYSTEMS } from "../shared/design_systems.js";
 
-const BUILD = process.env.QCP_BROWSER_BUILD_DIR ?? 'public';
-const ORIGIN = 'http://bridge.test';
+const BUILD = process.env.QCP_BROWSER_BUILD_DIR ?? "public";
+const ORIGIN = "http://bridge.test";
 /** The built style sheets in the order the app loads them: the shared file first, so its layer order stands. */
-const sheets = readdirSync(join(BUILD, 'assets'))
-  .filter(name => name.endsWith('.css'))
-  .map(name => ({name, rank: ['index', ...DESIGN_SYSTEMS.map(d => d.id)]}))
-  .map(({name, rank}) => ({
+const sheets = readdirSync(join(BUILD, "assets"))
+  .filter((name) => name.endsWith(".css"))
+  .map((name) => ({
     name,
-    at: rank.findIndex(r => name.startsWith(`${r}-`)),
+    rank: ["index", ...DESIGN_SYSTEMS.map((d) => d.id)],
   }))
-  .filter(({at}) => at >= 0)
+  .map(({ name, rank }) => ({
+    name,
+    at: rank.findIndex((r) => name.startsWith(`${r}-`)),
+  }))
+  .filter(({ at }) => at >= 0)
   .sort((a, b) => a.at - b.at);
 
 const SAMPLE = `<!doctype html><html data-design-system="qc-standard"><head><meta charset="utf-8">
-${sheets.map(({name}) => `<link rel="stylesheet" href="/assets/${name}">`).join('')}</head><body><main>
+${sheets.map(({ name }) => `<link rel="stylesheet" href="/assets/${name}">`).join("")}</head><body><main>
 <button class="usa-button" id="primary">Save</button>
 <button class="usa-button usa-button--outline" id="outline">Back</button>
 <button class="usa-button" id="off" disabled>Off</button>
@@ -46,21 +49,21 @@ ${sheets.map(({name}) => `<link rel="stylesheet" href="/assets/${name}">`).join(
 async function open() {
   const browser = await chromium.launch(pdfBrowserOptions());
   const page = await (await browser.newContext()).newPage();
-  await page.route(`${ORIGIN}/**`, route => {
+  await page.route(`${ORIGIN}/**`, (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === '/')
-      return route.fulfill({contentType: 'text/html', body: SAMPLE});
+    if (path === "/")
+      return route.fulfill({ contentType: "text/html", body: SAMPLE });
     return route.fulfill({
-      contentType: 'text/css',
+      contentType: "text/css",
       body: readFileSync(join(BUILD, path)),
     });
   });
   await page.goto(`${ORIGIN}/`);
-  return {browser, page};
+  return { browser, page };
 }
 
 /** The computed value of a CSS property on an element or its ::before, read in the page (the test build has no DOM types). */
-const read = (page: Page, selector: string, property: string, pseudo = '') =>
+const read = (page: Page, selector: string, property: string, pseudo = "") =>
   page.evaluate<string>(
     `(() => getComputedStyle(document.querySelector(${JSON.stringify(selector)}), ${JSON.stringify(pseudo || null)}).getPropertyValue(${JSON.stringify(property)}))()`,
   );
@@ -70,60 +73,60 @@ const colorOf = (page: Page, expression: string) =>
     `(() => { const probe = document.createElement('i'); document.body.append(probe); probe.style.color = ${JSON.stringify(expression)}; return getComputedStyle(probe).color; })()`,
   );
 
-test('under forced colors the radio dot, disabled parts, button border, link, alert and focus ring keep the USWDS system colors', async () => {
-  const {browser, page} = await open();
+test("under forced colors the radio dot, disabled parts, button border, link, alert and focus ring keep the USWDS system colors", async () => {
+  const { browser, page } = await open();
   try {
-    await page.emulateMedia({forcedColors: 'active'});
-    const dot = await read(page, '#l1', 'background-color', '::before');
-    assert.equal(dot, await colorOf(page, 'ButtonText'), 'checked radio dot');
+    await page.emulateMedia({ forcedColors: "active" });
+    const dot = await read(page, "#l1", "background-color", "::before");
+    assert.equal(dot, await colorOf(page, "ButtonText"), "checked radio dot");
     assert.notEqual(
       dot,
-      await colorOf(page, 'Canvas'),
-      'dot is not the page color',
+      await colorOf(page, "Canvas"),
+      "dot is not the page color",
     );
     assert.equal(
-      await read(page, '#l2', 'background-color', '::before'),
-      await colorOf(page, 'GrayText'),
-      'disabled checked radio dot',
+      await read(page, "#l2", "background-color", "::before"),
+      await colorOf(page, "GrayText"),
+      "disabled checked radio dot",
     );
     assert.equal(
-      await read(page, '#l2', 'color'),
-      await colorOf(page, 'GrayText'),
-      'disabled radio label',
+      await read(page, "#l2", "color"),
+      await colorOf(page, "GrayText"),
+      "disabled radio label",
     );
     assert.equal(
-      await read(page, '#inputoff', 'color'),
-      await colorOf(page, 'GrayText'),
-      'disabled field text',
+      await read(page, "#inputoff", "color"),
+      await colorOf(page, "GrayText"),
+      "disabled field text",
     );
-    assert.equal(await read(page, '#inputoff', 'border-top-width'), '2px');
-    assert.equal(await read(page, '#primary', 'border-top-width'), '2px');
+    assert.equal(await read(page, "#inputoff", "border-top-width"), "2px");
+    assert.equal(await read(page, "#primary", "border-top-width"), "2px");
     assert.equal(
-      await read(page, '#link', 'color'),
-      await colorOf(page, 'LinkText'),
-      'link',
+      await read(page, "#link", "color"),
+      await colorOf(page, "LinkText"),
+      "link",
     );
     assert.equal(
-      await read(page, '#alert', 'background-color'),
-      await colorOf(page, 'Canvas'),
-      'alert background',
+      await read(page, "#alert", "background-color"),
+      await colorOf(page, "Canvas"),
+      "alert background",
     );
-    await page.focus('#primary');
-    assert.notEqual(await read(page, '#primary', 'outline-style'), 'none');
-    assert.equal(await read(page, '#primary', 'outline-width'), '4px');
+    await page.focus("#primary");
+    assert.notEqual(await read(page, "#primary", "outline-style"), "none");
+    assert.equal(await read(page, "#primary", "outline-width"), "4px");
   } finally {
     await browser.close();
   }
 });
 
-test('in print a checked radio is a filled dot in the action color', async () => {
-  const {browser, page} = await open();
+test("in print a checked radio is a filled dot in the action color", async () => {
+  const { browser, page } = await open();
   try {
-    await page.emulateMedia({media: 'print'});
-    const shadow = await read(page, '#l1', 'box-shadow', '::before');
+    await page.emulateMedia({ media: "print" });
+    const shadow = await read(page, "#l1", "box-shadow", "::before");
     assert.match(shadow, /16px inset/, shadow);
     assert.ok(
-      shadow.includes(await colorOf(page, 'var(--color-action)')),
+      shadow.includes(await colorOf(page, "var(--color-action)")),
       `the dot uses the action color: ${shadow}`,
     );
   } finally {
@@ -131,17 +134,17 @@ test('in print a checked radio is a filled dot in the action color', async () =>
   }
 });
 
-for (const {id} of DESIGN_SYSTEMS)
+for (const { id } of DESIGN_SYSTEMS)
   test(`the invalid field edge is the error color in ${id}`, async () => {
-    const {browser, page} = await open();
+    const { browser, page } = await open();
     try {
       await page.evaluate(
         `document.documentElement.dataset.designSystem = ${JSON.stringify(id)}`,
       );
-      const error = await colorOf(page, 'var(--color-error)');
-      for (const side of ['top', 'left', 'right', 'bottom'])
-        assert.equal(await read(page, '#bad', `border-${side}-color`), error);
-      assert.equal(await read(page, '#bad', 'border-top-width'), '4px');
+      const error = await colorOf(page, "var(--color-error)");
+      for (const side of ["top", "left", "right", "bottom"])
+        assert.equal(await read(page, "#bad", `border-${side}-color`), error);
+      assert.equal(await read(page, "#bad", "border-top-width"), "4px");
     } finally {
       await browser.close();
     }

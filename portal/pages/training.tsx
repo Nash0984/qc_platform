@@ -9,8 +9,8 @@
  * Data handled: Aggregate error figures and corrective-action titles; the signed-in person's own training certificates (module, score, dates).
  * Access: Any signed-in user can open it as a tab of Training; error figures need analytics:read:state, :office or :unit.
  */
-import {S, hasAny, money, fmtD, type Analytics} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import { S, hasAny, money, fmtD, type Analytics } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
 import {
   Panel,
   Stat,
@@ -19,8 +19,8 @@ import {
   Empty,
   Chip,
   Bar,
-} from '@/components/app/bits';
-import {Button} from '@/components/ui/button';
+} from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableCaption,
@@ -29,7 +29,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 
 interface Certificate {
   serial: string;
@@ -42,14 +42,14 @@ interface Certificate {
 }
 
 /** Error patterns and the training that answers them. Rank is by error dollars, and no trend is shown because results carry no time series yet. */
-export default function Training({go}: {go: (t: string) => void}) {
+export default function Training({ go }: { go: (t: string) => void }) {
   const an = useApi<Analytics>(
     hasAny(
-      'analytics:read:state',
-      'analytics:read:office',
-      'analytics:read:unit',
+      "analytics:read:state",
+      "analytics:read:office",
+      "analytics:read:unit",
     )
-      ? '/api/analytics'
+      ? "/api/analytics"
       : null,
   );
   const ca = useApi<
@@ -59,8 +59,8 @@ export default function Training({go}: {go: (t: string) => void}) {
       element?: string | number | null;
       status: string;
     }[]
-  >('/api/corrective-actions');
-  const certs = useApi<Certificate[]>('/api/training/certificates/mine');
+  >("/api/corrective-actions");
+  const certs = useApi<Certificate[]>("/api/training/certificates/mine");
   if (an.loading || ca.loading) return <Loading />;
   if (ca.error) return <ErrorBox e={ca.error} />;
   const elems = an.data
@@ -69,7 +69,7 @@ export default function Training({go}: {go: (t: string) => void}) {
   const total = elems.reduce((s, [, v]) => s + v.dollars, 0) || 1;
   const actions = ca.data ?? [];
   const covered = (e: string) =>
-    actions.filter(a => String(a.element ?? '') === e);
+    actions.filter((a) => String(a.element ?? "") === e);
   return (
     <>
       <p className="mb-4 max-w-3xl">
@@ -77,10 +77,10 @@ export default function Training({go}: {go: (t: string) => void}) {
         that cover it. An element with no action has a gap.
       </p>
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-        <Stat label="Reviews with errors" value={an.data?.errors ?? '—'} />
+        <Stat label="Reviews with errors" value={an.data?.errors ?? "—"} />
         <Stat
           label="Error dollars"
-          value={an.data ? money(an.data.errorDollars) : '—'}
+          value={an.data ? money(an.data.errorDollars) : "—"}
         />
         <Stat label="Elements with errors" value={elems.length} />
         <Stat
@@ -112,7 +112,7 @@ export default function Training({go}: {go: (t: string) => void}) {
               {elems.map(([e, v], i) => (
                 <TableRow key={e}>
                   <TableCell>
-                    {e} {S.ref!.ELNAME[e] ?? ''}
+                    {e} {S.ref!.ELNAME[e] ?? ""}
                   </TableCell>
                   <TableCell className="text-right">{v.n}</TableCell>
                   <TableCell className="w-48">
@@ -122,7 +122,7 @@ export default function Training({go}: {go: (t: string) => void}) {
                     </span>
                   </TableCell>
                   <TableCell>
-                    <Chip tone={i < 2 ? 'bad' : i < 4 ? 'warn' : 'neutral'}>
+                    <Chip tone={i < 2 ? "bad" : i < 4 ? "warn" : "neutral"}>
                       #{i + 1}
                     </Chip>
                   </TableCell>
@@ -145,7 +145,7 @@ export default function Training({go}: {go: (t: string) => void}) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => go('/corrective-actions')}
+            onClick={() => go("/corrective-actions")}
           >
             Manage
           </Button>
@@ -158,7 +158,7 @@ export default function Training({go}: {go: (t: string) => void}) {
           </Empty>
         ) : (
           <ul className="divide-y">
-            {actions.map(a => (
+            {actions.map((a) => (
               <li
                 key={a.id}
                 className="flex justify-between gap-3 py-2 text-sm"
@@ -167,7 +167,7 @@ export default function Training({go}: {go: (t: string) => void}) {
                   {a.title}
                   {a.element && (
                     <span className="text-muted-foreground">
-                      {' '}
+                      {" "}
                       · element {a.element}
                     </span>
                   )}
@@ -175,12 +175,12 @@ export default function Training({go}: {go: (t: string) => void}) {
                 <Chip>
                   {(
                     {
-                      draft: 'Draft',
-                      submitted: 'Waiting',
-                      approved: 'Approved',
-                      in_progress: 'In progress',
-                      closed: 'Closed',
-                      withdrawn: 'Withdrawn',
+                      draft: "Draft",
+                      submitted: "Waiting",
+                      approved: "Approved",
+                      in_progress: "In progress",
+                      closed: "Closed",
+                      withdrawn: "Withdrawn",
                     } as Record<string, string>
                   )[a.status] ?? a.status}
                 </Chip>
@@ -212,18 +212,18 @@ export default function Training({go}: {go: (t: string) => void}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {certs.data.map(c => (
+              {certs.data.map((c) => (
                 <TableRow key={c.serial}>
                   <TableHead scope="row">
                     {c.moduleCode} {c.moduleTitle}
                   </TableHead>
                   <TableCell>{c.serial}</TableCell>
-                  <TableCell>{c.issuedOn ? fmtD(c.issuedOn) : ''}</TableCell>
+                  <TableCell>{c.issuedOn ? fmtD(c.issuedOn) : ""}</TableCell>
                   <TableCell>
-                    {c.expiresOn ? fmtD(c.expiresOn) : 'Does not run out'}
+                    {c.expiresOn ? fmtD(c.expiresOn) : "Does not run out"}
                   </TableCell>
                   <TableCell>
-                    {c.status === 'superseded' ? (
+                    {c.status === "superseded" ? (
                       <>
                         <Chip tone="neutral">Replaced</Chip> A newer one is in
                         use.

@@ -8,24 +8,24 @@
  * Data handled: negative QC reporting answers; never requests household identity fields.
  * Access: case page grants editing to the assigned reviewer; the server checks each save.
  */
-import {useId, useState} from 'react';
+import { useId, useState } from "react";
 import {
   FNS245_VARIANCES,
   fns245Fields,
   type Fns245Field,
   type Fns245Report,
-} from '../../../shared/fns245_fields.js';
-import {Button} from '@/components/ui/button';
-import {Input} from '@/components/ui/input';
-import {Label} from '@/components/ui/label';
-import {Textarea} from '@/components/ui/textarea';
+} from "../../../shared/fns245_fields.js";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 const controlClass =
-  'w-full rounded border border-input bg-background px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
+  "w-full rounded border border-input bg-background px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 const EMPTY: Fns245Report = {};
 const natureOptions = Object.assign(
   {},
-  ...Object.values(FNS245_VARIANCES).map(e => e.natures),
+  ...Object.values(FNS245_VARIANCES).map((e) => e.natures),
 ) as Record<string, string>;
 
 export function Fns245ReportingForm({
@@ -50,12 +50,12 @@ export function Fns245ReportingForm({
     setSaved(false);
   };
   const setField = (key: Fns245Field, answer: string) => {
-    const next = {...answers};
+    const next = { ...answers };
     if (answer) next[key] = answer;
     else delete next[key];
     change(next);
   };
-  const incompleteVariance = rows.some(r => !r.element || !r.nature);
+  const incompleteVariance = rows.some((r) => !r.element || !r.nature);
   const save = async () => {
     if (!draft) return;
     setBusy(true);
@@ -92,7 +92,7 @@ export function Fns245ReportingForm({
             <div
               key={key}
               className={
-                spec.kind === 'narrative' ? 'sm:col-span-2' : undefined
+                spec.kind === "narrative" ? "sm:col-span-2" : undefined
               }
             >
               <Label htmlFor={fieldId}>{spec.label}</Label>
@@ -103,14 +103,14 @@ export function Fns245ReportingForm({
                 >
                   {answers[key]
                     ? (spec.choices?.[answers[key]] ?? answers[key])
-                    : 'Not recorded'}
+                    : "Not recorded"}
                 </p>
               ) : spec.choices ? (
                 <select
                   id={fieldId}
-                  value={answers[key] ?? ''}
+                  value={answers[key] ?? ""}
                   className={controlClass}
-                  onChange={e => setField(key, e.target.value)}
+                  onChange={(e) => setField(key, e.target.value)}
                 >
                   <option value="">Choose one</option>
                   {Object.entries(spec.choices).map(([code, label]) => (
@@ -119,29 +119,29 @@ export function Fns245ReportingForm({
                     </option>
                   ))}
                 </select>
-              ) : spec.kind === 'narrative' ? (
+              ) : spec.kind === "narrative" ? (
                 <Textarea
                   id={fieldId}
-                  value={answers[key] ?? ''}
+                  value={answers[key] ?? ""}
                   maxLength={7000}
                   rows={4}
-                  onChange={e => setField(key, e.target.value)}
+                  onChange={(e) => setField(key, e.target.value)}
                 />
               ) : (
                 <Input
                   id={fieldId}
-                  type={spec.kind === 'date' ? 'date' : 'text'}
-                  inputMode={spec.kind === 'number' ? 'numeric' : undefined}
-                  maxLength={spec.kind === 'number' ? 2 : undefined}
-                  value={answers[key] ?? ''}
-                  onChange={e => setField(key, e.target.value)}
+                  type={spec.kind === "date" ? "date" : "text"}
+                  inputMode={spec.kind === "number" ? "numeric" : undefined}
+                  maxLength={spec.kind === "number" ? 2 : undefined}
+                  value={answers[key] ?? ""}
+                  onChange={(e) => setField(key, e.target.value)}
                 />
               )}
             </div>
           );
         })}
       </fieldset>
-      {disposition === '1' && (editable || rows.length > 0) && (
+      {disposition === "1" && (editable || rows.length > 0) && (
         <fieldset disabled={!editable || busy} className="space-y-3">
           <legend className="text-sm font-medium">
             17–18. Variances (required for an invalid finding)
@@ -170,11 +170,13 @@ export function Fns245ReportingForm({
                       id={`${id}-element-${i}`}
                       className={controlClass}
                       value={row.element}
-                      onChange={e => update({...row, element: e.target.value})}
+                      onChange={(e) =>
+                        update({ ...row, element: e.target.value })
+                      }
                     >
                       <option value="">Choose an element</option>
                       {Object.entries(FNS245_VARIANCES).map(
-                        ([code, {name}]) => (
+                        ([code, { name }]) => (
                           <option key={code} value={code}>
                             {code} · {name}
                           </option>
@@ -196,7 +198,9 @@ export function Fns245ReportingForm({
                       id={`${id}-nature-${i}`}
                       className={controlClass}
                       value={row.nature}
-                      onChange={e => update({...row, nature: e.target.value})}
+                      onChange={(e) =>
+                        update({ ...row, nature: e.target.value })
+                      }
                     >
                       <option value="">Choose a nature</option>
                       {Object.entries(natures)
@@ -237,7 +241,7 @@ export function Fns245ReportingForm({
               onClick={() =>
                 change({
                   ...answers,
-                  variances: [...rows, {element: '', nature: ''}],
+                  variances: [...rows, { element: "", nature: "" }],
                 })
               }
             >
@@ -258,14 +262,14 @@ export function Fns245ReportingForm({
             disabled={!draft || busy || incompleteVariance}
             onClick={() => void save()}
           >
-            {busy ? 'Saving…' : 'Save FNS-245 answers'}
+            {busy ? "Saving…" : "Save FNS-245 answers"}
           </Button>
           <p role="status" className="text-sm">
             {saved
-              ? 'FNS-245 answers saved.'
+              ? "FNS-245 answers saved."
               : draft
-                ? 'FNS-245 answers have unsaved changes.'
-                : ''}
+                ? "FNS-245 answers have unsaved changes."
+                : ""}
           </p>
         </>
       )}

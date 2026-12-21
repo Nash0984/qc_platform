@@ -8,21 +8,22 @@
  * @remarks Data handled: agency accounts and authentication state; secrets remain server-side.
  * Access: internal authentication operations; QC permissions, role gates and audit checks remain enforced.
  */
-import {one} from '../db/client.js';
-import {type AuthResources, AuthError} from './auth_context.js';
+import { one } from "../db/client.js";
+import { type AuthResources, AuthError } from "./auth_context.js";
 
 /** Counts one failed attempt in a single statement, so parallel guesses cannot read the same count. A wrong attempt older than `windowMinutes` no longer counts. Returns the lock end when this attempt reached the limit. */
 export async function recordFailedAttempt(
   resources: AuthResources,
   userId: string,
 ): Promise<Date | null> {
-  const {maxFailures, lockMinutes, windowMinutes} = resources.cfg.auth.lockout;
+  const { maxFailures, lockMinutes, windowMinutes } =
+    resources.cfg.auth.lockout;
   const now = Date.now();
   const until = new Date(now + lockMinutes * 60000);
   const windowStart = new Date(now - windowMinutes * 60000);
   // The count in force is the stored one unless the last wrong attempt fell outside the window.
   const live =
-    '(CASE WHEN last_failed_at IS NULL OR last_failed_at < $4 THEN 0 ELSE failed_attempts END)';
+    "(CASE WHEN last_failed_at IS NULL OR last_failed_at < $4 THEN 0 ELSE failed_attempts END)";
   const row = await one<{
     locked_until: string | null;
     reached: boolean;
@@ -48,12 +49,12 @@ export async function denyLocked(
   await resources.audit.append({
     actorId: userId,
     action,
-    outcome: 'deny',
-    detail: {why: 'locked'},
+    outcome: "deny",
+    detail: { why: "locked" },
   });
   throw new AuthError(
-    'locked',
-    'Account is temporarily locked. Try again later.',
+    "locked",
+    "Account is temporarily locked. Try again later.",
     423,
   );
 }
@@ -62,17 +63,17 @@ export async function denyLocked(
 export async function denyReplay(
   resources: AuthResources,
   userId: string,
-  purpose: 'login' | 'stepup',
+  purpose: "login" | "stepup",
 ): Promise<never> {
   await resources.audit.append({
     actorId: userId,
     action: `auth.mfa.${purpose}`,
-    outcome: 'failure',
-    detail: {why: 'replay'},
+    outcome: "failure",
+    detail: { why: "replay" },
   });
   throw new AuthError(
-    'code_reused',
-    'That code was already used. Wait for the next one.',
+    "code_reused",
+    "That code was already used. Wait for the next one.",
     401,
   );
 }
@@ -85,7 +86,7 @@ export async function refuseIfLocked(
 ): Promise<void> {
   const row = await one<{
     locked_until: string | null;
-  }>(resources.db, 'SELECT locked_until FROM users WHERE id=$1', [userId]);
+  }>(resources.db, "SELECT locked_until FROM users WHERE id=$1", [userId]);
   if (row?.locked_until && new Date(row.locked_until).getTime() > Date.now())
     await denyLocked(resources, userId, action);
 }

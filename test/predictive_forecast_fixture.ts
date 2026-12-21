@@ -7,13 +7,13 @@
  * @remarks Data handled: disposable fabricated reviews only.
  * Access: test-only; never application startup.
  */
-import type {apiEnv} from './support.js';
-import {todayYmd} from '../server/domain/deadlines.js';
+import type { apiEnv } from "./support.js";
+import { todayYmd } from "../server/domain/deadlines.js";
 import {
   predictiveReviewRows,
   storePredictiveReviewRows,
   storePredictiveReviews,
-} from './predictive_review_fixture.js';
+} from "./predictive_review_fixture.js";
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 
 export async function storeForecastHistory(e: Env) {
@@ -23,7 +23,7 @@ export async function storeForecastHistory(e: Env) {
     7,
   );
   const month = (offset: number) => {
-    const [y, m] = current.split('-').map(Number);
+    const [y, m] = current.split("-").map(Number);
     return new Date(Date.UTC(y, m - 1 + offset, 15, 12))
       .toISOString()
       .slice(0, 7);
@@ -31,7 +31,7 @@ export async function storeForecastHistory(e: Env) {
   const rows = predictiveReviewRows(2025).map((row, i) => {
     const data = row.data;
     const error = i % 150 < 30;
-    data.findings = error ? [{elem: 311, amount: 20000}] : [];
+    data.findings = error ? [{ elem: 311, amount: 20000 }] : [];
     const sampleMonth = month(-8 + Math.floor(i / 150));
     return {
       ...row,
@@ -42,7 +42,7 @@ export async function storeForecastHistory(e: Env) {
       data,
     };
   });
-  await storePredictiveReviewRows(e, rows, 'released');
+  await storePredictiveReviewRows(e, rows, "released");
   // A completed review in the current, incomplete calendar month must not enter
   // either next-month forecast. It is deliberately an error.
   await e.db.query(
@@ -57,5 +57,5 @@ export async function storeForecastHistory(e: Env) {
      VALUES ('current-month',1,$1,2,30000,20000,false,repeat('a',64),'[]',repeat('a',64),'test')`,
     [e.cfg.agencyId],
   );
-  return {current, lastMonth: month(-1), nextMonth: month(1)};
+  return { current, lastMonth: month(-1), nextMonth: month(1) };
 }

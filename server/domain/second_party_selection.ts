@@ -9,17 +9,17 @@
  * Data handled: case id and the agency seed; no personal data; the seed is never written to the audit log or the database.
  * Access: none - called by the case service, which checks access.
  */
-import {createHmac} from 'node:crypto';
-import type {AgencyConfig} from '../config.js';
-import type {Queryable} from '../db/client.js';
-import {one} from '../db/client.js';
+import { createHmac } from "node:crypto";
+import type { AgencyConfig } from "../config.js";
+import type { Queryable } from "../db/client.js";
+import { one } from "../db/client.js";
 
 /** The number of equal slices the draw cuts the range into; one slice is one hundredth of a percent. */
 const SLICES = 10_000;
 const BYTES = 6;
 const RANGE = 2 ** (8 * BYTES);
 
-export type SecondPartyCoverage = 'all' | 'percent';
+export type SecondPartyCoverage = "all" | "percent";
 
 /** What the draw may read. There is no field for a finding, disposition, error amount or error status. */
 export interface SelectionInput {
@@ -36,14 +36,14 @@ export function selectForSecondParty(input: SelectionInput): {
   selected: boolean;
   slice: number | null;
 } {
-  if (input.coverage === 'all') return {selected: true, slice: null};
+  if (input.coverage === "all") return { selected: true, slice: null };
   if (!input.seed || input.percent === undefined)
     throw new Error(
       'The second-party review draw needs a seed and a percent when coverage is "percent".',
     );
-  const hash = createHmac('sha256', input.seed).update(input.caseId).digest();
+  const hash = createHmac("sha256", input.seed).update(input.caseId).digest();
   const slice = Math.floor((hash.readUIntBE(0, BYTES) / RANGE) * SLICES);
-  return {selected: slice < input.percent * 100, slice};
+  return { selected: slice < input.percent * 100, slice };
 }
 
 export interface SecondPartyDecision {
@@ -72,7 +72,7 @@ export async function secondPartyDecision(
       decided_at: Date;
     }>(
       db,
-      'SELECT selected, coverage, percent, slice, decided_at FROM second_party_selections WHERE case_id=$1 AND agency_id=$2',
+      "SELECT selected, coverage, percent, slice, decided_at FROM second_party_selections WHERE case_id=$1 AND agency_id=$2",
       [caseId, cfg.agencyId],
     );
   const map = (
@@ -95,13 +95,13 @@ export async function secondPartyDecision(
     seed: sp.seed,
   });
   await db.query(
-    'INSERT INTO second_party_selections (case_id, agency_id, selected, coverage, percent, slice) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (case_id) DO NOTHING',
+    "INSERT INTO second_party_selections (case_id, agency_id, selected, coverage, percent, slice) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (case_id) DO NOTHING",
     [
       caseId,
       cfg.agencyId,
       draw.selected,
       sp.coverage,
-      sp.coverage === 'percent' ? (sp.percent ?? null) : null,
+      sp.coverage === "percent" ? (sp.percent ?? null) : null,
       draw.slice,
     ],
   );

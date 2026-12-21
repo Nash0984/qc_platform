@@ -13,12 +13,12 @@ export interface ReviewerTask {
   caseId: string;
   reviewNo: string;
   head: string;
-  kind: 'review_task' | 'document' | 'decision';
+  kind: "review_task" | "document" | "decision";
   label: string;
   status: string;
   due: string;
   caseDue: string;
-  dueFrom: 'task' | 'case';
+  dueFrom: "task" | "case";
 }
 
 /** Never change the caller's list; ties remain deterministic. */
@@ -38,7 +38,7 @@ export function groupReviewerTasks(tasks: readonly ReviewerTask[]) {
     group.push(t);
     groups.set(t.caseId, group);
   }
-  return [...groups.values()].map(ts => ({
+  return [...groups.values()].map((ts) => ({
     ts,
     first: ts[0],
     caseDue: ts[0].caseDue,
@@ -49,9 +49,9 @@ export function groupReviewerTasks(tasks: readonly ReviewerTask[]) {
 /** Existing case tabs, not a second task or decision system. */
 export function reviewerTaskAction(task: ReviewerTask) {
   const path = `/case/${encodeURIComponent(task.caseId)}`;
-  if (task.kind === 'review_task')
-    return {to: `${path}?tab=field`, label: 'Open field investigation'};
-  if (task.kind === 'document')
-    return {to: `${path}?tab=field`, label: 'Open verification checklist'};
-  return {to: `${path}?tab=overview`, label: 'Review the case suggestion'};
+  if (task.kind === "review_task")
+    return { to: `${path}?tab=field`, label: "Open field investigation" };
+  if (task.kind === "document")
+    return { to: `${path}?tab=field`, label: "Open verification checklist" };
+  return { to: `${path}?tab=overview`, label: "Review the case suggestion" };
 }

@@ -1,5 +1,5 @@
 ---
-description: 'Where each kind of project rule lives, which file to read before planning, building, checking or reviewing a change, and which agent-engineering skill fits each task.'
+description: "Where each kind of project rule lives, which file to read before planning, building, checking or reviewing a change, and which agent-engineering skill fits each task."
 ---
 
 # Workflow guide

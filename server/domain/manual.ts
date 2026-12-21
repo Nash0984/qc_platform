@@ -9,18 +9,22 @@
  * Data handled: public policy text, rule records and staff notes; a flag may name a case id; no client personal data; every change is audited.
  * Access: loading an edition of a manual already loaded compares it with the one it replaces and alerts the directors. `case:read:assigned`, `config:read` or `param:propose` to read, search and flag; `param:propose` to change split profiles, load a book and link tests or screens to a section; the HG-7 gate (director, step-up, not the person who raised it) to decide a flag.
  */
-import {createHash, randomUUID} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-import {z} from 'zod';
-import type {Db} from '../db/client.js';
-import {one, q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
-import {DomainError} from './errors.js';
-import {loadRuleRecords, type RuleRecord} from '../rules/index.js';
-import {approverOf, loadSourceManifest, sourcesDir} from '../rules/sources.js';
+import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod";
+import type { Db } from "../db/client.js";
+import { one, q } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import { DomainError } from "./errors.js";
+import { loadRuleRecords, type RuleRecord } from "../rules/index.js";
+import {
+  approverOf,
+  loadSourceManifest,
+  sourcesDir,
+} from "../rules/sources.js";
 import {
   splitDocument,
   passagesOf,
@@ -29,10 +33,10 @@ import {
   diffEditions,
   type ManualPage,
   type SplitProfile,
-} from '../manual/pages.js';
-import {Bm25, type Chunk} from './policy_chat/retrieval.js';
-import type {AlertService} from './alerts.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+} from "../manual/pages.js";
+import { Bm25, type Chunk } from "./policy_chat/retrieval.js";
+import type { AlertService } from "./alerts.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 const text = (max: number) => z.string().trim().max(max);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -48,8 +52,8 @@ export const LoadSchema = z
   })
   .strict()
   .refine(
-    b => !!b.sourceId !== !!b.text,
-    'Give either a stored source or the text, not both',
+    (b) => !!b.sourceId !== !!b.text,
+    "Give either a stored source or the text, not both",
   );
 export const FlagSchema = z
   .object({
@@ -65,7 +69,7 @@ export class ManualService {
     private db: Db,
     private cfg: AgencyConfig,
     private audit: Audit,
-    private alerts?: Pick<AlertService, 'raiseManual'>,
+    private alerts?: Pick<AlertService, "raiseManual">,
   ) {
     this.policy = new Policy(cfg);
   }
@@ -81,33 +85,33 @@ export class ManualService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'manual',
+      resourceType: "manual",
       resourceId: id,
-      outcome: 'deny',
-      detail: {reason: why},
+      outcome: "deny",
+      detail: { reason: why },
     });
     throw new DomainError(
-      step ? 'step_up_required' : 'forbidden',
+      step ? "step_up_required" : "forbidden",
       why,
       step ? 401 : 403,
     );
   }
   private readable(p: Principal) {
     return (
-      p.kind === 'human' &&
-      (this.policy.has(p, 'case:read:assigned') ||
-        this.policy.has(p, 'config:read') ||
-        this.policy.has(p, 'param:propose'))
+      p.kind === "human" &&
+      (this.policy.has(p, "case:read:assigned") ||
+        this.policy.has(p, "config:read") ||
+        this.policy.has(p, "param:propose"))
     );
   }
   private async need(p: Principal, action: string) {
     if (!this.readable(p))
-      await this.deny(p, action, undefined, 'no permission to read the manual');
+      await this.deny(p, action, undefined, "no permission to read the manual");
   }
 
   // ---------- split profiles ----------
   async profiles(p: Principal) {
-    await this.need(p, 'manual.profiles');
+    await this.need(p, "manual.profiles");
     return q(
       this.db,
       'SELECT id, name, profile, updated_at AS "updatedAt" FROM manual_profiles WHERE agency_id=$1 ORDER BY name',
@@ -117,24 +121,24 @@ export class ManualService {
 
   async saveProfile(
     p: Principal,
-    b: {id?: string; name: string; profile: unknown},
-  ): Promise<{id: string}> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'param:propose'))
+    b: { id?: string; name: string; profile: unknown },
+  ): Promise<{ id: string }> {
+    if (p.kind !== "human" || !this.policy.has(p, "param:propose"))
       return this.deny(
         p,
-        'manual.profile.save',
+        "manual.profile.save",
         b.id,
-        'no permission to change split profiles',
+        "no permission to change split profiles",
       );
-    const name = String(b.name ?? '').trim();
+    const name = String(b.name ?? "").trim();
     if (name.length < 2 || name.length > 120)
       throw new DomainError(
-        'bad_value',
-        'Give the profile a name of 2 to 120 characters',
+        "bad_value",
+        "Give the profile a name of 2 to 120 characters",
         400,
       );
     const bad = profileProblems(b.profile);
-    if (bad.length) throw new DomainError('bad_value', bad[0], 400);
+    if (bad.length) throw new DomainError("bad_value", bad[0], 400);
     const id = b.id ?? randomUUID();
     await this.db.query(
       `INSERT INTO manual_profiles (id,agency_id,name,profile,updated_by) VALUES ($1,$2,$3,$4::jsonb,$5)
@@ -144,13 +148,13 @@ export class ManualService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'manual.profile.save',
-      resourceType: 'manual_profile',
+      action: "manual.profile.save",
+      resourceType: "manual_profile",
       resourceId: id,
-      outcome: 'success',
-      detail: {name},
+      outcome: "success",
+      detail: { name },
     });
-    return {id};
+    return { id };
   }
 
   // ---------- books ----------
@@ -158,56 +162,56 @@ export class ManualService {
   async loadBook(
     p: Principal,
     input: unknown,
-  ): Promise<{id: string; pages: number}> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'param:propose'))
+  ): Promise<{ id: string; pages: number }> {
+    if (p.kind !== "human" || !this.policy.has(p, "param:propose"))
       return this.deny(
         p,
-        'manual.load',
+        "manual.load",
         undefined,
-        'no permission to load a manual',
+        "no permission to load a manual",
       );
     const b = LoadSchema.parse(input);
-    const prof = await one<{profile: unknown}>(
+    const prof = await one<{ profile: unknown }>(
       this.db,
-      'SELECT profile FROM manual_profiles WHERE id=$1 AND agency_id=$2',
+      "SELECT profile FROM manual_profiles WHERE id=$1 AND agency_id=$2",
       [b.profileId, this.cfg.agencyId],
     );
     if (!prof)
-      throw new DomainError('not_found', 'Split profile not found', 404);
-    let raw = b.text ?? '';
+      throw new DomainError("not_found", "Split profile not found", 404);
+    let raw = b.text ?? "";
     if (b.sourceId) {
-      const d = loadSourceManifest().find(s => s.id === b.sourceId);
+      const d = loadSourceManifest().find((s) => s.id === b.sourceId);
       if (!d)
         throw new DomainError(
-          'not_found',
-          'No stored source has that name',
+          "not_found",
+          "No stored source has that name",
           404,
         );
-      raw = readFileSync(join(sourcesDir(), d.textFile ?? d.file!), 'utf8');
+      raw = readFileSync(join(sourcesDir(), d.textFile ?? d.file!), "utf8");
     }
     if (
       await one(
         this.db,
-        'SELECT 1 FROM manual_books WHERE agency_id=$1 AND family=$2 AND edition=$3',
+        "SELECT 1 FROM manual_books WHERE agency_id=$1 AND family=$2 AND edition=$3",
         [this.cfg.agencyId, b.family, b.edition],
       )
     )
-      throw new DomainError('duplicate', 'This edition is already loaded', 409);
+      throw new DomainError("duplicate", "This edition is already loaded", 409);
     const id = randomUUID();
     let pages: ManualPage[];
     try {
       pages = splitDocument(id, raw, prof.profile as SplitProfile, b.title);
     } catch (e) {
-      throw new DomainError('bad_value', (e as Error).message, 400);
+      throw new DomainError("bad_value", (e as Error).message, 400);
     }
     if (!pages.length)
       throw new DomainError(
-        'no_pages',
-        'The profile found no pages in this document. Check the heading pattern.',
+        "no_pages",
+        "The profile found no pages in this document. Check the heading pattern.",
         400,
       );
-    const sha = 'sha256:' + createHash('sha256').update(raw).digest('hex');
-    const prior = await one<{id: string}>(
+    const sha = "sha256:" + createHash("sha256").update(raw).digest("hex");
+    const prior = await one<{ id: string }>(
       this.db,
       "SELECT id FROM manual_books WHERE agency_id=$1 AND family=$2 AND status='current'",
       [this.cfg.agencyId, b.family],
@@ -217,7 +221,7 @@ export class ManualService {
       [this.cfg.agencyId, b.family],
     );
     await this.db.query(
-      'INSERT INTO manual_books (id,agency_id,title,family,edition,source_id,profile_id,text_sha256,effective_on,loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      "INSERT INTO manual_books (id,agency_id,title,family,edition,source_id,profile_id,text_sha256,effective_on,loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
       [
         id,
         this.cfg.agencyId,
@@ -233,30 +237,30 @@ export class ManualService {
     );
     if (pages.length) {
       await this.db.query(
-        'INSERT INTO manual_pages (id,agency_id,book_id,section,title,ordinal,body,hash) SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::int[], $7::text[], $8::text[])',
+        "INSERT INTO manual_pages (id,agency_id,book_id,section,title,ordinal,body,hash) SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::int[], $7::text[], $8::text[])",
         [
-          pages.map(pg => pg.id),
+          pages.map((pg) => pg.id),
           pages.map(() => this.cfg.agencyId),
           pages.map(() => id),
-          pages.map(pg => pg.section),
-          pages.map(pg => pg.title),
+          pages.map((pg) => pg.section),
+          pages.map((pg) => pg.title),
           pages.map((_, i) => i + 1),
-          pages.map(pg => pg.text),
-          pages.map(pg => pg.hash),
+          pages.map((pg) => pg.text),
+          pages.map((pg) => pg.hash),
         ],
       );
-      const allPassages = pages.flatMap(pg =>
-        passagesOf(pg).map(ps => ({pg, ps})),
+      const allPassages = pages.flatMap((pg) =>
+        passagesOf(pg).map((ps) => ({ pg, ps })),
       );
       if (allPassages.length) {
         await this.db.query(
-          'INSERT INTO manual_passages (id,agency_id,page_id,ordinal,body) SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::int[], $5::text[])',
+          "INSERT INTO manual_passages (id,agency_id,page_id,ordinal,body) SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::int[], $5::text[])",
           [
-            allPassages.map(x => x.ps.id),
+            allPassages.map((x) => x.ps.id),
             allPassages.map(() => this.cfg.agencyId),
-            allPassages.map(x => x.pg.id),
-            allPassages.map(x => x.ps.ordinal),
-            allPassages.map(x => x.ps.text),
+            allPassages.map((x) => x.pg.id),
+            allPassages.map((x) => x.ps.ordinal),
+            allPassages.map((x) => x.ps.text),
           ],
         );
       }
@@ -264,11 +268,11 @@ export class ManualService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'manual.load',
-      resourceType: 'manual_book',
+      action: "manual.load",
+      resourceType: "manual_book",
       resourceId: id,
-      outcome: 'success',
-      detail: {family: b.family, edition: b.edition, pages: pages.length},
+      outcome: "success",
+      detail: { family: b.family, edition: b.edition, pages: pages.length },
     });
     // A new edition of a manual already loaded is compared with the one it replaces; each rule it touches goes on the director's list, and directors are alerted.
     if (prior) {
@@ -280,11 +284,11 @@ export class ManualService {
           `${cmp.changed.length} section(s) changed, ${cmp.added.length} added, ${cmp.removed.length} removed. ${cmp.raised} rule(s) need review before use. Open Policy manual, Flags and changes.`,
         );
     }
-    return {id, pages: pages.length};
+    return { id, pages: pages.length };
   }
 
   async books(p: Principal) {
-    await this.need(p, 'manual.books');
+    await this.need(p, "manual.books");
     return q(
       this.db,
       `SELECT b.id, b.title, b.family, b.edition, b.status, b.effective_on AS "effectiveOn", b.loaded_at AS "loadedAt", (SELECT count(*) FROM manual_pages g WHERE g.book_id=b.id)::int AS pages
@@ -304,10 +308,10 @@ export class ManualService {
         hash: string;
       }>(
         this.db,
-        'SELECT id, book_id, section, title, body, hash FROM manual_pages WHERE book_id=$1 AND agency_id=$2 ORDER BY ordinal',
+        "SELECT id, book_id, section, title, body, hash FROM manual_pages WHERE book_id=$1 AND agency_id=$2 ORDER BY ordinal",
         [bookId, this.cfg.agencyId],
       )
-    ).map(r => ({
+    ).map((r) => ({
       id: r.id,
       docId: r.book_id,
       section: r.section,
@@ -335,13 +339,13 @@ export class ManualService {
 
   /** The whole book in reading order: every page with its text, the rules built from it (the rule records themselves), and its open flags. Rules that name no page are listed at the end. */
   async book(p: Principal, id: string) {
-    await this.need(p, 'manual.book');
+    await this.need(p, "manual.book");
     const b = await one<{
       id: string;
       title: string;
       family: string;
       edition: string;
-      status: 'current' | 'superseded';
+      status: "current" | "superseded";
       effectiveOn: Date | null;
       sha256: string;
     }>(
@@ -349,10 +353,10 @@ export class ManualService {
       'SELECT id, title, family, edition, status, effective_on AS "effectiveOn", text_sha256 AS sha256 FROM manual_books WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
     );
-    if (!b) throw new DomainError('not_found', 'Book not found', 404);
+    if (!b) throw new DomainError("not_found", "Book not found", 404);
     const pages = await this.pagesOf(id);
     const rules = await loadRuleRecords(this.db);
-    const {byPage} = linkRules(rules, pages);
+    const { byPage } = linkRules(rules, pages);
     // A rule is "not placed" only when no current manual cites it, so a book is not blamed for rules that belong to another manual.
     const current = await q<{
       id: string;
@@ -366,9 +370,9 @@ export class ManualService {
       "SELECT g.id, g.book_id, g.section, g.title, g.body, g.hash FROM manual_pages g JOIN manual_books k ON k.id=g.book_id WHERE k.agency_id=$1 AND k.status='current'",
       [this.cfg.agencyId],
     );
-    const {unlinked} = linkRules(
+    const { unlinked } = linkRules(
       rules,
-      current.map(r => ({
+      current.map((r) => ({
         id: r.id,
         docId: r.book_id,
         section: r.section,
@@ -377,77 +381,77 @@ export class ManualService {
         hash: r.hash,
       })),
     );
-    const byId = new Map(rules.map(r => [r.id, r]));
-    const flags = await q<{pageId: string; n: number}>(
+    const byId = new Map(rules.map((r) => [r.id, r]));
+    const flags = await q<{ pageId: string; n: number }>(
       this.db,
-      'SELECT page_id AS "pageId", count(*)::int AS n FROM manual_flags f WHERE agency_id=$1 AND status=\'open\' AND page_id = ANY($2::text[]) GROUP BY page_id',
-      [this.cfg.agencyId, pages.map(x => x.id)],
+      "SELECT page_id AS \"pageId\", count(*)::int AS n FROM manual_flags f WHERE agency_id=$1 AND status='open' AND page_id = ANY($2::text[]) GROUP BY page_id",
+      [this.cfg.agencyId, pages.map((x) => x.id)],
     );
-    const open = new Map(flags.map(f => [f.pageId, f.n]));
+    const open = new Map(flags.map((f) => [f.pageId, f.n]));
     const links = await q<{
       id: string;
       section: string;
-      kind: 'test' | 'screen';
+      kind: "test" | "screen";
       ref: string;
       label: string;
     }>(
       this.db,
-      'SELECT id, section, kind, ref, label FROM manual_links WHERE agency_id=$1 AND family=$2 ORDER BY kind, label',
+      "SELECT id, section, kind, ref, label FROM manual_links WHERE agency_id=$1 AND family=$2 ORDER BY kind, label",
       [this.cfg.agencyId, b.family],
     );
     return {
       ...b,
-      pages: pages.map(pg => ({
+      pages: pages.map((pg) => ({
         id: pg.id,
         section: pg.section,
         title: pg.title,
         text: pg.text,
         openFlags: open.get(pg.id) ?? 0,
         links: links
-          .filter(l => l.section === pg.section)
-          .map(({section: _s, ...l}) => l),
-        rules: (byPage.get(pg.id) ?? []).map(rid =>
+          .filter((l) => l.section === pg.section)
+          .map(({ section: _s, ...l }) => l),
+        rules: (byPage.get(pg.id) ?? []).map((rid) =>
           this.ruleView(byId.get(rid)!),
         ),
       })),
-      notPlaced: unlinked.map(rid => this.ruleView(byId.get(rid)!)),
+      notPlaced: unlinked.map((rid) => this.ruleView(byId.get(rid)!)),
     };
   }
 
   // ---------- tests and screens built from a section (X-19.1) ----------
   /** Record that a test or a screen was built from a section. Kept by manual family and section number, so it carries over to the next edition. */
-  async addLink(p: Principal, input: unknown): Promise<{id: string}> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'param:propose'))
+  async addLink(p: Principal, input: unknown): Promise<{ id: string }> {
+    if (p.kind !== "human" || !this.policy.has(p, "param:propose"))
       return this.deny(
         p,
-        'manual.link',
+        "manual.link",
         undefined,
-        'no permission to link tests or screens',
+        "no permission to link tests or screens",
       );
     const b = z
       .object({
         pageId: text(80),
-        kind: z.enum(['test', 'screen']),
+        kind: z.enum(["test", "screen"]),
         ref: text(200).min(2),
         label: text(120).min(2),
       })
       .strict()
       .parse(input);
-    const pg = await one<{section: string; family: string}>(
+    const pg = await one<{ section: string; family: string }>(
       this.db,
-      'SELECT g.section, k.family FROM manual_pages g JOIN manual_books k ON k.id=g.book_id WHERE g.id=$1 AND k.agency_id=$2',
+      "SELECT g.section, k.family FROM manual_pages g JOIN manual_books k ON k.id=g.book_id WHERE g.id=$1 AND k.agency_id=$2",
       [b.pageId, this.cfg.agencyId],
     );
-    if (!pg) throw new DomainError('not_found', 'Page not found', 404);
-    if (b.kind === 'screen' && !b.ref.startsWith('#/'))
+    if (!pg) throw new DomainError("not_found", "Page not found", 404);
+    if (b.kind === "screen" && !b.ref.startsWith("#/"))
       throw new DomainError(
-        'bad_ref',
-        'A screen address starts with #/, for example #/payment-error-rate',
+        "bad_ref",
+        "A screen address starts with #/, for example #/payment-error-rate",
         400,
       );
     const id = randomUUID();
     await this.db.query(
-      'INSERT INTO manual_links (id,agency_id,family,section,kind,ref,label,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (agency_id,family,section,kind,ref) DO UPDATE SET label=EXCLUDED.label',
+      "INSERT INTO manual_links (id,agency_id,family,section,kind,ref,label,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (agency_id,family,section,kind,ref) DO UPDATE SET label=EXCLUDED.label",
       [
         id,
         this.cfg.agencyId,
@@ -462,9 +466,9 @@ export class ManualService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'manual.link.add',
-      resourceType: 'manual',
-      outcome: 'success',
+      action: "manual.link.add",
+      resourceType: "manual",
+      outcome: "success",
       detail: {
         family: pg.family,
         section: pg.section,
@@ -472,7 +476,7 @@ export class ManualService {
         ref: b.ref,
       },
     });
-    return {id};
+    return { id };
   }
 
   /**
@@ -486,21 +490,21 @@ export class ManualService {
     unmatched: {
       ref: string;
       section: string;
-      why: 'no_page' | 'several_pages';
+      why: "no_page" | "several_pages";
     }[];
   }> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'param:propose'))
+    if (p.kind !== "human" || !this.policy.has(p, "param:propose"))
       return this.deny(
         p,
-        'manual.link',
+        "manual.link",
         undefined,
-        'no permission to link tests or screens',
+        "no permission to link tests or screens",
       );
     const items = z
       .array(
         z
           .object({
-            kind: z.enum(['test', 'screen']),
+            kind: z.enum(["test", "screen"]),
             ref: text(200).min(2),
             label: text(120).min(2),
             sections: z.array(text(40)).min(1).max(40),
@@ -509,7 +513,7 @@ export class ManualService {
       )
       .max(500)
       .parse(input);
-    const pages = await q<{section: string; family: string}>(
+    const pages = await q<{ section: string; family: string }>(
       this.db,
       "SELECT g.section, k.family FROM manual_pages g JOIN manual_books k ON k.id=g.book_id WHERE k.agency_id=$1 AND k.status='current'",
       [this.cfg.agencyId],
@@ -518,27 +522,27 @@ export class ManualService {
     const unmatched: {
       ref: string;
       section: string;
-      why: 'no_page' | 'several_pages';
+      why: "no_page" | "several_pages";
     }[] = [];
     for (const it of items) {
-      if (it.kind === 'screen' && !it.ref.startsWith('#/'))
+      if (it.kind === "screen" && !it.ref.startsWith("#/"))
         throw new DomainError(
-          'bad_ref',
-          'A screen address starts with #/, for example #/payment-error-rate',
+          "bad_ref",
+          "A screen address starts with #/, for example #/payment-error-rate",
           400,
         );
       for (const sec of it.sections) {
-        const hit = pages.filter(g => g.section === sec);
+        const hit = pages.filter((g) => g.section === sec);
         if (hit.length !== 1) {
           unmatched.push({
             ref: it.ref,
             section: sec,
-            why: hit.length ? 'several_pages' : 'no_page',
+            why: hit.length ? "several_pages" : "no_page",
           });
           continue;
         }
         await this.db.query(
-          'INSERT INTO manual_links (id,agency_id,family,section,kind,ref,label,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (agency_id,family,section,kind,ref) DO UPDATE SET label=EXCLUDED.label',
+          "INSERT INTO manual_links (id,agency_id,family,section,kind,ref,label,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (agency_id,family,section,kind,ref) DO UPDATE SET label=EXCLUDED.label",
           [
             randomUUID(),
             this.cfg.agencyId,
@@ -556,47 +560,47 @@ export class ManualService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'manual.link.import',
-      resourceType: 'manual',
-      outcome: 'success',
-      detail: {items: items.length, linked, unmatched: unmatched.length},
+      action: "manual.link.import",
+      resourceType: "manual",
+      outcome: "success",
+      detail: { items: items.length, linked, unmatched: unmatched.length },
     });
-    return {linked, unmatched};
+    return { linked, unmatched };
   }
 
   async removeLink(p: Principal, id: string): Promise<void> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'param:propose'))
+    if (p.kind !== "human" || !this.policy.has(p, "param:propose"))
       return this.deny(
         p,
-        'manual.link',
+        "manual.link",
         undefined,
-        'no permission to link tests or screens',
+        "no permission to link tests or screens",
       );
     await this.db.query(
-      'DELETE FROM manual_links WHERE id=$1 AND agency_id=$2',
+      "DELETE FROM manual_links WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId],
     );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'manual.link.remove',
-      resourceType: 'manual',
+      action: "manual.link.remove",
+      resourceType: "manual",
       resourceId: id,
-      outcome: 'success',
+      outcome: "success",
     });
   }
 
   // ---------- retrieval ----------
   /** Best passages for a question over the current edition of every manual, with the page each came from. Plain keyword (BM25) ranking, as policy chat uses; no vector index is configured. */
   async search(p: Principal, question: string, k = 6): Promise<Chunk[]> {
-    await this.need(p, 'manual.search');
+    await this.need(p, "manual.search");
     return this.chunksFor(question, k);
   }
 
   /** Chat uses the latest dated edition in effect for each family, not the last load. */
   private chunkIndexes = new Map<string, Bm25>();
   async chunksFor(question: string, k = 6, on?: string): Promise<Chunk[]> {
-    const books = await q<{id: string}>(
+    const books = await q<{ id: string }>(
       this.db,
       on
         ? `SELECT DISTINCT ON (family) id FROM manual_books
@@ -607,8 +611,8 @@ export class ManualService {
       on ? [this.cfg.agencyId, on] : [this.cfg.agencyId],
     );
     if (!books.length) return [];
-    const ids = books.map(b => b.id).sort(comparePaths);
-    const fp = ids.join(',');
+    const ids = books.map((b) => b.id).sort(comparePaths);
+    const fp = ids.join(",");
     let index = this.chunkIndexes.get(fp);
     if (!index) {
       const rows = await q<{
@@ -626,16 +630,16 @@ export class ManualService {
          WHERE b.agency_id=$1 AND b.id = ANY($2::text[])`,
         [this.cfg.agencyId, ids],
       );
-      const chunks: Chunk[] = rows.map(r => ({
+      const chunks: Chunk[] = rows.map((r) => ({
         id: `manual:${r.id}`,
-        kind: 'source',
+        kind: "source",
         label: `${r.book}, ${r.edition}, ${r.section} ${r.title}`,
         text: r.body,
         citation: `${r.book} (${r.edition}) section ${r.section}`,
         authority: {
-          kind: 'manual',
+          kind: "manual",
           edition: r.edition,
-          ...(r.effective_on ? {effectiveFrom: r.effective_on} : {}),
+          ...(r.effective_on ? { effectiveFrom: r.effective_on } : {}),
         },
       }));
       index = new Bm25(chunks);
@@ -647,29 +651,29 @@ export class ManualService {
     }
     return index
       .search(question, Math.min(Math.max(k, 1), 12))
-      .map(h => h.chunk);
+      .map((h) => h.chunk);
   }
 
   // ---------- flags (X-19.4) and edition changes (X-19.2) ----------
-  async flag(p: Principal, input: unknown): Promise<{id: string}> {
-    await this.need(p, 'manual.flag');
+  async flag(p: Principal, input: unknown): Promise<{ id: string }> {
+    await this.need(p, "manual.flag");
     const b = FlagSchema.parse(input);
     if (
       !(await one(
         this.db,
-        'SELECT 1 FROM manual_pages WHERE id=$1 AND agency_id=$2',
+        "SELECT 1 FROM manual_pages WHERE id=$1 AND agency_id=$2",
         [b.pageId, this.cfg.agencyId],
       ))
     )
-      throw new DomainError('not_found', 'Page not found', 404);
+      throw new DomainError("not_found", "Page not found", 404);
     if (
       b.caseId &&
-      !(await one(this.db, 'SELECT 1 FROM cases WHERE id=$1 AND agency_id=$2', [
+      !(await one(this.db, "SELECT 1 FROM cases WHERE id=$1 AND agency_id=$2", [
         b.caseId,
         this.cfg.agencyId,
       ]))
     )
-      throw new DomainError('not_found', 'Case not found', 404);
+      throw new DomainError("not_found", "Case not found", 404);
     const id = randomUUID();
     await this.db.query(
       "INSERT INTO manual_flags (id,agency_id,page_id,kind,note,case_id,raised_by) VALUES ($1,$2,$3,'unclear_or_wrong',$4,$5,$6)",
@@ -678,23 +682,23 @@ export class ManualService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'manual.flag',
-      resourceType: 'manual_flag',
+      action: "manual.flag",
+      resourceType: "manual_flag",
       resourceId: id,
-      outcome: 'success',
-      detail: {pageId: b.pageId, caseId: b.caseId ?? null},
+      outcome: "success",
+      detail: { pageId: b.pageId, caseId: b.caseId ?? null },
     });
-    return {id};
+    return { id };
   }
 
   /** The approval list: flags with the page, its book and the case reference. */
   async flags(p: Principal, status?: string) {
-    await this.need(p, 'manual.flags');
+    await this.need(p, "manual.flags");
     const rows = await q<{
       id: string;
-      kind: 'unclear_or_wrong' | 'edition_change';
+      kind: "unclear_or_wrong" | "edition_change";
       note: string;
-      status: 'open' | 'accepted' | 'dismissed';
+      status: "open" | "accepted" | "dismissed";
       ruleId: string | null;
       caseId: string | null;
       raisedAt: Date;
@@ -716,9 +720,9 @@ export class ManualService {
       [this.cfg.agencyId, status ?? null],
     );
     // Say, per flag, whether this person may decide it, so the screen shows buttons only to someone who can (a step-up prompt still comes from the server).
-    return rows.map(r => {
-      const d = this.policy.canDecide(p, 'HG-7', {proposedBy: r.raisedById});
-      const {raisedById: _raisedById, ...rest} = r;
+    return rows.map((r) => {
+      const d = this.policy.canDecide(p, "HG-7", { proposedBy: r.raisedById });
+      const { raisedById: _raisedById, ...rest } = r;
       return {
         ...rest,
         canDecide: d.allow || !!d.needsStepUp,
@@ -730,61 +734,61 @@ export class ManualService {
   async decideFlag(
     p: Principal,
     id: string,
-    b: {accept: boolean; note: string},
-  ): Promise<{status: 'accepted' | 'dismissed'}> {
+    b: { accept: boolean; note: string },
+  ): Promise<{ status: "accepted" | "dismissed" }> {
     const f = await one<{
       id: string;
       agency_id: string;
       page_id: string;
-      kind: 'unclear_or_wrong' | 'edition_change';
+      kind: "unclear_or_wrong" | "edition_change";
       note: string;
       case_id: string | null;
       rule_id: string | null;
-      status: 'open' | 'accepted' | 'dismissed';
+      status: "open" | "accepted" | "dismissed";
       raised_by: string;
       raised_at: Date;
       decided_by: string | null;
       decided_at: Date | null;
       decision_note: string | null;
-    }>(this.db, 'SELECT * FROM manual_flags WHERE id=$1 AND agency_id=$2', [
+    }>(this.db, "SELECT * FROM manual_flags WHERE id=$1 AND agency_id=$2", [
       id,
       this.cfg.agencyId,
     ]);
-    if (!f) throw new DomainError('not_found', 'Flag not found', 404);
-    const dec = this.policy.canDecide(p, 'HG-7', {proposedBy: f.raised_by});
+    if (!f) throw new DomainError("not_found", "Flag not found", 404);
+    const dec = this.policy.canDecide(p, "HG-7", { proposedBy: f.raised_by });
     if (!dec.allow)
       return this.deny(
         p,
-        'manual.flag.decide',
+        "manual.flag.decide",
         id,
         dec.reason,
         !!dec.needsStepUp,
       );
-    const note = String(b.note ?? '')
+    const note = String(b.note ?? "")
       .trim()
       .slice(0, 2000);
-    if (note.length < 5) throw new DomainError('text_required', 'Say why', 400);
-    const status = b.accept ? 'accepted' : 'dismissed';
+    if (note.length < 5) throw new DomainError("text_required", "Say why", 400);
+    const status = b.accept ? "accepted" : "dismissed";
     const u = await this.db.query(
       "UPDATE manual_flags SET status=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='open'",
       [id, status, p.id, note],
     );
     if (!u.affectedRows)
       throw new DomainError(
-        'wrong_state',
-        'This flag has already been decided',
+        "wrong_state",
+        "This flag has already been decided",
         409,
       );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'manual.flag.decide',
-      resourceType: 'manual_flag',
+      action: "manual.flag.decide",
+      resourceType: "manual_flag",
       resourceId: id,
-      outcome: 'success',
-      detail: {status},
+      outcome: "success",
+      detail: { status },
     });
-    return {status};
+    return { status };
   }
 
   /**
@@ -792,25 +796,25 @@ export class ManualService {
    * With `raise`, each such rule is put on the approval list as an edition-change flag, so it is reviewed before use.
    */
   async compare(p: Principal, oldId: string, newId: string, raise = false) {
-    await this.need(p, 'manual.compare');
-    if (raise && (p.kind !== 'human' || !this.policy.has(p, 'param:propose')))
+    await this.need(p, "manual.compare");
+    if (raise && (p.kind !== "human" || !this.policy.has(p, "param:propose")))
       return this.deny(
         p,
-        'manual.compare',
+        "manual.compare",
         newId,
-        'no permission to send changes for review',
+        "no permission to send changes for review",
       );
     const [a, b] = [await this.pagesOf(oldId), await this.pagesOf(newId)];
     if (!a.length || !b.length)
-      throw new DomainError('not_found', 'Book not found', 404);
+      throw new DomainError("not_found", "Book not found", 404);
     const d = diffEditions(
-      a.map(x => ({...x, id: x.section})),
+      a.map((x) => ({ ...x, id: x.section })),
       b,
     );
     const rules = await loadRuleRecords(this.db);
-    const {byPage} = linkRules(rules, b);
-    const byId = new Map(rules.map(r => [r.id, r]));
-    const touched = [...d.changed.map(c => c.after), ...d.added];
+    const { byPage } = linkRules(rules, b);
+    const byId = new Map(rules.map((r) => [r.id, r]));
+    const touched = [...d.changed.map((c) => c.after), ...d.added];
     const impact: {
       pageId: string;
       section: string;
@@ -821,7 +825,7 @@ export class ManualService {
     for (const pg of touched)
       for (const rid of byPage.get(pg.id) ?? []) {
         const r = byId.get(rid)!;
-        const n = await one<{n: number}>(
+        const n = await one<{ n: number }>(
           this.db,
           "SELECT count(*)::int AS n FROM cases WHERE agency_id=$1 AND cleared_at IS NULL AND (sample_month || '-01')::date >= $2::date AND ($3::date IS NULL OR (sample_month || '-01')::date <= $3::date)",
           [this.cfg.agencyId, r.effective.from, r.effective.to ?? null],
@@ -862,16 +866,16 @@ export class ManualService {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: 'manual.compare.raise',
-        resourceType: 'manual_book',
+        action: "manual.compare.raise",
+        resourceType: "manual_book",
         resourceId: newId,
-        outcome: 'success',
-        detail: {raised},
+        outcome: "success",
+        detail: { raised },
       });
     return {
-      added: d.added.map(x => ({section: x.section, title: x.title})),
-      removed: d.removed.map(x => ({section: x.section, title: x.title})),
-      changed: d.changed.map(c => ({
+      added: d.added.map((x) => ({ section: x.section, title: x.title })),
+      removed: d.removed.map((x) => ({ section: x.section, title: x.title })),
+      changed: d.changed.map((c) => ({
         section: c.after.section,
         title: c.after.title,
       })),

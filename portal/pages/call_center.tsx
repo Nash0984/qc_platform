@@ -8,12 +8,12 @@
  * Data handled: Caller name (shown as initial and surname), language and review number. The page notes that call numbers are stored only as a one-way code.
  * Access: call:handle, and the call center must be enabled in the public config. Enforced by App and the server.
  */
-import {safely} from '@/lib/safely';
-import {useEffect, useState} from 'react';
-import {toast} from 'sonner';
-import {api, canOpen, fmtD} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { safely } from "@/lib/safely";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { api, canOpen, fmtD } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -21,8 +21,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import {AreaField, useCheck} from '@/components/app/form';
+} from "@/components/ui/dialog";
+import { AreaField, useCheck } from "@/components/app/form";
 import {
   Banner,
   Chip,
@@ -31,7 +31,7 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
+} from "@/components/app/bits";
 
 interface Pop {
   callId: string;
@@ -52,24 +52,24 @@ interface Callback {
 const err = (e: unknown) => toast.error((e as Error).message);
 
 /** Optional phone module: incoming calls pop up with the case, and callbacks wait in a queue. */
-export default function CallCenter({go}: {go: (t: string) => void}) {
-  const cb = useApi<Callback[]>('/api/callbacks');
+export default function CallCenter({ go }: { go: (t: string) => void }) {
+  const cb = useApi<Callback[]>("/api/callbacks");
   const [calls, setCalls] = useState<Pop[]>([]);
   const [live, setLive] = useState(false);
   const [fin, setFin] = useState<string | null>(null);
-  const [res, setRes] = useState('');
+  const [res, setRes] = useState("");
   const chk = useCheck([
-    ['res', res.trim().length >= 2, 'Write what happened on the call back'],
+    ["res", res.trim().length >= 2, "Write what happened on the call back"],
   ]);
   useEffect(() => {
-    const es = new EventSource('/api/calls/stream');
+    const es = new EventSource("/api/calls/stream");
     es.onopen = () => setLive(true);
     es.onerror = () => setLive(false);
-    es.onmessage = m => {
+    es.onmessage = (m) => {
       try {
         const e = JSON.parse(m.data);
-        if (e.type === 'screen_pop')
-          setCalls(c => [e, ...c.filter(x => x.callId !== e.callId)]);
+        if (e.type === "screen_pop")
+          setCalls((c) => [e, ...c.filter((x) => x.callId !== e.callId)]);
       } catch {
         /* ignore */
       }
@@ -80,22 +80,22 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
   if (cb.error) return <ErrorBox e={cb.error} />;
   const answer = async (id: string, recording: string) => {
     try {
-      await api('POST', `/api/calls/${id}/answer`, {recording});
+      await api("POST", `/api/calls/${id}/answer`, { recording });
     } catch (e) {
       err(e);
     }
   };
   const done = async (id: string) => {
     try {
-      await api('POST', `/api/calls/${id}/complete`, {});
-      setCalls(c => c.filter(x => x.callId !== id));
+      await api("POST", `/api/calls/${id}/complete`, {});
+      setCalls((c) => c.filter((x) => x.callId !== id));
     } catch (e) {
       err(e);
     }
   };
   const claim = async (id: string) => {
     try {
-      await api('POST', `/api/callbacks/${id}/claim`, {});
+      await api("POST", `/api/callbacks/${id}/claim`, {});
       void cb.reload();
     } catch (e) {
       err(e);
@@ -104,11 +104,11 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
   const finish = async () => {
     if (!fin) return;
     try {
-      await api('POST', `/api/callbacks/${fin}/finish`, {
+      await api("POST", `/api/callbacks/${fin}/finish`, {
         outcome: res.trim(),
       });
       setFin(null);
-      setRes('');
+      setRes("");
       void cb.reload();
     } catch (e) {
       err(e);
@@ -121,13 +121,13 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
         sub="Incoming calls and people waiting for a call back."
         actions={
           <>
-            {canOpen('mailroom') && (
-              <Button variant="outline" onClick={() => go('/mailroom')}>
+            {canOpen("mailroom") && (
+              <Button variant="outline" onClick={() => go("/mailroom")}>
                 Benefits mailroom
               </Button>
             )}
-            <Chip tone={live ? 'ok' : 'warn'}>
-              {live ? 'Listening for calls' : 'Not connected'}
+            <Chip tone={live ? "ok" : "warn"}>
+              {live ? "Listening for calls" : "Not connected"}
             </Chip>
           </>
         }
@@ -137,9 +137,9 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
           <Empty>No calls right now.</Empty>
         ) : (
           <ul className="divide-y text-sm">
-            {calls.map(c => (
+            {calls.map((c) => (
               <li key={c.callId} className="py-3">
-                <b>{c.name ?? 'Caller not matched to a case'}</b>{' '}
+                <b>{c.name ?? "Caller not matched to a case"}</b>{" "}
                 {c.reviewNo && (
                   <Button
                     variant="link"
@@ -148,7 +148,7 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
                   >
                     {c.reviewNo}
                   </Button>
-                )}{' '}
+                )}{" "}
                 <Chip>{c.language}</Chip>
                 <fieldset className="mt-2">
                   <legend className="text-sm text-muted-foreground">
@@ -156,9 +156,9 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
                   </legend>
                   <div className="mt-1 flex flex-wrap gap-2">
                     {[
-                      ['given', 'Yes'],
-                      ['declined', 'No'],
-                      ['not_asked', 'Not asked'],
+                      ["given", "Yes"],
+                      ["declined", "No"],
+                      ["not_asked", "Not asked"],
                     ].map(([k, l]) => (
                       <Button
                         key={k}
@@ -188,17 +188,17 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
           <Empty>No callbacks waiting.</Empty>
         ) : (
           <ul className="divide-y text-sm">
-            {cb.data.map(r => (
+            {cb.data.map((r) => (
               <li
                 key={r.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2"
               >
                 <span>
-                  {r.reviewNo} · {r.language} · due {fmtD(r.dueAt)}{' '}
-                  {r.overdue && <Chip tone="bad">Late</Chip>}{' '}
-                  {r.status === 'claimed' && <Chip tone="info">Taken</Chip>}
+                  {r.reviewNo} · {r.language} · due {fmtD(r.dueAt)}{" "}
+                  {r.overdue && <Chip tone="bad">Late</Chip>}{" "}
+                  {r.status === "claimed" && <Chip tone="info">Taken</Chip>}
                 </span>
-                {r.status === 'pending' ? (
+                {r.status === "pending" ? (
                   <Button
                     variant="outline"
                     size="sm"
@@ -220,7 +220,7 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
           </ul>
         )}
       </Panel>
-      <Dialog open={!!fin} onOpenChange={o => !o && setFin(null)}>
+      <Dialog open={!!fin} onOpenChange={(o) => !o && setFin(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Record the call result</DialogTitle>
@@ -229,12 +229,12 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
             </DialogDescription>
           </DialogHeader>
           <AreaField
-            id={chk.id('res')}
-            error={chk.err('res')}
+            id={chk.id("res")}
+            error={chk.err("res")}
             label="Result of the call"
             rows={3}
             value={res}
-            onChange={e => setRes(e.target.value)}
+            onChange={(e) => setRes(e.target.value)}
           />
           <DialogFooter>
             <Button onClick={chk.submit(finish)}>Record result</Button>

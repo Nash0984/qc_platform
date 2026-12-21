@@ -11,7 +11,7 @@
 export const sameValue = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 const isPlain = (x: unknown): x is Record<string, unknown> =>
-  typeof x === 'object' && x !== null && !Array.isArray(x);
+  typeof x === "object" && x !== null && !Array.isArray(x);
 /**
  * Three-way merge of one saved field: `base` is what the page showed when the change was made, `mine` the change, `theirs` the newest record.
  * Parts only one side changed are kept; objects merge key by key; lists merge item by item, or as items added or removed.
@@ -21,9 +21,10 @@ export function merge3(
   base: unknown,
   mine: unknown,
   theirs: unknown,
-): {value: unknown} | null {
-  if (sameValue(mine, base)) return {value: theirs};
-  if (sameValue(theirs, base) || sameValue(mine, theirs)) return {value: mine};
+): { value: unknown } | null {
+  if (sameValue(mine, base)) return { value: theirs };
+  if (sameValue(theirs, base) || sameValue(mine, theirs))
+    return { value: mine };
   if (Array.isArray(base) && Array.isArray(mine) && Array.isArray(theirs)) {
     if (base.length === mine.length && base.length === theirs.length) {
       const out: unknown[] = [];
@@ -32,17 +33,17 @@ export function merge3(
         if (!m) return null;
         out.push(m.value);
       }
-      return {value: out};
+      return { value: out };
     }
-    const has = (xs: unknown[], x: unknown) => xs.some(y => sameValue(x, y));
-    if (mine.every(x => has(base, x))) {
-      const gone = base.filter(x => !has(mine, x));
-      return {value: theirs.filter(x => !has(gone, x))};
+    const has = (xs: unknown[], x: unknown) => xs.some((y) => sameValue(x, y));
+    if (mine.every((x) => has(base, x))) {
+      const gone = base.filter((x) => !has(mine, x));
+      return { value: theirs.filter((x) => !has(gone, x)) };
     }
-    if (base.every(x => has(mine, x)))
+    if (base.every((x) => has(mine, x)))
       return {
         value: (theirs as unknown[]).concat(
-          (mine as unknown[]).filter(x => !has(base, x)),
+          (mine as unknown[]).filter((x) => !has(base, x)),
         ),
       };
     return null;
@@ -58,7 +59,7 @@ export function merge3(
       if (!m) return null;
       if (m.value !== undefined) out[k] = m.value;
     }
-    return {value: out};
+    return { value: out };
   }
   return null;
 }

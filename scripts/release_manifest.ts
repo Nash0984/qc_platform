@@ -9,53 +9,53 @@
  * Data handled: rule records and change notes only; no personal data.
  * Access: run by a developer or the release job from the repository root (npm run release:manifest); needs read access to the repository and no credentials.
  */
-import {execFileSync} from 'node:child_process';
-import {readFileSync, readdirSync, writeFileSync} from 'node:fs';
-import {join} from 'node:path';
-import {buildReleasePackage} from '../server/domain/release_package.js';
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildReleasePackage } from "../server/domain/release_package.js";
 
-const RULES_DIR = 'settings/rules';
-const RULES_JAWN_LOCK = 'settings/rules-jawn/release-lock.json';
-const NOTES = 'docs/CHANGELOG.md';
+const RULES_DIR = "settings/rules";
+const RULES_JAWN_LOCK = "settings/rules-jawn/release-lock.json";
+const NOTES = "docs/CHANGELOG.md";
 
 const args = process.argv.slice(2);
-const at = args.indexOf('--out');
+const at = args.indexOf("--out");
 const out = at >= 0 ? args[at + 1] : undefined;
 if (at >= 0 && !out) {
-  console.error('Give a file after --out, for example --out release.json');
+  console.error("Give a file after --out, for example --out release.json");
   process.exit(2);
 }
 
 const git = (...a: string[]) =>
-  execFileSync('git', a, {encoding: 'utf8'}).trim();
-const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
+  execFileSync("git", a, { encoding: "utf8" }).trim();
+const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
   version: string;
 };
 const manifest = buildReleasePackage({
   version: pkg.version,
-  commit: git('rev-parse', 'HEAD'),
+  commit: git("rev-parse", "HEAD"),
   uncommitted:
     git(
-      'status',
-      '--porcelain',
-      '--',
+      "status",
+      "--porcelain",
+      "--",
       RULES_DIR,
-      'settings/rules-jawn',
-      'server',
-    ) !== '',
+      "settings/rules-jawn",
+      "server",
+    ) !== "",
   ruleFiles: readdirSync(RULES_DIR)
-    .filter(f => f.endsWith('.json'))
-    .map(file => ({
+    .filter((f) => f.endsWith(".json"))
+    .map((file) => ({
       file,
-      text: readFileSync(join(RULES_DIR, file), 'utf8'),
+      text: readFileSync(join(RULES_DIR, file), "utf8"),
     })),
-  changeNotes: {file: NOTES, text: readFileSync(NOTES, 'utf8')},
+  changeNotes: { file: NOTES, text: readFileSync(NOTES, "utf8") },
   rulesJawnLock: {
     file: RULES_JAWN_LOCK,
-    text: readFileSync(RULES_JAWN_LOCK, 'utf8'),
+    text: readFileSync(RULES_JAWN_LOCK, "utf8"),
   },
 });
-const text = JSON.stringify(manifest, null, 2) + '\n';
+const text = JSON.stringify(manifest, null, 2) + "\n";
 if (out) {
   writeFileSync(out, text);
   console.error(
@@ -64,5 +64,5 @@ if (out) {
 } else process.stdout.write(text);
 if (manifest.uncommitted)
   console.error(
-    'Warning: server or settings/rules has changes that are not committed. Use this package for testing only.',
+    "Warning: server or settings/rules has changes that are not committed. Use this package for testing only.",
   );

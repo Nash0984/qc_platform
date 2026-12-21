@@ -8,11 +8,11 @@
  * Data handled: Staff names, emails, roles, grades and last sign-in dates.
  * Access: case:assign, user:admin or audit:read to open the page; the Who has access tab needs audit:read or user:admin.
  */
-import {safely} from '@/lib/safely';
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api, has, fmtD, roleName} from '@/lib/api';
-import {useApi, useUrlTab} from '@/lib/hooks';
+import { safely } from "@/lib/safely";
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, has, fmtD, roleName } from "@/lib/api";
+import { useApi, useUrlTab } from "@/lib/hooks";
 import {
   Banner,
   Chip,
@@ -21,15 +21,15 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
-import {PickField} from '@/components/app/form';
+} from "@/components/app/bits";
+import { PickField } from "@/components/app/form";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -38,21 +38,21 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
-import {gradeWords} from '@/lib/grades';
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { gradeWords } from "@/lib/grades";
 
 const err = (e: unknown) => toast.error((e as Error).message);
-const NOT_SET = '__none__';
+const NOT_SET = "__none__";
 
 /** Reviewer grades, who has how many open cases, and the yearly access review. */
 export default function Staff() {
-  const rep = has('audit:read') || has('user:admin');
+  const rep = has("audit:read") || has("user:admin");
   const work =
-    has('case:assign') || has('case:read:state') || has('user:admin');
-  const [tab, setTab] = useUrlTab(work ? 'work' : 'access', [
-    ...(work ? ['work'] : []),
-    ...(rep ? ['access'] : []),
+    has("case:assign") || has("case:read:state") || has("user:admin");
+  const [tab, setTab] = useUrlTab(work ? "work" : "access", [
+    ...(work ? ["work"] : []),
+    ...(rep ? ["access"] : []),
   ]);
   return (
     <>
@@ -97,22 +97,22 @@ interface AccessRow {
 }
 
 function Workload() {
-  const [grade, setGrade] = useState('');
-  const [saved, setSaved] = useState('');
-  const grades = useApi<string[]>('/api/grades');
-  const {data, error, loading, reload} = useApi<WorkloadRow[]>(
-    `/api/workload${grade ? `?grade=${encodeURIComponent(grade)}` : ''}`,
+  const [grade, setGrade] = useState("");
+  const [saved, setSaved] = useState("");
+  const grades = useApi<string[]>("/api/grades");
+  const { data, error, loading, reload } = useApi<WorkloadRow[]>(
+    `/api/workload${grade ? `?grade=${encodeURIComponent(grade)}` : ""}`,
     [grade],
   );
   const set = async (id: string, name: string, g: string) => {
     try {
-      await api('PUT', `/api/users/${id}/grade`, {grade: g || null});
+      await api("PUT", `/api/users/${id}/grade`, { grade: g || null });
       setSaved(
         g ? `Grade for ${name} saved as ${g}.` : `Grade for ${name} cleared.`,
       );
       void reload();
     } catch (e) {
-      setSaved('');
+      setSaved("");
       err(e);
     }
   };
@@ -121,25 +121,25 @@ function Workload() {
   const gl = grades.data ?? [];
   // One stage column repeats the total, so stage columns show only when open cases sit in more than one stage.
   const stages = [
-    ...new Set((data ?? []).flatMap(r => Object.keys(r.byStage))),
+    ...new Set((data ?? []).flatMap((r) => Object.keys(r.byStage))),
   ];
   const split = stages.length > 1;
-  const pcs = gl.some(g => /^PCS\b/.test(g));
+  const pcs = gl.some((g) => /^PCS\b/.test(g));
   return (
     <Panel
       title={
-        split ? 'Open cases by reviewer and stage' : 'Open cases by reviewer'
+        split ? "Open cases by reviewer and stage" : "Open cases by reviewer"
       }
     >
       <div role="status">{saved && <Banner tone="ok">{saved}</Banner>}</div>
       <PickField
         className="mb-4 max-w-sm"
         label="Show grade"
-        hint={pcs ? 'PCS means Program Compliance Specialist.' : undefined}
+        hint={pcs ? "PCS means Program Compliance Specialist." : undefined}
         placeholder="All grades"
         value={grade}
         onChange={setGrade}
-        options={gl.map(g => ({value: g, label: gradeWords(g)}))}
+        options={gl.map((g) => ({ value: g, label: gradeWords(g) }))}
       />
       {!data?.length ? (
         <Empty>No reviewers to show.</Empty>
@@ -152,22 +152,22 @@ function Workload() {
             <TableRow>
               <TableHead>Reviewer</TableHead>
               <TableHead>Grade</TableHead>
-              {split && stages.map(s => <TableHead key={s}>{s}</TableHead>)}
+              {split && stages.map((s) => <TableHead key={s}>{s}</TableHead>)}
               <TableHead>
-                {split ? 'Open cases, total' : 'Open cases'}
+                {split ? "Open cases, total" : "Open cases"}
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.map(r => (
+            {data.map((r) => (
               <TableRow key={r.id}>
                 <TableCell className="font-medium">{r.name}</TableCell>
                 <TableCell>
                   {gl.length ? (
                     <Select
                       value={r.grade ?? NOT_SET}
-                      onValueChange={safely(v =>
-                        set(r.id, r.name, v === NOT_SET ? '' : v),
+                      onValueChange={safely((v) =>
+                        set(r.id, r.name, v === NOT_SET ? "" : v),
                       )}
                     >
                       <SelectTrigger
@@ -178,7 +178,7 @@ function Workload() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value={NOT_SET}>Not set</SelectItem>
-                        {gl.map(g => (
+                        {gl.map((g) => (
                           <SelectItem key={g} value={g}>
                             {g}
                           </SelectItem>
@@ -186,11 +186,11 @@ function Workload() {
                       </SelectContent>
                     </Select>
                   ) : (
-                    (r.grade ?? '—')
+                    (r.grade ?? "—")
                   )}
                 </TableCell>
                 {split &&
-                  stages.map(s => (
+                  stages.map((s) => (
                     <TableCell key={s}>{r.byStage[s] ?? 0}</TableCell>
                   ))}
                 <TableCell className="font-semibold">{r.open}</TableCell>
@@ -204,7 +204,7 @@ function Workload() {
 }
 
 function Access() {
-  const {data, error, loading} = useApi<AccessRow[]>('/api/reports/access');
+  const { data, error, loading } = useApi<AccessRow[]>("/api/reports/access");
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   return (
@@ -225,7 +225,7 @@ function Access() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {(data ?? []).map(u => (
+          {(data ?? []).map((u) => (
             <TableRow key={u.id}>
               <TableCell>
                 <div className="font-medium">{u.name}</div>
@@ -233,13 +233,13 @@ function Access() {
               </TableCell>
               <TableCell>
                 {u.roles
-                  ? String(u.roles).split(', ').map(roleName).join(', ')
-                  : 'None'}
+                  ? String(u.roles).split(", ").map(roleName).join(", ")
+                  : "None"}
               </TableCell>
               <TableCell>
-                <Chip tone={u.status === 'active' ? 'ok' : 'neutral'}>
+                <Chip tone={u.status === "active" ? "ok" : "neutral"}>
                   {String(u.status).charAt(0).toUpperCase() +
-                    String(u.status).slice(1).replace(/_/g, ' ')}
+                    String(u.status).slice(1).replace(/_/g, " ")}
                 </Chip>
               </TableCell>
               <TableCell>

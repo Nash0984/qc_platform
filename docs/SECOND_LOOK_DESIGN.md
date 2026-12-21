@@ -1,5 +1,5 @@
 ---
-description: 'Current SNAP advisory training, local approval, extra review, pre-approval and outcome-monitoring lifecycle.'
+description: "Current SNAP advisory training, local approval, extra review, pre-approval and outcome-monitoring lifecycle."
 ---
 
 # SNAP QC Review Prioritization in qc_platform

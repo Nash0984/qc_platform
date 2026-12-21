@@ -7,21 +7,21 @@
  * @remarks Data handled: authorized receipt evidence and the selected case document version.
  * Access: the existing case and document permissions gate all reads.
  */
-import {toast} from 'sonner';
-import {useState} from 'react';
-import {api, errText, type CaseDocument} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
-import {ErrorBox, Panel} from '@/components/app/bits';
-import {TextField} from '@/components/app/form';
-import {SnapTimeline} from '@/components/app/mailroom/mailroom_review';
+import { toast } from "sonner";
+import { useState } from "react";
+import { api, errText, type CaseDocument } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
+import { ErrorBox, Panel } from "@/components/app/bits";
+import { TextField } from "@/components/app/form";
+import { SnapTimeline } from "@/components/app/mailroom/mailroom_review";
 import {
   dateTime,
   downloadScan,
   formText,
   type Receipt,
   type Screening,
-} from '@/components/app/mailroom/mailroom_types';
+} from "@/components/app/mailroom/mailroom_types";
 
 export function MailroomEvidence({
   caseId,
@@ -35,9 +35,9 @@ export function MailroomEvidence({
   const path = `/api/cases/${caseId}/mailroom-evidence`;
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const notices = useApi<
-    {reference: string; withdrawnAt: string; pending: boolean}[]
+    { reference: string; withdrawnAt: string; pending: boolean }[]
   >(`/api/cases/${caseId}/mailroom-filing-notices`);
   const a = useApi<
     {
@@ -51,15 +51,15 @@ export function MailroomEvidence({
       corrected: boolean;
     }[]
   >(path);
-  const target = new URLSearchParams(location.hash.split('?')[1] ?? '').get(
-    'document',
+  const target = new URLSearchParams(location.hash.split("?")[1] ?? "").get(
+    "document",
   );
   if (a.error) return <ErrorBox e={a.error} />;
   if (notices.error) return <ErrorBox e={notices.error} />;
   if (!a.data?.length && !notices.data?.length) return null;
   return (
     <Panel title="Evidence Review: mailroom scans">
-      {notices.data?.map(notice => (
+      {notices.data?.map((notice) => (
         <div
           className="my-2 rounded border p-3"
           key={notice.reference}
@@ -67,10 +67,10 @@ export function MailroomEvidence({
         >
           <p className="font-semibold">Scan withdrawn from this case</p>
           <p>
-            {dateTime(notice.withdrawnAt)}.{' '}
+            {dateTime(notice.withdrawnAt)}.{" "}
             {notice.pending
-              ? 'Mailroom correction is pending.'
-              : 'Mailroom correction is complete.'}
+              ? "Mailroom correction is pending."
+              : "Mailroom correction is complete."}
           </p>
           <p>
             Do not rely on this scan. Review any decisions that used it. Prior
@@ -89,15 +89,15 @@ export function MailroomEvidence({
             (x, y) =>
               Number(y.documentId === target) - Number(x.documentId === target),
           )
-          .map(e => {
-            const doc = documents.find(d => d.id === e.documentId);
-            const version = doc?.versions.find(v => v.version === e.version);
+          .map((e) => {
+            const doc = documents.find((d) => d.id === e.documentId);
+            const version = doc?.versions.find((v) => v.version === e.version);
             if (!doc || !version) return null;
             return (
               <li key={e.documentId} className="space-y-2 py-3">
                 <h3 className="font-semibold">
                   {doc.title}
-                  {e.documentId === target ? ' — selected scan' : ''}
+                  {e.documentId === target ? " — selected scan" : ""}
                 </h3>
                 {e.corrected && (
                   <p>
@@ -106,17 +106,17 @@ export function MailroomEvidence({
                   </p>
                 )}
                 <p>
-                  Source receipt:{' '}
-                  {e.receipt.kind === 'agency'
-                    ? 'Agency receipt'
-                    : e.receipt.kind === 'carrier'
-                      ? 'Carrier event only'
-                      : 'Not established'}{' '}
-                  {e.receipt.receivedAt && dateTime(e.receipt.receivedAt)}.{' '}
+                  Source receipt:{" "}
+                  {e.receipt.kind === "agency"
+                    ? "Agency receipt"
+                    : e.receipt.kind === "carrier"
+                      ? "Carrier event only"
+                      : "Not established"}{" "}
+                  {e.receipt.receivedAt && dateTime(e.receipt.receivedAt)}.{" "}
                   {e.receipt.evidence}
                 </p>
                 <p>
-                  Software intake: {dateTime(e.intakeAt)}.{' '}
+                  Software intake: {dateTime(e.intakeAt)}.{" "}
                   {e.receipt.postmark && `Postmark: ${e.receipt.postmark}.`}
                 </p>
                 <SnapTimeline screening={e.screening} />
@@ -126,26 +126,26 @@ export function MailroomEvidence({
                   onClick={() =>
                     void downloadScan(
                       `/api/documents/${e.documentId}/content?version=${e.version}`,
-                    ).catch(error => toast.error(errText(error)))
+                    ).catch((error) => toast.error(errText(error)))
                   }
                 >
                   {version.disposed
-                    ? 'Scan disposed of'
-                    : 'Download the handed-off scan'}
+                    ? "Scan disposed of"
+                    : "Download the handed-off scan"}
                 </Button>
                 {e.canWithdraw &&
                   (withdrawing === e.documentId ? (
                     <form
                       className="space-y-2 rounded border p-3"
-                      onSubmit={event => {
+                      onSubmit={(event) => {
                         event.preventDefault();
                         const reason = formText(
                           new FormData(event.currentTarget),
-                          'reason',
+                          "reason",
                         );
                         setBusy(true);
-                        setError('');
-                        void api('POST', `${path}/${e.documentId}/withdraw`, {
+                        setError("");
+                        void api("POST", `${path}/${e.documentId}/withdraw`, {
                           reason,
                           revision: e.revision,
                         })
@@ -154,7 +154,7 @@ export function MailroomEvidence({
                             onWithdrawal();
                             return Promise.all([a.reload(), notices.reload()]);
                           })
-                          .catch(err => setError(errText(err)))
+                          .catch((err) => setError(errText(err)))
                           .finally(() => setBusy(false));
                       }}
                     >
@@ -191,7 +191,7 @@ export function MailroomEvidence({
                       className="ml-2"
                       disabled={busy}
                       onClick={() => {
-                        setError('');
+                        setError("");
                         setWithdrawing(e.documentId);
                       }}
                     >

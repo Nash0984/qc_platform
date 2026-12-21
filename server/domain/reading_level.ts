@@ -19,29 +19,29 @@ const WEB_ADDRESS = /\bhttps?:\/\/\S*[^\s.,;:!?)"'”]/gi;
 /** Splits prose into sentences at a full stop, question mark or exclamation mark that is followed by a capital letter, a digit, a quote or a bracket. A web address keeps its own last character, so a full stop after it ends the sentence. A web address counts as one word. An abbreviation such as "e.g." before a capital letter splits early, which can only make a sentence look shorter. */
 export function sentences(text: string): string[] {
   return text
-    .replace(WEB_ADDRESS, 'link')
-    .replace(/\s+/g, ' ')
+    .replace(WEB_ADDRESS, "link")
+    .replace(/\s+/g, " ")
     .trim()
     .split(/(?<=[.!?]["”')\]]?) (?=["“'([]?[A-Z0-9])/)
-    .filter(s => /[A-Za-z]/.test(s));
+    .filter((s) => /[A-Za-z]/.test(s));
 }
 
 /** The number of words in a sentence: each space-separated piece that holds a letter or a digit, so "7 CFR 273.10(c)" is three words and a merge field is one. A dash on its own is not a word. */
 export function wordCount(sentence: string): number {
   return (
-    sentence.replace(/\{\{[^{}]*\}\}/g, 'item').match(/\S+/g) ?? []
-  ).filter(w => /[A-Za-z0-9]/.test(w)).length;
+    sentence.replace(/\{\{[^{}]*\}\}/g, "item").match(/\S+/g) ?? []
+  ).filter((w) => /[A-Za-z0-9]/.test(w)).length;
 }
 
 /** Counts syllables by vowel groups, with the usual adjustments for a silent final "e". It is an estimate, which is all a grade-level check needs. */
 export function syllables(word: string): number {
-  const w = word.toLowerCase().replace(/[^a-z]/g, '');
+  const w = word.toLowerCase().replace(/[^a-z]/g, "");
   if (!w) return 0;
   if (w.length <= 3) return 1;
   const n = (
     w
-      .replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '')
-      .replace(/^y/, '')
+      .replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "")
+      .replace(/^y/, "")
       .match(/[aeiouy]{1,2}/g) ?? []
   ).length;
   return Math.max(1, n);
@@ -50,14 +50,15 @@ export function syllables(word: string): number {
 /** The Flesch-Kincaid grade of English text, to one decimal. Merge fields such as {{case_number}} are counted as one short word each, and web addresses are not scored. Null when there is nothing to score. */
 export function gradeLevel(text: string): number | null {
   const clean = text
-    .replace(WEB_ADDRESS, ' ')
-    .replace(/\{\{\s*[a-z_]+\s*\}\}/g, 'item');
+    .replace(WEB_ADDRESS, " ")
+    .replace(/\{\{\s*[a-z_]+\s*\}\}/g, "item");
   const words = clean.match(/[A-Za-z][A-Za-z'’-]*/g) ?? [];
   if (!words.length) return null;
   const sentences = Math.max(
     1,
-    clean.split(/\s+/).filter(token => token.length > 0 && /[.!?]$/.test(token))
-      .length,
+    clean
+      .split(/\s+/)
+      .filter((token) => token.length > 0 && /[.!?]$/.test(token)).length,
   );
   const syl = words.reduce((a, w) => a + syllables(w), 0);
   const g =

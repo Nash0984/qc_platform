@@ -7,14 +7,14 @@
  * @remarks Data handled: frozen review identifiers and staff-entered agency evidence.
  * Access: the corrective action service and its authorized staff screen.
  */
-import {z} from 'zod';
+import { z } from "zod";
 
 const evidenceReference = z
   .string()
   .trim()
   .min(1)
   .max(120)
-  .describe('Agency record reference; do not include personal information.');
+  .describe("Agency record reference; do not include personal information.");
 const supplementalPaymentEvidence = z
   .object({
     originalIssuedCents: z.number().int().nonnegative(),
@@ -24,8 +24,8 @@ const supplementalPaymentEvidence = z
   .strict();
 const postedRecoveryEvidence = z
   .object({
-    method: z.enum(['collection', 'offset']),
-    postingStatus: z.literal('posted'),
+    method: z.enum(["collection", "offset"]),
+    postingStatus: z.literal("posted"),
     caseNumber: z.string().trim().min(1).max(80),
     sampleMonth: z
       .string()
@@ -53,4 +53,4 @@ interface FrozenPaymentBaseline {
 }
 
 export type SnapPaymentReview = FrozenPaymentBaseline &
-  ({kind: 'underpayment'} | {kind: 'overpayment'; caseNumber: string});
+  ({ kind: "underpayment" } | { kind: "overpayment"; caseNumber: string });

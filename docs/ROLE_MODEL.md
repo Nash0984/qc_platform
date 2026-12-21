@@ -1,5 +1,5 @@
 ---
-description: 'Which roles the platform has, what each one may see and do, and how a jurisdiction changes access above the legal floor.'
+description: "Which roles the platform has, what each one may see and do, and how a jurisdiction changes access above the legal floor."
 ---
 
 # Role model: who may see and do what

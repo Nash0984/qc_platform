@@ -7,18 +7,18 @@
  * @remarks Data handled: agency-level monthly intake counts only.
  * Access: the Unit workload page shows this for agency-wide coaching readers.
  */
-import {Disclosure, ErrorBox, Loading, Panel} from '@/components/app/bits';
-import {fmtM} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import { Disclosure, ErrorBox, Loading, Panel } from "@/components/app/bits";
+import { fmtM } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
 
 type Forecast = {
   forMonth: string;
-  history: {month: string; count: number}[];
+  history: { month: string; count: number }[];
   historyNote: string;
 } & (
-  | {status: 'insufficient_history'; fullMonthsNeeded: number}
+  | { status: "insufficient_history"; fullMonthsNeeded: number }
   | {
-      status: 'forecast';
+      status: "forecast";
       estimate: number;
       predictionInterval?: {
         level: number;
@@ -33,11 +33,11 @@ type Forecast = {
     }
 );
 
-const count = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1});
+const count = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
 export function ReviewIntakeForecast() {
-  const {data, loading, error} = useApi<Forecast>(
-    '/api/reports/review-intake-forecast',
+  const { data, loading, error } = useApi<Forecast>(
+    "/api/reports/review-intake-forecast",
   );
   return (
     <Panel
@@ -51,31 +51,31 @@ export function ReviewIntakeForecast() {
         <ErrorBox e={error} />
       ) : data ? (
         <>
-          {data.status === 'forecast' ? (
+          {data.status === "forecast" ? (
             <>
               <p>
-                <strong>{count.format(data.estimate)} new QC reviews</strong>{' '}
+                <strong>{count.format(data.estimate)} new QC reviews</strong>{" "}
                 expected in {fmtM(data.forMonth)}.
                 {data.predictionInterval && (
                   <>
-                    {' '}
+                    {" "}
                     (Empirical {Math.round(data.predictionInterval.level * 100)}
-                    % interval: {count.format(data.predictionInterval.low)} to{' '}
+                    % interval: {count.format(data.predictionInterval.low)} to{" "}
                     {count.format(data.predictionInterval.high)} reviews.)
                   </>
                 )}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Method: {data.methodLabel}. In the comparison used to choose
-                this method, it missed by an average of{' '}
-                {count.format(data.meanAbsoluteError)} reviews across{' '}
+                this method, it missed by an average of{" "}
+                {count.format(data.meanAbsoluteError)} reviews across{" "}
                 {data.comparisons} past forecasts. That is not a guaranteed
                 range.
               </p>
             </>
           ) : (
             <p>
-              No forecast yet. There are {data.history.length} of{' '}
+              No forecast yet. There are {data.history.length} of{" "}
               {data.fullMonthsNeeded} full months needed to compare forecasts.
             </p>
           )}
@@ -90,7 +90,7 @@ export function ReviewIntakeForecast() {
             </p>
             {data.history.length > 0 && (
               <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
-                {data.history.slice(-6).map(row => (
+                {data.history.slice(-6).map((row) => (
                   <li key={row.month}>
                     {fmtM(row.month)}: {count.format(row.count)}
                   </li>

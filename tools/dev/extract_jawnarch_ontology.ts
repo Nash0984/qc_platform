@@ -10,46 +10,46 @@
  * Reads verified captured bytes only. It does not execute JAWN source or assign
  * policy authority, effective dates, QC approval, or case applicability.
  */
-import {createHash} from 'node:crypto';
-import {readFile, writeFile} from 'node:fs/promises';
-import path from 'node:path';
-import ts from 'typescript';
-import {gunzipSync} from 'node:zlib';
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import ts from "typescript";
+import { gunzipSync } from "node:zlib";
 
 const ROOT = process.cwd();
-const REGISTER_PATH = 'research/rules-mining/jawnarch-branch-capture.json';
+const REGISTER_PATH = "research/rules-mining/jawnarch-branch-capture.json";
 const CAPTURE_PATH =
-  'research/rules-mining/jawnarch-axioms/source-occurrences.json';
-const OUTPUT_ROOT = 'research/rules-mining/jawnarch-axioms';
+  "research/rules-mining/jawnarch-axioms/source-occurrences.json";
+const OUTPUT_ROOT = "research/rules-mining/jawnarch-axioms";
 const BASE_RULES =
-  'artifacts/jawn-iee/source/engine/policy/ontologies/ontology/baseRules.ts';
+  "artifacts/jawn-iee/source/engine/policy/ontologies/ontology/baseRules.ts";
 const STATE_RULES =
-  'artifacts/jawn-iee/source/engine/policy/ontologies/ontology/stateRules.ts';
+  "artifacts/jawn-iee/source/engine/policy/ontologies/ontology/stateRules.ts";
 const STATE_MANIFEST =
-  'artifacts/jawn-iee/source/engine/policy/ontologies/ontology/data/state-rules/manifest.json';
-const WORKBOOK_CELLS = 'governance/workbook/cells.jsonl';
+  "artifacts/jawn-iee/source/engine/policy/ontologies/ontology/data/state-rules/manifest.json";
+const WORKBOOK_CELLS = "governance/workbook/cells.jsonl";
 const WORKBOOK_SHEETS = {
-  z3: 'Rules (Z3 Axioms)',
-  ontology: 'Ontology Rules (Logic Layer)',
+  z3: "Rules (Z3 Axioms)",
+  ontology: "Ontology Rules (Logic Layer)",
 } as const;
 
 const sha256 = (value: string | Uint8Array) =>
-  createHash('sha256').update(value).digest('hex');
+  createHash("sha256").update(value).digest("hex");
 const stable = (value: unknown): string => {
-  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
-  if (value && typeof value === 'object')
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (value && typeof value === "object")
     return `{${Object.entries(value)
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([key, item]) => `${JSON.stringify(key)}:${stable(item)}`)
-      .join(',')}}`;
-  return JSON.stringify(value) ?? 'null';
+      .join(",")}}`;
+  return JSON.stringify(value) ?? "null";
 };
 
 interface BranchRegister {
   repository: string;
   complete: boolean;
-  branches: {name: string; revision: string}[];
-  revisions: {revision: string; manifest: string; manifestSha256: string}[];
+  branches: { name: string; revision: string }[];
+  revisions: { revision: string; manifest: string; manifestSha256: string }[];
 }
 
 interface SourceOccurrence {
@@ -60,7 +60,7 @@ interface SourceOccurrence {
   sha256: string;
   bytes?: number;
   body: string;
-  bodyEncoding?: 'identity' | 'gzip';
+  bodyEncoding?: "identity" | "gzip";
 }
 
 interface SourceCapture {
@@ -74,7 +74,7 @@ interface RuleSourceOccurrence {
   sourceId: string;
   sourcePath: string;
   sourceBodySha256: string;
-  sourcePointer: string | {sheet: string; row: number};
+  sourcePointer: string | { sheet: string; row: number };
   branches: string[];
   revisions: string[];
   recordSha256: string;
@@ -90,7 +90,7 @@ async function readBody(occurrence: SourceOccurrence): Promise<Buffer> {
   const stored = await readFile(
     path.resolve(ROOT, OUTPUT_ROOT, occurrence.body),
   );
-  const body = occurrence.bodyEncoding === 'gzip' ? gunzipSync(stored) : stored;
+  const body = occurrence.bodyEncoding === "gzip" ? gunzipSync(stored) : stored;
   if (sha256(body) !== occurrence.sha256)
     throw new Error(
       `Captured source body hash mismatch: ${occurrence.path ?? occurrence.body}`,
@@ -120,21 +120,24 @@ function parseTypeScript(
 ): {
   source: ts.SourceFile;
   variables: Map<string, ts.Expression>;
-  imports: Map<string, {modulePath: string; importedName: string}>;
+  imports: Map<string, { modulePath: string; importedName: string }>;
 } {
   const source = ts.createSourceFile(
     sourcePath,
-    body.toString('utf8'),
+    body.toString("utf8"),
     ts.ScriptTarget.Latest,
     true,
   );
   const diagnostics = (
-    source as ts.SourceFile & {parseDiagnostics: readonly ts.Diagnostic[]}
+    source as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }
   ).parseDiagnostics;
   if (diagnostics.length)
     throw new Error(`Captured TypeScript has parse errors: ${sourcePath}`);
   const variables = new Map<string, ts.Expression>();
-  const imports = new Map<string, {modulePath: string; importedName: string}>();
+  const imports = new Map<
+    string,
+    { modulePath: string; importedName: string }
+  >();
   for (const statement of source.statements) {
     if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
@@ -157,14 +160,14 @@ function parseTypeScript(
       }
     }
   }
-  return {source, variables, imports};
+  return { source, variables, imports };
 }
 
 async function resolveStaticImports(
   revision: string,
   sourcePath: string,
   variables: Map<string, ts.Expression>,
-  imports: Map<string, {modulePath: string; importedName: string}>,
+  imports: Map<string, { modulePath: string; importedName: string }>,
   visited: string[] = [],
 ): Promise<void> {
   if (visited.includes(sourcePath))
@@ -175,8 +178,8 @@ async function resolveStaticImports(
       path.posix.join(path.posix.dirname(sourcePath), binding.modulePath),
     );
     if (
-      !joined.startsWith('artifacts/jawn-iee/') ||
-      joined.split('/').includes('..')
+      !joined.startsWith("artifacts/jawn-iee/") ||
+      joined.split("/").includes("..")
     )
       throw new Error(
         `Static import escapes the captured product source: ${binding.modulePath}`,
@@ -188,7 +191,7 @@ async function resolveStaticImports(
       `${joined}.js`,
       `${joined}/index.ts`,
     ];
-    const selected = candidates.find(candidate =>
+    const selected = candidates.find((candidate) =>
       findSource(revision, candidate),
     );
     if (!selected)
@@ -244,9 +247,9 @@ function evaluateStatic(
       const value = evaluateStatic(span.expression, variables, stack);
       if (
         value === null ||
-        (typeof value !== 'string' && typeof value !== 'number')
+        (typeof value !== "string" && typeof value !== "number")
       )
-        throw new Error('Template interpolation is not a static scalar.');
+        throw new Error("Template interpolation is not a static scalar.");
       result += String(value) + span.literal.text;
     }
     return result;
@@ -256,22 +259,22 @@ function evaluateStatic(
       node.operator !== ts.SyntaxKind.PlusToken &&
       node.operator !== ts.SyntaxKind.MinusToken
     )
-      throw new Error('Only numeric unary operators are supported.');
+      throw new Error("Only numeric unary operators are supported.");
     const value = evaluateStatic(node.operand, variables, stack);
-    if (typeof value !== 'number')
-      throw new Error('Unary operators require a numeric literal.');
+    if (typeof value !== "number")
+      throw new Error("Unary operators require a numeric literal.");
     return node.operator === ts.SyntaxKind.MinusToken ? -value : value;
   }
   if (ts.isBinaryExpression(node)) {
     if (node.operatorToken.kind !== ts.SyntaxKind.PlusToken)
-      throw new Error('Only static string or numeric addition is supported.');
+      throw new Error("Only static string or numeric addition is supported.");
     const left = evaluateStatic(node.left, variables, stack);
     const right = evaluateStatic(node.right, variables, stack);
-    if (typeof left === 'number' && typeof right === 'number')
+    if (typeof left === "number" && typeof right === "number")
       return left + right;
-    if (typeof left === 'string' || typeof right === 'string')
+    if (typeof left === "string" || typeof right === "string")
       return String(left) + String(right);
-    throw new Error('Static addition requires text or numbers.');
+    throw new Error("Static addition requires text or numbers.");
   }
   if (ts.isArrayLiteralExpression(node)) {
     const result: unknown[] = [];
@@ -279,7 +282,7 @@ function evaluateStatic(
       if (ts.isSpreadElement(element)) {
         const spread = evaluateStatic(element.expression, variables, stack);
         if (!Array.isArray(spread))
-          throw new Error('Static array spread did not resolve to an array.');
+          throw new Error("Static array spread did not resolve to an array.");
         result.push(...(spread as unknown[]));
       } else {
         result.push(evaluateStatic(element, variables, stack));
@@ -292,8 +295,8 @@ function evaluateStatic(
     for (const property of node.properties) {
       if (ts.isSpreadAssignment(property)) {
         const spread = evaluateStatic(property.expression, variables, stack);
-        if (!spread || typeof spread !== 'object' || Array.isArray(spread))
-          throw new Error('Static object spread did not resolve to a record.');
+        if (!spread || typeof spread !== "object" || Array.isArray(spread))
+          throw new Error("Static object spread did not resolve to a record.");
         Object.assign(result, spread);
         continue;
       }
@@ -306,14 +309,14 @@ function evaluateStatic(
         continue;
       }
       if (!ts.isPropertyAssignment(property))
-        throw new Error('Methods and accessors are not data records.');
+        throw new Error("Methods and accessors are not data records.");
       const name = property.name;
       if (
         !ts.isIdentifier(name) &&
         !ts.isStringLiteral(name) &&
         !ts.isNumericLiteral(name)
       )
-        throw new Error('Computed property names are not static data.');
+        throw new Error("Computed property names are not static data.");
       result[name.text] = evaluateStatic(
         property.initializer,
         variables,
@@ -326,7 +329,7 @@ function evaluateStatic(
     const object = evaluateStatic(node.expression, variables, stack);
     if (
       object &&
-      typeof object === 'object' &&
+      typeof object === "object" &&
       !Array.isArray(object) &&
       Object.hasOwn(object, node.name.text)
     )
@@ -340,7 +343,7 @@ function evaluateStatic(
       : undefined;
     if (
       Array.isArray(object) &&
-      typeof index === 'number' &&
+      typeof index === "number" &&
       Number.isInteger(index) &&
       index >= 0 &&
       index < object.length
@@ -348,13 +351,13 @@ function evaluateStatic(
       return object[index];
     if (
       object &&
-      typeof object === 'object' &&
+      typeof object === "object" &&
       !Array.isArray(object) &&
-      typeof index === 'string' &&
+      typeof index === "string" &&
       Object.hasOwn(object, index)
     )
       return (object as Record<string, unknown>)[index];
-    throw new Error('Static element lookup is outside a captured literal.');
+    throw new Error("Static element lookup is outside a captured literal.");
   }
   throw new Error(
     `Unsupported source expression ${ts.SyntaxKind[node.kind]}: ${node.getText().slice(0, 120)}`,
@@ -365,7 +368,7 @@ function getSpreadNames(expression: ts.Expression, label: string): string[] {
   const node = unwrap(expression);
   if (!ts.isArrayLiteralExpression(node))
     throw new Error(`${label} is not a literal array.`);
-  return node.elements.map(element => {
+  return node.elements.map((element) => {
     if (!ts.isSpreadElement(element) || !ts.isIdentifier(element.expression))
       throw new Error(`${label} contains a non-static family reference.`);
     return element.expression.text;
@@ -384,7 +387,7 @@ function groupOccurrences(
     occurrence.recordSha256,
   ]);
   const found = existing.find(
-    item =>
+    (item) =>
       stable([
         item.sourcePath,
         item.sourceId,
@@ -426,7 +429,7 @@ function addRuleRecord(
 ) {
   const recordSha256 = sha256(stable(input.payload));
   const id = input.payload.ruleId ?? input.payload.id;
-  const sourceKey = `${input.sourceId}:${typeof id === 'string' ? id : 'unidentified'}:${recordSha256}`;
+  const sourceKey = `${input.sourceId}:${typeof id === "string" ? id : "unidentified"}:${recordSha256}`;
   const group = groups.get(recordSha256) ?? {
     sourceKey,
     sourceId: input.sourceId,
@@ -436,7 +439,7 @@ function addRuleRecord(
     sourceOccurrences: [],
   };
   group.sourceOccurrences = groupOccurrences(group.sourceOccurrences, {
-    repository: 'Nash0984/jawnarch',
+    repository: "Nash0984/jawnarch",
     sourceId: input.sourceId,
     sourcePath: input.sourcePath,
     sourceBodySha256: input.sourceBodySha256,
@@ -452,7 +455,7 @@ function sourceRowsFromWorkbook(
   cells: Record<string, unknown>[],
   sheetName: string,
 ) {
-  const selected = cells.filter(cell => cell.sheet === sheetName);
+  const selected = cells.filter((cell) => cell.sheet === sheetName);
   const rows = new Map<number, Map<number, Record<string, unknown>>>();
   for (const cell of selected) {
     const row = Number(cell.row);
@@ -477,12 +480,12 @@ function sourceRowsFromWorkbook(
     throw new Error(`Workbook sheet has no header row: ${sheetName}`);
   const maxColumn = Math.max(...headerRow.keys());
   const headers = Array.from(
-    {length: maxColumn},
+    { length: maxColumn },
     (_, index) => headerRow.get(index + 1)?.raw_value,
   );
   const headerNames = headers.filter(
     (value): value is string =>
-      typeof value === 'string' && value.trim().length > 0,
+      typeof value === "string" && value.trim().length > 0,
   );
   if (new Set(headerNames).size !== headerNames.length)
     throw new Error(`Workbook has repeated column names: ${sheetName}`);
@@ -502,13 +505,13 @@ function sourceRowsFromWorkbook(
     const payload: Record<string, unknown> = {};
     for (const cell of sourceCells) {
       const header = headers[Number(cell.column) - 1];
-      if (typeof header !== 'string' || !header.trim()) continue;
+      if (typeof header !== "string" || !header.trim()) continue;
       payload[header] =
         cell.raw_value !== undefined
           ? cell.raw_value
           : (cell.cached_value ?? null);
     }
-    result.push({row: rowNumber, payload, sourceCells});
+    result.push({ row: rowNumber, payload, sourceCells });
   }
   return result;
 }
@@ -517,45 +520,45 @@ function normalizedWorkbookZ3Payload(
   raw: Record<string, unknown>,
 ): Record<string, unknown> {
   return {
-    ...(typeof raw.axiom_id === 'string' ? {id: raw.axiom_id} : {}),
-    ...(typeof raw.jurisdiction === 'string'
-      ? {jurisdictionCode: raw.jurisdiction}
+    ...(typeof raw.axiom_id === "string" ? { id: raw.axiom_id } : {}),
+    ...(typeof raw.jurisdiction === "string"
+      ? { jurisdictionCode: raw.jurisdiction }
       : {}),
-    ...(typeof raw.program_code === 'string'
-      ? {programCode: raw.program_code}
+    ...(typeof raw.program_code === "string"
+      ? { programCode: raw.program_code }
       : {}),
-    ...(typeof raw.rule_type === 'string' ? {ruleType: raw.rule_type} : {}),
+    ...(typeof raw.rule_type === "string" ? { ruleType: raw.rule_type } : {}),
     effectiveDate: null,
     expirationDate: null,
-    ...(typeof raw.rule_name === 'string' ? {ruleName: raw.rule_name} : {}),
-    ...(typeof raw.description === 'string'
-      ? {description: raw.description}
+    ...(typeof raw.rule_name === "string" ? { ruleName: raw.rule_name } : {}),
+    ...(typeof raw.description === "string"
+      ? { description: raw.description }
       : {}),
-    ...(typeof raw.eligibility_domain === 'string'
-      ? {eligibilityDomain: raw.eligibility_domain}
+    ...(typeof raw.eligibility_domain === "string"
+      ? { eligibilityDomain: raw.eligibility_domain }
       : {}),
-    ...(typeof raw.statutory_citation === 'string'
-      ? {statutoryCitation: raw.statutory_citation}
+    ...(typeof raw.statutory_citation === "string"
+      ? { statutoryCitation: raw.statutory_citation }
       : {}),
-    ...(typeof raw.z3_logic === 'string' ? {z3Logic: raw.z3_logic} : {}),
+    ...(typeof raw.z3_logic === "string" ? { z3Logic: raw.z3_logic } : {}),
     sourcePayload: raw,
   };
 }
 
 async function main() {
   const register = JSON.parse(
-    await readFile(path.resolve(ROOT, REGISTER_PATH), 'utf8'),
+    await readFile(path.resolve(ROOT, REGISTER_PATH), "utf8"),
   ) as BranchRegister;
   const capture = JSON.parse(
-    await readFile(path.resolve(ROOT, CAPTURE_PATH), 'utf8'),
+    await readFile(path.resolve(ROOT, CAPTURE_PATH), "utf8"),
   ) as SourceCapture;
   if (
     !register.complete ||
-    register.repository !== 'Nash0984/jawnarch' ||
+    register.repository !== "Nash0984/jawnarch" ||
     capture.repository !== register.repository ||
     !capture.completeBranchTipSnapshot
   )
-    throw new Error('A complete matching JAWN source capture is required.');
+    throw new Error("A complete matching JAWN source capture is required.");
   for (const branch of register.branches) {
     const names = branchNamesByRevision.get(branch.revision) ?? [];
     names.push(branch.name);
@@ -588,31 +591,31 @@ async function main() {
   >();
   const sourceCoverage: Record<string, unknown>[] = [];
   const revisions = [
-    ...new Set(register.branches.map(branch => branch.revision)),
+    ...new Set(register.branches.map((branch) => branch.revision)),
   ].sort((a, b) => a.localeCompare(b));
   for (const revision of revisions) {
     const coverage: Record<string, unknown> = {
       revision,
       branches: branchNamesByRevision.get(revision) ?? [],
-      federal: 'not_present',
-      state: 'not_present',
+      federal: "not_present",
+      state: "not_present",
       issues: [],
     };
     const baseOccurrence = findSource(revision, BASE_RULES);
     if (baseOccurrence) {
       try {
         const body = await readBody(baseOccurrence);
-        const {variables, imports} = parseTypeScript(BASE_RULES, body);
+        const { variables, imports } = parseTypeScript(BASE_RULES, body);
         await resolveStaticImports(revision, BASE_RULES, variables, imports);
-        const allRulesExpression = variables.get('ALL_FEDERAL_RULES');
+        const allRulesExpression = variables.get("ALL_FEDERAL_RULES");
         if (!allRulesExpression)
-          throw new Error('ALL_FEDERAL_RULES is missing from baseRules.ts');
+          throw new Error("ALL_FEDERAL_RULES is missing from baseRules.ts");
         const familyNames = getSpreadNames(
           allRulesExpression,
-          'ALL_FEDERAL_RULES',
+          "ALL_FEDERAL_RULES",
         );
         if (new Set(familyNames).size !== familyNames.length)
-          throw new Error('ALL_FEDERAL_RULES repeats a family array.');
+          throw new Error("ALL_FEDERAL_RULES repeats a family array.");
         const combined = evaluateStatic(allRulesExpression, variables);
         const rows: {
           family: string;
@@ -627,8 +630,8 @@ async function main() {
           if (
             !Array.isArray(values) ||
             values.some(
-              value =>
-                !value || typeof value !== 'object' || Array.isArray(value),
+              (value) =>
+                !value || typeof value !== "object" || Array.isArray(value),
             )
           )
             throw new Error(
@@ -642,9 +645,9 @@ async function main() {
             });
           });
         }
-        if (stable(combined) !== stable(rows.map(row => row.payload)))
+        if (stable(combined) !== stable(rows.map((row) => row.payload)))
           throw new Error(
-            'Federal families do not reconcile to ALL_FEDERAL_RULES.',
+            "Federal families do not reconcile to ALL_FEDERAL_RULES.",
           );
         for (const row of rows) {
           addRuleRecord(ontologyGroups, {
@@ -656,12 +659,12 @@ async function main() {
             payload: row.payload,
           });
         }
-        coverage.federal = 'extracted';
+        coverage.federal = "extracted";
         coverage.federalFamilyCount = familyNames.length;
         coverage.federalRuleCount = rows.length;
         coverage.federalSourceBodySha256 = baseOccurrence.sha256;
       } catch (error) {
-        coverage.federal = 'unresolved';
+        coverage.federal = "unresolved";
         (coverage.issues as string[]).push(
           error instanceof Error ? error.message : String(error),
         );
@@ -674,16 +677,16 @@ async function main() {
       try {
         if (!stateOccurrence || !manifestOccurrence)
           throw new Error(
-            'stateRules.ts or its data manifest is not captured.',
+            "stateRules.ts or its data manifest is not captured.",
           );
         const stateBody = await readBody(stateOccurrence);
-        const {source, variables} = parseTypeScript(STATE_RULES, stateBody);
+        const { source, variables } = parseTypeScript(STATE_RULES, stateBody);
         const loadNames = new Set<string>();
         const visit = (node: ts.Node) => {
           if (
             ts.isCallExpression(node) &&
             ts.isIdentifier(node.expression) &&
-            node.expression.text === 'load' &&
+            node.expression.text === "load" &&
             node.arguments.length === 1 &&
             ts.isStringLiteral(node.arguments[0])
           )
@@ -691,45 +694,45 @@ async function main() {
           ts.forEachChild(node, visit);
         };
         visit(source);
-        const allStateExpression = variables.get('ALL_STATE_RULES');
+        const allStateExpression = variables.get("ALL_STATE_RULES");
         if (!allStateExpression)
-          throw new Error('ALL_STATE_RULES is missing from stateRules.ts');
+          throw new Error("ALL_STATE_RULES is missing from stateRules.ts");
         const stateExports = getSpreadNames(
           allStateExpression,
-          'ALL_STATE_RULES',
+          "ALL_STATE_RULES",
         );
         if (new Set(stateExports).size !== stateExports.length)
-          throw new Error('ALL_STATE_RULES repeats a state family.');
+          throw new Error("ALL_STATE_RULES repeats a state family.");
         const exportLoads = new Set(stateExports);
         if (
           loadNames.size !== exportLoads.size ||
-          [...loadNames].some(name => !exportLoads.has(name))
+          [...loadNames].some((name) => !exportLoads.has(name))
         )
-          throw new Error('Loaded state families differ from ALL_STATE_RULES.');
+          throw new Error("Loaded state families differ from ALL_STATE_RULES.");
 
         const manifestBytes = await readBody(manifestOccurrence);
-        const manifest = JSON.parse(manifestBytes.toString('utf8')) as {
-          files?: Record<string, {sha256: string; count: number}>;
+        const manifest = JSON.parse(manifestBytes.toString("utf8")) as {
+          files?: Record<string, { sha256: string; count: number }>;
         };
-        if (!manifest.files || typeof manifest.files !== 'object')
-          throw new Error('State rule manifest has no files map.');
+        if (!manifest.files || typeof manifest.files !== "object")
+          throw new Error("State rule manifest has no files map.");
         const manifestNames = Object.keys(manifest.files).sort((a, b) =>
           a.localeCompare(b),
         );
-        const manifestFamilyNames = manifestNames.map(name =>
-          name.replace(/\.json$/, ''),
+        const manifestFamilyNames = manifestNames.map((name) =>
+          name.replace(/\.json$/, ""),
         );
         if (
           manifestFamilyNames.length !== loadNames.size ||
-          manifestFamilyNames.some(name => !loadNames.has(name))
+          manifestFamilyNames.some((name) => !loadNames.has(name))
         )
           throw new Error(
-            'State-rule manifest differs from the static loader.',
+            "State-rule manifest differs from the static loader.",
           );
 
         let stateRuleCount = 0;
         for (const fileName of manifestNames) {
-          const sourcePath = `${STATE_RULES.slice(0, STATE_RULES.lastIndexOf('/') + 1)}data/state-rules/${fileName}`;
+          const sourcePath = `${STATE_RULES.slice(0, STATE_RULES.lastIndexOf("/") + 1)}data/state-rules/${fileName}`;
           const dataOccurrence = findSource(revision, sourcePath);
           if (!dataOccurrence)
             throw new Error(`State rule body is missing: ${sourcePath}`);
@@ -739,13 +742,13 @@ async function main() {
             throw new Error(
               `State rule body hash differs from manifest: ${fileName}`,
             );
-          const rows = JSON.parse(dataBytes.toString('utf8')) as unknown;
+          const rows = JSON.parse(dataBytes.toString("utf8")) as unknown;
           if (
             !Array.isArray(rows) ||
             rows.length !== expected.count ||
             rows.some(
-              value =>
-                !value || typeof value !== 'object' || Array.isArray(value),
+              (value) =>
+                !value || typeof value !== "object" || Array.isArray(value),
             )
           )
             throw new Error(
@@ -753,7 +756,7 @@ async function main() {
             );
           rows.forEach((payload, index) => {
             addRuleRecord(ontologyGroups, {
-              sourceId: `jawn_iee.ontology.${fileName.replace(/\.json$/, '')}`,
+              sourceId: `jawn_iee.ontology.${fileName.replace(/\.json$/, "")}`,
               sourcePath,
               sourceBodySha256: dataOccurrence.sha256,
               sourcePointer: `/${index}`,
@@ -763,13 +766,13 @@ async function main() {
           });
           stateRuleCount += rows.length;
         }
-        coverage.state = 'extracted';
+        coverage.state = "extracted";
         coverage.stateFamilyCount = manifestNames.length;
         coverage.stateRuleCount = stateRuleCount;
         coverage.stateSourceBodySha256 = stateOccurrence.sha256;
         coverage.stateManifestBodySha256 = manifestOccurrence.sha256;
       } catch (error) {
-        coverage.state = 'unresolved';
+        coverage.state = "unresolved";
         (coverage.issues as string[]).push(
           error instanceof Error ? error.message : String(error),
         );
@@ -780,7 +783,7 @@ async function main() {
 
   const ontologyRules = [...ontologyGroups.values()]
     .sort((left, right) => left.sourceDigest.localeCompare(right.sourceDigest))
-    .map(rule => ({
+    .map((rule) => ({
       ...rule,
       sourceOccurrences: rule.sourceOccurrences.sort(
         (left, right) =>
@@ -807,31 +810,31 @@ async function main() {
       0,
     ),
     rules: ontologyRules,
-    note: 'Captured ontology data only; each rule body is retained with source-file hashes and branch revisions. No rule is installed or activated by this export.',
+    note: "Captured ontology data only; each rule body is retained with source-file hashes and branch revisions. No rule is installed or activated by this export.",
   };
   await writeFile(
-    path.resolve(ROOT, OUTPUT_ROOT, 'ontology-rules.json'),
+    path.resolve(ROOT, OUTPUT_ROOT, "ontology-rules.json"),
     `${JSON.stringify(ontologyOutput, null, 2)}\n`,
   );
 
   const workbookOccurrences = capture.occurrences.filter(
-    occurrence => occurrence.path === WORKBOOK_CELLS,
+    (occurrence) => occurrence.path === WORKBOOK_CELLS,
   );
   if (!workbookOccurrences.length)
-    throw new Error('Captured workbook cell source is unavailable.');
+    throw new Error("Captured workbook cell source is unavailable.");
   const expectedRevisions = new Set(revisions);
   const observedRevisions = new Set(
-    workbookOccurrences.flatMap(occurrence => occurrence.revisions ?? []),
+    workbookOccurrences.flatMap((occurrence) => occurrence.revisions ?? []),
   );
   const missingWorkbookRevisions = [...expectedRevisions]
-    .filter(revision => !observedRevisions.has(revision))
+    .filter((revision) => !observedRevisions.has(revision))
     .sort((a, b) => a.localeCompare(b));
   const workbookReports: Record<string, unknown>[] = [];
   for (const workbookOccurrence of workbookOccurrences) {
     const workbookBytes = await readBody(workbookOccurrence);
     const workbookCells = workbookBytes
-      .toString('utf8')
-      .split('\n')
+      .toString("utf8")
+      .split("\n")
       .filter(Boolean)
       .map((line, index) => {
         try {
@@ -843,13 +846,13 @@ async function main() {
     for (const [kind, sheetName] of Object.entries(WORKBOOK_SHEETS)) {
       const rows = sourceRowsFromWorkbook(workbookCells, sheetName);
       const sourceId = `jawn_iee.workbook.${kind}`;
-      const records = rows.map(({row, payload: raw, sourceCells}) => {
-        const payload = kind === 'z3' ? normalizedWorkbookZ3Payload(raw) : raw;
+      const records = rows.map(({ row, payload: raw, sourceCells }) => {
+        const payload = kind === "z3" ? normalizedWorkbookZ3Payload(raw) : raw;
         const recordSha256 = sha256(stable(raw));
         const sourceIdentity = raw.axiom_id ?? raw.ruleId ?? row;
         if (
-          typeof sourceIdentity !== 'string' &&
-          typeof sourceIdentity !== 'number'
+          typeof sourceIdentity !== "string" &&
+          typeof sourceIdentity !== "number"
         )
           throw new Error(
             `Invalid rule identifier in ${sheetName} at row ${row}`,
@@ -865,7 +868,7 @@ async function main() {
               sourceId,
               sourcePath: WORKBOOK_CELLS,
               sourceBodySha256: workbookOccurrence.sha256,
-              sourcePointer: {sheet: sheetName, row},
+              sourcePointer: { sheet: sheetName, row },
               branches: workbookOccurrence.branches ?? [],
               revisions:
                 workbookOccurrence.revisions ??
@@ -896,7 +899,7 @@ async function main() {
         sheet: sheetName,
         rowCount: records.length,
         rules: records,
-        note: 'Workbook extraction preserves cell data and row locators. Workbook labels do not establish source authority, current legal effect, or installation.',
+        note: "Workbook extraction preserves cell data and row locators. Workbook labels do not establish source authority, current legal effect, or installation.",
       };
       await writeFile(
         path.resolve(ROOT, OUTPUT_ROOT, fileName),
@@ -919,15 +922,16 @@ async function main() {
       sourceCoverage: {
         revisions: sourceCoverage.length,
         federalExtracted: sourceCoverage.filter(
-          row => row.federal === 'extracted',
+          (row) => row.federal === "extracted",
         ).length,
         federalUnresolved: sourceCoverage.filter(
-          row => row.federal === 'unresolved',
+          (row) => row.federal === "unresolved",
         ).length,
-        stateExtracted: sourceCoverage.filter(row => row.state === 'extracted')
-          .length,
+        stateExtracted: sourceCoverage.filter(
+          (row) => row.state === "extracted",
+        ).length,
         stateUnresolved: sourceCoverage.filter(
-          row => row.state === 'unresolved',
+          (row) => row.state === "unresolved",
         ).length,
       },
       ontologyRuleBodies: ontologyRules.length,

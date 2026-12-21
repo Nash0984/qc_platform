@@ -9,9 +9,9 @@
  * Data handled: rule records and transient what-if inputs. Full captured source records are returned only by the inventory detail route.
  * Access: signed-in rules access; source inventory routes additionally enforce `config:read`.
  */
-import type {FastifyInstance, FastifyRequest} from 'fastify';
-import {z} from 'zod';
-import type {Db} from '../db/client.js';
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { Db } from "../db/client.js";
 import {
   RuleSet,
   RuleError,
@@ -22,27 +22,27 @@ import {
   hashSnippet,
   type RuleRecord,
   currentJurisdictions,
-} from '../rules/index.js';
-import {solve} from '../rules/solve.js';
-import {approverOf} from '../rules/sources.js';
-import {summarizeRuleCoverage} from '../rules/coverage.js';
+} from "../rules/index.js";
+import { solve } from "../rules/solve.js";
+import { approverOf } from "../rules/sources.js";
+import { summarizeRuleCoverage } from "../rules/coverage.js";
 import {
   buildRulesInventory,
   getCapturedRuleSourceDetail,
   hasCapturedRuleSourceDetails,
-} from '../rules/inventory.js';
+} from "../rules/inventory.js";
 import {
   CapturedZ3RuleError,
   compileCapturedZ3Rule,
   inspectCapturedZ3Rule,
   prepareCapturedZ3RuleProposal,
-} from '../rules/captured_z3.js';
-import {utilityStandard} from '../domain/utility.js';
-import {inventoryExportStream} from '../rules/inventory_export.js';
-import {getCapturedInventoryAssetDetail} from '../rules/inventory_asset_detail.js';
-import {jawnarchAllZ3Axioms} from '../rules/jawnarch_all_z3.js';
-import {buildJawnarchCoverage} from '../rules/jawnarch_coverage.js';
-import {taxRuleCorrectionBundle} from '../rules/tax_rule_corrections.js';
+} from "../rules/captured_z3.js";
+import { utilityStandard } from "../domain/utility.js";
+import { inventoryExportStream } from "../rules/inventory_export.js";
+import { getCapturedInventoryAssetDetail } from "../rules/inventory_asset_detail.js";
+import { jawnarchAllZ3Axioms } from "../rules/jawnarch_all_z3.js";
+import { buildJawnarchCoverage } from "../rules/jawnarch_coverage.js";
+import { taxRuleCorrectionBundle } from "../rules/tax_rule_corrections.js";
 
 export interface RuleRouteDeps {
   db: Db;
@@ -51,23 +51,23 @@ export interface RuleRouteDeps {
   today: () => string;
 }
 
-type HashState = 'ok' | 'missing' | 'mismatch' | 'none';
+type HashState = "ok" | "missing" | "mismatch" | "none";
 /** Whether the stored hash of the quoted source still matches the quote. 'none' = no quote to protect. */
 export function hashState(r: RuleRecord): HashState {
-  const {snippet, snippetHash} = r.source;
-  if (!snippet) return 'none';
-  if (!snippetHash) return 'missing';
-  return hashSnippet(snippet) === snippetHash ? 'ok' : 'mismatch';
+  const { snippet, snippetHash } = r.source;
+  if (!snippet) return "none";
+  if (!snippetHash) return "missing";
+  return hashSnippet(snippet) === snippetHash ? "ok" : "mismatch";
 }
 
 const inForce = (r: RuleRecord, rulesInForceOn: string) =>
-  r.status === 'active' &&
+  r.status === "active" &&
   r.effective.from <= rulesInForceOn &&
   (!r.effective.to || r.effective.to >= rulesInForceOn);
 
 export function summarize(records: RuleRecord[], rulesInForceOn: string) {
   const set = new RuleSet(records);
-  const rows = records.map(r => ({
+  const rows = records.map((r) => ({
     id: r.id,
     title: r.title,
     jurisdiction: r.jurisdiction,
@@ -84,35 +84,35 @@ export function summarize(records: RuleRecord[], rulesInForceOn: string) {
     hash: hashState(r),
     problems: lintRule(r, set).length,
   }));
-  const live = rows.filter(x => x.inForce);
+  const live = rows.filter((x) => x.inForce);
   const health = {
     rulesInForceOn,
     total: rows.length,
     inForce: live.length,
-    byTier: [0, 1, 2, 3].map(t => ({
+    byTier: [0, 1, 2, 3].map((t) => ({
       tier: t,
-      total: rows.filter(x => x.tier === t).length,
-      inForce: live.filter(x => x.tier === t).length,
+      total: rows.filter((x) => x.tier === t).length,
+      inForce: live.filter((x) => x.tier === t).length,
     })),
-    noApprover: live.filter(x => !x.approvedBy).length,
+    noApprover: live.filter((x) => !x.approvedBy).length,
     lintProblems: rows.reduce((n, x) => n + x.problems, 0),
     overlaps: overlaps(set),
-    hashMismatch: rows.filter(x => x.hash === 'mismatch').length,
-    hashMissingChecked: rows.filter(x => x.hash === 'missing' && x.tier <= 1)
+    hashMismatch: rows.filter((x) => x.hash === "mismatch").length,
+    hashMissingChecked: rows.filter((x) => x.hash === "missing" && x.tier <= 1)
       .length,
   };
-  return {rows, health};
+  return { rows, health };
 }
 
 const rulesInForceOnSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine(
-    d => new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d,
-    'Not a real date',
+    (d) => new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d,
+    "Not a real date",
   );
 const coverageQuerySchema = z
-  .object({asOf: rulesInForceOnSchema.optional()})
+  .object({ asOf: rulesInForceOnSchema.optional() })
   .strict();
 const capturedRuleDetailParams = z.object({
   occurrenceId: z.string().regex(/^[a-f0-9]{64}$/),
@@ -153,7 +153,7 @@ const evalBody = z.object({
       z.string().max(80),
       z.union([z.number(), z.boolean(), z.string().max(200), z.null()]),
     )
-    .refine(f => Object.keys(f).length <= 100, 'Too many inputs'),
+    .refine((f) => Object.keys(f).length <= 100, "Too many inputs"),
   targets: z.array(z.string().max(120)).min(1).max(20),
 });
 
@@ -180,12 +180,12 @@ export function registerRuleRoutes(
   app: FastifyInstance,
   d: RuleRouteDeps,
 ): void {
-  app.get('/api/rules', async req => {
+  app.get("/api/rules", async (req) => {
     d.need(req);
     return summarize(await loadRuleRecords(d.db), d.today());
   });
 
-  app.get('/api/rules/inventory', async req => {
+  app.get("/api/rules/inventory", async (req) => {
     d.need(req);
     await d.needInventory(req);
     return buildRulesInventory(await loadRuleRecords(d.db), undefined, {
@@ -193,12 +193,12 @@ export function registerRuleRoutes(
     });
   });
 
-  app.get('/api/rules/inventory/export', async (req, reply) => {
+  app.get("/api/rules/inventory/export", async (req, reply) => {
     d.need(req);
     await d.needInventory(req);
-    reply.header('Cache-Control', 'private, no-store');
+    reply.header("Cache-Control", "private, no-store");
     reply.header(
-      'Content-Disposition',
+      "Content-Disposition",
       'attachment; filename="rules-inventory.json"',
     );
     const inventory = await buildRulesInventory(
@@ -210,12 +210,12 @@ export function registerRuleRoutes(
       },
     );
     return reply
-      .type('application/json')
+      .type("application/json")
       .send(inventoryExportStream(inventory));
   });
 
   app.get(
-    '/api/rules/inventory/assets/:occurrenceId',
+    "/api/rules/inventory/assets/:occurrenceId",
     {
       schema: {
         params: capturedRuleDetailParams,
@@ -242,30 +242,30 @@ export function registerRuleRoutes(
       },
     },
     async (req, reply) => {
-      reply.header('Cache-Control', 'private, no-store');
+      reply.header("Cache-Control", "private, no-store");
       d.need(req);
       await d.needInventory(req);
       const params = capturedRuleDetailParams.safeParse(req.params);
       if (!params.success)
         return reply.status(400).send({
-          error: 'invalid_occurrence_id',
-          message: 'Use a 64-character source occurrence identifier.',
+          error: "invalid_occurrence_id",
+          message: "Use a 64-character source occurrence identifier.",
         });
       const detail = await getCapturedInventoryAssetDetail(
         params.data.occurrenceId,
       );
       if (!detail)
         return reply.status(404).send({
-          error: 'not_found',
+          error: "not_found",
           message:
-            'Captured source asset not found. Refresh the inventory if its source changed.',
+            "Captured source asset not found. Refresh the inventory if its source changed.",
         });
       return detail;
     },
   );
 
   app.get(
-    '/api/rules/inventory/records/:occurrenceId',
+    "/api/rules/inventory/records/:occurrenceId",
     {
       schema: {
         params: capturedRuleDetailParams,
@@ -277,38 +277,38 @@ export function registerRuleRoutes(
       },
     },
     async (req, reply) => {
-      reply.header('Cache-Control', 'private, no-store');
+      reply.header("Cache-Control", "private, no-store");
       d.need(req);
       await d.needInventory(req);
       const params = capturedRuleDetailParams.safeParse(req.params);
       if (!params.success)
         return reply.status(400).send({
-          error: 'invalid_occurrence_id',
-          message: 'Use a 64-character source occurrence identifier.',
+          error: "invalid_occurrence_id",
+          message: "Use a 64-character source occurrence identifier.",
         });
       if (!hasCapturedRuleSourceDetails())
         await buildRulesInventory(await loadRuleRecords(d.db));
       const detail = getCapturedRuleSourceDetail(params.data.occurrenceId);
       if (!detail)
         return reply.status(404).send({
-          error: 'not_found',
-          message: 'Captured source record not found.',
+          error: "not_found",
+          message: "Captured source record not found.",
         });
       return detail;
     },
   );
 
   app.get(
-    '/api/rules/inventory/records/:occurrenceId/test-info',
+    "/api/rules/inventory/records/:occurrenceId/test-info",
     async (req, reply) => {
-      reply.header('Cache-Control', 'private, no-store');
+      reply.header("Cache-Control", "private, no-store");
       d.need(req);
       await d.needInventory(req);
       const params = capturedRuleDetailParams.safeParse(req.params);
       if (!params.success)
         return reply.status(400).send({
           testable: false,
-          reason: 'Use a 64-character source occurrence identifier.',
+          reason: "Use a 64-character source occurrence identifier.",
         });
       if (!hasCapturedRuleSourceDetails())
         await buildRulesInventory(await loadRuleRecords(d.db));
@@ -316,7 +316,7 @@ export function registerRuleRoutes(
       if (!detail)
         return reply.status(404).send({
           testable: false,
-          reason: 'Captured source record not found.',
+          reason: "Captured source record not found.",
         });
       try {
         const rule = inspectCapturedZ3Rule(detail);
@@ -327,13 +327,13 @@ export function registerRuleRoutes(
         };
       } catch (error) {
         if (!(error instanceof CapturedZ3RuleError)) throw error;
-        return {testable: false, reason: error.message};
+        return { testable: false, reason: error.message };
       }
     },
   );
 
-  app.get('/api/rules/captured-sources/axioms', async (req, reply) => {
-    reply.header('Cache-Control', 'private, no-store');
+  app.get("/api/rules/captured-sources/axioms", async (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     d.need(req);
     await d.needInventory(req);
     const query = z
@@ -347,21 +347,21 @@ export function registerRuleRoutes(
       .safeParse(req.query);
     if (!query.success)
       return reply.status(400).send({
-        error: 'invalid_source_filter',
-        message: 'Choose a valid program, jurisdiction, and page range.',
+        error: "invalid_source_filter",
+        message: "Choose a valid program, jurisdiction, and page range.",
       });
 
     const captured = jawnarchAllZ3Axioms();
     const programOptions = [
       ...new Set(
         captured.rules
-          .map(rule => rule.canonicalProgram ?? rule.program)
+          .map((rule) => rule.canonicalProgram ?? rule.program)
           .filter((value): value is string => !!value),
       ),
     ].sort((a, b) => a.localeCompare(b));
     const jurisdictionOptions = [
       ...new Set(
-        captured.rules.flatMap(rule =>
+        captured.rules.flatMap((rule) =>
           rule.proposal.available
             ? [rule.canonicalJurisdiction ?? rule.jurisdiction].filter(
                 (value): value is string => !!value,
@@ -372,7 +372,7 @@ export function registerRuleRoutes(
         ),
       ),
     ].sort((a, b) => a.localeCompare(b));
-    const filtered = captured.rules.filter(rule => {
+    const filtered = captured.rules.filter((rule) => {
       const programs = [rule.program, rule.canonicalProgram];
       const jurisdictions = [rule.jurisdiction, rule.canonicalJurisdiction];
       if (rule.proposal.available) {
@@ -382,11 +382,12 @@ export function registerRuleRoutes(
       return (
         (!query.data.program ||
           programs.some(
-            value => value?.toLowerCase() === query.data.program?.toLowerCase(),
+            (value) =>
+              value?.toLowerCase() === query.data.program?.toLowerCase(),
           )) &&
         (!query.data.jurisdiction ||
           jurisdictions.some(
-            value =>
+            (value) =>
               value?.toLowerCase() === query.data.jurisdiction?.toLowerCase(),
           ))
       );
@@ -396,7 +397,7 @@ export function registerRuleRoutes(
       query.data.offset + query.data.limit,
     );
     return {
-      source: 'Nash0984/jawnarch',
+      source: "Nash0984/jawnarch",
       capture: {
         branchCount: captured.branchCount,
         revisionCount: captured.revisionCount,
@@ -414,7 +415,7 @@ export function registerRuleRoutes(
         query.data.offset + page.length < filtered.length
           ? query.data.offset + page.length
           : null,
-      entries: page.map(rule => ({
+      entries: page.map((rule) => ({
         captureId: rule.captureId,
         sourceKey: rule.sourceKey,
         ruleId: rule.ruleId,
@@ -437,19 +438,19 @@ export function registerRuleRoutes(
     };
   });
 
-  app.get('/api/rules/inventory/tax-corrections', async (req, reply) => {
-    reply.header('Cache-Control', 'private, no-store');
+  app.get("/api/rules/inventory/tax-corrections", async (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     d.need(req);
     await d.needInventory(req);
     return {
       rules: taxRuleCorrectionBundle(jawnarchAllZ3Axioms().rules),
       limitation:
-        'These are source-cited corrections for proposal and owner review. Loading does not install rules or decide official eligibility.',
+        "These are source-cited corrections for proposal and owner review. Loading does not install rules or decide official eligibility.",
     };
   });
 
-  app.get('/api/rules/source-coverage', async (req, reply) => {
-    reply.header('Cache-Control', 'private, no-store');
+  app.get("/api/rules/source-coverage", async (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     d.need(req);
     await d.needInventory(req);
     const rules = await loadRuleRecords(d.db);
@@ -457,16 +458,16 @@ export function registerRuleRoutes(
   });
 
   app.post(
-    '/api/rules/inventory/records/:occurrenceId/test',
+    "/api/rules/inventory/records/:occurrenceId/test",
     async (req, reply) => {
-      reply.header('Cache-Control', 'private, no-store');
+      reply.header("Cache-Control", "private, no-store");
       d.need(req);
       await d.needInventory(req);
       const params = capturedRuleDetailParams.safeParse(req.params);
       if (!params.success)
         return reply.status(400).send({
-          error: 'invalid_occurrence_id',
-          message: 'Use a 64-character source occurrence identifier.',
+          error: "invalid_occurrence_id",
+          message: "Use a 64-character source occurrence identifier.",
         });
       const body = z
         .object({
@@ -476,23 +477,23 @@ export function registerRuleRoutes(
               z.string().regex(/^[A-Za-z_][A-Za-z0-9_.-]{0,159}$/),
               z.union([z.number().refine(Number.isSafeInteger), z.boolean()]),
             )
-            .refine(facts => Object.keys(facts).length <= 40),
+            .refine((facts) => Object.keys(facts).length <= 40),
         })
         .strict()
         .safeParse(req.body);
       if (!body.success)
         return reply.status(400).send({
-          error: 'invalid_test_input',
+          error: "invalid_test_input",
           message:
-            'Provide a valid test date and up to 40 whole-number or true/false facts.',
+            "Provide a valid test date and up to 40 whole-number or true/false facts.",
         });
       if (!hasCapturedRuleSourceDetails())
         await buildRulesInventory(await loadRuleRecords(d.db));
       const detail = getCapturedRuleSourceDetail(params.data.occurrenceId);
       if (!detail)
         return reply.status(404).send({
-          error: 'not_found',
-          message: 'Captured source record not found.',
+          error: "not_found",
+          message: "Captured source record not found.",
         });
       try {
         const compiled = compileCapturedZ3Rule(
@@ -502,27 +503,27 @@ export function registerRuleRoutes(
         const expected = compiled.inputTypes;
         const supplied = body.data.facts;
         const missing = Object.keys(expected).filter(
-          key => !Object.hasOwn(supplied, key),
+          (key) => !Object.hasOwn(supplied, key),
         );
         const extra = Object.keys(supplied).filter(
-          key => !Object.hasOwn(expected, key),
+          (key) => !Object.hasOwn(expected, key),
         );
         const wrongType = Object.entries(expected)
           .filter(([key, type]) => {
             const value = supplied[key];
             return (
               value !== undefined &&
-              (type === 'number'
-                ? typeof value !== 'number'
-                : typeof value !== 'boolean')
+              (type === "number"
+                ? typeof value !== "number"
+                : typeof value !== "boolean")
             );
           })
           .map(([key]) => key);
         if (missing.length || extra.length || wrongType.length)
           return reply.status(400).send({
-            error: 'facts_do_not_match_rule',
+            error: "facts_do_not_match_rule",
             message:
-              'Enter exactly the facts and types shown for this captured rule.',
+              "Enter exactly the facts and types shown for this captured rule.",
             missing,
             extra,
             wrongType,
@@ -539,7 +540,7 @@ export function registerRuleRoutes(
           supplied,
           scope,
           [compiled.ruleId],
-          {timeoutMs: 2_000},
+          { timeoutMs: 2_000 },
         );
         const stepValue = evaluated.values[compiled.ruleId];
         const solverValue = symbolic.values[compiled.ruleId];
@@ -551,12 +552,12 @@ export function registerRuleRoutes(
               stepValue,
               solverValue,
             },
-            'Captured source rule evaluators disagreed',
+            "Captured source rule evaluators disagreed",
           );
           return reply.status(500).send({
-            error: 'engine_mismatch',
+            error: "engine_mismatch",
             message:
-              'The rule engines disagreed. No test result is shown; report this issue.',
+              "The rule engines disagreed. No test result is shown; report this issue.",
           });
         }
         return {
@@ -565,7 +566,7 @@ export function registerRuleRoutes(
           testDate: body.data.rulesInForceOn,
           testDateBasis: compiled.testDateBasis,
           result: stepValue,
-          agreement: 'expression_evaluator_and_z3',
+          agreement: "expression_evaluator_and_z3",
           ruleId: compiled.ruleId,
           program: compiled.program,
           jurisdiction: compiled.jurisdiction,
@@ -585,22 +586,22 @@ export function registerRuleRoutes(
             sourceEffectiveTo: compiled.sourceEffectiveTo,
           },
           limitation: compiled.sourceEffectiveFrom
-            ? 'This runs the captured expression only. It does not establish complete program eligibility, legal currency, evidence sufficiency, or an official agency decision.'
-            : 'The source did not record an effective date. The selected date is only a test input; it does not establish legal applicability. This runs the captured expression only and is not an official decision.',
+            ? "This runs the captured expression only. It does not establish complete program eligibility, legal currency, evidence sufficiency, or an official agency decision."
+            : "The source did not record an effective date. The selected date is only a test input; it does not establish legal applicability. This runs the captured expression only and is not an official decision.",
         };
       } catch (error) {
         if (error instanceof CapturedZ3RuleError)
           return reply.status(422).send({
-            error: 'source_rule_not_testable',
+            error: "source_rule_not_testable",
             message: error.message,
           });
         if (error instanceof RuleError)
           return reply.status(422).send({
             error: error.code,
             message:
-              error.code === 'missing_fact' || error.code === 'no_rule'
+              error.code === "missing_fact" || error.code === "no_rule"
                 ? error.message
-                : 'The captured source rule could not be evaluated.',
+                : "The captured source rule could not be evaluated.",
           });
         throw error;
       }
@@ -610,15 +611,15 @@ export function registerRuleRoutes(
   // A visible inventory of stored rules by configured jurisdiction. This
   // reports records, not a certification that all policy requirements exist.
   app.get(
-    '/api/rules/coverage',
-    {schema: {querystring: coverageQuerySchema}},
+    "/api/rules/coverage",
+    { schema: { querystring: coverageQuerySchema } },
     async (req, reply) => {
       d.need(req);
       const query = coverageQuerySchema.safeParse(req.query);
       if (!query.success)
         return reply.status(400).send({
-          error: 'bad_date',
-          message: 'Use an optional asOf date in YYYY-MM-DD format.',
+          error: "bad_date",
+          message: "Use an optional asOf date in YYYY-MM-DD format.",
         });
       return summarizeRuleCoverage(
         await loadRuleRecords(d.db),
@@ -629,7 +630,7 @@ export function registerRuleRoutes(
   );
 
   // DE-9.4: the State's rules beside the Federal rules they stand in for.
-  app.get('/api/rules/jurisdiction-comparison', async (req, reply) => {
+  app.get("/api/rules/jurisdiction-comparison", async (req, reply) => {
     d.need(req);
     const qs = req.query as {
       jurisdiction?: string;
@@ -637,14 +638,14 @@ export function registerRuleRoutes(
     };
     if (!qs.jurisdiction || !currentJurisdictions().has(qs.jurisdiction))
       return reply.status(400).send({
-        error: 'bad_jurisdiction',
-        message: 'Give a jurisdiction id from the jurisdiction list',
+        error: "bad_jurisdiction",
+        message: "Give a jurisdiction id from the jurisdiction list",
       });
     const rulesInForceOn = qs.rulesInForceOn ?? d.today();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(rulesInForceOn))
       return reply.status(400).send({
-        error: 'bad_date',
-        message: 'rulesInForceOn must be YYYY-MM-DD',
+        error: "bad_date",
+        message: "rulesInForceOn must be YYYY-MM-DD",
       });
     return {
       jurisdiction: qs.jurisdiction,
@@ -656,16 +657,16 @@ export function registerRuleRoutes(
     };
   });
   // Which version applies to a jurisdiction on a date, and the versions from farther up the tree that it overrides (DE-9.4).
-  app.get('/api/rules/:id/resolved', async (req, reply) => {
+  app.get("/api/rules/:id/resolved", async (req, reply) => {
     d.need(req);
-    const id = (req.params as {id: string}).id;
+    const id = (req.params as { id: string }).id;
     const qs = req.query as {
       jurisdiction?: string;
       rulesInForceOn?: string;
     };
     const set = new RuleSet(await loadRuleRecords(d.db));
     try {
-      const {rule, overrides} = set.resolve(id, {
+      const { rule, overrides } = set.resolve(id, {
         rulesInForceOn: qs.rulesInForceOn ?? d.today(),
         jurisdiction: qs.jurisdiction,
       });
@@ -675,36 +676,36 @@ export function registerRuleRoutes(
           effectiveFrom: rule.effective.from,
           rule,
         },
-        overrides: overrides.map(o => ({
+        overrides: overrides.map((o) => ({
           jurisdiction: o.jurisdiction,
           effectiveFrom: o.effective.from,
           rule: o,
         })),
       };
     } catch (e) {
-      const err = e as {code?: string; message: string};
+      const err = e as { code?: string; message: string };
       return reply
         .status(404)
-        .send({error: err.code ?? 'no_rule', message: err.message});
+        .send({ error: err.code ?? "no_rule", message: err.message });
     }
   });
   // A rule's versions, each marked in force or not on rulesInForceOn (YYYY-MM-DD, default today), so a check of a past or future date gives a fixed answer.
-  app.get('/api/rules/:id', async (req, reply) => {
+  app.get("/api/rules/:id", async (req, reply) => {
     d.need(req);
-    const id = (req.params as {id: string}).id;
-    const qs = req.query as {rulesInForceOn?: string};
+    const id = (req.params as { id: string }).id;
+    const qs = req.query as { rulesInForceOn?: string };
     if (
       qs.rulesInForceOn !== undefined &&
       !/^\d{4}-\d{2}-\d{2}$/.test(qs.rulesInForceOn)
     )
       return reply.status(400).send({
-        error: 'bad_date',
-        message: 'Enter rulesInForceOn as a date: YYYY-MM-DD.',
+        error: "bad_date",
+        message: "Enter rulesInForceOn as a date: YYYY-MM-DD.",
       });
     const all = await loadRuleRecords(d.db);
     const set = new RuleSet(all);
     const rulesInForceOn = qs.rulesInForceOn ?? d.today();
-    const versions = set.versions(id).map(r => ({
+    const versions = set.versions(id).map((r) => ({
       ...r,
       inForce: inForce(r, rulesInForceOn),
       hash: hashState(r),
@@ -713,11 +714,11 @@ export function registerRuleRoutes(
     if (!versions.length)
       return reply
         .status(404)
-        .send({error: 'no_rule', message: `No rule "${id}"`});
-    return {id, versions};
+        .send({ error: "no_rule", message: `No rule "${id}"` });
+    return { id, versions };
   });
 
-  app.post('/api/rules/evaluate', async (req, reply) => {
+  app.post("/api/rules/evaluate", async (req, reply) => {
     d.need(req);
     const b = evalBody.parse(req.body);
     const set = new RuleSet(await loadRuleRecords(d.db));
@@ -725,7 +726,7 @@ export function registerRuleRoutes(
       return evaluate(
         set,
         b.facts,
-        {rulesInForceOn: b.rulesInForceOn, jurisdiction: b.jurisdiction},
+        { rulesInForceOn: b.rulesInForceOn, jurisdiction: b.jurisdiction },
         b.targets,
       );
     } catch (e) {
@@ -733,14 +734,14 @@ export function registerRuleRoutes(
         return reply.status(422).send({
           error: e.code,
           message: e.message,
-          detail: {ruleId: e.ruleId},
+          detail: { ruleId: e.ruleId },
         });
       throw e;
     }
   });
 
   // The State's standard utility allowance for a household on a date, with the rule that gave it. Says plainly when no State rule is in force.
-  app.post('/api/rules/utility-standard', async (req, reply) => {
+  app.post("/api/rules/utility-standard", async (req, reply) => {
     d.need(req);
     const b = utilityBody.parse(req.body);
     const set = new RuleSet(await loadRuleRecords(d.db));
@@ -757,7 +758,7 @@ export function registerRuleRoutes(
         return reply.status(422).send({
           error: e.code,
           message: e.message,
-          detail: {ruleId: e.ruleId},
+          detail: { ruleId: e.ruleId },
         });
       throw e;
     }

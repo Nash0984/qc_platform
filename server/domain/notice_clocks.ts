@@ -9,19 +9,19 @@
  * Data handled: per-case notice date, effective date and prior benefit amount, stored as plain values by case id; protection is the audit log and the database, not encryption here.
  * Access: `hearing:configure` to change the day counts; `hearing:manage` or `letter:send` to view them; `anchor` is called by other services that have already checked access.
  */
-import {randomUUID} from 'node:crypto';
-import {z} from 'zod';
-import type {Db} from '../db/client.js';
-import {one} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
-import {DomainError} from './errors.js';
-import {addDays, diffDays} from './deadlines.js';
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Db } from "../db/client.js";
+import { one } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import { DomainError } from "./errors.js";
+import { addDays, diffDays } from "./deadlines.js";
 
 const Ymd = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-10-14');
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-10-14");
 /** 7 CFR 273.15(g): a household is allowed to ask for a hearing on any action in the prior 90 days. */
 const FEDERAL_APPEAL_WINDOW_DAYS = 90;
 /** 7 CFR 273.13(a)(1): a notice of adverse action gives at least 10 days from the mailing date to the effective date. */
@@ -58,7 +58,7 @@ export const AnchorInput = z
     noticeDate: Ymd,
     effectiveDate: Ymd.optional(),
     priorBenefitCents: z.number().int().min(0).optional(),
-    source: z.enum(['state_system', 'letter', 'worker_entered']),
+    source: z.enum(["state_system", "letter", "worker_entered"]),
     letterId: z.string().uuid().optional(),
   })
   .strict();
@@ -94,13 +94,13 @@ export class NoticeClockService {
       max_continuances: number;
       updated_by: string | null;
       updated_at: Date;
-    }>(this.db, 'SELECT * FROM notice_settings WHERE agency_id=$1', [
+    }>(this.db, "SELECT * FROM notice_settings WHERE agency_id=$1", [
       this.cfg.agencyId,
     ]);
     if (!r)
       throw new DomainError(
-        'NOTICE_SETTINGS_NOT_CONFIGURED',
-        'Notice deadlines have not been configured for this agency.',
+        "NOTICE_SETTINGS_NOT_CONFIGURED",
+        "Notice deadlines have not been configured for this agency.",
         409,
       );
     return {
@@ -114,39 +114,39 @@ export class NoticeClockService {
   }
   async view(p: Principal): Promise<Clocks> {
     if (
-      p.kind !== 'human' ||
+      p.kind !== "human" ||
       !(
-        this.policy.has(p, 'hearing:manage') ||
-        this.policy.has(p, 'hearing:configure') ||
-        this.policy.has(p, 'letter:send')
+        this.policy.has(p, "hearing:manage") ||
+        this.policy.has(p, "hearing:configure") ||
+        this.policy.has(p, "letter:send")
       )
     )
       throw new DomainError(
-        'forbidden',
-        'You do not have permission to view notice settings. Ask your agency administrator.',
+        "forbidden",
+        "You do not have permission to view notice settings. Ask your agency administrator.",
         403,
       );
     return this.clocks();
   }
   async set(p: Principal, input: unknown): Promise<void> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'hearing:configure')) {
+    if (p.kind !== "human" || !this.policy.has(p, "hearing:configure")) {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: 'notice.settings.set',
-        resourceType: 'notice_settings',
+        action: "notice.settings.set",
+        resourceType: "notice_settings",
         resourceId: undefined,
-        outcome: 'deny',
+        outcome: "deny",
         detail: {},
       });
       throw new DomainError(
-        'forbidden',
-        'You do not have permission to change notice settings. Ask your agency administrator.',
+        "forbidden",
+        "You do not have permission to change notice settings. Ask your agency administrator.",
         403,
       );
     }
     const b = SettingsInput.parse(input);
-    const notify = await this.db.transaction(async tx => {
+    const notify = await this.db.transaction(async (tx) => {
       await tx.query(
         `INSERT INTO notice_settings
         (agency_id, appeal_window_days, aid_pending_days, advance_notice_days, final_action_days, compliance_days, max_continuances, updated_by)
@@ -174,10 +174,10 @@ export class NoticeClockService {
       return this.audit.appendIn(tx, {
         actorId: p.id,
         actorRoles: p.roles,
-        action: 'notice.settings.set',
-        resourceType: 'notice_settings',
+        action: "notice.settings.set",
+        resourceType: "notice_settings",
         resourceId: undefined,
-        outcome: 'success',
+        outcome: "success",
         detail: b,
       });
     });
@@ -200,7 +200,7 @@ export class NoticeClockService {
       diffDays(effectiveDate, noticeDate) < c.advanceNoticeDays
     )
       throw new DomainError(
-        'NOTICE_TOO_SHORT',
+        "NOTICE_TOO_SHORT",
         `The change cannot take effect before ${c.advanceNoticeDays} days after the notice date. Move the effective date to ${addDays(noticeDate, c.advanceNoticeDays)} or later.`,
         409,
       );
@@ -211,13 +211,13 @@ export class NoticeClockService {
    * Called by the system when an adverse letter is made, by an import from the State's system, or by a worker.
    */
   async anchor(
-    actor: {id: string; roles: string[]},
+    actor: { id: string; roles: string[] },
     input: unknown,
-  ): Promise<{id: string; created: boolean}> {
+  ): Promise<{ id: string; created: boolean }> {
     const b = AnchorInput.parse(input);
     await this.checkAdvance(b.noticeDate, b.effectiveDate);
     const id = randomUUID();
-    const r = await one<{id: string}>(
+    const r = await one<{ id: string }>(
       this.db,
       `INSERT INTO notice_anchors (id,agency_id,case_id,kind,notice_date,effective_date,prior_benefit_cents,source,letter_id,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
       ON CONFLICT (agency_id,case_id,kind,notice_date) DO NOTHING RETURNING id`,
@@ -238,19 +238,19 @@ export class NoticeClockService {
       await this.audit.append({
         actorId: actor.id,
         actorRoles: actor.roles,
-        action: 'notice.anchor',
-        resourceType: 'notice_anchor',
+        action: "notice.anchor",
+        resourceType: "notice_anchor",
         resourceId: id,
-        outcome: 'success',
-        detail: {kind: b.kind, source: b.source},
+        outcome: "success",
+        detail: { kind: b.kind, source: b.source },
       });
-      return {id, created: true};
+      return { id, created: true };
     }
-    const first = (await one<{id: string}>(
+    const first = (await one<{ id: string }>(
       this.db,
-      'SELECT id FROM notice_anchors WHERE agency_id=$1 AND case_id=$2 AND kind=$3 AND notice_date=$4',
+      "SELECT id FROM notice_anchors WHERE agency_id=$1 AND case_id=$2 AND kind=$3 AND notice_date=$4",
       [this.cfg.agencyId, b.caseId, b.kind, b.noticeDate],
     ))!;
-    return {id: first.id, created: false};
+    return { id: first.id, created: false };
   }
 }

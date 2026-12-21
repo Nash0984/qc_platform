@@ -8,24 +8,24 @@
  * Data handled: fabricated case calculations and source rule records only.
  * Access: none; tests do not write rule records.
  */
-import assert from 'node:assert/strict';
-import {test} from 'node:test';
-import {ruleSetFromSourceFiles} from '../server/rules/load.js';
-import {jawnarchCapturedAxioms} from '../server/rules/jawnarch_capture.js';
-import {snapCapturedAxiomFacts} from '../server/rules/captured_axioms.js';
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ruleSetFromSourceFiles } from "../server/rules/load.js";
+import { jawnarchCapturedAxioms } from "../server/rules/jawnarch_capture.js";
+import { snapCapturedAxiomFacts } from "../server/rules/captured_axioms.js";
 
 const baseRules = ruleSetFromSourceFiles();
 const scope = {
-  rulesInForceOn: '2026-10-01',
-  jurisdiction: 'IL',
+  rulesInForceOn: "2026-10-01",
+  jurisdiction: "IL",
 };
 
-test('SNAP gross and poverty facts retain monthly-cent units', () => {
+test("SNAP gross and poverty facts retain monthly-cent units", () => {
   const source = jawnarchCapturedAxioms().rules.find(
-    rule => rule.ruleId === 'fr_il_snap_bbce_165fpl',
+    (rule) => rule.ruleId === "fr_il_snap_bbce_165fpl",
   );
   if (!source?.proposal.available)
-    throw new Error('The dated Illinois SNAP source rule must be available.');
+    throw new Error("The dated Illinois SNAP source rule must be available.");
   const binding = snapCapturedAxiomFacts({
     rule: source.proposal.record,
     householdSize: 1,
@@ -39,19 +39,19 @@ test('SNAP gross and poverty facts retain monthly-cent units', () => {
   });
   assert.equal(binding.facts.monthlyGrossIncome, 166_000);
   assert.equal(binding.facts.federalPovertyLevel, 133_000);
-  assert.equal(binding.units.monthlyGrossIncome, 'whole cents per month');
+  assert.equal(binding.units.monthlyGrossIncome, "whole cents per month");
   assert.equal(
     binding.units.federalPovertyLevel,
-    'whole cents per month; QC net limit is the 100% poverty amount',
+    "whole cents per month; QC net limit is the 100% poverty amount",
   );
 });
 
-test('household-size tables use dated parameters and the per-member amount above eight', () => {
+test("household-size tables use dated parameters and the per-member amount above eight", () => {
   const source = jawnarchCapturedAxioms().rules.find(
-    rule => rule.ruleId === 'fr_ny_snap_bbce_tier_c_130fpl',
+    (rule) => rule.ruleId === "fr_ny_snap_bbce_tier_c_130fpl",
   );
   if (!source?.proposal.available)
-    throw new Error('The dated New York SNAP source rule must be available.');
+    throw new Error("The dated New York SNAP source rule must be available.");
   const binding = snapCapturedAxiomFacts({
     rule: source.proposal.record,
     householdSize: 10,
@@ -59,7 +59,7 @@ test('household-size tables use dated parameters and the per-member amount above
     grossMonthlyCents: 500_000,
     netMonthlyCents: 400_000,
     countableResourceCents: 0,
-    scope: {...scope, jurisdiction: 'NY'},
+    scope: { ...scope, jurisdiction: "NY" },
     rules: [...baseRules.all(), source.proposal.record],
     tree: baseRules.tree,
   });
@@ -67,13 +67,13 @@ test('household-size tables use dated parameters and the per-member amount above
   assert.equal(binding.facts.snapGrossIncomeLimitCents, 726_900);
   assert.equal(
     binding.units.snapGrossIncomeLimitCents,
-    'whole cents per month',
+    "whole cents per month",
   );
 });
 
-test('an absent countable-resource amount is not replaced with zero', () => {
+test("an absent countable-resource amount is not replaced with zero", () => {
   const source = jawnarchCapturedAxioms().rules.find(
-    rule => rule.ruleId === 'fr_ia_snap_resource_waived_bbce',
+    (rule) => rule.ruleId === "fr_ia_snap_resource_waived_bbce",
   );
   assert.ok(source);
   assert.equal(source.proposal.available, true);
@@ -88,5 +88,5 @@ test('an absent countable-resource amount is not replaced with zero', () => {
     rules: [...baseRules.all(), source.proposal.record],
     tree: baseRules.tree,
   });
-  assert.equal(Object.hasOwn(binding.facts, 'resourceCents'), false);
+  assert.equal(Object.hasOwn(binding.facts, "resourceCents"), false);
 });

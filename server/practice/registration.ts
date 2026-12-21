@@ -8,42 +8,42 @@
  * @remarks Data handled: email, hashed single-use challenges and hashed passwords; no secrets logged.
  * Access: explicit deployment opt-in, email ownership and normal password/passkey sign-in.
  */
-import {createHmac, randomUUID} from 'node:crypto';
-import nodemailer from 'nodemailer';
-import {z} from 'zod';
-import {AuthError} from '../auth/service.js';
+import { createHmac, randomUUID } from "node:crypto";
+import nodemailer from "nodemailer";
+import { z } from "zod";
+import { AuthError } from "../auth/service.js";
 import {
   checkPasswordPolicy,
   hashPassword,
   sha256,
   token,
-} from '../auth/crypto.js';
-import {currentPasswordMinimum} from '../auth/password_minimum.js';
-import {checkOutbound} from '../outbound.js';
+} from "../auth/crypto.js";
+import { currentPasswordMinimum } from "../auth/password_minimum.js";
+import { checkOutbound } from "../outbound.js";
 import {
   resendApiEndpoint,
   sendResendEmail,
-} from '../domain/notify/resend_email.js';
-import type {Hub} from '../routes/hub.js';
+} from "../domain/notify/resend_email.js";
+import type { Hub } from "../routes/hub.js";
 import {
   PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES,
   PRACTICE_EMAIL_REQUEST_COOLDOWN_MINUTES,
-} from '../../shared/practice.js';
+} from "../../shared/practice.js";
 
 const receipt = {
   ok: true,
   message:
-    'If this address can register, a verification email will arrive shortly. Check your inbox and spam folder. Existing account holders should sign in.',
+    "If this address can register, a verification email will arrive shortly. Check your inbox and spam folder. Existing account holders should sign in.",
 };
 const resetReceipt = {
   ok: true,
   message:
-    'If this address can recover a private practice account, a reset email will arrive shortly. Check your inbox and spam folder.',
+    "If this address can recover a private practice account, a reset email will arrive shortly. Check your inbox and spam folder.",
 };
 const codeSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 export function registerPracticeRegistration(h: Hub) {
-  const {app, d, audit} = h;
+  const { app, d, audit } = h;
   const configured = () =>
     !!d.practiceEmail ||
     ((Boolean(process.env.RESEND_API_KEY) || Boolean(process.env.SMTP_URL)) &&
@@ -52,8 +52,8 @@ export function registerPracticeRegistration(h: Hub) {
   const requireEnabled = () => {
     if (!enabled())
       throw new AuthError(
-        'registration_closed',
-        'Visitor registration is not enabled on this service.',
+        "registration_closed",
+        "Visitor registration is not enabled on this service.",
         404,
       );
   };
@@ -64,7 +64,7 @@ export function registerPracticeRegistration(h: Hub) {
       ? nodemailer.createTransport({
           url: process.env.SMTP_URL,
           requireTLS: true,
-          tls: {rejectUnauthorized: true},
+          tls: { rejectUnauthorized: true },
           connectionTimeout: 10_000,
           socketTimeout: 15_000,
         })
@@ -76,7 +76,7 @@ export function registerPracticeRegistration(h: Hub) {
     text: string,
   ) => {
     if (d.practiceEmail)
-      return d.practiceEmail.send(email, code, {subject, text});
+      return d.practiceEmail.send(email, code, { subject, text });
     if (process.env.RESEND_API_KEY) {
       await sendResendEmail({
         apiKey: process.env.RESEND_API_KEY,
@@ -97,40 +97,44 @@ export function registerPracticeRegistration(h: Hub) {
       text,
     });
   };
-  app.addHook('onClose', (_instance, done) => {
+  app.addHook("onClose", (_instance, done) => {
     mail?.close();
     done();
   });
   /** The length a new or changed password needs now (the owner's saved value, or the setting). */
   const minLength = () =>
     currentPasswordMinimum(d.db, d.cfg.agencyId, d.cfg.auth.password.minLength);
-  app.get('/api/auth/practice/config', {config: {public: true}}, async () => ({
-    enabled: enabled(),
-    available: enabled() && configured(),
-    passwordMinLength: await minLength(),
-  }));
+  app.get(
+    "/api/auth/practice/config",
+    { config: { public: true } },
+    async () => ({
+      enabled: enabled(),
+      available: enabled() && configured(),
+      passwordMinLength: await minLength(),
+    }),
+  );
   app.post(
-    '/api/auth/practice/request',
+    "/api/auth/practice/request",
     {
-      config: {public: true, rateLimit: {max: 5, timeWindow: '1 hour'}},
+      config: { public: true, rateLimit: { max: 5, timeWindow: "1 hour" } },
     },
-    async req => {
+    async (req) => {
       requireEnabled();
       if (req.sess)
         throw new AuthError(
-          'already_signed_in',
-          'Sign out before registering another account.',
+          "already_signed_in",
+          "Sign out before registering another account.",
           409,
         );
-      const {email: raw} = z
-        .object({email: z.string().trim().max(254).email()})
+      const { email: raw } = z
+        .object({ email: z.string().trim().max(254).email() })
         .strict()
         .parse(req.body);
       const email = raw.toLowerCase();
       if (!configured())
         throw new AuthError(
-          'email_unavailable',
-          'Verification email is not configured. Contact the service operator; no account was created.',
+          "email_unavailable",
+          "Verification email is not configured. Contact the service operator; no account was created.",
           503,
         );
       const code = token(32);
@@ -155,10 +159,10 @@ export function registerPracticeRegistration(h: Hub) {
       if (!challenge.rows.length) return receipt;
       try {
         const base = new URL(d.baseUrl);
-        base.pathname = '/';
-        base.search = '';
+        base.pathname = "/";
+        base.search = "";
         base.hash = `/register/verify/${code}`;
-        const subject = 'Verify your QC Platform practice account';
+        const subject = "Verify your QC Platform practice account";
         const text = `You requested a private practice account on ${d.cfg.brand.product}.\n\nOpen ${base.href}\n\nOr paste this verification code into the registration screen:\n${code}\n\nThis code expires in ${PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES} minutes and works once. It confirms your email only; it does not sign you in or change an existing account. If you already have an account, sign in instead. If you did not request this, ignore this email.`;
         await sendEmail(email, code, subject, text);
       } catch {
@@ -173,43 +177,46 @@ export function registerPracticeRegistration(h: Hub) {
           ],
         );
         await audit.append({
-          action: 'practice.email',
-          outcome: 'failure',
-          detail: {reason: 'delivery_failed'},
+          action: "practice.email",
+          outcome: "failure",
+          detail: { reason: "delivery_failed" },
         });
         throw new AuthError(
-          'email_delivery_failed',
-          'The verification email could not be sent. Try again shortly; no account was created.',
+          "email_delivery_failed",
+          "The verification email could not be sent. Try again shortly; no account was created.",
           503,
         );
       }
       await audit.append({
-        action: 'practice.email',
-        outcome: 'success',
-        detail: {channel: 'email'},
+        action: "practice.email",
+        outcome: "success",
+        detail: { channel: "email" },
       });
       return receipt;
     },
   );
   app.post(
-    '/api/auth/practice/verify',
+    "/api/auth/practice/verify",
     {
-      config: {public: true, rateLimit: {max: 10, timeWindow: '15 minutes'}},
+      config: {
+        public: true,
+        rateLimit: { max: 10, timeWindow: "15 minutes" },
+      },
     },
-    async req => {
+    async (req) => {
       requireEnabled();
       if (req.sess)
         throw new AuthError(
-          'already_signed_in',
-          'Sign out before registering another account.',
+          "already_signed_in",
+          "Sign out before registering another account.",
           409,
         );
       const body = z
-        .object({token: codeSchema, password: z.string().min(1).max(256)})
+        .object({ token: codeSchema, password: z.string().min(1).max(256) })
         .strict()
         .parse(req.body);
-      const existing = await d.db.query<{email: string}>(
-        'SELECT email FROM practice_email_challenges WHERE agency_id=$1 AND token_hash=$2 AND consumed_at IS NULL AND expires_at>now()',
+      const existing = await d.db.query<{ email: string }>(
+        "SELECT email FROM practice_email_challenges WHERE agency_id=$1 AND token_hash=$2 AND consumed_at IS NULL AND expires_at>now()",
         [d.cfg.agencyId, sha256(body.token)],
       );
       const email = existing.rows[0]?.email;
@@ -223,15 +230,15 @@ export function registerPracticeRegistration(h: Hub) {
         d.cfg.auth.password.denyCommon,
       );
       if (problems.length)
-        throw new AuthError('weak_password', problems.join('; '), 400);
+        throw new AuthError("weak_password", problems.join("; "), 400);
       const hash = await hashPassword(
         body.password,
         d.cfg.auth.password.pbkdf2Iterations,
       );
       const id = randomUUID();
-      const notify = await d.db.transaction(async tx => {
+      const notify = await d.db.transaction(async (tx) => {
         const claimed = await tx.query(
-          'UPDATE practice_email_challenges SET consumed_at=now() WHERE agency_id=$1 AND token_hash=$2 AND consumed_at IS NULL AND expires_at>now() RETURNING email',
+          "UPDATE practice_email_challenges SET consumed_at=now() WHERE agency_id=$1 AND token_hash=$2 AND consumed_at IS NULL AND expires_at>now() RETURNING email",
           [d.cfg.agencyId, sha256(body.token)],
         );
         if (!claimed.rows.length) throw invalidCode();
@@ -242,7 +249,7 @@ export function registerPracticeRegistration(h: Hub) {
         );
         if (!created.rows.length) throw invalidCode();
         await tx.query(
-          'INSERT INTO practice_accounts (user_id,agency_id) VALUES ($1,$2)',
+          "INSERT INTO practice_accounts (user_id,agency_id) VALUES ($1,$2)",
           [id, d.cfg.agencyId],
         );
         await tx.query(
@@ -251,47 +258,47 @@ export function registerPracticeRegistration(h: Hub) {
         );
         return audit.appendIn(tx, {
           actorId: id,
-          action: 'practice.register',
-          outcome: 'success',
-          resourceType: 'user',
+          action: "practice.register",
+          outcome: "success",
+          resourceType: "user",
           resourceId: id,
-          detail: {verified: true},
+          detail: { verified: true },
         });
       });
       notify();
-      return {ok: true};
+      return { ok: true };
     },
   );
   const requirePasswordRecoveryEnabled = () => {
-    if (d.cfg.auth.practiceRegistration || d.cfg.auth.localSignIn === 'demo')
+    if (d.cfg.auth.practiceRegistration || d.cfg.auth.localSignIn === "demo")
       return;
     throw new AuthError(
-      'password_reset_disabled',
-      'Local password recovery is not enabled on this deployment. Sign in through your agency identity provider.',
+      "password_reset_disabled",
+      "Local password recovery is not enabled on this deployment. Sign in through your agency identity provider.",
       404,
     );
   };
-  const requestReset = async (req: {body: unknown}) => {
+  const requestReset = async (req: { body: unknown }) => {
     requirePasswordRecoveryEnabled();
-    const {email: raw} = z
-      .object({email: z.string().trim().max(254).email()})
+    const { email: raw } = z
+      .object({ email: z.string().trim().max(254).email() })
       .strict()
       .parse(req.body);
     const email = raw.toLowerCase();
     if (!configured())
       throw new AuthError(
-        'email_unavailable',
-        'Password recovery email is not configured. Contact the platform administrator.',
+        "email_unavailable",
+        "Password recovery email is not configured. Contact the platform administrator.",
         503,
       );
-    const emailKey = createHmac('sha256', d.key)
-      .update('practice-password-reset\0')
+    const emailKey = createHmac("sha256", d.key)
+      .update("practice-password-reset\0")
       .update(email)
-      .digest('hex');
+      .digest("hex");
     const code = token(32);
     // Eligible local accounts: active human accounts with a local password
     // provisioned locally (never agency OIDC/SAML/SCIM federated accounts, break-glass, or software_owner).
-    const user = await d.db.query<{id: string}>(
+    const user = await d.db.query<{ id: string }>(
       `SELECT u.id FROM users u
        WHERE u.agency_id=$1
          AND lower(u.email)=$2
@@ -325,10 +332,10 @@ export function registerPracticeRegistration(h: Hub) {
     );
     if (!claimed.rows.length) return resetReceipt;
     const base = new URL(d.baseUrl);
-    base.pathname = '/';
-    base.search = '';
+    base.pathname = "/";
+    base.search = "";
     base.hash = `/password-reset/${code}`;
-    const subject = 'Reset your QC Platform password';
+    const subject = "Reset your QC Platform password";
     const text = `Someone requested a password reset for a local QC Platform account associated with this address.\n\nIf you requested this and your address belongs to a local account, open this one-time link:\n${base.href}\n\nThe link expires in ${PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES} minutes and works once. Agency-managed single sign-on accounts are not changed by this link. If you did not request this, ignore this email. QC Platform staff will never ask for your password.`;
     try {
       await sendEmail(email, code, subject, text);
@@ -345,24 +352,24 @@ export function registerPracticeRegistration(h: Hub) {
         ],
       );
       await audit.append({
-        action: 'practice.password_reset.email',
-        outcome: 'failure',
-        detail: {reason: 'delivery_failed'},
+        action: "practice.password_reset.email",
+        outcome: "failure",
+        detail: { reason: "delivery_failed" },
       });
       throw new AuthError(
-        'email_delivery_failed',
-        'The recovery email could not be sent. Try again shortly.',
+        "email_delivery_failed",
+        "The recovery email could not be sent. Try again shortly.",
         503,
       );
     }
     await audit.append({
-      action: 'practice.password_reset.email',
-      outcome: 'success',
-      detail: {channel: 'email'},
+      action: "practice.password_reset.email",
+      outcome: "success",
+      detail: { channel: "email" },
     });
     return resetReceipt;
   };
-  const completeReset = async (req: {body: unknown}) => {
+  const completeReset = async (req: { body: unknown }) => {
     requirePasswordRecoveryEnabled();
     const body = z
       .object({
@@ -371,7 +378,7 @@ export function registerPracticeRegistration(h: Hub) {
       })
       .strict()
       .parse(req.body);
-    const match = await d.db.query<{id: string; email: string}>(
+    const match = await d.db.query<{ id: string; email: string }>(
       `SELECT u.id,u.email
        FROM practice_password_reset_challenges r
        JOIN users u ON u.id=r.user_id AND u.agency_id=r.agency_id
@@ -393,12 +400,12 @@ export function registerPracticeRegistration(h: Hub) {
       d.cfg.auth.password.denyCommon,
     );
     if (problems.length)
-      throw new AuthError('weak_password', problems.join('; '), 400);
+      throw new AuthError("weak_password", problems.join("; "), 400);
     const passwordHash = await hashPassword(
       body.password,
       d.cfg.auth.password.pbkdf2Iterations,
     );
-    const result = await d.db.transaction(async tx => {
+    const result = await d.db.transaction(async (tx) => {
       const claimed = await tx.query(
         `UPDATE practice_password_reset_challenges
          SET consumed_at=now()
@@ -408,7 +415,7 @@ export function registerPracticeRegistration(h: Hub) {
         [d.cfg.agencyId, sha256(body.token), account.id],
       );
       if (!claimed.rows.length) throw invalidResetCode();
-      const changed = await tx.query<{email: string}>(
+      const changed = await tx.query<{ email: string }>(
         `UPDATE users SET password_hash=$2, must_change_password=false,
            failed_attempts=0, locked_until=NULL, last_failed_at=NULL,
            updated_at=now()
@@ -424,18 +431,18 @@ export function registerPracticeRegistration(h: Hub) {
         [d.cfg.agencyId, account.id],
       );
       await tx.query(
-        'UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
+        "UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",
         [account.id],
       );
       return {
         email: changed.rows[0].email,
         notify: await audit.appendIn(tx, {
           actorId: account.id,
-          action: 'practice.password_reset',
-          outcome: 'success',
-          resourceType: 'user',
+          action: "practice.password_reset",
+          outcome: "success",
+          resourceType: "user",
           resourceId: account.id,
-          detail: {scheme: 'pbkdf2-sha512', sessionsRevoked: true},
+          detail: { scheme: "pbkdf2-sha512", sessionsRevoked: true },
         }),
       };
     });
@@ -444,42 +451,42 @@ export function registerPracticeRegistration(h: Hub) {
     try {
       await sendEmail(
         result.email,
-        '',
-        'Your QC Platform password was changed',
-        'The password for your local QC Platform account was changed. If you did not make this change, contact the platform administrator. Your existing sign-in sessions have ended.',
+        "",
+        "Your QC Platform password was changed",
+        "The password for your local QC Platform account was changed. If you did not make this change, contact the platform administrator. Your existing sign-in sessions have ended.",
       );
     } catch {
       notificationSent = false;
       await audit.append({
         actorId: account.id,
-        action: 'practice.password_reset.notice',
-        outcome: 'failure',
-        detail: {reason: 'delivery_failed'},
+        action: "practice.password_reset.notice",
+        outcome: "failure",
+        detail: { reason: "delivery_failed" },
       });
     }
-    return {ok: true, notificationSent};
+    return { ok: true, notificationSent };
   };
   const resetRequestOptions = (operationId: string, summary: string) => ({
     config: {
       public: true,
-      rateLimit: {max: 5, timeWindow: '1 hour'},
+      rateLimit: { max: 5, timeWindow: "1 hour" },
       openapiBody: z
-        .object({email: z.string().trim().email().max(254)})
+        .object({ email: z.string().trim().email().max(254) })
         .strict(),
     },
     schema: {
-      tags: ['auth'],
+      tags: ["auth"],
       operationId,
       summary,
       response: {
-        200: z.object({ok: z.literal(true), message: z.string()}),
+        200: z.object({ ok: z.literal(true), message: z.string() }),
       },
     },
   });
   const resetCompleteOptions = (operationId: string, summary: string) => ({
     config: {
       public: true,
-      rateLimit: {max: 10, timeWindow: '15 minutes'},
+      rateLimit: { max: 10, timeWindow: "15 minutes" },
       openapiBody: z
         .object({
           token: codeSchema,
@@ -488,7 +495,7 @@ export function registerPracticeRegistration(h: Hub) {
         .strict(),
     },
     schema: {
-      tags: ['auth'],
+      tags: ["auth"],
       operationId,
       summary,
       response: {
@@ -500,18 +507,18 @@ export function registerPracticeRegistration(h: Hub) {
     },
   });
   app.post(
-    '/api/auth/password-reset/request',
+    "/api/auth/password-reset/request",
     resetRequestOptions(
-      'auth.requestPasswordReset',
-      'Request a password-reset link for a local account',
+      "auth.requestPasswordReset",
+      "Request a password-reset link for a local account",
     ),
     requestReset,
   );
   app.post(
-    '/api/auth/password-reset/complete',
+    "/api/auth/password-reset/complete",
     resetCompleteOptions(
-      'auth.completePasswordReset',
-      'Set a new password for a local account using a one-time email link',
+      "auth.completePasswordReset",
+      "Set a new password for a local account using a one-time email link",
     ),
     completeReset,
   );
@@ -519,16 +526,16 @@ export function registerPracticeRegistration(h: Hub) {
 
 function invalidCode() {
   return new AuthError(
-    'invalid_verification',
-    'This verification code is invalid, expired, already used, or no longer eligible. Request a new email or sign in to your existing account.',
+    "invalid_verification",
+    "This verification code is invalid, expired, already used, or no longer eligible. Request a new email or sign in to your existing account.",
     400,
   );
 }
 
 function invalidResetCode() {
   return new AuthError(
-    'invalid_password_reset',
-    'This password-reset link is invalid, expired, already used, or no longer eligible.',
+    "invalid_password_reset",
+    "This password-reset link is invalid, expired, already used, or no longer eligible.",
     400,
   );
 }

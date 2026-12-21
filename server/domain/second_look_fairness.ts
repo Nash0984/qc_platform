@@ -13,10 +13,10 @@ import type {
   LabelledCase,
   BacktestResult,
   Interval,
-} from './second_look_backtest.js';
-import {wilson} from './second_look_backtest.js';
-import {secondLookIndexed, type RuleIndex} from './second_look_rules.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+} from "./second_look_backtest.js";
+import { wilson } from "./second_look_backtest.js";
+import { secondLookIndexed, type RuleIndex } from "./second_look_rules.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 export const MIN_GROUP_DEFAULT = 30;
 /** Minimum errors (or flags) on each side before recall (or precision) is compared. */
@@ -66,8 +66,8 @@ export function fisherP(
 /** Holm step-down correction: each p-value is adjusted for the number of tests actually run, so the chance of any false alarm across the whole report stays at alpha. Null entries are left null and not counted. */
 export function holmAdjust(ps: (number | null)[]): (number | null)[] {
   const order = ps
-    .map((p, i) => ({p, i}))
-    .filter((x): x is {p: number; i: number} => x.p !== null)
+    .map((p, i) => ({ p, i }))
+    .filter((x): x is { p: number; i: number } => x.p !== null)
     .sort((a, b) => a.p - b.p);
   const m = order.length;
   const out: (number | null)[] = ps.map(() => null);
@@ -93,7 +93,7 @@ export interface GroupRow {
   falseFlagRate: Interval;
   /** This group's share of all flags: the review burden it carries. */
   burdenShare: number | null;
-  status: 'ok' | 'insufficient_data';
+  status: "ok" | "insufficient_data";
 }
 export interface MeasureComparison {
   /** Difference between this group and all other scored cases, as a fraction (0.05 = 5 percentage points). Null when a side has too few cases to measure. */
@@ -137,23 +137,23 @@ export interface FairnessReport {
 
 /** Smallest difference that counts: 5 percentage points. */
 export const MIN_DIFFERENCE_DEFAULT = 0.05;
-const UNGROUPED = '(no group recorded)';
+const UNGROUPED = "(no group recorded)";
 
 export function fairnessReport(
   cases: readonly LabelledCase[],
   idx: RuleIndex,
   groupName: string,
-  opts: {minGroup?: number; minDifference?: number} = {},
+  opts: { minGroup?: number; minDifference?: number } = {},
 ): FairnessReport {
   const minGroup = opts.minGroup ?? MIN_GROUP_DEFAULT;
   const minDifference = opts.minDifference ?? MIN_DIFFERENCE_DEFAULT;
   if (!Number.isInteger(minGroup) || minGroup < 1)
     throw new RangeError(
-      'minimum group size must be a whole number of at least 1',
+      "minimum group size must be a whole number of at least 1",
     );
   if (!(minDifference >= 0 && minDifference < 1))
     throw new RangeError(
-      'minimum difference must be a fraction from 0 up to 1',
+      "minimum difference must be a fraction from 0 up to 1",
     );
   interface Acc {
     n: number;
@@ -178,16 +178,16 @@ export function fairnessReport(
       c.groups && Object.hasOwn(c.groups, groupName)
         ? c.groups[groupName]
         : undefined;
-    if (raw === undefined || raw === null || raw === '') nUngrouped += 1;
-    const g = raw === undefined || raw === null || raw === '' ? UNGROUPED : raw;
+    if (raw === undefined || raw === null || raw === "") nUngrouped += 1;
+    const g = raw === undefined || raw === null || raw === "" ? UNGROUPED : raw;
     const a = acc.get(g) ?? empty();
     a.n += 1;
     const s = secondLookIndexed(idx, c.features);
-    if (s.status === 'unavailable') a.unavail += 1;
+    if (s.status === "unavailable") a.unavail += 1;
     else {
       a.scored += 1;
       if (c.error) a.errors += 1;
-      if (s.status === 'flagged') {
+      if (s.status === "flagged") {
         a.flagged += 1;
         if (c.error) a.flaggedErrors += 1;
       }
@@ -196,7 +196,7 @@ export function fairnessReport(
   }
   const totalFlags = [...acc.values()].reduce((s, a) => s + a.flagged, 0);
   const names = [...acc.keys()].sort(comparePaths);
-  const rows: GroupRow[] = names.map(g => {
+  const rows: GroupRow[] = names.map((g) => {
     const a = acc.get(g)!;
     const clean = a.scored - a.errors,
       falseFlags = a.flagged - a.flaggedErrors;
@@ -212,12 +212,12 @@ export function fairnessReport(
       recall: wilson(a.flaggedErrors, a.errors),
       falseFlagRate: wilson(falseFlags, clean),
       burdenShare: totalFlags ? a.flagged / totalFlags : null,
-      status: g !== UNGROUPED && a.n >= minGroup ? 'ok' : 'insufficient_data',
+      status: g !== UNGROUPED && a.n >= minGroup ? "ok" : "insufficient_data",
     };
   });
   // Only real groups of at least minGroup cases are compared. Cases with no group are shown, never compared: they are not a group.
   const okNames = names.filter(
-    g => g !== UNGROUPED && acc.get(g)!.n >= minGroup,
+    (g) => g !== UNGROUPED && acc.get(g)!.n >= minGroup,
   );
   const total = [...acc.entries()]
     .filter(([g]) => g !== UNGROUPED)
@@ -241,7 +241,7 @@ export function fairnessReport(
     difference: number | null;
     p: number | null;
   }
-  const raw = okNames.map(g => {
+  const raw = okNames.map((g) => {
     const a = acc.get(g)!;
     const r = {
       n: total.n - a.n,
@@ -265,7 +265,7 @@ export function fairnessReport(
             difference: sub(rate(aFalse, aClean), rate(rFalse, rClean)),
             p: fisherP(aFalse, aClean, rFalse, rClean),
           }
-        : {difference: null, p: null};
+        : { difference: null, p: null };
     const recall: Raw = enoughErrors
       ? {
           difference: sub(
@@ -274,7 +274,7 @@ export function fairnessReport(
           ),
           p: fisherP(a.flaggedErrors, a.errors, r.flaggedErrors, r.errors),
         }
-      : {difference: null, p: null};
+      : { difference: null, p: null };
     const precision: Raw = enoughFlags
       ? {
           difference: sub(
@@ -283,15 +283,15 @@ export function fairnessReport(
           ),
           p: fisherP(a.flaggedErrors, a.flagged, r.flaggedErrors, r.flagged),
         }
-      : {difference: null, p: null};
+      : { difference: null, p: null };
     const unavailable: Raw = {
       difference: sub(rate(a.unavail, a.n), rate(r.unavail, r.n)),
       p: fisherP(a.unavail, a.n, r.unavail, r.n),
     };
-    return {g, falseFlag, recall, precision, unavailable};
+    return { g, falseFlag, recall, precision, unavailable };
   });
   const adjusted = holmAdjust(
-    raw.flatMap(x => [
+    raw.flatMap((x) => [
       x.falseFlag.p,
       x.recall.p,
       x.precision.p,
@@ -329,29 +329,29 @@ export function fairnessReport(
   const findings: string[] = [];
   if (nUngrouped)
     findings.push(
-      `${nUngrouped} ${nUngrouped === 1 ? 'case has' : 'cases have'} no ${groupName} recorded. They are shown and not compared.`,
+      `${nUngrouped} ${nUngrouped === 1 ? "case has" : "cases have"} no ${groupName} recorded. They are shown and not compared.`,
     );
   for (const r of rows)
-    if (r.group !== UNGROUPED && r.status === 'insufficient_data')
+    if (r.group !== UNGROUPED && r.status === "insufficient_data")
       findings.push(
         `${r.group}: only ${r.n} cases, below the minimum of ${minGroup}; not compared.`,
       );
   for (const c of comparisons) {
     if (c.falseFlag.flagged)
       findings.push(
-        `${c.group}: households with no error are flagged ${pts(c.falseFlag.difference)} ${c.falseFlag.difference! > 0 ? 'more' : 'less'} often than other groups. They carry ${c.falseFlag.difference! > 0 ? 'more' : 'less'} of the extra review.`,
+        `${c.group}: households with no error are flagged ${pts(c.falseFlag.difference)} ${c.falseFlag.difference! > 0 ? "more" : "less"} often than other groups. They carry ${c.falseFlag.difference! > 0 ? "more" : "less"} of the extra review.`,
       );
     if (c.recall.flagged)
       findings.push(
-        `${c.group}: the list finds ${pts(c.recall.difference)} ${c.recall.difference! > 0 ? 'more' : 'fewer'} of this group's errors than of other groups' errors.`,
+        `${c.group}: the list finds ${pts(c.recall.difference)} ${c.recall.difference! > 0 ? "more" : "fewer"} of this group's errors than of other groups' errors.`,
       );
     if (c.precision.flagged)
       findings.push(
-        `${c.group}: a flag in this group is ${pts(c.precision.difference)} ${c.precision.difference! > 0 ? 'more' : 'less'} often a real error than in other groups.`,
+        `${c.group}: a flag in this group is ${pts(c.precision.difference)} ${c.precision.difference! > 0 ? "more" : "less"} often a real error than in other groups.`,
       );
     if (c.unavailable.flagged)
       findings.push(
-        `${c.group}: ${pts(c.unavailable.difference)} ${c.unavailable.difference! > 0 ? 'more' : 'fewer'} of this group's cases cannot be scored than in other groups.`,
+        `${c.group}: ${pts(c.unavailable.difference)} ${c.unavailable.difference! > 0 ? "more" : "fewer"} of this group's cases cannot be scored than in other groups.`,
       );
   }
   return {
@@ -368,7 +368,7 @@ export function fairnessReport(
   };
 }
 
-const DEFAULT_LIFT_Z = {alpha: 1.6449, power: 0.8416};
+const DEFAULT_LIFT_Z = { alpha: 1.6449, power: 0.8416 };
 
 /** Flagged cases needed to show that precision beats the base error rate by the given factor (one-sided, normal approximation). Recorded in the promotion policy so the minimum sample has a stated basis. */
 export function minFlaggedForLift(
@@ -379,7 +379,7 @@ export function minFlaggedForLift(
   const p1 = baseRate * lift;
   if (!(baseRate > 0 && baseRate < 1) || !(lift > 1) || p1 >= 1)
     throw new RangeError(
-      'needs 0 < base rate < 1 and a lift above 1 that keeps precision below 1',
+      "needs 0 < base rate < 1 and a lift above 1 that keeps precision below 1",
     );
   const n =
     ((z.alpha * Math.sqrt(baseRate * (1 - baseRate)) +
@@ -408,18 +408,18 @@ export interface PromotionEvidence {
   /** The latest year held out, scored separately. */
   holdout: BacktestResult | null;
   fairness: FairnessReport | null;
-  health: {labelled: number; rollingPrecision: number | null} | null;
+  health: { labelled: number; rollingPrecision: number | null } | null;
   preparedBy: string;
   approverId: string;
 }
 export interface Gate {
   id:
-    | 'sample'
-    | 'accuracy'
-    | 'availability'
-    | 'holdout'
-    | 'health'
-    | 'separation';
+    | "sample"
+    | "accuracy"
+    | "availability"
+    | "holdout"
+    | "health"
+    | "separation";
   pass: boolean;
   detail: string;
 }
@@ -428,38 +428,38 @@ export interface Gate {
 export function evaluatePromotion(
   ev: PromotionEvidence,
   policy: PromotionPolicy,
-  options: {soloOwnerApproval?: boolean} = {},
-): {pass: boolean; gates: Gate[]} {
+  options: { soloOwnerApproval?: boolean } = {},
+): { pass: boolean; gates: Gate[] } {
   const b = ev.holdout ?? ev.backtest;
   const pct = (x: number | null) =>
-    x === null ? 'n/a' : `${(x * 100).toFixed(1)}%`;
+    x === null ? "n/a" : `${(x * 100).toFixed(1)}%`;
   const gates: Gate[] = [];
   gates.push({
-    id: 'sample',
+    id: "sample",
     pass: b.nScored >= policy.minScored && b.nFlagged >= policy.minFlagged,
     detail: `${b.nScored} scored (need ${policy.minScored}) and ${b.nFlagged} flagged (need ${policy.minFlagged})`,
   });
   const liftOk = b.liftLow !== null && b.liftLow >= policy.minLiftLow;
   gates.push({
-    id: 'accuracy',
+    id: "accuracy",
     pass: liftOk,
-    detail: `precision ${pct(b.precision.estimate)} (95% low ${pct(b.precision.low)}) against base rate ${pct(b.baseRate.estimate)}; lift low end ${b.liftLow === null ? 'n/a' : b.liftLow.toFixed(2)} (need ${policy.minLiftLow})`,
+    detail: `precision ${pct(b.precision.estimate)} (95% low ${pct(b.precision.low)}) against base rate ${pct(b.baseRate.estimate)}; lift low end ${b.liftLow === null ? "n/a" : b.liftLow.toFixed(2)} (need ${policy.minLiftLow})`,
   });
   const unShare = b.nCases ? b.nUnavailable / b.nCases : 1;
   gates.push({
-    id: 'availability',
+    id: "availability",
     pass: b.nCases > 0 && unShare <= policy.maxUnavailableShare,
     detail: `${pct(unShare)} of cases could not be scored (limit ${pct(policy.maxUnavailableShare)})`,
   });
   gates.push({
-    id: 'holdout',
+    id: "holdout",
     pass: ev.holdout !== null,
     detail: ev.holdout
       ? `evaluated on a held-out year (${ev.holdout.nCases} cases)`
-      : 'no held-out year: the back-test was run on the data the list was judged on',
+      : "no held-out year: the back-test was run on the data the list was judged on",
   });
   let hOk = true;
-  let hDetail = 'not required (first activation)';
+  let hDetail = "not required (first activation)";
   if (policy.requireHealth) {
     const h = ev.health;
     const base = ev.backtest.precision.estimate;
@@ -470,22 +470,22 @@ export function evaluatePromotion(
       base !== null &&
       h.rollingPrecision >= base - policy.healthTolerance;
     hDetail = !h
-      ? 'no labelled production results'
+      ? "no labelled production results"
       : `${h.labelled} labelled; rolling precision ${pct(h.rollingPrecision)} against ${pct(base)} in the back-test`;
   }
-  gates.push({id: 'health', pass: hOk, detail: hDetail});
+  gates.push({ id: "health", pass: hOk, detail: hDetail });
   gates.push({
-    id: 'separation',
+    id: "separation",
     pass:
       !!ev.preparedBy &&
       !!ev.approverId &&
       (ev.preparedBy !== ev.approverId || !!options.soloOwnerApproval),
     detail:
       options.soloOwnerApproval && ev.preparedBy === ev.approverId
-        ? 'explicit solo software-owner approval; not an independent review'
+        ? "explicit solo software-owner approval; not an independent review"
         : ev.preparedBy === ev.approverId
-          ? 'the approver prepared this evidence'
-          : 'approver differs from preparer',
+          ? "the approver prepared this evidence"
+          : "approver differs from preparer",
   });
-  return {pass: gates.every(g => g.pass), gates};
+  return { pass: gates.every((g) => g.pass), gates };
 }

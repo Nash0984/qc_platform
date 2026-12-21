@@ -15,21 +15,21 @@
  * each worker from the loaded eligibility-system extract or from a list the QA lead uploads, never a case in the QC sample list (any sample month, checked again at the draw).
  * Each draw keeps its seed and the count it used, so it can be repeated and audited. Changing the count changes the next draw only.
  */
-import {createHash, randomBytes, randomUUID} from 'node:crypto';
-import {z} from 'zod';
-import type {Db} from '../db/client.js';
-import {one, q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
-import {caseKeyOf} from '../iee/mapping.js';
-import {DomainError} from './errors.js';
-import {stageMarks} from './stages.js';
-import {sampledCaseKeys} from './sample_wall.js';
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Db } from "../db/client.js";
+import { one, q } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import { caseKeyOf } from "../iee/mapping.js";
+import { DomainError } from "./errors.js";
+import { stageMarks } from "./stages.js";
+import { sampledCaseKeys } from "./sample_wall.js";
 
 const Period = z
   .string()
-  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use year-month, for example 2026-10');
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use year-month, for example 2026-10");
 const Row = z
   .object({
     caseNumber: z.string().trim().min(1).max(40),
@@ -37,11 +37,11 @@ const Row = z
     office: z.string().trim().max(80).optional(),
   })
   .strict();
-const UNASSIGNED = 'unassigned';
+const UNASSIGNED = "unassigned";
 
 /** A small seeded random generator (mulberry32), so one seed always gives one draw. */
 function rng(seed: string): () => number {
-  let a = createHash('sha256').update(seed).digest().readUInt32LE(0);
+  let a = createHash("sha256").update(seed).digest().readUInt32LE(0);
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -88,64 +88,64 @@ export class QaSamplingService {
   }
 
   private async need(p: Principal, action: string): Promise<void> {
-    if (p.kind === 'human' && this.policy.has(p, 'sample:manage')) return;
+    if (p.kind === "human" && this.policy.has(p, "sample:manage")) return;
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'qa',
-      outcome: 'deny',
-      detail: {reason: 'no permission to manage pre-sample QA'},
+      resourceType: "qa",
+      outcome: "deny",
+      detail: { reason: "no permission to manage pre-sample QA" },
     });
     throw new DomainError(
-      'forbidden',
-      'You do not have permission to manage pre-sample QA',
+      "forbidden",
+      "You do not have permission to manage pre-sample QA",
       403,
     );
   }
 
-  async settings(p: Principal): Promise<{perWorkerCount: number | null}> {
-    await this.need(p, 'qa.settings.read');
-    const r = await one<{per_worker_count: number}>(
+  async settings(p: Principal): Promise<{ perWorkerCount: number | null }> {
+    await this.need(p, "qa.settings.read");
+    const r = await one<{ per_worker_count: number }>(
       this.db,
-      'SELECT per_worker_count FROM qa_settings WHERE agency_id=$1',
+      "SELECT per_worker_count FROM qa_settings WHERE agency_id=$1",
       [this.cfg.agencyId],
     );
-    return {perWorkerCount: r ? r.per_worker_count : null};
+    return { perWorkerCount: r ? r.per_worker_count : null };
   }
 
   /** X-2.2: the number of QA reviews each worker gets each month. Applies to the next draw; past draws keep the count they used. */
   async setCount(p: Principal, count: unknown): Promise<void> {
-    await this.need(p, 'qa.settings.write');
+    await this.need(p, "qa.settings.write");
     const n = z.number().int().min(0).max(50).parse(count);
     await this.db.query(
-      'INSERT INTO qa_settings (agency_id, per_worker_count, updated_by) VALUES ($1,$2,$3) ON CONFLICT (agency_id) DO UPDATE SET per_worker_count=$2, updated_by=$3, updated_at=now()',
+      "INSERT INTO qa_settings (agency_id, per_worker_count, updated_by) VALUES ($1,$2,$3) ON CONFLICT (agency_id) DO UPDATE SET per_worker_count=$2, updated_by=$3, updated_at=now()",
       [this.cfg.agencyId, n, p.id],
     );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'qa.settings.write',
-      resourceType: 'qa',
-      outcome: 'success',
-      detail: {perWorkerCount: n},
+      action: "qa.settings.write",
+      resourceType: "qa",
+      outcome: "success",
+      detail: { perWorkerCount: n },
     });
   }
 
   /** Replace the uploaded list for one month. Case numbers in the QC sample for that month are refused here, not silently dropped. */
-  async loadPool(p: Principal, input: unknown): Promise<{loaded: number}> {
-    await this.need(p, 'qa.pool.load');
+  async loadPool(p: Principal, input: unknown): Promise<{ loaded: number }> {
+    await this.need(p, "qa.pool.load");
     const b = z
-      .object({period: Period, rows: z.array(Row).min(1).max(20000)})
+      .object({ period: Period, rows: z.array(Row).min(1).max(20000) })
       .strict()
       .parse(input);
     const qc = await this.sampled();
     const clash = b.rows
-      .filter(r => qc.has(caseKeyOf(this.caseKey(), r.caseNumber.trim())))
-      .map(r => r.caseNumber);
+      .filter((r) => qc.has(caseKeyOf(this.caseKey(), r.caseNumber.trim())))
+      .map((r) => r.caseNumber);
     if (clash.length)
       throw new DomainError(
-        'in_qc_sample',
+        "in_qc_sample",
         `${clash.length} case number(s) are in the QC sample and cannot be QA cases. Remove them from the list and upload it again. First: ${clash[0]}`,
         409,
       );
@@ -157,18 +157,18 @@ export class QaSamplingService {
       )
     )
       throw new DomainError(
-        'already_drawn',
+        "already_drawn",
         `The ${b.period} upload has already been drawn from`,
         409,
       );
-    await this.db.transaction(async tx => {
+    await this.db.transaction(async (tx) => {
       await tx.query(
-        'DELETE FROM qa_pool_rows WHERE agency_id=$1 AND period=$2',
+        "DELETE FROM qa_pool_rows WHERE agency_id=$1 AND period=$2",
         [this.cfg.agencyId, b.period],
       );
       for (const r of b.rows)
         await tx.query(
-          'INSERT INTO qa_pool_rows (id,agency_id,period,case_number,worker_ref,office,loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING',
+          "INSERT INTO qa_pool_rows (id,agency_id,period,case_number,worker_ref,office,loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
           [
             randomUUID(),
             this.cfg.agencyId,
@@ -183,12 +183,12 @@ export class QaSamplingService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'qa.pool.load',
-      resourceType: 'qa',
-      outcome: 'success',
-      detail: {period: b.period, rows: b.rows.length},
+      action: "qa.pool.load",
+      resourceType: "qa",
+      outcome: "success",
+      detail: { period: b.period, rows: b.rows.length },
     });
-    return {loaded: b.rows.length};
+    return { loaded: b.rows.length };
   }
 
   /** X-2.1 and X-2.2: draw each worker's QA reviews for a month. One draw per month and source. */
@@ -201,53 +201,53 @@ export class QaSamplingService {
     workers: number;
     excludedQc: number;
   }> {
-    await this.need(p, 'qa.draw');
+    await this.need(p, "qa.draw");
     const b = z
-      .object({period: Period, source: z.enum(['extract', 'upload'])})
+      .object({ period: Period, source: z.enum(["extract", "upload"]) })
       .strict()
       .parse(input);
-    const cfgRow = await one<{per_worker_count: number}>(
+    const cfgRow = await one<{ per_worker_count: number }>(
       this.db,
-      'SELECT per_worker_count FROM qa_settings WHERE agency_id=$1',
+      "SELECT per_worker_count FROM qa_settings WHERE agency_id=$1",
       [this.cfg.agencyId],
     );
     if (!cfgRow)
       throw new DomainError(
-        'count_not_set',
-        'Set how many QA reviews each worker gets before drawing',
+        "count_not_set",
+        "Set how many QA reviews each worker gets before drawing",
         409,
       );
     if (
       await one(
         this.db,
-        'SELECT 1 FROM qa_draws WHERE agency_id=$1 AND period=$2 AND source=$3',
+        "SELECT 1 FROM qa_draws WHERE agency_id=$1 AND period=$2 AND source=$3",
         [this.cfg.agencyId, b.period, b.source],
       )
     )
       throw new DomainError(
-        'already_drawn',
-        `${b.period} has already been drawn from the ${b.source === 'extract' ? 'extract' : 'uploaded list'}`,
+        "already_drawn",
+        `${b.period} has already been drawn from the ${b.source === "extract" ? "extract" : "uploaded list"}`,
         409,
       );
     const count: number = cfgRow.per_worker_count;
     // Every case in the QC sample list is left out, whatever month it was sampled in and whenever it was loaded (domain/sampleWall).
     const qcKeys = await this.sampled();
-    const pool: {ref: string; worker: string; office: string | null}[] = [];
+    const pool: { ref: string; worker: string; office: string | null }[] = [];
     let excluded = 0;
     let extractId: string | null = null;
-    if (b.source === 'upload') {
+    if (b.source === "upload") {
       const rows = await q<{
         case_number: string;
         worker_ref: string | null;
         office: string | null;
       }>(
         this.db,
-        'SELECT case_number, worker_ref, office FROM qa_pool_rows WHERE agency_id=$1 AND period=$2 ORDER BY case_number',
+        "SELECT case_number, worker_ref, office FROM qa_pool_rows WHERE agency_id=$1 AND period=$2 ORDER BY case_number",
         [this.cfg.agencyId, b.period],
       );
       if (!rows.length)
         throw new DomainError(
-          'no_pool',
+          "no_pool",
           `No list has been uploaded for ${b.period}`,
           409,
         );
@@ -263,21 +263,21 @@ export class QaSamplingService {
         });
       }
     } else {
-      const ex = await one<{id: string}>(
+      const ex = await one<{ id: string }>(
         this.db,
-        'SELECT id FROM iee_extracts WHERE agency_id=$1 ORDER BY loaded_at DESC, id LIMIT 1',
+        "SELECT id FROM iee_extracts WHERE agency_id=$1 ORDER BY loaded_at DESC, id LIMIT 1",
         [this.cfg.agencyId],
       );
       if (!ex)
         throw new DomainError(
-          'no_pool',
-          'No eligibility-system extract has been loaded',
+          "no_pool",
+          "No eligibility-system extract has been loaded",
           409,
         );
       extractId = ex.id;
-      const rows = await q<{case_key: string; canonical: string}>(
+      const rows = await q<{ case_key: string; canonical: string }>(
         this.db,
-        'SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 ORDER BY case_key',
+        "SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 ORDER BY case_key",
         [ex.id, this.cfg.agencyId],
       );
       for (const r of rows) {
@@ -296,19 +296,19 @@ export class QaSamplingService {
     }
     if (!pool.length)
       throw new DomainError(
-        'no_pool',
-        'Every case in the pool is in the QC sample, so nothing is left to draw',
+        "no_pool",
+        "Every case in the pool is in the QC sample, so nothing is left to draw",
         409,
       );
-    const seed = randomBytes(16).toString('hex');
+    const seed = randomBytes(16).toString("hex");
     const byWorker = new Map<string, typeof pool>();
     for (const c of pool)
       byWorker.set(c.worker, [...(byWorker.get(c.worker) ?? []), c]);
     const id = randomUUID();
     let drawn = 0;
-    await this.db.transaction(async tx => {
+    await this.db.transaction(async (tx) => {
       await tx.query(
-        'INSERT INTO qa_draws (id,agency_id,period,source,extract_id,seed,per_worker_count,pool_size,excluded_qc,drawn_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        "INSERT INTO qa_draws (id,agency_id,period,source,extract_id,seed,per_worker_count,pool_size,excluded_qc,drawn_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
         [
           id,
           this.cfg.agencyId,
@@ -325,9 +325,9 @@ export class QaSamplingService {
       for (const [worker, cases] of [...byWorker.entries()].sort(([a], [c]) =>
         a.localeCompare(c),
       )) {
-        for (const c of pick(cases, count, `${seed}:${worker}`, x => x.ref)) {
+        for (const c of pick(cases, count, `${seed}:${worker}`, (x) => x.ref)) {
           await tx.query(
-            'INSERT INTO qa_reviews (id,agency_id,draw_id,period,case_ref,worker_ref,office) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING',
+            "INSERT INTO qa_reviews (id,agency_id,draw_id,period,case_ref,worker_ref,office) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
             [
               randomUUID(),
               this.cfg.agencyId,
@@ -345,10 +345,10 @@ export class QaSamplingService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'qa.draw',
-      resourceType: 'qa',
+      action: "qa.draw",
+      resourceType: "qa",
       resourceId: id,
-      outcome: 'success',
+      outcome: "success",
       detail: {
         period: b.period,
         source: b.source,
@@ -359,11 +359,11 @@ export class QaSamplingService {
         workers: byWorker.size,
       },
     });
-    return {id, drawn, workers: byWorker.size, excludedQc: excluded};
+    return { id, drawn, workers: byWorker.size, excludedQc: excluded };
   }
 
   async draws(p: Principal) {
-    await this.need(p, 'qa.draws.read');
+    await this.need(p, "qa.draws.read");
     return q(
       this.db,
       `SELECT d.id, d.period, d.source, d.seed, d.per_worker_count AS "perWorkerCount", d.pool_size AS "poolSize", d.excluded_qc AS "excludedQc", d.drawn_at AS "drawnAt",
@@ -374,7 +374,7 @@ export class QaSamplingService {
 
   /** Reviews drawn for a month, with each worker's count against the target in force when it was drawn. Status follows the case's stage once the review is started. */
   async reviews(p: Principal, period: string) {
-    await this.need(p, 'qa.reviews.read');
+    await this.need(p, "qa.reviews.read");
     Period.parse(period);
     const m = stageMarks(this.cfg);
     const rows = await q<{
@@ -386,7 +386,7 @@ export class QaSamplingService {
       reviewerId: string | null;
       stage: number | null;
       reviewNo: string | null;
-      source: 'extract' | 'upload';
+      source: "extract" | "upload";
       target: number;
     }>(
       this.db,
@@ -396,20 +396,20 @@ export class QaSamplingService {
     );
     const status = (r: (typeof rows)[number]) =>
       r.caseId === null || r.caseId === undefined
-        ? 'drawn'
+        ? "drawn"
         : r.stage! >= m.cleared
-          ? 'done'
+          ? "done"
           : r.stage! > m.assignment
-            ? 'in_review'
-            : 'assigned';
-    const reviews = rows.map(r => ({
+            ? "in_review"
+            : "assigned";
+    const reviews = rows.map((r) => ({
       ...r,
       status: status(r),
       stage: undefined,
     }));
     const workers = new Map<
       string,
-      {workerRef: string; target: number; drawn: number; done: number}
+      { workerRef: string; target: number; drawn: number; done: number }
     >();
     for (const r of reviews) {
       const w = workers.get(r.workerRef) ?? {
@@ -419,9 +419,9 @@ export class QaSamplingService {
         done: 0,
       };
       w.drawn++;
-      if (r.status === 'done') w.done++;
+      if (r.status === "done") w.done++;
       workers.set(r.workerRef, w);
     }
-    return {reviews, workers: [...workers.values()]};
+    return { reviews, workers: [...workers.values()] };
   }
 }

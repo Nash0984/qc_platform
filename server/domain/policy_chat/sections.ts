@@ -9,7 +9,7 @@
  * Data handled: none - policy text only.
  * Access: none - pure computation.
  */
-import {OVERLAP_LIMIT, type Chunk} from './retrieval.js';
+import { OVERLAP_LIMIT, type Chunk } from "./retrieval.js";
 
 /** One section of a source document: the passages it covers and their joined text, which is what gets embedded. */
 export interface Section {
@@ -48,15 +48,15 @@ const HEADING =
  * ending before a space and at most OVERLAP_LIMIT characters, that the passage before ends with as a whole sentence (after ".", ";" or ":", where sourceChunks splits).
  */
 export function joinWithoutOverlap(group: readonly Chunk[]): string {
-  let text = group[0]?.text ?? '';
+  let text = group[0]?.text ?? "";
   for (let i = 1; i < group.length; i++) {
     const prev = group[i - 1].text,
       cur = group[i].text;
     let cut = 0;
     for (
-      let k = cur.indexOf(' ');
+      let k = cur.indexOf(" ");
       k > 0 && k <= OVERLAP_LIMIT;
-      k = cur.indexOf(' ', k + 1)
+      k = cur.indexOf(" ", k + 1)
     ) {
       const head = cur.slice(0, k);
       if (
@@ -72,7 +72,7 @@ export function joinWithoutOverlap(group: readonly Chunk[]): string {
 
 /** The source id inside a passage id: src:ecfr-7cfr-275#12 gives ecfr-7cfr-275. */
 const sourceOf = (passageId: string): string =>
-  passageId.slice('src:'.length, passageId.lastIndexOf('#'));
+  passageId.slice("src:".length, passageId.lastIndexOf("#"));
 
 /**
  * Cuts each document's passages into sections. A new section starts at a passage that holds a heading once the current
@@ -83,7 +83,7 @@ export function sectionsOf(passages: readonly Chunk[]): Section[] {
   const out: Section[] = [];
   let group: Chunk[] = [];
   let numberInSource = 0;
-  let source = '';
+  let source = "";
   const close = (): void => {
     if (!group.length) return;
     const text = joinWithoutOverlap(group);
@@ -94,12 +94,12 @@ export function sectionsOf(passages: readonly Chunk[]): Section[] {
       citation: first.citation,
       jurisdiction: first.jurisdiction,
       heading: HEADING.exec(text)?.[0].trim(),
-      passageIds: group.map(c => c.id),
+      passageIds: group.map((c) => c.id),
       text,
     });
     group = [];
   };
-  for (const c of passages.filter(p => p.kind === 'source')) {
+  for (const c of passages.filter((p) => p.kind === "source")) {
     const from = sourceOf(c.id);
     if (from !== source) {
       close();

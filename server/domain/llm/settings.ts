@@ -10,19 +10,19 @@
  * off switch, assistance is enabled, but no provider call occurs unless a
  * provider is configured with credentials and an approved outbound host.
  */
-import type {Db} from '../../db/client.js';
-import {one} from '../../db/client.js';
+import type { Db } from "../../db/client.js";
+import { one } from "../../db/client.js";
 
-export const LLM_ASSISTANCE_SWITCH = 'llm_assistance';
+export const LLM_ASSISTANCE_SWITCH = "llm_assistance";
 
 /** Every LLM-backed feature reads the same audited agency setting. */
 export async function llmAssistanceEnabled(
   db: Db,
   agencyId: string,
 ): Promise<boolean> {
-  const row = await one<{enabled: boolean}>(
+  const row = await one<{ enabled: boolean }>(
     db,
-    'SELECT enabled FROM feature_switches WHERE agency_id=$1 AND key=$2',
+    "SELECT enabled FROM feature_switches WHERE agency_id=$1 AND key=$2",
     [agencyId, LLM_ASSISTANCE_SWITCH],
   );
   return row?.enabled ?? true;

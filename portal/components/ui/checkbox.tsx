@@ -1,12 +1,12 @@
-import * as React from 'react';
+import * as React from "react";
 
-import {cn} from '@/lib/utils';
+import { cn } from "@/lib/utils";
 
-type CheckedState = boolean | 'indeterminate';
+type CheckedState = boolean | "indeterminate";
 
 export interface CheckboxProps extends Omit<
-  React.ComponentProps<'input'>,
-  'type' | 'checked' | 'defaultChecked' | 'onChange' | 'className'
+  React.ComponentProps<"input">,
+  "type" | "checked" | "defaultChecked" | "onChange" | "className"
 > {
   checked?: CheckedState;
   defaultChecked?: boolean;
@@ -22,20 +22,20 @@ export interface CheckboxProps extends Omit<
  * `data-state` stays on the input because the app's tests find a checkbox by it. The role comes from type="checkbox".
  */
 const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
-  ({className, checked, onCheckedChange, ...props}, ref) => {
+  ({ className, checked, onCheckedChange, ...props }, ref) => {
     const own = React.useRef<HTMLInputElement | null>(null);
     React.useEffect(() => {
-      if (own.current) own.current.indeterminate = checked === 'indeterminate';
+      if (own.current) own.current.indeterminate = checked === "indeterminate";
     }, [checked]);
     const setRef = (el: HTMLInputElement | null) => {
       own.current = el;
-      if (typeof ref === 'function') ref(el);
+      if (typeof ref === "function") ref(el);
       else if (ref) ref.current = el;
     };
     return (
       <span
         className={cn(
-          'usa-checkbox relative inline-block h-6 w-6 shrink-0 bg-transparent align-middle',
+          "usa-checkbox relative inline-block h-6 w-6 shrink-0 bg-transparent align-middle",
           className,
         )}
       >
@@ -45,14 +45,14 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
           type="checkbox"
           className="usa-checkbox__input absolute inset-0 left-0 right-auto z-10 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
           data-state={
-            checked === 'indeterminate'
-              ? 'indeterminate'
+            checked === "indeterminate"
+              ? "indeterminate"
               : checked
-                ? 'checked'
-                : 'unchecked'
+                ? "checked"
+                : "unchecked"
           }
-          {...(checked === undefined ? {} : {checked: checked === true})}
-          onChange={e => onCheckedChange?.(e.target.checked)}
+          {...(checked === undefined ? {} : { checked: checked === true })}
+          onChange={(e) => onCheckedChange?.(e.target.checked)}
         />
         <span
           className="usa-checkbox__label m-0 block h-6 w-6 p-0"
@@ -62,6 +62,6 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
     );
   },
 );
-Checkbox.displayName = 'Checkbox';
+Checkbox.displayName = "Checkbox";
 
-export {Checkbox};
+export { Checkbox };

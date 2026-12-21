@@ -1,5 +1,5 @@
 ---
-description: 'Who else sells software for SNAP quality control, what states ask for in their own documents, and what this platform does about each item today, row by row.'
+description: "Who else sells software for SNAP quality control, what states ask for in their own documents, and what this platform does about each item today, row by row."
 ---
 
 # Competitor parity

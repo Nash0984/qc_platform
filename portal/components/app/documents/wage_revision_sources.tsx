@@ -8,18 +8,18 @@
  * Data handled: Employer names, pay dates, gross pay and monthly income amounts from reviewed wage evidence. It shows them on screen only, sends nothing, and stores nothing. The server controls who can open the case evidence.
  * Access: none checked in this file. The parent page and the server decide who can see case evidence.
  */
-import {money} from '@/lib/api';
-import {Button} from '@/components/ui/button';
+import { money } from "@/lib/api";
+import { Button } from "@/components/ui/button";
 import type {
   EvidenceReview,
   EvidenceRevisionSource,
   EvidenceSource,
-} from '../../../../contracts/case_evidence';
+} from "../../../../contracts/case_evidence";
 
 export function wageSourceLabel(source: EvidenceSource) {
-  return source.kind === 'document'
-    ? `${source.title} · Version ${source.version}${source.page ? ` · Page ${source.page}` : ''}`
-    : `${source.employerName ?? 'Employer'} · ${source.reference} · ${source.observedOn}`;
+  return source.kind === "document"
+    ? `${source.title} · Version ${source.version}${source.page ? ` · Page ${source.page}` : ""}`
+    : `${source.employerName ?? "Employer"} · ${source.reference} · ${source.observedOn}`;
 }
 
 export function WageRevisionSources({
@@ -52,7 +52,7 @@ export function WageRevisionSources({
           <p className="text-sm">No sources carried forward.</p>
         )}
         <ul className="space-y-2">
-          {carried.map(i => {
+          {carried.map((i) => {
             const source = latest.sources[i];
             const observation = source.observation;
             return (
@@ -61,15 +61,15 @@ export function WageRevisionSources({
                 className="space-y-1 break-words rounded border p-3 text-sm"
               >
                 <p>{wageSourceLabel(source)}</p>
-                {observation?.unit === 'cents/payment' && (
+                {observation?.unit === "cents/payment" && (
                   <p>
-                    Reviewed payment: {money(observation.grossPayCents)} on{' '}
+                    Reviewed payment: {money(observation.grossPayCents)} on{" "}
                     {observation.paidOn}.
                   </p>
                 )}
-                {observation?.unit === 'cents/month' && (
+                {observation?.unit === "cents/month" && (
                   <p>
-                    Reviewed source amount: {money(observation.amountCents)}{' '}
+                    Reviewed source amount: {money(observation.amountCents)}{" "}
                     from {observation.periodStart} to {observation.periodEnd}.
                   </p>
                 )}
@@ -81,7 +81,7 @@ export function WageRevisionSources({
                   >
                     Leave out of this revision
                   </Button>
-                  {source.kind === 'employer' && (
+                  {source.kind === "employer" && (
                     <Button
                       type="button"
                       variant="outline"
@@ -100,7 +100,7 @@ export function WageRevisionSources({
         <section aria-label="Sources not carried forward" className="space-y-2">
           <h4 className="font-medium">Sources not carried forward</h4>
           <ul className="space-y-2">
-            {remaining.map(i => {
+            {remaining.map((i) => {
               const status = statuses[i];
               const pending = pendingContacts.includes(i);
               const active = reviewing.includes(i);
@@ -111,21 +111,21 @@ export function WageRevisionSources({
                 >
                   <p>{wageSourceLabel(latest.sources[i])}</p>
                   <p>
-                    {status.status === 'replaced'
-                      ? `Replaced by version ${status.version}. ${active ? 'Inspect the replacement below.' : 'Not included in this revision.'}`
-                      : status.status === 'unavailable'
-                        ? 'The prior document is no longer available for verification. Add other evidence if needed.'
-                        : status.status === 'review_again'
-                          ? 'This source cannot be reused under the current standard and independent review requirements.'
+                    {status.status === "replaced"
+                      ? `Replaced by version ${status.version}. ${active ? "Inspect the replacement below." : "Not included in this revision."}`
+                      : status.status === "unavailable"
+                        ? "The prior document is no longer available for verification. Add other evidence if needed."
+                        : status.status === "review_again"
+                          ? "This source cannot be reused under the current standard and independent review requirements."
                           : active
-                            ? 'Inspect and enter the corrected contact below.'
+                            ? "Inspect and enter the corrected contact below."
                             : pending
-                              ? 'Check whether the earlier contact is still accurate before carrying it forward.'
-                              : 'Not included in this revision.'}
+                              ? "Check whether the earlier contact is still accurate before carrying it forward."
+                              : "Not included in this revision."}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {!active &&
-                      ['unchanged', 'check_contact'].includes(
+                      ["unchanged", "check_contact"].includes(
                         status.status,
                       ) && (
                         <Button
@@ -133,12 +133,12 @@ export function WageRevisionSources({
                           variant="outline"
                           onClick={() => carry(i)}
                         >
-                          {status.status === 'check_contact'
-                            ? 'Carry forward unchanged contact'
-                            : 'Carry forward unchanged document'}
+                          {status.status === "check_contact"
+                            ? "Carry forward unchanged contact"
+                            : "Carry forward unchanged document"}
                         </Button>
                       )}
-                    {!active && status.status === 'check_contact' && (
+                    {!active && status.status === "check_contact" && (
                       <Button
                         type="button"
                         variant="outline"

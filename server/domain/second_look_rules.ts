@@ -9,7 +9,7 @@
  * Data handled: rule lists and the numeric features of one case (no names, addresses or identifiers); nothing is stored here.
  * Access: none - pure computation and a read of vendored files and of the scoring code files; the caller decides who may screen a case.
  */
-import {createHash, randomUUID} from 'node:crypto';
+import { createHash, randomUUID } from "node:crypto";
 import {
   closeSync,
   copyFileSync,
@@ -22,29 +22,29 @@ import {
   renameSync,
   statSync,
   writeFileSync,
-} from 'node:fs';
-import {basename, dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   FEATURE_NAMES,
   type FeatureName,
   type FeatureSet,
-} from './second_look_features.js';
+} from "./second_look_features.js";
 
-export type Op = '<' | '<=' | '>' | '>=';
+export type Op = "<" | "<=" | ">" | ">=";
 export interface Condition {
   feature: FeatureName;
   op: Op;
   value: number;
 }
-export type Stratum = '1' | '2-3' | '4+';
-export const STRATA: readonly Stratum[] = ['1', '2-3', '4+'];
+export type Stratum = "1" | "2-3" | "4+";
+export const STRATA: readonly Stratum[] = ["1", "2-3", "4+"];
 export interface SecondLookRule {
   rank: number;
-  role: 'core' | 'buffer';
+  role: "core" | "buffer";
   stratum: Stratum;
   /** Where the rule was mined: the national pool or this State's own cases. */
-  pool: 'national' | 'state';
+  pool: "national" | "state";
   conditions: Condition[];
   /** The rule as written upstream, kept for display. */
   text: string;
@@ -76,7 +76,7 @@ const FEATURES: ReadonlySet<string> = new Set(FEATURE_NAMES);
  * This is a federal floor, not a jurisdiction setting, so no deployment can turn it off. A delivered rule that reads one is left out when the list loads,
  * and the number left out is kept in `RuleList.withheld`. The file and its digest stay as delivered.
  */
-export const PROTECTED_INPUTS: readonly FeatureName[] = ['elderly_disabled_i'];
+export const PROTECTED_INPUTS: readonly FeatureName[] = ["elderly_disabled_i"];
 const PROTECTED: ReadonlySet<string> = new Set(PROTECTED_INPUTS);
 const COND =
   /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)\s*$/;
@@ -85,21 +85,21 @@ const PLAIN = /^-?\d+(?:\.\d+)?$/;
 export class RuleListError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'RuleListError';
+    this.name = "RuleListError";
   }
 }
 /** Untrusted text goes into messages quoted and cut short. */
 const q = (t: string) =>
-  JSON.stringify(t.length > 80 ? t.slice(0, 80) + '...' : t);
+  JSON.stringify(t.length > 80 ? t.slice(0, 80) + "..." : t);
 
 /** A rule is a list of `feature op number` tests joined by `&`. Anything else is rejected, never interpreted. */
 export function parseRule(text: string): Condition[] {
   if (text.length > LIMITS.fieldChars)
-    throw new RuleListError('rule text is too long');
-  const parts = text.split('&');
+    throw new RuleListError("rule text is too long");
+  const parts = text.split("&");
   if (!text.trim() || parts.length > LIMITS.conditions)
     throw new RuleListError(`rule has no conditions or too many: ${q(text)}`);
-  return parts.map(p => {
+  return parts.map((p) => {
     const m = COND.exec(p);
     if (!m) throw new RuleListError(`condition not understood: ${q(p.trim())}`);
     const [, feature, op, n] = m;
@@ -108,7 +108,7 @@ export function parseRule(text: string): Condition[] {
     const value = Number(n);
     if (!Number.isFinite(value))
       throw new RuleListError(`number not finite: ${q(n)}`);
-    return {feature: feature as FeatureName, op: op as Op, value: value + 0};
+    return { feature: feature as FeatureName, op: op as Op, value: value + 0 };
   });
 }
 
@@ -116,25 +116,25 @@ export function parseRule(text: string): Condition[] {
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
-  let f = '';
+  let f = "";
   let inQ = false;
   let afterQ = false;
   let atStart = true;
   const endField = () => {
-    if (f.length > LIMITS.fieldChars) throw new RuleListError('field too long');
+    if (f.length > LIMITS.fieldChars) throw new RuleListError("field too long");
     row.push(f);
     if (row.length > LIMITS.columns)
-      throw new RuleListError('too many columns');
-    f = '';
+      throw new RuleListError("too many columns");
+    f = "";
     afterQ = false;
     atStart = true;
   };
   const endRow = () => {
     endField();
-    if (row.length > 1 || row[0] !== '') {
+    if (row.length > 1 || row[0] !== "") {
       rows.push(row);
       if (rows.length > LIMITS.rows + 1)
-        throw new RuleListError('too many rows');
+        throw new RuleListError("too many rows");
     }
     row = [];
   };
@@ -151,21 +151,21 @@ export function parseCsv(text: string): string[][] {
         }
       } else f += c;
       if (f.length > LIMITS.fieldChars)
-        throw new RuleListError('field too long');
+        throw new RuleListError("field too long");
       continue;
     }
-    if (c === ',') {
+    if (c === ",") {
       endField();
       continue;
     }
-    if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
+    if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
       endRow();
       continue;
     }
-    if (afterQ) throw new RuleListError('text after a closing quote');
+    if (afterQ) throw new RuleListError("text after a closing quote");
     if (c === '"') {
-      if (!atStart) throw new RuleListError('quote inside an unquoted field');
+      if (!atStart) throw new RuleListError("quote inside an unquoted field");
       inQ = true;
       atStart = false;
       continue;
@@ -173,21 +173,21 @@ export function parseCsv(text: string): string[][] {
     atStart = false;
     f += c;
   }
-  if (inQ) throw new RuleListError('unterminated quote in rule list file');
-  if (f !== '' || row.length) endRow();
+  if (inQ) throw new RuleListError("unterminated quote in rule list file");
+  if (f !== "" || row.length) endRow();
   return rows;
 }
 
 const REQUIRED = [
-  'rank',
-  'role',
-  'rule',
-  'hh',
-  'pool',
-  'precision_train',
-  'precision_train_lcb',
-  'dollars_per_flag_train',
-  'n_flagged_state',
+  "rank",
+  "role",
+  "rule",
+  "hh",
+  "pool",
+  "precision_train",
+  "precision_train_lcb",
+  "dollars_per_flag_train",
+  "n_flagged_state",
 ] as const;
 const num = (s: string, what: string) => {
   if (!PLAIN.test(s))
@@ -219,9 +219,9 @@ function parseRuleListText(
   const [head, ...body] = parseCsv(
     csv.charCodeAt(0) === 0xfeff ? csv.slice(1) : csv,
   );
-  if (!head) throw new RuleListError('rule list file is empty');
+  if (!head) throw new RuleListError("rule list file is empty");
   if (new Set(head).size !== head.length)
-    throw new RuleListError('rule list has a repeated column name');
+    throw new RuleListError("rule list has a repeated column name");
   const col = new Map(head.map((h, i) => [h, i] as const));
   for (const r of REQUIRED)
     if (!col.has(r))
@@ -234,36 +234,36 @@ function parseRuleListText(
           `row ${n + 2} has ${r.length} fields, expected ${head.length}`,
         );
       const get = (k: (typeof REQUIRED)[number]) => r[col.get(k)!];
-      const rank = int(get('rank'), 'rank');
+      const rank = int(get("rank"), "rank");
       if (rank < 1 || seen.has(rank))
         throw new RuleListError(`rank ${rank} is repeated or below 1`);
       seen.add(rank);
-      const role = get('role'),
-        stratum = get('hh'),
-        pool = get('pool');
-      if (role !== 'core' && role !== 'buffer')
+      const role = get("role"),
+        stratum = get("hh"),
+        pool = get("pool");
+      if (role !== "core" && role !== "buffer")
         throw new RuleListError(`unknown role ${q(role)}`);
-      if (stratum !== '1' && stratum !== '2-3' && stratum !== '4+')
+      if (stratum !== "1" && stratum !== "2-3" && stratum !== "4+")
         throw new RuleListError(`unknown household stratum ${q(stratum)}`);
-      if (pool !== 'national' && pool !== 'state')
+      if (pool !== "national" && pool !== "state")
         throw new RuleListError(`unknown pool ${q(pool)}`);
-      const text = get('rule');
-      const precisionTrain = unit(get('precision_train'), 'precision_train'),
+      const text = get("rule");
+      const precisionTrain = unit(get("precision_train"), "precision_train"),
         precisionTrainLcb = unit(
-          get('precision_train_lcb'),
-          'precision_train_lcb',
+          get("precision_train_lcb"),
+          "precision_train_lcb",
         );
       if (precisionTrainLcb > precisionTrain)
         throw new RuleListError(
           `rank ${rank}: lower bound is above the precision`,
         );
       const dollarsPerFlagTrain = num(
-        get('dollars_per_flag_train'),
-        'dollars_per_flag_train',
+        get("dollars_per_flag_train"),
+        "dollars_per_flag_train",
       );
       if (dollarsPerFlagTrain < 0)
         throw new RuleListError(`rank ${rank}: dollars per flag is negative`);
-      const nFlaggedState = int(get('n_flagged_state'), 'n_flagged_state');
+      const nFlaggedState = int(get("n_flagged_state"), "n_flagged_state");
       if (nFlaggedState < 0)
         throw new RuleListError(`rank ${rank}: flagged count is negative`);
       return {
@@ -281,31 +281,31 @@ function parseRuleListText(
     })
     .sort((a, b) => a.rank - b.rank);
   const rules = delivered.filter(
-    r => !r.conditions.some(c => PROTECTED.has(c.feature)),
+    (r) => !r.conditions.some((c) => PROTECTED.has(c.feature)),
   );
   if (requireEveryBand)
     for (const st of STRATA)
-      if (!rules.some(r => r.stratum === st && r.role === 'core'))
+      if (!rules.some((r) => r.stratum === st && r.role === "core"))
         throw new RuleListError(
           `rule list has no core rule for household stratum ${st}`,
         );
-  return {fileSha256, rules, withheld: delivered.length - rules.length};
+  return { fileSha256, rules, withheld: delivered.length - rules.length };
 }
 
 /** Reads a list file once, refuses it if it is too large or not a regular file, then refuses it unless its SHA-256 equals the trusted digest. The digest must come from a separate, trusted source. */
 export function loadRuleList(
   path: string,
   expectedSha256: string,
-  opts: {requireEveryBand?: boolean} = {},
+  opts: { requireEveryBand?: boolean } = {},
 ): RuleList {
-  const fd = openSync(path, 'r');
+  const fd = openSync(path, "r");
   let bytes: Buffer;
   try {
     const st = fstatSync(fd);
     if (!st.isFile())
-      throw new RuleListError('rule list is not a regular file');
+      throw new RuleListError("rule list is not a regular file");
     if (st.size > LIMITS.fileBytes)
-      throw new RuleListError('rule list file is too large');
+      throw new RuleListError("rule list file is too large");
     bytes = Buffer.alloc(st.size);
     let off = 0;
     while (off < st.size) {
@@ -314,11 +314,11 @@ export function loadRuleList(
       off += n;
     }
     if (off !== st.size)
-      throw new RuleListError('rule list changed while it was read');
+      throw new RuleListError("rule list changed while it was read");
   } finally {
     closeSync(fd);
   }
-  const sha = createHash('sha256').update(bytes).digest('hex');
+  const sha = createHash("sha256").update(bytes).digest("hex");
   if (
     !/^[0-9a-f]{64}$/i.test(expectedSha256) ||
     sha !== expectedSha256.toLowerCase()
@@ -328,16 +328,16 @@ export function loadRuleList(
     );
   let text: string;
   try {
-    text = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    throw new RuleListError('rule list is not valid UTF-8');
+    throw new RuleListError("rule list is not valid UTF-8");
   }
   return parseRuleListText(text, sha, opts.requireEveryBand ?? true);
 }
 
 const loaded = new Map<
   string,
-  {sig: string; manifestSig: string; cardPath?: string; list: RuleList}
+  { sig: string; manifestSig: string; cardPath?: string; list: RuleList }
 >();
 const fileSig = (path: string) => {
   try {
@@ -355,8 +355,8 @@ const fileSig = (path: string) => {
  * Paths are from the repository root, in this fixed order. calc.ts is left out: the features read its result type only.
  */
 export const SCORING_CODE_FILES = [
-  'server/domain/second_look_features.ts',
-  'server/domain/second_look_rules.ts',
+  "server/domain/second_look_features.ts",
+  "server/domain/second_look_rules.ts",
 ] as const;
 /**
  * The package root: the nearest folder at or above `from` that holds package.json. The scoring files are named from there, so the
@@ -366,11 +366,11 @@ export const SCORING_CODE_FILES = [
 export function packageRoot(from: string | URL = import.meta.url): string {
   let dir = dirname(fileURLToPath(from));
   for (;;) {
-    if (existsSync(join(dir, 'package.json'))) return dir;
+    if (existsSync(join(dir, "package.json"))) return dir;
     const up = dirname(dir);
     if (up === dir)
       throw new RuleListError(
-        'no package.json was found above the running code, so the scoring code cannot be found to check a rule list. Deploy the release package with its package.json and server folder',
+        "no package.json was found above the running code, so the scoring code cannot be found to check a rule list. Deploy the release package with its package.json and server folder",
       );
     dir = up;
   }
@@ -381,7 +381,7 @@ export function packageRoot(from: string | URL = import.meta.url): string {
  * The same value as `sha256sum server/domain/second_look_features.ts server/domain/second_look_rules.ts | sha256sum` run from the repository root.
  */
 export function scoringCodeSha256(root: string = packageRoot()): string {
-  const lines = SCORING_CODE_FILES.map(f => {
+  const lines = SCORING_CODE_FILES.map((f) => {
     let bytes: Buffer;
     try {
       bytes = readFileSync(join(root, f));
@@ -390,22 +390,22 @@ export function scoringCodeSha256(root: string = packageRoot()): string {
         `the scoring code file ${q(f)} cannot be read, so no rule list can be checked against it. Restore the file from the release package`,
       );
     }
-    return `${createHash('sha256').update(bytes).digest('hex')}  ${f}\n`;
-  }).join('');
-  return createHash('sha256').update(lines).digest('hex');
+    return `${createHash("sha256").update(bytes).digest("hex")}  ${f}\n`;
+  }).join("");
+  return createHash("sha256").update(lines).digest("hex");
 }
 
 /** Read once when this module loads, so it is the code this process runs. A file that could not be read is reported at each use. */
-const RUNNING_CODE: {sha256: string} | {error: RuleListError} = (() => {
+const RUNNING_CODE: { sha256: string } | { error: RuleListError } = (() => {
   try {
-    return {sha256: scoringCodeSha256()};
+    return { sha256: scoringCodeSha256() };
   } catch (e) {
-    return {error: e as RuleListError};
+    return { error: e as RuleListError };
   }
 })();
 /** The scoring code digest of this process. Throws RuleListError when a scoring code file could not be read at start. */
 export function runningCodeSha256(): string {
-  if ('error' in RUNNING_CODE) throw RUNNING_CODE.error;
+  if ("error" in RUNNING_CODE) throw RUNNING_CODE.error;
   return RUNNING_CODE.sha256;
 }
 
@@ -415,18 +415,18 @@ export function runningCodeSha256(): string {
  * the code the delivered lists were last checked against (test/second_look_rules.independent.test.ts reads them apart from this code).
  */
 function checkCode(file: string, entry: unknown, learned: boolean): void {
-  const e = (entry ?? {}) as {codeSha256?: unknown};
+  const e = (entry ?? {}) as { codeSha256?: unknown };
   const where = learned
     ? `the manifest entry for ${q(file)}`
-    : 'the manifest of the delivered lists';
+    : "the manifest of the delivered lists";
   const redo = learned
     ? `Publish ${q(file)} again with the code running now, prepare new evidence for it, then approve it again`
     : `Check the delivered lists against the code running now, record that code's digest as codeSha256 in MANIFEST.json, prepare new evidence for ${q(file)}, then approve it again`;
-  if (typeof e.codeSha256 !== 'string' || !SHA256_HEX.test(e.codeSha256))
+  if (typeof e.codeSha256 !== "string" || !SHA256_HEX.test(e.codeSha256))
     throw new RuleListError(`${where} names no scoring code digest. ${redo}`);
   if (e.codeSha256 !== runningCodeSha256())
     throw new RuleListError(
-      `${q(file)} was ${learned ? 'published by' : 'checked against'} scoring code that differs from the code running now. ${redo}`,
+      `${q(file)} was ${learned ? "published by" : "checked against"} scoring code that differs from the code running now. ${redo}`,
     );
 }
 
@@ -439,18 +439,18 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
  * Returns the card path, whose file signature then joins the cache key.
  */
 function checkCard(dir: string, file: string, entry: unknown): string {
-  const e = (entry ?? {}) as {cardFile?: unknown; cardSha256?: unknown};
+  const e = (entry ?? {}) as { cardFile?: unknown; cardSha256?: unknown };
   const redo = `Publish ${q(file)} again, which writes the list, its card and the manifest together, then prepare new evidence for it`;
   if (
-    typeof e.cardFile !== 'string' ||
+    typeof e.cardFile !== "string" ||
     !CARD_FILE.test(e.cardFile) ||
-    typeof e.cardSha256 !== 'string' ||
+    typeof e.cardSha256 !== "string" ||
     !SHA256_HEX.test(e.cardSha256)
   )
     throw new RuleListError(
       `the manifest entry for ${q(file)} names no model card digest. ${redo}`,
     );
-  const cardPath = join(dir, 'cards', e.cardFile);
+  const cardPath = join(dir, "cards", e.cardFile);
   let bytes: Buffer;
   try {
     bytes = readFileSync(cardPath);
@@ -459,7 +459,7 @@ function checkCard(dir: string, file: string, entry: unknown): string {
       `the model card of ${q(file)} cannot be read. ${redo}`,
     );
   }
-  if (createHash('sha256').update(bytes).digest('hex') !== e.cardSha256)
+  if (createHash("sha256").update(bytes).digest("hex") !== e.cardSha256)
     throw new RuleListError(
       `the model card of ${q(file)} does not match its manifest digest. ${redo}`,
     );
@@ -475,9 +475,9 @@ function checkCard(dir: string, file: string, entry: unknown): string {
  */
 export function loadDeliveredList(dir: string, file: string): RuleList {
   if (basename(file) !== file)
-    throw new RuleListError('list file name must not contain a path');
-  const manifestPath = join(dir, 'MANIFEST.json'),
-    listPath = join(dir, 'lists', file);
+    throw new RuleListError("list file name must not contain a path");
+  const manifestPath = join(dir, "MANIFEST.json"),
+    listPath = join(dir, "lists", file);
   const key = `${manifestPath}|${file}`;
   const listSig = fileSig(listPath),
     manifestSig = fileSig(manifestPath);
@@ -486,10 +486,10 @@ export function loadDeliveredList(dir: string, file: string): RuleList {
   if (
     hit &&
     hit.manifestSig === manifestSig &&
-    hit.sig === listSig + (hit.cardPath ? `|${fileSig(hit.cardPath)}` : '')
+    hit.sig === listSig + (hit.cardPath ? `|${fileSig(hit.cardPath)}` : "")
   )
     return hit.list;
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
     sha256?: Record<string, string>;
     learned?: Record<string, unknown>;
     codeSha256?: unknown;
@@ -506,22 +506,22 @@ export function loadDeliveredList(dir: string, file: string): RuleList {
   const cardPath = learned
     ? checkCard(dir, file, manifest.learned![file])
     : undefined;
-  const sig = listSig + (cardPath ? `|${fileSig(cardPath)}` : '');
-  const list = loadRuleList(listPath, sha, {requireEveryBand: !learned});
-  loaded.set(key, {sig, manifestSig, cardPath, list});
+  const sig = listSig + (cardPath ? `|${fileSig(cardPath)}` : "");
+  const list = loadRuleList(listPath, sha, { requireEveryBand: !learned });
+  loaded.set(key, { sig, manifestSig, cardPath, list });
   return list;
 }
 
 /** File names in the manifest, sorted; the lists a setting may choose from. */
 export function deliveredListNames(dir: string): string[] {
-  const m = JSON.parse(readFileSync(join(dir, 'MANIFEST.json'), 'utf8')) as {
+  const m = JSON.parse(readFileSync(join(dir, "MANIFEST.json"), "utf8")) as {
     sha256?: Record<string, string>;
   };
   return Object.keys(m.sha256 ?? {}).sort((a, b) => a.localeCompare(b));
 }
 
 /** Where the delivered rule lists and their manifest live. */
-export const SECOND_LOOK_DIR = 'settings/screening/giannella-snap-qc';
+export const SECOND_LOOK_DIR = "settings/screening/giannella-snap-qc";
 
 /**
  * Each agency gets its own manifest and learned-list directory. Shared delivered
@@ -529,48 +529,48 @@ export const SECOND_LOOK_DIR = 'settings/screening/giannella-snap-qc';
  * a filesystem namespace or list inventory with another agency.
  */
 export function agencySecondLookDir(agencyId: string): string {
-  const suffix = createHash('sha256')
+  const suffix = createHash("sha256")
     .update(agencyId)
-    .digest('hex')
+    .digest("hex")
     .slice(0, 24);
-  const dir = join(SECOND_LOOK_DIR, 'agencies', suffix);
+  const dir = join(SECOND_LOOK_DIR, "agencies", suffix);
   // Startup must not rewrite approved artifacts or discard candidate scope entries.
   // New deliveries are an explicit publication, not a side effect of constructing a service.
-  if (existsSync(join(dir, 'MANIFEST.json'))) return dir;
-  mkdirSync(join(dir, 'lists'), {recursive: true});
-  mkdirSync(join(dir, 'cards'), {recursive: true});
+  if (existsSync(join(dir, "MANIFEST.json"))) return dir;
+  mkdirSync(join(dir, "lists"), { recursive: true });
+  mkdirSync(join(dir, "cards"), { recursive: true });
   const base = JSON.parse(
-    readFileSync(join(SECOND_LOOK_DIR, 'MANIFEST.json'), 'utf8'),
+    readFileSync(join(SECOND_LOOK_DIR, "MANIFEST.json"), "utf8"),
   ) as {
     sha256?: Record<string, string>;
     [key: string]: unknown;
   };
-  const manifestPath = join(dir, 'MANIFEST.json');
+  const manifestPath = join(dir, "MANIFEST.json");
   const previous = existsSync(manifestPath)
-    ? (JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+    ? (JSON.parse(readFileSync(manifestPath, "utf8")) as {
         sha256?: Record<string, string>;
-        learned?: Record<string, {cardFile?: string}>;
+        learned?: Record<string, { cardFile?: string }>;
       })
     : {};
   for (const file of Object.keys(base.sha256 ?? {})) {
-    const target = join(dir, 'lists', file);
+    const target = join(dir, "lists", file);
     const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`;
-    copyFileSync(join(SECOND_LOOK_DIR, 'lists', file), temporary);
+    copyFileSync(join(SECOND_LOOK_DIR, "lists", file), temporary);
     renameSync(temporary, target);
   }
   const learned = previous.learned ?? {};
   const learnedDigests = Object.fromEntries(
     Object.keys(learned)
-      .filter(file => previous.sha256?.[file])
-      .map(file => [file, previous.sha256![file]]),
+      .filter((file) => previous.sha256?.[file])
+      .map((file) => [file, previous.sha256![file]]),
   );
   const merged = {
     ...base,
-    sha256: {...base.sha256, ...learnedDigests},
-    ...(Object.keys(learned).length ? {learned} : {}),
+    sha256: { ...base.sha256, ...learnedDigests },
+    ...(Object.keys(learned).length ? { learned } : {}),
   };
   const tmp = `${manifestPath}.${process.pid}.${randomUUID()}.tmp`;
-  writeFileSync(tmp, JSON.stringify(merged, null, 2) + '\n');
+  writeFileSync(tmp, JSON.stringify(merged, null, 2) + "\n");
   renameSync(tmp, manifestPath);
   return dir;
 }
@@ -578,33 +578,33 @@ export function agencySecondLookDir(agencyId: string): string {
 export const strataOf = (hh: number): Stratum => {
   if (!Number.isInteger(hh) || hh < 1)
     throw new RuleListError(
-      'household size must be a whole number of at least 1',
+      "household size must be a whole number of at least 1",
     );
-  return hh === 1 ? '1' : hh <= 3 ? '2-3' : '4+';
+  return hh === 1 ? "1" : hh <= 3 ? "2-3" : "4+";
 };
 
-export type Tri = true | false | 'unknown';
+export type Tri = true | false | "unknown";
 export type CaseSecondLook =
-  | {status: 'flagged'; firedRanks: number[]; topRank: number}
-  | {status: 'not_flagged'}
+  | { status: "flagged"; firedRanks: number[]; topRank: number }
+  | { status: "not_flagged" }
   | {
-      status: 'unavailable';
+      status: "unavailable";
       reason:
-        | 'household_size_unavailable'
-        | 'rule_inputs_unavailable'
-        | 'no_rules_for_band';
+        | "household_size_unavailable"
+        | "rule_inputs_unavailable"
+        | "no_rules_for_band";
       needs: string[];
     };
 
 const test = (c: Condition, f: FeatureSet): Tri => {
   const x = f[c.feature];
-  if (!x.ok) return 'unknown';
+  if (!x.ok) return "unknown";
   switch (c.op) {
-    case '<':
+    case "<":
       return x.value < c.value;
-    case '<=':
+    case "<=":
       return x.value <= c.value;
-    case '>':
+    case ">":
       return x.value > c.value;
     default:
       return x.value >= c.value;
@@ -616,9 +616,9 @@ export const ruleResult = (r: SecondLookRule, f: FeatureSet): Tri => {
   for (const c of r.conditions) {
     const t = test(c, f);
     if (t === false) return false;
-    if (t === 'unknown') unknown = true;
+    if (t === "unknown") unknown = true;
   }
-  return unknown ? 'unknown' : true;
+  return unknown ? "unknown" : true;
 };
 
 /** A list's active rules grouped by household band, built once so a whole monthly file does not rescan every rule for every case. */
@@ -627,15 +627,15 @@ export interface RuleIndex {
 }
 export function indexRules(
   list: RuleList,
-  roles: ('core' | 'buffer')[] = ['core'],
+  roles: ("core" | "buffer")[] = ["core"],
 ): RuleIndex {
-  if (!roles.length) throw new RuleListError('no rule roles are active');
+  if (!roles.length) throw new RuleListError("no rule roles are active");
   const byStratum = new Map<Stratum, SecondLookRule[]>(
-    STRATA.map(s => [s, []]),
+    STRATA.map((s) => [s, []]),
   );
   for (const r of list.rules)
     if (roles.includes(r.role)) byStratum.get(r.stratum)!.push(r);
-  return {byStratum};
+  return { byStratum };
 }
 
 /**
@@ -650,8 +650,8 @@ export function secondLookIndexed(
   const hh = f.HH_size_n;
   if (!hh.ok)
     return {
-      status: 'unavailable',
-      reason: 'household_size_unavailable',
+      status: "unavailable",
+      reason: "household_size_unavailable",
       needs: hh.needs,
     };
   const rules = idx.byStratum.get(strataOf(hh.value))!;
@@ -661,32 +661,32 @@ export function secondLookIndexed(
   for (const r of rules) {
     const t = ruleResult(r, f);
     if (t === true) fired.push(r.rank);
-    else if (t === 'unknown') {
+    else if (t === "unknown") {
       anyUnknown = true;
       for (const c of r.conditions) {
         const x = f[c.feature];
-        if (!x.ok) x.needs.forEach(n => needs.add(n));
+        if (!x.ok) x.needs.forEach((n) => needs.add(n));
       }
     }
   }
   if (fired.length)
-    return {status: 'flagged', firedRanks: fired, topRank: fired[0]};
+    return { status: "flagged", firedRanks: fired, topRank: fired[0] };
   if (!rules.length)
-    return {status: 'unavailable', reason: 'no_rules_for_band', needs: []};
+    return { status: "unavailable", reason: "no_rules_for_band", needs: [] };
   if (anyUnknown)
     return {
-      status: 'unavailable',
-      reason: 'rule_inputs_unavailable',
+      status: "unavailable",
+      reason: "rule_inputs_unavailable",
       needs: [...needs].sort((a, b) => a.localeCompare(b)),
     };
-  return {status: 'not_flagged'};
+  return { status: "not_flagged" };
 }
 
 /** Screens one case: the same result as `secondLookIndexed`, for callers that have only one case. */
 export function secondLookCase(
   list: RuleList,
   f: FeatureSet,
-  opts: {roles?: ('core' | 'buffer')[]} = {},
+  opts: { roles?: ("core" | "buffer")[] } = {},
 ): CaseSecondLook {
-  return secondLookIndexed(indexRules(list, opts.roles ?? ['core']), f);
+  return secondLookIndexed(indexRules(list, opts.roles ?? ["core"]), f);
 }

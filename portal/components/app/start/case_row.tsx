@@ -8,11 +8,11 @@
  * Data handled: household head name, review number, due date and a supervisor's return comment for one case, as already sent to the signed-in person.
  * Access: none - it shows a case the caller already read; the server checked that read.
  */
-import {fmtD, type Case} from '@/lib/api';
-import {Chip, CaseRow, DueChip} from '@/components/app/bits';
-import {caseLine, isReturned} from '@/lib/reviewer_start';
+import { fmtD, type Case } from "@/lib/api";
+import { Chip, CaseRow, DueChip } from "@/components/app/bits";
+import { caseLine, isReturned } from "@/lib/reviewer_start";
 
-export function StartCaseRow({c, go}: {c: Case; go: (to: string) => void}) {
+export function StartCaseRow({ c, go }: { c: Case; go: (to: string) => void }) {
   return (
     <CaseRow onOpen={() => go(`/case/${c.id}?from=workspace`)}>
       <div className="min-w-0 flex-1">

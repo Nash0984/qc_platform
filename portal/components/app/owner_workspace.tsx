@@ -14,14 +14,14 @@ import {
   KeyRound,
   LockKeyhole,
   ShieldAlert,
-} from 'lucide-react';
-import {soloApprovalLabel} from '@/lib/solo_approval';
+} from "lucide-react";
+import { soloApprovalLabel } from "@/lib/solo_approval";
 
 export interface OwnerWorkspaceProps {
   soloApproval: boolean;
   /** The environment the agency runs in (`production`, `training` or test); the training environment is the hosted demonstration. */
   environment?: string;
-  status: 'loading' | 'ready' | 'error';
+  status: "loading" | "ready" | "error";
   pendingRoleRequests?: number;
   pendingAccessChanges?: number;
   onNavigate: (path: string) => void;
@@ -37,52 +37,52 @@ export function OwnerWorkspace({
 }: OwnerWorkspaceProps) {
   const approval = soloApprovalLabel(soloApproval, environment);
   const statusMessage =
-    status === 'loading'
-      ? 'Checking pending owner work…'
-      : status === 'error'
-        ? 'Pending work could not be checked. Counts are not available.'
+    status === "loading"
+      ? "Checking pending owner work…"
+      : status === "error"
+        ? "Pending work could not be checked. Counts are not available."
         : (pendingRoleRequests ?? 0) + (pendingAccessChanges ?? 0) === 0
-          ? 'No privileged-role requests or access changes are pending.'
+          ? "No privileged-role requests or access changes are pending."
           : soloApproval
-            ? 'Pending owner work needs attention.'
-            : 'Pending work is available to review. Independent approval applies where required.';
+            ? "Pending owner work needs attention."
+            : "Pending work is available to review. Independent approval applies where required.";
 
   const countLabel = (count: number | undefined, label: string) => {
-    if (status === 'loading') return 'Checking';
-    if (status === 'error') return 'Not checked';
+    if (status === "loading") return "Checking";
+    if (status === "error") return "Not checked";
     const value = count ?? 0;
-    return `${value} ${label}${value === 1 ? '' : 's'}`;
+    return `${value} ${label}${value === 1 ? "" : "s"}`;
   };
 
   const entries = [
     {
-      path: '/security-notices',
-      title: 'Privileged roles and security notices',
+      path: "/security-notices",
+      title: "Privileged roles and security notices",
       description:
-        'Review privileged-role requests and security notices that need owner attention.',
-      count: countLabel(pendingRoleRequests, 'request'),
+        "Review privileged-role requests and security notices that need owner attention.",
+      count: countLabel(pendingRoleRequests, "request"),
       icon: ShieldAlert,
     },
     {
-      path: '/access',
-      title: 'Access changes and approvals',
-      description: 'Review access changes and the approvals required for them.',
-      count: countLabel(pendingAccessChanges, 'change'),
+      path: "/access",
+      title: "Access changes and approvals",
+      description: "Review access changes and the approvals required for them.",
+      count: countLabel(pendingAccessChanges, "change"),
       icon: KeyRound,
     },
     {
-      path: '/ops',
-      title: 'System health',
+      path: "/ops",
+      title: "System health",
       description:
-        'Check the platform’s operational status and current health information.',
+        "Check the platform’s operational status and current health information.",
       count: null,
       icon: Activity,
     },
     {
-      path: '/account',
-      title: 'Owner sign-in security',
+      path: "/account",
+      title: "Owner sign-in security",
       description:
-        'Review the security settings for your owner account and sign-in.',
+        "Review the security settings for your owner account and sign-in.",
       count: null,
       icon: LockKeyhole,
     },
@@ -108,9 +108,9 @@ export function OwnerWorkspace({
       <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.72fr)]">
         <div className="min-w-0">
           <div
-            className={`usa-alert usa-alert--${status === 'error' ? 'error' : status === 'ready' && (pendingRoleRequests ?? 0) + (pendingAccessChanges ?? 0) === 0 ? 'success' : status === 'loading' ? 'info' : 'warning'}`}
-            role={status === 'error' ? 'alert' : 'status'}
-            aria-live={status === 'error' ? 'assertive' : 'polite'}
+            className={`usa-alert usa-alert--${status === "error" ? "error" : status === "ready" && (pendingRoleRequests ?? 0) + (pendingAccessChanges ?? 0) === 0 ? "success" : status === "loading" ? "info" : "warning"}`}
+            role={status === "error" ? "alert" : "status"}
+            aria-live={status === "error" ? "assertive" : "polite"}
           >
             <div className="usa-alert__body">
               <p className="usa-alert__text">{statusMessage}</p>
@@ -118,13 +118,13 @@ export function OwnerWorkspace({
           </div>
 
           <ul className="grid list-none gap-3 p-0 sm:grid-cols-2">
-            {entries.map(({path, title, description, count, icon: Icon}) => (
+            {entries.map(({ path, title, description, count, icon: Icon }) => (
               <li key={path} className="min-w-0">
                 <button
                   type="button"
                   onClick={() => onNavigate(path)}
                   className="group flex min-h-full w-full flex-col border-2 border-border bg-background p-4 text-left transition-colors hover:border-primary hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  aria-label={`${title}${count ? `, ${count}` : ''}`}
+                  aria-label={`${title}${count ? `, ${count}` : ""}`}
                 >
                   <span className="mb-4 flex w-full items-center justify-between gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-border bg-secondary text-primary">
@@ -132,7 +132,7 @@ export function OwnerWorkspace({
                     </span>
                     {count && (
                       <span
-                        className={`usa-tag whitespace-nowrap border text-sm font-bold ${status === 'ready' && ((path === '/security-notices' ? pendingRoleRequests : pendingAccessChanges) ?? 0) > 0 ? 'border-warn bg-warn-soft text-warn' : 'border-border bg-secondary text-foreground'}`}
+                        className={`usa-tag whitespace-nowrap border text-sm font-bold ${status === "ready" && ((path === "/security-notices" ? pendingRoleRequests : pendingAccessChanges) ?? 0) > 0 ? "border-warn bg-warn-soft text-warn" : "border-border bg-secondary text-foreground"}`}
                       >
                         {count}
                       </span>

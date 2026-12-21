@@ -1,5 +1,5 @@
 ---
-description: 'How qc-platform is built, who may do what, and which federal rules it follows.'
+description: "How qc-platform is built, who may do what, and which federal rules it follows."
 icon: house
 ---
 

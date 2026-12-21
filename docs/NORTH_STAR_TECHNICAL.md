@@ -1,5 +1,5 @@
 ---
-description: 'The target state of qc-platform, the federal rules it must follow, and what the code builds today.'
+description: "The target state of qc-platform, the federal rules it must follow, and what the code builds today."
 ---
 
 # qc-platform: Technical North Star (target-state specification)

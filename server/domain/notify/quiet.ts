@@ -10,20 +10,20 @@
  */
 /** Local clock minutes (0-1439) in an IANA time zone. */
 export function localMinutes(at: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-GB', {
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
   }).formatToParts(at);
-  const h = Number(parts.find(p => p.type === 'hour')!.value);
-  const m = Number(parts.find(p => p.type === 'minute')!.value);
+  const h = Number(parts.find((p) => p.type === "hour")!.value);
+  const m = Number(parts.find((p) => p.type === "minute")!.value);
   return h * 60 + m;
 }
 
 /** Minutes after midnight of a "HH:MM" clock time. */
 export function toMin(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number);
+  const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;
 }
 

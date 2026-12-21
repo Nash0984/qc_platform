@@ -7,14 +7,14 @@
  * @remarks Data handled: deployment configuration only; no accounts or cases.
  * Access: local configuration checks.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {loadStateConfig} from '../server/config.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadStateConfig } from "../server/config.js";
 
-test('hosted demonstration uses the platform roles without reassigning retained records', () => {
-  const hosted = loadStateConfig('hosted-demonstration');
-  const demo = loadStateConfig('demo');
-  const original = loadStateConfig('training');
+test("hosted demonstration uses the platform roles without reassigning retained records", () => {
+  const hosted = loadStateConfig("hosted-demonstration");
+  const demo = loadStateConfig("demo");
+  const original = loadStateConfig("training");
   assert.equal(hosted.agencyId, original.agencyId);
   assert.equal(hosted.environment, original.environment);
   assert.equal(hosted.brand.jurisdictionFips, original.brand.jurisdictionFips);
@@ -26,15 +26,15 @@ test('hosted demonstration uses the platform roles without reassigning retained 
   assert.equal(hosted.brand.accent, demo.brand.accent);
   assert.equal(
     hosted.brand.emailSender,
-    'no-reply@mail.appliedpolicysystems.com',
+    "no-reply@mail.appliedpolicysystems.com",
   );
   assert.deepEqual(hosted.documents.virusScan, {
-    url: 'tcp://clamav.railway.internal:3310',
+    url: "tcp://clamav.railway.internal:3310",
     timeoutMs: 30_000,
   });
   assert.deepEqual(hosted.outboundHosts, [
-    'api.resend.com:443',
-    'clamav.railway.internal:3310',
+    "api.resend.com:443",
+    "clamav.railway.internal:3310",
   ]);
   assert.equal(hosted.brand.helpPhone, undefined);
   assert.equal(hosted.brand.helpEmail, undefined);
@@ -42,7 +42,7 @@ test('hosted demonstration uses the platform roles without reassigning retained 
   assert.equal(hosted.brand.accessibilityUrl, undefined);
   assert.equal(hosted.softwareOwnership.localSignIn, true);
   assert.equal(hosted.softwareOwnership.soloApproval, true);
-  assert.equal(hosted.deploymentProfile?.dataBoundary, 'agency_dedicated');
+  assert.equal(hosted.deploymentProfile?.dataBoundary, "agency_dedicated");
   assert.deepEqual(
     hosted.deploymentProfile?.allowedDesignSystems,
     demo.deploymentProfile?.allowedDesignSystems,

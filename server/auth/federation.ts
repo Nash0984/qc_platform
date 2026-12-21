@@ -8,28 +8,28 @@
  * @remarks Data handled: signed provider assertions, browser-bound challenges and QC sessions; provider credentials stay server-side.
  * Access: internal federation operations; assertion validation and QC account authorization are preserved.
  */
-import type {Audit} from '../audit/chain.js';
-import type {AgencyConfig} from '../config.js';
-import type {Db} from '../db/client.js';
+import type { Audit } from "../audit/chain.js";
+import type { AgencyConfig } from "../config.js";
+import type { Db } from "../db/client.js";
 import {
   type FederationResources,
   type RoundTrip,
-} from './federation_context.js';
-import {list} from './federation_trips.js';
+} from "./federation_context.js";
+import { list } from "./federation_trips.js";
 import {
   oidcBackchannelLogout,
   oidcCallback,
   oidcStart,
-} from './oidc_sign_in.js';
-import {Provisioning} from './provisioning.js';
-import {samlAcs, samlStart} from './saml_sign_in.js';
-import type {AuthService} from './service.js';
-export {safeReturnTo} from './federation_context.js';
+} from "./oidc_sign_in.js";
+import { Provisioning } from "./provisioning.js";
+import { samlAcs, samlStart } from "./saml_sign_in.js";
+import type { AuthService } from "./service.js";
+export { safeReturnTo } from "./federation_context.js";
 export type {
   OidcProvider,
   RoundTrip,
   SamlProvider,
-} from './federation_context.js';
+} from "./federation_context.js";
 
 export class Federation {
   private readonly resources: FederationResources;
@@ -64,7 +64,7 @@ export class Federation {
   oidcCallback(
     id: string,
     currentUrl: URL,
-    ctx: {ip?: string; ua?: string},
+    ctx: { ip?: string; ua?: string },
     browser?: string,
   ) {
     return oidcCallback(this.resources, id, currentUrl, ctx, browser);
@@ -73,7 +73,7 @@ export class Federation {
   oidcBackchannelLogout(
     id: string,
     logoutToken: string,
-  ): Promise<{ended: number}> {
+  ): Promise<{ ended: number }> {
     return oidcBackchannelLogout(this.resources, id, logoutToken);
   }
 
@@ -83,8 +83,8 @@ export class Federation {
 
   samlAcs(
     id: string,
-    body: {SAMLResponse: string},
-    ctx: {ip?: string; ua?: string},
+    body: { SAMLResponse: string },
+    ctx: { ip?: string; ua?: string },
     browser?: string,
   ) {
     return samlAcs(this.resources, id, body, ctx, browser);

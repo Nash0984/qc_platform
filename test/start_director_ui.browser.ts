@@ -8,87 +8,87 @@
  * Data handled: isolated test records only - made-up review counts, months, error elements and plan statuses.
  * Access: normal test sign-in as a QC director; never bypasses application authentication.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {cpSync, mkdirSync} from 'node:fs';
-import {randomUUID} from 'node:crypto';
-import {chromium, type Locator, type Page} from 'playwright-core';
-import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
-import {attachApplication} from './browser_transport.js';
-import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
-import {stageMarks} from '../server/domain/stages.js';
-import {todayYmd} from '../server/domain/deadlines.js';
-import {ELNAME} from '../server/domain/codes.js';
-import {forecastErrorRate} from '../server/domain/error_rate_forecast.js';
-import {NO_COUNT_FORECAST} from '../portal/lib/director_start.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { chromium, type Locator, type Page } from "playwright-core";
+import { apiEnv, BASE_URL, WEB_ROOT } from "./support.js";
+import { attachApplication } from "./browser_transport.js";
+import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
+import { stageMarks } from "../server/domain/stages.js";
+import { todayYmd } from "../server/domain/deadlines.js";
+import { ELNAME } from "../server/domain/codes.js";
+import { forecastErrorRate } from "../server/domain/error_rate_forecast.js";
+import { NO_COUNT_FORECAST } from "../portal/lib/director_start.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 
 /** Made-up finished reviews, oldest month first: how many were reviewed and how many had an error. The 8 months end with the month before today. The forecast needs 8 months of at least 20 cases to check full windows two months ahead, and the first 2 months have no error so the 22 error cases below stay the same. */
 const COUNTS = [
-  {cases: 20, errors: 0},
-  {cases: 20, errors: 0},
-  {cases: 25, errors: 2},
-  {cases: 25, errors: 3},
-  {cases: 30, errors: 3},
-  {cases: 30, errors: 4},
-  {cases: 40, errors: 4},
-  {cases: 40, errors: 6},
+  { cases: 20, errors: 0 },
+  { cases: 20, errors: 0 },
+  { cases: 25, errors: 2 },
+  { cases: 25, errors: 3 },
+  { cases: 30, errors: 3 },
+  { cases: 30, errors: 4 },
+  { cases: 40, errors: 4 },
+  { cases: 40, errors: 6 },
 ];
 /** What the chart's table must say for each month of COUNTS, worked out by hand: the rate, and the 95 percent Wilson range for that many cases. */
 const EXPECTED_STATS = [
-  ['0.0%', '0.0% to 16.1%'],
-  ['0.0%', '0.0% to 16.1%'],
-  ['8.0%', '2.2% to 25.0%'],
-  ['12.0%', '4.2% to 30.0%'],
-  ['10.0%', '3.5% to 25.6%'],
-  ['13.3%', '5.3% to 29.7%'],
-  ['10.0%', '4.0% to 23.1%'],
-  ['15.0%', '7.1% to 29.1%'],
+  ["0.0%", "0.0% to 16.1%"],
+  ["0.0%", "0.0% to 16.1%"],
+  ["8.0%", "2.2% to 25.0%"],
+  ["12.0%", "4.2% to 30.0%"],
+  ["10.0%", "3.5% to 25.6%"],
+  ["13.3%", "5.3% to 29.7%"],
+  ["10.0%", "4.0% to 23.1%"],
+  ["15.0%", "7.1% to 29.1%"],
 ];
 const shiftMonth = (ym: string, by: number) => {
-  const [y, m] = ym.split('-').map(Number);
+  const [y, m] = ym.split("-").map(Number);
   const i = y * 12 + (m - 1) + by;
-  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
 };
 const monthLabel = (ym: string) => {
-  const [y, m] = ym.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
   });
 };
 /** The error element found in each error case, in order: 12 of 311, 5 of 363 and 5 of 520 across the 22 error cases. */
 const ELEMENT_CYCLE = [311, 311, 363, 520];
 const PLANS = [
-  ['draft', null],
-  ['submitted', null],
-  ['approved', null],
-  ['in_progress', '2000-01-01'],
-  ['in_progress', '2999-01-01'],
-  ['in_progress', '2999-02-01'],
-  ['closed', '2000-01-01'],
-  ['closed', null],
-  ['withdrawn', null],
+  ["draft", null],
+  ["submitted", null],
+  ["approved", null],
+  ["in_progress", "2000-01-01"],
+  ["in_progress", "2999-01-01"],
+  ["in_progress", "2999-02-01"],
+  ["closed", "2000-01-01"],
+  ["closed", null],
+  ["withdrawn", null],
 ] as const;
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
-test('the director start page charts the payment error rate, error elements and corrective actions, shows the Federal upload file status and gives every chart a table', async () => {
+test("the director start page charts the payment error rate, error elements and corrective actions, shows the Federal upload file status and gives every chart a table", async () => {
   assert.ok(
     [
-      'DATABASE_URL',
-      'DATABASE_URL_DIRECT',
-      'TEST_DATABASE_URL',
-      'TEST_DATABASE_URL_DIRECT',
-    ].every(key => !process.env[key]),
-    'Browser checks require isolated test storage.',
+      "DATABASE_URL",
+      "DATABASE_URL_DIRECT",
+      "TEST_DATABASE_URL",
+      "TEST_DATABASE_URL_DIRECT",
+    ].every((key) => !process.env[key]),
+    "Browser checks require isolated test storage.",
   );
   const e = await apiEnv();
-  const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
+  const scenario = await createCaseEligibilityScenario(e, { caseCount: 1 });
   const marks = stageMarks(e.cfg);
   const fiscalYearOf = (ym: string) => {
-    const [y, m] = ym.split('-').map(Number);
+    const [y, m] = ym.split("-").map(Number);
     return m >= 10 ? y + 1 : y;
   };
   const today = todayYmd(e.cfg.accountManagement.workHours.timeZone);
@@ -96,7 +96,7 @@ test('the director start page charts the payment error rate, error elements and 
   const thisMonth = today.slice(0, 7);
   const MONTHS = COUNTS.map((c, i) => {
     const month = shiftMonth(thisMonth, i - COUNTS.length);
-    return {...c, month, label: monthLabel(month)};
+    return { ...c, month, label: monthLabel(month) };
   });
   const EXPECTED_ROWS = MONTHS.map((m, i) => [
     m.label,
@@ -107,8 +107,8 @@ test('the director start page charts the payment error rate, error elements and 
 
   // Finished, sent reviews: the case data of the scenario case, copied for each review.
   const fixture = (
-    await e.db.query<{data: string}>(
-      'SELECT data FROM cases WHERE agency_id=$1 LIMIT 1',
+    await e.db.query<{ data: string }>(
+      "SELECT data FROM cases WHERE agency_id=$1 LIMIT 1",
       [e.cfg.agencyId],
     )
   ).rows[0].data;
@@ -118,7 +118,7 @@ test('the director start page charts the payment error rate, error elements and 
     for (let i = 0; i < m.cases; i++) {
       serial += 1;
       const isError = i < m.errors;
-      const data = JSON.parse(fixture) as {findings: unknown[]};
+      const data = JSON.parse(fixture) as { findings: unknown[] };
       data.findings = isError
         ? [
             {
@@ -154,7 +154,7 @@ test('the director start page charts the payment error rate, error elements and 
   assert.equal(errorCases, 22);
   for (const [status, due] of PLANS)
     await e.db.query(
-      'INSERT INTO corrective_actions (id, agency_id, title, status, due, created_by) VALUES ($1,$2,$3,$4,$5,$6)',
+      "INSERT INTO corrective_actions (id, agency_id, title, status, due, created_by) VALUES ($1,$2,$3,$4,$5,$6)",
       [
         randomUUID(),
         e.cfg.agencyId,
@@ -166,7 +166,7 @@ test('the director start page charts the payment error rate, error elements and 
     );
   // What the server forecasts from these months: the page must show it unchanged.
   const forecast = forecastErrorRate(
-    MONTHS.map(m => ({month: m.month, cases: m.cases, errors: m.errors})),
+    MONTHS.map((m) => ({ month: m.month, cases: m.cases, errors: m.errors })),
     thisMonth,
   );
   assert.ok(forecast.rate !== null && forecast.range !== null);
@@ -178,7 +178,7 @@ test('the director start page charts the payment error rate, error elements and 
     `${pct(forecast.range.low!)} to ${pct(forecast.range.high!)}`,
   ];
 
-  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
+  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? "public", WEB_ROOT, {
     recursive: true,
   });
   const browser = await chromium.launch(pdfBrowserOptions());
@@ -186,51 +186,51 @@ test('the director start page charts the payment error rate, error elements and 
     const jar = await e.signin(scenario.emails.director, scenario.password);
     const context = await browser.newContext();
     await attachApplication(context, e.app);
-    const cut = jar.cookie!.indexOf('=');
+    const cut = jar.cookie!.indexOf("=");
     await context.addCookies([
       {
         name: jar.cookie!.slice(0, cut),
         value: jar.cookie!.slice(cut + 1),
         url: BASE_URL,
         httpOnly: true,
-        sameSite: 'Lax',
+        sameSite: "Lax",
       },
     ]);
     const page = await context.newPage();
     const errors: string[] = [];
-    page.on('pageerror', err => errors.push(err.message));
-    const screenshots = 'generated-artifacts/reports/verification';
-    mkdirSync(screenshots, {recursive: true});
+    page.on("pageerror", (err) => errors.push(err.message));
+    const screenshots = "generated-artifacts/reports/verification";
+    mkdirSync(screenshots, { recursive: true });
 
     const me = (
       await e.app.inject({
-        method: 'GET',
-        url: '/api/auth/me',
-        headers: {cookie: jar.cookie!},
+        method: "GET",
+        url: "/api/auth/me",
+        headers: { cookie: jar.cookie! },
       })
-    ).json<{menu: {start: string} | null}>();
-    assert.equal(me.menu?.start, 'director');
+    ).json<{ menu: { start: string } | null }>();
+    assert.equal(me.menu?.start, "director");
 
     const figure = (name: string) =>
-      page.getByRole('figure', {name, exact: true});
+      page.getByRole("figure", { name, exact: true });
     const section = (name: string) =>
-      page.locator('section.workspace-panel', {
-        has: page.getByRole('heading', {name, exact: true, level: 2}),
+      page.locator("section.workspace-panel", {
+        has: page.getByRole("heading", { name, exact: true, level: 2 }),
       });
     /** The table of a chart, opened from the keyboard: focus "Show as table" and press Enter. Returns its body rows as text. */
     const tableOf = async (chart: Locator) => {
-      const summary = chart.locator('summary');
-      const table = chart.getByRole('table');
+      const summary = chart.locator("summary");
+      const table = chart.getByRole("table");
       if (!(await table.isVisible())) {
         await summary.focus();
-        await page.keyboard.press('Enter');
+        await page.keyboard.press("Enter");
       }
       await table.waitFor();
-      const rows = chart.locator('tbody tr');
+      const rows = chart.locator("tbody tr");
       const out: string[][] = [];
       for (let i = 0; i < (await rows.count()); i++)
         out.push(
-          (await rows.nth(i).locator('td').allTextContents()).map(c =>
+          (await rows.nth(i).locator("td").allTextContents()).map((c) =>
             c.trim(),
           ),
         );
@@ -238,17 +238,17 @@ test('the director start page charts the payment error rate, error elements and 
     };
     /** The values of each element of `list`, read through attributes and text so no browser types are needed. */
     const attr = async (l: Locator, name: string) =>
-      (await l.getAttribute(name)) ?? '';
+      (await l.getAttribute(name)) ?? "";
     const noOverflow = async (what: string) =>
       assert.equal(
         await page.evaluate(
-          'document.documentElement.scrollWidth <= innerWidth + 1',
+          "document.documentElement.scrollWidth <= innerWidth + 1",
         ),
         true,
         `no horizontal overflow: ${what}`,
       );
     const seriesColor = async (p: Page) =>
-      await p.evaluate<{token: string; line: string}>(`(() => {
+      await p.evaluate<{ token: string; line: string }>(`(() => {
         const probe = document.createElement('span');
         probe.style.color = 'var(--color-action)';
         document.body.append(probe);
@@ -258,8 +258,8 @@ test('the director start page charts the payment error rate, error elements and 
         return {token, line: getComputedStyle(path).stroke};
       })()`);
 
-    const lines = ['Active reviews', 'Negative reviews'];
-    for (const design of ['qc-standard', 'harbor']) {
+    const lines = ["Active reviews", "Negative reviews"];
+    for (const design of ["qc-standard", "harbor"]) {
       await e.db.query(
         `INSERT INTO agency_design_system (agency_id, design_system_id) VALUES ($1, $2)
          ON CONFLICT (agency_id) DO UPDATE SET design_system_id = EXCLUDED.design_system_id`,
@@ -269,68 +269,68 @@ test('the director start page charts the payment error rate, error elements and 
         [1280, 900],
         [390, 844],
       ]) {
-        await page.setViewportSize({width, height});
+        await page.setViewportSize({ width, height });
         await page.goto(`${BASE_URL}/#/`);
         await page.reload();
         await page.locator(`html[data-design-system="${design}"]`).waitFor();
-        const rate = figure('Finished reviews with an error, by month');
+        const rate = figure("Finished reviews with an error, by month");
         await rate.waitFor();
-        await figure('Error elements, most often found first').waitFor();
-        await figure('Corrective action plans by status').waitFor();
+        await figure("Error elements, most often found first").waitFor();
+        await figure("Corrective action plans by status").waitFor();
         await page
-          .getByRole('heading', {name: 'More pages', exact: true})
+          .getByRole("heading", { name: "More pages", exact: true })
           .waitFor();
 
         // The headings come in the owner's order.
         const headings = await page
-          .getByRole('heading', {level: 2})
+          .getByRole("heading", { level: 2 })
           .allInnerTexts();
         const order = [
-          'Your next step',
-          'Payment error rate',
-          'Error elements',
-          'Corrective actions',
-          'Federal upload file',
-          'Responsibilities configured for your roles',
-          'More pages',
-        ].map(h => headings.indexOf(h));
+          "Your next step",
+          "Payment error rate",
+          "Error elements",
+          "Corrective actions",
+          "Federal upload file",
+          "Responsibilities configured for your roles",
+          "More pages",
+        ].map((h) => headings.indexOf(h));
         assert.ok(
           order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])),
-          `sections in order, found: ${headings.join(' | ')}`,
+          `sections in order, found: ${headings.join(" | ")}`,
         );
 
         // No count of active cases is loaded, so there is no rate and the page says why. It never shows 0%.
-        const payment = section('Payment error rate');
-        const own = payment.locator('.workspace-stat', {
+        const payment = section("Payment error rate");
+        const own = payment.locator(".workspace-stat", {
           hasText: "Jurisdiction's own rate",
         });
-        const ownText = (await own.innerText()).replace(/\s+/g, ' ');
+        const ownText = (await own.innerText()).replace(/\s+/g, " ");
         assert.match(ownText, /^Jurisdiction's own rate No rate yet /);
         // The server names the months of this fiscal year that have reviews and no count.
-        const missing = MONTHS.filter(m => fiscalYearOf(m.month) === fy).map(
-          m => m.label,
+        const missing = MONTHS.filter((m) => fiscalYearOf(m.month) === fy).map(
+          (m) => m.label,
         );
         assert.equal(
           ownText,
           missing.length
-            ? `Jurisdiction's own rate No rate yet The count of active cases is missing for ${missing.join(', ')}. Ask an agency administrator to load it with the sample frame.`
+            ? `Jurisdiction's own rate No rate yet The count of active cases is missing for ${missing.join(", ")}. Ask an agency administrator to load it with the sample frame.`
             : "Jurisdiction's own rate No rate yet No finished reviews with benefits issued are on file for this fiscal year.",
         );
         assert.doesNotMatch(ownText, /0\.00%/);
         // The sandbox has no published jurisdiction rate in any year looked at. The page names what it looked at and the year of any national rate it found.
-        const published = payment.locator('.workspace-stat', {
-          hasText: 'Published jurisdiction rate',
+        const published = payment.locator(".workspace-stat", {
+          hasText: "Published jurisdiction rate",
         });
-        await published.getByText('Not published', {exact: true}).waitFor();
+        await published.getByText("Not published", { exact: true }).waitFor();
         assert.match(
-          (await published.innerText()).replace(/\s+/g, ' '),
+          (await published.innerText()).replace(/\s+/g, " "),
           new RegExp(
             `Published jurisdiction rate Not published None for fiscal year ${fy} or the 3 years before it\\. National (not published|\\d+(\\.\\d+)?% \\(fiscal year \\d{4}\\))$`,
           ),
         );
 
         // The chart: one mark for each month and one for the forecast, each with its own range.
-        const gs = rate.locator('svg g[data-month]');
+        const gs = rate.locator("svg g[data-month]");
         const marksOnChart: {
           month: string;
           rate: number;
@@ -341,20 +341,20 @@ test('the director start page charts the payment error rate, error elements and 
         for (let i = 0; i < (await gs.count()); i++) {
           const g = gs.nth(i);
           marksOnChart.push({
-            month: await attr(g, 'data-month'),
-            rate: Number(await attr(g, 'data-rate')),
-            low: Number(await attr(g, 'data-low')),
-            high: Number(await attr(g, 'data-high')),
-            forecast: (await attr(g, 'data-forecast')) === 'true',
+            month: await attr(g, "data-month"),
+            rate: Number(await attr(g, "data-rate")),
+            low: Number(await attr(g, "data-low")),
+            high: Number(await attr(g, "data-high")),
+            forecast: (await attr(g, "data-forecast")) === "true",
           });
         }
         assert.equal(marksOnChart.length, MONTHS.length + 1);
         assert.deepEqual(
-          marksOnChart.map(m => m.month),
-          [...MONTHS.map(m => m.month), forecast.forMonth],
+          marksOnChart.map((m) => m.month),
+          [...MONTHS.map((m) => m.month), forecast.forMonth],
         );
         assert.deepEqual(
-          marksOnChart.map(m => m.forecast),
+          marksOnChart.map((m) => m.forecast),
           [...MONTHS.map(() => false), true],
         );
         // The server's forecast and range reach the chart unchanged.
@@ -377,7 +377,7 @@ test('the director start page charts the payment error rate, error elements and 
         // The values written on the chart are the last month and the forecast.
         assert.equal(
           await rate.locator('svg text[data-label="latest"]').textContent(),
-          '15.0%',
+          "15.0%",
         );
         assert.equal(
           await rate.locator('svg text[data-label="forecast"]').textContent(),
@@ -411,25 +411,25 @@ test('the director start page charts the payment error rate, error elements and 
           );
         assert.equal(
           await page.evaluate(
-            'getComputedStyle(document.querySelector(\'figure svg text[data-label="latest"]\')).fontSize',
+            "getComputedStyle(document.querySelector('figure svg text[data-label=\"latest\"]')).fontSize",
           ),
-          '14px',
-          'chart text is 14px, not shrunk with the chart',
+          "14px",
+          "chart text is 14px, not shrunk with the chart",
         );
         await rate
           .getByText(
             `was ${pct(0.15)} (6 of 40). ${monthLabel(forecast.forMonth!)} is a forecast of ${pct(forecast.rate)}`,
-            {exact: false},
+            { exact: false },
           )
           .waitFor();
         // The forecast says what the existing forecast says: method and range; weak evidence is named.
         await payment
-          .getByText(`Method: ${forecast.methodLabel}.`, {exact: false})
+          .getByText(`Method: ${forecast.methodLabel}.`, { exact: false })
           .waitFor();
         await payment
           .getByText(
             `${monthLabel(forecast.forMonth!)}: planning estimate ${pct(forecast.rate)}.`,
-            {exact: false},
+            { exact: false },
           )
           .waitFor();
         await payment
@@ -438,69 +438,69 @@ test('the director start page charts the payment error rate, error elements and 
           })
           .waitFor();
         const box = await rate.locator('svg[role="img"]').boundingBox();
-        assert.ok(box && box.x + box.width <= width, 'the chart fits the page');
+        assert.ok(box && box.x + box.width <= width, "the chart fits the page");
 
         // Error elements: ranked, with count and share, and the same values in the table.
-        const elements = figure('Error elements, most often found first');
-        const items = elements.locator('li[data-bar]');
+        const elements = figure("Error elements, most often found first");
+        const items = elements.locator("li[data-bar]");
         const bars: (string | number)[][] = [];
         for (let i = 0; i < (await items.count()); i++) {
-          const v = items.nth(i).locator('[data-value]');
+          const v = items.nth(i).locator("[data-value]");
           bars.push([
-            await attr(items.nth(i), 'data-bar'),
-            Number(await attr(v, 'data-value')),
-            (await v.textContent()) ?? '',
+            await attr(items.nth(i), "data-bar"),
+            Number(await attr(v, "data-value")),
+            (await v.textContent()) ?? "",
           ]);
         }
         assert.deepEqual(bars, [
-          ['311', 12, '12 (55%)'],
-          ['363', 5, '5 (23%)'],
-          ['520', 5, '5 (23%)'],
+          ["311", 12, "12 (55%)"],
+          ["363", 5, "5 (23%)"],
+          ["520", 5, "5 (23%)"],
         ]);
         assert.deepEqual(await tableOf(elements), [
-          [`311 ${ELNAME['311']}`, '12', '55%', '$600'],
-          [`363 ${ELNAME['363']}`, '5', '23%', '$250'],
-          [`520 ${ELNAME['520']}`, '5', '23%', '$250'],
+          [`311 ${ELNAME["311"]}`, "12", "55%", "$600"],
+          [`363 ${ELNAME["363"]}`, "5", "23%", "$250"],
+          [`520 ${ELNAME["520"]}`, "5", "23%", "$250"],
         ]);
         await elements
           .getByText(
-            `311 ${ELNAME['311']} was found most often: 12 times, 55% of 22 elements found, in 22 of ${total} finished reviews with an error.`,
-            {exact: true},
+            `311 ${ELNAME["311"]} was found most often: 12 times, 55% of 22 elements found, in 22 of ${total} finished reviews with an error.`,
+            { exact: true },
           )
           .waitFor();
 
         // Corrective actions: open and past-due counts, bars and table agree.
-        const actions = section('Corrective actions');
+        const actions = section("Corrective actions");
         assert.equal(
-          (await actions.locator('.workspace-stat').allInnerTexts())
-            .map(t => t.replace(/\s+/g, ' '))
-            .join(' | '),
-          'Open plans 6 of 9 plans | Past the due date 1 of 6 open plans',
+          (await actions.locator(".workspace-stat").allInnerTexts())
+            .map((t) => t.replace(/\s+/g, " "))
+            .join(" | "),
+          "Open plans 6 of 9 plans | Past the due date 1 of 6 open plans",
         );
-        const plans = figure('Corrective action plans by status');
-        const planItems = plans.locator('li[data-bar]');
+        const plans = figure("Corrective action plans by status");
+        const planItems = plans.locator("li[data-bar]");
         const planBars: string[][] = [];
         for (let i = 0; i < (await planItems.count()); i++)
           planBars.push([
-            (await planItems.nth(i).locator('span').first().textContent()) ??
-              '',
-            (await planItems.nth(i).locator('[data-value]').textContent()) ??
-              '',
+            (await planItems.nth(i).locator("span").first().textContent()) ??
+              "",
+            (await planItems.nth(i).locator("[data-value]").textContent()) ??
+              "",
           ]);
         const planRows = [
-          ['Draft', '1'],
-          ['Waiting for approval', '1'],
-          ['Approved', '1'],
-          ['In progress', '3'],
-          ['Closed', '2'],
-          ['Withdrawn', '1'],
+          ["Draft", "1"],
+          ["Waiting for approval", "1"],
+          ["Approved", "1"],
+          ["In progress", "3"],
+          ["Closed", "2"],
+          ["Withdrawn", "1"],
         ];
         assert.deepEqual(planBars, planRows);
         assert.deepEqual(await tableOf(plans), planRows);
 
         // The Federal upload file: nothing made yet, said plainly.
-        const upload = section('Federal upload file');
-        const status = upload.getByRole('term');
+        const upload = section("Federal upload file");
+        const status = upload.getByRole("term");
         assert.deepEqual(await status.allInnerTexts(), lines);
         assert.equal(
           await upload
@@ -508,15 +508,15 @@ test('the director start page charts the payment error rate, error elements and 
             .count(),
           2,
         );
-        assert.equal(await upload.getByText('No file yet').count(), 2);
+        assert.equal(await upload.getByText("No file yet").count(), 2);
 
         // The chart colors come from the theme tokens: the line wears the action color the page itself resolves.
         const color = await seriesColor(page);
-        assert.ok(color.token.startsWith('rgb'), color.token);
+        assert.ok(color.token.startsWith("rgb"), color.token);
         assert.equal(
           color.line,
           color.token,
-          'the line wears the action token',
+          "the line wears the action token",
         );
 
         await rate.locator('svg[role="img"]').screenshot({
@@ -535,13 +535,15 @@ test('the director start page charts the payment error rate, error elements and 
        VALUES ($1,$2,$3,'Active',$4,'test file','test-hash','drafted',$5)`,
       [randomUUID(), e.cfg.agencyId, fy, total, scenario.ids.director],
     );
-    await page.setViewportSize({width: 1280, height: 900});
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.reload();
-    const step = page.getByRole('region', {name: 'Your next step'});
+    const step = page.getByRole("region", { name: "Your next step" });
     await step
-      .getByText('1 Federal upload file is waiting for approval', {exact: true})
+      .getByText("1 Federal upload file is waiting for approval", {
+        exact: true,
+      })
       .waitFor();
-    const upload = section('Federal upload file');
+    const upload = section("Federal upload file");
     await upload
       .getByText(`Waiting for approval. ${total} reviews in the file.`, {
         exact: true,
@@ -551,10 +553,10 @@ test('the director start page charts the payment error rate, error elements and 
       .getByText(`No upload file is made for fiscal year ${fy}.`)
       .waitFor();
     await step
-      .getByRole('button', {name: 'Open Federal upload file', exact: true})
+      .getByRole("button", { name: "Open Federal upload file", exact: true })
       .click();
     await page
-      .getByRole('heading', {name: 'Federal upload file', exact: true})
+      .getByRole("heading", { name: "Federal upload file", exact: true })
       .waitFor();
     assert.deepEqual(errors, []);
   } finally {

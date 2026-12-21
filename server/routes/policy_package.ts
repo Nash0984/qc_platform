@@ -7,22 +7,22 @@
  * @remarks Data handled: public policy metadata and the authenticated owner's audit identity.
  * Access: full software-owner session; the standard session, MFA and CSRF gates remain in place.
  */
-import {z} from 'zod';
-import type {Hub} from './hub.js';
-import {DomainError} from '../domain/errors.js';
+import { z } from "zod";
+import type { Hub } from "./hub.js";
+import { DomainError } from "../domain/errors.js";
 import {
   deliveredPolicyPackage,
   installPolicyPackage,
   policyPackagePreview,
-} from '../domain/policy_package.js';
-import {loadJurisdictionTree} from '../rules/store.js';
-import {useJurisdictions} from '../rules/jurisdictions.js';
-import {jawnarchPolicyPackage} from '../rules/jawnarch_policy_package.js';
-import type {FastifyRequest} from 'fastify';
+} from "../domain/policy_package.js";
+import { loadJurisdictionTree } from "../rules/store.js";
+import { useJurisdictions } from "../rules/jurisdictions.js";
+import { jawnarchPolicyPackage } from "../rules/jawnarch_policy_package.js";
+import type { FastifyRequest } from "fastify";
 
 export function registerPolicyPackageRoutes(h: Hub): void {
   const fingerprint = z.string().regex(/^[a-f0-9]{64}$/);
-  const request = z.object({digest: fingerprint}).strict();
+  const request = z.object({ digest: fingerprint }).strict();
   const previewResponse = z.object({
     digest: fingerprint,
     total: z.number().int().nonnegative(),
@@ -50,25 +50,25 @@ export function registerPolicyPackageRoutes(h: Hub): void {
     const p = await h.principalOf(req);
     if (!h.auth.policy.isSoftwareOwner(p))
       throw new DomainError(
-        'forbidden',
-        'Only the software owner may import a delivered policy package.',
+        "forbidden",
+        "Only the software owner may import a delivered policy package.",
         403,
       );
     return p;
   };
   const packages = [
     {
-      path: '/api/policy-package',
-      operation: 'policyPackage',
-      summary: 'delivered policy package',
-      source: 'delivered' as const,
+      path: "/api/policy-package",
+      operation: "policyPackage",
+      summary: "delivered policy package",
+      source: "delivered" as const,
       build: deliveredPolicyPackage,
     },
     {
-      path: '/api/captured-policy-package',
-      operation: 'capturedPolicyPackage',
-      summary: 'captured rules package',
-      source: 'captured_corpus' as const,
+      path: "/api/captured-policy-package",
+      operation: "capturedPolicyPackage",
+      summary: "captured rules package",
+      source: "captured_corpus" as const,
       build: jawnarchPolicyPackage,
     },
   ];
@@ -77,20 +77,20 @@ export function registerPolicyPackageRoutes(h: Hub): void {
       descriptor.path,
       {
         schema: {
-          tags: ['rules'],
-          security: [{session: []}],
+          tags: ["rules"],
+          security: [{ session: [] }],
           operationId: `${descriptor.operation}.preview`,
           summary: `Preview the ${descriptor.summary} as the software owner`,
-          response: {200: previewResponse, 422: failure},
+          response: { 200: previewResponse, 422: failure },
         },
       },
-      async req => {
+      async (req) => {
         await owner(req);
         const pkg = descriptor.build();
         const preview = await policyPackagePreview(h.d.db, pkg);
-        if (descriptor.source !== 'captured_corpus') return preview;
+        if (descriptor.source !== "captured_corpus") return preview;
         const accounting = capturedAccounting.parse(
-          'accounting' in pkg ? pkg.accounting : undefined,
+          "accounting" in pkg ? pkg.accounting : undefined,
         );
         return {
           ...preview,
@@ -105,10 +105,10 @@ export function registerPolicyPackageRoutes(h: Hub): void {
     h.app.post(
       `${descriptor.path}/import`,
       {
-        config: {openapiBody: request},
+        config: { openapiBody: request },
         schema: {
-          tags: ['rules'],
-          security: [{session: [], csrf: []}],
+          tags: ["rules"],
+          security: [{ session: [], csrf: [] }],
           operationId: `${descriptor.operation}.import`,
           summary: `Explicitly import the ${descriptor.summary} without overwriting agency rules`,
           response: {
@@ -121,17 +121,17 @@ export function registerPolicyPackageRoutes(h: Hub): void {
           },
         },
       },
-      async req => {
+      async (req) => {
         const p = await owner(req);
         const body = request.parse(req.body);
         const pkg = descriptor.build();
-        const result = await h.d.db.transaction(tx =>
+        const result = await h.d.db.transaction((tx) =>
           installPolicyPackage(
             tx,
             h.audit,
-            {actorId: p.id, actorRoles: p.roles},
+            { actorId: p.id, actorRoles: p.roles },
             body.digest,
-            'owner',
+            "owner",
             pkg,
             descriptor.source,
           ),
@@ -139,7 +139,7 @@ export function registerPolicyPackageRoutes(h: Hub): void {
         result.notify();
         useJurisdictions(await loadJurisdictionTree(h.d.db));
         await h.qc.reload(h.d.db);
-        return {inserted: result.inserted, digest: result.digest};
+        return { inserted: result.inserted, digest: result.digest };
       },
     );
   }

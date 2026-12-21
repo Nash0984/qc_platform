@@ -8,26 +8,26 @@
  * Data handled: verified public SNAP quality-control record fields, documented covariates, labels and source provenance.
  * Access: local reference-analysis command only; reads verified public releases and never queries an agency database.
  */
-import {spawn} from 'node:child_process';
-import {createInterface} from 'node:readline';
-import {join} from 'node:path';
-import {z} from 'zod';
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { join } from "node:path";
+import { z } from "zod";
 import {
   FEATURE_NAMES,
   type Feature,
   type FeatureSet,
-} from './second_look_features.js';
-import type {LabelledCase} from './second_look_backtest.js';
-import {qcError} from './labelled_cases.js';
-import {packageRoot} from './second_look_rules.js';
+} from "./second_look_features.js";
+import type { LabelledCase } from "./second_look_backtest.js";
+import { qcError } from "./labelled_cases.js";
+import { packageRoot } from "./second_look_rules.js";
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const receiptSchema = z
   .object({
     schema_version: z.literal(1),
     id: z.string().min(1),
-    kind: z.literal('verified_usda_public_reference'),
-    program: z.literal('SNAP'),
+    kind: z.literal("verified_usda_public_reference"),
+    program: z.literal("SNAP"),
     input_manifest_sha256: digest,
     build_manifest_sha256: digest,
     dataset_sha256: digest,
@@ -42,7 +42,7 @@ const receiptSchema = z
   .passthrough();
 const headerSchema = z
   .object({
-    type: z.literal('manifest'),
+    type: z.literal("manifest"),
     receipt: receiptSchema,
     receipt_sha256: digest,
     population: z.string(),
@@ -82,7 +82,7 @@ const headerSchema = z
   .strict();
 const rowSchema = z
   .object({
-    type: z.literal('row'),
+    type: z.literal("row"),
     SOURCE_RELEASE: z.string().min(1),
     SOURCE_YEAR: z.number().int(),
     SOURCE_RECORD: z.number().int().positive(),
@@ -90,7 +90,7 @@ const rowSchema = z
     STATE: z.string().regex(/^\d+$/),
     CERTHHSZ: z.string().nullable(),
     LASTCERT: z.string().nullable(),
-    STATUS: z.enum(['1', '2', '3']),
+    STATUS: z.enum(["1", "2", "3"]),
     AMTERR: z.string().regex(/^-?\d+(?:\.\d+)?$/),
   })
   .strict();
@@ -109,22 +109,22 @@ export function publicReferenceCase(input: unknown): LabelledCase {
     (Number(row.YRMONTH.slice(4)) >= 10 ? 1 : 0);
   if (sourceFiscalYear !== row.SOURCE_YEAR)
     throw new Error(
-      'Public-reference sample month is outside its fiscal-year source',
+      "Public-reference sample month is outside its fiscal-year source",
     );
   const unavailable: Feature = {
     ok: false,
     needs: [
-      'Original certified agency input is not established by this public reference projection',
+      "Original certified agency input is not established by this public reference projection",
     ],
   };
   const features = Object.fromEntries(
-    FEATURE_NAMES.map(name => [name, unavailable]),
+    FEATURE_NAMES.map((name) => [name, unavailable]),
   ) as FeatureSet;
   const numeric = (value: string | null, minimum: number): Feature => {
     if (value === null || !/^\d+$/.test(value)) return unavailable;
     const number = Number(value);
     return Number.isSafeInteger(number) && number >= minimum
-      ? {ok: true, value: number}
+      ? { ok: true, value: number }
       : unavailable;
   };
   features.HH_size_n = numeric(row.CERTHHSZ, 1);
@@ -134,16 +134,16 @@ export function publicReferenceCase(input: unknown): LabelledCase {
     !Number.isFinite(amount) ||
     !Number.isSafeInteger(Math.round(amount * 100))
   )
-    throw new Error('Public-reference outcome amount is not representable');
+    throw new Error("Public-reference outcome amount is not representable");
   const error = qcError(
     Number(row.STATUS),
     Math.round(amount * 100),
     null,
-    'any_variance',
+    "any_variance",
   );
-  if (error === 'no_tolerance')
+  if (error === "no_tolerance")
     throw new Error(
-      'Public-reference target unexpectedly requested a policy tolerance',
+      "Public-reference target unexpectedly requested a policy tolerance",
     );
   const hh = features.HH_size_n;
   return {
@@ -156,17 +156,17 @@ export function publicReferenceCase(input: unknown): LabelledCase {
       public_state_fips: row.STATE,
       household: hh.ok
         ? hh.value === 1
-          ? '1'
+          ? "1"
           : hh.value <= 3
-            ? '2-3'
-            : '4+'
-        : 'unavailable',
+            ? "2-3"
+            : "4+"
+        : "unavailable",
     },
-    ...(row.STATUS === '1'
+    ...(row.STATUS === "1"
       ? {}
       : {
           errorDirection:
-            row.STATUS === '2' ? ('over' as const) : ('under' as const),
+            row.STATUS === "2" ? ("over" as const) : ("under" as const),
         }),
   };
 }
@@ -176,35 +176,35 @@ export async function loadPublicReference(
   directory: string,
 ): Promise<PublicReferenceData> {
   const child = spawn(
-    'python3',
-    ['-I', join(packageRoot(), 'ml_pipeline/export_public_qc.py'), directory],
+    "python3",
+    ["-I", join(packageRoot(), "ml_pipeline/export_public_qc.py"), directory],
     {
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ["ignore", "pipe", "pipe"],
       timeout: 300_000,
-      killSignal: 'SIGKILL',
+      killSignal: "SIGKILL",
       env: {
         PATH: process.env.PATH,
-        OMP_NUM_THREADS: '1',
-        OPENBLAS_NUM_THREADS: '1',
+        OMP_NUM_THREADS: "1",
+        OPENBLAS_NUM_THREADS: "1",
       },
     },
   );
   child.stderr.resume();
-  const lines = createInterface({input: child.stdout, crlfDelay: Infinity});
+  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
   let header: PublicReferenceHeader | undefined;
   const years = new Map<number, LabelledCase[]>();
   const ordinals = new Map<string, number>();
   let count = 0;
   const completed = new Promise<void>((resolve, reject) => {
-    child.once('error', () =>
-      reject(new Error('Public-reference projection could not start')),
+    child.once("error", () =>
+      reject(new Error("Public-reference projection could not start")),
     );
-    child.once('close', code =>
+    child.once("close", (code) =>
       code === 0
         ? resolve()
         : reject(
             new Error(
-              'Public-reference projection failed its integrity checks',
+              "Public-reference projection failed its integrity checks",
             ),
           ),
     );
@@ -216,7 +216,7 @@ export async function loadPublicReference(
         for await (const line of lines) {
           if (line.length > 1024 * 1024)
             throw new Error(
-              'Public-reference projection line exceeds its size limit',
+              "Public-reference projection line exceeds its size limit",
             );
           const value: unknown = JSON.parse(line);
           if (!header) {
@@ -224,17 +224,19 @@ export async function loadPublicReference(
             continue;
           }
           const row = rowSchema.parse(value);
-          const source = header.sources.find(s => s.id === row.SOURCE_RELEASE);
+          const source = header.sources.find(
+            (s) => s.id === row.SOURCE_RELEASE,
+          );
           if (
             source?.fiscal_year !== row.SOURCE_YEAR ||
-            row.SOURCE_RECORD !== (ordinals.get(source?.id ?? '') ?? 0) + 1
+            row.SOURCE_RECORD !== (ordinals.get(source?.id ?? "") ?? 0) + 1
           )
             throw new Error(
-              'Public-reference source identity or ordinal is inconsistent',
+              "Public-reference source identity or ordinal is inconsistent",
             );
           if (row.SOURCE_RECORD > source.rows)
             throw new Error(
-              'Public-reference period or source count is inconsistent',
+              "Public-reference period or source count is inconsistent",
             );
           ordinals.set(source.id, row.SOURCE_RECORD);
           const cases = years.get(row.SOURCE_YEAR) ?? [];
@@ -247,12 +249,12 @@ export async function loadPublicReference(
     if (
       !header ||
       count !== header?.receipt.rows ||
-      header?.sources.some(s => ordinals.get(s.id) !== s.rows)
+      header?.sources.some((s) => ordinals.get(s.id) !== s.rows)
     )
-      throw new Error('Public-reference projection is incomplete');
-    return {header, years};
+      throw new Error("Public-reference projection is incomplete");
+    return { header, years };
   } finally {
     lines.close();
-    if (child.exitCode === null) child.kill('SIGKILL');
+    if (child.exitCode === null) child.kill("SIGKILL");
   }
 }

@@ -1,5 +1,5 @@
 ---
-description: 'How the qc-platform server, web app and database fit together, who may decide what, and how the policy manual works.'
+description: "How the qc-platform server, web app and database fit together, who may decide what, and how the policy manual works."
 ---
 
 # Architecture

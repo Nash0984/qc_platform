@@ -13,24 +13,24 @@ import {
   DESIGN_SYSTEMS_PATH,
   isDesignSystemId,
   type DesignSystemSelection,
-} from '../../shared/design_systems.js';
-import {agencyAccentTokens} from '../../shared/agency_accent.js';
+} from "../../shared/design_systems.js";
+import { agencyAccentTokens } from "../../shared/agency_accent.js";
 
 // Load the chosen package from this build, never from URLs an agency supplies.
-const packages = import.meta.glob('./*.css');
+const packages = import.meta.glob("./*.css");
 
-let savedDesign: DesignSystemSelection['active'] = DEFAULT_DESIGN_SYSTEM;
-let previewDesign: DesignSystemSelection['active'] | null = null;
+let savedDesign: DesignSystemSelection["active"] = DEFAULT_DESIGN_SYSTEM;
+let previewDesign: DesignSystemSelection["active"] | null = null;
 
-const PREVIEW_EVENT = 'qcp:design-system-preview';
+const PREVIEW_EVENT = "qcp:design-system-preview";
 
 export function getDesignSystemPreview() {
   return previewDesign;
 }
 
-export async function prepareDesignSystem(id: DesignSystemSelection['active']) {
+export async function prepareDesignSystem(id: DesignSystemSelection["active"]) {
   const load = packages[`./${id}.css`];
-  if (!load) throw new Error('This design is not in the application build.');
+  if (!load) throw new Error("This design is not in the application build.");
   await load();
 }
 
@@ -39,7 +39,7 @@ export function setSavedDesignSystem(id: unknown) {
   previewDesignSystem();
 }
 
-export function previewDesignSystem(id?: DesignSystemSelection['active']) {
+export function previewDesignSystem(id?: DesignSystemSelection["active"]) {
   previewDesign = id ?? null;
   document.documentElement.dataset.designSystem = previewDesign ?? savedDesign;
   window.dispatchEvent(new Event(PREVIEW_EVENT));
@@ -54,22 +54,22 @@ export function subscribeToDesignSystemPreview(listener: () => void) {
 export function applyAgencyAccent(accent?: string | null) {
   const root = document.documentElement;
   const properties = [
-    '--uswds-primary',
-    '--uswds-primary-dark',
-    '--uswds-primary-darker',
-    '--uswds-primary-lighter',
-    '--uswds-focus',
-    '--color-action',
-    '--color-action-hover',
-    '--color-action-soft',
-    '--color-action-soft-text',
-    '--color-focus',
-    '--color-nav-footer',
-    '--color-nav-hover',
-    '--color-nav-active',
-    '--color-nav-active-text',
-    '--color-nav-count',
-    '--color-nav-count-text',
+    "--uswds-primary",
+    "--uswds-primary-dark",
+    "--uswds-primary-darker",
+    "--uswds-primary-lighter",
+    "--uswds-focus",
+    "--color-action",
+    "--color-action-hover",
+    "--color-action-soft",
+    "--color-action-soft-text",
+    "--color-focus",
+    "--color-nav-footer",
+    "--color-nav-hover",
+    "--color-nav-active",
+    "--color-nav-active-text",
+    "--color-nav-count",
+    "--color-nav-count-text",
   ];
   if (!accent || !/^#[0-9a-f]{6}$/i.test(accent)) {
     for (const property of properties) root.style.removeProperty(property);
@@ -83,17 +83,17 @@ export function applyAgencyAccent(accent?: string | null) {
 export async function loadDesignSystem() {
   try {
     const [response, brandResponse] = await Promise.all([
-      fetch(DESIGN_SYSTEMS_PATH, {signal: AbortSignal.timeout(2000)}),
-      fetch('/api/config/public', {signal: AbortSignal.timeout(2000)}),
+      fetch(DESIGN_SYSTEMS_PATH, { signal: AbortSignal.timeout(2000) }),
+      fetch("/api/config/public", { signal: AbortSignal.timeout(2000) }),
     ]);
-    if (!response.ok) throw new Error('Could not read agency design system');
-    if (!brandResponse.ok) throw new Error('Could not read agency brand');
+    if (!response.ok) throw new Error("Could not read agency design system");
+    if (!brandResponse.ok) throw new Error("Could not read agency brand");
     const selection = (await response.json()) as DesignSystemSelection;
     const publicConfig = (await brandResponse.json()) as {
-      brand: {accent?: string};
+      brand: { accent?: string };
     };
     if (!isDesignSystemId(selection.active))
-      throw new Error('Invalid agency design system');
+      throw new Error("Invalid agency design system");
     await prepareDesignSystem(selection.active);
     setSavedDesignSystem(selection.active);
     applyAgencyAccent(publicConfig.brand.accent);

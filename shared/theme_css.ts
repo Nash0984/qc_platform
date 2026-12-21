@@ -9,14 +9,14 @@
  * Data handled: none - style text only.
  * Access: none - pure functions; the caller reads the files.
  */
-import {THEME_TOKENS} from './design_systems.js';
+import { THEME_TOKENS } from "./design_systems.js";
 
 /** Declarations of one block: token name to the value text, as written. */
 export type TokenMap = ReadonlyMap<string, string>;
 
 /** The CSS text without comments. */
 export function stripComments(css: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return css.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
 /** The selector that scopes a theme file: `:root[data-design-system='id']`. */
@@ -38,27 +38,27 @@ export function readRules(css: string, parents: string[] = []): Rule[] {
   let start = 0;
   let i = 0;
   while (i < css.length) {
-    if (css[i] !== '{') {
+    if (css[i] !== "{") {
       i++;
       continue;
     }
     let depth = 1;
     let end = i + 1;
     while (end < css.length && depth > 0) {
-      if (css[end] === '{') depth++;
-      else if (css[end] === '}') depth--;
+      if (css[end] === "{") depth++;
+      else if (css[end] === "}") depth--;
       end++;
     }
     const prelude = css
       .slice(start, i)
-      .split(';')
+      .split(";")
       .pop()!
-      .replace(/\s+/g, ' ')
+      .replace(/\s+/g, " ")
       .replace(/"/g, "'")
       .trim();
     const body = css.slice(i + 1, end - 1);
-    rules.push({prelude, body, parents});
-    if (prelude.startsWith('@'))
+    rules.push({ prelude, body, parents });
+    if (prelude.startsWith("@"))
       rules.push(...readRules(body, [...parents, prelude]));
     i = end;
     start = end;
@@ -70,13 +70,13 @@ export function readRules(css: string, parents: string[] = []): Rule[] {
 export function splitSelectors(prelude: string): string[] {
   const out: string[] = [];
   let depth = 0;
-  let current = '';
+  let current = "";
   for (const ch of prelude) {
-    if (ch === '(' || ch === '[') depth++;
-    else if (ch === ')' || ch === ']') depth--;
-    if (ch === ',' && depth === 0) {
+    if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    if (ch === "," && depth === 0) {
       out.push(current.trim());
-      current = '';
+      current = "";
     } else current += ch;
   }
   out.push(current.trim());
@@ -87,27 +87,27 @@ export function splitSelectors(prelude: string): string[] {
 export function readDeclarations(body: string): [string, string][] {
   const out: [string, string][] = [];
   let depth = 0;
-  let quote = '';
-  let current = '';
+  let quote = "";
+  let current = "";
   const flush = () => {
-    const at = current.indexOf(':');
+    const at = current.indexOf(":");
     if (at > 0)
       out.push([
         current.slice(0, at).trim().toLowerCase(),
         current
           .slice(at + 1)
-          .replace(/\s+/g, ' ')
+          .replace(/\s+/g, " ")
           .trim(),
       ]);
-    current = '';
+    current = "";
   };
   for (const ch of body) {
     if (quote) {
-      if (ch === quote) quote = '';
+      if (ch === quote) quote = "";
     } else if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === '(') depth++;
-    else if (ch === ')') depth--;
-    else if (ch === ';' && depth === 0) {
+    else if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === ";" && depth === 0) {
       flush();
       continue;
     }
@@ -118,13 +118,13 @@ export function readDeclarations(body: string): [string, string][] {
 }
 
 const normalizeSelector = (selector: string) =>
-  selector.replace(/\s+/g, ' ').replace(/"/g, "'").trim();
+  selector.replace(/\s+/g, " ").replace(/"/g, "'").trim();
 
 /** The rules whose selector is exactly `selector` and whose parent at-rules are exactly `parents` (none for a theme file). A block inside @media or @supports, or with a longer selector, is not one of them. */
 function matchingRules(css: string, selector: string, parents: string[]) {
   const want = normalizeSelector(selector);
   return readRules(stripComments(css)).filter(
-    rule =>
+    (rule) =>
       rule.prelude === want &&
       rule.parents.length === parents.length &&
       rule.parents.every((parent, k) => parent === parents[k]),
@@ -139,18 +139,18 @@ export function parseTokenBlocks(
 ): TokenMap {
   const tokens = new Map<string, string>();
   for (const rule of matchingRules(css, selector, parents)) {
-    if (rule.body.includes('{')) continue;
-    for (const part of rule.body.split(';')) {
-      const colon = part.indexOf(':');
+    if (rule.body.includes("{")) continue;
+    for (const part of rule.body.split(";")) {
+      const colon = part.indexOf(":");
       if (colon === -1) continue;
       const name = part.slice(0, colon).trim();
       if (!/^--[\w-]+$/.test(name)) continue;
       const val = part
         .slice(colon + 1)
         .trim()
-        .replace(/\s+/g, ' ')
-        .replace(/\( /g, '(')
-        .replace(/ \)/g, ')');
+        .replace(/\s+/g, " ")
+        .replace(/\( /g, "(")
+        .replace(/ \)/g, ")");
       if (val) tokens.set(name, val);
     }
   }
@@ -191,15 +191,15 @@ export function resolveHexColor(tokens: TokenMap, name: string): string | null {
 /** The tokens of THEME_TOKENS that the theme file does not declare. Empty when the theme is complete. */
 export function missingThemeTokens(css: string, id: string): string[] {
   const tokens = parseThemeCss(css, id);
-  return THEME_TOKENS.filter(token => !tokens.has(token));
+  return THEME_TOKENS.filter((token) => !tokens.has(token));
 }
 
 /** A message for a theme file that is not complete, or null when it is. It names the theme and each missing token, each token that does not resolve to a value, and any rule nested inside the token block. */
 export function themeContractProblem(css: string, id: string): string | null {
   const problems: string[] = [];
   if (
-    matchingRules(css, themeSelector(id), []).some(rule =>
-      rule.body.includes('{'),
+    matchingRules(css, themeSelector(id), []).some((rule) =>
+      rule.body.includes("{"),
     )
   )
     problems.push(
@@ -208,15 +208,15 @@ export function themeContractProblem(css: string, id: string): string | null {
   const missing = missingThemeTokens(css, id);
   if (missing.length > 0)
     problems.push(
-      `The theme "${id}" does not define ${missing.length} token(s) at the top level of ${themeSelector(id)}: ${missing.join(', ')}`,
+      `The theme "${id}" does not define ${missing.length} token(s) at the top level of ${themeSelector(id)}: ${missing.join(", ")}`,
     );
   const tokens = parseThemeCss(css, id);
   const unresolved = THEME_TOKENS.filter(
-    token => tokens.has(token) && resolveToken(tokens, token) === null,
+    (token) => tokens.has(token) && resolveToken(tokens, token) === null,
   );
   if (unresolved.length > 0)
     problems.push(
-      `The theme "${id}" has ${unresolved.length} token(s) that do not resolve to a value: ${unresolved.map(t => `${t}: ${tokens.get(t)}`).join(', ')}`,
+      `The theme "${id}" has ${unresolved.length} token(s) that do not resolve to a value: ${unresolved.map((t) => `${t}: ${tokens.get(t)}`).join(", ")}`,
     );
-  return problems.length === 0 ? null : problems.join('. ');
+  return problems.length === 0 ? null : problems.join(". ");
 }

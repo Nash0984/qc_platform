@@ -7,16 +7,21 @@
  * Data handled: displays agency governance metadata and linked aggregate evidence; no case-level details.
  * Access: signed-in users with the matching agency governance permission.
  */
-import {useMemo, useState, type FormEvent, type ReactNode} from 'react';
-import {toast} from 'sonner';
-import {api, errText, has, type ApiError} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {PageHead} from '@/components/app/bits';
-import {AreaField, CheckRow, PickField, TextField} from '@/components/app/form';
-import {Button} from '@/components/ui/button';
-import './ai_governance.css';
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+import { api, errText, has, type ApiError } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { PageHead } from "@/components/app/bits";
+import {
+  AreaField,
+  CheckRow,
+  PickField,
+  TextField,
+} from "@/components/app/form";
+import { Button } from "@/components/ui/button";
+import "./ai_governance.css";
 
-type Applicability = 'undetermined' | 'relevant' | 'not_relevant';
+type Applicability = "undetermined" | "relevant" | "not_relevant";
 interface SourceReference {
   title: string;
   citation?: string;
@@ -69,7 +74,7 @@ interface EvidenceData {
       rejectedModelOutputs?: number;
       note?: string;
     };
-    feedback?: {decision: string; count: number}[];
+    feedback?: { decision: string; count: number }[];
   };
 }
 interface QueueItem {
@@ -99,7 +104,7 @@ interface UseCase {
   dataUseSummary: string;
   affectedGroups: string[];
   intendedUsers: string[];
-  lifecycleStatus: 'planned' | 'active' | 'paused' | 'retired';
+  lifecycleStatus: "planned" | "active" | "paused" | "retired";
   sourceReferences: SourceReference[];
   evidenceLinks: EvidenceLink[];
   nextReviewOn: string | null;
@@ -110,7 +115,7 @@ interface UseCase {
     ombM2521Applicability?: Applicability;
     rationale?: string;
   };
-  readiness?: {status?: string; missing?: string[]; reviewed?: boolean};
+  readiness?: { status?: string; missing?: string[]; reviewed?: boolean };
   nextMonitoringOn?: string | null;
   monitoringDue?: boolean;
 }
@@ -130,7 +135,7 @@ interface Detail {
     content?: Record<string, unknown>;
   } | null;
   assessmentVersions?: VersionedItem[];
-  readiness?: UseCase['readiness'];
+  readiness?: UseCase["readiness"];
   reviews?: VersionedItem[];
   determinations?: VersionedItem[];
   riskAcceptances?: VersionedItem[];
@@ -142,104 +147,106 @@ interface Detail {
 
 const blankUseCase = (): Omit<
   UseCase,
-  'id' | 'version' | 'determination' | 'readiness'
+  "id" | "version" | "determination" | "readiness"
 > => ({
-  name: '',
-  purpose: '',
-  owner: '',
-  systemName: '',
-  modelName: '',
-  provider: '',
-  providerVersion: '',
-  dataUseSummary: '',
+  name: "",
+  purpose: "",
+  owner: "",
+  systemName: "",
+  modelName: "",
+  provider: "",
+  providerVersion: "",
+  dataUseSummary: "",
   affectedGroups: [],
   intendedUsers: [],
-  lifecycleStatus: 'planned',
+  lifecycleStatus: "planned",
   sourceReferences: [],
   evidenceLinks: [],
   nextReviewOn: null,
 });
 const labels: Record<string, string> = {
-  planned: 'Planned',
-  paused: 'Paused',
-  retired: 'Retired',
-  unresolved: 'Unresolved',
-  reviewed: 'Reviewed',
-  accepted: 'Accepted',
-  restricted: 'Restricted',
-  suspended: 'Suspended',
-  undetermined: 'Undetermined',
-  relevant: 'Relevant',
-  not_relevant: 'Not relevant',
-  active: 'Active',
-  ended: 'Ended',
-  concerns: 'Concerns recorded',
-  no_concerns: 'No concerns recorded',
-  incomplete: 'Review incomplete',
-  open: 'Open',
-  triaged: 'Triaged',
-  actioned: 'Actioned',
-  resolved: 'Resolved',
-  escalated: 'Escalated',
-  ready_for_human_decision: 'Evidence ready for human decision',
-  system_performance: 'System performance',
-  fairness: 'Fairness',
-  privacy: 'Privacy',
-  security: 'Security',
-  unexpected_use: 'Unexpected use',
-  monitoring: 'Monitoring',
-  usability: 'Usability',
-  other: 'Other',
-  review_due: 'Review due',
-  monitoring_due: 'Monitoring due',
-  staff_feedback: 'Staff feedback',
-  adverse_impact: 'Adverse impact',
-  incident: 'Incident',
+  planned: "Planned",
+  paused: "Paused",
+  retired: "Retired",
+  unresolved: "Unresolved",
+  reviewed: "Reviewed",
+  accepted: "Accepted",
+  restricted: "Restricted",
+  suspended: "Suspended",
+  undetermined: "Undetermined",
+  relevant: "Relevant",
+  not_relevant: "Not relevant",
+  active: "Active",
+  ended: "Ended",
+  concerns: "Concerns recorded",
+  no_concerns: "No concerns recorded",
+  incomplete: "Review incomplete",
+  open: "Open",
+  triaged: "Triaged",
+  actioned: "Actioned",
+  resolved: "Resolved",
+  escalated: "Escalated",
+  ready_for_human_decision: "Evidence ready for human decision",
+  system_performance: "System performance",
+  fairness: "Fairness",
+  privacy: "Privacy",
+  security: "Security",
+  unexpected_use: "Unexpected use",
+  monitoring: "Monitoring",
+  usability: "Usability",
+  other: "Other",
+  review_due: "Review due",
+  monitoring_due: "Monitoring due",
+  staff_feedback: "Staff feedback",
+  adverse_impact: "Adverse impact",
+  incident: "Incident",
 };
 const word = (v: unknown) =>
-  typeof v === 'string'
-    ? (labels[v] ?? v.replaceAll('_', ' '))
-    : 'Not recorded';
+  typeof v === "string"
+    ? (labels[v] ?? v.replaceAll("_", " "))
+    : "Not recorded";
 const dateWord = (v: unknown) => {
-  if (typeof v !== 'string' || !v) return 'Not set';
+  if (typeof v !== "string" || !v) return "Not set";
   const d = new Date(`${v.slice(0, 10)}T00:00:00Z`);
   return Number.isNaN(d.getTime())
     ? v
-    : d.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC',
+    : d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
       });
 };
 const listVal = (v: string[] | string | null | undefined) =>
-  Array.isArray(v) ? v.join('\n') : (v ?? '');
+  Array.isArray(v) ? v.join("\n") : (v ?? "");
 const sourceReferenceText = (refs: SourceReference[] | undefined) =>
   (refs ?? [])
-    .map(ref => [ref.title, ref.citation, ref.url].filter(Boolean).join(' | '))
-    .join('\n');
+    .map((ref) =>
+      [ref.title, ref.citation, ref.url].filter(Boolean).join(" | "),
+    )
+    .join("\n");
 const splitLines = (s: string) =>
   s
-    .split('\n')
-    .map(x => x.trim())
+    .split("\n")
+    .map((x) => x.trim())
     .filter(Boolean);
 const safeText = (v: unknown) =>
-  typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+  typeof v === "string" || typeof v === "number" ? String(v) : "";
 const formText = (value: unknown): string => {
-  if (typeof value === 'string') return value;
+  if (typeof value === "string") return value;
   if (
     Array.isArray(value) &&
-    value.every((item: unknown) => typeof item === 'string')
+    value.every((item: unknown) => typeof item === "string")
   )
-    return value.join('\n');
-  return '';
+    return value.join("\n");
+  return "";
 };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
+  value !== null && typeof value === "object" && !Array.isArray(value);
 const stringList = (value: unknown): string[] | null => {
   if (!Array.isArray(value)) return null;
   const values: unknown[] = value;
-  return values.every((item): item is string => typeof item === 'string')
+  return values.every((item): item is string => typeof item === "string")
     ? values
     : null;
 };
@@ -249,7 +256,7 @@ function Control({
   value,
   onChange,
   textarea = false,
-  type = 'text',
+  type = "text",
   hint,
   required = false,
 }: {
@@ -262,11 +269,11 @@ function Control({
   required?: boolean;
 }) {
   const props = {
-    label: `${label}${required ? ' *' : ''}`,
+    label: `${label}${required ? " *" : ""}`,
     value,
     required,
     hint,
-    className: 'aig-control',
+    className: "aig-control",
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       onChange(e.target.value),
   };
@@ -294,7 +301,7 @@ function Select({
       value={value}
       onChange={onChange}
       placeholder={null}
-      options={options.map(([value, label]) => ({value, label}))}
+      options={options.map(([value, label]) => ({ value, label }))}
     />
   );
 }
@@ -303,27 +310,27 @@ function Action({
   secondary,
   disabled,
   onClick,
-  type = 'button',
+  type = "button",
 }: {
   children: ReactNode;
   secondary?: boolean;
   disabled?: boolean;
   onClick?: () => void;
-  type?: 'button' | 'submit';
+  type?: "button" | "submit";
 }) {
   return (
     <Button
       type={type}
       disabled={disabled}
       onClick={onClick}
-      variant={secondary ? 'outline' : 'default'}
-      className={`aig-button${secondary ? ' secondary' : ''}`}
+      variant={secondary ? "outline" : "default"}
+      className={`aig-button${secondary ? " secondary" : ""}`}
     >
       {children}
     </Button>
   );
 }
-function Tag({children, tone = ''}: {children: ReactNode; tone?: string}) {
+function Tag({ children, tone = "" }: { children: ReactNode; tone?: string }) {
   return <span className={`aig-tag ${tone}`}>{children}</span>;
 }
 function ErrorMessage({
@@ -338,8 +345,8 @@ function ErrorMessage({
     <div className="aig-error" role="alert">
       <strong>
         {error.status === 403
-          ? 'Access unavailable'
-          : 'Could not load this record'}
+          ? "Access unavailable"
+          : "Could not load this record"}
       </strong>
       <p>{error.message}</p>
       {error.status !== 403 && (
@@ -353,29 +360,29 @@ function ErrorMessage({
 
 const assessmentShape = {
   frameworks: {
-    nistAiRmf10: {applicability: 'undetermined', rationale: ''},
-    ombM2521: {applicability: 'undetermined', rationale: ''},
+    nistAiRmf10: { applicability: "undetermined", rationale: "" },
+    ombM2521: { applicability: "undetermined", rationale: "" },
   },
-  intendedBenefits: {description: '', baseline: '', measures: ''},
-  dataAndModelFitness: {dataSummary: '', modelSummary: '', limitations: ''},
+  intendedBenefits: { description: "", baseline: "", measures: "" },
+  dataAndModelFitness: { dataSummary: "", modelSummary: "", limitations: "" },
   privacyAndCivilRights: {
-    privacyImpacts: '',
-    civilRightsImpacts: '',
-    civilLibertiesImpacts: '',
+    privacyImpacts: "",
+    civilRightsImpacts: "",
+    civilLibertiesImpacts: "",
   },
-  mitigations: {planned: '', residualRisks: ''},
-  testing: {plan: '', results: '', evidenceReferences: [] as string[]},
-  humanOversight: {reviewPoints: '', overrideRoute: '', escalation: ''},
-  operatorTraining: {plan: '', completionEvidence: ''},
-  monitoring: {measures: '', cadence: '', owner: ''},
+  mitigations: { planned: "", residualRisks: "" },
+  testing: { plan: "", results: "", evidenceReferences: [] as string[] },
+  humanOversight: { reviewPoints: "", overrideRoute: "", escalation: "" },
+  operatorTraining: { plan: "", completionEvidence: "" },
+  monitoring: { measures: "", cadence: "", owner: "" },
   feedbackAndRemedies: {
     applicable: true,
-    feedbackPath: '',
-    remedyPath: '',
-    notApplicableRationale: '',
+    feedbackPath: "",
+    remedyPath: "",
+    notApplicableRationale: "",
   },
-  independentReviewPlan: {scope: '', plannedDate: ''},
-  riskAcceptance: {residualRisk: '', rationale: ''},
+  independentReviewPlan: { scope: "", plannedDate: "" },
+  riskAcceptance: { residualRisk: "", rationale: "" },
   reassessmentTriggers: [] as string[],
 };
 type AssessmentData = typeof assessmentShape;
@@ -386,122 +393,122 @@ const assessmentGroups: {
   fields: [string, string, boolean?][];
 }[] = [
   {
-    title: 'Framework applicability — human-set, not a legal conclusion',
-    key: 'frameworks',
+    title: "Framework applicability — human-set, not a legal conclusion",
+    key: "frameworks",
     fields: [
-      ['nistAiRmf10.applicability', 'NIST AI RMF 1.0 applicability'],
-      ['nistAiRmf10.rationale', 'NIST applicability rationale', true],
-      ['ombM2521.applicability', 'OMB M-25-21 applicability'],
-      ['ombM2521.rationale', 'OMB applicability rationale', true],
+      ["nistAiRmf10.applicability", "NIST AI RMF 1.0 applicability"],
+      ["nistAiRmf10.rationale", "NIST applicability rationale", true],
+      ["ombM2521.applicability", "OMB M-25-21 applicability"],
+      ["ombM2521.rationale", "OMB applicability rationale", true],
     ],
   },
   {
-    title: 'Intended benefits',
-    key: 'intendedBenefits',
+    title: "Intended benefits",
+    key: "intendedBenefits",
     fields: [
-      ['description', 'Expected benefit', true],
-      ['baseline', 'Baseline', true],
-      ['measures', 'Measures of benefit', true],
+      ["description", "Expected benefit", true],
+      ["baseline", "Baseline", true],
+      ["measures", "Measures of benefit", true],
     ],
   },
   {
-    title: 'Data and model fitness',
-    key: 'dataAndModelFitness',
+    title: "Data and model fitness",
+    key: "dataAndModelFitness",
     fields: [
-      ['dataSummary', 'Data summary', true],
-      ['modelSummary', 'Model summary', true],
-      ['limitations', 'Known limitations', true],
+      ["dataSummary", "Data summary", true],
+      ["modelSummary", "Model summary", true],
+      ["limitations", "Known limitations", true],
     ],
   },
   {
-    title: 'Privacy and civil rights',
-    key: 'privacyAndCivilRights',
+    title: "Privacy and civil rights",
+    key: "privacyAndCivilRights",
     fields: [
-      ['privacyImpacts', 'Privacy impacts', true],
-      ['civilRightsImpacts', 'Civil rights impacts', true],
-      ['civilLibertiesImpacts', 'Civil liberties impacts', true],
+      ["privacyImpacts", "Privacy impacts", true],
+      ["civilRightsImpacts", "Civil rights impacts", true],
+      ["civilLibertiesImpacts", "Civil liberties impacts", true],
     ],
   },
   {
-    title: 'Mitigations and residual risks',
-    key: 'mitigations',
+    title: "Mitigations and residual risks",
+    key: "mitigations",
     fields: [
-      ['planned', 'Planned mitigations', true],
-      ['residualRisks', 'Residual risks', true],
+      ["planned", "Planned mitigations", true],
+      ["residualRisks", "Residual risks", true],
     ],
   },
   {
-    title: 'Testing',
-    key: 'testing',
+    title: "Testing",
+    key: "testing",
     fields: [
-      ['plan', 'Testing plan', true],
-      ['results', 'Testing results', true],
-      ['evidenceReferences', 'Evidence references (one per line)', true],
+      ["plan", "Testing plan", true],
+      ["results", "Testing results", true],
+      ["evidenceReferences", "Evidence references (one per line)", true],
     ],
   },
   {
-    title: 'Human oversight',
-    key: 'humanOversight',
+    title: "Human oversight",
+    key: "humanOversight",
     fields: [
-      ['reviewPoints', 'Human review points', true],
-      ['overrideRoute', 'Override route', true],
-      ['escalation', 'Escalation path', true],
+      ["reviewPoints", "Human review points", true],
+      ["overrideRoute", "Override route", true],
+      ["escalation", "Escalation path", true],
     ],
   },
   {
-    title: 'Operator training',
-    key: 'operatorTraining',
+    title: "Operator training",
+    key: "operatorTraining",
     fields: [
-      ['plan', 'Training plan', true],
-      ['completionEvidence', 'Completion evidence reference', true],
+      ["plan", "Training plan", true],
+      ["completionEvidence", "Completion evidence reference", true],
     ],
   },
   {
-    title: 'Monitoring',
-    key: 'monitoring',
+    title: "Monitoring",
+    key: "monitoring",
     fields: [
-      ['measures', 'Monitoring measures', true],
-      ['cadence', 'Monitoring cadence', true],
-      ['owner', 'Monitoring owner', true],
+      ["measures", "Monitoring measures", true],
+      ["cadence", "Monitoring cadence", true],
+      ["owner", "Monitoring owner", true],
     ],
   },
   {
-    title: 'Feedback and remedies',
-    key: 'feedbackAndRemedies',
+    title: "Feedback and remedies",
+    key: "feedbackAndRemedies",
     fields: [
-      ['applicable', 'Feedback and remedies applicability'],
-      ['feedbackPath', 'Feedback path', true],
-      ['remedyPath', 'Remedy path', true],
-      ['notApplicableRationale', 'If not applicable, rationale', true],
+      ["applicable", "Feedback and remedies applicability"],
+      ["feedbackPath", "Feedback path", true],
+      ["remedyPath", "Remedy path", true],
+      ["notApplicableRationale", "If not applicable, rationale", true],
     ],
   },
   {
-    title: 'Independent review plan',
-    key: 'independentReviewPlan',
+    title: "Independent review plan",
+    key: "independentReviewPlan",
     fields: [
-      ['scope', 'Planned review scope', true],
-      ['plannedDate', 'Planned date'],
+      ["scope", "Planned review scope", true],
+      ["plannedDate", "Planned date"],
     ],
   },
   {
-    title: 'Risk acceptance record',
-    key: 'riskAcceptance',
+    title: "Risk acceptance record",
+    key: "riskAcceptance",
     fields: [
-      ['residualRisk', 'Residual risk for acceptance', true],
-      ['rationale', 'Acceptance rationale', true],
+      ["residualRisk", "Residual risk for acceptance", true],
+      ["rationale", "Acceptance rationale", true],
     ],
   },
   {
-    title: 'Reassessment triggers',
-    key: 'reassessmentTriggers',
-    fields: [['reassessmentTriggers', 'Triggers (one per line)', true]],
+    title: "Reassessment triggers",
+    key: "reassessmentTriggers",
+    fields: [["reassessmentTriggers", "Triggers (one per line)", true]],
   },
 ];
 const assessmentPath = (
   group: (typeof assessmentGroups)[number],
   path: string,
 ) =>
-  group.key === 'reassessmentTriggers'
+  group.key === "reassessmentTriggers"
     ? path
     : path.startsWith(`${String(group.key)}.`)
       ? path
@@ -520,39 +527,39 @@ function EvidencePicker({
   onChange: (next: EvidenceLink[]) => void;
 }) {
   const available = evidence?.available;
-  const records: {kind: string; row: EvidenceRow}[] = [
-    ...(available?.modelSources ?? []).map(row => ({
-      kind: 'model_source',
+  const records: { kind: string; row: EvidenceRow }[] = [
+    ...(available?.modelSources ?? []).map((row) => ({
+      kind: "model_source",
       row,
     })),
-    ...(available?.secondLookEvidence ?? []).map(row => ({
-      kind: 'second_look_evidence',
+    ...(available?.secondLookEvidence ?? []).map((row) => ({
+      kind: "second_look_evidence",
       row,
     })),
-    ...(available?.secondLookTraining ?? []).map(row => ({
-      kind: 'second_look_training',
+    ...(available?.secondLookTraining ?? []).map((row) => ({
+      kind: "second_look_training",
       row,
     })),
-    ...(available?.secondLookSettings ?? []).map(row => ({
-      kind: 'second_look_setting',
+    ...(available?.secondLookSettings ?? []).map((row) => ({
+      kind: "second_look_setting",
       row,
     })),
   ];
   const aggregates: [string, string][] = [
-    ['second_look_monitoring', 'Second-look monitoring'],
-    ['policy_chat_settings', 'Policy-chat settings'],
-    ['policy_chat_output_checks', 'Policy-chat output checks'],
-    ['policy_chat_audit', 'Policy-chat audit counts'],
-    ['policy_chat_feedback', 'Policy-chat feedback counts'],
+    ["second_look_monitoring", "Second-look monitoring"],
+    ["policy_chat_settings", "Policy-chat settings"],
+    ["policy_chat_output_checks", "Policy-chat output checks"],
+    ["policy_chat_audit", "Policy-chat audit counts"],
+    ["policy_chat_feedback", "Policy-chat feedback counts"],
   ];
   const checked = (kind: string, recordId?: string) =>
-    value.some(link => link.kind === kind && link.recordId === recordId);
+    value.some((link) => link.kind === kind && link.recordId === recordId);
   const toggle = (kind: string, recordId?: string) => {
     const next = checked(kind, recordId)
       ? value.filter(
-          link => !(link.kind === kind && link.recordId === recordId),
+          (link) => !(link.kind === kind && link.recordId === recordId),
         )
-      : [...value, {...(recordId ? {recordId} : {}), kind}];
+      : [...value, { ...(recordId ? { recordId } : {}), kind }];
     onChange(next);
   };
   if (!evidence)
@@ -574,7 +581,7 @@ function EvidencePicker({
           settings records are available.
         </p>
       )}
-      {records.map(({kind, row}) => (
+      {records.map(({ kind, row }) => (
         <CheckRow
           className="aig-check"
           key={`${kind}:${row.id}`}
@@ -582,8 +589,8 @@ function EvidencePicker({
           onChange={() => toggle(kind, row.id)}
           label={
             <span>
-              {evidenceLabel(row)}{' '}
-              <small>· {word(row.status ?? kind.replaceAll('_', ' '))}</small>
+              {evidenceLabel(row)}{" "}
+              <small>· {word(row.status ?? kind.replaceAll("_", " "))}</small>
             </span>
           }
         />
@@ -625,30 +632,30 @@ function InventoryForm({
     intendedUsers: listVal(initial.intendedUsers),
     sourceReferences: sourceReferenceText(initial.sourceReferences),
     evidenceLinks: initial.evidenceLinks ?? [],
-    nextReviewOn: initial.nextReviewOn ?? '',
+    nextReviewOn: initial.nextReviewOn ?? "",
   }));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const set = (key: string, value: string) =>
-    setForm(old => ({...old, [key]: value}));
+    setForm((old) => ({ ...old, [key]: value }));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setError('');
+    setError("");
     const sourceReferences: SourceReference[] = [];
     for (const line of splitLines(String(form.sourceReferences))) {
-      const parts = line.split('|').map(part => part.trim());
+      const parts = line.split("|").map((part) => part.trim());
       if (parts.length > 3 || !parts[0]) {
         setError(
-          'Each source reference must contain a title and may include a citation and HTTPS link separated by vertical bars.',
+          "Each source reference must contain a title and may include a citation and HTTPS link separated by vertical bars.",
         );
         setBusy(false);
         return;
       }
       sourceReferences.push({
         title: parts[0],
-        ...(parts[1] ? {citation: parts[1]} : {}),
-        ...(parts[2] ? {url: parts[2]} : {}),
+        ...(parts[1] ? { citation: parts[1] } : {}),
+        ...(parts[2] ? { url: parts[2] } : {}),
       });
     }
     const payload = {
@@ -670,21 +677,21 @@ function InventoryForm({
     try {
       if (edit && initial.id) {
         await api(
-          'PUT',
+          "PUT",
           `/api/ai-governance/${encodeURIComponent(initial.id)}`,
-          {expectedVersion: initial.version, ...payload},
+          { expectedVersion: initial.version, ...payload },
         );
         onSaved();
       } else {
-        const created = await api<{id: string}>(
-          'POST',
-          '/api/ai-governance',
+        const created = await api<{ id: string }>(
+          "POST",
+          "/api/ai-governance",
           payload,
         );
         onSaved(created.id);
       }
       toast.success(
-        edit ? 'New use-case version saved' : 'Use case registered',
+        edit ? "New use-case version saved" : "Use case registered",
       );
     } catch (e) {
       setError(errText(e));
@@ -693,19 +700,19 @@ function InventoryForm({
     }
   };
   const textFields: [keyof typeof form, string, boolean?][] = [
-    ['name', 'Use-case name', false],
-    ['purpose', 'Intended purpose', true],
-    ['owner', 'Accountable owner', false],
-    ['systemName', 'System name', false],
-    ['modelName', 'Model name', false],
-    ['provider', 'Provider', false],
-    ['providerVersion', 'Provider / model version', false],
-    ['dataUseSummary', 'Data use summary', true],
-    ['affectedGroups', 'Affected groups (one per line)', true],
-    ['intendedUsers', 'Intended users (one per line)', true],
+    ["name", "Use-case name", false],
+    ["purpose", "Intended purpose", true],
+    ["owner", "Accountable owner", false],
+    ["systemName", "System name", false],
+    ["modelName", "Model name", false],
+    ["provider", "Provider", false],
+    ["providerVersion", "Provider / model version", false],
+    ["dataUseSummary", "Data use summary", true],
+    ["affectedGroups", "Affected groups (one per line)", true],
+    ["intendedUsers", "Intended users (one per line)", true],
   ];
   return (
-    <form className="aig-form" onSubmit={event => void submit(event)}>
+    <form className="aig-form" onSubmit={(event) => void submit(event)}>
       <p className="aig-note">
         Fields are saved as a new record version. Use only agency-approved
         information; do not enter case details, credentials, or chat text.
@@ -723,7 +730,7 @@ function InventoryForm({
             required={!area}
             textarea={!!area}
             value={formText(form[key])}
-            onChange={v => set(key, v)}
+            onChange={(v) => set(key, v)}
           />
         ))}
       </div>
@@ -731,8 +738,8 @@ function InventoryForm({
         <Select
           label="Lifecycle status"
           value={String(form.lifecycleStatus)}
-          onChange={v => set('lifecycleStatus', v)}
-          options={['planned', 'active', 'paused', 'retired'].map(v => [
+          onChange={(v) => set("lifecycleStatus", v)}
+          options={["planned", "active", "paused", "retired"].map((v) => [
             v,
             word(v),
           ])}
@@ -741,24 +748,26 @@ function InventoryForm({
           label="Next review date"
           type="date"
           value={String(form.nextReviewOn)}
-          onChange={v => set('nextReviewOn', v)}
+          onChange={(v) => set("nextReviewOn", v)}
         />
         <Control
           label="Source references"
           textarea
           value={formText(form.sourceReferences)}
-          onChange={v => set('sourceReferences', v)}
+          onChange={(v) => set("sourceReferences", v)}
           hint="One per line: title | citation | HTTPS link. Citation and link are optional."
         />
       </div>
       <EvidencePicker
         evidence={evidence}
         value={form.evidenceLinks}
-        onChange={value => setForm(old => ({...old, evidenceLinks: value}))}
+        onChange={(value) =>
+          setForm((old) => ({ ...old, evidenceLinks: value }))
+        }
       />
       <div className="aig-actions">
         <Action type="submit" disabled={busy}>
-          {busy ? 'Saving…' : edit ? 'Save new version' : 'Register use case'}
+          {busy ? "Saving…" : edit ? "Save new version" : "Register use case"}
         </Action>
         <Action secondary onClick={onCancel}>
           Cancel
@@ -785,7 +794,7 @@ function AssessmentForm({
       if (Array.isArray(defaults))
         return (
           stringList(saved) ??
-          defaults.filter((item): item is string => typeof item === 'string')
+          defaults.filter((item): item is string => typeof item === "string")
         );
       return {
         ...(isRecord(defaults) ? defaults : {}),
@@ -793,52 +802,52 @@ function AssessmentForm({
       };
     };
     return Object.fromEntries(
-      Object.keys(assessmentShape).map(key => [
+      Object.keys(assessmentShape).map((key) => [
         key,
         merge(key as keyof AssessmentData),
       ]),
     ) as AssessmentData;
   });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const getVal = (path: string): string => {
-    const parts = path.split('.');
+    const parts = path.split(".");
     let x: unknown = data;
     for (const part of parts) x = (x as Record<string, unknown>)?.[part];
-    if (path === 'feedbackAndRemedies.applicable')
-      return x === false ? 'no' : 'yes';
-    return Array.isArray(x) ? x.join('\n') : safeText(x);
+    if (path === "feedbackAndRemedies.applicable")
+      return x === false ? "no" : "yes";
+    return Array.isArray(x) ? x.join("\n") : safeText(x);
   };
   const setVal = (path: string, val: string) => {
-    const [top, sub] = path.split('.');
-    setData(old => {
-      const next = {...old} as Record<string, unknown>;
+    const [top, sub] = path.split(".");
+    setData((old) => {
+      const next = { ...old } as Record<string, unknown>;
       if (sub)
         next[top] = {
           ...((old as Record<string, unknown>)[top] as object),
           [sub]:
-            top === 'feedbackAndRemedies' && sub === 'applicable'
-              ? val === 'yes'
-              : top === 'independentReviewPlan' && sub === 'plannedDate'
+            top === "feedbackAndRemedies" && sub === "applicable"
+              ? val === "yes"
+              : top === "independentReviewPlan" && sub === "plannedDate"
                 ? val || null
-                : top === 'testing' && sub === 'evidenceReferences'
+                : top === "testing" && sub === "evidenceReferences"
                   ? val
-                      .split('\n')
-                      .map(s => s.trim())
+                      .split("\n")
+                      .map((s) => s.trim())
                       .filter(Boolean)
                   : val,
         };
       else
         next[top] =
-          top === 'testing' && path === 'evidenceReferences'
+          top === "testing" && path === "evidenceReferences"
             ? val
-                .split('\n')
-                .map(s => s.trim())
+                .split("\n")
+                .map((s) => s.trim())
                 .filter(Boolean)
-            : top === 'reassessmentTriggers'
+            : top === "reassessmentTriggers"
               ? val
-                  .split('\n')
-                  .map(s => s.trim())
+                  .split("\n")
+                  .map((s) => s.trim())
                   .filter(Boolean)
               : val;
       return next as AssessmentData;
@@ -847,7 +856,7 @@ function AssessmentForm({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setError('');
+    setError("");
     try {
       const payload = {
         ...data,
@@ -857,11 +866,11 @@ function AssessmentForm({
         },
       };
       await api(
-        'POST',
+        "POST",
         `/api/ai-governance/${encodeURIComponent(detail.useCase.id)}/assessments`,
         payload,
       );
-      toast.success('Assessment version recorded');
+      toast.success("Assessment version recorded");
       onSaved();
     } catch (e) {
       setError(errText(e));
@@ -870,7 +879,7 @@ function AssessmentForm({
     }
   };
   return (
-    <form className="aig-form" onSubmit={event => void submit(event)}>
+    <form className="aig-form" onSubmit={(event) => void submit(event)}>
       <p className="aig-note">
         This is a human assessment record. Undetermined applicability is the
         initial state. Blank fields remain incomplete; no field creates a pass
@@ -881,32 +890,32 @@ function AssessmentForm({
           {error}
         </div>
       )}
-      {assessmentGroups.map(group => (
+      {assessmentGroups.map((group) => (
         <fieldset key={group.title} className="aig-section">
           <legend className="aig-label">{group.title}</legend>
           <div className="aig-grid">
             {group.fields.map(([path, label, area]) => {
               const fullPath = assessmentPath(group, path);
-              const applicability = fullPath.endsWith('.applicability');
+              const applicability = fullPath.endsWith(".applicability");
               const feedbackApplies =
-                fullPath === 'feedbackAndRemedies.applicable';
+                fullPath === "feedbackAndRemedies.applicable";
               const isPick = applicability || feedbackApplies;
               return isPick ? (
                 <Select
                   key={fullPath}
                   label={label}
-                  value={getVal(fullPath) || 'undetermined'}
-                  onChange={v => setVal(fullPath, v)}
+                  value={getVal(fullPath) || "undetermined"}
+                  onChange={(v) => setVal(fullPath, v)}
                   options={
                     applicability
                       ? [
-                          ['undetermined', 'Undetermined'],
-                          ['relevant', 'Relevant'],
-                          ['not_relevant', 'Not relevant'],
+                          ["undetermined", "Undetermined"],
+                          ["relevant", "Relevant"],
+                          ["not_relevant", "Not relevant"],
                         ]
                       : [
-                          ['yes', 'Applicable'],
-                          ['no', 'Not applicable'],
+                          ["yes", "Applicable"],
+                          ["no", "Not applicable"],
                         ]
                   }
                 />
@@ -916,14 +925,14 @@ function AssessmentForm({
                   label={label}
                   textarea={
                     !!area ||
-                    path === 'evidenceReferences' ||
-                    path === 'reassessmentTriggers'
+                    path === "evidenceReferences" ||
+                    path === "reassessmentTriggers"
                   }
                   value={getVal(fullPath)}
-                  onChange={v => setVal(fullPath, v)}
+                  onChange={(v) => setVal(fullPath, v)}
                   hint={
-                    path.includes('References')
-                      ? 'Use agency evidence identifiers only; do not paste sensitive content.'
+                    path.includes("References")
+                      ? "Use agency evidence identifiers only; do not paste sensitive content."
                       : undefined
                   }
                 />
@@ -934,7 +943,7 @@ function AssessmentForm({
       ))}
       <div className="aig-actions">
         <Action type="submit" disabled={busy}>
-          {busy ? 'Saving…' : 'Record assessment version'}
+          {busy ? "Saving…" : "Record assessment version"}
         </Action>
         <Action secondary onClick={onCancel}>
           Cancel
@@ -952,7 +961,7 @@ function RecordForm({
   onCancel,
   onSaved,
 }: {
-  kind: 'review' | 'determination' | 'schedule' | 'event';
+  kind: "review" | "determination" | "schedule" | "event";
   detail: Detail;
   canManage: boolean;
   canFeedback: boolean;
@@ -960,45 +969,45 @@ function RecordForm({
   onSaved: () => void;
 }) {
   const [form, setForm] = useState<Record<string, string>>({
-    outcome: 'incomplete',
-    scope: '',
-    findings: '',
-    status: 'unresolved',
-    nistApplicability: 'undetermined',
-    ombM2521Applicability: 'undetermined',
-    rationale: '',
-    residualRisk: '',
-    acceptanceRationale: '',
-    cadenceDays: '30',
-    nextReviewOn: '',
-    owner: '',
-    eventType: canManage ? 'incident' : 'staff_feedback',
-    category: 'other',
-    urgency: 'routine',
-    summary: '',
-    observedOn: '',
+    outcome: "incomplete",
+    scope: "",
+    findings: "",
+    status: "unresolved",
+    nistApplicability: "undetermined",
+    ombM2521Applicability: "undetermined",
+    rationale: "",
+    residualRisk: "",
+    acceptanceRationale: "",
+    cadenceDays: "30",
+    nextReviewOn: "",
+    owner: "",
+    eventType: canManage ? "incident" : "staff_feedback",
+    category: "other",
+    urgency: "routine",
+    summary: "",
+    observedOn: "",
   });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const set = (k: string, v: string) => setForm(old => ({...old, [k]: v}));
+  const [error, setError] = useState("");
+  const set = (k: string, v: string) => setForm((old) => ({ ...old, [k]: v }));
   const currentAssessmentId =
-    (detail.assessment as {id?: string} | null)?.id ??
+    (detail.assessment as { id?: string } | null)?.id ??
     detail.assessmentVersions?.[0]?.id ??
-    '';
+    "";
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setError('');
+    setError("");
     const base = `/api/ai-governance/${encodeURIComponent(detail.useCase.id)}`;
     try {
-      if (kind === 'review') {
-        await api('POST', `${base}/independent-reviews`, {
+      if (kind === "review") {
+        await api("POST", `${base}/independent-reviews`, {
           assessmentId: currentAssessmentId,
           outcome: form.outcome,
           scope: form.scope,
           findings: form.findings,
         });
-      } else if (kind === 'determination') {
+      } else if (kind === "determination") {
         const payload: Record<string, unknown> = {
           status: form.status,
           nistApplicability: form.nistApplicability,
@@ -1006,20 +1015,20 @@ function RecordForm({
           assessmentId: currentAssessmentId || null,
           rationale: form.rationale,
         };
-        if (form.status === 'accepted') {
+        if (form.status === "accepted") {
           payload.residualRisk = form.residualRisk;
           payload.acceptanceRationale = form.acceptanceRationale;
         }
-        await api('POST', `${base}/determinations`, payload);
-      } else if (kind === 'schedule') {
-        await api('POST', `${base}/monitoring-schedules`, {
-          status: form.status === 'unresolved' ? 'active' : form.status,
+        await api("POST", `${base}/determinations`, payload);
+      } else if (kind === "schedule") {
+        await api("POST", `${base}/monitoring-schedules`, {
+          status: form.status === "unresolved" ? "active" : form.status,
           cadenceDays: Number(form.cadenceDays),
           nextReviewOn: form.nextReviewOn,
           owner: form.owner,
         });
       } else {
-        await api('POST', `${base}/events`, {
+        await api("POST", `${base}/events`, {
           eventType: form.eventType,
           category: form.category,
           urgency: form.urgency,
@@ -1028,13 +1037,13 @@ function RecordForm({
         });
       }
       toast.success(
-        kind === 'review'
-          ? 'Independent review recorded'
-          : kind === 'determination'
-            ? 'Human determination recorded'
-            : kind === 'schedule'
-              ? 'Monitoring schedule recorded'
-              : 'Event recorded',
+        kind === "review"
+          ? "Independent review recorded"
+          : kind === "determination"
+            ? "Human determination recorded"
+            : kind === "schedule"
+              ? "Monitoring schedule recorded"
+              : "Event recorded",
       );
       onSaved();
     } catch (e) {
@@ -1044,18 +1053,18 @@ function RecordForm({
     }
   };
   const applicabilityOptions: [string, string][] = [
-    ['undetermined', 'Undetermined'],
-    ['relevant', 'Relevant'],
-    ['not_relevant', 'Not relevant'],
+    ["undetermined", "Undetermined"],
+    ["relevant", "Relevant"],
+    ["not_relevant", "Not relevant"],
   ];
   return (
-    <form onSubmit={event => void submit(event)} className="aig-form">
+    <form onSubmit={(event) => void submit(event)} className="aig-form">
       {error && (
         <div role="alert" className="aig-error">
           {error}
         </div>
       )}
-      {kind === 'review' && (
+      {kind === "review" && (
         <>
           {!currentAssessmentId && (
             <p className="aig-note">
@@ -1066,28 +1075,28 @@ function RecordForm({
           <Select
             label="Review outcome"
             value={form.outcome}
-            onChange={v => set('outcome', v)}
+            onChange={(v) => set("outcome", v)}
             options={[
-              ['concerns', 'Concerns'],
-              ['no_concerns', 'No concerns identified'],
-              ['incomplete', 'Incomplete'],
+              ["concerns", "Concerns"],
+              ["no_concerns", "No concerns identified"],
+              ["incomplete", "Incomplete"],
             ]}
           />
           <Control
             label="Scope"
             textarea
             value={form.scope}
-            onChange={v => set('scope', v)}
+            onChange={(v) => set("scope", v)}
           />
           <Control
             label="Findings"
             textarea
             value={form.findings}
-            onChange={v => set('findings', v)}
+            onChange={(v) => set("findings", v)}
           />
         </>
       )}
-      {kind === 'determination' && (
+      {kind === "determination" && (
         <>
           <p className="aig-note">
             A human decision, not a legal compliance finding. The applicability
@@ -1097,48 +1106,48 @@ function RecordForm({
             <Select
               label="Determination status"
               value={form.status}
-              onChange={v => set('status', v)}
+              onChange={(v) => set("status", v)}
               options={[
-                'unresolved',
-                'reviewed',
-                'accepted',
-                'restricted',
-                'suspended',
-                'retired',
-              ].map(v => [v, word(v)])}
+                "unresolved",
+                "reviewed",
+                "accepted",
+                "restricted",
+                "suspended",
+                "retired",
+              ].map((v) => [v, word(v)])}
             />
             <Select
               label="NIST AI RMF 1.0 applicability"
               value={form.nistApplicability}
-              onChange={v => set('nistApplicability', v)}
+              onChange={(v) => set("nistApplicability", v)}
               options={applicabilityOptions}
             />
             <Select
               label="OMB M-25-21 applicability"
               value={form.ombM2521Applicability}
-              onChange={v => set('ombM2521Applicability', v)}
+              onChange={(v) => set("ombM2521Applicability", v)}
               options={applicabilityOptions}
             />
             <Control
               label="Decision rationale"
               textarea
               value={form.rationale}
-              onChange={v => set('rationale', v)}
+              onChange={(v) => set("rationale", v)}
             />
-            {form.status === 'accepted' && (
+            {form.status === "accepted" && (
               <>
                 <Control
                   label="Residual risk"
                   textarea
                   value={form.residualRisk}
-                  onChange={v => set('residualRisk', v)}
+                  onChange={(v) => set("residualRisk", v)}
                   required
                 />
                 <Control
                   label="Acceptance rationale"
                   textarea
                   value={form.acceptanceRationale}
-                  onChange={v => set('acceptanceRationale', v)}
+                  onChange={(v) => set("acceptanceRationale", v)}
                   required
                 />
               </>
@@ -1146,93 +1155,93 @@ function RecordForm({
           </div>
         </>
       )}
-      {kind === 'schedule' && (
+      {kind === "schedule" && (
         <div className="aig-grid">
           <Select
             label="Schedule status"
-            value={form.status === 'unresolved' ? 'active' : form.status}
-            onChange={v => set('status', v)}
+            value={form.status === "unresolved" ? "active" : form.status}
+            onChange={(v) => set("status", v)}
             options={[
-              ['active', 'Active'],
-              ['paused', 'Paused'],
-              ['ended', 'Ended'],
+              ["active", "Active"],
+              ["paused", "Paused"],
+              ["ended", "Ended"],
             ]}
           />
           <Control
             label="Cadence (days)"
             type="number"
             value={form.cadenceDays}
-            onChange={v => set('cadenceDays', v)}
+            onChange={(v) => set("cadenceDays", v)}
           />
           <Control
             label="Next review date"
             type="date"
             value={form.nextReviewOn}
-            onChange={v => set('nextReviewOn', v)}
+            onChange={(v) => set("nextReviewOn", v)}
             required
           />
           <Control
             label="Monitoring owner"
             value={form.owner}
-            onChange={v => set('owner', v)}
+            onChange={(v) => set("owner", v)}
             required
           />
         </div>
       )}
-      {kind === 'event' && (
+      {kind === "event" && (
         <div className="aig-grid">
           <Select
             label="Record type"
             value={form.eventType}
-            onChange={v => set('eventType', v)}
+            onChange={(v) => set("eventType", v)}
             options={[
               ...(canManage
                 ? [
-                    ['incident', 'Incident'] as [string, string],
-                    ['adverse_impact', 'Adverse impact'] as [string, string],
+                    ["incident", "Incident"] as [string, string],
+                    ["adverse_impact", "Adverse impact"] as [string, string],
                   ]
                 : []),
               ...(canFeedback
-                ? [['staff_feedback', 'Staff feedback'] as [string, string]]
+                ? [["staff_feedback", "Staff feedback"] as [string, string]]
                 : []),
             ]}
           />
           <Select
             label="Category"
             value={form.category}
-            onChange={v => set('category', v)}
+            onChange={(v) => set("category", v)}
             options={[
-              ['system_performance', 'System performance'],
-              ['fairness', 'Fairness'],
-              ['privacy', 'Privacy'],
-              ['security', 'Security'],
-              ['unexpected_use', 'Unexpected use'],
-              ['monitoring', 'Monitoring'],
-              ['usability', 'Usability'],
-              ['other', 'Other'],
+              ["system_performance", "System performance"],
+              ["fairness", "Fairness"],
+              ["privacy", "Privacy"],
+              ["security", "Security"],
+              ["unexpected_use", "Unexpected use"],
+              ["monitoring", "Monitoring"],
+              ["usability", "Usability"],
+              ["other", "Other"],
             ]}
           />
           <Select
             label="Urgency"
             value={form.urgency}
-            onChange={v => set('urgency', v)}
+            onChange={(v) => set("urgency", v)}
             options={[
-              ['routine', 'Routine'],
-              ['prompt', 'Prompt'],
-              ['immediate', 'Immediate'],
+              ["routine", "Routine"],
+              ["prompt", "Prompt"],
+              ["immediate", "Immediate"],
             ]}
           />
           <Control
             label="Observed date"
             type="date"
             value={form.observedOn}
-            onChange={v => set('observedOn', v)}
+            onChange={(v) => set("observedOn", v)}
           />
           <Control
             label="Summary"
             textarea
             value={form.summary}
-            onChange={v => set('summary', v)}
+            onChange={(v) => set("summary", v)}
             required
           />
         </div>
@@ -1240,9 +1249,9 @@ function RecordForm({
       <div className="aig-actions">
         <Action
           type="submit"
-          disabled={busy || (kind === 'review' && !currentAssessmentId)}
+          disabled={busy || (kind === "review" && !currentAssessmentId)}
         >
-          {busy ? 'Saving…' : 'Save record'}
+          {busy ? "Saving…" : "Save record"}
         </Action>
         <Action secondary onClick={onCancel}>
           Cancel
@@ -1261,26 +1270,26 @@ function EventUpdate({
   event: VersionedItem;
   onSaved: () => void;
 }) {
-  const [status, setStatus] = useState(String(event.status ?? 'open'));
-  const [note, setNote] = useState('');
-  const [assignedTo, setAssigned] = useState('');
+  const [status, setStatus] = useState(String(event.status ?? "open"));
+  const [note, setNote] = useState("");
+  const [assignedTo, setAssigned] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!event.id) {
-      setError('This event has no identifier for an update.');
+      setError("This event has no identifier for an update.");
       return;
     }
     setBusy(true);
-    setError('');
+    setError("");
     try {
       await api(
-        'POST',
+        "POST",
         `/api/ai-governance/${encodeURIComponent(detail.useCase.id)}/events/${encodeURIComponent(event.id)}/updates`,
-        {status, note, assignedTo: assignedTo || null},
+        { status, note, assignedTo: assignedTo || null },
       );
-      toast.success('Event update recorded');
+      toast.success("Event update recorded");
       onSaved();
     } catch (e) {
       setError(errText(e));
@@ -1289,7 +1298,7 @@ function EventUpdate({
     }
   };
   return (
-    <form onSubmit={event => void save(event)} className="aig-form">
+    <form onSubmit={(event) => void save(event)} className="aig-form">
       {error && (
         <div role="alert" className="aig-error">
           {error}
@@ -1300,8 +1309,8 @@ function EventUpdate({
           label="Update status"
           value={status}
           onChange={setStatus}
-          options={['open', 'triaged', 'actioned', 'resolved', 'escalated'].map(
-            v => [v, word(v)],
+          options={["open", "triaged", "actioned", "resolved", "escalated"].map(
+            (v) => [v, word(v)],
           )}
         />
         <Control
@@ -1312,13 +1321,13 @@ function EventUpdate({
         <Control label="Update note" textarea value={note} onChange={setNote} />
       </div>
       <Action type="submit" disabled={busy}>
-        {busy ? 'Saving…' : 'Record update'}
+        {busy ? "Saving…" : "Record update"}
       </Action>
     </form>
   );
 }
 
-function EvidenceSection({evidence}: {evidence?: EvidenceData}) {
+function EvidenceSection({ evidence }: { evidence?: EvidenceData }) {
   if (!evidence)
     return (
       <p className="aig-note">
@@ -1326,24 +1335,24 @@ function EvidenceSection({evidence}: {evidence?: EvidenceData}) {
       </p>
     );
   const linkedIds = new Set(
-    (evidence.links ?? []).map(link => `${link.kind}:${link.recordId ?? ''}`),
+    (evidence.links ?? []).map((link) => `${link.kind}:${link.recordId ?? ""}`),
   );
   const available = evidence.available ?? {};
   const sourceGroups: [string, string, EvidenceRow[]][] = [
-    ['model_source', 'Model source register', available.modelSources ?? []],
+    ["model_source", "Model source register", available.modelSources ?? []],
     [
-      'second_look_evidence',
-      'Second-look evaluation and fairness evidence',
+      "second_look_evidence",
+      "Second-look evaluation and fairness evidence",
       available.secondLookEvidence ?? [],
     ],
     [
-      'second_look_training',
-      'Second-look training runs',
+      "second_look_training",
+      "Second-look training runs",
       available.secondLookTraining ?? [],
     ],
     [
-      'second_look_setting',
-      'Second-look settings and approvals',
+      "second_look_setting",
+      "Second-look settings and approvals",
       available.secondLookSettings ?? [],
     ],
   ];
@@ -1357,7 +1366,9 @@ function EvidenceSection({evidence}: {evidence?: EvidenceData}) {
         text, credentials, or provider secrets.
       </p>
       {sourceGroups.map(([kind, title, rows]) => {
-        const selected = rows.filter(row => linkedIds.has(`${kind}:${row.id}`));
+        const selected = rows.filter((row) =>
+          linkedIds.has(`${kind}:${row.id}`),
+        );
         return (
           <section className="aig-evidence-group" key={kind}>
             <h4>{title}</h4>
@@ -1369,11 +1380,11 @@ function EvidenceSection({evidence}: {evidence?: EvidenceData}) {
                 No records of this type are linked to this use case.
               </p>
             ) : (
-              selected.map(row => (
+              selected.map((row) => (
                 <div className="aig-evidence-row" key={row.id}>
                   <strong>{evidenceLabel(row)}</strong>
                   <span>
-                    {word(row.status ?? 'recorded')} · reference {row.id}
+                    {word(row.status ?? "recorded")} · reference {row.id}
                   </span>
                 </div>
               ))
@@ -1384,17 +1395,17 @@ function EvidenceSection({evidence}: {evidence?: EvidenceData}) {
       <section className="aig-evidence-group">
         <h4>Second-look monitoring</h4>
         <p className="aig-record-meta">
-          {modelMonitoring?.linked ? 'Linked' : 'Not linked'} ·{' '}
-          {modelMonitoring?.report?.models?.length ?? 0} model versions ·{' '}
+          {modelMonitoring?.linked ? "Linked" : "Not linked"} ·{" "}
+          {modelMonitoring?.report?.models?.length ?? 0} model versions ·{" "}
           {modelMonitoring?.report?.months?.length ?? 0} aggregate months
         </p>
         {Boolean(modelMonitoring?.report?.latest) && (
           <p className="aig-note">
-            Latest monitored outcome:{' '}
+            Latest monitored outcome:{" "}
             {safeText(
               (modelMonitoring?.report?.latest as Record<string, unknown>)
                 .level,
-            ) || 'recorded'}
+            ) || "recorded"}
             .
           </p>
         )}
@@ -1405,28 +1416,28 @@ function EvidenceSection({evidence}: {evidence?: EvidenceData}) {
       <section className="aig-evidence-group">
         <h4>Policy-chat provider settings and output checks</h4>
         <p className="aig-record-meta">
-          Settings {policyChat?.linked?.settings ? 'linked' : 'not linked'} ·
-          provider {policyChat?.configuration?.provider ?? 'not configured'} ·
-          model {policyChat?.configuration?.model ?? 'not configured'}
+          Settings {policyChat?.linked?.settings ? "linked" : "not linked"} ·
+          provider {policyChat?.configuration?.provider ?? "not configured"} ·
+          model {policyChat?.configuration?.model ?? "not configured"}
         </p>
         <p className="aig-note">
-          Provider enabled: {policyChat?.configuration?.enabled ? 'yes' : 'no'}{' '}
-          · LLM assistance switch:{' '}
-          {policyChat?.configuration?.llmAssistanceEnabled ? 'on' : 'off'} ·
-          Output-check record{' '}
-          {policyChat?.linked?.outputChecks ? 'linked' : 'not linked'} · audited
+          Provider enabled: {policyChat?.configuration?.enabled ? "yes" : "no"}{" "}
+          · LLM assistance switch:{" "}
+          {policyChat?.configuration?.llmAssistanceEnabled ? "on" : "off"} ·
+          Output-check record{" "}
+          {policyChat?.linked?.outputChecks ? "linked" : "not linked"} · audited
           exchanges: {policyChat?.outputChecks?.auditedExchanges ?? 0} ·
-          rejected model outputs:{' '}
+          rejected model outputs:{" "}
           {policyChat?.outputChecks?.rejectedModelOutputs ?? 0}
         </p>
         <p className="aig-record-meta">
-          Audit summary {policyChat?.linked?.audit ? 'linked' : 'not linked'} ·
-          feedback summary{' '}
-          {policyChat?.linked?.feedback ? 'linked' : 'not linked'}
+          Audit summary {policyChat?.linked?.audit ? "linked" : "not linked"} ·
+          feedback summary{" "}
+          {policyChat?.linked?.feedback ? "linked" : "not linked"}
         </p>
         {!!policyChat?.feedback?.length && (
           <ul className="aig-list">
-            {policyChat.feedback.map(item => (
+            {policyChat.feedback.map((item) => (
               <li key={item.decision}>
                 {word(item.decision)}: {item.count}
               </li>
@@ -1451,7 +1462,7 @@ function EvidenceSection({evidence}: {evidence?: EvidenceData}) {
     </div>
   );
 }
-function History({title, items}: {title: string; items?: VersionedItem[]}) {
+function History({ title, items }: { title: string; items?: VersionedItem[] }) {
   return (
     <section className="aig-section">
       <h3>{title}</h3>
@@ -1463,14 +1474,14 @@ function History({title, items}: {title: string; items?: VersionedItem[]}) {
             <div key={String(item.id ?? i)} className="aig-timeline-item">
               <Tag>
                 {word(
-                  item.status ?? item.outcome ?? item.version ?? 'Recorded',
+                  item.status ?? item.outcome ?? item.version ?? "Recorded",
                 )}
               </Tag>
               <p>
                 {safeText(
                   item.rationale ?? item.findings ?? item.summary ?? item.note,
                 ) ||
-                  'Record saved; details are available in the version history.'}
+                  "Record saved; details are available in the version history."}
               </p>
               <small className="aig-note">
                 {item.createdAt ||
@@ -1487,7 +1498,7 @@ function History({title, items}: {title: string; items?: VersionedItem[]}) {
                     )
                   : item.version
                     ? `Version ${item.version}`
-                    : ''}
+                    : ""}
               </small>
             </div>
           ))}
@@ -1505,33 +1516,33 @@ function DetailPane({
   onReload: () => void;
 }) {
   const [form, setForm] = useState<
-    | 'edit'
-    | 'assessment'
-    | 'review'
-    | 'determination'
-    | 'schedule'
-    | 'event'
+    | "edit"
+    | "assessment"
+    | "review"
+    | "determination"
+    | "schedule"
+    | "event"
     | null
   >(null);
   const [showHistory, setShowHistory] = useState(false);
   const useCase = detail.useCase;
-  const canManage = has('ai_governance:manage');
-  const canReview = has('ai_governance:review');
-  const canDecide = has('ai_governance:decide');
-  const canFeedback = has('ai_governance:feedback');
+  const canManage = has("ai_governance:manage");
+  const canReview = has("ai_governance:review");
+  const canDecide = has("ai_governance:decide");
+  const canFeedback = has("ai_governance:feedback");
   const readiness = detail.readiness ?? useCase.readiness;
   const actions: [string, boolean][] = [
-    ['Edit use case', canManage],
-    ['Record assessment', canManage],
-    ['Independent review', canReview],
-    ['Record determination', canDecide],
-    ['Monitoring schedule', canManage],
-    ['Incident / impact / feedback', canFeedback || canManage],
+    ["Edit use case", canManage],
+    ["Record assessment", canManage],
+    ["Independent review", canReview],
+    ["Record determination", canDecide],
+    ["Monitoring schedule", canManage],
+    ["Incident / impact / feedback", canFeedback || canManage],
   ];
   return (
     <div className="aig-panel">
       <div className="aig-panel-body">
-        {form === 'edit' && (
+        {form === "edit" && (
           <section className="aig-section">
             <h3>Edit use-case record</h3>
             <InventoryForm
@@ -1546,7 +1557,7 @@ function DetailPane({
             />
           </section>
         )}
-        {form === 'assessment' && (
+        {form === "assessment" && (
           <section className="aig-section">
             <h3>Human assessment</h3>
             <AssessmentForm
@@ -1559,19 +1570,19 @@ function DetailPane({
             />
           </section>
         )}
-        {(form === 'review' ||
-          form === 'determination' ||
-          form === 'schedule' ||
-          form === 'event') && (
+        {(form === "review" ||
+          form === "determination" ||
+          form === "schedule" ||
+          form === "event") && (
           <section className="aig-section">
             <h3>
-              {form === 'review'
-                ? 'Independent review'
-                : form === 'determination'
-                  ? 'Human determination'
-                  : form === 'schedule'
-                    ? 'Monitoring schedule'
-                    : 'Record an event'}
+              {form === "review"
+                ? "Independent review"
+                : form === "determination"
+                  ? "Human determination"
+                  : form === "schedule"
+                    ? "Monitoring schedule"
+                    : "Record an event"}
             </h3>
             <RecordForm
               kind={form}
@@ -1593,8 +1604,8 @@ function DetailPane({
             </span>
             <h2 className="aig-title">{useCase.name}</h2>
             <p className="aig-sub">
-              {useCase.systemName || 'System not specified'}
-              {useCase.modelName ? ` · ${useCase.modelName}` : ''}
+              {useCase.systemName || "System not specified"}
+              {useCase.modelName ? ` · ${useCase.modelName}` : ""}
             </p>
           </div>
           <div className="aig-actions" aria-label="Record actions">
@@ -1606,17 +1617,17 @@ function DetailPane({
                     secondary
                     onClick={() =>
                       setForm(
-                        title === 'Edit use case'
-                          ? 'edit'
-                          : title === 'Record assessment'
-                            ? 'assessment'
-                            : title === 'Independent review'
-                              ? 'review'
-                              : title === 'Record determination'
-                                ? 'determination'
-                                : title === 'Monitoring schedule'
-                                  ? 'schedule'
-                                  : 'event',
+                        title === "Edit use case"
+                          ? "edit"
+                          : title === "Record assessment"
+                            ? "assessment"
+                            : title === "Independent review"
+                              ? "review"
+                              : title === "Record determination"
+                                ? "determination"
+                                : title === "Monitoring schedule"
+                                  ? "schedule"
+                                  : "event",
                       )
                     }
                   >
@@ -1631,13 +1642,13 @@ function DetailPane({
             <span>Human determination</span>
             <strong>
               {word(
-                useCase.determination?.status ?? detail.status ?? 'unresolved',
+                useCase.determination?.status ?? detail.status ?? "unresolved",
               )}
             </strong>
           </div>
           <div className="aig-metric">
             <span>Assessment readiness</span>
-            <strong>{word(readiness?.status ?? 'Not assessed')}</strong>
+            <strong>{word(readiness?.status ?? "Not assessed")}</strong>
           </div>
           <div className="aig-metric">
             <span>Next review</span>
@@ -1649,13 +1660,13 @@ function DetailPane({
             <strong>Human review is due.</strong>
             {useCase.reviewDue && (
               <span>
-                {' '}
+                {" "}
                 Use-case review date: {dateWord(useCase.nextReviewOn)}.
               </span>
             )}
             {useCase.monitoringDue && (
               <span>
-                {' '}
+                {" "}
                 Monitoring date: {dateWord(useCase.nextMonitoringOn)}.
               </span>
             )}
@@ -1665,13 +1676,13 @@ function DetailPane({
           <div className="aig-rule">
             <strong>Still unresolved in the record</strong>
             <ul className="aig-list">
-              {readiness.missing.map(x => (
+              {readiness.missing.map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
           </div>
         )}
-        {readiness?.status === 'incomplete' && (
+        {readiness?.status === "incomplete" && (
           <div className="aig-rule">
             Assessment fields remain incomplete. This is not a pass/fail result.
           </div>
@@ -1680,26 +1691,26 @@ function DetailPane({
           <h3>Use-case record</h3>
           <dl className="aig-data">
             <dt>Purpose</dt>
-            <dd>{useCase.purpose || 'Not recorded'}</dd>
+            <dd>{useCase.purpose || "Not recorded"}</dd>
             <dt>Accountable owner</dt>
-            <dd>{useCase.owner || 'Not recorded'}</dd>
+            <dd>{useCase.owner || "Not recorded"}</dd>
             <dt>Provider / version</dt>
             <dd>
               {[useCase.provider, useCase.providerVersion]
                 .filter(Boolean)
-                .join(' · ') || 'Not recorded'}
+                .join(" · ") || "Not recorded"}
             </dd>
             <dt>Data use</dt>
-            <dd>{useCase.dataUseSummary || 'Not recorded'}</dd>
+            <dd>{useCase.dataUseSummary || "Not recorded"}</dd>
             <dt>Affected groups</dt>
-            <dd>{useCase.affectedGroups.join(', ') || 'Not recorded'}</dd>
+            <dd>{useCase.affectedGroups.join(", ") || "Not recorded"}</dd>
             <dt>Intended users</dt>
-            <dd>{useCase.intendedUsers.join(', ') || 'Not recorded'}</dd>
+            <dd>{useCase.intendedUsers.join(", ") || "Not recorded"}</dd>
             <dt>Lifecycle</dt>
             <dd>{word(useCase.lifecycleStatus)}</dd>
             <dt>Next monitoring</dt>
             <dd>
-              {dateWord(useCase.nextMonitoringOn)}{' '}
+              {dateWord(useCase.nextMonitoringOn)}{" "}
               {useCase.monitoringDue && <Tag tone="alert">Due</Tag>}
             </dd>
             <dt>Source references</dt>
@@ -1709,11 +1720,11 @@ function DetailPane({
                   {useCase.sourceReferences.map((ref, index) => (
                     <li key={`${ref.title}-${index}`}>
                       <strong>{ref.title}</strong>
-                      {ref.citation ? ` · ${ref.citation}` : ''}
+                      {ref.citation ? ` · ${ref.citation}` : ""}
                       {ref.url && (
                         <>
-                          {' '}
-                          ·{' '}
+                          {" "}
+                          ·{" "}
                           <a href={ref.url} target="_blank" rel="noreferrer">
                             Open source
                           </a>
@@ -1723,7 +1734,7 @@ function DetailPane({
                   ))}
                 </ul>
               ) : (
-                'None recorded'
+                "None recorded"
               )}
             </dd>
           </dl>
@@ -1739,13 +1750,13 @@ function DetailPane({
             <dd>
               <Tag
                 tone={
-                  useCase.determination?.nistApplicability === 'undetermined'
-                    ? 'warn'
-                    : ''
+                  useCase.determination?.nistApplicability === "undetermined"
+                    ? "warn"
+                    : ""
                 }
               >
                 {word(
-                  useCase.determination?.nistApplicability ?? 'undetermined',
+                  useCase.determination?.nistApplicability ?? "undetermined",
                 )}
               </Tag>
             </dd>
@@ -1754,14 +1765,14 @@ function DetailPane({
               <Tag
                 tone={
                   useCase.determination?.ombM2521Applicability ===
-                  'undetermined'
-                    ? 'warn'
-                    : ''
+                  "undetermined"
+                    ? "warn"
+                    : ""
                 }
               >
                 {word(
                   useCase.determination?.ombM2521Applicability ??
-                    'undetermined',
+                    "undetermined",
                 )}
               </Tag>
             </dd>
@@ -1769,7 +1780,7 @@ function DetailPane({
             <dd>
               {useCase.determination?.rationale?.trim()
                 ? useCase.determination.rationale
-                : 'No human determination rationale recorded.'}
+                : "No human determination rationale recorded."}
             </dd>
           </dl>
         </section>
@@ -1781,33 +1792,33 @@ function DetailPane({
             </p>
           ) : (
             <div className="aig-grid">
-              {assessmentGroups.map(group => {
+              {assessmentGroups.map((group) => {
                 const content = detail.assessment?.content;
                 const values = group.fields
                   .map(([path, label]) => {
                     const fullPath = assessmentPath(group, path);
                     let value: unknown = content;
-                    for (const part of fullPath.split('.'))
+                    for (const part of fullPath.split("."))
                       value =
-                        value && typeof value === 'object'
+                        value && typeof value === "object"
                           ? (value as Record<string, unknown>)[part]
                           : undefined;
                     const shown = Array.isArray(value)
-                      ? value.join(', ')
-                      : typeof value === 'boolean'
+                      ? value.join(", ")
+                      : typeof value === "boolean"
                         ? value
-                          ? 'Applicable'
-                          : 'Not applicable'
+                          ? "Applicable"
+                          : "Not applicable"
                         : safeText(value);
-                    return shown ? `${label}: ${shown}` : '';
+                    return shown ? `${label}: ${shown}` : "";
                   })
                   .filter(Boolean)
-                  .join('\n');
+                  .join("\n");
                 return (
                   <div key={group.title}>
                     <strong>{group.title}</strong>
-                    <p className="aig-note" style={{whiteSpace: 'pre-wrap'}}>
-                      {values || 'Incomplete — no values recorded.'}
+                    <p className="aig-note" style={{ whiteSpace: "pre-wrap" }}>
+                      {values || "Incomplete — no values recorded."}
                     </p>
                   </div>
                 );
@@ -1839,7 +1850,7 @@ function DetailPane({
           <div className="aig-record-head">
             <h3>Incidents, adverse impacts, and staff feedback</h3>
             {(canFeedback || canManage) && !form && (
-              <Action secondary onClick={() => setForm('event')}>
+              <Action secondary onClick={() => setForm("event")}>
                 Record event
               </Action>
             )}
@@ -1853,15 +1864,15 @@ function DetailPane({
                   <div className="aig-record-head">
                     <div>
                       <strong>
-                        {word(event.eventType ?? event.category ?? 'Event')}
-                      </strong>{' '}
-                      <Tag>{word(event.status ?? 'open')}</Tag>
+                        {word(event.eventType ?? event.category ?? "Event")}
+                      </strong>{" "}
+                      <Tag>{word(event.status ?? "open")}</Tag>
                     </div>
                     <span className="aig-record-meta">
                       {dateWord(event.observedOn ?? event.createdAt)}
                     </span>
                   </div>
-                  <p>{safeText(event.summary) || 'No summary recorded.'}</p>
+                  <p>{safeText(event.summary) || "No summary recorded."}</p>
                   {canReview && (
                     <EventUpdate
                       detail={detail}
@@ -1885,7 +1896,7 @@ function DetailPane({
             Use-case and assessment version history
           </Button>
           {showHistory && (
-            <div className="aig-grid" style={{marginTop: '.8rem'}}>
+            <div className="aig-grid" style={{ marginTop: ".8rem" }}>
               <History
                 title="Use-case versions"
                 items={detail.useCaseVersions}
@@ -1905,31 +1916,31 @@ function DetailPane({
 const EMPTY_USE_CASES: UseCase[] = [];
 
 export default function AiGovernancePage() {
-  const inventory = useApi<UseCase[]>('/api/ai-governance');
-  const queue = useApi<QueueItem[]>('/api/ai-governance/action-queue');
-  const [selectedId, setSelectedId] = useState('');
+  const inventory = useApi<UseCase[]>("/api/ai-governance");
+  const queue = useApi<QueueItem[]>("/api/ai-governance/action-queue");
+  const [selectedId, setSelectedId] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const items = inventory.data ?? EMPTY_USE_CASES;
-  const chosenId = items.some(item => item.id === selectedId)
+  const chosenId = items.some((item) => item.id === selectedId)
     ? selectedId
-    : (items[0]?.id ?? '');
+    : (items[0]?.id ?? "");
   const detail = useApi<Detail>(
     chosenId ? `/api/ai-governance/${encodeURIComponent(chosenId)}` : null,
     [chosenId],
   );
   const filtered = useMemo(
     () =>
-      items.filter(item =>
+      items.filter((item) =>
         `${item.name} ${item.owner} ${item.systemName} ${item.provider}`
           .toLowerCase()
           .includes(query.toLowerCase()),
       ),
     [items, query],
   );
-  const canCreate = has('ai_governance:manage');
+  const canCreate = has("ai_governance:manage");
   const unresolved = items.filter(
-    x => !x.determination?.status || x.determination.status === 'unresolved',
+    (x) => !x.determination?.status || x.determination.status === "unresolved",
   ).length;
   const reloadAll = () => {
     void detail.reload();
@@ -1980,23 +1991,23 @@ export default function AiGovernancePage() {
           <p className="aig-empty">No open governance follow-ups.</p>
         ) : (
           <div className="aig-form">
-            {queue.data.map(item => (
+            {queue.data.map((item) => (
               <article className="aig-queue-item" key={item.id}>
                 <div className="aig-queue-main">
                   <strong>{item.useCaseName}</strong>
                   <span>
                     <Tag
                       tone={
-                        item.urgency === 'immediate'
-                          ? 'alert'
-                          : item.urgency === 'prompt'
-                            ? 'warn'
-                            : ''
+                        item.urgency === "immediate"
+                          ? "alert"
+                          : item.urgency === "prompt"
+                            ? "warn"
+                            : ""
                       }
                     >
                       {word(item.urgency)}
-                    </Tag>{' '}
-                    <Tag>{word(item.eventType)}</Tag>{' '}
+                    </Tag>{" "}
+                    <Tag>{word(item.eventType)}</Tag>{" "}
                     <Tag>{word(item.status)}</Tag>
                   </span>
                   <p>{item.summary}</p>
@@ -2005,8 +2016,8 @@ export default function AiGovernancePage() {
                       ? `Due ${dateWord(item.dueOn)}`
                       : `Reported ${dateWord(item.observedOn ?? item.createdAt)}`}
                     {item.assignedTo
-                      ? ' · Assigned to agency staff'
-                      : ' · Unassigned'}
+                      ? " · Assigned to agency staff"
+                      : " · Unassigned"}
                   </small>
                 </div>
                 <Action secondary onClick={() => setSelectedId(item.useCaseId)}>
@@ -2027,7 +2038,7 @@ export default function AiGovernancePage() {
               </div>
               {canCreate && (
                 <Action onClick={() => setCreateOpen(!createOpen)}>
-                  {createOpen ? 'Close form' : 'Register use case'}
+                  {createOpen ? "Close form" : "Register use case"}
                 </Action>
               )}
             </div>
@@ -2040,7 +2051,7 @@ export default function AiGovernancePage() {
                   initial={{}}
                   edit={false}
                   onCancel={() => setCreateOpen(false)}
-                  onSaved={createdId => {
+                  onSaved={(createdId) => {
                     setCreateOpen(false);
                     if (createdId) setSelectedId(createdId);
                     void inventory.reload();
@@ -2048,29 +2059,29 @@ export default function AiGovernancePage() {
                 />
               </section>
             )}
-            <div style={{marginBottom: '.8rem'}}>
+            <div style={{ marginBottom: ".8rem" }}>
               <TextField
                 className="aig-control"
                 id="aig-search"
                 label="Find a use case"
                 type="search"
                 value={query}
-                onChange={e => setQuery(e.target.value)}
+                onChange={(e) => setQuery(e.target.value)}
                 placeholder="Name, owner, system, or provider"
               />
             </div>
             <div className="aig-metrics">
               <div className="aig-metric">
                 <span>Registered</span>
-                <strong>{inventory.loading ? '—' : items.length}</strong>
+                <strong>{inventory.loading ? "—" : items.length}</strong>
               </div>
               <div className="aig-metric">
                 <span>Unresolved decisions</span>
-                <strong>{inventory.loading ? '—' : unresolved}</strong>
+                <strong>{inventory.loading ? "—" : unresolved}</strong>
               </div>
               <div className="aig-metric">
                 <span>Filtered view</span>
-                <strong>{inventory.loading ? '—' : filtered.length}</strong>
+                <strong>{inventory.loading ? "—" : filtered.length}</strong>
               </div>
             </div>
             {inventory.loading && !inventory.data ? (
@@ -2087,38 +2098,38 @@ export default function AiGovernancePage() {
             ) : !filtered.length ? (
               <div className="aig-empty">
                 {items.length
-                  ? 'No records match this search.'
-                  : 'No AI use cases have been registered.'}
+                  ? "No records match this search."
+                  : "No AI use cases have been registered."}
               </div>
             ) : (
               <div className="aig-inventory" role="list">
-                {filtered.map(item => (
+                {filtered.map((item) => (
                   <div role="listitem" key={item.id}>
                     <Button
                       variant="ghost"
                       type="button"
                       className="aig-record"
-                      aria-current={chosenId === item.id ? 'true' : undefined}
+                      aria-current={chosenId === item.id ? "true" : undefined}
                       onClick={() => setSelectedId(item.id)}
                     >
                       <span className="aig-record-name">{item.name}</span>
                       <span className="aig-record-meta">
-                        {item.owner || 'Owner not recorded'}
-                        {item.systemName ? ` · ${item.systemName}` : ''}
+                        {item.owner || "Owner not recorded"}
+                        {item.systemName ? ` · ${item.systemName}` : ""}
                       </span>
                       <span className="aig-actions">
                         <Tag
                           tone={
                             !item.determination ||
-                            item.determination.status === 'unresolved'
-                              ? 'warn'
-                              : ''
+                            item.determination.status === "unresolved"
+                              ? "warn"
+                              : ""
                           }
                         >
-                          {word(item.determination?.status ?? 'unresolved')}
+                          {word(item.determination?.status ?? "unresolved")}
                         </Tag>
                         <Tag>
-                          {word(item.readiness?.status ?? 'Not assessed')}
+                          {word(item.readiness?.status ?? "Not assessed")}
                         </Tag>
                       </span>
                       <span className="aig-actions">
@@ -2138,8 +2149,8 @@ export default function AiGovernancePage() {
           {detail.loading && !detail.data ? (
             <div className="aig-panel aig-panel-body">
               <div className="aig-skeleton" />
-              <div className="aig-skeleton" style={{marginTop: '.8rem'}} />
-              <div className="aig-skeleton" style={{marginTop: '.8rem'}} />
+              <div className="aig-skeleton" style={{ marginTop: ".8rem" }} />
+              <div className="aig-skeleton" style={{ marginTop: ".8rem" }} />
             </div>
           ) : detail.error ? (
             <div className="aig-panel aig-panel-body">

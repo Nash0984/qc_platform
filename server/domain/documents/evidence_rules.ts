@@ -8,12 +8,12 @@
  * Data handled: approved rule metadata and provenance for a case's verified wages.
  * Access: internal; callers enforce case permissions.
  */
-import {z} from 'zod';
-import {one, q, type Queryable} from '../../db/client.js';
-import {RuleError, type Scope} from '../../rules/types.js';
-import {DomainError} from '../errors.js';
-import {proposalDigest} from '../rule_changes.js';
-import type {Decided, RuleContext, Variance} from '../calc.js';
+import { z } from "zod";
+import { one, q, type Queryable } from "../../db/client.js";
+import { RuleError, type Scope } from "../../rules/types.js";
+import { DomainError } from "../errors.js";
+import { proposalDigest } from "../rule_changes.js";
+import type { Decided, RuleContext, Variance } from "../calc.js";
 import type {
   EvidenceCalculationView,
   EvidenceReview,
@@ -21,23 +21,23 @@ import type {
   EvidenceRule,
   EvidenceSource,
   WageObservation,
-} from '../../../contracts/case_evidence.js';
-import {DOC_TYPES} from './reference.js';
-import {comparePaths} from '../../reference_data_storage/reference_manifest.js';
+} from "../../../contracts/case_evidence.js";
+import { DOC_TYPES } from "./reference.js";
+import { comparePaths } from "../../reference_data_storage/reference_manifest.js";
 
 const evidence = z
   .object({
-    target: z.literal('case.sq.earned'),
+    target: z.literal("case.sq.earned"),
     acceptedDocumentTypes: z
       .array(z.string())
       .max(50)
-      .refine(values => values.every(value => DOC_TYPES.includes(value))),
+      .refine((values) => values.every((value) => DOC_TYPES.includes(value))),
     allowEmployerVerification: z.boolean(),
     instructions: z.string().trim().min(1).max(1800),
   })
   .strict();
 
-const PREFIX = 'snap.qc.evidence.';
+const PREFIX = "snap.qc.evidence.";
 
 export function resolveEvidenceRule(
   ctx: RuleContext,
@@ -45,11 +45,11 @@ export function resolveEvidenceRule(
 ): EvidenceRule | null {
   if (!id.startsWith(PREFIX)) return null;
   try {
-    const {rule} = ctx.rules.resolve(id, ctx.scope);
+    const { rule } = ctx.rules.resolve(id, ctx.scope);
     if (
-      rule.program !== 'SNAP' ||
-      rule.kind !== 'parameter' ||
-      rule.unit !== 'json' ||
+      rule.program !== "SNAP" ||
+      rule.kind !== "parameter" ||
+      rule.unit !== "json" ||
       rule.source.tier > 1 ||
       !rule.changedBy ||
       !rule.source.snippet
@@ -70,7 +70,7 @@ export function resolveEvidenceRule(
   } catch (e) {
     if (
       e instanceof RuleError &&
-      ['no_rule', 'ambiguous', 'unknown_jurisdiction'].includes(e.code)
+      ["no_rule", "ambiguous", "unknown_jurisdiction"].includes(e.code)
     )
       return null;
     throw e;
@@ -80,28 +80,28 @@ export function resolveEvidenceRule(
 export function evidenceRules(ctx: RuleContext) {
   const requirements: EvidenceRule[] = [];
   const unresolved: string[] = [];
-  for (const id of ctx.rules.ids().filter(id => id.startsWith(PREFIX))) {
+  for (const id of ctx.rules.ids().filter((id) => id.startsWith(PREFIX))) {
     const rule = resolveEvidenceRule(ctx, id);
     if (rule) requirements.push(rule);
     else unresolved.push(id);
   }
-  return {requirements, unresolved};
+  return { requirements, unresolved };
 }
 
 export interface EvidenceCalculation extends EvidenceCalculationView {
   previousCaseVersion: number;
   scope: Scope;
   result: Variance;
-  proofs: Decided<Variance>['proofs'];
+  proofs: Decided<Variance>["proofs"];
 }
 
 // Old decisions remain immutable. Their single reviewed payment belongs to
 // the one source; new decisions store an ordered array in the same JSON field.
-export type StoredEvidenceReview = Omit<EvidenceReview, 'sources' | 'fact'> & {
+export type StoredEvidenceReview = Omit<EvidenceReview, "sources" | "fact"> & {
   source: EvidenceSource | EvidenceSource[];
   fact:
-    | (NonNullable<EvidenceReview['fact']> & {
-        payment?: Extract<WageObservation, {unit: 'cents/payment'}>;
+    | (NonNullable<EvidenceReview["fact"]> & {
+        payment?: Extract<WageObservation, { unit: "cents/payment" }>;
       })
     | null;
 };
@@ -116,7 +116,7 @@ export function readEvidenceReview<T extends StoredEvidenceReview>({
     ...review,
     sources: Array.isArray(source)
       ? source
-      : [{...source, ...(payment ? {observation: payment} : {})}],
+      : [{ ...source, ...(payment ? { observation: payment } : {}) }],
     fact: fact
       ? {
           amountCents: fact.amountCents,
@@ -145,41 +145,41 @@ export async function currentEvidenceDocuments(
 ) {
   const ids = [
     ...new Set(
-      sources.flatMap(s => (s.kind === 'document' ? [s.documentId] : [])),
+      sources.flatMap((s) => (s.kind === "document" ? [s.documentId] : [])),
     ),
   ].sort(comparePaths);
   if (!ids.length) return new Map<string, EvidenceDocumentVersion>();
   // Read versions after acquiring the document locks so we see a replacement
   // that committed while waiting for a lock.
-  const documents = await q<{id: string; doc_type: string}>(
+  const documents = await q<{ id: string; doc_type: string }>(
     db,
     `SELECT d.id, d.doc_type FROM case_documents d
      WHERE d.agency_id=$1 AND d.case_id=$2 AND d.id=ANY($3::uuid[])
        AND d.state NOT IN ('disposed','superseded') ORDER BY d.id
-     ${lockDocument ? 'FOR SHARE OF d' : ''}`,
+     ${lockDocument ? "FOR SHARE OF d" : ""}`,
     [agency, caseId, ids],
   );
   const versions = await q<
-    Omit<EvidenceDocumentVersion, 'doc_type'> & {document_id: string}
+    Omit<EvidenceDocumentVersion, "doc_type"> & { document_id: string }
   >(
     db,
     `SELECT DISTINCT ON (document_id) document_id, version, content_hash, uploaded_by,
         (content IS NOT NULL AND scan_status='clean' AND scan_completed_at IS NOT NULL) AS available
      FROM case_document_versions WHERE agency_id=$1 AND document_id=ANY($2::uuid[])
      ORDER BY document_id, version DESC`,
-    [agency, documents.map(d => d.id)],
+    [agency, documents.map((d) => d.id)],
   );
-  const types = new Map(documents.map(d => [d.id, d.doc_type]));
+  const types = new Map(documents.map((d) => [d.id, d.doc_type]));
   return new Map(
-    versions.map(v => [
+    versions.map((v) => [
       v.document_id,
-      {...v, doc_type: types.get(v.document_id)!},
+      { ...v, doc_type: types.get(v.document_id)! },
     ]),
   );
 }
 
 function matchesDocument(
-  source: Extract<EvidenceSource, {kind: 'document'}>,
+  source: Extract<EvidenceSource, { kind: "document" }>,
   version: EvidenceDocumentVersion | undefined,
 ) {
   return (
@@ -196,22 +196,22 @@ export function revisionSourceStatus(
   reviewerId: string,
   version?: EvidenceDocumentVersion,
 ): EvidenceRevisionSource {
-  if (source.kind === 'employer')
+  if (source.kind === "employer")
     return {
       status:
         sameRule && rule.allowEmployerVerification
-          ? 'check_contact'
-          : 'review_again',
+          ? "check_contact"
+          : "review_again",
     };
-  if (!version?.available) return {status: 'unavailable'};
+  if (!version?.available) return { status: "unavailable" };
   if (
     version.uploaded_by === reviewerId ||
     !rule.acceptedDocumentTypes.includes(version.doc_type)
   )
-    return {status: 'review_again'};
+    return { status: "review_again" };
   if (!matchesDocument(source, version))
-    return {status: 'replaced', version: version.version};
-  return {status: sameRule ? 'unchanged' : 'review_again'};
+    return { status: "replaced", version: version.version };
+  return { status: sameRule ? "unchanged" : "review_again" };
 }
 
 export async function currentWageFact(
@@ -224,8 +224,8 @@ export async function currentWageFact(
 ) {
   const stale = () =>
     new DomainError(
-      'evidence_reverification_required',
-      'The wage evidence or its governing standard changed. Re-verify it and apply the confirmed figure from Documents and income.',
+      "evidence_reverification_required",
+      "The wage evidence or its governing standard changed. Re-verify it and apply the confirmed figure from Documents and income.",
       409,
     );
   const stored = await one<StoredEvidenceReview>(
@@ -237,7 +237,7 @@ export async function currentWageFact(
                  ORDER BY l.review_order DESC LIMIT 1)`,
     [agency, caseId, reviewId],
   );
-  if (!stored?.fact || stored.outcome !== 'confirmed') throw stale();
+  if (!stored?.fact || stored.outcome !== "confirmed") throw stale();
   const decision = readEvidenceReview(stored);
   if (
     !decision.fact ||
@@ -255,11 +255,11 @@ export async function currentWageFact(
   );
   if (
     decision.sources.some(
-      source =>
-        source.kind === 'document' &&
+      (source) =>
+        source.kind === "document" &&
         !matchesDocument(source, versions.get(source.documentId)),
     )
   )
     throw stale();
-  return {...decision, fact: decision.fact};
+  return { ...decision, fact: decision.fact };
 }

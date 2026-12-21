@@ -9,12 +9,12 @@
  * Access: gate HG-14 enforces human approval, fresh authentication and user:admin separation; owner exceptions remain explicit and audited.
  */
 
-import {randomUUID} from 'node:crypto';
-import {roleName} from '../config.js';
-import type {Queryable} from '../db/client.js';
-import {one, q} from '../db/client.js';
-import {type Principal} from '../policy/permissions.js';
-import {roleKindError} from './account_creation.js';
+import { randomUUID } from "node:crypto";
+import { roleName } from "../config.js";
+import type { Queryable } from "../db/client.js";
+import { one, q } from "../db/client.js";
+import { type Principal } from "../policy/permissions.js";
+import { roleKindError } from "./account_creation.js";
 import {
   accountOf,
   confirmAsk,
@@ -30,7 +30,7 @@ import {
   roleSet,
   rolesOf,
   writeRoles,
-} from './account_roles.js';
+} from "./account_roles.js";
 import {
   AuthError,
   type AuthResources,
@@ -42,8 +42,8 @@ import {
   ROLES_CHANGED,
   SENDER_GONE,
   TURN_ON_SQL,
-} from './auth_context.js';
-import {revokeSessions} from './sessions.js';
+} from "./auth_context.js";
+import { revokeSessions } from "./sessions.js";
 
 /** Records a request: the full role set the account gets on approval (roles), the account's roles once this change is saved (roles_at_request), and its role_grant.request audit row in the caller's transaction. */
 export async function requestGrant(
@@ -56,7 +56,7 @@ export async function requestGrant(
 ) {
   const id = randomUUID();
   await tx.query(
-    'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, requested_by, roles_at_request) VALUES ($1,$2,$3,$4,$5,$6)',
+    "INSERT INTO role_grant_requests (id, agency_id, user_id, roles, requested_by, roles_at_request) VALUES ($1,$2,$3,$4,$5,$6)",
     [
       id,
       resources.cfg.agencyId,
@@ -68,13 +68,13 @@ export async function requestGrant(
   );
   const notify = await resources.audit.appendIn(tx, {
     actorId,
-    action: 'role_grant.request',
-    resourceType: 'user',
+    action: "role_grant.request",
+    resourceType: "user",
     resourceId: userId,
-    outcome: 'success',
-    detail: {request: id, roles},
+    outcome: "success",
+    detail: { request: id, roles },
   });
-  return {id, notify};
+  return { id, notify };
 }
 
 /**
@@ -98,15 +98,15 @@ export async function closeGrants(
     [resources.cfg.agencyId, userId],
   );
   const stale = open
-    .map(g => ({id: g.id, roles: JSON.parse(g.roles) as string[]}))
-    .filter(g => !keep || g.roles.some(r => !keep.includes(r)));
+    .map((g) => ({ id: g.id, roles: JSON.parse(g.roles) as string[] }))
+    .filter((g) => !keep || g.roles.some((r) => !keep.includes(r)));
   if (!stale.length) return [];
   // A scheduled job acts as "system", which is no account, so the decider stays empty.
   const decider =
     (
       await one<{
         id: string;
-      }>(tx, 'SELECT id FROM users WHERE id=$1', [actorId])
+      }>(tx, "SELECT id FROM users WHERE id=$1", [actorId])
     )?.id ?? null;
   const told: (() => void)[] = [];
   for (const g of stale) {
@@ -117,11 +117,11 @@ export async function closeGrants(
     told.push(
       await resources.audit.appendIn(tx, {
         actorId,
-        action: 'role_grant.decide',
-        resourceType: 'user',
+        action: "role_grant.decide",
+        resourceType: "user",
         resourceId: userId,
-        outcome: 'success',
-        detail: {request: g.id, decision: 'refuse', reason, roles: g.roles},
+        outcome: "success",
+        detail: { request: g.id, decision: "refuse", reason, roles: g.roles },
       }),
     );
   }
@@ -150,7 +150,7 @@ export async function pendingRoleGrants(
        ORDER BY g.requested_at, g.id`,
     [resources.cfg.agencyId, userId ?? null],
   );
-  return rows.map(r => ({
+  return rows.map((r) => ({
     ...r,
     roles: JSON.parse(r.roles) as string[],
     requestedAt: new Date(r.requestedAt).toISOString(),
@@ -160,12 +160,12 @@ export async function pendingRoleGrants(
 /** The role that decides at a gate (HG-14 by default, role requests), from the settings, as words for the middle of a sentence with "a" or "an": "a security manager". */
 export function deciderWords(
   resources: AuthResources,
-  gateId = 'HG-14',
+  gateId = "HG-14",
 ): string {
   const n = roleName(resources.cfg, resources.policy.gate(gateId).requiredRole);
   // Lower-cases a capital that starts an ordinary word ("Security manager"); a name such as "QC director" stays.
   const mid = /^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
-  return `${/^[aeiou]/i.test(mid) ? 'an' : 'a'} ${mid}`;
+  return `${/^[aeiou]/i.test(mid) ? "an" : "a"} ${mid}`;
 }
 
 /**
@@ -182,24 +182,24 @@ export async function mustDecideGrants(
     await resources.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'role_grant.decide',
-      resourceType: 'user',
+      action: "role_grant.decide",
+      resourceType: "user",
       resourceId: userId,
-      outcome: 'deny',
-      detail: {request, reason: why},
+      outcome: "deny",
+      detail: { request, reason: why },
     });
-    throw new AuthError('forbidden', message, 403);
+    throw new AuthError("forbidden", message, 403);
   };
   const who = deciderWords(resources);
-  const gate = resources.policy.canDecide(p, 'HG-14');
+  const gate = resources.policy.canDecide(p, "HG-14");
   if (!gate.allow && !gate.needsStepUp)
     return deny(
       gate.reason,
       `Only ${who} decides role requests. Ask one to decide this request.`,
     );
-  if (resources.policy.has(p, 'user:admin') && !resources.policy.soloOwner(p))
+  if (resources.policy.has(p, "user:admin") && !resources.policy.soloOwner(p))
     return deny(
-      'holds user:admin',
+      "holds user:admin",
       `You can send role requests, so you cannot decide them. Ask ${who} who is not an administrator to decide this request.`,
     );
   return gate;
@@ -214,10 +214,10 @@ export async function decideRoleGrant(
   resources: AuthResources,
   p: Principal,
   id: string,
-  decision: 'approve' | 'refuse',
+  decision: "approve" | "refuse",
   reason: string,
 ): Promise<{
-  status: 'approved' | 'refused';
+  status: "approved" | "refused";
   roles: string[];
 }> {
   const r = GRANT_ID.test(id)
@@ -229,7 +229,7 @@ export async function decideRoleGrant(
         status: string;
       }>(
         resources.db,
-        'SELECT user_id, roles, roles_at_request, requested_by, status FROM role_grant_requests WHERE id=$1 AND agency_id=$2',
+        "SELECT user_id, roles, roles_at_request, requested_by, status FROM role_grant_requests WHERE id=$1 AND agency_id=$2",
         [id, resources.cfg.agencyId],
       )
     : undefined;
@@ -237,11 +237,11 @@ export async function decideRoleGrant(
     resources.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'role_grant.decide',
-      resourceType: 'user',
+      action: "role_grant.decide",
+      resourceType: "user",
       resourceId: r?.user_id,
-      outcome: 'deny',
-      detail: {request: id, reason: why},
+      outcome: "deny",
+      detail: { request: id, reason: why },
     });
   const refuse = async (why: string, err: AuthError): Promise<never> => {
     await deny(why);
@@ -251,70 +251,70 @@ export async function decideRoleGrant(
   const gate = await mustDecideGrants(resources, p, id, r?.user_id);
   if (!GRANT_ID.test(id))
     return refuse(
-      'bad id',
+      "bad id",
       new AuthError(
-        'invalid',
-        'That is not a role request id. Refresh the list of role requests and try again.',
+        "invalid",
+        "That is not a role request id. Refresh the list of role requests and try again.",
         400,
       ),
     );
-  if (!r) return refuse('not_found', new AuthError('not_found', NO_GRANT, 404));
+  if (!r) return refuse("not_found", new AuthError("not_found", NO_GRANT, 404));
   if (r.requested_by === p.id && !resources.policy.soloOwner(p))
     return refuse(
-      'own request',
+      "own request",
       new AuthError(
-        'own_request',
+        "own_request",
         `You asked for this role, so another person must decide. Ask another person who is ${who} to approve or refuse it.`,
         403,
       ),
     );
   if (r.user_id === p.id && !resources.policy.soloOwner(p))
     return refuse(
-      'own account',
+      "own account",
       new AuthError(
-        'self',
+        "self",
         `This role is for your own account, so another person must decide. Ask another person who is ${who} to approve or refuse it.`,
         403,
       ),
     );
   if (gate.needsStepUp)
     return refuse(
-      'step-up needed',
+      "step-up needed",
       new AuthError(
-        'step_up_required',
-        await confirmAsk(resources, p.id, 'decide again'),
+        "step_up_required",
+        await confirmAsk(resources, p.id, "decide again"),
         401,
       ),
     );
-  if (r.status !== 'pending')
+  if (r.status !== "pending")
     return refuse(
-      'wrong_state',
-      new AuthError('wrong_state', GRANT_DECIDED, 409),
+      "wrong_state",
+      new AuthError("wrong_state", GRANT_DECIDED, 409),
     );
   const roles = JSON.parse(r.roles) as string[];
-  const changed = new AuthError('wrong_state', ROLES_CHANGED, 409);
+  const changed = new AuthError("wrong_state", ROLES_CHANGED, 409);
   const sameRoles = async (via: Queryable) =>
     roleSet(resources, await rolesOf(resources, r.user_id, via)) ===
     r.roles_at_request;
   let notify: () => void;
   let given: string[] = roles;
   try {
-    if (decision === 'approve') {
+    if (decision === "approve") {
       await checkGrant(resources, r.user_id, roles, p.id);
       if (!(await sameRoles(resources.db))) throw changed;
       await mustStillSend(resources, r.requested_by);
     }
-    notify = await resources.db.transaction(async tx => {
+    notify = await resources.db.transaction(async (tx) => {
       // The account row is locked, so a role change or a turn-off and this approval take turns.
       await tx.query(
-        'SELECT id FROM users WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+        "SELECT id FROM users WHERE id=$1 AND agency_id=$2 FOR UPDATE",
         [r.user_id, resources.cfg.agencyId],
       );
       // The marker describes an actual self-request approval, not merely
       // that the owner's solo-approval mode is enabled. Independent owner
       // decisions and refusals must retain their ordinary classification.
       const soloOwnerApproval =
-        decision === 'approve' &&
+        decision === "approve" &&
         resources.policy.soloOwner(p) &&
         r.requested_by === p.id;
       const moved = await tx.query(
@@ -322,24 +322,24 @@ export async function decideRoleGrant(
         [
           id,
           resources.cfg.agencyId,
-          decision === 'approve' ? 'approved' : 'refused',
+          decision === "approve" ? "approved" : "refused",
           p.id,
           reason,
           soloOwnerApproval,
         ],
       );
       if (moved.affectedRows !== 1)
-        throw new AuthError('wrong_state', GRANT_DECIDED, 409);
+        throw new AuthError("wrong_state", GRANT_DECIDED, 409);
       const told: (() => void)[] = [];
-      if (decision === 'approve') {
+      if (decision === "approve") {
         if (!(await sameRoles(tx))) throw changed;
         const off = await mustBeOn(resources, r.user_id, tx, true);
         const current = await rolesOf(resources, r.user_id, tx);
         // The request holds the full role set asked for, so approval replaces the roles with it, as Change role does.
         const next = roles;
-        given = next.filter(x => !current.includes(x));
+        given = next.filter((x) => !current.includes(x));
         const conflict = resources.policy.rolesAreCompatible(next);
-        if (conflict) throw new AuthError('role_conflict', conflict, 400);
+        if (conflict) throw new AuthError("role_conflict", conflict, 400);
         await mustKeepWatchersAndDecider(
           resources,
           tx,
@@ -359,20 +359,20 @@ export async function decideRoleGrant(
         await resources.audit.appendIn(tx, {
           actorId: p.id,
           actorRoles: p.roles,
-          action: 'role_grant.decide',
-          resourceType: 'user',
+          action: "role_grant.decide",
+          resourceType: "user",
           resourceId: r.user_id,
-          outcome: 'success',
+          outcome: "success",
           detail: {
             request: id,
             decision,
             reason,
             roles,
-            gate: 'HG-14',
+            gate: "HG-14",
             ...(soloOwnerApproval
               ? {
                   soloApprovalEnabled: true,
-                  ownerException: 'SOFTWARE-OWNER-SOLO',
+                  ownerException: "SOFTWARE-OWNER-SOLO",
                 }
               : {}),
           },
@@ -383,7 +383,7 @@ export async function decideRoleGrant(
         roles,
         reason,
       });
-      return () => told.forEach(f => f());
+      return () => told.forEach((f) => f());
     });
   } catch (e) {
     // The refusal row is written after the rollback, so it stays.
@@ -392,8 +392,8 @@ export async function decideRoleGrant(
   }
   notify();
   return {
-    status: decision === 'approve' ? 'approved' : 'refused',
-    roles: decision === 'approve' ? given : roles,
+    status: decision === "approve" ? "approved" : "refused",
+    roles: decision === "approve" ? given : roles,
   };
 }
 
@@ -409,8 +409,8 @@ async function mustKeepWatchersAndDecider(
   next: string[],
 ) {
   if (await leavesTooFewWatchers(resources, userId, next, tx))
-    throw new AuthError('last_watchers', LAST_WATCHERS, 409);
-  const decider = resources.policy.gate('HG-14').requiredRole;
+    throw new AuthError("last_watchers", LAST_WATCHERS, 409);
+  const decider = resources.policy.gate("HG-14").requiredRole;
   if (current.includes(decider) && !next.includes(decider)) {
     await lockDeciders(resources, tx);
     if (await isLastDecider(resources, userId, tx))
@@ -426,7 +426,7 @@ async function tellRequester(
   userId: string,
   deciderId: string,
   d: {
-    decision: 'approve' | 'refuse';
+    decision: "approve" | "refuse";
     roles: string[];
     reason: string;
   },
@@ -435,13 +435,13 @@ async function tellRequester(
     (
       await one<{
         display_name: string;
-      }>(tx, 'SELECT display_name FROM users WHERE id=$1', [id])
-    )?.display_name ?? 'the person';
+      }>(tx, "SELECT display_name FROM users WHERE id=$1", [id])
+    )?.display_name ?? "the person";
   const who = await name(deciderId);
   const person = await name(userId);
-  const roles = d.roles.map(r => roleName(resources.cfg, r)).join(', ');
+  const roles = d.roles.map((r) => roleName(resources.cfg, r)).join(", ");
   const message =
-    d.decision === 'approve'
+    d.decision === "approve"
       ? `${who} approved your role request for ${person}. Their roles are now: ${roles}. Reason: ${d.reason}`
       : `${who} refused your role request for ${person} (${roles}). Their roles did not change. Reason: ${d.reason}`;
   await tx.query(
@@ -453,8 +453,8 @@ async function tellRequester(
 /** What the decider is told about a request for the break-glass account, which changes only through its own two-approver flow (CWE-863). */
 function breakGlassGrantError() {
   return new AuthError(
-    'break_glass_account',
-    'This is the emergency account. Refuse this request; the emergency account changes only on the Emergency access page.',
+    "break_glass_account",
+    "This is the emergency account. Refuse this request; the emergency account changes only on the Emergency access page.",
     403,
   );
 }
@@ -467,14 +467,14 @@ async function mustStillSend(
 ) {
   const by = await one<{
     status: string;
-    kind: 'human' | 'service';
-  }>(via, 'SELECT status, kind FROM users WHERE id=$1 AND agency_id=$2', [
+    kind: "human" | "service";
+  }>(via, "SELECT status, kind FROM users WHERE id=$1 AND agency_id=$2", [
     requestedBy,
     resources.cfg.agencyId,
   ]);
   const roles = await rolesOf(resources, requestedBy, via);
   if (
-    by?.status !== 'active' ||
+    by?.status !== "active" ||
     !resources.policy.has(
       {
         id: requestedBy,
@@ -484,10 +484,10 @@ async function mustStillSend(
         aal: 1,
         mfaAt: null,
       },
-      'user:admin',
+      "user:admin",
     )
   )
-    throw new AuthError('wrong_state', SENDER_GONE, 409);
+    throw new AuthError("wrong_state", SENDER_GONE, 409);
 }
 
 /**
@@ -501,9 +501,11 @@ async function recheckUnderLock(
 ) {
   if (await isBreakGlass(resources, userId, tx)) throw breakGlassGrantError();
   const target = await accountOf(resources, userId, tx);
-  if (!target) throw new AuthError('not_found', NO_USER, 404);
+  if (!target) throw new AuthError("not_found", NO_USER, 404);
   refuseHandRoles(resources, next, target.provisioned_by);
-  const wrong = next.find(r => resources.roleDefs.get(r)?.kind !== target.kind);
+  const wrong = next.find(
+    (r) => resources.roleDefs.get(r)?.kind !== target.kind,
+  );
   if (wrong) throw roleKindError(resources, wrong, target.kind);
 }
 
@@ -520,11 +522,11 @@ async function turnOnIn(
   return resources.audit.appendIn(tx, {
     actorId: p.id,
     actorRoles: p.roles,
-    action: 'user.enable',
-    resourceType: 'user',
+    action: "user.enable",
+    resourceType: "user",
     resourceId: userId,
-    outcome: 'success',
-    detail: {reason, gate: 'HG-14', request},
+    outcome: "success",
+    detail: { reason, gate: "HG-14", request },
   });
 }
 
@@ -536,7 +538,7 @@ async function checkGrant(
   actorId: string,
 ) {
   const target = await accountOf(resources, userId);
-  if (!target) throw new AuthError('not_found', NO_USER, 404);
+  if (!target) throw new AuthError("not_found", NO_USER, 404);
   // The break-glass account is turned on and given roles only through its own two-approver flow (CWE-863).
   if (await isBreakGlass(resources, userId)) throw breakGlassGrantError();
   await mustBeOn(resources, userId, resources.db, true);

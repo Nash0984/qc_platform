@@ -8,11 +8,11 @@
  * Data handled: Reviewer names, change reasons, work log lines, and Regional Office notes and letter dates; no household identifiers.
  * Access: History: whoever can open the case. Recording an outcome needs regional:record on a released case. The reassign dialog is gated by its caller (case:assign on the Cases page).
  */
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api, has, fmtD, type Reference} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, has, fmtD, type Reference } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -20,8 +20,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import {RadioGroup} from '@/components/ui/radio_group';
+} from "@/components/ui/dialog";
+import { RadioGroup } from "@/components/ui/radio_group";
 import {
   Actions,
   AreaField,
@@ -31,26 +31,26 @@ import {
   TextField,
   useCheck,
   RadioRow,
-} from '@/components/app/form';
-import {Chip, Empty, Panel} from '@/components/app/bits';
+} from "@/components/app/form";
+import { Chip, Empty, Panel } from "@/components/app/bits";
 
 const HOW: Record<string, string> = {
-  normal: '',
-  skip: 'Skipped ahead',
-  return: 'Returned',
-  system: 'Automatic',
-  reopen: 'Reopened',
+  normal: "",
+  skip: "Skipped ahead",
+  return: "Returned",
+  system: "Automatic",
+  reopen: "Reopened",
 };
 /** A date and time in the reader's time zone, for example "Oct 16, 2026, 1:07 pm EDT". */
 export const fmtWhen = (iso: string) =>
   new Date(iso)
-    .toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZoneName: 'short',
+    .toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
     })
     .replace(/\s?([AP])M/, (_m, x: string) => ` ${x.toLowerCase()}m`);
 
@@ -86,11 +86,11 @@ interface RegionalOutcome {
 }
 
 const REGIONAL: Record<string, string> = {
-  approved: 'Regional Office approved the review',
-  returned: 'Regional Office returned the case',
-  disagreement: 'Regional Office disagreed with the finding',
-  records_requested: 'Regional Office asked for case records',
-  records_supplied: 'Agency sent case records to the Regional Office',
+  approved: "Regional Office approved the review",
+  returned: "Regional Office returned the case",
+  disagreement: "Regional Office disagreed with the finding",
+  records_requested: "Regional Office asked for case records",
+  records_supplied: "Agency sent case records to the Regional Office",
 };
 
 /** Case history: every stage move, assignment and Regional Office outcome (who, when, why), with the work log entries that have no matching move, in one dated list. */
@@ -99,20 +99,22 @@ export function CaseHistory({
   log = [],
 }: {
   id: string;
-  log?: {at: string; text: string; by?: string; byName?: string | null}[];
+  log?: { at: string; text: string; by?: string; byName?: string | null }[];
 }) {
-  const {data, error, loading} = useApi<CaseEvent[]>(`/api/cases/${id}/events`);
-  const events: Entry[] = (data ?? []).map(e => {
+  const { data, error, loading } = useApi<CaseEvent[]>(
+    `/api/cases/${id}/events`,
+  );
+  const events: Entry[] = (data ?? []).map((e) => {
     const from = e.from_value ?? e.from;
     const to = e.to_value ?? e.to;
     const text =
-      e.kind === 'regional_office'
+      e.kind === "regional_office"
         ? (REGIONAL[String(to)] ?? `Regional Office: ${to}`)
-        : e.kind === 'second_party_review'
-          ? to === 'changes'
-            ? 'Second-party review changed the review'
-            : 'Second-party review agreed with the findings'
-          : e.kind === 'stage'
+        : e.kind === "second_party_review"
+          ? to === "changes"
+            ? "Second-party review changed the review"
+            : "Second-party review agreed with the findings"
+          : e.kind === "stage"
             ? from
               ? `Moved from ${from} to ${to}`
               : `Started at ${to}`
@@ -124,26 +126,26 @@ export function CaseHistory({
       text,
       how: e.how,
       by:
-        e.how === 'system'
+        e.how === "system"
           ? undefined
           : e.by_user || e.by
-            ? (e.byName ?? 'a former user')
+            ? (e.byName ?? "a former user")
             : undefined,
       reason: e.reason ?? undefined,
     };
   });
   // A stage move or assignment also writes a work log line at the same moment; keep only the move, which has the reason.
   const near = (a: string) =>
-    events.some(e => Math.abs(+new Date(e.at) - +new Date(a)) < 5000);
+    events.some((e) => Math.abs(+new Date(e.at) - +new Date(a)) < 5000);
   const all: Entry[] = [
     ...events,
     ...log
-      .filter(h => !near(h.at))
-      .map(h => ({
+      .filter((h) => !near(h.at))
+      .map((h) => ({
         at: h.at,
         text: h.text,
         by:
-          h.byName ?? (h.by && h.by !== 'system' ? 'a former user' : undefined),
+          h.byName ?? (h.by && h.by !== "system" ? "a former user" : undefined),
       })),
   ].sort((x, y) => +new Date(y.at) - +new Date(x.at));
   return (
@@ -166,12 +168,12 @@ export function CaseHistory({
             <li key={i} className="text-base">
               <span className="text-sm text-muted-foreground">
                 {fmtWhen(e.at)}
-              </span>{' '}
+              </span>{" "}
               {e.text}
               {e.how && HOW[e.how] ? (
                 <>
-                  {' '}
-                  <Chip tone={e.how === 'return' ? 'warn' : 'info'}>
+                  {" "}
+                  <Chip tone={e.how === "return" ? "warn" : "info"}>
                     {HOW[e.how]}
                   </Chip>
                 </>
@@ -193,43 +195,49 @@ export function CaseHistory({
 }
 
 /** Regional Office outcome for a released case. */
-export function RegionalPanel({id, released}: {id: string; released: boolean}) {
-  const {data, reload} = useApi<RegionalOutcome[]>(
+export function RegionalPanel({
+  id,
+  released,
+}: {
+  id: string;
+  released: boolean;
+}) {
+  const { data, reload } = useApi<RegionalOutcome[]>(
     `/api/cases/${id}/regional-outcomes`,
   );
-  const [f, setF] = useState({outcome: '', letterDate: '', note: ''});
+  const [f, setF] = useState({ outcome: "", letterDate: "", note: "" });
   const [els, setEls] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const ref = useApi<Reference>('/api/reference');
-  const elOpts = (ref.data?.ELEMS ?? []).flatMap(g =>
-    g[1].map(e => ({value: String(e[0]), label: `${e[0]} ${e[1]}`})),
+  const ref = useApi<Reference>("/api/reference");
+  const elOpts = (ref.data?.ELEMS ?? []).flatMap((g) =>
+    g[1].map((e) => ({ value: String(e[0]), label: `${e[0]} ${e[1]}` })),
   );
-  const needEls = f.outcome === 'returned' || f.outcome === 'disagreement';
-  const can = has('regional:record') && released;
+  const needEls = f.outcome === "returned" || f.outcome === "disagreement";
+  const can = has("regional:record") && released;
   const chk = useCheck([
-    ['out', !!f.outcome, 'Choose an outcome'],
+    ["out", !!f.outcome, "Choose an outcome"],
     [
-      'date',
+      "date",
       /^\d{4}-\d{2}-\d{2}$/.test(f.letterDate),
-      'Enter the date on the letter',
+      "Enter the date on the letter",
     ],
-    ['note', f.note.trim().length >= 5, 'Write at least 5 characters'],
+    ["note", f.note.trim().length >= 5, "Write at least 5 characters"],
     [
-      'els',
+      "els",
       !needEls || els.length > 0,
-      'Choose each element the Regional Office found differently',
+      "Choose each element the Regional Office found differently",
     ],
   ]);
   const save = async () => {
     setBusy(true);
     try {
-      await api('POST', `/api/cases/${id}/regional-outcomes`, {
+      await api("POST", `/api/cases/${id}/regional-outcomes`, {
         ...f,
         note: f.note.trim(),
         elements: needEls ? els.map(Number) : [],
       });
-      toast.success('Outcome recorded');
-      setF({outcome: '', letterDate: '', note: ''});
+      toast.success("Outcome recorded");
+      setF({ outcome: "", letterDate: "", note: "" });
       setEls([]);
       void reload();
     } catch (e) {
@@ -239,40 +247,40 @@ export function RegionalPanel({id, released}: {id: string; released: boolean}) {
   };
   if (!can && !data?.length) return null;
   const label: Record<string, string> = {
-    approved: 'Approved',
-    returned: 'Returned for rework',
-    disagreement: 'Disagreement',
+    approved: "Approved",
+    returned: "Returned for rework",
+    disagreement: "Disagreement",
   };
   return (
     <Panel
       title="Regional Office outcome"
       hint="Record what the Federal Regional Office decided after the case was sent to the Federal office."
     >
-      {(data ?? []).map(o => (
+      {(data ?? []).map((o) => (
         <div key={o.id} className="mb-2 border-b pb-2 text-sm">
           <Chip
             tone={
-              o.outcome === 'approved'
-                ? 'ok'
-                : o.outcome === 'returned'
-                  ? 'warn'
-                  : 'bad'
+              o.outcome === "approved"
+                ? "ok"
+                : o.outcome === "returned"
+                  ? "warn"
+                  : "bad"
             }
           >
             {label[o.outcome] ?? o.outcome}
-          </Chip>{' '}
+          </Chip>{" "}
           letter dated {fmtD(o.letterDate)}
           <p className="mt-1 text-muted-foreground">{o.note}</p>
           {!!o.elements?.length && (
             <p className="text-xs">
-              Elements that differed:{' '}
+              Elements that differed:{" "}
               {o.elements
                 .map((e: number) =>
                   ref.data?.ELNAME?.[String(e)]
                     ? `${e} ${ref.data.ELNAME[String(e)]}`
                     : e,
                 )
-                .join(', ')}
+                .join(", ")}
               .
             </p>
           )}
@@ -293,51 +301,51 @@ export function RegionalPanel({id, released}: {id: string; released: boolean}) {
             <RadioGroup
               className="mt-1"
               value={f.outcome}
-              onValueChange={v => setF({...f, outcome: v})}
+              onValueChange={(v) => setF({ ...f, outcome: v })}
             >
               {Object.entries(label).map(([k, l]) => (
                 <RadioRow key={k} value={k} label={l} />
               ))}
             </RadioGroup>
           </fieldset>
-          {f.outcome === 'returned' && (
+          {f.outcome === "returned" && (
             <p className="text-sm text-muted-foreground">
               This reopens the case at the stage your jurisdiction has set for
               returns.
             </p>
           )}
           {needEls && (
-            <div id={chk.id('els')}>
+            <div id={chk.id("els")}>
               <PickField
                 label="Elements the Regional Office found differently from the agency"
                 hint="Add one at a time. Include an element the agency did not find if the Regional Office added it."
-                error={chk.err('els')}
+                error={chk.err("els")}
                 value=""
-                onChange={v => v && !els.includes(v) && setEls([...els, v])}
-                options={elOpts.filter(o => !els.includes(o.value))}
+                onChange={(v) => v && !els.includes(v) && setEls([...els, v])}
+                options={elOpts.filter((o) => !els.includes(o.value))}
                 placeholder="Add an element"
               />
               <ul className="mt-1 flex flex-wrap gap-2">
-                {els.map(v => (
+                {els.map((v) => (
                   <li key={v}>
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      aria-label={`Remove element ${elOpts.find(o => o.value === v)?.label ?? v}`}
+                      aria-label={`Remove element ${elOpts.find((o) => o.value === v)?.label ?? v}`}
                       onClick={() => {
-                        setEls(els.filter(x => x !== v));
+                        setEls(els.filter((x) => x !== v));
                         setTimeout(
                           () =>
                             document
-                              .getElementById(chk.id('els'))
-                              ?.querySelector<HTMLElement>('select')
+                              .getElementById(chk.id("els"))
+                              ?.querySelector<HTMLElement>("select")
                               ?.focus(),
                           0,
                         );
                       }}
                     >
-                      {elOpts.find(o => o.value === v)?.label ?? v}: remove
+                      {elOpts.find((o) => o.value === v)?.label ?? v}: remove
                     </Button>
                   </li>
                 ))}
@@ -346,21 +354,21 @@ export function RegionalPanel({id, released}: {id: string; released: boolean}) {
           )}
           <TextField
             label="Date on the Regional Office letter"
-            id={chk.id('date')}
-            error={chk.err('date')}
+            id={chk.id("date")}
+            error={chk.err("date")}
             type="date"
             className="max-w-xs"
             value={f.letterDate}
-            onChange={e => setF({...f, letterDate: e.target.value})}
+            onChange={(e) => setF({ ...f, letterDate: e.target.value })}
           />
           <AreaField
             label="Note"
-            id={chk.id('note')}
-            error={chk.err('note')}
+            id={chk.id("note")}
+            error={chk.err("note")}
             hint="Write at least 5 characters."
             rows={3}
             value={f.note}
-            onChange={e => setF({...f, note: e.target.value})}
+            onChange={(e) => setF({ ...f, note: e.target.value })}
           />
           <Actions>
             <Button type="submit" disabled={busy}>
@@ -385,12 +393,12 @@ export function ReassignDialog({
   onCancel: () => void;
   onSubmit: (reason: string) => void;
 }) {
-  const [r, setR] = useState('');
+  const [r, setR] = useState("");
   const chk = useCheck([
-    ['why', r.trim().length >= 5, 'Write at least 5 characters'],
+    ["why", r.trim().length >= 5, "Write at least 5 characters"],
   ]);
   return (
-    <Dialog open onOpenChange={o => !o && onCancel()}>
+    <Dialog open onOpenChange={(o) => !o && onCancel()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -404,12 +412,12 @@ export function ReassignDialog({
         <ErrorSummary errors={chk.errors} />
         <AreaField
           label="Reason"
-          id={chk.id('why')}
-          error={chk.err('why')}
+          id={chk.id("why")}
+          error={chk.err("why")}
           hint="Write at least 5 characters."
           rows={3}
           value={r}
-          onChange={e => setR(e.target.value)}
+          onChange={(e) => setR(e.target.value)}
         />
         <DialogFooter>
           <Button onClick={chk.submit(() => onSubmit(r.trim()))}>

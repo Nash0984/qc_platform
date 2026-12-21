@@ -8,20 +8,20 @@
  * Data handled: Sample lists carry case numbers and months drawn from the state's caseload (list upload up to about 4 MB), passed to `SampleService`. Nothing is sealed or redacted here.
  * Access: enforced in `SampleService` (sample:manage), not here.
  */
-import type {FastifyInstance, FastifyRequest} from 'fastify';
-import {z} from 'zod';
-import type {Principal} from '../policy/permissions.js';
-import {FORMULAS, type SampleService} from '../domain/sample_service.js';
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { Principal } from "../policy/permissions.js";
+import { FORMULAS, type SampleService } from "../domain/sample_service.js";
 
 const FY = z.object({
   fy: z.coerce.number().int().min(2000).max(2100),
-  caseType: z.enum(['Active', 'Negative']).optional(),
+  caseType: z.enum(["Active", "Negative"]).optional(),
 });
 
 const MonthlyPct = z.number().nullable();
 
 /** The reply shapes below match `SampleService`; the serializer checks each reply against them. */
-const FrameSet = z.object({ok: z.literal(true)});
+const FrameSet = z.object({ ok: z.literal(true) });
 const ListLoaded = z.object({
   added: z.number().int(),
   skipped: z.number().int(),
@@ -34,7 +34,7 @@ const PlanSet = z.object({
 });
 const PlanRead = z.object({
   fiscalYear: z.number().int(),
-  caseType: z.enum(['Active', 'Negative']),
+  caseType: z.enum(["Active", "Negative"]),
   plan: z
     .object({
       avgMonthlyCaseload: z.number().int(),
@@ -48,7 +48,7 @@ const PlanRead = z.object({
         .string()
         .nullable()
         .describe(
-          'Reference of the FNA approval letter for an alternative design (7 CFR 275.11(b)(4)); null for the standard and reduced formulas.',
+          "Reference of the FNA approval letter for an alternative design (7 CFR 275.11(b)(4)); null for the standard and reduced formulas.",
         ),
     })
     .nullable(),
@@ -72,7 +72,7 @@ const PlanRead = z.object({
     .number()
     .int()
     .describe(
-      'Rows on the sample list for this fiscal year and case type so far.',
+      "Rows on the sample list for this fiscal year and case type so far.",
     ),
   undersampledBy: z
     .number()
@@ -90,13 +90,13 @@ const PlanRead = z.object({
     .number()
     .int()
     .describe(
-      'QC reviews of this case type with a sample month in this fiscal year.',
+      "QC reviews of this case type with a sample month in this fiscal year.",
     ),
   notOnSampleList: z
     .number()
     .int()
     .describe(
-      'Of those reviews, the ones whose review number is not on the loaded sample list, so they are not counted as drawn.',
+      "Of those reviews, the ones whose review number is not on the loaded sample list, so they are not counted as drawn.",
     ),
   offListNotice: z
     .string()
@@ -119,7 +119,7 @@ const CostShareTier = z
       sharePct: z.number(),
       tier: z.string(),
     }),
-    z.object({inForce: z.literal(false), code: z.string()}),
+    z.object({ inForce: z.literal(false), code: z.string() }),
   ])
   .nullable();
 const PaymentErrorRate = z.object({
@@ -149,7 +149,7 @@ const PaymentErrorRate = z.object({
     state: Published.nullable(),
     national: Published.nullable(),
     stateRankLowToHigh: z
-      .object({position: z.number().int(), of: z.number().int()})
+      .object({ position: z.number().int(), of: z.number().int() })
       .nullable(),
   }),
   comparison: z.object({
@@ -170,14 +170,14 @@ const FyOnlyQuery = z.object({
     .string()
     .optional()
     .describe(
-      'Fiscal year from 2000 to 2100. Required; checked after sign-in.',
+      "Fiscal year from 2000 to 2100. Required; checked after sign-in.",
     ),
 });
 const PlanQuery = FyOnlyQuery.extend({
   caseType: z
-    .enum(['Active', 'Negative'])
+    .enum(["Active", "Negative"])
     .optional()
-    .describe('Defaults to Active.'),
+    .describe("Defaults to Active."),
 });
 
 /** Sampling: frames, plans, the drawn list, and the weighted payment error rate. Bodies are checked inside `SampleService`, after sign-in, so a caller who is not signed in gets "sign in required" and not a 400. */
@@ -189,69 +189,69 @@ export function registerSampleRoutes(
   },
 ): void {
   app.put(
-    '/api/sample/frames',
+    "/api/sample/frames",
     {
       schema: {
-        operationId: 'sample.frameSet',
-        summary: 'Set the size of the monthly sampling frame',
-        response: {200: FrameSet},
+        operationId: "sample.frameSet",
+        summary: "Set the size of the monthly sampling frame",
+        response: { 200: FrameSet },
       },
     },
-    async req => {
+    async (req) => {
       await d.svc.setFrame(await d.principalOf(req), req.body);
-      return {ok: true as const};
+      return { ok: true as const };
     },
   );
   app.post(
-    '/api/sample/list',
+    "/api/sample/list",
     {
       bodyLimit: 4_000_000,
       schema: {
-        operationId: 'sample.listLoad',
-        summary: 'Load the drawn sample list for a month',
-        response: {200: ListLoaded},
+        operationId: "sample.listLoad",
+        summary: "Load the drawn sample list for a month",
+        response: { 200: ListLoaded },
       },
     },
-    async req => d.svc.loadList(await d.principalOf(req), req.body),
+    async (req) => d.svc.loadList(await d.principalOf(req), req.body),
   );
   app.put(
-    '/api/sample/plan',
+    "/api/sample/plan",
     {
       schema: {
-        operationId: 'sample.planSet',
-        summary: 'Set the annual sampling plan',
-        response: {200: PlanSet},
+        operationId: "sample.planSet",
+        summary: "Set the annual sampling plan",
+        response: { 200: PlanSet },
       },
     },
-    async req => d.svc.setPlan(await d.principalOf(req), req.body),
+    async (req) => d.svc.setPlan(await d.principalOf(req), req.body),
   );
   app.get(
-    '/api/sample/plan',
+    "/api/sample/plan",
     {
       schema: {
-        operationId: 'sample.planRead',
-        summary: 'Read the sampling plan with what has happened against it',
+        operationId: "sample.planRead",
+        summary: "Read the sampling plan with what has happened against it",
         querystring: PlanQuery,
-        response: {200: PlanRead},
+        response: { 200: PlanRead },
       },
     },
-    async req => {
+    async (req) => {
       const q = FY.parse(req.query);
       return d.svc.plan(await d.principalOf(req), q.fy, q.caseType);
     },
   );
   app.get(
-    '/api/payment-error-rate',
+    "/api/payment-error-rate",
     {
       schema: {
-        operationId: 'sample.paymentErrorRate',
+        operationId: "sample.paymentErrorRate",
         summary:
-          'Read the weighted payment error rate beside the published rates',
+          "Read the weighted payment error rate beside the published rates",
         querystring: FyOnlyQuery,
-        response: {200: PaymentErrorRate},
+        response: { 200: PaymentErrorRate },
       },
     },
-    async req =>
+    async (req) =>
       d.svc.paymentErrorRate(await d.principalOf(req), FY.parse(req.query).fy),
   );
 }

@@ -9,7 +9,7 @@
  * deployment configuration and never from a caller-controlled forwarded host.
  * Access: public requests are redirected before application routes run.
  */
-import type {FastifyInstance} from 'fastify';
+import type { FastifyInstance } from "fastify";
 
 function configuredHostname(value: string): string {
   const input = value.trim().toLowerCase();
@@ -23,7 +23,7 @@ function configuredHostname(value: string): string {
     parsed.username ||
     parsed.password ||
     parsed.port ||
-    parsed.pathname !== '/' ||
+    parsed.pathname !== "/" ||
     parsed.search ||
     parsed.hash ||
     parsed.hostname !== input
@@ -39,7 +39,7 @@ function requestHostname(value: string | undefined): string | null {
     if (
       parsed.username ||
       parsed.password ||
-      parsed.pathname !== '/' ||
+      parsed.pathname !== "/" ||
       parsed.search ||
       parsed.hash
     )
@@ -52,7 +52,7 @@ function requestHostname(value: string | undefined): string | null {
 
 export function parseRedirectHosts(value: string | undefined): string[] {
   if (!value?.trim()) return [];
-  const hosts = value.split(',').map(configuredHostname);
+  const hosts = value.split(",").map(configuredHostname);
   return [...new Set(hosts)];
 }
 
@@ -65,16 +65,16 @@ export function installPrimaryHostRedirect(
   const primaryHost = primary.hostname.toLowerCase();
   const secondary = new Set(redirectHosts.map(configuredHostname));
   if (secondary.has(primaryHost))
-    throw new Error('REDIRECT_HOSTS must not include the BASE_URL hostname.');
+    throw new Error("REDIRECT_HOSTS must not include the BASE_URL hostname.");
 
-  app.addHook('onRequest', async (request, reply) => {
+  app.addHook("onRequest", async (request, reply) => {
     const hostname = requestHostname(request.headers.host);
     if (!hostname || !secondary.has(hostname)) return;
 
     const target = new URL(request.raw.url ?? request.url, primary.origin);
     if (target.origin !== primary.origin)
-      return reply.code(400).send({error: 'invalid_request_target'});
+      return reply.code(400).send({ error: "invalid_request_target" });
 
-    return reply.code(308).header('Location', target.toString()).send();
+    return reply.code(308).header("Location", target.toString()).send();
   });
 }

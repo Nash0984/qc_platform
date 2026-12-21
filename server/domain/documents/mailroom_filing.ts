@@ -8,11 +8,11 @@
  * Data handled: scanned mail documents, which may show names, SSN, date of birth, income and addresses. They are moved by id, version and SHA-256 hash inside the caller's database transaction. Content is copied unchanged and is never logged. Disposal proposals for a withdrawn scan are rejected with the staff user id.
  * Access: none checked here. The caller (domain/mailroom/service) checks `mailroom:withdraw` and `mailroom:reassign` before it calls these functions.
  */
-import {randomUUID} from 'node:crypto';
-import {one, type Queryable} from '../../db/client.js';
-import type {Principal} from '../../policy/permissions.js';
-import {DomainError} from '../errors.js';
-import {documentHash, type DocumentService} from './service.js';
+import { randomUUID } from "node:crypto";
+import { one, type Queryable } from "../../db/client.js";
+import type { Principal } from "../../policy/permissions.js";
+import { DomainError } from "../errors.js";
+import { documentHash, type DocumentService } from "./service.js";
 
 export async function withdrawMailDocument(
   tx: Queryable,
@@ -20,7 +20,7 @@ export async function withdrawMailDocument(
   caseId: string,
   documentId: string,
 ) {
-  const removed = await one<{withdrawn_at: Date}>(
+  const removed = await one<{ withdrawn_at: Date }>(
     tx,
     `UPDATE case_documents SET mailroom_withdrawn_at=now(),mailroom_correction_pending=true,
        state=CASE WHEN state='disposed' THEN state ELSE 'superseded' END,
@@ -31,8 +31,8 @@ export async function withdrawMailDocument(
   );
   if (!removed)
     throw new DomainError(
-      'mailroom_conflict',
-      'This filing is no longer active.',
+      "mailroom_conflict",
+      "This filing is no longer active.",
       409,
     );
   return removed.withdrawn_at;
@@ -51,7 +51,7 @@ export async function cancelMailDisposal(
        RETURNING id`,
       [agency, documentId, p.id],
     )
-  ).rows.map(row => row.id);
+  ).rows.map((row) => row.id);
 }
 
 export async function readWithdrawnMailDocument(
@@ -76,26 +76,26 @@ export async function readWithdrawnMailDocument(
      FROM case_documents d LEFT JOIN case_document_versions v
        ON v.document_id=d.id AND v.agency_id=d.agency_id AND v.version=1
      WHERE d.agency_id=$1 AND d.id=$2 AND d.mailroom_correction_pending
-     ${lock ? 'FOR UPDATE OF d' : ''}`,
+     ${lock ? "FOR UPDATE OF d" : ""}`,
     [agency, priorDocumentId],
   );
   if (
     !prior?.content ||
-    prior.state === 'disposed' ||
-    prior.media_type !== 'application/pdf' ||
-    prior.scan_status !== 'clean' ||
+    prior.state === "disposed" ||
+    prior.media_type !== "application/pdf" ||
+    prior.scan_status !== "clean" ||
     !prior.scan_completed_at
   )
     throw new DomainError(
-      'mailroom_evidence_unavailable',
-      'The original case filing no longer has usable scan content. Do not restore disposed evidence from the batch.',
+      "mailroom_evidence_unavailable",
+      "The original case filing no longer has usable scan content. Do not restore disposed evidence from the batch.",
       409,
     );
   const bytes = Buffer.from(prior.content);
   if (documentHash(bytes) !== prior.content_hash)
     throw new DomainError(
-      'integrity_failure',
-      'Stored scan content does not match its recorded hash.',
+      "integrity_failure",
+      "Stored scan content does not match its recorded hash.",
       500,
     );
   return {

@@ -8,19 +8,19 @@
  * Data handled: verified QC inputs, selected rule records, arithmetic, and solver evidence.
  * Access: case permission and human verification are enforced by CaseService.
  */
-import {createHash} from 'node:crypto';
-import {RuleSet} from '../rules/ruleset.js';
-import {ruleKey} from '../rules/store.js';
-import {JurisdictionTree, type Jurisdiction} from '../rules/jurisdictions.js';
-import type {Recorded} from '../rules/evaluate.js';
-import {FactsNeeded, SolverFailed} from '../rules/solve.js';
-import {SmtUnsupported} from '../rules/smt.js';
+import { createHash } from "node:crypto";
+import { RuleSet } from "../rules/ruleset.js";
+import { ruleKey } from "../rules/store.js";
+import { JurisdictionTree, type Jurisdiction } from "../rules/jurisdictions.js";
+import type { Recorded } from "../rules/evaluate.js";
+import { FactsNeeded, SolverFailed } from "../rules/solve.js";
+import { SmtUnsupported } from "../rules/smt.js";
 import {
   RuleError,
   type RuleRecord,
   type Scope,
   type Tier,
-} from '../rules/types.js';
+} from "../rules/types.js";
 import {
   calc,
   daysInSampleMonth,
@@ -30,29 +30,29 @@ import {
   type Decided,
   type Inputs,
   type RuleContext,
-} from './calc.js';
-import {eligibilitySchema, type EligibilityBlock} from './eligibility.js';
-import {DomainError} from './errors.js';
-import {z} from 'zod';
-import type {CapturedAxiomCheck} from '../rules/captured_axioms.js';
+} from "./calc.js";
+import { eligibilitySchema, type EligibilityBlock } from "./eligibility.js";
+import { DomainError } from "./errors.js";
+import { z } from "zod";
+import type { CapturedAxiomCheck } from "../rules/captured_axioms.js";
 import {
   executeCapturedAxioms,
   snapCapturedAxiomFacts,
-} from '../rules/captured_axioms.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+} from "../rules/captured_axioms.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 export function eligibilityDigest(value: unknown): string {
   const json = JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === 'object' && !Array.isArray(v)
+    v && typeof v === "object" && !Array.isArray(v)
       ? Object.fromEntries(
           Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)),
         )
       : v,
   );
-  return createHash('sha256').update(json).digest('hex');
+  return createHash("sha256").update(json).digest("hex");
 }
 
-export type EligibilityInputs = Omit<Inputs, 'uf'> & {elig: EligibilityBlock};
+export type EligibilityInputs = Omit<Inputs, "uf"> & { elig: EligibilityBlock };
 
 /** Explicit source-variable values, confirmed by the assigned human reviewer. */
 export const programRuleFactsSchema = z
@@ -65,7 +65,7 @@ export const programRuleFactsSchema = z
       })
       .strict(),
   )
-  .refine(facts => Object.keys(facts).length <= 100, 'Too many rule facts');
+  .refine((facts) => Object.keys(facts).length <= 100, "Too many rule facts");
 export type ProgramRuleFacts = z.infer<typeof programRuleFactsSchema>;
 
 export function eligibilityInputs(
@@ -76,8 +76,8 @@ export function eligibilityInputs(
   const block = eligibilitySchema.safeParse(sq.elig);
   if (!block.success || copied.length)
     throw new DomainError(
-      'eligibility_facts_missing',
-      'Complete the household and member facts and enter or confirm all QC figures first.',
+      "eligibility_facts_missing",
+      "Complete the household and member facts and enter or confirm all QC figures first.",
       422,
     );
   if (
@@ -86,12 +86,12 @@ export function eligibilityInputs(
       sq.applicationDay > daysInSampleMonth(scope.rulesInForceOn))
   )
     throw new DomainError(
-      'eligibility_facts_missing',
-      'Record a valid application day to calculate the initial month.',
+      "eligibility_facts_missing",
+      "Record a valid application day to calculate the initial month.",
       422,
     );
-  const {uf: _unused, ...budget} = sq;
-  return {...budget, elig: block.data};
+  const { uf: _unused, ...budget } = sq;
+  return { ...budget, elig: block.data };
 }
 
 export interface EligibilityVerification {
@@ -110,13 +110,13 @@ interface Calculation {
   minTier: Tier;
   result: CalcResult;
   evaluations: Recorded[];
-  proofs: Decided<CalcResult>['proofs'];
+  proofs: Decided<CalcResult>["proofs"];
   rules: RuleRecord[];
   jurisdictions: Jurisdiction[];
 }
 
 interface ProgramRuleCalculation {
-  kind: 'program_rules';
+  kind: "program_rules";
   program: string;
   scope: Scope;
   inputs: ProgramRuleFacts;
@@ -170,12 +170,12 @@ export async function calculateProgramRules(
     },
   });
   return {
-    kind: 'program_rules',
+    kind: "program_rules",
     program,
     scope: ctx.scope,
     inputs: parsed,
     minTier: ctx.minTier ?? 1,
-    result: {sourceAxioms: execution.checks},
+    result: { sourceAxioms: execution.checks },
     evaluations: [],
     proofs: [],
     // Dependencies must remain available when the saved check is replayed.
@@ -193,9 +193,9 @@ export async function calculateEligibility(
   const evaluations: Recorded[] = [];
   const used = new Set<string>();
   const minTier = ctx.minTier ?? 1;
-  const {result, proofs} = await decide(
-    {...ctx, minTier},
-    c => calc(inputs, c),
+  const { result, proofs } = await decide(
+    { ...ctx, minTier },
+    (c) => calc(inputs, c),
     (evaluation, proof) => {
       evaluations.push(evaluation);
       for (const id of proof.rulesUsed) used.add(id);
@@ -205,10 +205,10 @@ export async function calculateEligibility(
   const capturedAxioms = await executeCapturedAxioms({
     rules: ctx.rules.all(),
     tree: ctx.rules.tree,
-    program: 'SNAP',
+    program: "SNAP",
     scope: ctx.scope,
     timeoutMs: ctx.solverTimeoutMs!,
-    factsFor: rule =>
+    factsFor: (rule) =>
       snapCapturedAxiomFacts({
         rule,
         householdSize: inputs.hh,
@@ -224,19 +224,19 @@ export async function calculateEligibility(
   });
   result.sourceAxioms = capturedAxioms.checks;
   if (
-    result.eligibility?.members.some(m => m.ok) &&
-    result.eligibility.members.some(m => !m.ok)
+    result.eligibility?.members.some((m) => m.ok) &&
+    result.eligibility.members.some((m) => !m.ok)
   )
     throw new DomainError(
-      'eligibility_facts_missing',
-      'The calculation cannot allocate income and resources for a partially eligible household. Review those circumstances outside chat.',
+      "eligibility_facts_missing",
+      "The calculation cannot allocate income and resources for a partially eligible household. Review those circumstances outside chat.",
       422,
     );
-  const rules = [...used].sort(comparePaths).flatMap(id => {
-    const {rule, overrides} = ctx.rules.resolve(id, ctx.scope);
+  const rules = [...used].sort(comparePaths).flatMap((id) => {
+    const { rule, overrides } = ctx.rules.resolve(id, ctx.scope);
     if (!rule.source.citation.trim())
       throw new RuleError(
-        'bad_rule',
+        "bad_rule",
         `Rule "${id}" has no citation to governing policy.`,
         id,
       );
@@ -252,9 +252,9 @@ export async function calculateEligibility(
   }
   const tree = ctx.rules.tree;
   const ids = ctx.scope.jurisdiction
-    ? tree.chain(ctx.scope.jurisdiction).map(j => j.id)
+    ? tree.chain(ctx.scope.jurisdiction).map((j) => j.id)
     : tree.roots();
-  const jurisdictions = ids.sort(comparePaths).map(id => tree.get(id));
+  const jurisdictions = ids.sort(comparePaths).map((id) => tree.get(id));
   return {
     scope: ctx.scope,
     inputs,
@@ -277,11 +277,11 @@ export async function replayEligibility(
     eligibilityDigest(advice.calculation) !== advice.calculationHash
   )
     throw new DomainError(
-      'eligibility_replay_invalid',
-      'The saved calculation failed its integrity check.',
+      "eligibility_replay_invalid",
+      "The saved calculation failed its integrity check.",
       409,
     );
-  const {rules, jurisdictions, scope, inputs, minTier} = advice.calculation;
+  const { rules, jurisdictions, scope, inputs, minTier } = advice.calculation;
   const ctx = {
     rules: new RuleSet(rules, new JurisdictionTree(jurisdictions)),
     scope,
@@ -289,7 +289,7 @@ export async function replayEligibility(
     solverTimeoutMs,
   };
   const replayed =
-    'kind' in advice.calculation && advice.calculation.kind === 'program_rules'
+    "kind" in advice.calculation && advice.calculation.kind === "program_rules"
       ? await calculateProgramRules(
           ctx,
           advice.calculation.program,
@@ -299,38 +299,38 @@ export async function replayEligibility(
   // Format-1 SNAP archives predate source checks. Compare their original result
   // shape without modifying the archive, its hash, or current-format checks.
   if (
-    replayed.kind !== 'program_rules' &&
-    !Object.hasOwn(advice.calculation.result, 'sourceAxioms')
+    replayed.kind !== "program_rules" &&
+    !Object.hasOwn(advice.calculation.result, "sourceAxioms")
   )
     delete replayed.result.sourceAxioms;
   return eligibilityDigest(replayed) === advice.calculationHash;
 }
 
 export function advisoryGap(error: unknown): {
-  status: 'facts_missing' | 'policy_missing' | 'unavailable';
+  status: "facts_missing" | "policy_missing" | "unavailable";
   message: string;
 } {
   if (
     error instanceof DomainError &&
     [
-      'eligibility_facts_missing',
-      'eligibility_input_missing',
-      'evidence_reverification_required',
+      "eligibility_facts_missing",
+      "eligibility_input_missing",
+      "evidence_reverification_required",
     ].includes(error.code)
   )
-    return {status: 'facts_missing', message: error.message};
+    return { status: "facts_missing", message: error.message };
   if (
     error instanceof FactsNeeded ||
-    (error instanceof RuleError && error.code === 'missing_fact')
+    (error instanceof RuleError && error.code === "missing_fact")
   )
-    return {status: 'facts_missing', message: error.message};
+    return { status: "facts_missing", message: error.message };
   if (
     error instanceof RuleError &&
-    ['bad_rule', 'no_rule', 'ambiguous', 'unknown_jurisdiction'].includes(
+    ["bad_rule", "no_rule", "ambiguous", "unknown_jurisdiction"].includes(
       error.code,
     )
   )
-    return {status: 'policy_missing', message: error.message};
+    return { status: "policy_missing", message: error.message };
   if (
     error instanceof RuleError ||
     error instanceof SolverFailed ||
@@ -338,9 +338,9 @@ export function advisoryGap(error: unknown): {
     error instanceof SmtUnsupported
   )
     return {
-      status: 'unavailable',
+      status: "unavailable",
       message:
-        'The rules engine could not verify this calculation. No result was issued.',
+        "The rules engine could not verify this calculation. No result was issued.",
     };
   throw error;
 }

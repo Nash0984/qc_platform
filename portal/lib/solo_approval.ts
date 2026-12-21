@@ -28,19 +28,19 @@ export function soloApprovalLabel(
 ): SoloApprovalLabel {
   if (!soloApproval)
     return {
-      short: 'independent approval required',
-      heading: 'Independent approval required',
-      body: 'Independent approval requirements remain in force. Owner actions do not replace the required independent approval.',
+      short: "independent approval required",
+      heading: "Independent approval required",
+      body: "Independent approval requirements remain in force. Owner actions do not replace the required independent approval.",
     };
-  if (environment === 'training')
+  if (environment === "training")
     return {
-      short: 'demonstration setting: you can approve your own requests',
-      heading: 'Demonstration setting: you can approve your own requests',
-      body: 'This hosted demonstration lets the software owner approve a request they made themselves. Each time, it is recorded as a single-owner exception, not an independent review. A production agency turns this off, and a second person must approve.',
+      short: "demonstration setting: you can approve your own requests",
+      heading: "Demonstration setting: you can approve your own requests",
+      body: "This hosted demonstration lets the software owner approve a request they made themselves. Each time, it is recorded as a single-owner exception, not an independent review. A production agency turns this off, and a second person must approve.",
     };
   return {
-    short: 'explicitly authorized solo approval',
-    heading: 'Explicitly authorized solo approval',
-    body: 'Owner actions may use explicitly authorized solo approval. Any such action is recorded as a single-owner exception, not an independent review.',
+    short: "explicitly authorized solo approval",
+    heading: "Explicitly authorized solo approval",
+    body: "Owner actions may use explicitly authorized solo approval. Any such action is recorded as a single-owner exception, not an independent review.",
   };
 }

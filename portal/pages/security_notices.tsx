@@ -9,20 +9,20 @@
  * Data handled: staff names and what happened to their accounts, and the roles on privileged role requests with the reason typed for a decision; no case data.
  * Access: open with access:notices (security manager, security auditor). With ops:read the page also reads System health to say when the automatic account checks are off. "Mark as looked at" needs access:review. Nobody sees notices about their own account here. The role requests show for the required role of gate HG-14 and the software owner; owner decisions require enabled solo approval and are distinctly audited by the server.
  */
-import {safely} from '@/lib/safely';
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {S, api, has, agencyZone, roleName, roleWords} from '@/lib/api';
-import {useApi, useStepUp} from '@/lib/hooks';
-import {AreaField, Actions} from '@/components/app/form';
+import { safely } from "@/lib/safely";
+import { useState } from "react";
+import { toast } from "sonner";
+import { S, api, has, agencyZone, roleName, roleWords } from "@/lib/api";
+import { useApi, useStepUp } from "@/lib/hooks";
+import { AreaField, Actions } from "@/components/app/form";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-} from '@/components/ui/dialog';
-import {Button} from '@/components/ui/button';
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import {
   Banner,
   Chip,
@@ -31,7 +31,7 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
+} from "@/components/app/bits";
 import {
   Table,
   TableBody,
@@ -39,38 +39,38 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 
 /** Plain names for each kind of notice. */
 const SIGNAL: Record<string, string> = {
-  disabled: 'Account turned off',
-  roles_removed: 'Roles removed',
-  transferred: 'Moved or changed job',
-  privileged_role_granted: 'Privileged role given',
-  new_network: 'New network',
-  new_device: 'New browser or device',
-  off_hours: 'Outside work hours',
-  bulk_reads: 'Many records read',
-  repeated_refusals: 'Many refusals',
-  break_glass_used: 'Emergency account used',
-  break_glass_enabled: 'Emergency account switched on',
-  key_revoked: 'Unused key revoked',
-  authenticator_added: 'New sign-in method',
-  sign_in_reset: 'Sign-in reset',
-  locked_out: 'Locked out',
-  review_opened: 'Access review opened',
-  review_overdue: 'Access review late',
+  disabled: "Account turned off",
+  roles_removed: "Roles removed",
+  transferred: "Moved or changed job",
+  privileged_role_granted: "Privileged role given",
+  new_network: "New network",
+  new_device: "New browser or device",
+  off_hours: "Outside work hours",
+  bulk_reads: "Many records read",
+  repeated_refusals: "Many refusals",
+  break_glass_used: "Emergency account used",
+  break_glass_enabled: "Emergency account switched on",
+  key_revoked: "Unused key revoked",
+  authenticator_added: "New sign-in method",
+  sign_in_reset: "Sign-in reset",
+  locked_out: "Locked out",
+  review_opened: "Access review opened",
+  review_overdue: "Access review late",
 };
-const TONE: Record<string, 'warn' | 'bad' | 'neutral'> = {
-  account_change: 'neutral',
-  unusual_use: 'bad',
-  inactivity: 'neutral',
-  access_review: 'warn',
+const TONE: Record<string, "warn" | "bad" | "neutral"> = {
+  account_change: "neutral",
+  unusual_use: "bad",
+  inactivity: "neutral",
+  access_review: "warn",
 };
 const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+  new Date(iso).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
     timeZone: agencyZone(),
   });
 
@@ -92,7 +92,7 @@ interface Grant {
   requestedByName: string;
   requestedAt: string;
 }
-const names = (roles: string[]) => roles.map(roleName).join(', ');
+const names = (roles: string[]) => roles.map(roleName).join(", ");
 
 /** Privileged role requests; owners can decide only when solo approval is explicitly enabled. */
 function RoleGrants({
@@ -106,33 +106,33 @@ function RoleGrants({
   canDecide: boolean;
   soloApproval: boolean;
 }) {
-  const {data, error, loading, reload} = useApi<Grant[]>(
-    '/api/admin/role-grants',
+  const { data, error, loading, reload } = useApi<Grant[]>(
+    "/api/admin/role-grants",
   );
   const stepUp = useStepUp();
   const [open, setOpen] = useState<Grant | null>(null);
-  const [why, setWhy] = useState('');
+  const [why, setWhy] = useState("");
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const who = roleWords(decider);
   const ok = why.trim().length >= 3 && why.trim().length <= 500;
   const close = () => {
     setOpen(null);
-    setWhy('');
+    setWhy("");
   };
-  const decide = async (decision: 'approve' | 'refuse') => {
+  const decide = async (decision: "approve" | "refuse") => {
     try {
       // The server asks for a fresh second factor (gate HG-14); the step-up dialog opens and the decision is sent again.
       await stepUp(() =>
-        api('POST', `/api/admin/role-grants/${open!.id}/decide`, {
+        api("POST", `/api/admin/role-grants/${open!.id}/decide`, {
           decision,
           reason: why.trim(),
         }),
       );
       toast.success(
-        decision === 'approve'
+        decision === "approve"
           ? `${open!.userName} now has the roles asked for and must sign in again.`
-          : 'Request refused. The roles stay as they were.',
+          : "Request refused. The roles stay as they were.",
       );
       close();
       void reload();
@@ -148,15 +148,15 @@ function RoleGrants({
       <p className="usa-hint mb-3">
         {isOwner
           ? soloApproval
-            ? 'Your software-owner account may decide these requests under explicitly authorized solo approval. Any such decision is recorded as a single-owner exception, not an independent review.'
+            ? "Your software-owner account may decide these requests under explicitly authorized solo approval. Any such decision is recorded as a single-owner exception, not an independent review."
             : `You can review these requests, but an independent ${who} must decide them.`
           : `An administrator asks for a privileged role, or to turn back on a turned-off account that has one. The ${who} approves or refuses it, but never a request they sent or one about their own account.`}
       </p>
       {!canDecide && (data?.length ?? 0) > 0 && (
         <p className="usa-hint mb-3">
           {isOwner
-            ? 'Decision controls are unavailable because independent approval is required.'
-            : 'Decision controls are unavailable to this account. An authorized, separate reviewer must decide.'}
+            ? "Decision controls are unavailable because independent approval is required."
+            : "Decision controls are unavailable to this account. An authorized, separate reviewer must decide."}
         </p>
       )}
       <Panel>
@@ -173,7 +173,7 @@ function RoleGrants({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.map(g => (
+              {data.map((g) => (
                 <TableRow key={g.id}>
                   <TableCell>{g.userName}</TableCell>
                   <TableCell>{names(g.roles)}</TableCell>
@@ -189,7 +189,7 @@ function RoleGrants({
                       >
                         Decide
                         <span className="usa-sr-only">
-                          {' '}
+                          {" "}
                           the request for {g.userName}
                         </span>
                       </Button>
@@ -197,8 +197,8 @@ function RoleGrants({
                     {!canDecide && (
                       <span className="text-sm text-muted-foreground">
                         {isOwner
-                          ? 'Independent approval required'
-                          : 'A separate reviewer must decide'}
+                          ? "Independent approval required"
+                          : "A separate reviewer must decide"}
                       </span>
                     )}
                   </TableCell>
@@ -208,7 +208,7 @@ function RoleGrants({
           </Table>
         )}
       </Panel>
-      <Dialog open={!!open} onOpenChange={o => !o && close()}>
+      <Dialog open={!!open} onOpenChange={(o) => !o && close()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Decide the request for {open?.userName}</DialogTitle>
@@ -222,21 +222,21 @@ function RoleGrants({
             label="Why are you approving or refusing this request?"
             hint="3 to 500 characters. It is kept in the audit log."
             value={why}
-            onChange={e => setWhy(e.target.value)}
+            onChange={(e) => setWhy(e.target.value)}
             error={
               why && !ok
-                ? 'Enter why you are approving or refusing this role request, in 3 to 500 characters.'
+                ? "Enter why you are approving or refusing this role request, in 3 to 500 characters."
                 : undefined
             }
           />
           <Actions>
-            <Button disabled={!ok} onClick={() => void decide('approve')}>
+            <Button disabled={!ok} onClick={() => void decide("approve")}>
               Approve
             </Button>
             <Button
               variant="outline"
               disabled={!ok}
-              onClick={() => void decide('refuse')}
+              onClick={() => void decide("refuse")}
             >
               Refuse
             </Button>
@@ -252,27 +252,27 @@ function RoleGrants({
 
 export default function SecurityNotices() {
   const [open, setOpen] = useState(true);
-  const {data, error, loading, reload} = useApi<Notice[]>(
-    `/api/security/notices${open ? '?open=1' : ''}`,
+  const { data, error, loading, reload } = useApi<Notice[]>(
+    `/api/security/notices${open ? "?open=1" : ""}`,
   );
   // Who decides privileged role requests, from gate HG-14 in the settings.
-  const how = useApi<{gates: {id: string; requiredRole: string}[]}>(
-    '/api/how-it-works',
+  const how = useApi<{ gates: { id: string; requiredRole: string }[] }>(
+    "/api/how-it-works",
   );
-  const decider = how.data?.gates.find(g => g.id === 'HG-14')?.requiredRole;
+  const decider = how.data?.gates.find((g) => g.id === "HG-14")?.requiredRole;
   const isOwner = S.me?.softwareOwner?.enabled === true;
   const soloApproval = S.me?.softwareOwner?.soloApproval === true;
   // The account checks that make these notices run only on a server set to run scheduled work. System health reports whether they ran lately.
-  const ops = useApi<{accountWatch?: {running?: boolean}}>(
-    has('ops:read') ? '/api/ops/status' : null,
+  const ops = useApi<{ accountWatch?: { running?: boolean } }>(
+    has("ops:read") ? "/api/ops/status" : null,
   );
   const checksOff = ops.data?.accountWatch?.running === false;
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const done = async (id: string) => {
     try {
-      await api('POST', `/api/security/notices/${id}/acknowledge`, {});
-      toast.success('Marked as looked at');
+      await api("POST", `/api/security/notices/${id}/acknowledge`, {});
+      toast.success("Marked as looked at");
       void reload();
     } catch (e) {
       toast.error((e as Error).message);
@@ -302,11 +302,11 @@ export default function SecurityNotices() {
           soloApproval={soloApproval}
           canDecide={
             (isOwner && soloApproval) ||
-            (S.me?.user?.roles.includes(decider) === true && !has('user:admin'))
+            (S.me?.user?.roles.includes(decider) === true && !has("user:admin"))
           }
         />
       )}
-      {!has('access:review') && (
+      {!has("access:review") && (
         <Banner tone="info">
           You can read these notices. Only the security manager can mark them as
           looked at.
@@ -319,7 +319,7 @@ export default function SecurityNotices() {
         <li className="usa-button-group__item">
           <button
             type="button"
-            className={`usa-button ${open ? '' : 'usa-button--outline'}`}
+            className={`usa-button ${open ? "" : "usa-button--outline"}`}
             aria-pressed={open}
             onClick={() => setOpen(true)}
           >
@@ -329,7 +329,7 @@ export default function SecurityNotices() {
         <li className="usa-button-group__item">
           <button
             type="button"
-            className={`usa-button ${!open ? '' : 'usa-button--outline'}`}
+            className={`usa-button ${!open ? "" : "usa-button--outline"}`}
             aria-pressed={!open}
             onClick={() => setOpen(false)}
           >
@@ -341,15 +341,15 @@ export default function SecurityNotices() {
         {!data?.length ? (
           <Empty>
             {checksOff
-              ? 'No notices to show. Automatic account checks are off, so new notices are not being made.'
+              ? "No notices to show. Automatic account checks are off, so new notices are not being made."
               : open
-                ? 'Nothing new. Every notice has been looked at.'
-                : 'No notices yet.'}
+                ? "Nothing new. Every notice has been looked at."
+                : "No notices yet."}
           </Empty>
         ) : (
           <Table
             aria-label={
-              open ? 'Notices not yet looked at' : 'All security notices'
+              open ? "Notices not yet looked at" : "All security notices"
             }
           >
             <TableHeader>
@@ -361,10 +361,10 @@ export default function SecurityNotices() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.map(n => (
+              {data.map((n) => (
                 <TableRow key={n.id}>
                   <TableCell>
-                    <Chip tone={TONE[n.kind] ?? 'neutral'}>
+                    <Chip tone={TONE[n.kind] ?? "neutral"}>
                       {SIGNAL[n.signal] ?? n.signal}
                     </Chip>
                   </TableCell>
@@ -377,7 +377,7 @@ export default function SecurityNotices() {
                   <TableCell className="whitespace-nowrap">
                     {n.acknowledgedAt ? (
                       `${n.acknowledgedBy}, ${when(n.acknowledgedAt)}`
-                    ) : has('access:review') ? (
+                    ) : has("access:review") ? (
                       <Button
                         variant="outline"
                         size="sm"
@@ -387,7 +387,7 @@ export default function SecurityNotices() {
                         Mark as looked at
                       </Button>
                     ) : (
-                      'Not yet'
+                      "Not yet"
                     )}
                   </TableCell>
                 </TableRow>

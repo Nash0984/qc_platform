@@ -9,8 +9,8 @@
  * Data handled: Collects email, password, a new password typed twice and a 6-digit code, and shows the authenticator QR code and secret once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
  * Access: none - pre-login screen; the server stages the session pending, enroll, then full.
  */
-import {safely} from '@/lib/safely';
-import {useEffect, useEffectEvent, useState, type ReactNode} from 'react';
+import { safely } from "@/lib/safely";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import {
   api,
   signOut,
@@ -19,56 +19,56 @@ import {
   passkeyRegister,
   type Me,
   type PasswordRules,
-} from '@/lib/api';
-import {Button} from '@/components/ui/button';
-import {Form, Actions, TextField, useCheck} from '@/components/app/form';
-import {KeyRound} from 'lucide-react';
-import {PasskeyHelp} from './passkey_help';
-import {SignInFrame} from './sign_in_frame';
-import {PracticeSignup} from './practice_signup';
-import {PracticePasswordReset} from './practice_password_reset';
+} from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Form, Actions, TextField, useCheck } from "@/components/app/form";
+import { KeyRound } from "lucide-react";
+import { PasskeyHelp } from "./passkey_help";
+import { SignInFrame } from "./sign_in_frame";
+import { PracticeSignup } from "./practice_signup";
+import { PracticePasswordReset } from "./practice_password_reset";
 
 /** Plain messages for a failed return from the agency's sign-in. The server sends only a short code (?signin=...), never its own text. */
 const SIGNIN_FAILED: Record<string, string> = {
   idp_refused:
     "Your agency sign-in did not let you in. If you think that is wrong, ask your agency's help desk.",
   bad_state:
-    'Your sign-in took too long, or it started in a different browser. Select the sign-in button to try again.',
+    "Your sign-in took too long, or it started in a different browser. Select the sign-in button to try again.",
   saml_invalid:
     "Your agency sign-in sent an answer this system could not check. Try again. If it happens again, tell your agency's help desk.",
-  disabled: 'Your account is turned off. Contact your administrator.',
+  disabled: "Your account is turned off. Contact your administrator.",
   no_role:
-    'Your sign-in groups do not give you a role in this system. Contact your administrator.',
+    "Your sign-in groups do not give you a role in this system. Contact your administrator.",
   no_account:
-    'Your account is not set up for this system. Contact your administrator.',
+    "Your account is not set up for this system. Contact your administrator.",
   identity_in_use:
-    'That sign-in is linked to a different account. Contact your administrator.',
+    "That sign-in is linked to a different account. Contact your administrator.",
   step_up_identity_changed:
-    'Confirmation used a different account. Your original session is unchanged. Try again with the account already signed in.',
+    "Confirmation used a different account. Your original session is unchanged. Try again with the account already signed in.",
   step_up_assurance_required:
-    'Your agency did not provide recent, strong verification. Nothing was changed. Try again with your agency’s required sign-in method or use your QC security key.',
+    "Your agency did not provide recent, strong verification. Nothing was changed. Try again with your agency’s required sign-in method or use your QC security key.",
   step_up_session_changed:
-    'Your session changed while confirming this action. Sign in again before repeating the action. Nothing was submitted.',
+    "Your session changed while confirming this action. Sign in again before repeating the action. Nothing was submitted.",
   failed:
-    'Sign-in did not work. Try again. If it happens again, contact your administrator.',
+    "Sign-in did not work. Try again. If it happens again, contact your administrator.",
 };
 /** Reads and removes ?signin=... so a reload does not show the message again. */
 export function signinMessage(): string {
-  const code = new URLSearchParams(location.search).get('signin');
-  if (!code) return '';
-  history.replaceState(null, '', location.pathname + location.hash);
+  const code = new URLSearchParams(location.search).get("signin");
+  if (!code) return "";
+  history.replaceState(null, "", location.pathname + location.hash);
   return SIGNIN_FAILED[code] ?? SIGNIN_FAILED.failed;
 }
 
-type Stage = 'signin' | 'password' | 'enroll' | 'verify';
-const Frame = ({children}: {children: ReactNode}) => (
+type Stage = "signin" | "password" | "enroll" | "verify";
+const Frame = ({ children }: { children: ReactNode }) => (
   <SignInFrame product={S.pub?.brand?.product} agency={S.pub?.brand?.agency}>
     {children}
     <PasskeyHelp />
   </SignInFrame>
 );
 
-export function Auth({onDone}: {onDone: () => void}) {
+export function Auth({ onDone }: { onDone: () => void }) {
   const [signup, setSignup] = useState(() =>
     /^#\/register(?:\/|$)/.test(location.hash),
   );
@@ -86,37 +86,37 @@ export function Auth({onDone}: {onDone: () => void}) {
         setRecovering(true);
       }
     };
-    window.addEventListener('hashchange', openPublicAuthPage);
-    return () => window.removeEventListener('hashchange', openPublicAuthPage);
+    window.addEventListener("hashchange", openPublicAuthPage);
+    return () => window.removeEventListener("hashchange", openPublicAuthPage);
   }, []);
-  const [stage, setStage] = useState<Stage>('signin');
-  const [err, setErr] = useState('');
+  const [stage, setStage] = useState<Stage>("signin");
+  const [err, setErr] = useState("");
   const [providerErr] = useState(signinMessage);
-  const [em, setEm] = useState('');
-  const [pw, setPw] = useState('');
-  const [code, setCode] = useState('');
-  const [enroll, setEnroll] = useState<{qr: string; secret: string} | null>(
+  const [em, setEm] = useState("");
+  const [pw, setPw] = useState("");
+  const [code, setCode] = useState("");
+  const [enroll, setEnroll] = useState<{ qr: string; secret: string } | null>(
     null,
   );
   // Every account uses a passkey or security key unless the agency lets all of its roles use app codes (auth.mfa.appCodeRoles).
   const [keyOnly, setKeyOnly] = useState(false);
   /** Set while the person must choose their own password (an administrator set the one they signed in with); the agency's rules from the server. */
   const [rules, setRules] = useState<PasswordRules | null>(null);
-  const [cur, setCur] = useState('');
-  const [npw, setNpw] = useState('');
-  const [npw2, setNpw2] = useState('');
+  const [cur, setCur] = useState("");
+  const [npw, setNpw] = useState("");
+  const [npw2, setNpw2] = useState("");
   const go = (st: string, ko = false, mustChange?: PasswordRules | null) => {
     setKeyOnly(ko);
     if (mustChange) {
       setRules(mustChange);
-      setStage('password');
+      setStage("password");
       return;
     }
-    if (st === 'full') onDone();
-    else if (st === 'enroll') {
-      if (ko) setStage('enroll');
+    if (st === "full") onDone();
+    else if (st === "enroll") {
+      if (ko) setStage("enroll");
       else void startEnroll();
-    } else setStage('verify');
+    } else setStage("verify");
   };
   // One sign-in step at a time: a second click on Sign in, a code button or a passkey button while one is sending is ignored.
   // Each click is its own browser event, and React re-renders between them, so the second click sees busy.
@@ -124,7 +124,7 @@ export function Auth({onDone}: {onDone: () => void}) {
   const wrap = async (f: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
-    setErr('');
+    setErr("");
     try {
       await f();
     } catch (e) {
@@ -137,16 +137,16 @@ export function Auth({onDone}: {onDone: () => void}) {
   async function startEnroll() {
     try {
       setEnroll(
-        await api<{qr: string; secret: string}>(
-          'POST',
-          '/api/auth/mfa/totp/enroll/start',
+        await api<{ qr: string; secret: string }>(
+          "POST",
+          "/api/auth/mfa/totp/enroll/start",
           {},
         ),
       );
-      setStage('enroll');
+      setStage("enroll");
     } catch (e) {
       setErr((e as Error).message);
-      setStage('enroll');
+      setStage("enroll");
     }
   }
   // Read on mount only; the event reads the newest `go` (React 19.2 useEffectEvent).
@@ -160,37 +160,37 @@ export function Auth({onDone}: {onDone: () => void}) {
   });
   useEffect(() => {
     (async () => {
-      const me = await api<Me>('GET', '/api/auth/me');
+      const me = await api<Me>("GET", "/api/auth/me");
       if (me.csrf) S.csrf = me.csrf;
       onMe(me);
     })().catch(() => {});
   }, []);
 
   const backToSignIn = () => {
-    history.replaceState(null, '', location.pathname + location.search);
+    history.replaceState(null, "", location.pathname + location.search);
     setSignup(false);
     setRecovering(false);
   };
 
   const chkIn = useCheck([
-    ['em', /^[^@\s]+@[^@\s]+$/.test(em.trim()), 'Enter your email address'],
-    ['pw', pw.length > 0, 'Enter your password'],
+    ["em", /^[^@\s]+@[^@\s]+$/.test(em.trim()), "Enter your email address"],
+    ["pw", pw.length > 0, "Enter your password"],
   ]);
   const minLen = rules?.minLength ?? 0;
   const chkPw = useCheck([
-    ['cur', cur.length > 0, 'Enter the password you signed in with'],
+    ["cur", cur.length > 0, "Enter the password you signed in with"],
     [
-      'npw',
+      "npw",
       npw.length >= minLen,
       `Enter a new password of at least ${minLen} characters`,
     ],
-    ['npw2', npw2 === npw, 'Enter the same new password twice'],
+    ["npw2", npw2 === npw, "Enter the same new password twice"],
   ]);
   const chkOtp = useCheck([
     [
-      'code',
+      "code",
       /^\d{6}$/.test(code.trim()),
-      'Enter the 6-digit code from your app',
+      "Enter the 6-digit code from your app",
     ],
   ]);
   const Err = () =>
@@ -204,11 +204,11 @@ export function Auth({onDone}: {onDone: () => void}) {
   const Otp = () => (
     <TextField
       label="6-digit code"
-      id={chkOtp.id('code')}
-      error={chkOtp.err('code')}
+      id={chkOtp.id("code")}
+      error={chkOtp.err("code")}
       hint="The code changes about every 30 seconds."
       value={code}
-      onChange={e => setCode(e.target.value)}
+      onChange={(e) => setCode(e.target.value)}
       inputMode="numeric"
       autoComplete="one-time-code"
       maxLength={6}
@@ -220,20 +220,20 @@ export function Auth({onDone}: {onDone: () => void}) {
   if (signup && S.pub?.practiceRegistration)
     return <PracticeSignup onBack={backToSignIn} />;
 
-  if (stage === 'signin') {
+  if (stage === "signin") {
     // Local passwords are limited to demo, the break-glass account, and an explicitly enabled software-owner recovery path.
-    const mode: 'off' | 'break_glass_only' | 'demo' =
-      S.pub?.localSignIn ?? 'break_glass_only';
+    const mode: "off" | "break_glass_only" | "demo" =
+      S.pub?.localSignIn ?? "break_glass_only";
     const providers = S.pub?.providers ?? [];
-    const providerButtons = providers.map(p => (
+    const providerButtons = providers.map((p) => (
       <Button
         key={p.id}
-        variant={mode === 'demo' ? 'outline' : 'default'}
+        variant={mode === "demo" ? "outline" : "default"}
         className="mt-3 w-full"
         asChild
       >
         <a
-          href={`/api/auth/${p.type}/${p.id}/${p.type === 'oidc' ? 'start' : 'login'}`}
+          href={`/api/auth/${p.type}/${p.id}/${p.type === "oidc" ? "start" : "login"}`}
         >
           Sign in with {p.label}
         </a>
@@ -250,7 +250,7 @@ export function Auth({onDone}: {onDone: () => void}) {
               keyOnly?: boolean;
               mustChangePassword?: boolean;
               passwordRules?: PasswordRules;
-            }>('POST', '/api/auth/login', {
+            }>("POST", "/api/auth/login", {
               email: em.trim(),
               password: pw,
             });
@@ -267,21 +267,21 @@ export function Auth({onDone}: {onDone: () => void}) {
         {Err()}
         <TextField
           label="Email"
-          id={chkIn.id('em')}
-          error={chkIn.err('em')}
+          id={chkIn.id("em")}
+          error={chkIn.err("em")}
           value={em}
-          onChange={e => setEm(e.target.value)}
+          onChange={(e) => setEm(e.target.value)}
           autoComplete="username"
           inputMode="email"
-          autoFocus={mode === 'demo'}
+          autoFocus={mode === "demo"}
         />
         <TextField
           label="Password"
-          id={chkIn.id('pw')}
-          error={chkIn.err('pw')}
+          id={chkIn.id("pw")}
+          error={chkIn.err("pw")}
           type="password"
           value={pw}
-          onChange={e => setPw(e.target.value)}
+          onChange={(e) => setPw(e.target.value)}
           autoComplete="current-password"
         />
         <Actions>
@@ -291,7 +291,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         </Actions>
       </Form>
     );
-    const noProvider = providers.length === 0 && mode !== 'demo' && (
+    const noProvider = providers.length === 0 && mode !== "demo" && (
       <div className="usa-alert usa-alert--warning usa-alert--slim">
         <div className="usa-alert__body">
           <p className="usa-alert__text">
@@ -311,12 +311,12 @@ export function Auth({onDone}: {onDone: () => void}) {
           />
         )}
         <h1 className="text-3xl font-semibold">
-          {S.pub?.brand?.product || 'QC Platform'}
+          {S.pub?.brand?.product || "QC Platform"}
         </h1>
         <p className="mt-1 mb-6 text-muted-foreground">
-          {mode === 'demo'
-            ? 'Sign in to continue.'
-            : 'Sign in with your agency account.'}
+          {mode === "demo"
+            ? "Sign in to continue."
+            : "Sign in with your agency account."}
         </p>
         {providerErr && (
           <div
@@ -329,15 +329,15 @@ export function Auth({onDone}: {onDone: () => void}) {
           </div>
         )}
         {providerButtons}
-        {mode === 'demo' && passwordForm}
-        {(mode === 'demo' || S.pub?.practiceRegistration) && (
+        {mode === "demo" && passwordForm}
+        {(mode === "demo" || S.pub?.practiceRegistration) && (
           <Button
             variant="link"
             className="mt-2 w-full"
             onClick={() => {
               history.replaceState(
                 null,
-                '',
+                "",
                 `${location.pathname}${location.search}#/password-reset`,
               );
               setRecovering(true);
@@ -362,32 +362,32 @@ export function Auth({onDone}: {onDone: () => void}) {
             access.
           </p>
         )}
-        {mode !== 'demo' &&
-          (mode === 'break_glass_only' || S.pub?.ownerLocalSignIn) && (
+        {mode !== "demo" &&
+          (mode === "break_glass_only" || S.pub?.ownerLocalSignIn) && (
             <details
               className="mt-8 border-t pt-4 text-sm"
               open={providers.length === 0 || !!err}
             >
               <summary className="cursor-pointer text-muted-foreground">
                 {S.pub?.ownerLocalSignIn
-                  ? mode === 'break_glass_only'
-                    ? 'Software owner or emergency administrator sign-in'
-                    : 'Software owner sign-in'
-                  : 'Emergency administrator sign-in'}
+                  ? mode === "break_glass_only"
+                    ? "Software owner or emergency administrator sign-in"
+                    : "Software owner sign-in"
+                  : "Emergency administrator sign-in"}
               </summary>
               <p className="mt-2 mb-2 text-muted-foreground">
                 {S.pub?.ownerLocalSignIn
-                  ? 'For the operator-assigned software owner or approved emergency administrator. A passkey or security key is required; use is logged.'
-                  : 'For emergencies only. Two people must approve before this account works, and every use is logged.'}
+                  ? "For the operator-assigned software owner or approved emergency administrator. A passkey or security key is required; use is logged."
+                  : "For emergencies only. Two people must approve before this account works, and every use is logged."}
               </p>
               {passwordForm}
             </details>
           )}
-        {mode === 'off' && !S.pub?.ownerLocalSignIn && Err()}
+        {mode === "off" && !S.pub?.ownerLocalSignIn && Err()}
       </Frame>
     );
   }
-  if (stage === 'password')
+  if (stage === "password")
     return (
       <Frame>
         <h1 className="text-2xl font-semibold">Set your own password</h1>
@@ -405,14 +405,14 @@ export function Auth({onDone}: {onDone: () => void}) {
           check={chkPw}
           onSubmit={chkPw.submit(() =>
             wrap(async () => {
-              const r = await api<{stage: string}>(
-                'POST',
-                '/api/auth/password',
-                {currentPassword: cur, newPassword: npw},
+              const r = await api<{ stage: string }>(
+                "POST",
+                "/api/auth/password",
+                { currentPassword: cur, newPassword: npw },
               );
-              setCur('');
-              setNpw('');
-              setNpw2('');
+              setCur("");
+              setNpw("");
+              setNpw2("");
               setRules(null);
               go(r.stage, keyOnly);
             }),
@@ -421,29 +421,29 @@ export function Auth({onDone}: {onDone: () => void}) {
           {Err()}
           <TextField
             label="Password you signed in with"
-            id={chkPw.id('cur')}
-            error={chkPw.err('cur')}
+            id={chkPw.id("cur")}
+            error={chkPw.err("cur")}
             type="password"
             value={cur}
-            onChange={e => setCur(e.target.value)}
+            onChange={(e) => setCur(e.target.value)}
             autoComplete="current-password"
           />
           <TextField
             label="New password"
-            id={chkPw.id('npw')}
-            error={chkPw.err('npw')}
+            id={chkPw.id("npw")}
+            error={chkPw.err("npw")}
             type="password"
             value={npw}
-            onChange={e => setNpw(e.target.value)}
+            onChange={(e) => setNpw(e.target.value)}
             autoComplete="new-password"
           />
           <TextField
             label="New password again"
-            id={chkPw.id('npw2')}
-            error={chkPw.err('npw2')}
+            id={chkPw.id("npw2")}
+            error={chkPw.err("npw2")}
             type="password"
             value={npw2}
-            onChange={e => setNpw2(e.target.value)}
+            onChange={(e) => setNpw2(e.target.value)}
             autoComplete="new-password"
           />
           <Actions>
@@ -456,7 +456,7 @@ export function Auth({onDone}: {onDone: () => void}) {
           variant="link"
           className="mt-2"
           onClick={() => {
-            void signOut().finally(() => setStage('signin'));
+            void signOut().finally(() => setStage("signin"));
           }}
         >
           Sign out and go back
@@ -465,23 +465,23 @@ export function Auth({onDone}: {onDone: () => void}) {
     );
   const passkeyEnroll = (
     <Button
-      variant={keyOnly ? 'default' : 'outline'}
+      variant={keyOnly ? "default" : "outline"}
       className="mt-2 w-full"
       aria-disabled={busy}
       onClick={safely(() =>
         wrap(async () => {
-          await passkeyRegister('Passkey');
+          await passkeyRegister("Passkey");
           onDone();
         }),
       )}
     >
       <KeyRound className="mr-2 h-4 w-4" />
       {keyOnly
-        ? 'Register a passkey or security key'
-        : 'Set up a security key or passkey'}
+        ? "Register a passkey or security key"
+        : "Set up a security key or passkey"}
     </Button>
   );
-  if (stage === 'enroll' && keyOnly)
+  if (stage === "enroll" && keyOnly)
     return (
       <Frame>
         <h1 className="text-2xl font-semibold">
@@ -496,7 +496,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         {passkeyEnroll}
       </Frame>
     );
-  if (stage === 'enroll')
+  if (stage === "enroll")
     return (
       <Frame>
         <h1 className="text-2xl font-semibold">
@@ -528,7 +528,7 @@ export function Auth({onDone}: {onDone: () => void}) {
           check={chkOtp}
           onSubmit={chkOtp.submit(() =>
             wrap(async () => {
-              await api('POST', '/api/auth/mfa/totp/enroll/confirm', {
+              await api("POST", "/api/auth/mfa/totp/enroll/confirm", {
                 code: code.trim(),
               });
               onDone();
@@ -563,7 +563,7 @@ export function Auth({onDone}: {onDone: () => void}) {
           aria-disabled={busy}
           onClick={safely(() =>
             wrap(async () => {
-              await passkeyAuth('login');
+              await passkeyAuth("login");
               onDone();
             }),
           )}
@@ -574,7 +574,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         <Button
           variant="link"
           className="mt-2"
-          onClick={safely(() => signOut().finally(() => setStage('signin')))}
+          onClick={safely(() => signOut().finally(() => setStage("signin")))}
         >
           Sign out and go back
         </Button>
@@ -590,7 +590,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         check={chkOtp}
         onSubmit={chkOtp.submit(() =>
           wrap(async () => {
-            await api('POST', '/api/auth/mfa/verify', {code: code.trim()});
+            await api("POST", "/api/auth/mfa/verify", { code: code.trim() });
             onDone();
           }),
         )}
@@ -609,7 +609,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         aria-disabled={busy}
         onClick={safely(() =>
           wrap(async () => {
-            await passkeyAuth('login');
+            await passkeyAuth("login");
             onDone();
           }),
         )}
@@ -625,8 +625,8 @@ export function Auth({onDone}: {onDone: () => void}) {
           variant="link"
           onClick={safely(() =>
             signOut().finally(() => {
-              setCode('');
-              setStage('signin');
+              setCode("");
+              setStage("signin");
             }),
           )}
         >

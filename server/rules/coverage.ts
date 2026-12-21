@@ -8,22 +8,22 @@
  * Data handled: policy rule records and jurisdiction names only.
  * Access: pure computation; the caller enforces access.
  */
-import {hashSnippet} from './integrity.js';
-import {JurisdictionTree} from './jurisdictions.js';
-import {RuleSet} from './ruleset.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
-import {RuleError, type RuleRecord} from './types.js';
+import { hashSnippet } from "./integrity.js";
+import { JurisdictionTree } from "./jurisdictions.js";
+import { RuleSet } from "./ruleset.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
+import { RuleError, type RuleRecord } from "./types.js";
 
 const US_CENSUS_ISLAND_AREAS = [
-  {code: 'AS', name: 'American Samoa'},
-  {code: 'GU', name: 'Guam'},
-  {code: 'MP', name: 'Northern Mariana Islands'},
-  {code: 'PR', name: 'Puerto Rico'},
-  {code: 'VI', name: 'U.S. Virgin Islands'},
+  { code: "AS", name: "American Samoa" },
+  { code: "GU", name: "Guam" },
+  { code: "MP", name: "Northern Mariana Islands" },
+  { code: "PR", name: "Puerto Rico" },
+  { code: "VI", name: "U.S. Virgin Islands" },
 ] as const;
 
 const US_CENSUS_ISLAND_AREAS_SOURCE =
-  'https://www.census.gov/programs-surveys/international-programs/about/idb/island-areas.html';
+  "https://www.census.gov/programs-surveys/international-programs/about/idb/island-areas.html";
 
 export interface RuleCoverageRow {
   program: string;
@@ -31,7 +31,7 @@ export interface RuleCoverageRow {
   jurisdictionName: string;
   jurisdictionType: string;
   parents: string[];
-  status: 'rules_found' | 'no_records' | 'ambiguous';
+  status: "rules_found" | "no_records" | "ambiguous";
   resolvedRules: number;
   directRules: number;
   inheritedRules: number;
@@ -54,7 +54,7 @@ export interface RuleCoverageSummary {
   islandAreas: {
     source: string;
     baselineCount: number;
-    missing: {code: string; name: string}[];
+    missing: { code: string; name: string }[];
   };
   limitations: {
     programsComeFromStoredRuleRecords: true;
@@ -81,15 +81,17 @@ export function summarizeRuleCoverage(
   asOf: string,
 ): RuleCoverageSummary {
   // UTF-16 code unit order, the same on every host. `localeCompare` follows the host's language setting.
-  const programs = [...new Set(records.map(r => r.program))].sort(comparePaths);
+  const programs = [...new Set(records.map((r) => r.program))].sort(
+    comparePaths,
+  );
   const jurisdictions = tree.all().sort((a, b) => comparePaths(a.name, b.name));
   const jurisdictionIds = new Set(
-    jurisdictions.map(jurisdiction => jurisdiction.id.toUpperCase()),
+    jurisdictions.map((jurisdiction) => jurisdiction.id.toUpperCase()),
   );
   const rows: RuleCoverageRow[] = [];
 
   for (const program of programs) {
-    const programRecords = records.filter(r => r.program === program);
+    const programRecords = records.filter((r) => r.program === program);
     const rules = new RuleSet(programRecords, tree);
     const ids = rules.ids();
     for (const jurisdiction of jurisdictions) {
@@ -104,16 +106,16 @@ export function summarizeRuleCoverage(
             }).rule,
           );
         } catch (error) {
-          if (error instanceof RuleError && error.code === 'ambiguous') {
+          if (error instanceof RuleError && error.code === "ambiguous") {
             ambiguousRules += 1;
             continue;
           }
-          if (error instanceof RuleError && error.code === 'no_rule') continue;
+          if (error instanceof RuleError && error.code === "no_rule") continue;
           throw error;
         }
       }
       const directRules = resolved.filter(
-        r => r.jurisdiction === jurisdiction.id,
+        (r) => r.jurisdiction === jurisdiction.id,
       ).length;
       rows.push({
         program,
@@ -122,15 +124,15 @@ export function summarizeRuleCoverage(
         jurisdictionType: jurisdiction.type,
         parents: jurisdiction.parents,
         status: ambiguousRules
-          ? 'ambiguous'
+          ? "ambiguous"
           : resolved.length
-            ? 'rules_found'
-            : 'no_records',
+            ? "rules_found"
+            : "no_records",
         resolvedRules: resolved.length,
         directRules,
         inheritedRules: resolved.length - directRules,
         tier0Or1WithLockedQuote: resolved.filter(hasLockedTier0Or1Quote).length,
-        tier2Or3OrQuoteIssue: resolved.filter(r => !hasLockedTier0Or1Quote(r))
+        tier2Or3OrQuoteIssue: resolved.filter((r) => !hasLockedTier0Or1Quote(r))
           .length,
         ambiguousRules,
       });
@@ -141,14 +143,15 @@ export function summarizeRuleCoverage(
     asOf,
     programCount: programs.length,
     jurisdictionCount: jurisdictions.length,
-    programs: programs.map(program => {
-      const cells = rows.filter(r => r.program === program);
+    programs: programs.map((program) => {
+      const cells = rows.filter((r) => r.program === program);
       return {
         program,
-        jurisdictionsWithRules: cells.filter(r => r.resolvedRules > 0).length,
-        jurisdictionsWithoutRules: cells.filter(r => r.resolvedRules === 0)
+        jurisdictionsWithRules: cells.filter((r) => r.resolvedRules > 0).length,
+        jurisdictionsWithoutRules: cells.filter((r) => r.resolvedRules === 0)
           .length,
-        ambiguousJurisdictions: cells.filter(r => r.ambiguousRules > 0).length,
+        ambiguousJurisdictions: cells.filter((r) => r.ambiguousRules > 0)
+          .length,
       };
     }),
     rows,
@@ -156,7 +159,7 @@ export function summarizeRuleCoverage(
       source: US_CENSUS_ISLAND_AREAS_SOURCE,
       baselineCount: US_CENSUS_ISLAND_AREAS.length,
       missing: US_CENSUS_ISLAND_AREAS.filter(
-        area => !jurisdictionIds.has(area.code),
+        (area) => !jurisdictionIds.has(area.code),
       ),
     },
     limitations: {

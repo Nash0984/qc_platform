@@ -33,12 +33,12 @@ export function costShare(
   benefitCosts: number,
   tiers: CostShareTier[],
 ): CostShare {
-  if (!tiers.length) throw new RangeError('No cost-share tiers are defined');
+  if (!tiers.length) throw new RangeError("No cost-share tiers are defined");
   if (!Number.isFinite(perPercent) || perPercent < 0)
-    throw new RangeError('PER must be a non-negative number of percent');
+    throw new RangeError("PER must be a non-negative number of percent");
   if (!Number.isInteger(benefitCosts) || benefitCosts < 0)
     throw new RangeError(
-      'Benefit costs must be a non-negative whole number of cents',
+      "Benefit costs must be a non-negative whole number of cents",
     );
   const sorted = [...tiers].sort((a, b) => a.minPer - b.minPer);
   const i = sorted.reduce((hit, t, k) => (perPercent >= t.minPer ? k : hit), 0);

@@ -8,8 +8,8 @@
  * Data handled: Case numbers, sample month, office, and each finding's element, nature, cause and amount. Never who reviewed the case, and never a rate, score or rank for a person (QC Policy Memo 16-02).
  * Access: finding:read:own (eligibility worker) or finding:read:team (eligibility supervisor). Only cases already sent to FNA appear.
  */
-import {S, fmtM, money} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import { S, fmtM, money } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
 import {
   Table,
   TableBody,
@@ -18,7 +18,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   Banner,
   Empty,
@@ -26,7 +26,7 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
+} from "@/components/app/bits";
 
 interface MyFinding {
   elem: string;
@@ -47,32 +47,32 @@ interface MyCase {
 
 /** Findings on the cases you handled, shown only after the case is sent to the Federal office. */
 export default function MyFindings() {
-  const {data, error, loading} = useApi<{
+  const { data, error, loading } = useApi<{
     scope: string;
     withFindings?: number;
     cases: MyCase[];
-  }>('/api/findings/mine');
+  }>("/api/findings/mine");
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const team = data?.scope === 'team';
-  const all = data?.scope === 'all';
+  const team = data?.scope === "team";
+  const all = data?.scope === "all";
   const cases = data?.cases ?? [];
   return (
     <>
       <PageHead
         title={
           all
-            ? 'Agency findings'
+            ? "Agency findings"
             : team
               ? "Findings for my team's cases"
-              : 'Findings for my cases'
+              : "Findings for my cases"
         }
         sub={
           all
-            ? 'Quality control findings across this agency, viewed as software owner.'
+            ? "Quality control findings across this agency, viewed as software owner."
             : team
-              ? 'Quality control findings on cases your team handled.'
-              : 'Quality control findings on cases you handled.'
+              ? "Quality control findings on cases your team handled."
+              : "Quality control findings on cases you handled."
         }
       />
       <Banner>
@@ -81,13 +81,13 @@ export default function MyFindings() {
         shows cases and findings. It does not rate or rank people.
       </Banner>
       <Panel
-        title={`${cases.length} ${cases.length === 1 ? 'case' : 'cases'}, ${data?.withFindings ?? 0} with findings`}
+        title={`${cases.length} ${cases.length === 1 ? "case" : "cases"}, ${data?.withFindings ?? 0} with findings`}
       >
         {!cases.length ? (
           <Empty>
             {all
-              ? 'No agency cases have been sent to the Federal office yet.'
-              : 'No cases of yours have been sent to the Federal office yet.'}
+              ? "No agency cases have been sent to the Federal office yet."
+              : "No cases of yours have been sent to the Federal office yet."}
           </Empty>
         ) : (
           <Table aria-label="Cases sent to the Federal office and their findings">
@@ -104,7 +104,7 @@ export default function MyFindings() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {cases.map(c => (
+              {cases.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="font-bold">{c.caseNumber}</TableCell>
                   <TableCell>{fmtM(c.sampleMonth)}</TableCell>
@@ -115,16 +115,16 @@ export default function MyFindings() {
                       <ul>
                         {c.findings.map((f, i) => (
                           <li key={i}>
-                            {f.elem} {S.ref!.ELNAME[f.elem] ?? ''}:{' '}
-                            {S.ref!.FIND[f.finding] ?? 'Finding'}. What was
-                            wrong: {S.ref!.NAT[f.nature] ?? f.nature}. Cause:{' '}
-                            {S.ref!.CAUSE[f.cause] ?? f.cause}. Amount:{' '}
-                            {money(f.amount)}.{f.note ? ` ${f.note}` : ''}
+                            {f.elem} {S.ref!.ELNAME[f.elem] ?? ""}:{" "}
+                            {S.ref!.FIND[f.finding] ?? "Finding"}. What was
+                            wrong: {S.ref!.NAT[f.nature] ?? f.nature}. Cause:{" "}
+                            {S.ref!.CAUSE[f.cause] ?? f.cause}. Amount:{" "}
+                            {money(f.amount)}.{f.note ? ` ${f.note}` : ""}
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      'No findings'
+                      "No findings"
                     )}
                   </TableCell>
                 </TableRow>

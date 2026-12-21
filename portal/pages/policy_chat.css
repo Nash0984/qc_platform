@@ -94,7 +94,7 @@
     color 140ms ease;
 }
 
-.pc-chat .pc-thread-items button[aria-current='true'] {
+.pc-chat .pc-thread-items button[aria-current="true"] {
   background: var(--color-action-soft);
   color: var(--color-action-soft-text);
   box-shadow: inset 3px 0 var(--color-action);
@@ -359,7 +359,7 @@
 .pc-chat .pc-writing-status::before {
   background: var(--color-info);
   border-radius: 50%;
-  content: '';
+  content: "";
   height: 0.4rem;
   width: 0.4rem;
 }

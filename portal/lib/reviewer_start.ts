@@ -22,7 +22,7 @@ export interface StartCase {
 export const START_CASE_LIMIT = 10;
 
 /** True when a supervisor returned the case and the comment is still set. */
-export function isReturned(c: Pick<StartCase, 'returnComment'>): boolean {
+export function isReturned(c: Pick<StartCase, "returnComment">): boolean {
   return !!c.returnComment?.trim();
 }
 
@@ -34,15 +34,15 @@ export function myOpenCases<T extends StartCase>(
 ): T[] {
   if (!reviewerId) return [];
   return cases
-    .filter(c => c.reviewerId === reviewerId && c.stage < clearedStage)
+    .filter((c) => c.reviewerId === reviewerId && c.stage < clearedStage)
     .sort(byDue);
 }
 
-const byDue = (a: {due?: string}, b: {due?: string}): number =>
+const byDue = (a: { due?: string }, b: { due?: string }): number =>
   a.due === b.due ? 0 : !a.due ? 1 : !b.due ? -1 : a.due.localeCompare(b.due);
 
 /** A copy of the list with the earliest due date first. A row with no due date goes last. Equal dates keep the server order. */
-export function earliestFirst<T extends {due?: string}>(
+export function earliestFirst<T extends { due?: string }>(
   rows: readonly T[],
 ): T[] {
   return [...rows].sort(byDue);
@@ -50,7 +50,7 @@ export function earliestFirst<T extends {due?: string}>(
 
 /** "3 more cases not shown", or "1 more case not shown". */
 export function moreNotShown(more: number): string {
-  return `${more} more ${more === 1 ? 'case' : 'cases'} not shown`;
+  return `${more} more ${more === 1 ? "case" : "cases"} not shown`;
 }
 
 /**
@@ -68,14 +68,14 @@ export function caseLine(
 ): string {
   return [c.reviewNo, c.reviewerId ? c.stageName : null, `due ${fmtD(c.due)}`]
     .filter(Boolean)
-    .join(' · ');
+    .join(" · ");
 }
 
 /** The first `limit` cases and how many more there are. */
 export function firstCases<T>(
   cases: readonly T[],
   limit = START_CASE_LIMIT,
-): {shown: T[]; more: number} {
+): { shown: T[]; more: number } {
   return {
     shown: cases.slice(0, limit),
     more: Math.max(0, cases.length - limit),

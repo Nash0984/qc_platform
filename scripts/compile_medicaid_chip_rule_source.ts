@@ -8,62 +8,63 @@
  * Data handled: rule records and cited source excerpts from checked-in policy assets.
  * Access: explicit rules-data generation; never writes to an application database.
  */
-import {readFileSync, writeFileSync} from 'node:fs';
-import {resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   chipReviewProposals,
   percentageIncomeProposals,
-} from '../contracts/renewal_rule_proposals.js';
-import {ProposedRuleSchema} from '../server/domain/rule_changes.js';
-import {assertSnippetsIntact} from '../server/rules/integrity.js';
-import {lintAll} from '../server/rules/lint.js';
-import {RuleSet, type RuleRecord} from '../server/rules/index.js';
-import {readRuleFiles} from '../server/rules/store.js';
+} from "../contracts/renewal_rule_proposals.js";
+import { ProposedRuleSchema } from "../server/domain/rule_changes.js";
+import { assertSnippetsIntact } from "../server/rules/integrity.js";
+import { lintAll } from "../server/rules/lint.js";
+import { RuleSet, type RuleRecord } from "../server/rules/index.js";
+import { readRuleFiles } from "../server/rules/store.js";
 
 const outputFile = new URL(
-  '../settings/rules/medicaid-chip-renewal.json',
+  "../settings/rules/medicaid-chip-renewal.json",
   import.meta.url,
 );
-const outputName = 'medicaid-chip-renewal.json';
+const outputName = "medicaid-chip-renewal.json";
 const asset = <T>(name: string): T =>
   JSON.parse(
     readFileSync(
       new URL(`../portal/assets/${name}.json`, import.meta.url),
-      'utf8',
+      "utf8",
     ),
   ) as T;
 const percentageRules = (name: string): RuleRecord[] =>
   percentageIncomeProposals(
     asset<
-      Parameters<typeof percentageIncomeProposals<RuleRecord['source']>>[0]
+      Parameters<typeof percentageIncomeProposals<RuleRecord["source"]>>[0]
     >(name),
   ).rules;
 
 export function reviewedMedicaidChipRules(): RuleRecord[] {
   const direct = [
-    ...asset<{rules: RuleRecord[]}>('medicaid-chip-renewal-rule-proposals')
+    ...asset<{ rules: RuleRecord[] }>("medicaid-chip-renewal-rule-proposals")
       .rules,
-    ...asset<{rules: RuleRecord[]}>(
-      'federal-medicaid-chip-renewal-role-proposals',
+    ...asset<{ rules: RuleRecord[] }>(
+      "federal-medicaid-chip-renewal-role-proposals",
     ).rules,
-    ...asset<{rules: RuleRecord[]}>('minnesota-medicaid-renewal-role-proposals')
-      .rules,
+    ...asset<{ rules: RuleRecord[] }>(
+      "minnesota-medicaid-renewal-role-proposals",
+    ).rules,
   ];
   const generated = [
-    percentageRules('minnesota-medicaid-renewal-income'),
-    percentageRules('georgia-peachcare-renewal-income'),
-    percentageRules('minnesota-chip-fcep-renewal-income'),
+    percentageRules("minnesota-medicaid-renewal-income"),
+    percentageRules("georgia-peachcare-renewal-income"),
+    percentageRules("minnesota-chip-fcep-renewal-income"),
     chipReviewProposals(
-      asset<Parameters<typeof chipReviewProposals<RuleRecord['source']>>[0]>(
-        'alabama-all-kids-review',
+      asset<Parameters<typeof chipReviewProposals<RuleRecord["source"]>>[0]>(
+        "alabama-all-kids-review",
       ),
     ).rules as RuleRecord[],
   ].flat();
   const records = [...direct, ...generated];
   const keys = new Set<string>();
   for (const record of records) {
-    if (record.status !== 'active' || record.source.tier !== 0)
+    if (record.status !== "active" || record.source.tier !== 0)
       throw new Error(
         `${record.id} is not an active, primary-source rule record`,
       );
@@ -74,7 +75,7 @@ export function reviewedMedicaidChipRules(): RuleRecord[] {
         `${record.id} is missing its reviewed source excerpt hash`,
       );
     const key = [record.id, record.jurisdiction, record.effective.from].join(
-      '|',
+      "|",
     );
     if (keys.has(key))
       throw new Error(`Duplicate Medicaid and CHIP rule: ${key}`);
@@ -82,8 +83,8 @@ export function reviewedMedicaidChipRules(): RuleRecord[] {
   }
 
   const existing = readRuleFiles()
-    .filter(({file}) => file !== outputName)
-    .map(({rule}) => rule);
+    .filter(({ file }) => file !== outputName)
+    .map(({ rule }) => rule);
   const all = [...existing, ...records];
   assertSnippetsIntact(all);
   const problems = lintAll(new RuleSet(all));
@@ -94,10 +95,10 @@ export function reviewedMedicaidChipRules(): RuleRecord[] {
   return records;
 }
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
   const bundle = {
     $comment:
-      'Generated from the reviewed Medicaid and CHIP proposal assets and shared rule transforms. Historical 2023 CMS snapshots are excluded.',
+      "Generated from the reviewed Medicaid and CHIP proposal assets and shared rule transforms. Historical 2023 CMS snapshots are excluded.",
     rules: reviewedMedicaidChipRules(),
   };
   writeFileSync(outputFile, `${JSON.stringify(bundle, null, 2)}\n`);

@@ -9,27 +9,27 @@
  * Data handled: certified household figures (income, expenses, size), yes/no household facts used as fairness groups (elderly or disabled member, children, married couple, ABAWD share) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Reads the extra check work list only to leave flagged cases out. Labels are aggregate inputs to training only.
  * Access: none of its own. The caller authorises the read; the training route checks the agency's second_look:train or second_look:configure permission before calling it.
  */
-import type {Db} from '../db/client.js';
-import {q} from '../db/client.js';
-import {calc} from './calc.js';
-import type {QcRules} from './qc_rules.js';
-import {authorizedNet, type CaseData} from './cases.js';
-import {DomainError} from './errors.js';
+import type { Db } from "../db/client.js";
+import { q } from "../db/client.js";
+import { calc } from "./calc.js";
+import type { QcRules } from "./qc_rules.js";
+import { authorizedNet, type CaseData } from "./cases.js";
+import { DomainError } from "./errors.js";
 import {
   secondLookFeatures,
   type CertFacts,
   type FeatureSet,
-} from './second_look_features.js';
-import type {LabelledCase} from './second_look_backtest.js';
-import {caseSchema} from '../iee/canonical.js';
-import {toCertFacts} from '../iee/case_for_recompute.js';
+} from "./second_look_features.js";
+import type { LabelledCase } from "./second_look_backtest.js";
+import { caseSchema } from "../iee/canonical.js";
+import { toCertFacts } from "../iee/case_for_recompute.js";
 
 /** One closed review: the case row and its latest frozen result. */
 export interface ClosedReview {
   id: string;
   sampleMonth: string;
   office: string;
-  data: CaseData & {iee?: unknown};
+  data: CaseData & { iee?: unknown };
   /** FNS-380-1 Item 8 code of the latest frozen result: 1 correct, 2 over, 3 under, 4 ineligible. */
   item8: number;
   /** Item 10, whole cents. */
@@ -38,20 +38,20 @@ export interface ClosedReview {
 
 /** Why a closed review was left out of the labelled set. Counted and reported, never silent. */
 export type SkipReason =
-  | 'no_authorized_allotment'
-  | 'calculation_failed'
-  | 'not_snap'
-  | 'no_tolerance';
+  | "no_authorized_allotment"
+  | "calculation_failed"
+  | "not_snap"
+  | "no_tolerance";
 
 /** How a closed review becomes an error label: "fns" as the payment error rate counts it, "any_variance" for an agency's stricter internal lists (config qcSafeguards.errorLabel). */
-export type ErrorLabelRule = 'fns' | 'any_variance';
+export type ErrorLabelRule = "fns" | "any_variance";
 
 export interface LabelledSet {
   cases: LabelledCase[];
   skipped: Record<SkipReason, number>;
 }
 
-const band = (hh: number) => (hh >= 4 ? '4+' : String(hh));
+const band = (hh: number) => (hh >= 4 ? "4+" : String(hh));
 
 /**
  * Fairness groups for the four inputs that describe who is in the household and stand in for protected traits (docs/SECOND_LOOK_DESIGN.md, Fairness):
@@ -60,15 +60,15 @@ const band = (hh: number) => (hh >= 4 ? '4+' : String(hh));
  */
 export function proxyGroups(f: FeatureSet): Record<string, string> {
   const out: Record<string, string> = {};
-  const yesNo: [string, FeatureSet['married']][] = [
-    ['elderly_disabled_i', f.elderly_disabled_i],
-    ['children_i', f.children_i],
-    ['married', f.married],
+  const yesNo: [string, FeatureSet["married"]][] = [
+    ["elderly_disabled_i", f.elderly_disabled_i],
+    ["children_i", f.children_i],
+    ["married", f.married],
   ];
-  for (const [n, v] of yesNo) if (v.ok) out[n] = v.value ? 'yes' : 'no';
+  for (const [n, v] of yesNo) if (v.ok) out[n] = v.value ? "yes" : "no";
   const a = f.percent_abawd;
   if (a.ok)
-    out.percent_abawd = a.value === 0 ? 'none' : a.value >= 1 ? 'all' : 'some';
+    out.percent_abawd = a.value === 0 ? "none" : a.value >= 1 ? "all" : "some";
   return out;
 }
 
@@ -78,12 +78,12 @@ export function proxyGroups(f: FeatureSet): Record<string, string> {
  */
 export function certFactsOf(data: {
   iee?: unknown;
-  authorized?: CaseData['authorized'];
+  authorized?: CaseData["authorized"];
 }): CertFacts {
   const parsed = data.iee === undefined ? null : caseSchema.safeParse(data.iee);
   const base: CertFacts = parsed?.success ? toCertFacts(parsed.data) : {};
   const net = authorizedNet(data);
-  return net === undefined ? base : {...base, authorizedAllotmentCents: net};
+  return net === undefined ? base : { ...base, authorizedAllotmentCents: net };
 }
 
 /**
@@ -96,11 +96,11 @@ export function qcError(
   errorAmountCents: number,
   toleranceCents: number | null,
   rule: ErrorLabelRule,
-): boolean | 'no_tolerance' {
-  if (rule === 'any_variance') return item8 !== 1;
+): boolean | "no_tolerance" {
+  if (rule === "any_variance") return item8 !== 1;
   if (item8 === 1) return false;
   if (item8 === 4) return true;
-  if (toleranceCents === null) return 'no_tolerance';
+  if (toleranceCents === null) return "no_tolerance";
   return Math.abs(errorAmountCents) > toleranceCents;
 }
 
@@ -118,17 +118,17 @@ export const CLOSED_REVIEW_SQL = `c.stage >= stage_mark('cleared')
 export function labelReview(
   r: ClosedReview,
   qc: QcRules,
-  rule: ErrorLabelRule = 'fns',
+  rule: ErrorLabelRule = "fns",
 ): LabelledCase | SkipReason {
-  if ((r.data.face?.program ?? '').trim().toUpperCase() !== 'SNAP')
-    return 'not_snap';
-  if (authorizedNet(r.data) === undefined) return 'no_authorized_allotment';
+  if ((r.data.face?.program ?? "").trim().toUpperCase() !== "SNAP")
+    return "not_snap";
+  if (authorizedNet(r.data) === undefined) return "no_authorized_allotment";
   const ew = r.data.ew;
   let result;
   try {
     result = calc(ew, qc.context(r.sampleMonth));
   } catch {
-    return 'calculation_failed';
+    return "calculation_failed";
   }
   const features = secondLookFeatures({
     ew,
@@ -141,13 +141,13 @@ export function labelReview(
     qc.toleranceCentsOrNull(r.sampleMonth),
     rule,
   );
-  if (error === 'no_tolerance') return 'no_tolerance';
+  if (error === "no_tolerance") return "no_tolerance";
   const elements = error
     ? [
         ...new Set(
           (r.data.findings ?? [])
-            .filter((f: {exclusion?: unknown}) => !f.exclusion)
-            .map((f: {elem: number}) => String(f.elem)),
+            .filter((f: { exclusion?: unknown }) => !f.exclusion)
+            .map((f: { elem: number }) => String(f.elem)),
         ),
       ]
     : undefined;
@@ -161,11 +161,11 @@ export function labelReview(
       ? {
           errorDirection:
             r.item8 === 2
-              ? ('over' as const)
+              ? ("over" as const)
               : r.item8 === 3
-                ? ('under' as const)
+                ? ("under" as const)
                 : r.item8 === 4
-                  ? ('ineligible' as const)
+                  ? ("ineligible" as const)
                   : undefined,
         }
       : {}),
@@ -174,7 +174,7 @@ export function labelReview(
       office: r.office,
       ...proxyGroups(features),
     },
-    ...(elements?.length ? {elements} : {}),
+    ...(elements?.length ? { elements } : {}),
   };
 }
 
@@ -233,11 +233,11 @@ export async function loadLabelledCases(
       Boolean(opts.releasedOnly),
     ],
   );
-  const missing = rows.filter(r => r.item8 === null).map(r => r.review_no);
+  const missing = rows.filter((r) => r.item8 === null).map((r) => r.review_no);
   if (missing.length)
     throw new DomainError(
-      'no_frozen_result',
-      `These cases have no result frozen at supervisory review: ${missing.join(', ')}`,
+      "no_frozen_result",
+      `These cases have no result frozen at supervisory review: ${missing.join(", ")}`,
       409,
     );
   const skipped: Record<SkipReason, number> = {
@@ -256,9 +256,9 @@ export async function loadLabelledCases(
       item8: Number(row.item8),
       errorAmountCents: Number(row.error_amount_cents ?? 0),
     };
-    const out = labelReview(r, qc, opts.errorLabel ?? 'fns');
-    if (typeof out === 'string') skipped[out]++;
+    const out = labelReview(r, qc, opts.errorLabel ?? "fns");
+    if (typeof out === "string") skipped[out]++;
     else cases.push(out);
   }
-  return {cases, skipped};
+  return { cases, skipped };
 }

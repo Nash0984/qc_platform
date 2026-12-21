@@ -9,7 +9,7 @@
  * Data handled: Review and case numbers, office, and the result amount; no household names. Counts cases one stage before review from the case list.
  * Access: case:clear. The count of cases close to review needs a case read permission.
  */
-import {useApi} from '@/lib/hooks';
+import { useApi } from "@/lib/hooks";
 import {
   S,
   fmtD,
@@ -18,9 +18,9 @@ import {
   supervisoryReviewQueue,
   type Case,
   type HitlTask,
-} from '@/lib/api';
-import {supervisoryReviewStage, inSentence} from '@/lib/terms';
-import {canCases} from '@/components/app/shell';
+} from "@/lib/api";
+import { supervisoryReviewStage, inSentence } from "@/lib/terms";
+import { canCases } from "@/components/app/shell";
 import {
   Banner,
   PageHead,
@@ -28,7 +28,7 @@ import {
   Loading,
   ErrorBox,
   Disclosure,
-} from '@/components/app/bits';
+} from "@/components/app/bits";
 import {
   Table,
   TableCaption,
@@ -37,24 +37,24 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {Button} from '@/components/ui/button';
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 
-const FIND = ['', '', 'Overissuance', 'Underissuance', 'Ineligible'];
-export default function Review({go}: {go: (t: string) => void}) {
-  const {data, error, loading} = useApi<HitlTask[]>('/api/hitl');
-  const cs = useApi<Case[]>(canCases() ? '/api/cases' : null);
+const FIND = ["", "", "Overissuance", "Underissuance", "Ineligible"];
+export default function Review({ go }: { go: (t: string) => void }) {
+  const { data, error, loading } = useApi<HitlTask[]>("/api/hitl");
+  const cs = useApi<Case[]>(canCases() ? "/api/cases" : null);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const rv = supervisoryReviewQueue(data ?? [], cs.data ?? []);
   const own = (data ?? []).filter(
-    t => t.gate === 'HG-3' && t.independentReviewRequired,
+    (t) => t.gate === "HG-3" && t.independentReviewRequired,
   ).length;
   const title =
-    S.me?.pages?.find((x: {key: string}) => x.key === 'review')?.label ??
+    S.me?.pages?.find((x: { key: string }) => x.key === "review")?.label ??
     supervisoryReviewStage();
   const near = cs.data
-    ? cs.data.filter(c => c.stage === marks().supervisory_review - 1).length
+    ? cs.data.filter((c) => c.stage === marks().supervisory_review - 1).length
     : null;
   return (
     <>
@@ -72,9 +72,9 @@ export default function Review({go}: {go: (t: string) => void}) {
       {own > 0 && (
         <p className="mb-4 text-base">
           {own === 1
-            ? '1 case you reviewed yourself is not listed.'
-            : `${own} cases you reviewed yourself are not listed.`}{' '}
-          Another supervisor must clear {own === 1 ? 'it' : 'them'}.
+            ? "1 case you reviewed yourself is not listed."
+            : `${own} cases you reviewed yourself are not listed.`}{" "}
+          Another supervisor must clear {own === 1 ? "it" : "them"}.
         </p>
       )}
       {rv.length === 0 ? (
@@ -83,17 +83,17 @@ export default function Review({go}: {go: (t: string) => void}) {
           sends it to {inSentence(supervisoryReviewStage())}.
           {near !== null && near !== undefined && (
             <>
-              {' '}
-              {near} {near === 1 ? 'case is' : 'cases are'} at{' '}
+              {" "}
+              {near} {near === 1 ? "case is" : "cases are"} at{" "}
               {S.ref!.stages[marks().supervisory_review - 1]} now.
             </>
-          )}{' '}
+          )}{" "}
           <a
             className="usa-link"
             href="#/cases"
-            onClick={e => {
+            onClick={(e) => {
               e.preventDefault();
-              go('/cases');
+              go("/cases");
             }}
           >
             See all cases
@@ -126,15 +126,15 @@ export default function Review({go}: {go: (t: string) => void}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rv.map(t => (
+              {rv.map((t) => (
                 <TableRow key={t.id}>
                   <TableCell>
                     <span className="mono">{t.reviewNo}</span>
                     <div className="mt-1 whitespace-normal text-sm md:hidden">
                       Case {t.caseNumber}
                       <br />
-                      {t.reviewerName ?? 'Unassigned'}
-                      {t.due ? ` · Due ${fmtD(t.due)}` : ''}
+                      {t.reviewerName ?? "Unassigned"}
+                      {t.due ? ` · Due ${fmtD(t.due)}` : ""}
                     </div>
                   </TableCell>
                   <TableCell className="mono hidden md:table-cell">
@@ -144,22 +144,22 @@ export default function Review({go}: {go: (t: string) => void}) {
                     {t.office}
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
-                    {t.reviewerName ?? 'Unassigned'}
+                    {t.reviewerName ?? "Unassigned"}
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
-                    {t.due ? fmtD(t.due) : 'Not set'}
+                    {t.due ? fmtD(t.due) : "Not set"}
                   </TableCell>
                   <TableCell>
-                    {t.payload?.reopened ? 'Reopened' : 'Ready for review'}
+                    {t.payload?.reopened ? "Reopened" : "Ready for review"}
                   </TableCell>
                   <TableCell className="hidden lg:table-cell">
-                    {t.caseType === 'Negative'
-                      ? 'Negative action review'
+                    {t.caseType === "Negative"
+                      ? "Negative action review"
                       : t.payload?.item8 > 1
                         ? `${FIND[t.payload.item8]} ${money(t.payload.amount)}`
                         : t.payload?.item8 === 1
-                          ? 'No error'
-                          : 'See case findings'}
+                          ? "No error"
+                          : "See case findings"}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button

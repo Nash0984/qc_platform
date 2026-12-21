@@ -9,202 +9,203 @@
  * Data handled: synthetic member facts and the shipped rule files, in memory.
  * Access: none - pure computation.
  */
-import assert from 'node:assert/strict';
-import {test} from 'node:test';
-import type {RenewalReviewMember} from '../contracts/renewal_review.js';
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { RenewalReviewMember } from "../contracts/renewal_review.js";
 import {
   reviewRenewal,
   reviewRenewalSolved,
-} from '../server/iee/renewal_review.js';
-import {renewalPolicyCoverage} from '../server/iee/renewal_policy_coverage.js';
-import {RuleSet, readRuleFiles} from '../server/rules/index.js';
+} from "../server/iee/renewal_review.js";
+import { renewalPolicyCoverage } from "../server/iee/renewal_policy_coverage.js";
+import { RuleSet, readRuleFiles } from "../server/rules/index.js";
 
-const rules = new RuleSet(readRuleFiles().map(({rule}) => rule));
-const ID = 'medicaid.qc.renewal.noncompliance';
+const rules = new RuleSet(readRuleFiles().map(({ rule }) => rule));
+const ID = "medicaid.qc.renewal.noncompliance";
 const ended = {
-  program: 'medicaid',
-  medicaidBasis: 'magi',
-  group: 'adult_without_children',
-  action: 'coverage_ended',
-  endReason: 'community_engagement',
+  program: "medicaid",
+  medicaidBasis: "magi",
+  group: "adult_without_children",
+  action: "coverage_ended",
+  endReason: "community_engagement",
   householdSize: 1,
-  noncomplianceNoticeSentOn: '2027-03-01',
-  noncomplianceResponseDueOn: '2027-04-05',
-  actionOn: '2027-05-01',
+  noncomplianceNoticeSentOn: "2027-03-01",
+  noncomplianceResponseDueOn: "2027-04-05",
+  actionOn: "2027-05-01",
   allReliableDataChecked: true,
   otherBasesConsidered: true,
 } satisfies RenewalReviewMember;
 const review = (
   m: Partial<RenewalReviewMember>,
-  renewalOn = '2027-03-01',
-  jurisdiction = 'US',
+  renewalOn = "2027-03-01",
+  jurisdiction = "US",
 ) =>
   reviewRenewal(rules, {
     jurisdiction,
     renewalOn,
-    members: [{...ended, ...m}],
+    members: [{ ...ended, ...m }],
   }).members[0].checks;
 const find = (checks: ReturnType<typeof review>, check: string) =>
-  checks.find(c => c.check === check)!;
+  checks.find((c) => c.check === check)!;
 
-test('the 30 day period and the 5 day receipt presumption come from the rule records', () => {
+test("the 30 day period and the 5 day receipt presumption come from the rule records", () => {
   const value = (id: string) => {
     const r = rules.resolve(`${ID}.${id}`, {
-      jurisdiction: 'US',
-      rulesInForceOn: '2027-01-01',
+      jurisdiction: "US",
+      rulesInForceOn: "2027-01-01",
     }).rule;
     assert.equal(r.source.tier, 0);
     return r.value;
   };
-  assert.equal(value('response_days'), 30);
-  assert.equal(value('receipt_days'), 5);
+  assert.equal(value("response_days"), 30);
+  assert.equal(value("receipt_days"), 5);
 });
 
-test('data check: a notice passes only when all reliable data was checked first', () => {
-  const pass = find(review({}), 'noncompliance_data_check');
-  assert.equal(pass.status, 'consistent');
+test("data check: a notice passes only when all reliable data was checked first", () => {
+  const pass = find(review({}), "noncompliance_data_check");
+  assert.equal(pass.status, "consistent");
   assert.match(pass.rules![0].citation, /435\.557\(c\)\(1\)\(i\)\(A\)/);
   assert.equal(
-    find(review({allReliableDataChecked: false}), 'noncompliance_data_check')
+    find(review({ allReliableDataChecked: false }), "noncompliance_data_check")
       .status,
-    'discrepancy',
+    "discrepancy",
   );
   assert.equal(
     find(
-      review({allReliableDataChecked: undefined}),
-      'noncompliance_data_check',
+      review({ allReliableDataChecked: undefined }),
+      "noncompliance_data_check",
     ).status,
-    'not_verified',
+    "not_verified",
   );
 });
 
-test('response period: 30 days from receipt, with receipt 5 days after the notice date', () => {
+test("response period: 30 days from receipt, with receipt 5 days after the notice date", () => {
   const due = (day: string) =>
     find(
-      review({noncomplianceResponseDueOn: day}),
-      'noncompliance_response_period',
+      review({ noncomplianceResponseDueOn: day }),
+      "noncompliance_response_period",
     ).status;
-  assert.equal(due('2027-04-04'), 'consistent');
-  assert.equal(due('2027-04-03'), 'discrepancy');
-  assert.equal(due('2027-05-01'), 'consistent');
+  assert.equal(due("2027-04-04"), "consistent");
+  assert.equal(due("2027-04-03"), "discrepancy");
+  assert.equal(due("2027-05-01"), "consistent");
   assert.equal(
     find(
-      review({noncomplianceResponseDueOn: undefined}),
-      'noncompliance_response_period',
+      review({ noncomplianceResponseDueOn: undefined }),
+      "noncompliance_response_period",
     ).status,
-    'not_verified',
+    "not_verified",
   );
 });
 
-test('coverage may not end before the 30 days run out', () => {
+test("coverage may not end before the 30 days run out", () => {
   const at = (actionOn: string) =>
     find(
-      review({actionOn, noncomplianceResponseDueOn: '2027-04-05'}),
-      'noncompliance_response_period',
+      review({ actionOn, noncomplianceResponseDueOn: "2027-04-05" }),
+      "noncompliance_response_period",
     ).status;
-  assert.equal(at('2027-03-10'), 'discrepancy');
-  assert.equal(at('2027-04-05'), 'discrepancy');
-  assert.equal(at('2027-04-06'), 'consistent');
+  assert.equal(at("2027-03-10"), "discrepancy");
+  assert.equal(at("2027-04-05"), "discrepancy");
+  assert.equal(at("2027-04-06"), "consistent");
   assert.equal(
-    find(review({actionOn: undefined}), 'noncompliance_response_period').status,
-    'not_verified',
+    find(review({ actionOn: undefined }), "noncompliance_response_period")
+      .status,
+    "not_verified",
   );
 });
 
-test('other bases: ending coverage for noncompliance needs all other bases considered', () => {
+test("other bases: ending coverage for noncompliance needs all other bases considered", () => {
   assert.equal(
-    find(review({}), 'noncompliance_other_bases').status,
-    'consistent',
+    find(review({}), "noncompliance_other_bases").status,
+    "consistent",
   );
   const missed = find(
-    review({otherBasesConsidered: false}),
-    'noncompliance_other_bases',
+    review({ otherBasesConsidered: false }),
+    "noncompliance_other_bases",
   );
-  assert.equal(missed.status, 'discrepancy');
+  assert.equal(missed.status, "discrepancy");
   assert.match(missed.rules![0].citation, /435\.558\(d\)\(1\)/);
 });
 
-test('a notice with no ended coverage checks the data and period but not other bases', () => {
-  const checks = review({action: 'pending', endReason: undefined});
-  assert.equal(find(checks, 'noncompliance_data_check').status, 'consistent');
+test("a notice with no ended coverage checks the data and period but not other bases", () => {
+  const checks = review({ action: "pending", endReason: undefined });
+  assert.equal(find(checks, "noncompliance_data_check").status, "consistent");
   assert.equal(
-    find(checks, 'noncompliance_response_period').status,
-    'consistent',
+    find(checks, "noncompliance_response_period").status,
+    "consistent",
   );
   assert.equal(
-    find(checks, 'noncompliance_other_bases').status,
-    'not_applicable',
+    find(checks, "noncompliance_other_bases").status,
+    "not_applicable",
   );
 });
 
-test('no notice and no community engagement ending means the checks do not apply', () => {
+test("no notice and no community engagement ending means the checks do not apply", () => {
   const checks = review({
-    action: 'pending',
+    action: "pending",
     endReason: undefined,
     noncomplianceNoticeSentOn: undefined,
   });
   for (const check of [
-    'noncompliance_data_check',
-    'noncompliance_response_period',
-    'noncompliance_other_bases',
+    "noncompliance_data_check",
+    "noncompliance_response_period",
+    "noncompliance_other_bases",
   ])
-    assert.equal(find(checks, check).status, 'not_applicable', check);
+    assert.equal(find(checks, check).status, "not_applicable", check);
   assert.equal(
     find(
-      review({noncomplianceNoticeSentOn: undefined}),
-      'noncompliance_data_check',
+      review({ noncomplianceNoticeSentOn: undefined }),
+      "noncompliance_data_check",
     ).status,
-    'not_verified',
+    "not_verified",
   );
 });
 
-test('the rules do not apply before the requirement starts, and the coverage page lists them', () => {
+test("the rules do not apply before the requirement starts, and the coverage page lists them", () => {
   assert.equal(
     find(
-      review({noncomplianceNoticeSentOn: '2026-12-01'}),
-      'noncompliance_data_check',
+      review({ noncomplianceNoticeSentOn: "2026-12-01" }),
+      "noncompliance_data_check",
     ).status,
-    'not_verified',
+    "not_verified",
   );
-  const coverage = renewalPolicyCoverage(rules, 'US', '2027-03-01');
-  for (const key of ['data_check', 'response_period', 'other_bases'])
+  const coverage = renewalPolicyCoverage(rules, "US", "2027-03-01");
+  for (const key of ["data_check", "response_period", "other_bases"])
     assert.equal(
-      coverage.areas.find(a => a.key === `${ID}.${key}`)?.records.length,
+      coverage.areas.find((a) => a.key === `${ID}.${key}`)?.records.length,
       1,
       key,
     );
 });
 
-test('Z3 confirms every noncompliance answer', async () => {
-  const {result, proofs} = await reviewRenewalSolved(
+test("Z3 confirms every noncompliance answer", async () => {
+  const { result, proofs } = await reviewRenewalSolved(
     rules,
-    {jurisdiction: 'US', renewalOn: '2027-03-01', members: [ended]},
+    { jurisdiction: "US", renewalOn: "2027-03-01", members: [ended] },
     30_000,
   );
-  const checks = result.members[0].checks.filter(c =>
-    c.check.startsWith('noncompliance_'),
+  const checks = result.members[0].checks.filter((c) =>
+    c.check.startsWith("noncompliance_"),
   );
   assert.deepEqual(
-    checks.map(c => c.status),
-    ['consistent', 'consistent', 'consistent'],
+    checks.map((c) => c.status),
+    ["consistent", "consistent", "consistent"],
   );
   assert.ok(proofs.length >= 3);
 });
 
-test('the work requirement checks do not apply in a territory', () => {
-  for (const territory of ['PR', 'GU', 'AS', 'MP', 'VI'])
+test("the work requirement checks do not apply in a territory", () => {
+  for (const territory of ["PR", "GU", "AS", "MP", "VI"])
     for (const check of [
-      'noncompliance_data_check',
-      'noncompliance_response_period',
-      'noncompliance_other_bases',
+      "noncompliance_data_check",
+      "noncompliance_response_period",
+      "noncompliance_other_bases",
     ])
       assert.equal(
-        find(review({}, '2027-03-01', territory), check).status,
-        'not_applicable',
+        find(review({}, "2027-03-01", territory), check).status,
+        "not_applicable",
         `${territory} ${check}`,
       );
   assert.equal(
-    find(review({}, '2027-03-01', 'MD'), 'noncompliance_data_check').status,
-    'consistent',
+    find(review({}, "2027-03-01", "MD"), "noncompliance_data_check").status,
+    "consistent",
   );
 });

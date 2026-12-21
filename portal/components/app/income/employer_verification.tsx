@@ -9,12 +9,12 @@
  * Data handled: the consenting person's name, the kind, purpose and recipient of each consent, consent dates and wording, employer names, request wording and amounts; nothing is kept in the browser. Nothing is sent from here.
  * Access: anyone who can open the case sees it; the buttons that record something need doc:verify. The server enforces both.
  */
-import {safely} from '@/lib/safely';
-import {useRef, useState} from 'react';
-import {toast} from 'sonner';
-import {api, has, errText, money, todayYmd} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { safely } from "@/lib/safely";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { api, has, errText, money, todayYmd } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +22,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
   Actions,
   AreaField,
@@ -31,29 +31,29 @@ import {
   PickField,
   TextField,
   useCheck,
-} from '@/components/app/form';
-import {Chip, Empty, ErrorBox, Loading} from '@/components/app/bits';
+} from "@/components/app/form";
+import { Chip, Empty, ErrorBox, Loading } from "@/components/app/bits";
 
 const err = (e: unknown) => toast.error(errText(e));
 const today = () => todayYmd();
 const METHODS = [
-  {value: 'written', label: 'In writing'},
-  {value: 'verbal', label: 'Spoken'},
-  {value: 'electronic', label: 'Electronic'},
+  { value: "written", label: "In writing" },
+  { value: "verbal", label: "Spoken" },
+  { value: "electronic", label: "Electronic" },
 ];
-type Kind = 'use' | 'disclose';
+type Kind = "use" | "disclose";
 const KINDS = [
   {
-    value: 'disclose',
-    label: 'To disclose: give the information to someone else',
+    value: "disclose",
+    label: "To disclose: give the information to someone else",
   },
-  {value: 'use', label: 'To use: the agency uses the information itself'},
+  { value: "use", label: "To use: the agency uses the information itself" },
 ];
 const CHANNELS = [
-  {value: 'mail', label: 'Mail'},
-  {value: 'email', label: 'Email'},
-  {value: 'portal', label: 'Employer portal'},
-  {value: 'phone', label: 'Phone'},
+  { value: "mail", label: "Mail" },
+  { value: "email", label: "Email" },
+  { value: "portal", label: "Employer portal" },
+  { value: "phone", label: "Phone" },
 ];
 
 interface EmployerRequest {
@@ -97,36 +97,36 @@ function Response({
 }) {
   const [f, setF] = useState({
     on: today(),
-    amount: '',
-    note: '',
+    amount: "",
+    note: "",
     none: false,
   });
   const save = async () => {
     try {
       await api(
-        'POST',
+        "POST",
         `/api/cases/${caseId}/employer-verification/requests/${r.id}/response`,
         {
           answeredOn: f.on,
           noAnswer: f.none,
-          ...(f.amount !== '' && !f.none
-            ? {amountCents: Math.round(Number(f.amount) * 100)}
+          ...(f.amount !== "" && !f.none
+            ? { amountCents: Math.round(Number(f.amount) * 100) }
             : {}),
-          ...(f.note ? {note: f.note} : {}),
+          ...(f.note ? { note: f.note } : {}),
         },
       );
-      toast.success('Answer logged');
+      toast.success("Answer logged");
       done();
     } catch (e) {
       err(e);
     }
   };
   const chk = useCheck([
-    ['on', /^\d{4}-\d{2}-\d{2}$/.test(f.on), 'Write the date like 2026-10-14'],
+    ["on", /^\d{4}-\d{2}-\d{2}$/.test(f.on), "Write the date like 2026-10-14"],
     [
-      'amt',
-      f.none || f.amount === '' || !Number.isNaN(Number(f.amount)),
-      'Enter the amount in dollars',
+      "amt",
+      f.none || f.amount === "" || !Number.isNaN(Number(f.amount)),
+      "Enter the amount in dollars",
     ],
   ]);
   return (
@@ -134,30 +134,30 @@ function Response({
       <div className="flex flex-wrap items-end gap-3">
         <TextField
           label="Date of the answer"
-          id={chk.id('on')}
-          error={chk.err('on')}
+          id={chk.id("on")}
+          error={chk.err("on")}
           value={f.on}
-          onChange={e => setF({...f, on: e.target.value})}
+          onChange={(e) => setF({ ...f, on: e.target.value })}
         />
         <TextField
           label="Monthly amount the employer gave, in dollars"
           inputMode="decimal"
-          id={chk.id('amt')}
-          error={chk.err('amt')}
+          id={chk.id("amt")}
+          error={chk.err("amt")}
           disabled={f.none}
           value={f.amount}
-          onChange={e => setF({...f, amount: e.target.value})}
+          onChange={(e) => setF({ ...f, amount: e.target.value })}
         />
         <TextField
           label="Note"
           optional
           value={f.note}
-          onChange={e => setF({...f, note: e.target.value})}
+          onChange={(e) => setF({ ...f, note: e.target.value })}
         />
         <CheckRow
           label="The employer did not answer"
           checked={f.none}
-          onChange={v => setF({...f, none: v})}
+          onChange={(v) => setF({ ...f, none: v })}
         />
         <Actions>
           <Button size="sm" type="submit">
@@ -178,63 +178,63 @@ export function EmployerVerification({
   onChange: () => void;
 }) {
   const ev = useApi<EmployerData>(`/api/cases/${caseId}/employer-verification`);
-  const inc = useApi<{lines: {id: string; label: string}[]}>(
+  const inc = useApi<{ lines: { id: string; label: string }[] }>(
     `/api/cases/${caseId}/income`,
   );
-  const can = has('doc:verify');
+  const can = has("doc:verify");
   const [c, setC] = useState({
-    personName: '',
-    kind: 'disclose' as Kind,
-    purpose: '',
-    recipient: '',
-    method: 'written',
+    personName: "",
+    kind: "disclose" as Kind,
+    purpose: "",
+    recipient: "",
+    method: "written",
     givenOn: today(),
-    expiresOn: '',
+    expiresOn: "",
   });
   const [rq, setRq] = useState({
-    incomeId: '',
-    consentId: '',
-    employerName: '',
-    channel: 'mail',
+    incomeId: "",
+    consentId: "",
+    employerName: "",
+    channel: "mail",
     sentOn: today(),
-    body: '',
+    body: "",
   });
   const [open, setOpen] = useState<string | null>(null);
   const [wd, setWd] = useState<string | null>(null);
   // The withdraw dialog opens from a list button, not a DialogTrigger, so focus goes back to that button by hand when the dialog closes (WCAG 2.2 2.4.3).
   const wdFrom = useRef<HTMLButtonElement | null>(null);
-  const [wdNote, setWdNote] = useState('');
+  const [wdNote, setWdNote] = useState("");
   const [tryWd, setTryWd] = useState(false);
   const cChk = useCheck([
     [
-      'person',
+      "person",
       c.personName.trim().length >= 2,
-      'Write the name of the person who agreed',
+      "Write the name of the person who agreed",
     ],
     [
-      'purpose',
+      "purpose",
       c.purpose.trim().length >= 3,
-      'Write what the information is for',
+      "Write what the information is for",
     ],
     [
-      'recipient',
-      c.kind === 'use' || c.recipient.trim().length >= 2,
-      'Write who will get the information',
+      "recipient",
+      c.kind === "use" || c.recipient.trim().length >= 2,
+      "Write who will get the information",
     ],
     [
-      'given',
+      "given",
       /^\d{4}-\d{2}-\d{2}$/.test(c.givenOn),
-      'Write the date like 2026-10-14',
+      "Write the date like 2026-10-14",
     ],
   ]);
   const rChk = useCheck([
-    ['income', !!rq.incomeId, 'Choose the income line'],
-    ['consent', !!rq.consentId, 'Choose the consent'],
-    ['employer', rq.employerName.trim().length >= 2, 'Write the employer name'],
+    ["income", !!rq.incomeId, "Choose the income line"],
+    ["consent", !!rq.consentId, "Choose the consent"],
+    ["employer", rq.employerName.trim().length >= 2, "Write the employer name"],
     [
-      'sent',
+      "sent",
       /^\d{4}-\d{2}-\d{2}$/.test(rq.sentOn),
-      'Write the date like 2026-10-14',
+      "Write the date like 2026-10-14",
     ],
   ]);
   if (ev.loading || inc.loading) return <Loading />;
@@ -255,21 +255,21 @@ export function EmployerVerification({
     );
   // Only a consent to disclose lets the agency give information to an employer.
   const live = d.consents.filter(
-    x => x.kind === 'disclose' && x.status === 'active' && !x.expired,
+    (x) => x.kind === "disclose" && x.status === "active" && !x.expired,
   );
   const consent = async () => {
     try {
-      await api('POST', `/api/cases/${caseId}/employer-verification/consents`, {
+      await api("POST", `/api/cases/${caseId}/employer-verification/consents`, {
         personName: c.personName.trim(),
         kind: c.kind,
         purpose: c.purpose.trim(),
-        ...(c.kind === 'disclose' ? {recipient: c.recipient.trim()} : {}),
+        ...(c.kind === "disclose" ? { recipient: c.recipient.trim() } : {}),
         method: c.method,
         givenOn: c.givenOn,
-        ...(c.expiresOn ? {expiresOn: c.expiresOn} : {}),
+        ...(c.expiresOn ? { expiresOn: c.expiresOn } : {}),
       });
-      setC({...c, personName: '', purpose: '', recipient: '', expiresOn: ''});
-      toast.success('Consent recorded');
+      setC({ ...c, personName: "", purpose: "", recipient: "", expiresOn: "" });
+      toast.success("Consent recorded");
       void ev.reload();
     } catch (e) {
       err(e);
@@ -279,12 +279,12 @@ export function EmployerVerification({
     if (!wd) return;
     try {
       await api(
-        'POST',
+        "POST",
         `/api/cases/${caseId}/employer-verification/consents/${wd}/withdraw`,
-        {note: wdNote.trim()},
+        { note: wdNote.trim() },
       );
       setWd(null);
-      setWdNote('');
+      setWdNote("");
       void ev.reload();
     } catch (e) {
       err(e);
@@ -292,8 +292,8 @@ export function EmployerVerification({
   };
   const draft = async () => {
     try {
-      const r = await api<{body: string}>(
-        'POST',
+      const r = await api<{ body: string }>(
+        "POST",
         `/api/cases/${caseId}/employer-verification/draft`,
         {
           incomeId: rq.incomeId,
@@ -301,23 +301,23 @@ export function EmployerVerification({
           employerName: rq.employerName.trim(),
         },
       );
-      setRq({...rq, body: r.body});
+      setRq({ ...rq, body: r.body });
     } catch (e) {
       err(e);
     }
   };
   const log = async () => {
     try {
-      await api('POST', `/api/cases/${caseId}/employer-verification/requests`, {
+      await api("POST", `/api/cases/${caseId}/employer-verification/requests`, {
         incomeId: rq.incomeId,
         consentId: rq.consentId,
         employerName: rq.employerName.trim(),
         channel: rq.channel,
         sentOn: rq.sentOn,
-        ...(rq.body ? {letterBody: rq.body} : {}),
+        ...(rq.body ? { letterBody: rq.body } : {}),
       });
-      setRq({...rq, body: '', employerName: ''});
-      toast.success('Request logged');
+      setRq({ ...rq, body: "", employerName: "" });
+      toast.success("Request logged");
       reloadAll();
     } catch (e) {
       err(e);
@@ -332,38 +332,38 @@ export function EmployerVerification({
         {!d.consents.length ? (
           <p className="text-sm text-muted-foreground">
             No consent is recorded for this case.
-            {can ? ' Record one with the form below.' : ''}
+            {can ? " Record one with the form below." : ""}
           </p>
         ) : (
           <ul className="divide-y text-sm">
-            {d.consents.map(x => (
+            {d.consents.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center gap-2 py-2">
                 <span>
-                  {x.personName},{' '}
-                  {x.kind === 'disclose'
-                    ? `to disclose to ${x.recipient ?? ''}`
-                    : 'to use'}
+                  {x.personName},{" "}
+                  {x.kind === "disclose"
+                    ? `to disclose to ${x.recipient ?? ""}`
+                    : "to use"}
                   . For: {x.purpose}. Given {x.givenOn}, runs out {x.expiresOn}.
                 </span>
-                <Chip tone={x.status === 'active' && !x.expired ? 'ok' : 'bad'}>
-                  {x.status === 'withdrawn'
-                    ? 'Withdrawn'
+                <Chip tone={x.status === "active" && !x.expired ? "ok" : "bad"}>
+                  {x.status === "withdrawn"
+                    ? "Withdrawn"
                     : x.expired
-                      ? 'Ran out'
-                      : 'Active'}
+                      ? "Ran out"
+                      : "Active"}
                 </Chip>
-                {can && x.status === 'active' && (
+                {can && x.status === "active" && (
                   <Button
                     variant="link"
                     size="sm"
-                    onClick={e => {
+                    onClick={(e) => {
                       wdFrom.current = e.currentTarget;
                       setWd(x.id);
                     }}
                   >
                     Withdraw this consent
                     <span className="sr-only">
-                      {' '}
+                      {" "}
                       from {x.personName}, given {x.givenOn}
                     </span>
                   </Button>
@@ -377,54 +377,54 @@ export function EmployerVerification({
             <div className="mt-2 grid max-w-xl gap-3">
               <TextField
                 label="Person who agreed"
-                id={cChk.id('person')}
-                error={cChk.err('person')}
+                id={cChk.id("person")}
+                error={cChk.err("person")}
                 value={c.personName}
-                onChange={e => setC({...c, personName: e.target.value})}
+                onChange={(e) => setC({ ...c, personName: e.target.value })}
               />
               <PickField
                 label="Kind of consent"
                 value={c.kind}
-                onChange={v => setC({...c, kind: v as Kind})}
+                onChange={(v) => setC({ ...c, kind: v as Kind })}
                 options={KINDS}
               />
               <TextField
                 label="What the information is for"
-                id={cChk.id('purpose')}
-                error={cChk.err('purpose')}
+                id={cChk.id("purpose")}
+                error={cChk.err("purpose")}
                 value={c.purpose}
-                onChange={e => setC({...c, purpose: e.target.value})}
+                onChange={(e) => setC({ ...c, purpose: e.target.value })}
               />
-              {c.kind === 'disclose' && (
+              {c.kind === "disclose" && (
                 <TextField
                   label="Who gets the information"
                   hint="For example, the employer's name"
-                  id={cChk.id('recipient')}
-                  error={cChk.err('recipient')}
+                  id={cChk.id("recipient")}
+                  error={cChk.err("recipient")}
                   value={c.recipient}
-                  onChange={e => setC({...c, recipient: e.target.value})}
+                  onChange={(e) => setC({ ...c, recipient: e.target.value })}
                 />
               )}
               <PickField
                 label="How consent was given"
                 value={c.method}
-                onChange={v => setC({...c, method: v})}
+                onChange={(v) => setC({ ...c, method: v })}
                 options={METHODS}
               />
               <TextField
                 label="Date given"
                 hint="For example 2026-10-14"
-                id={cChk.id('given')}
-                error={cChk.err('given')}
+                id={cChk.id("given")}
+                error={cChk.err("given")}
                 value={c.givenOn}
-                onChange={e => setC({...c, givenOn: e.target.value})}
+                onChange={(e) => setC({ ...c, givenOn: e.target.value })}
               />
               <TextField
                 label="Runs out on"
                 optional
                 hint="For example 2027-10-14. Leave it empty to end one year after the date given."
                 value={c.expiresOn}
-                onChange={e => setC({...c, expiresOn: e.target.value})}
+                onChange={(e) => setC({ ...c, expiresOn: e.target.value })}
               />
             </div>
             <section
@@ -470,46 +470,48 @@ export function EmployerVerification({
               <div className="grid max-w-xl gap-3">
                 <PickField
                   label="Income line"
-                  id={rChk.id('income')}
-                  error={rChk.err('income')}
+                  id={rChk.id("income")}
+                  error={rChk.err("income")}
                   value={rq.incomeId}
-                  onChange={v => setRq({...rq, incomeId: v})}
-                  options={inc.data!.lines.map(l => ({
+                  onChange={(v) => setRq({ ...rq, incomeId: v })}
+                  options={inc.data!.lines.map((l) => ({
                     value: l.id,
                     label: l.label,
                   }))}
                 />
                 <PickField
                   label="Consent"
-                  id={rChk.id('consent')}
-                  error={rChk.err('consent')}
+                  id={rChk.id("consent")}
+                  error={rChk.err("consent")}
                   value={rq.consentId}
-                  onChange={v => setRq({...rq, consentId: v})}
-                  options={live.map(x => ({
+                  onChange={(v) => setRq({ ...rq, consentId: v })}
+                  options={live.map((x) => ({
                     value: x.id,
-                    label: `${x.personName}, to ${x.recipient ?? ''}`,
+                    label: `${x.personName}, to ${x.recipient ?? ""}`,
                   }))}
                 />
                 <TextField
                   label="Employer"
-                  id={rChk.id('employer')}
-                  error={rChk.err('employer')}
+                  id={rChk.id("employer")}
+                  error={rChk.err("employer")}
                   value={rq.employerName}
-                  onChange={e => setRq({...rq, employerName: e.target.value})}
+                  onChange={(e) =>
+                    setRq({ ...rq, employerName: e.target.value })
+                  }
                 />
                 <PickField
                   label="Sent by"
                   value={rq.channel}
-                  onChange={v => setRq({...rq, channel: v})}
+                  onChange={(v) => setRq({ ...rq, channel: v })}
                   options={CHANNELS}
                 />
                 <TextField
                   label="Date sent"
                   hint="For example 2026-10-14"
-                  id={rChk.id('sent')}
-                  error={rChk.err('sent')}
+                  id={rChk.id("sent")}
+                  error={rChk.err("sent")}
                   value={rq.sentOn}
-                  onChange={e => setRq({...rq, sentOn: e.target.value})}
+                  onChange={(e) => setRq({ ...rq, sentOn: e.target.value })}
                 />
               </div>
               <AreaField
@@ -518,10 +520,10 @@ export function EmployerVerification({
                 hint={
                   d.wordingSet
                     ? "Choose Draft the wording to fill this from your agency's text, then edit it if you need to."
-                    : 'Your agency has not entered request wording yet, so there is nothing to draft from.'
+                    : "Your agency has not entered request wording yet, so there is nothing to draft from."
                 }
                 value={rq.body}
-                onChange={e => setRq({...rq, body: e.target.value})}
+                onChange={(e) => setRq({ ...rq, body: e.target.value })}
               />
               <Actions>
                 <Button
@@ -532,7 +534,7 @@ export function EmployerVerification({
                     ready
                       ? draft()
                       : toast.error(
-                          'Choose an income line and a consent, and write the employer, first.',
+                          "Choose an income line and a consent, and write the employer, first.",
                         ),
                   )}
                 >
@@ -556,37 +558,37 @@ export function EmployerVerification({
           </p>
         ) : (
           <ul className="divide-y text-sm">
-            {d.requests.map(r => (
+            {d.requests.map((r) => (
               <li key={r.id} className="py-2">
                 <div>
-                  {r.employerName}, for {r.incomeLabel}, sent {r.sentOn}{' '}
+                  {r.employerName}, for {r.incomeLabel}, sent {r.sentOn}{" "}
                   <Chip
                     tone={
-                      r.status === 'answered'
-                        ? 'ok'
-                        : r.status === 'no_answer'
-                          ? 'bad'
-                          : 'warn'
+                      r.status === "answered"
+                        ? "ok"
+                        : r.status === "no_answer"
+                          ? "bad"
+                          : "warn"
                     }
                   >
-                    {r.status === 'answered'
-                      ? 'Answered'
-                      : r.status === 'no_answer'
-                        ? 'No answer'
-                        : 'Waiting for an answer'}
+                    {r.status === "answered"
+                      ? "Answered"
+                      : r.status === "no_answer"
+                        ? "No answer"
+                        : "Waiting for an answer"}
                   </Chip>
                 </div>
-                {r.status === 'answered' && (
+                {r.status === "answered" && (
                   <div>
                     Answered {r.answeredOn}
                     {r.responseAmountCents !== null &&
                     r.responseAmountCents !== undefined
                       ? `: ${money(r.responseAmountCents)} a month`
-                      : ''}
-                    {r.responseNote ? `. ${r.responseNote}` : ''}
+                      : ""}
+                    {r.responseNote ? `. ${r.responseNote}` : ""}
                   </div>
                 )}
-                {r.status === 'sent' &&
+                {r.status === "sent" &&
                   can &&
                   (open === r.id ? (
                     <Response
@@ -605,7 +607,7 @@ export function EmployerVerification({
                     >
                       Log the answer
                       <span className="sr-only">
-                        {' '}
+                        {" "}
                         from {r.employerName}, sent {r.sentOn}
                       </span>
                     </Button>
@@ -617,16 +619,16 @@ export function EmployerVerification({
       </div>
       <Dialog
         open={wd !== null}
-        onOpenChange={o => {
+        onOpenChange={(o) => {
           if (!o) {
             setWd(null);
-            setWdNote('');
+            setWdNote("");
             setTryWd(false);
           }
         }}
       >
         <DialogContent
-          onCloseAutoFocus={e => {
+          onCloseAutoFocus={(e) => {
             if (wdFrom.current?.isConnected) {
               e.preventDefault();
               wdFrom.current.focus();
@@ -645,19 +647,19 @@ export function EmployerVerification({
             hint="Write at least 5 characters."
             error={
               tryWd && wdNote.trim().length < 5
-                ? 'Write at least 5 characters.'
+                ? "Write at least 5 characters."
                 : undefined
             }
             rows={3}
             value={wdNote}
-            onChange={e => setWdNote(e.target.value)}
+            onChange={(e) => setWdNote(e.target.value)}
           />
           <DialogFooter>
             <Button
               variant="outline"
               onClick={() => {
                 setWd(null);
-                setWdNote('');
+                setWdNote("");
               }}
             >
               Close without saving

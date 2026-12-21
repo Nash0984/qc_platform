@@ -9,26 +9,26 @@
  * Access: none - pure display-message mapping.
  */
 export function passkeyProblem(e: unknown, embedded: boolean): Error {
-  const name = e instanceof Error ? e.name : '';
-  if (name === 'NotAllowedError' || name === 'AbortError')
+  const name = e instanceof Error ? e.name : "";
+  if (name === "NotAllowedError" || name === "AbortError")
     return new Error(
       embedded
-        ? 'The browser did not complete the passkey request. Embedded previews can block passkeys. Open this app in a new tab and try again with the device or password manager that holds your passkey.'
-        : 'The passkey request was cancelled, timed out, or no matching passkey was available. Try again with the device or password manager where you saved it, using the same app address.',
+        ? "The browser did not complete the passkey request. Embedded previews can block passkeys. Open this app in a new tab and try again with the device or password manager that holds your passkey."
+        : "The passkey request was cancelled, timed out, or no matching passkey was available. Try again with the device or password manager where you saved it, using the same app address.",
     );
-  if (name === 'InvalidStateError')
+  if (name === "InvalidStateError")
     return new Error(
-      'This passkey or security key is already set up for your account. Use it to sign in, or choose a different one.',
+      "This passkey or security key is already set up for your account. Use it to sign in, or choose a different one.",
     );
-  if (name === 'SecurityError')
+  if (name === "SecurityError")
     return new Error(
-      'Your browser would not use a passkey at this web address. Open the platform at its usual web address and try again. If it still fails, ask the platform team.',
+      "Your browser would not use a passkey at this web address. Open the platform at its usual web address and try again. If it still fails, ask the platform team.",
     );
-  if (name === 'NotSupportedError')
+  if (name === "NotSupportedError")
     return new Error(
-      'This browser cannot use passkeys or security keys. Use a current version of Chrome, Edge, Firefox or Safari.',
+      "This browser cannot use passkeys or security keys. Use a current version of Chrome, Edge, Firefox or Safari.",
     );
   return new Error(
-    'The passkey or security key step did not work. Try again. If it keeps failing, ask the platform team.',
+    "The passkey or security key step did not work. Try again. If it keeps failing, ask the platform team.",
   );
 }

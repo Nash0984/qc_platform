@@ -9,86 +9,86 @@
  * Data handled: isolated test records and fabricated finding, contact and document text; the PDF is read in memory and not written to disk.
  * Access: enforced by CaseService and DocumentService; the tests run as the assigned reviewer and as a reviewer without the case.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {inflateSync} from 'node:zlib';
-import {q} from '../server/db/client.js';
-import {apiEnv} from './support.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import {CaseFileService} from '../server/domain/case_file.js';
-import {DocumentService} from '../server/domain/documents/service.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { inflateSync } from "node:zlib";
+import { q } from "../server/db/client.js";
+import { apiEnv } from "./support.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import { CaseFileService } from "../server/domain/case_file.js";
+import { DocumentService } from "../server/domain/documents/service.js";
 
 /** The text a PDF draws: every compressed page stream is opened and the strings of its text-show operators are joined, one line per operator. */
 function pdfText(pdf: Buffer): string {
   const out: string[] = [];
   let at = 0;
   for (;;) {
-    const s = pdf.indexOf('stream\n', at);
+    const s = pdf.indexOf("stream\n", at);
     if (s < 0) break;
-    const e = pdf.indexOf('endstream', s);
+    const e = pdf.indexOf("endstream", s);
     const body = pdf.subarray(s + 7, e);
     at = e + 9;
     let txt: string;
     try {
-      txt = inflateSync(body).toString('latin1');
+      txt = inflateSync(body).toString("latin1");
     } catch {
       continue;
     }
     for (const m of txt.matchAll(
       /\[((?:<[0-9a-f]*>|-?[\d.]+|\s)*)\]\s*TJ|<([0-9a-f]*)>\s*Tj/g,
     )) {
-      const hex = [...(m[1] ?? m[2] ?? '').matchAll(/<([0-9a-f]*)>/g)]
-        .map(h => h[1])
-        .join('');
+      const hex = [...(m[1] ?? m[2] ?? "").matchAll(/<([0-9a-f]*)>/g)]
+        .map((h) => h[1])
+        .join("");
       out.push(
         Buffer.from(
           m[2] !== undefined && m[1] === undefined ? m[2] : hex,
-          'hex',
-        ).toString('latin1'),
+          "hex",
+        ).toString("latin1"),
       );
     }
   }
-  return out.join('\n');
+  return out.join("\n");
 }
 
-const PDF = (s = 'a') => Buffer.from(`%PDF-1.4 ${s}`).toString('base64');
+const PDF = (s = "a") => Buffer.from(`%PDF-1.4 ${s}`).toString("base64");
 
 async function world() {
   const e = await apiEnv();
   const scenario = await createCaseEligibilityScenario(e);
-  const docs = new DocumentService(e.db, e.cfg, e.audit, () => '2026-10-14');
+  const docs = new DocumentService(e.db, e.cfg, e.audit, () => "2026-10-14");
   const file = new CaseFileService(e.db, e.cfg, e.audit, e.svc, docs);
   const rev = await e.auth.principalOf(scenario.ids.reviewerOne, 2, new Date());
   const mine = (await e.svc.list(rev))[0];
-  return {...e, docs, file, rev, mine};
+  return { ...e, docs, file, rev, mine };
 }
 
-test('DB-10.1: the PDF holds the findings, contacts and document list of the case, with the case number and a not-complete stamp', async () => {
+test("DB-10.1: the PDF holds the findings, contacts and document list of the case, with the case number and a not-complete stamp", async () => {
   const w = await world();
   await w.svc.addContact(
     w.rev,
     w.mine.id,
-    'Phone call',
-    'Employer payroll confirmed 38 hours a week',
+    "Phone call",
+    "Employer payroll confirmed 38 hours a week",
   );
   await w.svc.addContact(
     w.rev,
     w.mine.id,
-    'State system record',
-    'Wage match for September',
+    "State system record",
+    "Wage match for September",
   );
   await w.docs.upload(w.rev, w.mine.id, {
-    docType: 'PAYSTUB',
-    title: 'September pay stub',
-    fileName: 'stub.pdf',
-    mediaType: 'application/pdf',
+    docType: "PAYSTUB",
+    title: "September pay stub",
+    fileName: "stub.pdf",
+    mediaType: "application/pdf",
     contentBase64: PDF(),
-    periodEnd: '2026-10-01',
+    periodEnd: "2026-10-01",
   });
   const row = (
-    await q<{data: string; version: number}>(
+    await q<{ data: string; version: number }>(
       w.db,
-      'SELECT data, version FROM cases WHERE id=$1',
+      "SELECT data, version FROM cases WHERE id=$1",
       [w.mine.id],
     )
   )[0];
@@ -103,18 +103,18 @@ test('DB-10.1: the PDF holds the findings, contacts and document list of the cas
       discovery: 1,
       verified: 1,
       occurrence: 1,
-      note: 'Hours were under reported',
+      note: "Hours were under reported",
     },
   ];
   // error_amount is stored in whole cents, like every amount in the API.
-  await w.db.query('UPDATE cases SET data=$2, error_amount=12345 WHERE id=$1', [
+  await w.db.query("UPDATE cases SET data=$2, error_amount=12345 WHERE id=$1", [
     w.mine.id,
     JSON.stringify(d),
   ]);
 
   const out = await w.file.pdf(w.rev, w.mine.id);
   assert.equal(out.fileName, `case-file-${w.mine.reviewNo}.pdf`);
-  assert.equal(out.bytes.subarray(0, 5).toString(), '%PDF-');
+  assert.equal(out.bytes.subarray(0, 5).toString(), "%PDF-");
   const text = pdfText(out.bytes);
   // Findings
   assert.match(text, /Findings/);
@@ -132,11 +132,11 @@ test('DB-10.1: the PDF holds the findings, contacts and document list of the cas
   // The case, and the stamp for a case not yet cleared
   assert.ok(text.includes(w.mine.reviewNo));
   assert.match(text, /NOT COMPLETE/);
-  assert.equal(text.includes('No findings recorded'), false);
-  assert.equal(text.includes('No contacts recorded'), false);
-  assert.equal(text.includes('No documents stored'), false);
+  assert.equal(text.includes("No findings recorded"), false);
+  assert.equal(text.includes("No contacts recorded"), false);
+  assert.equal(text.includes("No documents stored"), false);
   // The print is audited.
-  const logged = await q<{detail: string}>(
+  const logged = await q<{ detail: string }>(
     w.db,
     "SELECT detail FROM audit_log WHERE action='case.file.print' AND resource_id=$1",
     [w.mine.id],

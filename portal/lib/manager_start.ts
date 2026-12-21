@@ -8,7 +8,7 @@
  * Data handled: case ids, review numbers, stage numbers, due dates, reviewer ids and a supervisor's return comment, as already sent to the signed-in supervisor. Nothing is stored.
  * Access: none - pure computation. The server already limits GET /api/cases to the supervisor's unit and the pool of cases with no reviewer, which all supervisors share (server/policy/permissions.ts, unitOrOwnRead); this code only groups and sorts that list. The case summary has no unit field, so this code cannot and does not filter by unit.
  */
-import {earliestFirst, isReturned} from './reviewer_start.js';
+import { earliestFirst, isReturned } from "./reviewer_start.js";
 
 /** The case fields the manager start page reads. The portal's `Case` fits this. */
 export interface UnitCase {
@@ -53,13 +53,13 @@ export function groupUnitWork<T extends UnitCase>(
   cases: readonly T[],
   marks: UnitMarks,
 ): UnitWork<T> {
-  const open = earliestFirst(cases.filter(c => c.stage < marks.cleared));
-  const work = open.filter(c => c.stage < marks.supervisory_review);
+  const open = earliestFirst(cases.filter((c) => c.stage < marks.cleared));
+  const work = open.filter((c) => c.stage < marks.supervisory_review);
   return {
-    unassigned: work.filter(c => !c.reviewerId),
-    assigned: work.filter(c => !!c.reviewerId && !isReturned(c)),
-    returned: work.filter(c => !!c.reviewerId && isReturned(c)),
+    unassigned: work.filter((c) => !c.reviewerId),
+    assigned: work.filter((c) => !!c.reviewerId && !isReturned(c)),
+    returned: work.filter((c) => !!c.reviewerId && isReturned(c)),
     open,
-    atReview: open.filter(c => c.stage >= marks.supervisory_review),
+    atReview: open.filter((c) => c.stage >= marks.supervisory_review),
   };
 }

@@ -10,10 +10,10 @@
  */
 /** true/false/null and numbers are typed; anything else is text. */
 export function parseFactValue(raw: string): number | boolean | string | null {
-  if (raw === 'true') return true;
-  if (raw === 'false') return false;
-  if (raw === 'null') return null;
-  return raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : raw;
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  if (raw === "null") return null;
+  return raw !== "" && Number.isFinite(Number(raw)) ? Number(raw) : raw;
 }
 
 /** "earned=120000" per line. */
@@ -24,11 +24,11 @@ export function parseFacts(text: string): {
   const facts: Record<string, number | boolean | string | null> = {};
   const errors: string[] = [];
   text
-    .split('\n')
-    .map(l => l.trim())
-    .filter(l => l && !l.startsWith('#'))
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#"))
     .forEach((l, i) => {
-      const eq = l.indexOf('=');
+      const eq = l.indexOf("=");
       if (eq < 1) {
         errors.push(`Line ${i + 1}: write it as name=value`);
         return;
@@ -41,5 +41,5 @@ export function parseFacts(text: string): {
         configurable: true,
       });
     });
-  return {facts, errors};
+  return { facts, errors };
 }

@@ -9,23 +9,23 @@
  * Data handled: none; it starts the app on an empty in-memory database with the demonstration State and reads only the route table.
  * Access: run by a developer, the commit hook or CI from the repository root; needs write access to openapi.json (read only with --check) and no credentials.
  */
-import {randomBytes} from 'node:crypto';
-import {readFileSync, writeFileSync, existsSync} from 'node:fs';
-import prettier from 'prettier';
-import {buildApp} from '../server/app.js';
-import {loadStateConfig} from '../server/config.js';
-import {configureAgencyDatabase} from '../server/configure_agency.js';
-import {openLocalDb} from '../server/db/client.js';
-import {webRootFromEnv} from '../server/routes/web.js';
-import {comparePaths} from '../server/reference_data_storage/reference_manifest.js';
+import { randomBytes } from "node:crypto";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import prettier from "prettier";
+import { buildApp } from "../server/app.js";
+import { loadStateConfig } from "../server/config.js";
+import { configureAgencyDatabase } from "../server/configure_agency.js";
+import { openLocalDb } from "../server/db/client.js";
+import { webRootFromEnv } from "../server/routes/web.js";
+import { comparePaths } from "../server/reference_data_storage/reference_manifest.js";
 
-const OUT = 'openapi.json';
+const OUT = "openapi.json";
 interface Operation {
   tags?: string[];
   security?: unknown[];
   requestBody?: unknown;
   parameters?: unknown[];
-  responses?: Record<string, {content?: unknown} | undefined>;
+  responses?: Record<string, { content?: unknown } | undefined>;
 }
 interface Contract {
   openapi: string;
@@ -33,65 +33,65 @@ interface Contract {
   servers: unknown;
   security: unknown;
   paths: Record<string, Record<string, Operation | undefined>>;
-  components: {securitySchemes: Record<string, unknown>} & Record<
+  components: { securitySchemes: Record<string, unknown> } & Record<
     string,
     unknown
   >;
 }
-const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'query'] as const;
+const METHODS = ["get", "put", "post", "delete", "patch", "query"] as const;
 
 /** The contract as a State-neutral file: the serving deployment fills in its own name, contact and address (routes/api_docs.ts). */
 export async function buildContract(): Promise<Contract> {
   const db = await openLocalDb();
-  const cfg = loadStateConfig('demo');
+  const cfg = loadStateConfig("demo");
   await configureAgencyDatabase(db, cfg);
-  const {app} = await buildApp({
+  const { app } = await buildApp({
     db,
     cfg,
     key: randomBytes(32),
-    baseUrl: 'http://localhost:3999',
+    baseUrl: "http://localhost:3999",
     webRoot: webRootFromEnv(),
   });
   await app.ready();
   const doc = structuredClone(app.swagger()) as unknown as Contract;
   await app.close();
   await db.close();
-  doc.info.title = 'QC Platform API';
+  doc.info.title = "QC Platform API";
   doc.info.summary =
-    'The API for agency quality-control workflows across configured programs.';
-  doc.info.contact = {name: 'Applied Policy Systems LLC'};
+    "The API for agency quality-control workflows across configured programs.";
+  doc.info.contact = { name: "Applied Policy Systems LLC" };
   doc.servers = [
-    {url: '/', description: 'The agency deployment serving this file'},
+    { url: "/", description: "The agency deployment serving this file" },
   ];
   return doc;
 }
 
 export async function contractText(doc: Contract): Promise<string> {
   const repoStyle = await prettier.resolveConfig(OUT); // the repo's .prettierrc.json, so the file passes the format check
-  return prettier.format(JSON.stringify(doc), {...repoStyle, parser: 'json'});
+  return prettier.format(JSON.stringify(doc), { ...repoStyle, parser: "json" });
 }
 
 /** Operations by tag: how many there are, and how many declare a request schema and a reply schema. */
 export function coverage(doc: Contract) {
   const byTag = new Map<
     string,
-    {ops: number; request: number; reply: number}
+    { ops: number; request: number; reply: number }
   >();
   for (const item of Object.values(doc.paths ?? {}))
     for (const m of METHODS) {
       const op = item[m];
       if (!op) continue;
-      const tag = op.tags?.[0] ?? '(no tag)';
-      const t = byTag.get(tag) ?? {ops: 0, request: 0, reply: 0};
+      const tag = op.tags?.[0] ?? "(no tag)";
+      const t = byTag.get(tag) ?? { ops: 0, request: 0, reply: 0 };
       t.ops++;
       if (op.requestBody || (op.parameters ?? []).length) t.request++;
-      if (Object.values(op.responses ?? {}).some(r => r?.content)) t.reply++;
+      if (Object.values(op.responses ?? {}).some((r) => r?.content)) t.reply++;
       byTag.set(tag, t);
     }
   return byTag;
 }
 
-if (process.argv[1]?.endsWith('api_spec.ts')) {
+if (process.argv[1]?.endsWith("api_spec.ts")) {
   const doc = await buildContract();
   const text = await contractText(doc);
   let total = 0;
@@ -104,8 +104,8 @@ if (process.argv[1]?.endsWith('api_spec.ts')) {
     );
   }
   console.log(`api-spec: ${total} operations, OpenAPI ${doc.openapi}`);
-  if (process.argv.includes('--check')) {
-    const current = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
+  if (process.argv.includes("--check")) {
+    const current = existsSync(OUT) ? readFileSync(OUT, "utf8") : "";
     if (current !== text) {
       console.error(
         `api-spec: ${OUT} is out of date with the routes; run npm run api:spec and commit the result`,

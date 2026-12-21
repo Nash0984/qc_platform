@@ -8,26 +8,26 @@
  * Data handled: Free-text questions and the answers to them; the page warns not to enter a Social Security number and says it is removed before the question is stored. When a case is chosen, only dollar amounts and codes for that case are shown.
  * Access: Any signed-in user; case questions need access to the case; the administrator can turn the feature off.
  */
-import {safely} from '@/lib/safely';
-import {useEffect, useRef, useState} from 'react';
-import {api, errText, fmtD, type Case} from '@/lib/api';
-import {askPolicyStream as askStream} from '@/lib/policy_stream';
-import type {PolicyPassage as Passage} from '@/lib/policy_events';
-import {useApi} from '@/lib/hooks';
-import {PageHead, Banner, Chip, Loading} from '@/components/app/bits';
-import {Button} from '@/components/ui/button';
-import {Input} from '@/components/ui/input';
-import {Label} from '@/components/ui/label';
-import {Switch} from '@/components/ui/switch';
+import { safely } from "@/lib/safely";
+import { useEffect, useRef, useState } from "react";
+import { api, errText, fmtD, type Case } from "@/lib/api";
+import { askPolicyStream as askStream } from "@/lib/policy_stream";
+import type { PolicyPassage as Passage } from "@/lib/policy_events";
+import { useApi } from "@/lib/hooks";
+import { PageHead, Banner, Chip, Loading } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from '@/components/ui/sheet';
-import {toast} from 'sonner';
-import './policy_chat.css';
+} from "@/components/ui/sheet";
+import { toast } from "sonner";
+import "./policy_chat.css";
 
 interface Computed {
   id: string;
@@ -49,7 +49,7 @@ interface Turn {
   computed?: Computed[];
   auditHead?: string;
   decision?: string | null;
-  state: 'waiting' | 'sources' | 'done' | 'failed';
+  state: "waiting" | "sources" | "done" | "failed";
   problem?: string;
 }
 interface ThreadRow {
@@ -61,17 +61,17 @@ interface ThreadRow {
 interface Thread {
   id: string;
   caseId?: string | null;
-  exchanges: (Omit<Turn, 'key' | 'state' | 'id'> & {id: string})[];
+  exchanges: (Omit<Turn, "key" | "state" | "id"> & { id: string })[];
 }
 const SUGGESTIONS = [
-  'Which source supports this rule?',
-  'Explain this rule in plain language.',
-  'How is this case figure calculated?',
+  "Which source supports this rule?",
+  "Explain this rule in plain language.",
+  "How is this case figure calculated?",
 ];
-const DECISIONS: {key: 'used' | 'not_useful' | 'wrong'; label: string}[] = [
-  {key: 'used', label: 'Used it'},
-  {key: 'not_useful', label: 'Not useful'},
-  {key: 'wrong', label: 'Wrong'},
+const DECISIONS: { key: "used" | "not_useful" | "wrong"; label: string }[] = [
+  { key: "used", label: "Used it" },
+  { key: "not_useful", label: "Not useful" },
+  { key: "wrong", label: "Wrong" },
 ];
 
 /** One cited source as a numbered chip; it opens the whole quote in the side panel. */
@@ -89,13 +89,13 @@ function SourceChip({
       type="button"
       onClick={() => open(p)}
       title={p.label}
-      aria-label={`Source ${n}: ${p.label.split(' - ')[0]}`}
+      aria-label={`Source ${n}: ${p.label.split(" - ")[0]}`}
       className="pc-source-chip inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-left text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <span className="pc-source-number grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold">
         {n}
       </span>
-      <span className="pc-source-label">{p.label.split(' - ')[0]}</span>
+      <span className="pc-source-label">{p.label.split(" - ")[0]}</span>
     </button>
   );
 }
@@ -110,7 +110,7 @@ function Message({
   t: Turn;
   caseId?: string;
   open: (p: Passage) => void;
-  decide: (t: Turn, d: 'used' | 'not_useful' | 'wrong') => void;
+  decide: (t: Turn, d: "used" | "not_useful" | "wrong") => void;
   onCopy: (t: Turn) => void;
 }) {
   const hasSources = !!t.passages?.length;
@@ -125,22 +125,22 @@ function Message({
             PC
           </span>
           <span className="pc-assistant-name">Policy assistant</span>
-          {(t.state === 'waiting' || t.state === 'sources') && (
+          {(t.state === "waiting" || t.state === "sources") && (
             <span className="pc-live-label">
               <span className="pc-live-dot" aria-hidden="true" />
-              {t.state === 'waiting'
-                ? 'Finding rules and sources'
-                : 'Preparing a checked answer'}
+              {t.state === "waiting"
+                ? "Finding rules and sources"
+                : "Preparing a checked answer"}
             </span>
           )}
         </div>
         {t.rulesInForceOn && (
           <p className="pc-policy-date">
-            Policy date{' '}
+            Policy date{" "}
             <time dateTime={t.rulesInForceOn}>{t.rulesInForceOn}</time>
           </p>
         )}
-        {t.state === 'waiting' && (
+        {t.state === "waiting" && (
           <div
             className="pc-waiting flex items-center gap-2 text-sm"
             role="status"
@@ -152,14 +152,14 @@ function Message({
             Looking through the rules and sources…
           </div>
         )}
-        {t.state === 'failed' && (
+        {t.state === "failed" && (
           <Banner tone="bad">
             {t.problem?.length
               ? t.problem
-              : 'The question could not be answered. Try again.'}
+              : "The question could not be answered. Try again."}
           </Banner>
         )}
-        {(t.state === 'sources' || t.state === 'done') && (
+        {(t.state === "sources" || t.state === "done") && (
           <>
             {t.computed && t.computed.length > 0 && (
               <section
@@ -179,7 +179,7 @@ function Message({
                     <span>{t.computed.length} values</span>
                   </summary>
                   <dl className="grid gap-2 sm:grid-cols-2">
-                    {t.computed.map(c => (
+                    {t.computed.map((c) => (
                       <div key={c.id} className="pc-computed rounded-lg border">
                         <dt className="text-xs text-muted-foreground">
                           {c.label}
@@ -191,14 +191,14 @@ function Message({
                 </details>
               </section>
             )}
-            {t.state === 'sources' && (
+            {t.state === "sources" && (
               <p
                 className="pc-writing-status mb-2 text-sm text-muted-foreground"
                 role="status"
               >
                 {t.answer
-                  ? 'Checked answer saved. Showing it…'
-                  : `Found ${t.passages?.length ?? 0} ${t.passages?.length === 1 ? 'source' : 'sources'}. Checking the answer before showing it…`}
+                  ? "Checked answer saved. Showing it…"
+                  : `Found ${t.passages?.length ?? 0} ${t.passages?.length === 1 ? "source" : "sources"}. Checking the answer before showing it…`}
               </p>
             )}
             {hasSources && (
@@ -220,14 +220,14 @@ function Message({
                 {t.answer}
               </p>
             )}
-            {t.state === 'done' && t.mode === 'no_answer' && (
+            {t.state === "done" && t.mode === "no_answer" && (
               <p className="pc-advisory mb-3 text-sm">
                 The answer service failed, so no answer is shown. Try again
                 later, or ask your supervisor.
               </p>
             )}
-            {t.state === 'done' &&
-              t.mode !== 'no_answer' &&
+            {t.state === "done" &&
+              t.mode !== "no_answer" &&
               !t.answer &&
               !hasSources &&
               !t.computed?.length && (
@@ -236,30 +236,32 @@ function Message({
                   answered. Try other words, or ask your supervisor.
                 </p>
               )}
-            {t.state === 'done' &&
+            {t.state === "done" &&
               !t.answer &&
-              t.provider !== 'rules-engine' &&
+              t.provider !== "rules-engine" &&
               (hasSources || !!t.computed?.length) && (
                 <p className="pc-advisory mb-3 text-sm">
                   {t.modelRejected
-                    ? 'The drafted answer did not pass the checks, so only the sources are shown.'
-                    : 'Here is what the rules and sources say. No summary was written.'}
+                    ? "The drafted answer did not pass the checks, so only the sources are shown."
+                    : "Here is what the rules and sources say. No summary was written."}
                 </p>
               )}
-            {t.state === 'done' && (
+            {t.state === "done" && (
               <p className="sr-only" role="status" aria-live="polite">
-                {t.mode === 'model'
-                  ? 'The answer passed source and number checks and was saved for review. A person makes any case decision.'
-                  : t.provider === 'rules-engine'
-                    ? 'The deterministic rules advisory is ready for human review. It is not an eligibility decision.'
-                    : t.mode === 'no_answer'
-                      ? 'The answer service failed. No answer was shown.'
-                      : 'Cited sources are available. No summary was written.'}
+                {t.mode === "model"
+                  ? "The answer passed source and number checks and was saved for review. A person makes any case decision."
+                  : t.provider === "rules-engine"
+                    ? "The deterministic rules advisory is ready for human review. It is not an eligibility decision."
+                    : t.mode === "no_answer"
+                      ? "The answer service failed. No answer was shown."
+                      : "Cited sources are available. No summary was written."}
               </p>
             )}
-            {t.state === 'done' && t.provider === 'rules-engine' && caseId && (
+            {t.state === "done" && t.provider === "rules-engine" && caseId && (
               <p className="pc-advisory mb-3 text-sm">
-                {t.computed?.some(f => f.id.endsWith(':eligibility-result')) ? (
+                {t.computed?.some((f) =>
+                  f.id.endsWith(":eligibility-result"),
+                ) ? (
                   <a
                     className="underline"
                     href={`#/case/${caseId}?eligibility=${t.id}`}
@@ -273,30 +275,30 @@ function Message({
                 )}
               </p>
             )}
-            {t.state === 'done' && !!t.notCoveredBySources?.length && (
+            {t.state === "done" && !!t.notCoveredBySources?.length && (
               <p className="pc-advisory mb-3 text-sm">
-                No stored rule or source covers this part of your question:{' '}
-                {(t.notCoveredBySources ?? []).map(u => `"${u}"`).join(', ')}.
+                No stored rule or source covers this part of your question:{" "}
+                {(t.notCoveredBySources ?? []).map((u) => `"${u}"`).join(", ")}.
                 Ask your supervisor about it.
               </p>
             )}
-            {t.state === 'done' && (
+            {t.state === "done" && (
               <div className="pc-answer-meta flex flex-wrap items-center gap-2 text-sm">
-                <Chip tone={t.mode === 'model' ? 'info' : 'neutral'}>
-                  {t.mode === 'model'
-                    ? 'Drafted by the policy assistant. Check the sources.'
-                    : t.mode === 'no_answer'
-                      ? 'No answer'
-                      : t.provider === 'rules-engine'
-                        ? 'Advisory only'
-                        : 'Sources only'}
+                <Chip tone={t.mode === "model" ? "info" : "neutral"}>
+                  {t.mode === "model"
+                    ? "Drafted by the policy assistant. Check the sources."
+                    : t.mode === "no_answer"
+                      ? "No answer"
+                      : t.provider === "rules-engine"
+                        ? "Advisory only"
+                        : "Sources only"}
                 </Chip>
                 <span className="text-muted-foreground">Was this right?</span>
-                {DECISIONS.map(d => (
+                {DECISIONS.map((d) => (
                   <Button
                     key={d.key}
                     size="sm"
-                    variant={t.decision === d.key ? 'default' : 'outline'}
+                    variant={t.decision === d.key ? "default" : "outline"}
                     aria-pressed={t.decision === d.key}
                     onClick={() => decide(t, d.key)}
                   >
@@ -313,10 +315,10 @@ function Message({
                 </Button>
               </div>
             )}
-            {t.state === 'done' && t.auditHead && (
+            {t.state === "done" && t.auditHead && (
               <div className="pc-audit mt-2">
                 <p>
-                  Saved in the audit log (entry{' '}
+                  Saved in the audit log (entry{" "}
                   <span className="mono">{t.auditHead.slice(0, 12)}</span>).
                   Advice only: a person decides.
                 </p>
@@ -341,19 +343,19 @@ export default function PolicyChat({
 }: {
   embedded?: boolean;
   contextCaseId?: string;
-  sectionContext?: {section: string; title: string};
+  sectionContext?: { section: string; title: string };
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [threadId, setThreadId] = useState<string | undefined>();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const [caseId, setCaseId] = useState(contextCaseId ?? '');
-  const [policyDate, setPolicyDate] = useState('');
+  const [caseId, setCaseId] = useState(contextCaseId ?? "");
+  const [policyDate, setPolicyDate] = useState("");
   const [src, setSrc] = useState<Passage | null>(null);
   const [showList, setShowList] = useState(false);
   const [showLatest, setShowLatest] = useState(false);
   const [llmTarget, setLlmTarget] = useState<boolean | null>(null);
-  const [llmReason, setLlmReason] = useState('');
+  const [llmReason, setLlmReason] = useState("");
   const [savingLlm, setSavingLlm] = useState(false);
   const status = useApi<{
     enabled: boolean;
@@ -361,12 +363,12 @@ export default function PolicyChat({
     modelConfigured?: boolean;
     llmEnabled: boolean;
     canManageLlm: boolean;
-  }>('/api/policy-chat/status');
-  const threads = useApi<ThreadRow[]>('/api/policy-chat/threads', [
+  }>("/api/policy-chat/status");
+  const threads = useApi<ThreadRow[]>("/api/policy-chat/threads", [
     threadId,
     turns.length,
   ]);
-  const cases = useApi<Case[]>('/api/cases');
+  const cases = useApi<Case[]>("/api/cases");
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
@@ -378,7 +380,7 @@ export default function PolicyChat({
       if (followLatest.current && transcript.current)
         transcript.current.scrollTop = transcript.current.scrollHeight;
     } else if (followLatest.current) {
-      end.current?.scrollIntoView({behavior: 'auto', block: 'end'});
+      end.current?.scrollIntoView({ behavior: "auto", block: "end" });
     }
   }, [turns, embedded]);
   useEffect(() => {
@@ -390,40 +392,40 @@ export default function PolicyChat({
       followLatest.current = atLatest;
       setShowLatest(!atLatest);
     };
-    el.addEventListener('scroll', onScroll, {passive: true});
-    return () => el.removeEventListener('scroll', onScroll);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
   }, [embedded]);
   useEffect(() => {
     const el = box.current;
     if (el) {
-      el.style.height = 'auto';
-      el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+      el.style.height = "auto";
+      el.style.height = Math.min(el.scrollHeight, 200) + "px";
     }
   }, [q]);
   const off = status.data?.enabled === false;
   const prefix = sectionContext
     ? `About section ${sectionContext.section} ${sectionContext.title}: `
-    : '';
+    : "";
   const maxQuestion = Math.max(0, 1000 - prefix.length);
   const patch = (key: string, p: Partial<Turn>) =>
-    setTurns(all => all.map(t => (t.key === key ? {...t, ...p} : t)));
+    setTurns((all) => all.map((t) => (t.key === key ? { ...t, ...p } : t)));
   const saveLlmSwitch = async () => {
     if (llmTarget === null || llmTarget === status.data?.llmEnabled) return;
     if (llmReason.trim().length < 5) {
-      toast.error('Give a reason of at least five characters.');
+      toast.error("Give a reason of at least five characters.");
       return;
     }
     setSavingLlm(true);
     try {
-      await api('POST', '/api/llm/switch', {
+      await api("POST", "/api/llm/switch", {
         enabled: llmTarget,
         reason: llmReason.trim(),
       });
       setLlmTarget(null);
-      setLlmReason('');
+      setLlmReason("");
       await status.reload();
       toast.success(
-        llmTarget ? 'LLM assistance enabled.' : 'LLM assistance turned off.',
+        llmTarget ? "LLM assistance enabled." : "LLM assistance turned off.",
       );
     } catch (e) {
       toast.error(errText(e));
@@ -447,41 +449,45 @@ export default function PolicyChat({
     const key = crypto.randomUUID();
     followLatest.current = true;
     setShowLatest(false);
-    setQ('');
+    setQ("");
     setBusy(true);
-    setTurns(all => [...all, {key, question, state: 'waiting'}]);
+    setTurns((all) => [...all, { key, question, state: "waiting" }]);
     // The stream ends with an answer or a problem. One that closes before either (a dropped connection) is a failed turn, not one left "writing" forever.
     let ended = false;
     try {
       await askStream(
         {
           question: prefix + question,
-          ...(threadId ? {threadId} : caseId ? {caseId} : {}),
-          ...(!caseId && policyDate ? {rulesInForceOn: policyDate} : {}),
-          ...(eligibility ? {intent: 'eligibility_advisory'} : {}),
+          ...(threadId ? { threadId } : caseId ? { caseId } : {}),
+          ...(!caseId && policyDate ? { rulesInForceOn: policyDate } : {}),
+          ...(eligibility ? { intent: "eligibility_advisory" } : {}),
         },
         (event, d) => {
           if (ended || controller.signal.aborted) return;
-          if (event === 'answer' || event === 'problem') ended = true;
-          if (event === 'sources')
+          if (event === "answer" || event === "problem") ended = true;
+          if (event === "sources")
             patch(key, {
-              state: 'sources',
+              state: "sources",
               passages: d.passages,
               computed: d.computed,
               rulesInForceOn: d.rulesInForceOn,
             });
-          else if (event === 'answer_delta' && typeof d.text === 'string')
-            setTurns(all =>
-              all.map(t =>
+          else if (event === "answer_delta" && typeof d.text === "string")
+            setTurns((all) =>
+              all.map((t) =>
                 t.key === key
-                  ? {...t, state: 'sources', answer: (t.answer ?? '') + d.text}
+                  ? {
+                      ...t,
+                      state: "sources",
+                      answer: (t.answer ?? "") + d.text,
+                    }
                   : t,
               ),
             );
-          else if (event === 'answer') {
+          else if (event === "answer") {
             setThreadId(d.threadId);
             patch(key, {
-              state: 'done',
+              state: "done",
               id: d.id,
               answer: d.answer,
               mode: d.mode,
@@ -493,9 +499,9 @@ export default function PolicyChat({
               auditHead: d.auditHead,
               rulesInForceOn: d.rulesInForceOn,
             });
-          } else if (event === 'problem')
+          } else if (event === "problem")
             patch(key, {
-              state: 'failed',
+              state: "failed",
               passages: undefined,
               computed: undefined,
               problem: d.message,
@@ -505,21 +511,21 @@ export default function PolicyChat({
       );
       if (!ended)
         patch(key, {
-          state: 'failed',
+          state: "failed",
           passages: undefined,
           computed: undefined,
           problem:
-            'The answer stopped before it was finished. Ask the question again.',
+            "The answer stopped before it was finished. Ask the question again.",
         });
     } catch (e) {
       patch(key, {
-        state: 'failed',
+        state: "failed",
         passages: undefined,
         computed: undefined,
         problem: controller.signal.aborted
-          ? 'Stopped receiving. The server may still record the question.'
+          ? "Stopped receiving. The server may still record the question."
           : e instanceof TypeError
-            ? 'The question did not reach the server. Check your connection and ask again.'
+            ? "The question did not reach the server. Check your connection and ask again."
             : errText(e),
       });
     }
@@ -527,14 +533,14 @@ export default function PolicyChat({
     setBusy(false);
     box.current?.focus();
   };
-  const decide = async (t: Turn, d: 'used' | 'not_useful' | 'wrong') => {
+  const decide = async (t: Turn, d: "used" | "not_useful" | "wrong") => {
     if (!t.id) return;
     try {
-      await api('POST', `/api/policy-chat/exchanges/${t.id}/decision`, {
+      await api("POST", `/api/policy-chat/exchanges/${t.id}/decision`, {
         decision: d,
       });
-      patch(t.key, {decision: d});
-      toast.success('Your decision is recorded');
+      patch(t.key, { decision: d });
+      toast.success("Your decision is recorded");
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -543,26 +549,26 @@ export default function PolicyChat({
     const text = [
       t.answer,
       t.rulesInForceOn ? `Policy date: ${t.rulesInForceOn}` : null,
-      ...(t.computed ?? []).map(c => `${c.label}: ${c.value}`),
+      ...(t.computed ?? []).map((c) => `${c.label}: ${c.value}`),
       ...(t.passages ?? []).map(
         (p, i) => `[${i + 1}] ${p.citation ?? p.label}`,
       ),
     ]
       .filter(Boolean)
-      .join('\n');
+      .join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      toast.success('Copied');
+      toast.success("Copied");
     } catch {
-      toast.error('Your browser blocked copying. Select the text and copy it.');
+      toast.error("Your browser blocked copying. Select the text and copy it.");
     }
   };
   const fresh = () => {
     if (busy) return;
     setTurns([]);
     setThreadId(undefined);
-    setPolicyDate('');
-    setQ('');
+    setPolicyDate("");
+    setQ("");
     setShowList(false);
     followLatest.current = true;
     setShowLatest(false);
@@ -571,19 +577,19 @@ export default function PolicyChat({
   const openThread = async (id: string) => {
     if (busy) return;
     try {
-      const t = await api<Thread>('GET', `/api/policy-chat/threads/${id}`);
+      const t = await api<Thread>("GET", `/api/policy-chat/threads/${id}`);
       if (contextCaseId && t.caseId !== contextCaseId) {
-        toast.error('This conversation is not about the case in view.');
+        toast.error("This conversation is not about the case in view.");
         return;
       }
       setThreadId(t.id);
-      setCaseId(t.caseId ?? '');
-      setPolicyDate(t.caseId ? '' : (t.exchanges.at(-1)?.rulesInForceOn ?? ''));
+      setCaseId(t.caseId ?? "");
+      setPolicyDate(t.caseId ? "" : (t.exchanges.at(-1)?.rulesInForceOn ?? ""));
       setShowList(false);
       followLatest.current = true;
       setShowLatest(false);
       setTurns(
-        t.exchanges.map(x => ({
+        t.exchanges.map((x) => ({
           key: x.id,
           id: x.id,
           question: x.question,
@@ -596,7 +602,7 @@ export default function PolicyChat({
           computed: x.computed,
           auditHead: x.auditHead,
           decision: x.decision,
-          state: 'done' as const,
+          state: "done" as const,
         })),
       );
     } catch (e) {
@@ -606,11 +612,11 @@ export default function PolicyChat({
   const caseList = cases.data ?? [];
   const assistanceStatus = status.data
     ? !status.data.modelConfigured
-      ? 'Rules only'
+      ? "Rules only"
       : status.data.llmEnabled
-        ? 'Language help on'
-        : 'Language help off'
-    : 'Checking settings';
+        ? "Language help on"
+        : "Language help off"
+    : "Checking settings";
   const jumpToLatest = () => {
     followLatest.current = true;
     setShowLatest(false);
@@ -618,14 +624,14 @@ export default function PolicyChat({
     if (!el) return;
     el.scrollTo({
       top: el.scrollHeight,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'auto'
-        : 'smooth',
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
     });
   };
 
   return (
-    <div className={`pc-chat ${embedded ? 'pc-embedded' : 'pc-standalone'}`}>
+    <div className={`pc-chat ${embedded ? "pc-embedded" : "pc-standalone"}`}>
       {!embedded && (
         <PageHead
           title="Policy chat"
@@ -670,22 +676,22 @@ export default function PolicyChat({
                     onCheckedChange={setLlmTarget}
                   />
                   <span className="text-sm" aria-live="polite">
-                    {(llmTarget ?? status.data.llmEnabled) ? 'On' : 'Off'}
+                    {(llmTarget ?? status.data.llmEnabled) ? "On" : "Off"}
                   </span>
                 </div>
               ) : (
                 <Chip
                   tone={
                     status.data.modelConfigured && status.data.llmEnabled
-                      ? 'ok'
-                      : 'neutral'
+                      ? "ok"
+                      : "neutral"
                   }
                 >
                   {!status.data.modelConfigured
-                    ? 'Rules only'
+                    ? "Rules only"
                     : status.data.llmEnabled
-                      ? 'On'
-                      : 'Off'}
+                      ? "On"
+                      : "Off"}
                 </Chip>
               )}
             </div>
@@ -706,7 +712,7 @@ export default function PolicyChat({
                     id="llm-switch-reason"
                     value={llmReason}
                     maxLength={300}
-                    onChange={e => setLlmReason(e.target.value)}
+                    onChange={(e) => setLlmReason(e.target.value)}
                     autoComplete="off"
                   />
                 </div>
@@ -715,14 +721,14 @@ export default function PolicyChat({
                   onClick={() => void saveLlmSwitch()}
                   disabled={savingLlm || llmReason.trim().length < 5}
                 >
-                  {savingLlm ? 'Saving…' : 'Save setting'}
+                  {savingLlm ? "Saving…" : "Save setting"}
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => {
                     setLlmTarget(null);
-                    setLlmReason('');
+                    setLlmReason("");
                   }}
                   disabled={savingLlm}
                 >
@@ -736,13 +742,13 @@ export default function PolicyChat({
       <div
         className={
           embedded
-            ? 'pc-workspace grid min-w-0 gap-3'
-            : 'pc-workspace grid gap-6 lg:grid-cols-[16rem_1fr]'
+            ? "pc-workspace grid min-w-0 gap-3"
+            : "pc-workspace grid gap-6 lg:grid-cols-[16rem_1fr]"
         }
       >
         <aside
           aria-label="Your conversations"
-          className={`pc-thread-list ${showList ? 'block' : 'hidden'} ${embedded ? '' : 'lg:block'}`}
+          className={`pc-thread-list ${showList ? "block" : "hidden"} ${embedded ? "" : "lg:block"}`}
         >
           <Button
             className="mb-3 w-full"
@@ -760,14 +766,14 @@ export default function PolicyChat({
             </p>
           ) : (
             <ul className="pc-thread-items max-h-[60vh] divide-y overflow-auto rounded-lg border">
-              {threads.data.map(t => (
+              {threads.data.map((t) => (
                 <li key={t.id}>
                   <button
                     type="button"
                     onClick={() => openThread(t.id)}
                     disabled={busy}
-                    aria-current={t.id === threadId ? 'true' : undefined}
-                    className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${t.id === threadId ? 'bg-muted font-bold' : ''}`}
+                    aria-current={t.id === threadId ? "true" : undefined}
+                    className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${t.id === threadId ? "bg-muted font-bold" : ""}`}
                   >
                     <span className="line-clamp-2">{t.title}</span>
                     <span className="text-xs text-muted-foreground">
@@ -782,12 +788,12 @@ export default function PolicyChat({
         <section aria-label="Conversation" className="pc-conversation min-w-0">
           {(!!threads.data?.length || !!threadId) && (
             <Button
-              className={`pc-list-toggle ${embedded ? 'mb-2' : 'mb-3 lg:hidden'}`}
-              variant={embedded ? 'ghost' : 'outline'}
+              className={`pc-list-toggle ${embedded ? "mb-2" : "mb-3 lg:hidden"}`}
+              variant={embedded ? "ghost" : "outline"}
               size="sm"
-              onClick={() => setShowList(v => !v)}
+              onClick={() => setShowList((v) => !v)}
             >
-              {showList ? 'Hide conversations' : 'Your conversations'}
+              {showList ? "Hide conversations" : "Your conversations"}
             </Button>
           )}
           {embedded && showLatest && (
@@ -807,8 +813,8 @@ export default function PolicyChat({
             ref={transcript}
             className={
               embedded
-                ? 'pc-transcript overflow-y-auto overscroll-contain pr-1'
-                : 'pc-transcript'
+                ? "pc-transcript overflow-y-auto overscroll-contain pr-1"
+                : "pc-transcript"
             }
             role="log"
             aria-label="Policy conversation"
@@ -817,7 +823,7 @@ export default function PolicyChat({
           >
             {!turns.length ? (
               <div
-                className={`pc-welcome mb-6 ${embedded ? 'pc-embedded-welcome' : ''}`}
+                className={`pc-welcome mb-6 ${embedded ? "pc-embedded-welcome" : ""}`}
               >
                 <p className="pc-eyebrow mb-3">
                   Policy, with its sources in view
@@ -830,10 +836,10 @@ export default function PolicyChat({
                   its figures in view.
                 </p>
                 <div className="pc-suggestions">
-                  {SUGGESTIONS.map(s => (
+                  {SUGGESTIONS.map((s) => (
                     <Button
                       key={s}
-                      variant={embedded ? 'ghost' : 'outline'}
+                      variant={embedded ? "ghost" : "outline"}
                       size="sm"
                       disabled={off || busy || s.length > maxQuestion}
                       onClick={() => send(s)}
@@ -844,7 +850,7 @@ export default function PolicyChat({
                 </div>
               </div>
             ) : (
-              turns.map(t => (
+              turns.map((t) => (
                 <Message
                   key={t.key}
                   t={t}
@@ -858,7 +864,7 @@ export default function PolicyChat({
             <div ref={end} />
           </div>
           <form
-            onSubmit={e => {
+            onSubmit={(e) => {
               e.preventDefault();
               void send();
             }}
@@ -875,11 +881,11 @@ export default function PolicyChat({
                   rows={1}
                   maxLength={maxQuestion}
                   value={q}
-                  onChange={e => setQ(e.target.value)}
+                  onChange={(e) => setQ(e.target.value)}
                   disabled={off}
-                  onKeyDown={e => {
+                  onKeyDown={(e) => {
                     if (
-                      e.key === 'Enter' &&
+                      e.key === "Enter" &&
                       !e.shiftKey &&
                       !e.nativeEvent.isComposing
                     ) {
@@ -889,8 +895,8 @@ export default function PolicyChat({
                   }}
                   placeholder={
                     turns.length
-                      ? 'Ask a follow-up'
-                      : 'Ask about a rule, a deduction, or a case'
+                      ? "Ask a follow-up"
+                      : "Ask about a rule, a deduction, or a case"
                   }
                   className="pc-question-input block max-h-52 w-full resize-none bg-transparent"
                 />
@@ -927,7 +933,7 @@ export default function PolicyChat({
                     disabled={off || busy}
                     onClick={() =>
                       void send(
-                        'Calculate advisory SNAP eligibility for this case',
+                        "Calculate advisory SNAP eligibility for this case",
                         true,
                       )
                     }
@@ -938,8 +944,8 @@ export default function PolicyChat({
                 <details className="pc-composer-context">
                   <summary>
                     {caseId
-                      ? 'Case context selected'
-                      : 'Add case or policy date'}
+                      ? "Case context selected"
+                      : "Add case or policy date"}
                   </summary>
                   <div className="pc-composer-context-body">
                     <div className="flex items-center gap-2 text-sm">
@@ -952,12 +958,12 @@ export default function PolicyChat({
                       <select
                         id="chat-case"
                         value={caseId}
-                        onChange={e => setCaseId(e.target.value)}
+                        onChange={(e) => setCaseId(e.target.value)}
                         disabled={!!threadId || off || busy || !!contextCaseId}
                         className="pc-case-select max-w-48 rounded-md border px-2 py-1"
                       >
                         <option value="">None</option>
-                        {caseList.map(c => (
+                        {caseList.map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.reviewNo}
                           </option>
@@ -971,7 +977,7 @@ export default function PolicyChat({
                           id="chat-policy-date"
                           type="date"
                           value={policyDate}
-                          onChange={e => setPolicyDate(e.target.value)}
+                          onChange={(e) => setPolicyDate(e.target.value)}
                           disabled={off || busy}
                           aria-describedby="chat-policy-date-help"
                         />
@@ -989,29 +995,29 @@ export default function PolicyChat({
               SSN-like numbers are removed before use or saving. Answers are
               advice only and never change a case.
               {embedded
-                ? ' The reading section is context; case questions use the sample month.'
-                : ''}
+                ? " The reading section is context; case questions use the sample month."
+                : ""}
             </p>
           </form>
         </section>
       </div>
-      <Sheet open={!!src} onOpenChange={o => !o && setSrc(null)}>
+      <Sheet open={!!src} onOpenChange={(o) => !o && setSrc(null)}>
         <SheetContent className="w-full overflow-auto sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle>{src?.label.split(' - ')[0]}</SheetTitle>
+            <SheetTitle>{src?.label.split(" - ")[0]}</SheetTitle>
             <SheetDescription>{src?.citation}</SheetDescription>
           </SheetHeader>
           <div className="pc-source-sheet px-4 pb-6">
             <dl className="pc-authority-details">
               <dt>Evidence type</dt>
               <dd>
-                {src?.authority?.kind === 'rule'
-                  ? 'Rule selected by the engine'
-                  : src?.authority?.kind === 'manual'
+                {src?.authority?.kind === "rule"
+                  ? "Rule selected by the engine"
+                  : src?.authority?.kind === "manual"
                     ? `Manual edition ${src.authority.edition}`
-                    : 'Reference text'}
+                    : "Reference text"}
               </dd>
-              {src?.authority?.kind === 'rule' && (
+              {src?.authority?.kind === "rule" && (
                 <>
                   <dt>Jurisdiction</dt>
                   <dd>{src.authority.jurisdiction}</dd>
@@ -1020,10 +1026,10 @@ export default function PolicyChat({
               <dt>Effective dates</dt>
               <dd>
                 {src?.authority?.effectiveFrom ??
-                  'Not verified for this passage'}
-                {src?.authority?.kind === 'rule' && src.authority.effectiveTo
+                  "Not verified for this passage"}
+                {src?.authority?.kind === "rule" && src.authority.effectiveTo
                   ? ` through ${src.authority.effectiveTo}`
-                  : ''}
+                  : ""}
               </dd>
             </dl>
             {src?.text ? (

@@ -8,37 +8,37 @@
  * Data handled: household member facts, income and agency renewal dates and decisions for the current review.
  * Access: the review endpoint requires `iee:read`; proposal access is separately controlled.
  */
-import {useRef, useState, type FormEvent} from 'react';
-import {Banner, Chip, ErrorBox, Loading, Panel} from '@/components/app/bits';
-import {PickField, TextField} from '@/components/app/form';
-import {Button} from '@/components/ui/button';
-import {api, has} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import ruleProposals from '@/assets/medicaid-chip-renewal-rule-proposals.json';
+import { useRef, useState, type FormEvent } from "react";
+import { Banner, Chip, ErrorBox, Loading, Panel } from "@/components/app/bits";
+import { PickField, TextField } from "@/components/app/form";
+import { Button } from "@/components/ui/button";
+import { api, has } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import ruleProposals from "@/assets/medicaid-chip-renewal-rule-proposals.json";
 import type {
   RenewalReviewInput,
   RenewalReviewMember as Member,
   RenewalCheckResult as Check,
   RenewalReviewResult,
-} from '../../../contracts/renewal_review';
-import {RenewalPolicyCoverage} from './renewal_policy_coverage';
+} from "../../../contracts/renewal_review";
+import { RenewalPolicyCoverage } from "./renewal_policy_coverage";
 
-type Results = RenewalReviewResult & {reviewId: string};
+type Results = RenewalReviewResult & { reviewId: string };
 const initial = (): Member => ({
-  program: 'medicaid',
-  group: '',
-  action: 'pending',
+  program: "medicaid",
+  group: "",
+  action: "pending",
 });
-const programName = {medicaid: 'Medicaid', chip: 'Separate CHIP'} as const;
+const programName = { medicaid: "Medicaid", chip: "Separate CHIP" } as const;
 const choices = (values: Record<string, string>) =>
-  Object.entries(values).map(([value, label]) => ({value, label}));
-const boolChoices = choices({yes: 'Yes', no: 'No'});
+  Object.entries(values).map(([value, label]) => ({ value, label }));
+const boolChoices = choices({ yes: "Yes", no: "No" });
 const proposalBundle = (parameters: boolean) =>
   `data:application/json;charset=utf-8,${encodeURIComponent(
     JSON.stringify(
       {
         rules: ruleProposals.rules.filter(
-          rule => (rule.kind === 'parameter') === parameters,
+          (rule) => (rule.kind === "parameter") === parameters,
         ),
       },
       null,
@@ -47,28 +47,28 @@ const proposalBundle = (parameters: boolean) =>
   )}`;
 const parameterBundle = proposalBundle(true);
 const checkBundle = proposalBundle(false);
-const checkLabels: Record<Check['check'], string> = {
-  income: 'Published income screen',
-  ex_parte: 'Renewal using available records',
-  renewal_form: 'Renewal form and response time',
-  notice: 'Adverse notice',
-  continuation: 'Continuation during a pending hearing or review',
-  chip_review_path: 'Separate CHIP review process in the state plan',
-  chip_review_request: 'Separate CHIP review request requirements',
-  determination_authority: 'Authority to determine Medicaid eligibility',
-  review_independence: 'Independence of the hearing or review official',
-  appeal_referral: 'Servicing agency forwarded the Medicaid appeal',
-  noncompliance_data_check: 'Data checked before the work requirement notice',
+const checkLabels: Record<Check["check"], string> = {
+  income: "Published income screen",
+  ex_parte: "Renewal using available records",
+  renewal_form: "Renewal form and response time",
+  notice: "Adverse notice",
+  continuation: "Continuation during a pending hearing or review",
+  chip_review_path: "Separate CHIP review process in the state plan",
+  chip_review_request: "Separate CHIP review request requirements",
+  determination_authority: "Authority to determine Medicaid eligibility",
+  review_independence: "Independence of the hearing or review official",
+  appeal_referral: "Servicing agency forwarded the Medicaid appeal",
+  noncompliance_data_check: "Data checked before the work requirement notice",
   noncompliance_response_period:
-    'Time to respond to the work requirement notice',
+    "Time to respond to the work requirement notice",
   noncompliance_other_bases:
-    'Other ways to qualify checked before coverage ended',
+    "Other ways to qualify checked before coverage ended",
 };
 const statusLabels = {
-  consistent: {label: 'Consistent', tone: 'ok'},
-  discrepancy: {label: 'Discrepancy to review', tone: 'bad'},
-  not_verified: {label: 'Not verified', tone: 'warn'},
-  not_applicable: {label: 'Not applicable', tone: 'neutral'},
+  consistent: { label: "Consistent", tone: "ok" },
+  discrepancy: { label: "Discrepancy to review", tone: "bad" },
+  not_verified: { label: "Not verified", tone: "warn" },
+  not_applicable: { label: "Not applicable", tone: "neutral" },
 } as const;
 
 function MemberFields({
@@ -83,7 +83,7 @@ function MemberFields({
   onRemove?: () => void;
 }) {
   const set = <K extends keyof Member>(key: K, value: Member[K]) =>
-    onChange({...member, [key]: value});
+    onChange({ ...member, [key]: value });
   const pickBoolean = (
     key: {
       [K in keyof Member]-?: Member[K] extends boolean | undefined ? K : never;
@@ -94,38 +94,38 @@ function MemberFields({
     <PickField
       label={label}
       hint={hint}
-      value={member[key] === undefined ? '' : member[key] ? 'yes' : 'no'}
+      value={member[key] === undefined ? "" : member[key] ? "yes" : "no"}
       placeholder="Not recorded"
       options={boolChoices}
-      onChange={value => set(key, value === '' ? undefined : value === 'yes')}
+      onChange={(value) => set(key, value === "" ? undefined : value === "yes")}
     />
   );
   const day = (
     key:
-      | 'formSentOn'
-      | 'formDueOn'
-      | 'noticeSentOn'
-      | 'noncomplianceNoticeSentOn'
-      | 'noncomplianceResponseDueOn'
-      | 'actionOn'
-      | 'reviewRequestedOn'
-      | 'reviewDecisionOn'
-      | 'priorDecisionOn',
+      | "formSentOn"
+      | "formDueOn"
+      | "noticeSentOn"
+      | "noncomplianceNoticeSentOn"
+      | "noncomplianceResponseDueOn"
+      | "actionOn"
+      | "reviewRequestedOn"
+      | "reviewDecisionOn"
+      | "priorDecisionOn",
     label: string,
   ) => (
     <TextField
       label={label}
       type="date"
-      value={member[key] ?? ''}
-      onChange={e => set(key, e.target.value || undefined)}
+      value={member[key] ?? ""}
+      onChange={(e) => set(key, e.target.value || undefined)}
     />
   );
   const reviewed =
-    member.reviewStatus === 'pending' || member.reviewStatus === 'decided';
-  const ended = member.action === 'coverage_ended';
+    member.reviewStatus === "pending" || member.reviewStatus === "decided";
+  const ended = member.action === "coverage_ended";
   const hasForm =
-    member.action === 'form_requested' ||
-    (ended && member.endReason === 'missing_information');
+    member.action === "form_requested" ||
+    (ended && member.endReason === "missing_information");
   return (
     <fieldset className="min-w-0 border border-border p-3 sm:p-4">
       <legend className="px-1 font-bold">Member {number}</legend>
@@ -134,9 +134,9 @@ function MemberFields({
           label="Program"
           value={member.program}
           options={choices(programName)}
-          onChange={value => {
-            if (value === 'medicaid' || value === 'chip')
-              onChange({...initial(), program: value});
+          onChange={(value) => {
+            if (value === "medicaid" || value === "chip")
+              onChange({ ...initial(), program: value });
           }}
         />
         <TextField
@@ -147,20 +147,20 @@ function MemberFields({
           required
           pattern="[a-z][a-z0-9_]*"
           maxLength={48}
-          onChange={e => set('group', e.target.value)}
+          onChange={(e) => set("group", e.target.value)}
         />
-        {member.program === 'medicaid' && (
+        {member.program === "medicaid" && (
           <PickField
             label="Medicaid income basis"
-            value={member.medicaidBasis ?? ''}
+            value={member.medicaidBasis ?? ""}
             options={choices({
-              magi: 'Modified adjusted gross income (MAGI)',
-              non_magi: 'Non-MAGI',
+              magi: "Modified adjusted gross income (MAGI)",
+              non_magi: "Non-MAGI",
             })}
-            onChange={value =>
+            onChange={(value) =>
               set(
-                'medicaidBasis',
-                value === 'magi' || value === 'non_magi' ? value : undefined,
+                "medicaidBasis",
+                value === "magi" || value === "non_magi" ? value : undefined,
               )
             }
           />
@@ -171,11 +171,11 @@ function MemberFields({
           min="1"
           max="100"
           step="1"
-          value={member.householdSize ?? ''}
-          onChange={e =>
+          value={member.householdSize ?? ""}
+          onChange={(e) =>
             set(
-              'householdSize',
-              e.target.value === '' ? undefined : e.target.valueAsNumber,
+              "householdSize",
+              e.target.value === "" ? undefined : e.target.valueAsNumber,
             )
           }
         />
@@ -186,11 +186,11 @@ function MemberFields({
           max="100000000"
           step="1"
           hint="Enter the dollar amount used for the published income screen; leave missing information blank."
-          value={member.monthlyIncomeDollars ?? ''}
-          onChange={e =>
+          value={member.monthlyIncomeDollars ?? ""}
+          onChange={(e) =>
             set(
-              'monthlyIncomeDollars',
-              e.target.value === '' ? undefined : e.target.valueAsNumber,
+              "monthlyIncomeDollars",
+              e.target.value === "" ? undefined : e.target.valueAsNumber,
             )
           }
         />
@@ -200,29 +200,29 @@ function MemberFields({
           min="0"
           max="100000"
           step="any"
-          value={member.countableIncomeFplPercent ?? ''}
+          value={member.countableIncomeFplPercent ?? ""}
           hint="For percentage-based rules only. Enter the verified figure after any required disregard, without rounding across the limit. For example, enter 275 for 275%."
-          onChange={e =>
+          onChange={(e) =>
             set(
-              'countableIncomeFplPercent',
-              e.target.value === '' ? undefined : e.target.valueAsNumber,
+              "countableIncomeFplPercent",
+              e.target.value === "" ? undefined : e.target.valueAsNumber,
             )
           }
         />
         {pickBoolean(
-          'agencyIncomeMet',
-          'Agency found that the income criterion was met',
+          "agencyIncomeMet",
+          "Agency found that the income criterion was met",
         )}
         <PickField
           label="Recorded renewal action"
           value={member.action}
           options={choices({
-            pending: 'No completed action',
-            renewed_ex_parte: 'Renewed without contacting member',
-            form_requested: 'Sent a renewal form',
-            coverage_ended: 'Ended coverage at renewal',
+            pending: "No completed action",
+            renewed_ex_parte: "Renewed without contacting member",
+            form_requested: "Sent a renewal form",
+            coverage_ended: "Ended coverage at renewal",
           })}
-          onChange={value => {
+          onChange={(value) => {
             if (
               value &&
               value in
@@ -241,197 +241,197 @@ function MemberFields({
                 monthlyIncomeDollars: member.monthlyIncomeDollars,
                 countableIncomeFplPercent: member.countableIncomeFplPercent,
                 agencyIncomeMet: member.agencyIncomeMet,
-                action: value as Member['action'],
+                action: value as Member["action"],
               });
           }}
         />
-        {member.action !== 'pending' && (
+        {member.action !== "pending" && (
           <>
-            {member.program === 'medicaid' && (
+            {member.program === "medicaid" && (
               <PickField
                 label="Agency that made the Medicaid eligibility decision"
-                value={member.medicaidDecisionMaker ?? ''}
+                value={member.medicaidDecisionMaker ?? ""}
                 options={choices({
-                  state_agency: 'State Medicaid agency',
-                  delegated_agency: 'Delegated eligibility agency',
+                  state_agency: "State Medicaid agency",
+                  delegated_agency: "Delegated eligibility agency",
                 })}
                 placeholder="Not recorded"
-                onChange={value =>
+                onChange={(value) =>
                   set(
-                    'medicaidDecisionMaker',
+                    "medicaidDecisionMaker",
                     value
-                      ? (value as Member['medicaidDecisionMaker'])
+                      ? (value as Member["medicaidDecisionMaker"])
                       : undefined,
                   )
                 }
               />
             )}
-            {member.program === 'medicaid' &&
-              member.medicaidDecisionMaker === 'delegated_agency' &&
+            {member.program === "medicaid" &&
+              member.medicaidDecisionMaker === "delegated_agency" &&
               pickBoolean(
-                'medicaidDelegationDocumented',
-                'The approved state plan and written agreement authorize this delegated agency for this member’s eligibility group',
+                "medicaidDelegationDocumented",
+                "The approved state plan and written agreement authorize this delegated agency for this member’s eligibility group",
               )}
             {pickBoolean(
-              'reliableDataChecked',
-              'Agency checked reliable available data',
+              "reliableDataChecked",
+              "Agency checked reliable available data",
             )}
             {pickBoolean(
-              'canRenewFromData',
-              'Available data supported continued eligibility without contact',
+              "canRenewFromData",
+              "Available data supported continued eligibility without contact",
             )}
           </>
         )}
         {ended && (
           <PickField
             label="Reason coverage ended"
-            value={member.endReason ?? ''}
+            value={member.endReason ?? ""}
             options={choices({
-              missing_information: 'Missing renewal information',
-              community_engagement: 'Work requirement not shown',
-              other: 'Another reason',
+              missing_information: "Missing renewal information",
+              community_engagement: "Work requirement not shown",
+              other: "Another reason",
             })}
             placeholder="Not recorded"
-            onChange={value =>
+            onChange={(value) =>
               set(
-                'endReason',
-                value === 'missing_information' ||
-                  value === 'community_engagement' ||
-                  value === 'other'
+                "endReason",
+                value === "missing_information" ||
+                  value === "community_engagement" ||
+                  value === "other"
                   ? value
                   : undefined,
               )
             }
           />
         )}
-        {member.program === 'medicaid' && (
+        {member.program === "medicaid" && (
           <>
             {day(
-              'noncomplianceNoticeSentOn',
-              'Date the work requirement notice was sent, if one was sent',
+              "noncomplianceNoticeSentOn",
+              "Date the work requirement notice was sent, if one was sent",
             )}
             {member.noncomplianceNoticeSentOn && (
               <>
                 {day(
-                  'noncomplianceResponseDueOn',
-                  'Deadline the work requirement notice gave',
+                  "noncomplianceResponseDueOn",
+                  "Deadline the work requirement notice gave",
                 )}
                 {pickBoolean(
-                  'allReliableDataChecked',
-                  'Agency checked all reliable data for every month before the notice',
+                  "allReliableDataChecked",
+                  "Agency checked all reliable data for every month before the notice",
                 )}
               </>
             )}
             {ended &&
-              member.endReason === 'community_engagement' &&
+              member.endReason === "community_engagement" &&
               pickBoolean(
-                'otherBasesConsidered',
-                'Agency checked every other way to qualify before coverage ended',
+                "otherBasesConsidered",
+                "Agency checked every other way to qualify before coverage ended",
               )}
           </>
         )}
         {hasForm && (
           <>
-            {day('formSentOn', 'Date of the renewal form')}
-            {day('formDueOn', 'Response deadline')}
+            {day("formSentOn", "Date of the renewal form")}
+            {day("formDueOn", "Response deadline")}
             {pickBoolean(
-              'formPrepopulated',
-              'Form was prepopulated with information available to the agency',
+              "formPrepopulated",
+              "Form was prepopulated with information available to the agency",
             )}
           </>
         )}
         {ended && (
           <>
-            {day('noticeSentOn', 'Date adverse notice was sent')}
-            {day('actionOn', 'Effective date of the action')}
+            {day("noticeSentOn", "Date adverse notice was sent")}
+            {day("actionOn", "Effective date of the action")}
             {pickBoolean(
-              'noticeBasis',
-              'Notice states the action, reason, and effective date',
+              "noticeBasis",
+              "Notice states the action, reason, and effective date",
             )}
             {pickBoolean(
-              'noticeRights',
-              member.program === 'medicaid'
-                ? 'Notice explains the right to request a fair hearing'
-                : 'Notice explains the separate CHIP review process',
+              "noticeRights",
+              member.program === "medicaid"
+                ? "Notice explains the right to request a fair hearing"
+                : "Notice explains the separate CHIP review process",
             )}
-            {member.program === 'medicaid' && (
+            {member.program === "medicaid" && (
               <>
                 {pickBoolean(
-                  'noticeAuthority',
-                  'Notice states the specific supporting law or regulation',
+                  "noticeAuthority",
+                  "Notice states the specific supporting law or regulation",
                 )}
                 {pickBoolean(
-                  'noticeContinuation',
-                  'Notice explains when coverage continues after a hearing request',
+                  "noticeContinuation",
+                  "Notice explains when coverage continues after a hearing request",
                 )}
                 {pickBoolean(
-                  'noticeException',
-                  'An exception to the usual advance notice applies',
+                  "noticeException",
+                  "An exception to the usual advance notice applies",
                 )}
               </>
             )}
             <PickField
               label={
-                member.program === 'medicaid'
-                  ? 'Fair hearing status'
-                  : 'Separate CHIP review status'
+                member.program === "medicaid"
+                  ? "Fair hearing status"
+                  : "Separate CHIP review status"
               }
-              value={member.reviewStatus ?? ''}
+              value={member.reviewStatus ?? ""}
               options={choices({
-                none: 'No request',
-                pending: 'Requested and pending',
-                decided: 'Decision made',
+                none: "No request",
+                pending: "Requested and pending",
+                decided: "Decision made",
               })}
               placeholder="Not recorded"
-              onChange={value =>
+              onChange={(value) =>
                 set(
-                  'reviewStatus',
-                  value ? (value as Member['reviewStatus']) : undefined,
+                  "reviewStatus",
+                  value ? (value as Member["reviewStatus"]) : undefined,
                 )
               }
             />
-            {member.program === 'chip' && (
+            {member.program === "chip" && (
               <PickField
                 label="Review process recorded in the separate CHIP state plan"
-                value={member.chipReviewPath ?? ''}
+                value={member.chipReviewPath ?? ""}
                 options={choices({
-                  program_specific: 'CHIP program-specific review',
-                  statewide_standard: 'Statewide standard review',
+                  program_specific: "CHIP program-specific review",
+                  statewide_standard: "Statewide standard review",
                 })}
                 placeholder="Not recorded"
-                onChange={value =>
+                onChange={(value) =>
                   set(
-                    'chipReviewPath',
-                    value ? (value as Member['chipReviewPath']) : undefined,
+                    "chipReviewPath",
+                    value ? (value as Member["chipReviewPath"]) : undefined,
                   )
                 }
               />
             )}
-            {member.reviewStatus === 'decided' && (
+            {member.reviewStatus === "decided" && (
               <>
-                {day('reviewDecisionOn', 'Date hearing or review was decided')}
+                {day("reviewDecisionOn", "Date hearing or review was decided")}
                 {pickBoolean(
-                  'reviewerIndependent',
-                  'An impartial reviewer who was not directly involved in the original matter conducted the review',
+                  "reviewerIndependent",
+                  "An impartial reviewer who was not directly involved in the original matter conducted the review",
                 )}
               </>
             )}
-            {member.program === 'chip' && reviewed && (
+            {member.program === "chip" && reviewed && (
               <>
                 <PickField
                   label="Separate CHIP review request stage"
-                  value={member.chipReviewStage ?? ''}
+                  value={member.chipReviewStage ?? ""}
                   options={choices({
-                    informal: 'Informal review',
-                    administrative: 'Administrative review',
-                    formal: 'Formal review',
+                    informal: "Informal review",
+                    administrative: "Administrative review",
+                    formal: "Formal review",
                   })}
                   placeholder="Not recorded"
-                  onChange={value =>
+                  onChange={(value) =>
                     onChange({
                       ...member,
                       chipReviewStage: value
-                        ? (value as Member['chipReviewStage'])
+                        ? (value as Member["chipReviewStage"])
                         : undefined,
                       priorDecisionOn: undefined,
                       reviewRequestedOn: undefined,
@@ -440,68 +440,68 @@ function MemberFields({
                   }
                 />
                 {day(
-                  'reviewRequestedOn',
-                  member.chipReviewStage === 'formal'
-                    ? 'Date the formal request was submitted'
-                    : member.chipReviewStage === 'administrative'
-                      ? 'Date the administrative request was received'
-                      : 'Date CHIP review was requested',
+                  "reviewRequestedOn",
+                  member.chipReviewStage === "formal"
+                    ? "Date the formal request was submitted"
+                    : member.chipReviewStage === "administrative"
+                      ? "Date the administrative request was received"
+                      : "Date CHIP review was requested",
                 )}
                 {member.chipReviewStage &&
                   day(
-                    'priorDecisionOn',
-                    member.chipReviewStage === 'formal'
-                      ? 'Date of the final administrative review decision'
-                      : member.chipReviewStage === 'administrative'
-                        ? 'Date of the final informal review decision'
-                        : 'Date of the original decision being challenged',
+                    "priorDecisionOn",
+                    member.chipReviewStage === "formal"
+                      ? "Date of the final administrative review decision"
+                      : member.chipReviewStage === "administrative"
+                        ? "Date of the final informal review decision"
+                        : "Date of the original decision being challenged",
                   )}
-                {(member.chipReviewStage === 'administrative' ||
-                  member.chipReviewStage === 'formal') &&
+                {(member.chipReviewStage === "administrative" ||
+                  member.chipReviewStage === "formal") &&
                   pickBoolean(
-                    'chipReviewRequestedInWriting',
-                    'The review request was made in writing',
+                    "chipReviewRequestedInWriting",
+                    "The review request was made in writing",
                   )}
               </>
             )}
-            {member.program === 'medicaid' &&
-              (member.reviewStatus === 'pending' ||
-                member.reviewStatus === 'decided') && (
+            {member.program === "medicaid" &&
+              (member.reviewStatus === "pending" ||
+                member.reviewStatus === "decided") && (
                 <>
                   {pickBoolean(
-                    'appealFiledWithServicingAgency',
-                    'The Medicaid appeal was filed with a servicing agency',
+                    "appealFiledWithServicingAgency",
+                    "The Medicaid appeal was filed with a servicing agency",
                   )}
                   {member.appealFiledWithServicingAgency === true && (
                     <>
-                      {member.reviewStatus === 'decided' &&
-                        day('reviewRequestedOn', 'Date hearing was requested')}
+                      {member.reviewStatus === "decided" &&
+                        day("reviewRequestedOn", "Date hearing was requested")}
                       {pickBoolean(
-                        'appealForwardedToHearingOffice',
-                        'The servicing agency forwarded the appeal to the hearing office',
+                        "appealForwardedToHearingOffice",
+                        "The servicing agency forwarded the appeal to the hearing office",
                       )}
                     </>
                   )}
                 </>
               )}
-            {member.reviewStatus === 'pending' && (
+            {member.reviewStatus === "pending" && (
               <>
-                {member.program === 'medicaid' ? (
+                {member.program === "medicaid" ? (
                   <>
-                    {day('reviewRequestedOn', 'Date hearing was requested')}
+                    {day("reviewRequestedOn", "Date hearing was requested")}
                     {pickBoolean(
-                      'continuationException',
-                      'An exception to continuing coverage applies',
+                      "continuationException",
+                      "An exception to continuing coverage applies",
                     )}
                     {pickBoolean(
-                      'coverageContinued',
-                      'Coverage continued while the hearing was pending',
+                      "coverageContinued",
+                      "Coverage continued while the hearing was pending",
                     )}
                   </>
                 ) : (
                   pickBoolean(
-                    'continuationOffered',
-                    'Opportunity to continue coverage during review was offered',
+                    "continuationOffered",
+                    "Opportunity to continue coverage during review was offered",
                   )
                 )}
               </>
@@ -528,12 +528,12 @@ export function RenewalReview() {
     data,
     loading,
     error: jurisdictionsError,
-  } = useApi<{id: string; name: string}[]>(
-    '/api/iee/renewal-review/jurisdictions',
+  } = useApi<{ id: string; name: string }[]>(
+    "/api/iee/renewal-review/jurisdictions",
   );
-  const [jurisdiction, setJurisdiction] = useState('');
-  const [renewalOn, setRenewalOn] = useState('');
-  const [members, setMembers] = useState([{key: 1, member: initial()}]);
+  const [jurisdiction, setJurisdiction] = useState("");
+  const [renewalOn, setRenewalOn] = useState("");
+  const [members, setMembers] = useState([{ key: 1, member: initial() }]);
   const nextKey = useRef(2);
   const [result, setResult] = useState<Results>();
   const [error, setError] = useState<Error>();
@@ -551,15 +551,15 @@ export function RenewalReview() {
     setBusy(true);
     try {
       setResult(
-        await api<Results>('POST', '/api/iee/renewal-review', {
+        await api<Results>("POST", "/api/iee/renewal-review", {
           jurisdiction,
           renewalOn,
-          members: members.map(row => row.member),
+          members: members.map((row) => row.member),
         } satisfies RenewalReviewInput),
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err : new Error('The review could not run.'),
+        err instanceof Error ? err : new Error("The review could not run."),
       );
     } finally {
       inFlight.current = false;
@@ -577,9 +577,9 @@ export function RenewalReview() {
         member inputs, request data from another product, file a hearing, send a
         notice, or run an agency renewal sweep.
       </p>
-      {has('param:propose') && (
+      {has("param:propose") && (
         <p className="mb-4 text-sm">
-          In Rules and sources → Changes, first upload and approve the{' '}
+          In Rules and sources → Changes, first upload and approve the{" "}
           <a
             className="usa-link"
             href={parameterBundle}
@@ -587,7 +587,7 @@ export function RenewalReview() {
           >
             income parameter proposals
           </a>
-          . Then upload the{' '}
+          . Then upload the{" "}
           <a
             className="usa-link"
             href={checkBundle}
@@ -606,7 +606,7 @@ export function RenewalReview() {
         data && (
           <form
             className="grid gap-4"
-            onSubmit={event => void run(event)}
+            onSubmit={(event) => void run(event)}
             aria-busy={busy}
           >
             <fieldset disabled={busy} className="grid min-w-0 gap-4">
@@ -616,9 +616,9 @@ export function RenewalReview() {
                   label="Jurisdiction"
                   value={jurisdiction}
                   options={data
-                    .map(({id, name}) => ({value: id, label: name}))
+                    .map(({ id, name }) => ({ value: id, label: name }))
                     .sort((a, b) => a.label.localeCompare(b.label))}
-                  onChange={value => {
+                  onChange={(value) => {
                     discard();
                     setJurisdiction(value);
                   }}
@@ -628,7 +628,7 @@ export function RenewalReview() {
                   type="date"
                   value={renewalOn}
                   required
-                  onChange={e => {
+                  onChange={(e) => {
                     discard();
                     setRenewalOn(e.target.value);
                   }}
@@ -643,18 +643,20 @@ export function RenewalReview() {
                   key={row.key}
                   member={row.member}
                   number={i + 1}
-                  onChange={member => {
+                  onChange={(member) => {
                     discard();
-                    setMembers(rows =>
-                      rows.map(r => (r.key === row.key ? {...r, member} : r)),
+                    setMembers((rows) =>
+                      rows.map((r) =>
+                        r.key === row.key ? { ...r, member } : r,
+                      ),
                     );
                   }}
                   onRemove={
                     members.length > 1
                       ? () => {
                           discard();
-                          setMembers(rows =>
-                            rows.filter(r => r.key !== row.key),
+                          setMembers((rows) =>
+                            rows.filter((r) => r.key !== row.key),
                           );
                         }
                       : undefined
@@ -669,22 +671,22 @@ export function RenewalReview() {
                   onClick={() => {
                     discard();
                     const key = nextKey.current++;
-                    setMembers(rows => [...rows, {key, member: initial()}]);
+                    setMembers((rows) => [...rows, { key, member: initial() }]);
                   }}
                 >
                   Add household member
                 </Button>
                 <Button type="submit" disabled={busy || !jurisdiction}>
-                  {busy ? 'Checking renewal…' : 'Check renewal evidence'}
+                  {busy ? "Checking renewal…" : "Check renewal evidence"}
                 </Button>
               </div>
             </fieldset>
             {error && <ErrorBox e={error} />}
             <div role="status" aria-live="polite">
               {busy
-                ? 'Checking the approved rules.'
+                ? "Checking the approved rules."
                 : result
-                  ? 'Renewal checks finished.'
+                  ? "Renewal checks finished."
                   : null}
             </div>
           </form>
@@ -700,13 +702,13 @@ export function RenewalReview() {
             compliance, or the outcome of an appeal. Use the sources and case
             record to make the independent review.
           </Banner>
-          {result.members.map(row => (
+          {result.members.map((row) => (
             <div className="border border-border p-3" key={row.member}>
               <h3 className="font-bold">
                 Member {row.member} · {programName[row.program]}
               </h3>
               <ul className="divide-y">
-                {row.checks.map(check => (
+                {row.checks.map((check) => (
                   <li className="py-2 text-sm" key={check.check}>
                     <div className="flex flex-wrap items-center gap-2">
                       <strong>{checkLabels[check.check]}</strong>
@@ -717,11 +719,11 @@ export function RenewalReview() {
                     <p>{check.message}</p>
                     {check.incomeCriterionMet !== undefined && (
                       <p>
-                        Income criterion:{' '}
-                        {check.incomeCriterionMet ? 'met' : 'not met'}.
+                        Income criterion:{" "}
+                        {check.incomeCriterionMet ? "met" : "not met"}.
                       </p>
                     )}
-                    {check.rules?.map(rule => (
+                    {check.rules?.map((rule) => (
                       <p
                         key={rule.id}
                         className="break-words text-muted-foreground"

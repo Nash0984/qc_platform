@@ -8,13 +8,13 @@
  * Data handled: none. It shows only the product name, agency name and logo that its caller passes in.
  * Access: none. The sign-in screen shows before anyone signs in.
  */
-import type {ReactNode} from 'react';
-import {ArrowUpRight, BookOpen, ShieldCheck} from 'lucide-react';
-import './sign_in_frame.css';
-import {PUBLIC_POLICY_GLOSSARY_PATH} from '../../../shared/public_policy_glossary.js';
+import type { ReactNode } from "react";
+import { ArrowUpRight, BookOpen, ShieldCheck } from "lucide-react";
+import "./sign_in_frame.css";
+import { PUBLIC_POLICY_GLOSSARY_PATH } from "../../../shared/public_policy_glossary.js";
 
 export function SignInFrame({
-  product = 'QC Platform',
+  product = "QC Platform",
   agency,
   logoUrl,
   children,
@@ -59,7 +59,7 @@ export function SignInFrame({
         </div>
         <div className="relative">
           <p className="auth-frame__eyebrow mb-5">
-            {agency?.length ? agency : 'Agency operations'}
+            {agency?.length ? agency : "Agency operations"}
           </p>
           <p className="auth-frame__statement">
             Every review, decision and clearance is recorded and tied to its

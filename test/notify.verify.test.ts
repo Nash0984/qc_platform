@@ -9,69 +9,69 @@
  * Data handled: synthetic test data only (fabricated phone numbers, addresses and case numbers); the SMTP server is a loopback stand-in inside the test.
  * Access: enforced by the application under test; the tests run as the administrator role.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
-import {createServer, type Socket} from 'node:net';
-import {apiEnv} from './support.js';
-import {createTestActor} from './actor_fixture.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import {NotificationService} from '../server/domain/notify/service.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer, type Socket } from "node:net";
+import { apiEnv } from "./support.js";
+import { createTestActor } from "./actor_fixture.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import { NotificationService } from "../server/domain/notify/service.js";
 import {
   ConsoleProvider,
   registerProvider,
   resolveProvider,
   type OutboundMessage,
   type Provider,
-} from '../server/domain/notify/providers.js';
+} from "../server/domain/notify/providers.js";
 import {
   OpenSourceProvider,
   openProviderFromEnv,
-} from '../server/domain/notify/open_providers.js';
-import type {AddressInfo} from 'node:net';
-import type {AgencyConfig} from '../server/config.js';
+} from "../server/domain/notify/open_providers.js";
+import type { AddressInfo } from "node:net";
+import type { AgencyConfig } from "../server/config.js";
 
-const consoleP = new ConsoleProvider('unused-secret');
+const consoleP = new ConsoleProvider("unused-secret");
 registerProvider(consoleP);
 class Named implements Provider {
   sent: OutboundMessage[] = [];
   constructor(public name: string) {}
   async send(m: OutboundMessage) {
     this.sent.push(m);
-    return {providerRef: `${this.name}-${this.sent.length}`};
+    return { providerRef: `${this.name}-${this.sent.length}` };
   }
 }
-const alpha = new Named('alpha'),
-  beta = new Named('beta');
+const alpha = new Named("alpha"),
+  beta = new Named("beta");
 registerProvider(alpha);
 registerProvider(beta);
 
 const REMINDER = {
-  letterKinds: ['verification_request'],
+  letterKinds: ["verification_request"],
   daysBefore: [7, 1],
-  action: 'Send the papers we asked for',
-  template: 'reminder',
+  action: "Send the papers we asked for",
+  template: "reminder",
 };
 
-async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
-  const e = await apiEnv(c => {
+async function world(provider = "console", reminders: unknown[] = [REMINDER]) {
+  const e = await apiEnv((c) => {
     c.messageProvider = provider;
     c.notifications!.reminders = reminders as NonNullable<
-      AgencyConfig['notifications']
-    >['reminders'];
+      AgencyConfig["notifications"]
+    >["reminders"];
   });
   const scenario = await createCaseEligibilityScenario(e);
   const adminActor = await createTestActor(e, {
-    name: 'Test agency administrator',
-    roles: ['system_admin'],
+    name: "Test agency administrator",
+    roles: ["system_admin"],
   });
   const admin = adminActor.principal;
   const n = new NotificationService(e.db, e.cfg, e.audit);
   const caseRows = (
-    await e.db.query<{id: string; case_number: string}>(
-      'SELECT id, case_number FROM cases ORDER BY case_number LIMIT 3',
+    await e.db.query<{ id: string; case_number: string }>(
+      "SELECT id, case_number FROM cases ORDER BY case_number LIMIT 3",
     )
-  ).rows as {id: string; case_number: string}[];
+  ).rows as { id: string; case_number: string }[];
   const tmpl = randomUUID();
   await e.db.query(
     "INSERT INTO letter_templates (id,agency_id,kind,language,version,title,body,status,authored_by) VALUES ($1,$2,'verification_request','en',1,'Verification request','Body','approved',$3)",
@@ -81,7 +81,7 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
     caseId: string,
     kind: string,
     due: string,
-    status = 'batched',
+    status = "batched",
   ) =>
     e.db.query(
       "INSERT INTO letters (id,agency_id,case_id,template_id,kind,template_version,rendered,sent_on,response_due,status,created_by) VALUES ($1,$2,$3,$4,$5,1,'text','2026-10-01',$6,$7,$8)",
@@ -92,9 +92,9 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
       caseRef,
       channel,
       address,
-      source: 'told the reviewer by phone',
-      language: 'en',
-      timezone: 'America/New_York',
+      source: "told the reviewer by phone",
+      language: "en",
+      timezone: "America/New_York",
     });
   const list = async (caseRef: string) =>
     (
@@ -105,9 +105,9 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
         status: string;
       }[]
     )
-      .map(m => ({
+      .map((m) => ({
         channel: m.channel,
-        milestone: m.milestone.replace(/^letter:[0-9a-f-]+:/, ''),
+        milestone: m.milestone.replace(/^letter:[0-9a-f-]+:/, ""),
         at: new Date(m.sendAfter).toISOString(),
         status: m.status,
       }))
@@ -129,162 +129,162 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
   };
 }
 
-test('DE-5.1: a text and an email reminder are queued at each configured point and sent at that time, once', async () => {
+test("DE-5.1: a text and an email reminder are queued at each configured point and sent at that time, once", async () => {
   const w = await world();
   const [c1] = w.caseRows;
-  await w.letter(c1.id, 'verification_request', '2026-10-20');
-  await w.consent(c1.case_number, 'sms', '+13025550123');
-  await w.consent(c1.case_number, 'email', 'client@demo.example');
+  await w.letter(c1.id, "verification_request", "2026-10-20");
+  await w.consent(c1.case_number, "sms", "+13025550123");
+  await w.consent(c1.case_number, "email", "client@demo.example");
   consoleP.sent.length = 0;
-  const now = new Date('2026-10-10T12:00:00Z');
-  assert.deepEqual(await w.n.scheduleReminders(now), {queued: 4});
+  const now = new Date("2026-10-10T12:00:00Z");
+  assert.deepEqual(await w.n.scheduleReminders(now), { queued: 4 });
   // 7 days and 1 day before 20 October, at 14:00 UTC (10:00 in New York, outside quiet hours).
   assert.deepEqual(await w.list(c1.case_number), [
     {
-      channel: 'email',
-      milestone: 'd7',
-      at: '2026-10-13T14:00:00.000Z',
-      status: 'scheduled',
+      channel: "email",
+      milestone: "d7",
+      at: "2026-10-13T14:00:00.000Z",
+      status: "scheduled",
     },
     {
-      channel: 'sms',
-      milestone: 'd7',
-      at: '2026-10-13T14:00:00.000Z',
-      status: 'scheduled',
+      channel: "sms",
+      milestone: "d7",
+      at: "2026-10-13T14:00:00.000Z",
+      status: "scheduled",
     },
     {
-      channel: 'email',
-      milestone: 'd1',
-      at: '2026-10-19T14:00:00.000Z',
-      status: 'scheduled',
+      channel: "email",
+      milestone: "d1",
+      at: "2026-10-19T14:00:00.000Z",
+      status: "scheduled",
     },
     {
-      channel: 'sms',
-      milestone: 'd1',
-      at: '2026-10-19T14:00:00.000Z',
-      status: 'scheduled',
+      channel: "sms",
+      milestone: "d1",
+      at: "2026-10-19T14:00:00.000Z",
+      status: "scheduled",
     },
   ]);
   // Nothing goes early.
   assert.equal(
-    (await w.n.dispatchDue(new Date('2026-10-13T13:59:00Z'))).sent,
+    (await w.n.dispatchDue(new Date("2026-10-13T13:59:00Z"))).sent,
     0,
   );
   // At the first point both channels send.
   assert.equal(
-    (await w.n.dispatchDue(new Date('2026-10-13T14:01:00Z'))).sent,
+    (await w.n.dispatchDue(new Date("2026-10-13T14:01:00Z"))).sent,
     2,
   );
-  assert.deepEqual(consoleP.sent.map(m => [m.channel, m.to, m.body]).sort(), [
+  assert.deepEqual(consoleP.sent.map((m) => [m.channel, m.to, m.body]).sort(), [
     [
-      'email',
-      'client@demo.example',
+      "email",
+      "client@demo.example",
       `Case ${c1.case_number}: Send the papers we asked for. Call 555-0100.`,
     ],
     [
-      'sms',
-      '+13025550123',
+      "sms",
+      "+13025550123",
       `Case ${c1.case_number}: Send the papers we asked for. Call 555-0100. Reply STOP to opt out.`,
     ],
   ]);
   // Running the scheduler again queues nothing new, and the second point sends on its day.
   assert.deepEqual(
-    await w.n.scheduleReminders(new Date('2026-10-13T15:00:00Z')),
-    {queued: 0},
+    await w.n.scheduleReminders(new Date("2026-10-13T15:00:00Z")),
+    { queued: 0 },
   );
   assert.equal(
-    (await w.n.dispatchDue(new Date('2026-10-19T14:01:00Z'))).sent,
+    (await w.n.dispatchDue(new Date("2026-10-19T14:01:00Z"))).sent,
     2,
   );
   assert.equal(consoleP.sent.length, 4);
   assert.equal(
-    (await w.n.dispatchDue(new Date('2026-10-21T00:00:00Z'))).sent,
+    (await w.n.dispatchDue(new Date("2026-10-21T00:00:00Z"))).sent,
     0,
   );
 });
 
-test('DE-5.1: no reminder goes to a client without consent, for another letter kind, for a past due date, or when none are configured', async () => {
+test("DE-5.1: no reminder goes to a client without consent, for another letter kind, for a past due date, or when none are configured", async () => {
   const w = await world();
   const [c1, c2, c3] = w.caseRows;
-  await w.letter(c1.id, 'verification_request', '2026-10-20'); // no consent
-  await w.letter(c2.id, 'interview_request', '2026-10-20'); // kind not configured
-  await w.letter(c3.id, 'verification_request', '2026-10-05'); // already past
+  await w.letter(c1.id, "verification_request", "2026-10-20"); // no consent
+  await w.letter(c2.id, "interview_request", "2026-10-20"); // kind not configured
+  await w.letter(c3.id, "verification_request", "2026-10-05"); // already past
   for (const c of [c1, c2, c3])
-    if (c !== c1) await w.consent(c.case_number, 'sms', '+13025550124');
+    if (c !== c1) await w.consent(c.case_number, "sms", "+13025550124");
   assert.deepEqual(
-    await w.n.scheduleReminders(new Date('2026-10-10T12:00:00Z')),
-    {queued: 0},
+    await w.n.scheduleReminders(new Date("2026-10-10T12:00:00Z")),
+    { queued: 0 },
   );
   assert.deepEqual(await w.n.list(w.admin), []);
   // A letter not yet batched is not a letter the client holds.
-  await w.letter(c3.id, 'verification_request', '2026-10-20', 'generated');
+  await w.letter(c3.id, "verification_request", "2026-10-20", "generated");
   assert.deepEqual(
-    await w.n.scheduleReminders(new Date('2026-10-10T12:00:00Z')),
-    {queued: 0},
+    await w.n.scheduleReminders(new Date("2026-10-10T12:00:00Z")),
+    { queued: 0 },
   );
   // A State that configures no reminders gets none, even with consent and a due letter.
-  const none = await world('console', []);
-  await none.letter(none.caseRows[0].id, 'verification_request', '2026-10-20');
-  await none.consent(none.caseRows[0].case_number, 'sms', '+13025550123');
+  const none = await world("console", []);
+  await none.letter(none.caseRows[0].id, "verification_request", "2026-10-20");
+  await none.consent(none.caseRows[0].case_number, "sms", "+13025550123");
   assert.deepEqual(
-    await none.n.scheduleReminders(new Date('2026-10-10T12:00:00Z')),
-    {queued: 0},
+    await none.n.scheduleReminders(new Date("2026-10-10T12:00:00Z")),
+    { queued: 0 },
   );
 });
 
-test('DE-5.1: a point already passed is skipped, never sent late', async () => {
+test("DE-5.1: a point already passed is skipped, never sent late", async () => {
   const w = await world();
   const [c1] = w.caseRows;
-  await w.letter(c1.id, 'verification_request', '2026-10-20');
-  await w.consent(c1.case_number, 'sms', '+13025550123');
+  await w.letter(c1.id, "verification_request", "2026-10-20");
+  await w.consent(c1.case_number, "sms", "+13025550123");
   // On 15 October the 7-day point (13 October) is gone; only the 1-day point (19 October) is queued.
   assert.deepEqual(
-    await w.n.scheduleReminders(new Date('2026-10-15T12:00:00Z')),
-    {queued: 1},
+    await w.n.scheduleReminders(new Date("2026-10-15T12:00:00Z")),
+    { queued: 1 },
   );
   assert.deepEqual(await w.list(c1.case_number), [
     {
-      channel: 'sms',
-      milestone: 'd1',
-      at: '2026-10-19T14:00:00.000Z',
-      status: 'scheduled',
+      channel: "sms",
+      milestone: "d1",
+      at: "2026-10-19T14:00:00.000Z",
+      status: "scheduled",
     },
   ]);
 });
 
 // ---- DE-5.6 ----
 
-test('DE-5.6: the provider named in configuration is the one that sends; changing the name changes the sender', async () => {
+test("DE-5.6: the provider named in configuration is the one that sends; changing the name changes the sender", async () => {
   alpha.sent.length = 0;
   beta.sent.length = 0;
   const run = async (provider: string) => {
     const w = await world(provider, []);
     const [c1] = w.caseRows;
-    await w.consent(c1.case_number, 'sms', '+13025550123');
+    await w.consent(c1.case_number, "sms", "+13025550123");
     await w.n.schedule(w.admin, {
       caseRef: c1.case_number,
-      channel: 'sms',
-      template: 'interview',
-      milestone: 'interview-7d',
-      action: 'Call to book your interview',
-      sendAfter: '2026-10-14T15:00:00Z',
+      channel: "sms",
+      template: "interview",
+      milestone: "interview-7d",
+      action: "Call to book your interview",
+      sendAfter: "2026-10-14T15:00:00Z",
     });
-    return (await w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'))).sent;
+    return (await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"))).sent;
   };
-  assert.equal(await run('alpha'), 1);
+  assert.equal(await run("alpha"), 1);
   assert.deepEqual([alpha.sent.length, beta.sent.length], [1, 0]);
-  assert.equal(await run('beta'), 1);
+  assert.equal(await run("beta"), 1);
   assert.deepEqual([alpha.sent.length, beta.sent.length], [1, 1]);
-  assert.equal(resolveProvider('alpha'), alpha);
-  assert.equal(resolveProvider('beta'), beta);
+  assert.equal(resolveProvider("alpha"), alpha);
+  assert.equal(resolveProvider("beta"), beta);
   // Negative: no name, or a name nobody registered, never falls back to another sender.
   assert.throws(
     () => resolveProvider(undefined),
-    (e: {code?: string}) => e.code === 'PROVIDER_NOT_CONFIGURED',
+    (e: { code?: string }) => e.code === "PROVIDER_NOT_CONFIGURED",
   );
   assert.throws(
-    () => resolveProvider('gamma'),
-    (e: {code?: string}) => e.code === 'PROVIDER_UNKNOWN',
+    () => resolveProvider("gamma"),
+    (e: { code?: string }) => e.code === "PROVIDER_UNKNOWN",
   );
 });
 
@@ -292,64 +292,64 @@ test('DE-5.6: the provider named in configuration is the one that sends; changin
 function fakeSmtp(disconnectAfterAccept = false): Promise<{
   close: () => Promise<void>;
   port: number;
-  mails: {from: string; to: string; data: string}[];
+  mails: { from: string; to: string; data: string }[];
 }> {
-  const mails: {from: string; to: string; data: string}[] = [];
+  const mails: { from: string; to: string; data: string }[] = [];
   const sockets = new Set<Socket>();
-  const server = createServer(sock => {
+  const server = createServer((sock) => {
     sockets.add(sock);
-    sock.once('close', () => sockets.delete(sock));
+    sock.once("close", () => sockets.delete(sock));
     let inData = false,
-      buf = '',
-      cur = {from: '', to: '', data: ''};
-    sock.write('220 test ESMTP\r\n');
-    sock.on('data', chunk => {
+      buf = "",
+      cur = { from: "", to: "", data: "" };
+    sock.write("220 test ESMTP\r\n");
+    sock.on("data", (chunk) => {
       buf += chunk.toString();
       let i: number;
       while (
         inData
-          ? (i = buf.indexOf('\r\n.\r\n')) >= 0
-          : (i = buf.indexOf('\r\n')) >= 0
+          ? (i = buf.indexOf("\r\n.\r\n")) >= 0
+          : (i = buf.indexOf("\r\n")) >= 0
       ) {
         if (inData) {
           cur.data = buf.slice(0, i);
           buf = buf.slice(i + 5);
           inData = false;
           mails.push(cur);
-          cur = {from: '', to: '', data: ''};
+          cur = { from: "", to: "", data: "" };
           if (disconnectAfterAccept) {
             sock.destroy();
             return;
           }
-          sock.write('250 queued\r\n');
+          sock.write("250 queued\r\n");
           continue;
         }
         const line = buf.slice(0, i);
         buf = buf.slice(i + 2);
-        if (/^EHLO/i.test(line)) sock.write('250 test\r\n');
+        if (/^EHLO/i.test(line)) sock.write("250 test\r\n");
         else if (/^MAIL FROM:/i.test(line)) {
           cur.from = /<([^>]*)>/.exec(line)![1];
-          sock.write('250 ok\r\n');
+          sock.write("250 ok\r\n");
         } else if (/^RCPT TO:/i.test(line)) {
           cur.to = /<([^>]*)>/.exec(line)![1];
-          sock.write('250 ok\r\n');
+          sock.write("250 ok\r\n");
         } else if (/^DATA/i.test(line)) {
           inData = true;
-          sock.write('354 go\r\n');
+          sock.write("354 go\r\n");
         } else if (/^QUIT/i.test(line)) {
-          sock.write('221 bye\r\n');
+          sock.write("221 bye\r\n");
           sock.end();
-        } else sock.write('250 ok\r\n');
+        } else sock.write("250 ok\r\n");
       }
     });
   });
-  return new Promise(res =>
-    server.listen(0, '127.0.0.1', () =>
+  return new Promise((res) =>
+    server.listen(0, "127.0.0.1", () =>
       res({
         port: (server.address() as AddressInfo).port,
         mails,
         close: () =>
-          new Promise<void>(done => {
+          new Promise<void>((done) => {
             server.close(() => done());
             for (const socket of sockets) socket.destroy();
           }),
@@ -362,49 +362,49 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
   const smtp = await fakeSmtp();
   const calls: {
     url: string;
-    init: {method: string; headers: Record<string, string>; body: string};
+    init: { method: string; headers: Record<string, string>; body: string };
   }[] = [];
   let gatewayOk = true;
   const fetcher = (async (
     url: string,
-    init: (typeof calls)[number]['init'],
+    init: (typeof calls)[number]["init"],
   ) => {
-    calls.push({url, init});
+    calls.push({ url, init });
     return gatewayOk
-      ? {ok: true, json: async () => ({id: 'gw-77'})}
-      : {ok: false, status: 429, json: async () => ({})};
+      ? { ok: true, json: async () => ({ id: "gw-77" }) }
+      : { ok: false, status: 429, json: async () => ({}) };
   }) as unknown as typeof fetch;
   const open = new OpenSourceProvider(
     {
       smtpUrl: `smtp://127.0.0.1:${smtp.port}`,
-      from: 'snap-office@state.example',
-      smsUrl: 'http://gateway.test/send',
-      smsToken: 'tok-123',
-      outboundHosts: ['127.0.0.1', 'gateway.test'],
+      from: "snap-office@state.example",
+      smsUrl: "http://gateway.test/send",
+      smsToken: "tok-123",
+      outboundHosts: ["127.0.0.1", "gateway.test"],
     },
     fetcher,
   );
   registerProvider(open);
   try {
-    const w = await world('open-source', []);
+    const w = await world("open-source", []);
     const [c1] = w.caseRows;
-    await w.consent(c1.case_number, 'email', 'client@demo.example');
-    await w.consent(c1.case_number, 'sms', '+13025550123');
-    for (const channel of ['email', 'sms'])
+    await w.consent(c1.case_number, "email", "client@demo.example");
+    await w.consent(c1.case_number, "sms", "+13025550123");
+    for (const channel of ["email", "sms"])
       await w.n.schedule(w.admin, {
         caseRef: c1.case_number,
         channel,
-        template: 'interview',
+        template: "interview",
         milestone: `m-${channel}`,
-        action: 'Call to book your interview',
-        sendAfter: '2026-10-14T15:00:00Z',
+        action: "Call to book your interview",
+        sendAfter: "2026-10-14T15:00:00Z",
       });
-    const r = await w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'));
+    const r = await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
     assert.deepEqual([r.sent, r.failed], [2, 0]);
     // Email: envelope from the setting, to the client, body is the approved message.
     assert.equal(smtp.mails.length, 1);
-    assert.equal(smtp.mails[0].from, 'snap-office@state.example');
-    assert.equal(smtp.mails[0].to, 'client@demo.example');
+    assert.equal(smtp.mails[0].from, "snap-office@state.example");
+    assert.equal(smtp.mails[0].to, "client@demo.example");
     assert.ok(
       smtp.mails[0].data.includes(
         `Case ${c1.case_number}: Call to book your interview. Call 555-0100.`,
@@ -413,24 +413,24 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
     );
     // Text: one POST to the gateway with the bearer token and the message.
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].url, 'http://gateway.test/send');
-    assert.equal(calls[0].init.method, 'POST');
-    assert.equal(calls[0].init.headers.authorization, 'Bearer tok-123');
+    assert.equal(calls[0].url, "http://gateway.test/send");
+    assert.equal(calls[0].init.method, "POST");
+    assert.equal(calls[0].init.headers.authorization, "Bearer tok-123");
     assert.deepEqual(JSON.parse(calls[0].init.body), {
-      to: '+13025550123',
+      to: "+13025550123",
       message: `Case ${c1.case_number}: Call to book your interview. Call 555-0100. Reply STOP to opt out.`,
     });
     // Negative: a refusing gateway fails the message, which waits for a retry; it is not shown as sent.
     gatewayOk = false;
     await w.n.schedule(w.admin, {
       caseRef: c1.case_number,
-      channel: 'sms',
-      template: 'interview',
-      milestone: 'm-again',
-      action: 'Call to book your interview',
-      sendAfter: '2026-10-14T16:00:00Z',
+      channel: "sms",
+      template: "interview",
+      milestone: "m-again",
+      action: "Call to book your interview",
+      sendAfter: "2026-10-14T16:00:00Z",
     });
-    const f = await w.n.dispatchDue(new Date('2026-10-14T16:01:00Z'));
+    const f = await w.n.dispatchDue(new Date("2026-10-14T16:01:00Z"));
     assert.deepEqual([f.sent, f.failed], [0, 1]);
     const row = (
       await w.db.query<{
@@ -443,94 +443,94 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
     ).rows[0];
     assert.deepEqual(
       [row.status, row.attempts, row.last_error],
-      ['scheduled', 1, 'The message provider refused the notice.'],
+      ["scheduled", 1, "The message provider refused the notice."],
     );
   } finally {
     await smtp.close();
   }
 });
 
-test('the SMTP pool does not send a household notice again after losing the acceptance reply', async t => {
+test("the SMTP pool does not send a household notice again after losing the acceptance reply", async (t) => {
   const smtp = await fakeSmtp(true);
   t.after(smtp.close);
   const open = new OpenSourceProvider({
     smtpUrl: `smtp://127.0.0.1:${smtp.port}`,
-    from: 'snap-office@state.example',
-    outboundHosts: ['127.0.0.1'],
+    from: "snap-office@state.example",
+    outboundHosts: ["127.0.0.1"],
   });
   registerProvider(open);
-  const w = await world('open-source', []);
+  const w = await world("open-source", []);
   const [c1] = w.caseRows;
-  await w.consent(c1.case_number, 'email', 'client@demo.example');
+  await w.consent(c1.case_number, "email", "client@demo.example");
   await w.n.schedule(w.admin, {
     caseRef: c1.case_number,
-    channel: 'email',
-    template: 'interview',
-    milestone: 'uncertain-email',
-    action: 'Call to book your interview',
-    sendAfter: '2026-10-14T15:00:00Z',
+    channel: "email",
+    template: "interview",
+    milestone: "uncertain-email",
+    action: "Call to book your interview",
+    sendAfter: "2026-10-14T15:00:00Z",
   });
-  const result = await w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'));
+  const result = await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
   assert.deepEqual([result.sent, result.blocked], [0, 1]);
-  assert.equal((await w.list(c1.case_number))[0].status, 'blocked');
+  assert.equal((await w.list(c1.case_number))[0].status, "blocked");
   assert.equal(
-    (await w.n.dispatchDue(new Date('2026-10-14T16:01:00Z'))).sent,
+    (await w.n.dispatchDue(new Date("2026-10-14T16:01:00Z"))).sent,
     0,
   );
   assert.equal(
     smtp.mails.length,
     1,
-    'the SMTP server received only one message',
+    "the SMTP server received only one message",
   );
 });
 
-test('DE-5.6: the open-source provider is built only from the settings present, and refuses a channel it has no setting for', async () => {
-  const hosts = ['127.0.0.1', 'gateway.test'];
+test("DE-5.6: the open-source provider is built only from the settings present, and refuses a channel it has no setting for", async () => {
+  const hosts = ["127.0.0.1", "gateway.test"];
   assert.equal(openProviderFromEnv({}, hosts), null);
-  assert.equal(openProviderFromEnv({}, hosts, 'a@state.example'), null);
+  assert.equal(openProviderFromEnv({}, hosts, "a@state.example"), null);
   assert.equal(
     openProviderFromEnv(
-      {SMTP_URL: 'smtp://127.0.0.1:1'},
+      { SMTP_URL: "smtp://127.0.0.1:1" },
       hosts,
-      'a@state.example',
+      "a@state.example",
     )?.name,
-    'open-source',
+    "open-source",
   );
   assert.equal(
-    openProviderFromEnv({SMS_GATEWAY_URL: 'http://gateway.test/send'}, hosts)
+    openProviderFromEnv({ SMS_GATEWAY_URL: "http://gateway.test/send" }, hosts)
       ?.name,
-    'open-source',
+    "open-source",
   );
   // X-21.1: a mail server or text gateway that is not on outboundHosts is refused at start-up.
   assert.throws(
     () =>
-      openProviderFromEnv({SMS_GATEWAY_URL: 'http://gateway.test/send'}, []),
-    (e: {code?: string}) => e.code === 'OUTBOUND_HOST_BLOCKED',
+      openProviderFromEnv({ SMS_GATEWAY_URL: "http://gateway.test/send" }, []),
+    (e: { code?: string }) => e.code === "OUTBOUND_HOST_BLOCKED",
   );
   assert.throws(
     () =>
       openProviderFromEnv(
-        {SMTP_URL: 'smtp://mail.elsewhere.example:25'},
+        { SMTP_URL: "smtp://mail.elsewhere.example:25" },
         hosts,
       ),
-    (e: {code?: string}) => e.code === 'OUTBOUND_HOST_BLOCKED',
+    (e: { code?: string }) => e.code === "OUTBOUND_HOST_BLOCKED",
   );
   // Resend HTTPS API (port 443): allowed when api.resend.com:443 is listed, refused otherwise,
   // and takes precedence over SMTP_URL without requiring the unused SMTP host on outboundHosts.
   assert.throws(
-    () => openProviderFromEnv({RESEND_API_KEY: 're_test_123'}, hosts),
-    (e: {code?: string}) => e.code === 'OUTBOUND_HOST_BLOCKED',
+    () => openProviderFromEnv({ RESEND_API_KEY: "re_test_123" }, hosts),
+    (e: { code?: string }) => e.code === "OUTBOUND_HOST_BLOCKED",
   );
   assert.equal(
     openProviderFromEnv(
       {
-        RESEND_API_KEY: 're_test_123',
-        SMTP_URL: 'smtps://resend:key@smtp.elsewhere.example:465',
+        RESEND_API_KEY: "re_test_123",
+        SMTP_URL: "smtps://resend:key@smtp.elsewhere.example:465",
       },
-      ['api.resend.com:443'],
-      'no-reply@state.example',
+      ["api.resend.com:443"],
+      "no-reply@state.example",
     )?.name,
-    'open-source',
+    "open-source",
   );
   const resendCalls: {
     url: string;
@@ -544,64 +544,64 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
   let resendStatus = 200;
   const resendProvider = new OpenSourceProvider(
     {
-      resendApiKey: 're_live_token',
-      from: 'no-reply@state.example',
-      outboundHosts: ['api.resend.com:443'],
+      resendApiKey: "re_live_token",
+      from: "no-reply@state.example",
+      outboundHosts: ["api.resend.com:443"],
     },
-    ((url: string, init: (typeof resendCalls)[number]['init']) => {
-      resendCalls.push({url, init});
+    ((url: string, init: (typeof resendCalls)[number]["init"]) => {
+      resendCalls.push({ url, init });
       return Promise.resolve({
         ok: resendStatus >= 200 && resendStatus < 300,
         status: resendStatus,
-        json: () => Promise.resolve({id: 'resend-msg-42'}),
+        json: () => Promise.resolve({ id: "resend-msg-42" }),
       });
     }) as unknown as typeof fetch,
   );
   const sent = await resendProvider.send({
-    to: 'visitor@example.test',
-    body: 'Verify your account',
-    subject: 'Verify account',
-    fromName: 'Demonstration State',
-    language: 'en',
-    channel: 'email',
+    to: "visitor@example.test",
+    body: "Verify your account",
+    subject: "Verify account",
+    fromName: "Demonstration State",
+    language: "en",
+    channel: "email",
   });
-  assert.equal(sent.providerRef, 'resend-msg-42');
+  assert.equal(sent.providerRef, "resend-msg-42");
   assert.equal(resendCalls.length, 1);
-  assert.equal(resendCalls[0].url, 'https://api.resend.com/emails');
-  assert.equal(resendCalls[0].init.method, 'POST');
-  assert.equal(resendCalls[0].init.redirect, 'error');
+  assert.equal(resendCalls[0].url, "https://api.resend.com/emails");
+  assert.equal(resendCalls[0].init.method, "POST");
+  assert.equal(resendCalls[0].init.redirect, "error");
   assert.equal(
     resendCalls[0].init.headers.authorization,
-    'Bearer re_live_token',
+    "Bearer re_live_token",
   );
   assert.deepEqual(JSON.parse(resendCalls[0].init.body), {
-    from: 'Demonstration State <no-reply@state.example>',
-    to: ['visitor@example.test'],
-    subject: 'Verify account',
-    text: 'Verify your account',
+    from: "Demonstration State <no-reply@state.example>",
+    to: ["visitor@example.test"],
+    subject: "Verify account",
+    text: "Verify your account",
   });
   resendStatus = 422;
   await assert.rejects(
     resendProvider.send({
-      to: 'visitor@example.test',
-      body: 'x',
-      language: 'en',
-      channel: 'email',
+      to: "visitor@example.test",
+      body: "x",
+      language: "en",
+      channel: "email",
     }),
-    (e: {code?: string}) => e.code === 'SEND_FAILED',
+    (e: { code?: string }) => e.code === "SEND_FAILED",
   );
   resendStatus = 502;
   await assert.rejects(
     resendProvider.send({
-      to: 'visitor@example.test',
-      body: 'x',
-      language: 'en',
-      channel: 'email',
+      to: "visitor@example.test",
+      body: "x",
+      language: "en",
+      channel: "email",
     }),
     /did not confirm delivery/,
   );
   const textOnly = new OpenSourceProvider(
-    {smsUrl: 'http://gateway.test/send', outboundHosts: hosts},
+    { smsUrl: "http://gateway.test/send", outboundHosts: hosts },
     (async () => ({
       ok: true,
       json: async () => ({}),
@@ -609,46 +609,46 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
   );
   await assert.rejects(
     textOnly.send({
-      to: 'a@b.example',
-      body: 'x',
-      language: 'en',
-      channel: 'email',
+      to: "a@b.example",
+      body: "x",
+      language: "en",
+      channel: "email",
     }),
-    (e: {code?: string}) => e.code === 'PROVIDER_NOT_CONFIGURED',
+    (e: { code?: string }) => e.code === "PROVIDER_NOT_CONFIGURED",
   );
   const mailOnly = new OpenSourceProvider({
-    smtpUrl: 'smtp://127.0.0.1:1',
-    from: 'a@state.example',
+    smtpUrl: "smtp://127.0.0.1:1",
+    from: "a@state.example",
     outboundHosts: hosts,
   });
   await assert.rejects(
     mailOnly.send({
-      to: '+13025550123',
-      body: 'x',
-      language: 'en',
-      channel: 'sms',
+      to: "+13025550123",
+      body: "x",
+      language: "en",
+      channel: "sms",
     }),
-    (e: {code?: string}) => e.code === 'PROVIDER_NOT_CONFIGURED',
+    (e: { code?: string }) => e.code === "PROVIDER_NOT_CONFIGURED",
   );
   await assert.rejects(
-    mailOnly.send({to: 'x', body: 'x', language: 'en', channel: 'voice'}),
-    (e: {code?: string}) => e.code === 'CHANNEL_UNSUPPORTED',
+    mailOnly.send({ to: "x", body: "x", language: "en", channel: "voice" }),
+    (e: { code?: string }) => e.code === "CHANNEL_UNSUPPORTED",
   );
 });
 
-test('a role without contact permission rights is refused with who can record it, named from the roles that hold the permission', async () => {
+test("a role without contact permission rights is refused with who can record it, named from the roles that hold the permission", async () => {
   const w = await world();
-  const who = w.n.policy.roleNamesHolding('notify:manage')!;
+  const who = w.n.policy.roleNamesHolding("notify:manage")!;
   await assert.rejects(
     w.n.grantConsent(w.sup, {
       caseRef: w.caseRows[0].case_number,
-      channel: 'sms',
-      address: '+13025550100',
-      source: 'told the reviewer by phone',
-      language: 'en',
-      timezone: 'America/New_York',
+      channel: "sms",
+      address: "+13025550100",
+      source: "told the reviewer by phone",
+      language: "en",
+      timezone: "America/New_York",
     }),
-    (e: {status?: number; message: string}) =>
+    (e: { status?: number; message: string }) =>
       e.status === 403 &&
       e.message ===
         `You do not have permission to record contact permission. Ask someone with the ${who} role to do it.`,

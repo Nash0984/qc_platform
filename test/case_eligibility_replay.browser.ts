@@ -8,34 +8,34 @@
  * Data handled: fabricated case facts in a disposable test database.
  * Access: application-created sessions for the reviewer and supervisor.
  */
-import assert from 'node:assert/strict';
-import {cpSync, mkdirSync} from 'node:fs';
-import {test} from 'node:test';
-import {chromium} from 'playwright-core';
-import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
-import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
-import {attachApplication} from './browser_transport.js';
-import {installEligibilityExample} from './case_eligibility_fixture.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import {workCase} from './case_work_fixture.js';
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync } from "node:fs";
+import { test } from "node:test";
+import { chromium } from "playwright-core";
+import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
+import { apiEnv, BASE_URL, WEB_ROOT } from "./support.js";
+import { attachApplication } from "./browser_transport.js";
+import { installEligibilityExample } from "./case_eligibility_fixture.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import { workCase } from "./case_work_fixture.js";
 
-test('the reviewer can verify and replay the chat calculation, then the supervisor can link it when clearing the case', async () => {
+test("the reviewer can verify and replay the chat calculation, then the supervisor can link it when clearing the case", async () => {
   assert.ok(
     [
-      'DATABASE_URL',
-      'DATABASE_URL_DIRECT',
-      'TEST_DATABASE_URL',
-      'TEST_DATABASE_URL_DIRECT',
-    ].every(key => !process.env[key]),
-    'Browser checks require a disposable local database.',
+      "DATABASE_URL",
+      "DATABASE_URL_DIRECT",
+      "TEST_DATABASE_URL",
+      "TEST_DATABASE_URL_DIRECT",
+    ].every((key) => !process.env[key]),
+    "Browser checks require a disposable local database.",
   );
-  const e = await apiEnv(cfg => {
-    cfg.auth.localSignIn = 'demo';
+  const e = await apiEnv((cfg) => {
+    cfg.auth.localSignIn = "demo";
   });
   const scenario = await createCaseEligibilityScenario(e);
   const id = scenario.caseIds[0];
-  await installEligibilityExample(e.db, [{id}]);
-  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
+  await installEligibilityExample(e.db, [{ id }]);
+  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? "public", WEB_ROOT, {
     recursive: true,
   });
   const browser = await chromium.launch(pdfBrowserOptions());
@@ -44,12 +44,12 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
   try {
     const login = async (email: string) => {
       const context = await browser.newContext({
-        viewport: {width: 1280, height: 900},
+        viewport: { width: 1280, height: 900 },
       });
       await attachApplication(context, e.app);
       const session = await e.signin(email, scenario.password);
       assert.ok(session.cookie);
-      const separator = session.cookie.indexOf('=');
+      const separator = session.cookie.indexOf("=");
       assert.notEqual(separator, -1);
       await context.addCookies([
         {
@@ -57,24 +57,24 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
           value: session.cookie.slice(separator + 1),
           url: BASE_URL,
           httpOnly: true,
-          sameSite: 'Strict',
+          sameSite: "Strict",
         },
       ]);
       const page = await context.newPage();
-      page.on('pageerror', error => pageErrors.push(error.message));
+      page.on("pageerror", (error) => pageErrors.push(error.message));
       await page.goto(BASE_URL);
       await page.waitForFunction(async () => {
-        const response = await fetch('/api/auth/me');
-        const session = (await response.json()) as {stage?: string};
-        return response.ok && session.stage === 'full';
+        const response = await fetch("/api/auth/me");
+        const session = (await response.json()) as { stage?: string };
+        return response.ok && session.stage === "full";
       });
       return page;
     };
     const page = await login(reviewer);
-    const screenshots = 'generated-artifacts/reports/verification';
-    mkdirSync(screenshots, {recursive: true});
-    const workAreas = page.getByRole('navigation', {
-      name: 'Available work areas',
+    const screenshots = "generated-artifacts/reports/verification";
+    mkdirSync(screenshots, { recursive: true });
+    const workAreas = page.getByRole("navigation", {
+      name: "Available work areas",
       exact: true,
     });
     for (const [width, height] of [
@@ -82,15 +82,15 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
       [768, 900],
       [390, 844],
     ]) {
-      await page.setViewportSize({width, height});
+      await page.setViewportSize({ width, height });
       await page.goto(`${BASE_URL}/#/`);
       await page
-        .getByRole('heading', {name: 'More pages', exact: true})
+        .getByRole("heading", { name: "More pages", exact: true })
         .waitFor();
       if (width === 1280) {
         await page
-          .getByRole('heading', {
-            name: 'Responsibilities configured for your roles',
+          .getByRole("heading", {
+            name: "Responsibilities configured for your roles",
             exact: true,
           })
           .waitFor();
@@ -99,17 +99,17 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
           .first()
           .waitFor();
       }
-      const links = workAreas.getByRole('link');
+      const links = workAreas.getByRole("link");
       const linkCount = await links.count();
-      assert.ok(linkCount > 0, 'authorized destinations are visible');
+      assert.ok(linkCount > 0, "authorized destinations are visible");
       for (const link of await links.all()) {
-        assert.ok(await link.isVisible(), 'work-area links are not collapsed');
+        assert.ok(await link.isVisible(), "work-area links are not collapsed");
         const box = await link.boundingBox();
-        assert.ok(box && box.height >= 44, 'links meet touch-target height');
+        assert.ok(box && box.height >= 44, "links meet touch-target height");
       }
       assert.equal(
         await page.evaluate(
-          'document.documentElement.scrollWidth <= window.innerWidth + 1',
+          "document.documentElement.scrollWidth <= window.innerWidth + 1",
         ),
         true,
         `no horizontal overflow at ${width}px`,
@@ -124,55 +124,65 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
         });
       }
     }
-    await page.setViewportSize({width: 1280, height: 900});
-    await workAreas.getByRole('link', {name: 'My tasks', exact: true}).click();
-    await page.getByRole('heading', {name: 'My tasks', exact: true}).waitFor();
-    await page.goto(`${BASE_URL}/#/case/${id}`);
-    await page
-      .getByText('Verify the current case inputs', {exact: true})
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await workAreas
+      .getByRole("link", { name: "My tasks", exact: true })
       .click();
     await page
-      .getByLabel('Evidence reference')
-      .fill('Reviewed the October case evidence.');
-    await page.getByRole('button', {name: 'I verified these inputs'}).click();
-    await page.getByText('Verification recorded.', {exact: true}).waitFor();
-    await page.getByRole('link', {name: 'Open case chat to calculate'}).click();
-    const calculate = page.getByRole('button', {
-      name: 'Calculate SNAP eligibility',
+      .getByRole("heading", { name: "My tasks", exact: true })
+      .waitFor();
+    await page.goto(`${BASE_URL}/#/case/${id}`);
+    await page
+      .getByText("Verify the current case inputs", { exact: true })
+      .click();
+    await page
+      .getByLabel("Evidence reference")
+      .fill("Reviewed the October case evidence.");
+    await page.getByRole("button", { name: "I verified these inputs" }).click();
+    await page.getByText("Verification recorded.", { exact: true }).waitFor();
+    await page
+      .getByRole("link", { name: "Open case chat to calculate" })
+      .click();
+    const calculate = page.getByRole("button", {
+      name: "Calculate SNAP eligibility",
     });
     // isVisible() answers at once, before the chat page has drawn after the link click; waitFor() waits for the button, which sits outside the collapsed context.
-    await calculate.waitFor({state: 'visible', timeout: 10_000});
+    await calculate.waitFor({ state: "visible", timeout: 10_000 });
     await calculate.click();
     // The values sit under the "Calculation details" disclosure, closed until opened.
-    await page.getByText('Calculation details').click();
+    await page.getByText("Calculation details").click();
     await page
-      .getByText('Advisory SNAP calculation — not a decision', {exact: true})
+      .getByText("Advisory SNAP calculation — not a decision", { exact: true })
       .waitFor();
     await page.screenshot({
       path: `${screenshots}/case-linked-snap-advisory.png`,
-      animations: 'disabled',
+      animations: "disabled",
     });
-    const link = page.getByRole('link', {
-      name: 'Replay this calculation on the case',
+    const link = page.getByRole("link", {
+      name: "Replay this calculation on the case",
     });
-    const replayUrl = await link.getAttribute('href');
+    const replayUrl = await link.getAttribute("href");
     assert.ok(replayUrl);
     await link.click();
     await page
-      .getByText('The archived rules reproduced the saved result.')
+      .getByText("The archived rules reproduced the saved result.")
       .waitFor();
-    await page.getByText('Rule versions and citations', {exact: true}).click();
     await page
-      .getByRole('region', {name: 'Rule versions and citations'})
+      .getByText("Rule versions and citations", { exact: true })
+      .click();
+    await page
+      .getByRole("region", { name: "Rule versions and citations" })
       .getByText(/273\./)
       .waitFor();
     await page.screenshot({
       path: `${screenshots}/case-linked-snap-rules-and-citations.png`,
-      animations: 'disabled',
+      animations: "disabled",
     });
     assert.equal(
       await page
-        .getByRole('button', {name: 'Link this calculation to my QC decision'})
+        .getByRole("button", {
+          name: "Link this calculation to my QC decision",
+        })
         .count(),
       0,
     );
@@ -186,24 +196,24 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
     const supervisor = await login(scenario.emails.supervisor);
     await supervisor.goto(`${BASE_URL}/${replayUrl}`);
     await supervisor
-      .getByRole('button', {name: 'Link this calculation to my QC decision'})
+      .getByRole("button", { name: "Link this calculation to my QC decision" })
       .click();
     await supervisor
       .getByText(/will be linked when you clear or return the review/)
       .waitFor();
     await supervisor
-      .getByRole('button', {name: 'Clear the case', exact: true})
+      .getByRole("button", { name: "Clear the case", exact: true })
       .click();
-    await supervisor.waitForURL('**/#/review');
+    await supervisor.waitForURL("**/#/review");
     assert.equal(
       (
         await e.db.query(
-          'SELECT clearance_id FROM case_clearance_eligibility_evidence WHERE case_id=$1',
+          "SELECT clearance_id FROM case_clearance_eligibility_evidence WHERE case_id=$1",
           [id],
         )
       ).rows.length,
       1,
-      'the browser decision filed the calculation',
+      "the browser decision filed the calculation",
     );
     await supervisor.goto(`${BASE_URL}/${replayUrl}`);
     await supervisor.reload();
@@ -212,7 +222,7 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
       .waitFor();
     await supervisor.screenshot({
       path: `${screenshots}/case-linked-snap-supervisor-clearance.png`,
-      animations: 'disabled',
+      animations: "disabled",
     });
     assert.deepEqual(pageErrors, []);
   } finally {

@@ -8,8 +8,8 @@
  * @remarks Data handled: job names, a server run id and an expiry time; no personal data.
  * Access: internal; runs as the system with the app database role.
  */
-import {randomUUID} from 'node:crypto';
-import {one, type Queryable} from '../db/client.js';
+import { randomUUID } from "node:crypto";
+import { one, type Queryable } from "../db/client.js";
 
 /** Takes the lease for a job when nobody holds it or the holder's lease has ended. One statement, so two servers cannot both win. */
 export async function acquireLease(
@@ -19,7 +19,7 @@ export async function acquireLease(
   holder: string,
   leaseSeconds: number,
 ): Promise<boolean> {
-  const won = await one<{job: string}>(
+  const won = await one<{ job: string }>(
     db,
     `INSERT INTO background_job_leases (agency_id, job, held_by, held_until)
      VALUES ($1, $2, $3, now() + make_interval(secs => $4))
@@ -71,7 +71,7 @@ export function leasedTicks(
         log(`${job} failed`, e);
       } finally {
         if (held) {
-          await releaseLease(db, agencyId, job, holder).catch(e =>
+          await releaseLease(db, agencyId, job, holder).catch((e) =>
             log(`${job} lease release failed`, e),
           );
         }

@@ -8,9 +8,9 @@
  * Data handled: Reviewer names with their workload and timing figures; error types are shown by element and cause counts.
  * Access: coaching:read:unit or coaching:read:state; the Error types tab needs coaching:errors:unit.
  */
-import {useState} from 'react';
-import {fmtM, has, todayYmd} from '@/lib/api';
-import {useApi, useUrlTab} from '@/lib/hooks';
+import { useState } from "react";
+import { fmtM, has, todayYmd } from "@/lib/api";
+import { useApi, useUrlTab } from "@/lib/hooks";
 import {
   PageHead,
   Panel,
@@ -19,9 +19,9 @@ import {
   Empty,
   Banner,
   Chip,
-} from '@/components/app/bits';
-import {TextField} from '@/components/app/form';
-import {Button} from '@/components/ui/button';
+} from "@/components/app/bits";
+import { TextField } from "@/components/app/form";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -30,14 +30,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const iso = (d: Date) => todayYmd(d);
-const num = (v: number | null | undefined, d = 1, none = 'None') =>
+const num = (v: number | null | undefined, d = 1, none = "None") =>
   v === null || v === undefined ? none : v.toFixed(d);
 /** True when every figure in the table would be zero or blank, so a one-line note can stand in for it. */
-const allZero = (vals: (number | null | undefined)[]) => vals.every(v => !v);
+const allZero = (vals: (number | null | undefined)[]) => vals.every((v) => !v);
 
 interface ReviewerRow {
   reviewerId: string;
@@ -63,21 +63,21 @@ interface ErrorTypeRow {
   reviewerId: string;
   name: string;
   reviews: number;
-  byElement: Record<string, {n: number; dollars: number}>;
+  byElement: Record<string, { n: number; dollars: number }>;
   byCause: Record<string, number>;
 }
 
-function Activity({q}: {q: string}) {
+function Activity({ q }: { q: string }) {
   const {
     data: raw,
     error,
     loading,
-  } = useApi<{reviewers: ReviewerRow[]}>(`/api/reports/reviewers?${q}`, [q]);
+  } = useApi<{ reviewers: ReviewerRow[] }>(`/api/reports/reviewers?${q}`, [q]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const data = raw!;
   const stages = [
-    ...new Set(data.reviewers.flatMap(r => Object.keys(r.avgHoursInStage))),
+    ...new Set(data.reviewers.flatMap((r) => Object.keys(r.avgHoursInStage))),
   ];
   return (
     <>
@@ -104,7 +104,7 @@ function Activity({q}: {q: string}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.reviewers.map(r => (
+              {data.reviewers.map((r) => (
                 <TableRow key={r.reviewerId}>
                   <TableCell className="font-medium">{r.name}</TableCell>
                   <TableCell className="text-right">{r.open}</TableCell>
@@ -128,7 +128,7 @@ function Activity({q}: {q: string}) {
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    {num(r.avgCycleDays, 1, 'None submitted')}
+                    {num(r.avgCycleDays, 1, "None submitted")}
                   </TableCell>
                 </TableRow>
               ))}
@@ -138,7 +138,9 @@ function Activity({q}: {q: string}) {
       </Panel>
       {stages.length > 0 &&
         (allZero(
-          data.reviewers.flatMap(r => stages.map(s => r.avgHoursInStage[s])),
+          data.reviewers.flatMap((r) =>
+            stages.map((s) => r.avgHoursInStage[s]),
+          ),
         ) ? (
           <p className="mb-4 text-base">
             <b>Average hours in each stage:</b> no case left a stage in these
@@ -154,7 +156,7 @@ function Activity({q}: {q: string}) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Reviewer</TableHead>
-                  {stages.map(s => (
+                  {stages.map((s) => (
                     <TableHead key={s} className="text-right">
                       {s}
                     </TableHead>
@@ -162,10 +164,10 @@ function Activity({q}: {q: string}) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.reviewers.map(r => (
+                {data.reviewers.map((r) => (
                   <TableRow key={r.reviewerId}>
                     <TableCell>{r.name}</TableCell>
-                    {stages.map(s => (
+                    {stages.map((s) => (
                       <TableCell key={s} className="text-right">
                         {num(r.avgHoursInStage[s])}
                       </TableCell>
@@ -177,9 +179,9 @@ function Activity({q}: {q: string}) {
           </Panel>
         ))}
       {allZero(
-        data.reviewers.flatMap(r =>
-          ['approved', 'returned', 'disagreement'].map(
-            k => r.regionalOutcomes[k],
+        data.reviewers.flatMap((r) =>
+          ["approved", "returned", "disagreement"].map(
+            (k) => r.regionalOutcomes[k],
           ),
         ),
       ) ? (
@@ -199,10 +201,10 @@ function Activity({q}: {q: string}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.reviewers.map(r => (
+              {data.reviewers.map((r) => (
                 <TableRow key={r.reviewerId}>
                   <TableCell>{r.name}</TableCell>
-                  {['approved', 'returned', 'disagreement'].map(k => (
+                  {["approved", "returned", "disagreement"].map((k) => (
                     <TableCell key={k} className="text-right">
                       {r.regionalOutcomes[k] ?? 0}
                     </TableCell>
@@ -216,12 +218,12 @@ function Activity({q}: {q: string}) {
     </>
   );
 }
-function Monthly({q}: {q: string}) {
+function Monthly({ q }: { q: string }) {
   const {
     data: raw,
     error,
     loading,
-  } = useApi<{months: MonthRow[]}>(`/api/reports/monthly?${q}`, [q]);
+  } = useApi<{ months: MonthRow[] }>(`/api/reports/monthly?${q}`, [q]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const data = raw!;
@@ -251,17 +253,17 @@ function Monthly({q}: {q: string}) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.months.map(m => (
+            {data.months.map((m) => (
               <TableRow key={m.month}>
                 <TableCell>{fmtM(m.month)}</TableCell>
                 <TableCell className="text-right">{m.submitted}</TableCell>
                 <TableCell className="text-right">{m.returned}</TableCell>
                 <TableCell className="text-right">
-                  {num(m.avgReviewDays, 1, 'None submitted')}
+                  {num(m.avgReviewDays, 1, "None submitted")}
                 </TableCell>
                 <TableCell className="text-right">
                   {m.returnedRate === null
-                    ? 'None submitted'
+                    ? "None submitted"
                     : `${(m.returnedRate * 100).toFixed(1)}%`}
                 </TableCell>
               </TableRow>
@@ -272,12 +274,12 @@ function Monthly({q}: {q: string}) {
     </Panel>
   );
 }
-function ErrorTypes({q}: {q: string}) {
+function ErrorTypes({ q }: { q: string }) {
   const {
     data: raw,
     error,
     loading,
-  } = useApi<{notice: string; reviewers: ErrorTypeRow[]}>(
+  } = useApi<{ notice: string; reviewers: ErrorTypeRow[] }>(
     `/api/reports/error-types?${q}`,
     [q],
   );
@@ -288,11 +290,11 @@ function ErrorTypes({q}: {q: string}) {
     <>
       <Banner tone="warn">{data.notice}</Banner>
       <div className="mt-4 space-y-3">
-        {data.reviewers.map(r => (
+        {data.reviewers.map((r) => (
           <Panel
             key={r.reviewerId}
             title={r.name}
-            hint={`${r.reviews} ${r.reviews === 1 ? 'review' : 'reviews'} submitted in the period`}
+            hint={`${r.reviews} ${r.reviews === 1 ? "review" : "reviews"} submitted in the period`}
           >
             {!Object.keys(r.byElement).length ? (
               <Empty>No errors found in these reviews.</Empty>
@@ -320,10 +322,10 @@ function ErrorTypes({q}: {q: string}) {
             )}
             {Object.keys(r.byCause).length > 0 && (
               <p className="mt-2 text-sm text-muted-foreground">
-                Causes:{' '}
+                Causes:{" "}
                 {Object.entries(r.byCause)
                   .map(([k, n]) => `${k} (${n})`)
-                  .join(', ')}
+                  .join(", ")}
               </p>
             )}
           </Panel>
@@ -333,10 +335,10 @@ function ErrorTypes({q}: {q: string}) {
   );
 }
 export default function Reports() {
-  const [tab, setTab] = useUrlTab('activity', [
-    'activity',
-    'monthly',
-    ...(has('coaching:errors:unit') ? ['errors'] : []),
+  const [tab, setTab] = useUrlTab("activity", [
+    "activity",
+    "monthly",
+    ...(has("coaching:errors:unit") ? ["errors"] : []),
   ]);
   const [from, setFrom] = useState(() =>
     iso(new Date(Date.now() - 90 * 864e5)),
@@ -347,7 +349,7 @@ export default function Reports() {
     <>
       <PageHead
         title="Reviewer reports"
-        sub={`Reviewer work for the dates you choose. ${has('coaching:read:state') ? 'You see all reviewers.' : 'You see your own reviewers.'}`}
+        sub={`Reviewer work for the dates you choose. ${has("coaching:read:state") ? "You see all reviewers." : "You see your own reviewers."}`}
       />
       <Panel className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -355,14 +357,14 @@ export default function Reports() {
             label="From"
             type="date"
             value={from}
-            onChange={e => setFrom(e.target.value)}
+            onChange={(e) => setFrom(e.target.value)}
             className="w-44"
           />
           <TextField
             label="To"
             type="date"
             value={to}
-            onChange={e => setTo(e.target.value)}
+            onChange={(e) => setTo(e.target.value)}
             className="w-44"
           />
           <Button
@@ -380,7 +382,7 @@ export default function Reports() {
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
           <TabsTrigger value="activity">Activity</TabsTrigger>
           <TabsTrigger value="monthly">By month</TabsTrigger>
-          {has('coaching:errors:unit') && (
+          {has("coaching:errors:unit") && (
             <TabsTrigger value="errors">Error types (coaching)</TabsTrigger>
           )}
         </TabsList>
@@ -390,7 +392,7 @@ export default function Reports() {
         <TabsContent value="monthly">
           <Monthly q={q} />
         </TabsContent>
-        {has('coaching:errors:unit') && (
+        {has("coaching:errors:unit") && (
           <TabsContent value="errors">
             <ErrorTypes q={q} />
           </TabsContent>

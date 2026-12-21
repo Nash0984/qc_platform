@@ -7,11 +7,11 @@
  * @remarks Data handled: fabricated households in the caller's disposable database only.
  * Access: test-only; never called at startup.
  */
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import type {apiEnv} from './support.js';
-import {calc} from '../server/domain/calc.js';
-import {readRuleFiles, ruleKey} from '../server/rules/store.js';
-import type {RuleRecord} from '../server/rules/types.js';
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import type { apiEnv } from "./support.js";
+import { calc } from "../server/domain/calc.js";
+import { readRuleFiles, ruleKey } from "../server/rules/store.js";
+import type { RuleRecord } from "../server/rules/types.js";
 
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 
@@ -25,15 +25,15 @@ export async function storePredictiveReviews(
   e: Env,
   years = [2023, 2024, 2025],
 ) {
-  await createCaseEligibilityScenario(e, {caseCount: 0});
+  await createCaseEligibilityScenario(e, { caseCount: 0 });
   // Explicitly authorized test-only parameters. Do not backdate product policy
   // or represent these copied values as the federal amounts for earlier years.
   const earliest = new Map<string, RuleRecord>();
-  for (const {rule} of readRuleFiles()) {
+  for (const { rule } of readRuleFiles()) {
     if (
-      rule.kind !== 'parameter' ||
-      rule.status !== 'active' ||
-      !rule.id.startsWith('snap.')
+      rule.kind !== "parameter" ||
+      rule.status !== "active" ||
+      !rule.id.startsWith("snap.")
     )
       continue;
     const key = `${rule.jurisdiction}:${rule.id}`;
@@ -44,19 +44,19 @@ export async function storePredictiveReviews(
       earliest.set(key, rule);
   }
   for (const rule of earliest.values()) {
-    if (rule.effective.from <= '2023-01-01') continue;
+    if (rule.effective.from <= "2023-01-01") continue;
     const end = new Date(`${rule.effective.from}T00:00:00Z`);
     end.setUTCDate(end.getUTCDate() - 1);
     const fixture: RuleRecord = {
       ...rule,
       title: `Test-only dated input: ${rule.id}`,
-      effective: {from: '2023-01-01', to: end.toISOString().slice(0, 10)},
+      effective: { from: "2023-01-01", to: end.toISOString().slice(0, 10) },
       source: {
-        citation: 'Isolated workflow test input; not historical federal policy',
+        citation: "Isolated workflow test input; not historical federal policy",
         tier: 2,
       },
       notes:
-        'Copied calculation values for code verification only; no policy or predictive-effectiveness claim.',
+        "Copied calculation values for code verification only; no policy or predictive-effectiveness claim.",
     };
     await e.db.query(
       `INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,effective_to,record)
@@ -87,8 +87,8 @@ export async function appendPredictiveReviewYear(
 }
 
 export function predictiveReviewRows(year: number, frozenAt?: string) {
-  return [1, 2, 4].flatMap(hh =>
-    Array.from({length: 400}, (_, i) => {
+  return [1, 2, 4].flatMap((hh) =>
+    Array.from({ length: 400 }, (_, i) => {
       const high = i < 200;
       const wage = high ? i % 10 < 6 : i % 10 === 0;
       const shelter = i % 10 === 9;
@@ -100,7 +100,7 @@ export function predictiveReviewRows(year: number, frozenAt?: string) {
         cents: code ? 20000 : 0,
         frozen_at: frozenAt ?? `${year}-08-01T12:00:00Z`,
         data: {
-          face: {program: 'SNAP', hh},
+          face: { program: "SNAP", hh },
           ew: {
             hh,
             ed: false,
@@ -127,8 +127,8 @@ export function predictiveReviewRows(year: number, frozenAt?: string) {
             util: 0,
             homeless: false,
           },
-          authorized: {cents: 30000, restoredCents: 0, source: 'intake'},
-          findings: code ? [{elem: code, amount: 20000}] : [],
+          authorized: { cents: 30000, restoredCents: 0, source: "intake" },
+          findings: code ? [{ elem: code, amount: 20000 }] : [],
         },
       };
     }),
@@ -138,10 +138,10 @@ export function predictiveReviewRows(year: number, frozenAt?: string) {
 export async function storePredictiveReviewRows(
   e: Env,
   rows: ReturnType<typeof predictiveReviewRows>,
-  stage: 'cleared' | 'released' = 'cleared',
+  stage: "cleared" | "released" = "cleared",
 ) {
   calc(rows[0].data.ew, e.qc.context(rows[0].month));
-  await e.db.transaction(async tx => {
+  await e.db.transaction(async (tx) => {
     await tx.query(
       `INSERT INTO cases (id,agency_id,review_no,case_number,case_type,sample_month,office,stage,disposition,item8,error_amount,due_date,data,created_at)
        SELECT id,$2,id,id,'Active',month,'Test County',stage_mark($3),'1',item8,cents,(month||'-01')::date,data,(month||'-15T12:00:00Z')::timestamptz

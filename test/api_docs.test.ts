@@ -9,37 +9,37 @@
  * Data handled: synthetic test configuration only.
  * Access: checks that the two contract paths are public and that the State setting closes them.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {bootWorld} from './support.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { bootWorld } from "./support.js";
 
 test("the contract and its reference page are public, and carry this State's details", async () => {
-  const {app, cfg} = await bootWorld();
-  const r = await app.inject({method: 'GET', url: '/api/openapi.json'});
+  const { app, cfg } = await bootWorld();
+  const r = await app.inject({ method: "GET", url: "/api/openapi.json" });
   assert.equal(r.statusCode, 200);
-  assert.match(String(r.headers['content-type']), /application\/openapi\+json/);
+  assert.match(String(r.headers["content-type"]), /application\/openapi\+json/);
   const served = r.json();
-  const file = JSON.parse(readFileSync('openapi.json', 'utf8'));
+  const file = JSON.parse(readFileSync("openapi.json", "utf8"));
   assert.equal(served.info.title, `${cfg.brand.product} API`);
   assert.deepEqual(served.servers, [
-    {url: 'http://localhost:3999', description: cfg.brand.jurisdictionName},
+    { url: "http://localhost:3999", description: cfg.brand.jurisdictionName },
   ]);
   assert.deepEqual(served.paths, file.paths);
   assert.deepEqual(served.components, file.components);
-  const page = await app.inject({method: 'GET', url: '/api/docs/'});
+  const page = await app.inject({ method: "GET", url: "/api/docs/" });
   assert.equal(page.statusCode, 200);
   assert.match(page.body, /swagger/i);
-  const ui = await app.inject({method: 'GET', url: '/api/docs/json'});
+  const ui = await app.inject({ method: "GET", url: "/api/docs/json" });
   assert.deepEqual(ui.json().paths, file.paths);
 });
 
-test('a State that turns the contract off registers neither path', async () => {
-  const {app} = await bootWorld(c => {
+test("a State that turns the contract off registers neither path", async () => {
+  const { app } = await bootWorld((c) => {
     c.apiDocs.public = false;
   });
-  for (const url of ['/api/openapi.json', '/api/docs/', '/api/docs/json']) {
-    const r = await app.inject({method: 'GET', url});
+  for (const url of ["/api/openapi.json", "/api/docs/", "/api/docs/json"]) {
+    const r = await app.inject({ method: "GET", url });
     assert.equal(r.statusCode, 404, url);
   }
 });

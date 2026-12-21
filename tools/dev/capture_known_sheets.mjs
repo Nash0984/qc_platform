@@ -10,42 +10,42 @@
  * Receives official connector proxies from the execution sandbox; never credentials.
  * Captures all grid fields, checks Drive versions, and never evaluates formulas.
  */
-import {createHash} from 'node:crypto';
-import {setTimeout as pause} from 'node:timers/promises';
-import {readFile, writeFile, mkdir, rename, unlink} from 'node:fs/promises';
-import path from 'node:path';
+import { createHash } from "node:crypto";
+import { setTimeout as pause } from "node:timers/promises";
+import { readFile, writeFile, mkdir, rename, unlink } from "node:fs/promises";
+import path from "node:path";
 
-const ROOT = 'generated-artifacts/source-census/sheets/portfolio';
-const QUEUE = 'generated-artifacts/queues/sheets-known-source-ids.json';
-const STATE = 'generated-artifacts/queues/sheets-capture-state.json';
+const ROOT = "generated-artifacts/source-census/sheets/portfolio";
+const QUEUE = "generated-artifacts/queues/sheets-known-source-ids.json";
+const STATE = "generated-artifacts/queues/sheets-capture-state.json";
 const MAX_BYTES = 128 * 1024 * 1024;
-const safeId = id =>
-  typeof id === 'string' && /^[A-Za-z0-9_-]{1,256}$/.test(id);
+const safeId = (id) =>
+  typeof id === "string" && /^[A-Za-z0-9_-]{1,256}$/.test(id);
 
 async function readJson(file, fallback) {
   try {
-    return JSON.parse(await readFile(file, 'utf8'));
+    return JSON.parse(await readFile(file, "utf8"));
   } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+    if (error.code !== "ENOENT") throw error;
     return fallback;
   }
 }
 
 async function saveJson(file, value) {
-  await mkdir(path.dirname(file), {recursive: true});
-  await writeFile(file + '.tmp', JSON.stringify(value, null, 2) + '\n');
-  await rename(file + '.tmp', file);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file + ".tmp", JSON.stringify(value, null, 2) + "\n");
+  await rename(file + ".tmp", file);
 }
 
 async function responseToFile(response, target) {
-  const hash = createHash('sha256');
+  const hash = createHash("sha256");
   let bytes = 0;
-  const handle = await import('node:fs/promises').then(fs =>
-    fs.open(target, 'w'),
+  const handle = await import("node:fs/promises").then((fs) =>
+    fs.open(target, "w"),
   );
   try {
     if (!response.body?.getReader) {
-      throw new Error('Connector did not expose a bounded streaming response.');
+      throw new Error("Connector did not expose a bounded streaming response.");
     }
     const reader = response.body.getReader();
     try {
@@ -55,7 +55,7 @@ async function responseToFile(response, target) {
         bytes += next.value.byteLength;
         if (bytes > MAX_BYTES) {
           await reader.cancel();
-          throw new Error('Response needs bounded grid-range capture.');
+          throw new Error("Response needs bounded grid-range capture.");
         }
         hash.update(next.value);
         await handle.writeFile(next.value);
@@ -66,12 +66,12 @@ async function responseToFile(response, target) {
   } finally {
     await handle.close();
   }
-  return {sha256: hash.digest('hex'), bytes};
+  return { sha256: hash.digest("hex"), bytes };
 }
 
-export async function captureKnownSheets({drive, sheets, limit = 20}) {
+export async function captureKnownSheets({ drive, sheets, limit = 20 }) {
   const queue = await readJson(QUEUE);
-  const state = await readJson(STATE, {attempts: {}, lastSheetsReadAt: 0});
+  const state = await readJson(STATE, { attempts: {}, lastSheetsReadAt: 0 });
   const result = {
     attempted: 0,
     captured: 0,
@@ -83,39 +83,39 @@ export async function captureKnownSheets({drive, sheets, limit = 20}) {
     if (result.attempted >= limit) break;
     const id = source.id;
     if (!safeId(id))
-      throw new Error('Invalid provider identity in saved census.');
+      throw new Error("Invalid provider identity in saved census.");
     const folder = path.join(ROOT, id);
-    const manifestPath = path.join(folder, 'manifest.json');
+    const manifestPath = path.join(folder, "manifest.json");
     const manifest = await readJson(manifestPath, {
       sourceId: id,
       captureMethod:
-        'Sheets full grid, all sheets; Drive versions before and after; no semantic review implied',
+        "Sheets full grid, all sheets; Drive versions before and after; no semantic review implied",
       observations: [],
     });
     if (manifest.sourceId !== id)
-      throw new Error('Workbook identity mismatch.');
+      throw new Error("Workbook identity mismatch.");
     if (!Array.isArray(manifest.observations)) {
-      throw new Error('Invalid saved workbook observation list.');
+      throw new Error("Invalid saved workbook observation list.");
     }
     const existing = manifest.observations.find(
-      x => x.coherent === true && x.captureStatus === 'full_grid_captured',
+      (x) => x.coherent === true && x.captureStatus === "full_grid_captured",
     );
     if (existing) {
       if (!/^[a-f0-9]{64}$/.test(existing.sha256)) {
-        throw new Error('Invalid saved workbook byte identity.');
+        throw new Error("Invalid saved workbook byte identity.");
       }
-      const raw = await readFile(path.join(folder, existing.sha256 + '.json'));
+      const raw = await readFile(path.join(folder, existing.sha256 + ".json"));
       if (
         raw.length !== existing.bytes ||
-        createHash('sha256').update(raw).digest('hex') !== existing.sha256
+        createHash("sha256").update(raw).digest("hex") !== existing.sha256
       ) {
         throw new Error(
-          'Saved workbook bytes do not match the prior observation.',
+          "Saved workbook bytes do not match the prior observation.",
         );
       }
-      const body = JSON.parse(raw.toString('utf8'));
+      const body = JSON.parse(raw.toString("utf8"));
       if (body.spreadsheetId !== id || !Array.isArray(body.sheets)) {
-        throw new Error('Saved workbook content identity does not match.');
+        throw new Error("Saved workbook content identity does not match.");
       }
       result.reused++;
       continue;
@@ -123,59 +123,59 @@ export async function captureKnownSheets({drive, sheets, limit = 20}) {
     if ((state.attempts[id] ?? 0) >= 2) continue;
     result.attempted++;
     state.attempts[id] = (state.attempts[id] ?? 0) + 1;
-    const temporary = path.join(folder, 'pending-response.json');
+    const temporary = path.join(folder, "pending-response.json");
     try {
-      await mkdir(folder, {recursive: true});
+      await mkdir(folder, { recursive: true });
       const endpoint =
-        '/drive/v3/files/' +
+        "/drive/v3/files/" +
         encodeURIComponent(id) +
-        '?fields=id,mimeType,size,version,modifiedTime,trashed';
+        "?fields=id,mimeType,size,version,modifiedTime,trashed";
       const beforeResponse = await drive(endpoint);
       if (!beforeResponse.ok)
-        throw new Error('Drive metadata HTTP ' + beforeResponse.status);
+        throw new Error("Drive metadata HTTP " + beforeResponse.status);
       const before = await beforeResponse.json();
-      if (before.id !== id || !/^\d{1,30}$/.test(before.version ?? '')) {
-        throw new Error('Drive did not provide a bound workbook version.');
+      if (before.id !== id || !/^\d{1,30}$/.test(before.version ?? "")) {
+        throw new Error("Drive did not provide a bound workbook version.");
       }
       const delay = Math.max(0, 1250 - (Date.now() - state.lastSheetsReadAt));
       if (delay) await pause(delay);
       state.lastSheetsReadAt = Date.now();
       await saveJson(STATE, state);
       const response = await sheets(
-        '/v4/spreadsheets/' + encodeURIComponent(id) + '?includeGridData=true',
+        "/v4/spreadsheets/" + encodeURIComponent(id) + "?includeGridData=true",
       );
       if (!response.ok)
-        throw new Error('Sheets full-grid HTTP ' + response.status);
+        throw new Error("Sheets full-grid HTTP " + response.status);
       const identity = await responseToFile(response, temporary);
       const body = await readJson(temporary);
       if (body.spreadsheetId !== id || !Array.isArray(body.sheets)) {
         throw new Error(
-          'Full-grid response did not match the requested workbook.',
+          "Full-grid response did not match the requested workbook.",
         );
       }
       const afterResponse = await drive(endpoint);
       if (!afterResponse.ok)
         throw new Error(
-          'Drive post-read metadata HTTP ' + afterResponse.status,
+          "Drive post-read metadata HTTP " + afterResponse.status,
         );
       const after = await afterResponse.json();
-      if (after.id !== id || !/^\d{1,30}$/.test(after.version ?? '')) {
-        throw new Error('Drive post-read identity or version did not match.');
+      if (after.id !== id || !/^\d{1,30}$/.test(after.version ?? "")) {
+        throw new Error("Drive post-read identity or version did not match.");
       }
       const coherent = before.version === after.version;
-      const target = path.join(folder, identity.sha256 + '.json');
+      const target = path.join(folder, identity.sha256 + ".json");
       await rename(temporary, target);
       await saveJson(
         path.join(
           folder,
           identity.sha256 +
-            '.v' +
+            ".v" +
             before.version +
-            '-v' +
+            "-v" +
             after.version +
-            '.metadata.json',
+            ".metadata.json",
         ),
-        {before, after},
+        { before, after },
       );
       const observation = {
         ...identity,
@@ -183,9 +183,9 @@ export async function captureKnownSheets({drive, sheets, limit = 20}) {
         version: before.version,
         versionAfter: after.version,
         coherent,
-        inspection: 'discovered_unread',
-        captureStatus: 'full_grid_captured',
-        sheets: body.sheets.map(sheet => ({
+        inspection: "discovered_unread",
+        captureStatus: "full_grid_captured",
+        sheets: body.sheets.map((sheet) => ({
           id: sheet.properties?.sheetId,
           title: sheet.properties?.title,
           hidden: sheet.properties?.hidden ?? false,
@@ -198,7 +198,7 @@ export async function captureKnownSheets({drive, sheets, limit = 20}) {
       };
       if (
         !manifest.observations.some(
-          x =>
+          (x) =>
             x.sha256 === identity.sha256 &&
             x.version === before.version &&
             x.versionAfter === after.version,
@@ -207,7 +207,7 @@ export async function captureKnownSheets({drive, sheets, limit = 20}) {
         manifest.observations.push(observation);
       await saveJson(manifestPath, manifest);
       if (coherent)
-        state.errors = (state.errors ?? []).filter(x => x.sourceId !== id);
+        state.errors = (state.errors ?? []).filter((x) => x.sourceId !== id);
       coherent ? result.captured++ : result.unstable++;
     } catch (error) {
       const entry = {
@@ -217,11 +217,11 @@ export async function captureKnownSheets({drive, sheets, limit = 20}) {
       };
       result.errors.push(entry);
       state.errors = [
-        ...(state.errors ?? []).filter(x => x.sourceId !== id),
+        ...(state.errors ?? []).filter((x) => x.sourceId !== id),
         entry,
       ];
-      await unlink(temporary).catch(error => {
-        if (error.code !== 'ENOENT') throw error;
+      await unlink(temporary).catch((error) => {
+        if (error.code !== "ENOENT") throw error;
       });
     }
     await saveJson(STATE, state);

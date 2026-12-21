@@ -9,19 +9,19 @@
  * Data handled: employer names, months and wage amounts; nothing is kept in the browser.
  * Access: anyone who can open the case sees it; typing an amount needs doc:verify. The server enforces both, and refuses IRS or SSA rows while the agency has not turned that on.
  */
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api, has, errText, money} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, has, errText, money } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Actions,
   Form,
   PickField,
   TextField,
   useCheck,
-} from '@/components/app/form';
-import {Banner, Empty, ErrorBox, Loading} from '@/components/app/bits';
+} from "@/components/app/form";
+import { Banner, Empty, ErrorBox, Loading } from "@/components/app/bits";
 import {
   Table,
   TableBody,
@@ -29,17 +29,17 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 
 const ROUTE: Record<string, string> = {
-  file: 'File',
-  feed: 'Electronic feed',
-  reviewer: 'Typed in',
+  file: "File",
+  feed: "Electronic feed",
+  reviewer: "Typed in",
 };
 const SRC = [
-  {value: 'case', label: 'Jurisdiction wage data'},
-  {value: 'irs', label: 'IRS'},
-  {value: 'ssa', label: 'SSA'},
+  { value: "case", label: "Jurisdiction wage data" },
+  { value: "irs", label: "IRS" },
+  { value: "ssa", label: "SSA" },
 ];
 
 /** The wage data panel. */
@@ -60,29 +60,29 @@ interface WageComparison {
   thresholdSet: boolean;
 }
 
-export function WageData({caseId}: {caseId: string}) {
+export function WageData({ caseId }: { caseId: string }) {
   const w = useApi<{
     comparison?: WageComparison | null;
     hiddenRestrictedRows: number;
     records: WageRecord[];
   }>(`/api/cases/${caseId}/wage-data`);
   const [f, setF] = useState({
-    employer: '',
-    periodMonth: '',
-    amount: '',
-    dataSource: 'case',
+    employer: "",
+    periodMonth: "",
+    amount: "",
+    dataSource: "case",
   });
   const chk = useCheck([
-    ['employer', f.employer.trim().length >= 2, 'Write the employer name'],
+    ["employer", f.employer.trim().length >= 2, "Write the employer name"],
     [
-      'month',
+      "month",
       /^\d{4}-(0[1-9]|1[0-2])$/.test(f.periodMonth),
-      'Write the month as year, dash, month, like 2026-09',
+      "Write the month as year, dash, month, like 2026-09",
     ],
     [
-      'amount',
-      f.amount !== '' && !Number.isNaN(Number(f.amount)),
-      'Enter the amount in dollars',
+      "amount",
+      f.amount !== "" && !Number.isNaN(Number(f.amount)),
+      "Enter the amount in dollars",
     ],
   ]);
   if (w.loading) return <Loading />;
@@ -90,14 +90,14 @@ export function WageData({caseId}: {caseId: string}) {
   const cmp = w.data!.comparison;
   const add = async () => {
     try {
-      await api('POST', `/api/cases/${caseId}/wage-data`, {
+      await api("POST", `/api/cases/${caseId}/wage-data`, {
         employer: f.employer.trim(),
         periodMonth: f.periodMonth,
         amountCents: Math.round(Number(f.amount) * 100),
         dataSource: f.dataSource,
       });
-      setF({...f, employer: '', amount: ''});
-      toast.success('Wage amount saved');
+      setF({ ...f, employer: "", amount: "" });
+      toast.success("Wage amount saved");
       void w.reload();
     } catch (e) {
       toast.error(errText(e));
@@ -117,17 +117,17 @@ export function WageData({caseId}: {caseId: string}) {
         ) : (
           <p className="mb-2 text-sm">
             For {cmp.periodMonth}, wage data shows {money(cmp.wageCents)} and
-            the case has {money(cmp.earnedCents)} of earned income.{' '}
+            the case has {money(cmp.earnedCents)} of earned income.{" "}
             {cmp.thresholdSet
               ? "The difference is within your agency's limit."
-              : 'Your agency has not set a limit yet, so nothing is flagged.'}
+              : "Your agency has not set a limit yet, so nothing is flagged."}
           </p>
         ))}
       {w.data!.hiddenRestrictedRows > 0 && (
         <p className="mb-2 text-sm text-muted-foreground">
           {w.data!.hiddenRestrictedRows === 1
-            ? '1 wage row from the IRS or SSA is'
-            : `${w.data!.hiddenRestrictedRows} wage rows from the IRS or SSA are`}{' '}
+            ? "1 wage row from the IRS or SSA is"
+            : `${w.data!.hiddenRestrictedRows} wage rows from the IRS or SSA are`}{" "}
           hidden and left out of the comparison while your agency has that data
           turned off.
         </p>
@@ -153,7 +153,7 @@ export function WageData({caseId}: {caseId: string}) {
                   <TableCell>{r.employer}</TableCell>
                   <TableCell>{money(r.amountCents)}</TableCell>
                   <TableCell>
-                    {SRC.find(s => s.value === r.dataSource)?.label}
+                    {SRC.find((s) => s.value === r.dataSource)?.label}
                   </TableCell>
                   <TableCell>{ROUTE[r.route]}</TableCell>
                 </TableRow>
@@ -162,36 +162,36 @@ export function WageData({caseId}: {caseId: string}) {
           </Table>
         </div>
       )}
-      {has('doc:verify') && (
+      {has("doc:verify") && (
         <Form check={chk} onSubmit={chk.submit(add)}>
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <TextField
               label="Employer"
-              id={chk.id('employer')}
-              error={chk.err('employer')}
+              id={chk.id("employer")}
+              error={chk.err("employer")}
               value={f.employer}
-              onChange={e => setF({...f, employer: e.target.value})}
+              onChange={(e) => setF({ ...f, employer: e.target.value })}
             />
             <TextField
               label="Month"
               hint="For example 2026-09"
-              id={chk.id('month')}
-              error={chk.err('month')}
+              id={chk.id("month")}
+              error={chk.err("month")}
               value={f.periodMonth}
-              onChange={e => setF({...f, periodMonth: e.target.value})}
+              onChange={(e) => setF({ ...f, periodMonth: e.target.value })}
             />
             <TextField
               label="Amount for the month, in dollars"
               inputMode="decimal"
-              id={chk.id('amount')}
-              error={chk.err('amount')}
+              id={chk.id("amount")}
+              error={chk.err("amount")}
               value={f.amount}
-              onChange={e => setF({...f, amount: e.target.value})}
+              onChange={(e) => setF({ ...f, amount: e.target.value })}
             />
             <PickField
               label="Where the data came from"
               value={f.dataSource}
-              onChange={v => setF({...f, dataSource: v})}
+              onChange={(v) => setF({ ...f, dataSource: v })}
               options={SRC}
             />
             <Actions>

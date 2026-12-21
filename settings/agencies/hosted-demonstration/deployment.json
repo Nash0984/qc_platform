@@ -35,9 +35,9 @@
     }
   },
   "outboundHosts": ["api.resend.com:443", "clamav.railway.internal:3310"],
-  "network": {"proxyHops": 1},
+  "network": { "proxyHops": 1 },
   "environment": "training",
-  "letters": {"pdfEnabled": false},
-  "auth": {"localSignIn": "demo", "practiceRegistration": true},
-  "softwareOwnership": {"localSignIn": true, "soloApproval": true}
+  "letters": { "pdfEnabled": false },
+  "auth": { "localSignIn": "demo", "practiceRegistration": true },
+  "softwareOwnership": { "localSignIn": true, "soloApproval": true }
 }

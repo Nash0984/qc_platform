@@ -8,28 +8,28 @@
  * Data handled: jurisdiction policy coverage and public reference material; no household records.
  * Access: the coverage endpoint requires `iee:read`; proposal actions follow their own API permissions.
  */
-import {Chip, ErrorBox, Loading} from '@/components/app/bits';
-import {has} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import type {RenewalPolicyCoverage as Coverage} from '../../../contracts/renewal_review';
-import cmsEvidence from '@/assets/cms-medicaid-chip-jurisdiction-evidence.json';
-import allKidsReview from '@/assets/alabama-all-kids-review.json';
-import federalRoles from '@/assets/federal-medicaid-chip-renewal-role-proposals.json';
-import georgiaPeachCare from '@/assets/georgia-peachcare-renewal-income.json';
-import minnesotaFcep from '@/assets/minnesota-chip-fcep-renewal-income.json';
-import minnesota from '@/assets/minnesota-medicaid-renewal-income.json';
-import minnesotaRoles from '@/assets/minnesota-medicaid-renewal-role-proposals.json';
+import { Chip, ErrorBox, Loading } from "@/components/app/bits";
+import { has } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import type { RenewalPolicyCoverage as Coverage } from "../../../contracts/renewal_review";
+import cmsEvidence from "@/assets/cms-medicaid-chip-jurisdiction-evidence.json";
+import allKidsReview from "@/assets/alabama-all-kids-review.json";
+import federalRoles from "@/assets/federal-medicaid-chip-renewal-role-proposals.json";
+import georgiaPeachCare from "@/assets/georgia-peachcare-renewal-income.json";
+import minnesotaFcep from "@/assets/minnesota-chip-fcep-renewal-income.json";
+import minnesota from "@/assets/minnesota-medicaid-renewal-income.json";
+import minnesotaRoles from "@/assets/minnesota-medicaid-renewal-role-proposals.json";
 import {
   chipReviewProposals,
   percentageIncomeProposals,
-} from '../../../contracts/renewal_rule_proposals';
+} from "../../../contracts/renewal_rule_proposals";
 
 const profiles: Record<string, string> = cmsEvidence.profiles;
 const evidence = new Map(
-  cmsEvidence.rules.map(rule => [rule.jurisdiction, rule]),
+  cmsEvidence.rules.map((rule) => [rule.jurisdiction, rule]),
 );
 const bundle = (rules: unknown[]) =>
-  `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify({rules}, null, 2))}`;
+  `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify({ rules }, null, 2))}`;
 const minnesotaBundle = bundle(percentageIncomeProposals(minnesota).rules);
 const rolesBundle = bundle(federalRoles.rules);
 const minnesotaRolesBundle = bundle(minnesotaRoles.rules);
@@ -37,15 +37,15 @@ const allKidsReviewBundle = bundle(chipReviewProposals(allKidsReview).rules);
 const chipIncomeBundles = [
   {
     data: georgiaPeachCare,
-    label: 'Georgia PeachCare for Kids',
-    filename: 'georgia-peachcare-income-proposals.json',
+    label: "Georgia PeachCare for Kids",
+    filename: "georgia-peachcare-income-proposals.json",
   },
   {
     data: minnesotaFcep,
-    label: 'Minnesota separate CHIP pregnancy coverage',
-    filename: 'minnesota-chip-fcep-income-proposals.json',
+    label: "Minnesota separate CHIP pregnancy coverage",
+    filename: "minnesota-chip-fcep-income-proposals.json",
   },
-].map(source => ({
+].map((source) => ({
   ...source,
   href: bundle(percentageIncomeProposals<object>(source.data).rules),
 }));
@@ -57,9 +57,9 @@ export function RenewalPolicyCoverage({
   jurisdiction: string;
   on: string;
 }) {
-  const {data, error, loading, reload} = useApi<Coverage>(
+  const { data, error, loading, reload } = useApi<Coverage>(
     jurisdiction && on
-      ? `/api/iee/renewal-review/coverage?${new URLSearchParams({jurisdiction, on})}`
+      ? `/api/iee/renewal-review/coverage?${new URLSearchParams({ jurisdiction, on })}`
       : null,
   );
   const snapshot = evidence.get(jurisdiction);
@@ -74,7 +74,7 @@ export function RenewalPolicyCoverage({
           The same checks are listed for every jurisdiction. A rule listed here
           does not establish that its entire policy area is covered.
         </p>
-        {has('param:propose') && (
+        {has("param:propose") && (
           <p>
             <a
               className="usa-link"
@@ -82,7 +82,7 @@ export function RenewalPolicyCoverage({
               download="federal-medicaid-chip-renewal-role-proposals.json"
             >
               Download federal eligibility and review role proposals
-            </a>{' '}
+            </a>{" "}
             for Rules and sources → Changes.
           </p>
         )}
@@ -105,7 +105,7 @@ export function RenewalPolicyCoverage({
               income standards on December 1, 2023. This observation does not
               apply to case reviews.
             </p>
-            {has('param:propose') && (
+            {has("param:propose") && (
               <a
                 className="usa-link"
                 href={bundle([snapshot])}
@@ -124,7 +124,7 @@ export function RenewalPolicyCoverage({
             </a>
           </div>
         )}
-        {jurisdiction === minnesota.jurisdiction && has('param:propose') && (
+        {jurisdiction === minnesota.jurisdiction && has("param:propose") && (
           <div>
             <a
               className="usa-link"
@@ -138,8 +138,8 @@ export function RenewalPolicyCoverage({
               only.
             </p>
             <p>
-              Coverage group codes:{' '}
-              {minnesota.groups.map(g => g.code).join(', ')}.
+              Coverage group codes:{" "}
+              {minnesota.groups.map((g) => g.code).join(", ")}.
             </p>
             <a
               className="usa-link"
@@ -150,23 +150,23 @@ export function RenewalPolicyCoverage({
             </a>
           </div>
         )}
-        {has('param:propose') &&
+        {has("param:propose") &&
           chipIncomeBundles
-            .filter(({data}) => data.jurisdiction === jurisdiction)
-            .map(({data, label, filename, href}) => (
+            .filter(({ data }) => data.jurisdiction === jurisdiction)
+            .map(({ data, label, filename, href }) => (
               <div key={filename}>
                 <a className="usa-link" href={href} download={filename}>
                   Download {label} income check proposal
                 </a>
                 <p>
-                  Coverage group code:{' '}
-                  {data.groups.map(group => group.code).join(', ')}. Edition:{' '}
+                  Coverage group code:{" "}
+                  {data.groups.map((group) => group.code).join(", ")}. Edition:{" "}
                   {data.effective.from} through {data.effective.to}. Upload
                   under Rules and sources → Changes.
                 </p>
               </div>
             ))}
-        {has('param:propose') &&
+        {has("param:propose") &&
           jurisdiction === allKidsReview.jurisdiction && (
             <p>
               <a
@@ -175,7 +175,7 @@ export function RenewalPolicyCoverage({
                 download="alabama-all-kids-review-proposals.json"
               >
                 Download Alabama ALL Kids review process and request checks
-              </a>{' '}
+              </a>{" "}
               for Rules and sources → Changes.
             </p>
           )}
@@ -190,11 +190,11 @@ export function RenewalPolicyCoverage({
           data.jurisdiction === jurisdiction && (
             <>
               <p>
-                <strong>Jurisdictions in scope:</strong>{' '}
-                {data.chain.map(j => j.name).join(' · ')}.
+                <strong>Jurisdictions in scope:</strong>{" "}
+                {data.chain.map((j) => j.name).join(" · ")}.
               </p>
               <ul className="divide-y">
-                {data.areas.map(area => (
+                {data.areas.map((area) => (
                   <li className="py-2" key={area.key}>
                     <div className="flex flex-wrap items-center gap-2">
                       <strong>{area.label}</strong>
@@ -208,7 +208,7 @@ export function RenewalPolicyCoverage({
                     {area.records.map(([chosen, ...ancestors]) => (
                       <div key={chosen.id} className="my-1 break-words">
                         <p>
-                          {chosen.title} · {chosen.jurisdiction} ·{' '}
+                          {chosen.title} · {chosen.jurisdiction} ·{" "}
                           {chosen.citation}
                         </p>
                         <p>
@@ -218,9 +218,9 @@ export function RenewalPolicyCoverage({
                           {chosen.sourceVerifiedOn &&
                             ` · Source checked ${chosen.sourceVerifiedOn}`}
                         </p>
-                        {area.key.includes('.income.') && (
+                        {area.key.includes(".income.") && (
                           <p>
-                            Coverage group code: {chosen.id.split('.').at(-1)}
+                            Coverage group code: {chosen.id.split(".").at(-1)}
                           </p>
                         )}
                         {!chosen.primarySource && (
@@ -228,15 +228,15 @@ export function RenewalPolicyCoverage({
                         )}
                         {chosen.authority && (
                           <p>
-                            Authority: {chosen.authority.replaceAll('_', ' ')}
+                            Authority: {chosen.authority.replaceAll("_", " ")}
                           </p>
                         )}
                         {chosen.floorId && (
                           <p>Related baseline: {chosen.floorId}</p>
                         )}
-                        {ancestors.map(rule => (
+                        {ancestors.map((rule) => (
                           <p key={`${rule.jurisdiction}/${rule.effectiveFrom}`}>
-                            Rule above it: {rule.jurisdiction} · {rule.citation}{' '}
+                            Rule above it: {rule.jurisdiction} · {rule.citation}{" "}
                             · edition starting {rule.effectiveFrom}
                           </p>
                         ))}

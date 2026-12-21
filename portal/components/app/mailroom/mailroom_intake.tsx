@@ -7,11 +7,11 @@
  * @remarks Data handled: scan handoff metadata and transient file bytes.
  * Access: mailroom staff only; the upload API repeats authorization and scanning.
  */
-import {useState} from 'react';
-import {api, errText} from '@/lib/api';
-import {Button} from '@/components/ui/button';
-import {Banner, Panel} from '@/components/app/bits';
-import {FileField, PickField, TextField} from '@/components/app/form';
+import { useState } from "react";
+import { api, errText } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Banner, Panel } from "@/components/app/bits";
+import { FileField, PickField, TextField } from "@/components/app/form";
 import {
   type Acknowledgment,
   dateTime,
@@ -20,7 +20,7 @@ import {
   readBase64,
   scanPath,
   toIso,
-} from './mailroom_types';
+} from "./mailroom_types";
 
 export function IntakeAcknowledgment({
   data,
@@ -34,29 +34,29 @@ export function IntakeAcknowledgment({
       <h3 className="font-semibold">Delivery {data.deliveryId}</h3>
       <p>{data.notice}</p>
       <ul className="list-disc pl-5">
-        {data.files.map(f => (
+        {data.files.map((f) => (
           <li key={f.name}>
-            {f.name}:{' '}
+            {f.name}:{" "}
             {f.original
               ? `accepted (${f.original.page_count} pages)`
-              : (f.exception?.message ?? 'awaiting scan')}
+              : (f.exception?.message ?? "awaiting scan")}
           </li>
         ))}
       </ul>
       <ul className="list-disc pl-5">
-        {data.documents.map(d => (
+        {data.documents.map((d) => (
           <li key={d.id}>
             <Button type="button" variant="link" onClick={() => open(d.id)}>
               {d.key}
-            </Button>{' '}
-            {d.status === 'accepted'
-              ? 'Accepted for internal review'
-              : d.status === 'rejected'
-                ? 'Scan rejected'
-                : 'Needs correction'}
+            </Button>{" "}
+            {d.status === "accepted"
+              ? "Accepted for internal review"
+              : d.status === "rejected"
+                ? "Scan rejected"
+                : "Needs correction"}
             {d.problems.length > 0 && (
               <ul className="list-disc pl-5">
-                {d.problems.map(p => (
+                {d.problems.map((p) => (
                   <li key={p}>{p}</li>
                 ))}
               </ul>
@@ -66,8 +66,8 @@ export function IntakeAcknowledgment({
       </ul>
       {!!data.unassigned.length && (
         <p>
-          Unassigned pages or superseded scan pages:{' '}
-          {data.unassigned.map(pageText).join(', ')}.
+          Unassigned pages or superseded scan pages:{" "}
+          {data.unassigned.map(pageText).join(", ")}.
         </p>
       )}
     </section>
@@ -77,7 +77,7 @@ export function IntakeAcknowledgment({
 const handleFile = (inputs: FormData, field: string) => {
   const f = inputs.get(field);
   if (!(f instanceof File) || !f.size)
-    throw new Error('Choose the required file.');
+    throw new Error("Choose the required file.");
   return f;
 };
 
@@ -91,43 +91,43 @@ export function MailroomIntake({
   const [bulk, setBulk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ack, setAck] = useState<Acknowledgment | null>(null);
-  const [error, setError] = useState('');
-  const [receipt, setReceipt] = useState('agency');
+  const [error, setError] = useState("");
+  const [receipt, setReceipt] = useState("agency");
   const [draft, setDraft] = useState(0);
   const [deliveryId, setDeliveryId] = useState<string>(() =>
     crypto.randomUUID(),
   );
   const send = async (inputs: FormData) => {
     setBusy(true);
-    setError('');
+    setError("");
     try {
       const get = (name: string) => formText(inputs, name);
       const files = new Map<string, File>();
-      let manifest: {files: {name: string; scannedAt: string}[]};
+      let manifest: { files: { name: string; scannedAt: string }[] };
       if (bulk) {
         const parsed: unknown = JSON.parse(
-          await handleFile(inputs, 'manifest').text(),
+          await handleFile(inputs, "manifest").text(),
         );
         if (
           !parsed ||
-          typeof parsed !== 'object' ||
-          !('files' in parsed) ||
+          typeof parsed !== "object" ||
+          !("files" in parsed) ||
           !Array.isArray(parsed.files) ||
           !parsed.files.every(
             (f: unknown) =>
               f &&
-              typeof f === 'object' &&
-              'name' in f &&
-              typeof f.name === 'string' &&
-              'scannedAt' in f &&
-              typeof f.scannedAt === 'string',
+              typeof f === "object" &&
+              "name" in f &&
+              typeof f.name === "string" &&
+              "scannedAt" in f &&
+              typeof f.scannedAt === "string",
           )
         )
           throw new Error(
-            'The manifest must list each PDF file name and scan time.',
+            "The manifest must list each PDF file name and scan time.",
           );
         manifest = parsed as typeof manifest;
-        for (const f of inputs.getAll('scans')) {
+        for (const f of inputs.getAll("scans")) {
           if (!(f instanceof File) || !f.size) continue;
           if (files.has(f.name))
             throw new Error(`The selected files repeat ${f.name}.`);
@@ -135,59 +135,59 @@ export function MailroomIntake({
         }
         if (
           [...files.keys()].some(
-            name => !manifest.files?.some(f => f.name === name),
+            (name) => !manifest.files?.some((f) => f.name === name),
           )
         )
           throw new Error(
-            'Every selected PDF must have an identical file name in the manifest.',
+            "Every selected PDF must have an identical file name in the manifest.",
           );
       } else {
-        const f = handleFile(inputs, 'scan');
-        const expectedPages = Number(get('pages'));
-        const envelope = get('envelopePage');
+        const f = handleFile(inputs, "scan");
+        const expectedPages = Number(get("pages"));
+        const envelope = get("envelopePage");
         if (envelope && Number(envelope) !== expectedPages + 1)
           throw new Error(
-            'For one file, the envelope image must be the last page, after the document pages.',
+            "For one file, the envelope image must be the last page, after the document pages.",
           );
         const spec = {
-          deliveryId: get('deliveryId'),
-          source: get('source'),
-          receivingSite: get('site'),
-          files: [{name: 'scan.pdf', scannedAt: toIso(get('scannedAt'))}],
+          deliveryId: get("deliveryId"),
+          source: get("source"),
+          receivingSite: get("site"),
+          files: [{ name: "scan.pdf", scannedAt: toIso(get("scannedAt")) }],
           documents: [
             {
-              key: 'item-1',
-              title: get('title'),
+              key: "item-1",
+              title: get("title"),
               expectedPages,
-              pages: Array.from({length: expectedPages}, (_, i) => ({
-                file: 'scan.pdf',
+              pages: Array.from({ length: expectedPages }, (_, i) => ({
+                file: "scan.pdf",
                 page: i + 1,
               })),
               envelopePages: envelope
-                ? [{file: 'scan.pdf', page: Number(envelope)}]
+                ? [{ file: "scan.pdf", page: Number(envelope) }]
                 : [],
-              program: get('program'),
-              kind: get('kind'),
-              urgencySignal: get('signal'),
-              caseReference: get('caseReference') || undefined,
+              program: get("program"),
+              kind: get("kind"),
+              urgencySignal: get("signal"),
+              caseReference: get("caseReference") || undefined,
               receipt: {
                 kind: receipt,
-                receivedAt: get('receivedAt')
-                  ? toIso(get('receivedAt'))
+                receivedAt: get("receivedAt")
+                  ? toIso(get("receivedAt"))
                   : undefined,
-                postmark: get('postmark') || undefined,
-                evidence: get('receiptEvidence'),
-                envelopePolicy: get('envelopePolicy') || undefined,
+                postmark: get("postmark") || undefined,
+                evidence: get("receiptEvidence"),
+                envelopePolicy: get("envelopePolicy") || undefined,
               },
             },
           ],
         };
         manifest = spec;
-        files.set('scan.pdf', f);
+        files.set("scan.pdf", f);
       }
       const out = await api<Acknowledgment>(
-        'POST',
-        '/api/mailroom/batches',
+        "POST",
+        "/api/mailroom/batches",
         manifest,
       );
       setAck(out);
@@ -198,7 +198,7 @@ export function MailroomIntake({
         try {
           setAck(
             await api<Acknowledgment>(
-              'PUT',
+              "PUT",
               scanPath(out.batchId, entry.name),
               {
                 contentBase64: await readBase64(f),
@@ -212,11 +212,11 @@ export function MailroomIntake({
       }
       setAck(
         await api<Acknowledgment>(
-          'GET',
+          "GET",
           `/api/mailroom/batches/${out.batchId}`,
         ),
       );
-      if (failures.length) setError(failures.join(' '));
+      if (failures.length) setError(failures.join(" "));
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -234,14 +234,14 @@ export function MailroomIntake({
       <div className="mb-3 flex gap-2">
         <Button
           aria-pressed={!bulk}
-          variant={!bulk ? 'default' : 'outline'}
+          variant={!bulk ? "default" : "outline"}
           onClick={() => setBulk(false)}
         >
           Single item
         </Button>
         <Button
           aria-pressed={bulk}
-          variant={bulk ? 'default' : 'outline'}
+          variant={bulk ? "default" : "outline"}
           onClick={() => setBulk(true)}
         >
           Bulk manifest
@@ -250,7 +250,7 @@ export function MailroomIntake({
       <form
         key={draft}
         className="space-y-3"
-        onSubmit={e => {
+        onSubmit={(e) => {
           e.preventDefault();
           void send(new FormData(e.currentTarget));
         }}
@@ -258,14 +258,14 @@ export function MailroomIntake({
         {bulk ? (
           <>
             <p>
-              Use the{' '}
+              Use the{" "}
               <a
                 className="underline"
                 href="/mailroom-manifest-example.json"
                 download
               >
                 example manifest
-              </a>{' '}
+              </a>{" "}
               as a starting point. Select matching PDF files. You can retry with
               the same delivery ID and unchanged manifest.
             </p>
@@ -288,7 +288,7 @@ export function MailroomIntake({
               label="Delivery ID"
               name="deliveryId"
               value={deliveryId}
-              onChange={e => setDeliveryId(e.target.value)}
+              onChange={(e) => setDeliveryId(e.target.value)}
               required
             />
             <TextField
@@ -316,16 +316,16 @@ export function MailroomIntake({
               value={receipt}
               onChange={setReceipt}
               options={[
-                {value: 'agency', label: 'Observed agency receipt'},
-                {value: 'carrier', label: 'Carrier event only'},
-                {value: 'unknown', label: 'Unknown'},
+                { value: "agency", label: "Observed agency receipt" },
+                { value: "carrier", label: "Carrier event only" },
+                { value: "unknown", label: "Unknown" },
               ]}
             />
             <TextField
               label="Source receipt event time"
               name="receivedAt"
               type="datetime-local"
-              required={receipt !== 'unknown'}
+              required={receipt !== "unknown"}
             />
             <TextField
               label="Receipt evidence or reference"
@@ -375,10 +375,10 @@ export function MailroomIntake({
               placeholder={null}
               defaultValue="unknown"
               options={[
-                {value: 'unknown', label: 'Unknown'},
-                {value: 'SNAP', label: 'SNAP'},
-                {value: 'Medicaid', label: 'Medicaid'},
-                {value: 'other', label: 'Other'},
+                { value: "unknown", label: "Unknown" },
+                { value: "SNAP", label: "SNAP" },
+                { value: "Medicaid", label: "Medicaid" },
+                { value: "other", label: "Other" },
               ]}
             />
             <PickField
@@ -387,9 +387,9 @@ export function MailroomIntake({
               placeholder={null}
               defaultValue="unknown"
               options={[
-                {value: 'unknown', label: 'Unknown'},
-                {value: 'application', label: 'Application'},
-                {value: 'other', label: 'Other'},
+                { value: "unknown", label: "Unknown" },
+                { value: "application", label: "Application" },
+                { value: "other", label: "Other" },
               ]}
             />
             <PickField
@@ -398,9 +398,9 @@ export function MailroomIntake({
               placeholder={null}
               defaultValue="unreadable"
               options={[
-                {value: 'unreadable', label: 'Missing or unreadable'},
-                {value: 'possible', label: 'Possibly time-sensitive'},
-                {value: 'none', label: 'No signal reported'},
+                { value: "unreadable", label: "Missing or unreadable" },
+                { value: "possible", label: "Possibly time-sensitive" },
+                { value: "none", label: "No signal reported" },
               ]}
             />
             <TextField
@@ -418,7 +418,7 @@ export function MailroomIntake({
           </>
         )}
         <Button disabled={busy} type="submit">
-          {busy ? 'Receiving scans…' : 'Receive scans'}
+          {busy ? "Receiving scans…" : "Receive scans"}
         </Button>
         {ack && !bulk && (
           <Button
@@ -427,10 +427,10 @@ export function MailroomIntake({
             disabled={busy}
             onClick={() => {
               setDeliveryId(crypto.randomUUID());
-              setDraft(previous => previous + 1);
-              setReceipt('agency');
+              setDraft((previous) => previous + 1);
+              setReceipt("agency");
               setAck(null);
-              setError('');
+              setError("");
             }}
           >
             Start a new delivery

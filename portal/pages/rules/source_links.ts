@@ -9,20 +9,20 @@
  */
 
 /** Saved sources are GitHub repositories by definition (the server's repository census is keyed `github`), so this is the one place the host is named. */
-const SOURCE_HOST = 'https://github.com';
+const SOURCE_HOST = "https://github.com";
 const NAME = /^[a-zA-Z0-9_.-]+$/;
 const isName = (part: string) =>
-  NAME.test(part) && part !== '.' && part !== '..';
+  NAME.test(part) && part !== "." && part !== "..";
 
 /** The page of one saved revision, or null when the owner/name or the 40-character revision is not well formed. */
 export function revisionUrl(
   repository: string,
   revision: string,
 ): string | null {
-  const parts = repository.split('/');
+  const parts = repository.split("/");
   if (parts.length !== 2 || !parts.every(isName)) return null;
   if (!/^[a-f0-9]{40}$/.test(revision)) return null;
-  return `${SOURCE_HOST}/${parts.map(encodeURIComponent).join('/')}/tree/${revision}`;
+  return `${SOURCE_HOST}/${parts.map(encodeURIComponent).join("/")}/tree/${revision}`;
 }
 
 /** The page of one saved file at a revision, or null when any part is not well formed. */
@@ -33,8 +33,8 @@ export function fileUrl(
 ): string | null {
   const base = revisionUrl(repository, revision);
   if (!base || !path) return null;
-  const segments = path.split('/');
-  if (segments.some(part => !part || part === '.' || part === '..'))
+  const segments = path.split("/");
+  if (segments.some((part) => !part || part === "." || part === ".."))
     return null;
-  return `${base.replace('/tree/', '/blob/')}/${segments.map(encodeURIComponent).join('/')}`;
+  return `${base.replace("/tree/", "/blob/")}/${segments.map(encodeURIComponent).join("/")}`;
 }

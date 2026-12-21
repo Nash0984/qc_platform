@@ -11,30 +11,30 @@
  * configuration and are never logged. The adapter has no tools or case access.
  * Access: none - callers enforce authorization and validate model output.
  */
-import {checkOutbound} from '../../outbound.js';
+import { checkOutbound } from "../../outbound.js";
 
 export const DEFAULT_LLM_MODELS = {
-  anthropic: 'claude-sonnet-5-5',
-  openai: 'gpt-5',
-  gemini: 'gemini-2.5-pro',
-  'openai-compatible': 'default',
+  anthropic: "claude-sonnet-5-5",
+  openai: "gpt-5",
+  gemini: "gemini-2.5-pro",
+  "openai-compatible": "default",
 } as const;
 
 const DEFAULT_BASE: Record<string, string> = {
-  anthropic: 'https://api.anthropic.com',
-  openai: 'https://api.openai.com/v1',
-  gemini: 'https://generativelanguage.googleapis.com',
+  anthropic: "https://api.anthropic.com",
+  openai: "https://api.openai.com/v1",
+  gemini: "https://generativelanguage.googleapis.com",
 };
 
 function responseText(value: unknown): string {
-  return typeof value === 'string' ? value : '';
+  return typeof value === "string" ? value : "";
 }
 
 function validateRequest(request: LlmRequest): void {
   if (
     !request ||
-    typeof request.system !== 'string' ||
-    typeof request.user !== 'string' ||
+    typeof request.system !== "string" ||
+    typeof request.user !== "string" ||
     request.system.length > 100_000 ||
     request.user.length > 1_000_000 ||
     (request.maxOutputTokens !== undefined &&
@@ -46,7 +46,7 @@ function validateRequest(request: LlmRequest): void {
         request.temperature < 0 ||
         request.temperature > 2))
   ) {
-    throw new Error('Invalid LLM request');
+    throw new Error("Invalid LLM request");
   }
 }
 
@@ -55,26 +55,26 @@ function normalizeBaseUrl(value: string): string {
   try {
     url = new URL(value);
   } catch {
-    throw new Error('Invalid LLM provider base URL');
+    throw new Error("Invalid LLM provider base URL");
   }
-  const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+  const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
   if (
     url.username ||
     url.password ||
     url.search ||
     url.hash ||
-    (url.protocol !== 'https:' &&
-      !(url.protocol === 'http:' && localHosts.has(url.hostname)))
+    (url.protocol !== "https:" &&
+      !(url.protocol === "http:" && localHosts.has(url.hostname)))
   ) {
-    throw new Error('LLM provider base URL must use approved HTTPS');
+    throw new Error("LLM provider base URL must use approved HTTPS");
   }
   let href = url.href;
-  while (href.endsWith('/')) href = href.slice(0, -1);
+  while (href.endsWith("/")) href = href.slice(0, -1);
   return href;
 }
 
 export type LlmProviderName =
-  'anthropic' | 'openai' | 'gemini' | 'openai-compatible';
+  "anthropic" | "openai" | "gemini" | "openai-compatible";
 
 export interface WhiteLabelLlmConfig {
   provider: LlmProviderName;
@@ -123,70 +123,73 @@ interface ProviderSpec {
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
+  return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
 }
 
 function textParts(value: unknown): string[] {
-  if (typeof value === 'string') return value ? [value] : [];
+  if (typeof value === "string") return value ? [value] : [];
   if (!Array.isArray(value)) return [];
-  return value.flatMap(part => {
+  return value.flatMap((part) => {
     const item = record(part);
-    return typeof item?.text === 'string' && item.text ? [item.text] : [];
+    return typeof item?.text === "string" && item.text ? [item.text] : [];
   });
 }
 
 const specs: Record<LlmProviderName, ProviderSpec> = {
   anthropic: {
-    keyName: 'ANTHROPIC_API_KEY',
+    keyName: "ANTHROPIC_API_KEY",
     defaultBase: DEFAULT_BASE.anthropic,
-    endpoint: base => `${base}/v1/messages`,
-    streamEndpoint: base => `${base}/v1/messages`,
-    headers: key => ({'x-api-key': key, 'anthropic-version': '2023-06-01'}),
+    endpoint: (base) => `${base}/v1/messages`,
+    streamEndpoint: (base) => `${base}/v1/messages`,
+    headers: (key) => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }),
     body: (model, r) => ({
       model,
       max_tokens: r.maxOutputTokens ?? 700,
       temperature: r.temperature ?? 0,
       system: r.system,
-      messages: [{role: 'user', content: r.user}],
+      messages: [{ role: "user", content: r.user }],
     }),
     streamBody: (model, r) => ({
       model,
       max_tokens: r.maxOutputTokens ?? 700,
       temperature: r.temperature ?? 0,
       system: r.system,
-      messages: [{role: 'user', content: r.user}],
+      messages: [{ role: "user", content: r.user }],
       stream: true,
     }),
-    text: response =>
-      ((response as {content?: {type: string; text: string}[]}).content ?? [])
-        .filter(part => part.type === 'text')
-        .map(part => part.text)
-        .join(''),
-    streamText: event => {
+    text: (response) =>
+      (
+        (response as { content?: { type: string; text: string }[] }).content ??
+        []
+      )
+        .filter((part) => part.type === "text")
+        .map((part) => part.text)
+        .join(""),
+    streamText: (event) => {
       const item = record(event);
       const delta = record(item?.delta);
-      return item?.type === 'content_block_delta' &&
-        delta?.type === 'text_delta' &&
-        typeof delta.text === 'string'
+      return item?.type === "content_block_delta" &&
+        delta?.type === "text_delta" &&
+        typeof delta.text === "string"
         ? [delta.text]
         : [];
     },
   },
   openai: {
-    keyName: 'OPENAI_API_KEY',
+    keyName: "OPENAI_API_KEY",
     defaultBase: DEFAULT_BASE.openai,
-    endpoint: base => `${base}/chat/completions`,
-    streamEndpoint: base => `${base}/chat/completions`,
-    headers: key => ({authorization: `Bearer ${key}`}),
+    endpoint: (base) => `${base}/chat/completions`,
+    streamEndpoint: (base) => `${base}/chat/completions`,
+    headers: (key) => ({ authorization: `Bearer ${key}` }),
     body: (model, r) => ({
       model,
       temperature: r.temperature ?? 0,
       max_tokens: r.maxOutputTokens ?? 700,
       messages: [
-        {role: 'system', content: r.system},
-        {role: 'user', content: r.user},
+        { role: "system", content: r.system },
+        { role: "user", content: r.user },
       ],
     }),
     streamBody: (model, r) => ({
@@ -194,78 +197,78 @@ const specs: Record<LlmProviderName, ProviderSpec> = {
       temperature: r.temperature ?? 0,
       max_tokens: r.maxOutputTokens ?? 700,
       messages: [
-        {role: 'system', content: r.system},
-        {role: 'user', content: r.user},
+        { role: "system", content: r.system },
+        { role: "user", content: r.user },
       ],
       stream: true,
     }),
-    text: response =>
+    text: (response) =>
       responseText(
-        (response as {choices?: {message?: {content?: unknown}}[]}).choices?.[0]
-          ?.message?.content,
+        (response as { choices?: { message?: { content?: unknown } }[] })
+          .choices?.[0]?.message?.content,
       ),
-    streamText: event => {
+    streamText: (event) => {
       const item = record(event);
       const choices = Array.isArray(item?.choices) ? item.choices : [];
-      return choices.flatMap(choice =>
+      return choices.flatMap((choice) =>
         textParts(record(record(choice)?.delta)?.content),
       );
     },
   },
   gemini: {
-    keyName: 'GEMINI_API_KEY',
+    keyName: "GEMINI_API_KEY",
     defaultBase: DEFAULT_BASE.gemini,
     endpoint: (base, model) =>
       `${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     streamEndpoint: (base, model) =>
       `${base}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-    headers: key => ({'x-goog-api-key': key}),
+    headers: (key) => ({ "x-goog-api-key": key }),
     body: (_model, r) => ({
-      systemInstruction: {parts: [{text: r.system}]},
-      contents: [{role: 'user', parts: [{text: r.user}]}],
+      systemInstruction: { parts: [{ text: r.system }] },
+      contents: [{ role: "user", parts: [{ text: r.user }] }],
       generationConfig: {
         temperature: r.temperature ?? 0,
         maxOutputTokens: r.maxOutputTokens ?? 700,
       },
     }),
     streamBody: (_model, r) => ({
-      systemInstruction: {parts: [{text: r.system}]},
-      contents: [{role: 'user', parts: [{text: r.user}]}],
+      systemInstruction: { parts: [{ text: r.system }] },
+      contents: [{ role: "user", parts: [{ text: r.user }] }],
       generationConfig: {
         temperature: r.temperature ?? 0,
         maxOutputTokens: r.maxOutputTokens ?? 700,
       },
     }),
-    text: response =>
+    text: (response) =>
       (
         (
           response as {
-            candidates?: {content?: {parts?: {text?: string}[]}}[];
+            candidates?: { content?: { parts?: { text?: string }[] } }[];
           }
         ).candidates?.[0]?.content?.parts ?? []
       )
-        .map(part => part.text ?? '')
-        .join(''),
-    streamText: event => {
+        .map((part) => part.text ?? "")
+        .join(""),
+    streamText: (event) => {
       const item = record(event);
       const candidates = Array.isArray(item?.candidates) ? item.candidates : [];
-      return candidates.flatMap(candidate =>
+      return candidates.flatMap((candidate) =>
         textParts(record(record(candidate)?.content)?.parts),
       );
     },
   },
-  'openai-compatible': {
-    keyName: 'OPENAI_COMPATIBLE_API_KEY',
-    endpoint: base => `${base}/chat/completions`,
-    streamEndpoint: base => `${base}/chat/completions`,
-    headers: key => ({authorization: `Bearer ${key}`}),
+  "openai-compatible": {
+    keyName: "OPENAI_COMPATIBLE_API_KEY",
+    endpoint: (base) => `${base}/chat/completions`,
+    streamEndpoint: (base) => `${base}/chat/completions`,
+    headers: (key) => ({ authorization: `Bearer ${key}` }),
     body: (model, r) => ({
       model,
       temperature: r.temperature ?? 0,
       max_tokens: r.maxOutputTokens ?? 700,
       messages: [
-        {role: 'system', content: r.system},
-        {role: 'user', content: r.user},
+        { role: "system", content: r.system },
+        { role: "user", content: r.user },
       ],
     }),
     streamBody: (model, r) => ({
@@ -273,20 +276,20 @@ const specs: Record<LlmProviderName, ProviderSpec> = {
       temperature: r.temperature ?? 0,
       max_tokens: r.maxOutputTokens ?? 700,
       messages: [
-        {role: 'system', content: r.system},
-        {role: 'user', content: r.user},
+        { role: "system", content: r.system },
+        { role: "user", content: r.user },
       ],
       stream: true,
     }),
-    text: response =>
+    text: (response) =>
       responseText(
-        (response as {choices?: {message?: {content?: unknown}}[]}).choices?.[0]
-          ?.message?.content,
+        (response as { choices?: { message?: { content?: unknown } }[] })
+          .choices?.[0]?.message?.content,
       ),
-    streamText: event => {
+    streamText: (event) => {
       const item = record(event);
       const choices = Array.isArray(item?.choices) ? item.choices : [];
-      return choices.flatMap(choice =>
+      return choices.flatMap((choice) =>
         textParts(record(record(choice)?.delta)?.content),
       );
     },
@@ -303,30 +306,30 @@ async function* readSse(
 ): AsyncGenerator<SseFrame> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
-  let buffer = '';
+  let buffer = "";
   let size = 0;
   const frame = (block: string): SseFrame | undefined => {
-    let event = 'message';
+    let event = "message";
     const data: string[] = [];
     for (const line of block.split(/\r?\n/)) {
-      if (!line || line.startsWith(':')) continue;
-      const separator = line.indexOf(':');
+      if (!line || line.startsWith(":")) continue;
+      const separator = line.indexOf(":");
       const field = separator < 0 ? line : line.slice(0, separator);
       const value =
-        separator < 0 ? '' : line.slice(separator + 1).replace(/^ /, '');
-      if (field === 'event') event = value;
-      if (field === 'data') data.push(value);
+        separator < 0 ? "" : line.slice(separator + 1).replace(/^ /, "");
+      if (field === "event") event = value;
+      if (field === "data") data.push(value);
     }
-    return data.length ? {event, data: data.join('\n')} : undefined;
+    return data.length ? { event, data: data.join("\n") } : undefined;
   };
   try {
     for (;;) {
-      const {done, value} = await reader.read();
+      const { done, value } = await reader.read();
       if (value) {
         size += value.byteLength;
         if (size > 1_000_000)
-          throw new Error('LLM stream exceeded the size limit');
-        buffer += decoder.decode(value, {stream: true});
+          throw new Error("LLM stream exceeded the size limit");
+        buffer += decoder.decode(value, { stream: true });
       } else if (done) {
         buffer += decoder.decode();
       }
@@ -343,7 +346,7 @@ async function* readSse(
         return;
       }
       if (buffer.length > 1_000_000)
-        throw new Error('LLM stream frame exceeded the size limit');
+        throw new Error("LLM stream frame exceeded the size limit");
     }
   } finally {
     await reader.cancel().catch(() => undefined);
@@ -379,13 +382,16 @@ class HostedLlmProvider implements LlmProvider {
     validateRequest(request);
     const configuredBase = this.options.baseUrl ?? this.spec.defaultBase;
     if (!configuredBase)
-      throw new Error('This LLM provider requires a configured base URL');
+      throw new Error("This LLM provider requires a configured base URL");
     const base = normalizeBaseUrl(configuredBase);
     const url = this.spec.endpoint(base, this.model);
     checkOutbound(url, this.options.outboundHosts ?? []);
     const response = await (this.options.fetchFn ?? fetch)(url, {
-      method: 'POST',
-      headers: {'content-type': 'application/json', ...this.spec.headers(key)},
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...this.spec.headers(key),
+      },
       body: JSON.stringify(this.spec.body(this.model, request)),
       signal: AbortSignal.timeout(30_000),
     });
@@ -406,22 +412,25 @@ class HostedLlmProvider implements LlmProvider {
     validateRequest(request);
     const configuredBase = this.options.baseUrl ?? this.spec.defaultBase;
     if (!configuredBase)
-      throw new Error('This LLM provider requires a configured base URL');
+      throw new Error("This LLM provider requires a configured base URL");
     const base = normalizeBaseUrl(configuredBase);
     const url = this.spec.streamEndpoint(base, this.model);
     checkOutbound(url, this.options.outboundHosts ?? []);
     const timeout = AbortSignal.timeout(30_000);
     const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     const response = await (this.options.fetchFn ?? fetch)(url, {
-      method: 'POST',
-      headers: {'content-type': 'application/json', ...this.spec.headers(key)},
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...this.spec.headers(key),
+      },
       body: JSON.stringify(this.spec.streamBody(this.model, request)),
       signal: requestSignal,
     });
     if (!response.ok)
       throw new Error(`${this.name} returned ${response.status}`);
 
-    if (!response.headers.get('content-type')?.includes('text/event-stream')) {
+    if (!response.headers.get("content-type")?.includes("text/event-stream")) {
       const text = this.spec.text(await response.json());
       if (text.length > 1_000_000)
         throw new Error(`${this.name} response exceeded the size limit`);
@@ -432,9 +441,9 @@ class HostedLlmProvider implements LlmProvider {
       throw new Error(`${this.name} returned an empty stream`);
 
     for await (const item of readSse(response.body)) {
-      if (item.event === 'error')
+      if (item.event === "error")
         throw new Error(`${this.name} reported a stream error`);
-      if (item.data === '[DONE]') break;
+      if (item.data === "[DONE]") break;
       let parsed: unknown;
       try {
         parsed = JSON.parse(item.data);
@@ -471,6 +480,6 @@ export function hostedProviderUrl(
   provider: string,
   baseUrl?: string,
 ): string | undefined {
-  if (provider === 'openai-compatible') return baseUrl;
+  if (provider === "openai-compatible") return baseUrl;
   return DEFAULT_BASE[provider];
 }

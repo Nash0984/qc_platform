@@ -17,11 +17,11 @@ import {
   type LlmProvider,
   type LlmProviderName,
   type LlmProviderOptions,
-} from '../llm/provider.js';
-import type {ComposeInput, ComposeOutput, ModelProvider} from './provider.js';
-import {SYSTEM, materialFor, readModelJson} from './model_prompt.js';
+} from "../llm/provider.js";
+import type { ComposeInput, ComposeOutput, ModelProvider } from "./provider.js";
+import { SYSTEM, materialFor, readModelJson } from "./model_prompt.js";
 
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = "claude-sonnet-5-5";
 
 export type HostedOptions = LlmProviderOptions;
 
@@ -39,7 +39,7 @@ abstract class PolicyChatHostedProvider implements ModelProvider {
 
   async compose(input: ComposeInput): Promise<ComposeOutput> {
     return readModelJson(
-      await this.llm.generate({system: SYSTEM, user: materialFor(input)}),
+      await this.llm.generate({ system: SYSTEM, user: materialFor(input) }),
     );
   }
 
@@ -50,14 +50,14 @@ abstract class PolicyChatHostedProvider implements ModelProvider {
       user: materialFor(input),
     }))
       chunks.push(chunk);
-    return readModelJson(chunks.join(''));
+    return readModelJson(chunks.join(""));
   }
 }
 
 export class AnthropicProvider extends PolicyChatHostedProvider {
   readonly id: string;
   constructor(options: HostedOptions = {}) {
-    super('anthropic', options);
+    super("anthropic", options);
     this.id = `anthropic:${options.model ?? DEFAULT_MODEL}`;
   }
 }
@@ -66,38 +66,38 @@ export class OpenAiProvider extends PolicyChatHostedProvider {
   readonly id: string;
   constructor(
     options: HostedOptions & {
-      label?: 'openai' | 'openai-compatible';
+      label?: "openai" | "openai-compatible";
     } = {},
   ) {
-    const name = options.label ?? 'openai';
+    const name = options.label ?? "openai";
     super(name, options);
-    this.id = `${name}:${options.model ?? (name === 'openai-compatible' ? 'default' : 'gpt-5')}`;
+    this.id = `${name}:${options.model ?? (name === "openai-compatible" ? "default" : "gpt-5")}`;
   }
 }
 
 export class GeminiProvider extends PolicyChatHostedProvider {
   readonly id: string;
   constructor(options: HostedOptions = {}) {
-    super('gemini', options);
-    this.id = `gemini:${options.model ?? 'gemini-2.5-pro'}`;
+    super("gemini", options);
+    this.id = `gemini:${options.model ?? "gemini-2.5-pro"}`;
   }
 }
 
 /** Provider factories used by the existing per-agency policy-chat configuration. */
 export function hostedProviders(
-  cfg: {model?: string | undefined; baseUrl?: string | undefined} = {},
+  cfg: { model?: string | undefined; baseUrl?: string | undefined } = {},
   outboundHosts: readonly string[] = [],
 ): Record<string, () => ModelProvider> {
   return {
-    anthropic: () => new AnthropicProvider({model: cfg.model, outboundHosts}),
-    openai: () => new OpenAiProvider({model: cfg.model, outboundHosts}),
-    gemini: () => new GeminiProvider({model: cfg.model, outboundHosts}),
-    'openai-compatible': () =>
+    anthropic: () => new AnthropicProvider({ model: cfg.model, outboundHosts }),
+    openai: () => new OpenAiProvider({ model: cfg.model, outboundHosts }),
+    gemini: () => new GeminiProvider({ model: cfg.model, outboundHosts }),
+    "openai-compatible": () =>
       new OpenAiProvider({
         model: cfg.model,
         outboundHosts,
         baseUrl: cfg.baseUrl,
-        label: 'openai-compatible',
+        label: "openai-compatible",
       }),
   };
 }

@@ -7,45 +7,48 @@
  * @remarks Data handled: agency-level monthly intake counts only.
  * Access: the report route enforces agency-wide coaching permission.
  */
-import type {Db} from '../db/client.js';
-import {q} from '../db/client.js';
-import {todayYmd} from './deadlines.js';
+import type { Db } from "../db/client.js";
+import { q } from "../db/client.js";
+import { todayYmd } from "./deadlines.js";
 import {
   empiricalPredictionInterval,
   type PredictionInterval,
-} from './error_rate_forecast.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+} from "./error_rate_forecast.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 interface MonthCount {
   month: string;
   count: number;
 }
 type IntakeMethodId =
-  'last_month' | 'mean_3' | 'damped_trend' | 'seasonal_naive';
-const methods: readonly {id: IntakeMethodId; label: string; window: number}[] =
-  [
-    {id: 'last_month', label: 'Last full month', window: 1},
-    {id: 'mean_3', label: 'Average of the last three full months', window: 3},
-    {
-      id: 'damped_trend',
-      label: 'Damped linear trend (Holt, fitted on agency history)',
-      window: 4,
-    },
-    {
-      id: 'seasonal_naive',
-      label: 'Same calendar month last year (seasonal naive)',
-      window: 12,
-    },
-  ];
+  "last_month" | "mean_3" | "damped_trend" | "seasonal_naive";
+const methods: readonly {
+  id: IntakeMethodId;
+  label: string;
+  window: number;
+}[] = [
+  { id: "last_month", label: "Last full month", window: 1 },
+  { id: "mean_3", label: "Average of the last three full months", window: 3 },
+  {
+    id: "damped_trend",
+    label: "Damped linear trend (Holt, fitted on agency history)",
+    window: 4,
+  },
+  {
+    id: "seasonal_naive",
+    label: "Same calendar month last year (seasonal naive)",
+    window: 12,
+  },
+];
 const LOOKBACK = 24;
 const LEAD = 2; // Forecast next calendar month from the last complete month.
 const MIN_COMPARISONS = 3;
 const SHARED_WINDOW = 3;
 
 function offsetMonth(month: string, offset: number): string {
-  const [year, number] = month.split('-').map(Number);
+  const [year, number] = month.split("-").map(Number);
   const index = year * 12 + number - 1 + offset;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
 }
 
 function predictDampedTrendCount(
@@ -54,7 +57,7 @@ function predictDampedTrendCount(
   lead: number,
 ): number | null {
   if (cutoff < 3) return null;
-  const series = months.slice(0, cutoff).map(m => m.count);
+  const series = months.slice(0, cutoff).map((m) => m.count);
   const phi = 0.85;
   let bestSse = Infinity;
   let bestLevel = series[series.length - 1];
@@ -87,11 +90,11 @@ function predictDampedTrendCount(
 function predict(
   months: readonly MonthCount[],
   cutoff: number,
-  method: {id: IntakeMethodId; window: number},
+  method: { id: IntakeMethodId; window: number },
 ): number | null {
-  if (method.id === 'damped_trend')
+  if (method.id === "damped_trend")
     return predictDampedTrendCount(months, cutoff, LEAD);
-  if (method.id === 'seasonal_naive') {
+  if (method.id === "seasonal_naive") {
     const idx = cutoff - (12 - (LEAD - 1));
     return idx >= 0 && idx < cutoff ? months[idx].count : null;
   }
@@ -109,8 +112,8 @@ export function forecastReviewIntake(
   const start = offsetMonth(currentMonth, -(LOOKBACK + 1));
   const counts = new Map(
     recorded
-      .filter(row => row.month >= start && row.month < currentMonth)
-      .map(row => [row.month, row.count]),
+      .filter((row) => row.month >= start && row.month < currentMonth)
+      .map((row) => [row.month, row.count]),
   );
   const earliest = [...counts.keys()].sort(comparePaths)[0];
   const history: MonthCount[] = [];
@@ -122,7 +125,7 @@ export function forecastReviewIntake(
       month < currentMonth;
       month = offsetMonth(month, 1)
     )
-      history.push({month, count: counts.get(month) ?? 0});
+      history.push({ month, count: counts.get(month) ?? 0 });
 
   const latest = [...counts.keys()].sort(comparePaths).at(-1) ?? null;
   const base = {
@@ -131,19 +134,19 @@ export function forecastReviewIntake(
     historyNote:
       latest && latest < offsetMonth(currentMonth, -1)
         ? `No stored intake since ${latest}. Later empty months are counted as zero; confirm that intake reporting is current.`
-        : 'Complete calendar months of stored intake; empty months after the first observation count as zero.',
+        : "Complete calendar months of stored intake; empty months after the first observation count as zero.",
   };
   const firstTarget = SHARED_WINDOW + LEAD - 1;
   const comparisons = Math.max(0, history.length - firstTarget);
   if (comparisons < MIN_COMPARISONS)
     return {
       ...base,
-      status: 'insufficient_history' as const,
+      status: "insufficient_history" as const,
       fullMonthsNeeded: firstTarget + MIN_COMPARISONS,
     };
 
   // Determine eligible contenders first, then score every contender on the exact same target months so MAEs are comparable.
-  const eligibleMethods = methods.filter(method => {
+  const eligibleMethods = methods.filter((method) => {
     if (predict(history, history.length, method) === null) return false;
     let available = 0;
     for (let target = firstTarget; target < history.length; target++) {
@@ -155,23 +158,23 @@ export function forecastReviewIntake(
   for (let target = firstTarget; target < history.length; target++) {
     if (
       eligibleMethods.every(
-        method => predict(history, target - LEAD + 1, method) !== null,
+        (method) => predict(history, target - LEAD + 1, method) !== null,
       )
     )
       sharedTargets.push(target);
   }
-  const scores = eligibleMethods.map(method => {
+  const scores = eligibleMethods.map((method) => {
     const residuals: number[] = [];
     for (const target of sharedTargets) {
       const estimate = predict(history, target - LEAD + 1, method);
       const observed = history.at(target);
       if (estimate === null || !observed)
-        throw new Error('Eligible forecast score lost a shared target.');
+        throw new Error("Eligible forecast score lost a shared target.");
       residuals.push(Math.abs(estimate - observed.count));
     }
     const nextEstimate = predict(history, history.length, method);
     if (nextEstimate === null)
-      throw new Error('Eligible forecast method has no next estimate.');
+      throw new Error("Eligible forecast method has no next estimate.");
     const meanAbsoluteError =
       residuals.reduce((s, r) => s + r, 0) / residuals.length;
     return {
@@ -197,14 +200,14 @@ export function forecastReviewIntake(
     : null;
   return {
     ...base,
-    status: 'forecast' as const,
+    status: "forecast" as const,
     estimate: best.estimate,
     predictionInterval,
     method: best.id,
     methodLabel: best.label,
     meanAbsoluteError: best.meanAbsoluteError,
     comparisons: best.residuals.length,
-    scores: scores.map(({id, label, meanAbsoluteError}) => ({
+    scores: scores.map(({ id, label, meanAbsoluteError }) => ({
       id,
       label,
       meanAbsoluteError,
@@ -223,7 +226,7 @@ export async function reviewIntakeForecast(
 ): Promise<ReviewIntakeForecast> {
   const current = todayYmd(timeZone, now).slice(0, 7);
   const start = offsetMonth(current, -(LOOKBACK + 1));
-  const rows = await q<{month: string; count: number | string}>(
+  const rows = await q<{ month: string; count: number | string }>(
     db,
     `SELECT to_char(created_at AT TIME ZONE $2, 'YYYY-MM') AS month, count(*) AS count
      FROM cases
@@ -234,7 +237,7 @@ export async function reviewIntakeForecast(
     [agencyId, timeZone, `${start}-01`, `${current}-01`],
   );
   return forecastReviewIntake(
-    rows.map(row => ({month: row.month, count: Number(row.count)})),
+    rows.map((row) => ({ month: row.month, count: Number(row.count) })),
     current,
   );
 }

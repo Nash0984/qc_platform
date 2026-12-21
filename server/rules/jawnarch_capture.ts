@@ -14,26 +14,26 @@
 import {
   referenceDataPath,
   referenceDataRoot,
-} from '../reference_data_storage/reference_data_location.js';
-import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {z} from 'zod';
+} from "../reference_data_storage/reference_data_location.js";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { z } from "zod";
 import {
   inspectCapturedZ3Rule,
   prepareCapturedZ3RuleProposal,
   type CapturedZ3RuleProposal,
-} from './captured_z3.js';
+} from "./captured_z3.js";
 import {
   canonicalJson,
   canonicalProgramOf,
   type CapturedRuleSourceDetail,
-} from './inventory.js';
-import {currentJurisdictions} from './jurisdictions.js';
+} from "./inventory.js";
+import { currentJurisdictions } from "./jurisdictions.js";
 import type {
   RuleRecord,
   RuleSourceCopy,
   RuleSourceOccurrence,
-} from './types.js';
+} from "./types.js";
 
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
 const revision = z.string().regex(/^[a-f0-9]{40,64}$/);
@@ -71,7 +71,7 @@ const rowSchema = z
 const registrySchema = z
   .object({
     schemaVersion: z.number().int(),
-    sourceRepository: z.literal('Nash0984/jawnarch'),
+    sourceRepository: z.literal("Nash0984/jawnarch"),
     branchCount: z.number().int().nonnegative(),
     revisionCount: z.number().int().nonnegative(),
     ruleOccurrences: z.number().int().nonnegative(),
@@ -91,14 +91,15 @@ export interface JawnarchCapturedRule {
   contentSha256: string;
   versionSha256: string;
   sourceOccurrenceCount: number;
-  sourceFamily?: 'registry_z3' | 'workbook_z3' | 'registry_and_workbook_z3';
+  sourceFamily?: "registry_z3" | "workbook_z3" | "registry_and_workbook_z3";
   sourcePayloadSha256?: string;
   captureSourceRecordSha256?: string;
   sourceRecordJson?: string;
   sourceOccurrences?: RuleSourceOccurrence[];
   sourceRecordCopies?: RuleSourceCopy[];
   proposal:
-    {available: true; record: RuleRecord} | {available: false; reason: string};
+    | { available: true; record: RuleRecord }
+    | { available: false; reason: string };
 }
 
 let captured:
@@ -113,11 +114,11 @@ let capturedTree: ReturnType<typeof currentJurisdictions> | undefined;
 let capturedRoot: string | undefined;
 
 export function capturedPayloadHash(payload: Record<string, unknown>): string {
-  return createHash('sha256').update(canonicalJson(payload)).digest('hex');
+  return createHash("sha256").update(canonicalJson(payload)).digest("hex");
 }
 
 function dateIdentity(value: unknown): unknown {
-  if (typeof value !== 'string' || !value.trim()) return value ?? null;
+  if (typeof value !== "string" || !value.trim()) return value ?? null;
   const raw = value.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   if (/^\d{4}-\d{2}-\d{2}T/.test(raw) && Number.isFinite(Date.parse(raw)))
@@ -132,11 +133,11 @@ export function capturedRuleVersionHash(
   const normalized = {
     id: payload.id ?? null,
     jurisdictionCode:
-      typeof payload.jurisdictionCode === 'string'
+      typeof payload.jurisdictionCode === "string"
         ? payload.jurisdictionCode.trim().toUpperCase()
         : null,
     programCode:
-      typeof payload.programCode === 'string'
+      typeof payload.programCode === "string"
         ? payload.programCode.trim().toLowerCase()
         : null,
     effectiveDate: dateIdentity(payload.effectiveDate),
@@ -148,7 +149,7 @@ export function capturedRuleVersionHash(
     statutoryCitation: payload.statutoryCitation ?? null,
     z3Logic: payload.z3Logic ?? null,
   };
-  return createHash('sha256').update(canonicalJson(normalized)).digest('hex');
+  return createHash("sha256").update(canonicalJson(normalized)).digest("hex");
 }
 
 function sourceDetail(
@@ -158,9 +159,9 @@ function sourceDetail(
 ): CapturedRuleSourceDetail {
   const contentSha256 = capturedPayloadHash(row.payload);
   const policyVersionSha256 = capturedRuleVersionHash(row.payload);
-  const occurrenceId = createHash('sha256')
+  const occurrenceId = createHash("sha256")
     .update(`${row.sourceKey}|${policyVersionSha256}`)
-    .digest('hex');
+    .digest("hex");
   const jsonPointer = `/rules/${index}/payload`;
   return {
     occurrenceId,
@@ -175,7 +176,7 @@ function sourceDetail(
     capturedValueIsSourceRecord: false,
     policyPayloadIsCapturedValue: true,
     sourceDocumentMetadata: {
-      repository: 'Nash0984/jawnarch',
+      repository: "Nash0984/jawnarch",
       ownerProduct: row.ownerProduct,
       sourceId: row.sourceId,
       sourcePath: row.sourcePath,
@@ -206,22 +207,22 @@ function load(): NonNullable<typeof captured> {
   const raw: unknown = JSON.parse(
     readFileSync(
       referenceDataPath(
-        'research/rules-mining/jawnarch-axioms/registry-rules.json',
+        "research/rules-mining/jawnarch-axioms/registry-rules.json",
       ),
-      'utf8',
+      "utf8",
     ),
   );
   const parsed = registrySchema.safeParse(raw);
   if (!parsed.success)
     throw new Error(
       `The captured jawnarch registry is invalid: ${parsed.error.issues
-        .map(issue => issue.path.join('.') || 'root')
-        .join(', ')}`,
+        .map((issue) => issue.path.join(".") || "root")
+        .join(", ")}`,
     );
 
   const rules = parsed.data.rules.map((row, index) => {
     const sourceOccurrences: RuleSourceOccurrence[] = row.sourceOccurrences.map(
-      occurrence => ({
+      (occurrence) => ({
         sourceKey: occurrence.sourceKey,
         sourceId: occurrence.sourceId,
         sourcePath: occurrence.sourcePath,
@@ -235,16 +236,16 @@ function load(): NonNullable<typeof captured> {
     );
     const detail = sourceDetail(row, index, sourceOccurrences);
     const contentSha256 = detail.contentSha256;
-    const ruleId = typeof row.payload.id === 'string' ? row.payload.id : null;
+    const ruleId = typeof row.payload.id === "string" ? row.payload.id : null;
     const program =
-      typeof row.payload.programCode === 'string'
+      typeof row.payload.programCode === "string"
         ? row.payload.programCode
         : null;
     let canonicalProgram = program
       ? canonicalProgramOf(program).canonicalProgram
       : null;
     const jurisdiction =
-      typeof row.payload.jurisdictionCode === 'string'
+      typeof row.payload.jurisdictionCode === "string"
         ? row.payload.jurisdictionCode
         : null;
     const jurisdictionCode = jurisdiction?.toUpperCase();
@@ -253,23 +254,23 @@ function load(): NonNullable<typeof captured> {
         ? jurisdictionCode
         : null;
     const title =
-      typeof row.payload.ruleName === 'string' ? row.payload.ruleName : null;
-    let proposal: JawnarchCapturedRule['proposal'];
+      typeof row.payload.ruleName === "string" ? row.payload.ruleName : null;
+    let proposal: JawnarchCapturedRule["proposal"];
     try {
       inspectCapturedZ3Rule(detail);
       const prepared: CapturedZ3RuleProposal =
         prepareCapturedZ3RuleProposal(detail);
       canonicalProgram = prepared.programMapping.canonicalProgram;
       proposal = prepared.available
-        ? {available: true, record: prepared.record}
-        : {available: false, reason: prepared.reason};
+        ? { available: true, record: prepared.record }
+        : { available: false, reason: prepared.reason };
     } catch (error) {
       proposal = {
         available: false,
         reason:
           error instanceof Error
             ? error.message
-            : 'The captured source could not be parsed.',
+            : "The captured source could not be parsed.",
       };
     }
     return {
@@ -284,7 +285,7 @@ function load(): NonNullable<typeof captured> {
       contentSha256,
       versionSha256: detail.policyVersionSha256 ?? contentSha256,
       sourceOccurrenceCount: sourceOccurrences.length,
-      sourceFamily: 'registry_z3' as const,
+      sourceFamily: "registry_z3" as const,
       sourcePayloadSha256: detail.sourcePayloadSha256,
       captureSourceRecordSha256: row.recordSha256,
       sourceRecordJson: JSON.stringify(row.payload),
@@ -311,5 +312,5 @@ export function jawnarchCapturedAxioms() {
 
 /** Gets a prepared source version by its stable, content-specific capture ID. */
 export function jawnarchCapturedAxiom(captureId: string) {
-  return load().rules.find(rule => rule.captureId === captureId) ?? null;
+  return load().rules.find((rule) => rule.captureId === captureId) ?? null;
 }

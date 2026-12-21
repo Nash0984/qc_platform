@@ -1,5 +1,5 @@
 ---
-description: 'Draft accessibility conformance report for the staff web app against WCAG 2.1 levels A and AA, with the automated scan result and the checks nobody has done yet.'
+description: "Draft accessibility conformance report for the staff web app against WCAG 2.1 levels A and AA, with the automated scan result and the checks nobody has done yet."
 ---
 
 # Accessibility conformance report (draft)

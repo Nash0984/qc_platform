@@ -29,7 +29,7 @@
     "emailSender": "no-reply@mail.appliedpolicysystems.com"
   },
   "environment": "test",
-  "auth": {"localSignIn": "demo"},
+  "auth": { "localSignIn": "demo" },
   "documents": {
     "virusScan": {
       "url": "tls://127.0.0.1:3310"

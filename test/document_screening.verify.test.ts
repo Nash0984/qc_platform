@@ -9,25 +9,25 @@
  * Data handled: synthetic picture bytes and short text files made in the test; nothing real.
  * Access: the tests run as a reviewer who uploads, a supervisor who decides flags and a director who records a measurement.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {crc32, createDeflate, deflateSync} from 'node:zlib';
-import sharpLib from 'sharp';
-import {AgencyConfigSchema, loadStateConfig} from '../server/config.js';
-import {bootWorld} from './support.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import {DocumentService} from '../server/domain/documents/service.js';
-import {DOC_TYPE_LABEL} from '../server/domain/documents/reference.js';
-import {DocumentScreeningService} from '../server/domain/documents/screening.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { crc32, createDeflate, deflateSync } from "node:zlib";
+import sharpLib from "sharp";
+import { AgencyConfigSchema, loadStateConfig } from "../server/config.js";
+import { bootWorld } from "./support.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import { DocumentService } from "../server/domain/documents/service.js";
+import { DOC_TYPE_LABEL } from "../server/domain/documents/reference.js";
+import { DocumentScreeningService } from "../server/domain/documents/screening.js";
 import {
   screenFile,
   tooManyPixels,
-} from '../server/domain/documents/screen_file.js';
+} from "../server/domain/documents/screen_file.js";
 
 /** A grey 8-bit PNG of `n` by `n` pixels; `px(x, y)` gives each pixel's grey value. */
 function png(n: number, px: (x: number, y: number) => number): Buffer {
   const chunk = (type: string, body: Buffer) => {
-    const t = Buffer.from(type, 'latin1');
+    const t = Buffer.from(type, "latin1");
     const len = Buffer.alloc(4);
     len.writeUInt32BE(body.length);
     const crc = Buffer.alloc(4);
@@ -43,143 +43,143 @@ function png(n: number, px: (x: number, y: number) => number): Buffer {
     for (let x = 0; x < n; x++) raw[y * (n + 1) + 1 + x] = px(x, y);
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', Buffer.alloc(0)),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
   ]);
 }
 const MAX_PIXELS = loadStateConfig().documents.maxImagePixels;
-const CTX = {today: '2026-10-17', maxImagePixels: MAX_PIXELS};
+const CTX = { today: "2026-10-17", maxImagePixels: MAX_PIXELS };
 // A smooth ramp has no edges (blurred); a 2-pixel checkerboard is all edges (sharp).
-const blurred = png(640, x => Math.floor((x / 640) * 255));
+const blurred = png(640, (x) => Math.floor((x / 640) * 255));
 const sharp = png(640, (x, y) => (((x >> 1) + (y >> 1)) % 2 ? 230 : 20));
 
-test('X-5.1: a blurred test image is flagged with a plain reason, a sharp one is not, and a wrong document type is flagged for its item', async () => {
-  assert.deepEqual(await screenFile(blurred, 'image/png', CTX), [
+test("X-5.1: a blurred test image is flagged with a plain reason, a sharp one is not, and a wrong document type is flagged for its item", async () => {
+  assert.deepEqual(await screenFile(blurred, "image/png", CTX), [
     {
-      code: 'blurry',
+      code: "blurry",
       reason:
-        'The picture looks blurry: its edges are soft. Ask for a clearer copy.',
+        "The picture looks blurry: its edges are soft. Ask for a clearer copy.",
     },
   ]);
-  assert.deepEqual(await screenFile(sharp, 'image/png', CTX), []);
+  assert.deepEqual(await screenFile(sharp, "image/png", CTX), []);
   assert.deepEqual(
-    await screenFile(sharp, 'image/png', {
+    await screenFile(sharp, "image/png", {
       ...CTX,
-      docType: 'LEASE',
-      acceptedTypes: ['PAYSTUB'],
-      requirementTitle: 'wages',
+      docType: "LEASE",
+      acceptedTypes: ["PAYSTUB"],
+      requirementTitle: "wages",
     }),
     [
       {
-        code: 'wrong_type',
+        code: "wrong_type",
         reason:
-          'This kind of document (LEASE) is not on the list that proves wages.',
+          "This kind of document (LEASE) is not on the list that proves wages.",
       },
     ],
   );
 });
 
-const b64 = (s: string) => Buffer.from(s).toString('base64');
+const b64 = (s: string) => Buffer.from(s).toString("base64");
 async function world() {
   const env = await bootWorld();
-  const scenario = await createCaseEligibilityScenario(env, {caseCount: 6});
-  const {cfg, db, audit, auth, svc} = env;
+  const scenario = await createCaseEligibilityScenario(env, { caseCount: 6 });
+  const { cfg, db, audit, auth, svc } = env;
   const P = (role: keyof typeof scenario.ids) =>
     auth.principalOf(scenario.ids[role], 2, new Date());
-  const docs = new DocumentService(db, cfg, audit, () => '2026-10-17');
+  const docs = new DocumentService(db, cfg, audit, () => "2026-10-17");
   const screening = new DocumentScreeningService(
     db,
     cfg,
     audit,
     docs,
-    () => '2026-10-17',
+    () => "2026-10-17",
   );
-  const r1 = await P('reviewerOne');
+  const r1 = await P("reviewerOne");
   const caseId = (await svc.list(r1))[0].id;
   const up = await docs.upload(r1, caseId, {
-    docType: 'PAYSTUB',
-    title: 'Short note',
-    fileName: 'note.txt',
-    mediaType: 'text/plain',
-    contentBase64: b64('hi'),
+    docType: "PAYSTUB",
+    title: "Short note",
+    fileName: "note.txt",
+    mediaType: "text/plain",
+    contentBase64: b64("hi"),
   });
-  return {db, P, screening, r1, caseId, docId: up.documentId};
+  return { db, P, screening, r1, caseId, docId: up.documentId };
 }
 
-test('X-5.2: a flag is advice; a person other than the uploader dismisses it with a reason and the flag shows who and when', async () => {
+test("X-5.2: a flag is advice; a person other than the uploader dismisses it with a reason and the flag shows who and when", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
+  const sup = await w.P("supervisor");
   const run = await w.screening.run(sup, w.docId, {});
   assert.deepEqual(
-    run.flags.map(f => f.code),
-    ['too_short'],
+    run.flags.map((f) => f.code),
+    ["too_short"],
   );
   const open = (await w.screening.forCase(sup, w.caseId)).flags;
   assert.equal(open.length, 1);
-  assert.equal(open[0].status, 'open');
+  assert.equal(open[0].status, "open");
   assert.equal(open[0].decidedBy, null);
 
   // The uploader cannot decide, and a dismissal needs a reason.
   await assert.rejects(
-    () => w.screening.decide(w.r1, open[0].id, {outcome: 'confirmed'}),
-    (e: {code: string; status: number}) => e.status >= 400 && e.status < 500,
+    () => w.screening.decide(w.r1, open[0].id, { outcome: "confirmed" }),
+    (e: { code: string; status: number }) => e.status >= 400 && e.status < 500,
   );
   await assert.rejects(
-    () => w.screening.decide(sup, open[0].id, {outcome: 'dismissed'}),
-    (e: {status?: number; code?: string; message?: string}) =>
-      e.code === 'note_required' && e.status === 422,
+    () => w.screening.decide(sup, open[0].id, { outcome: "dismissed" }),
+    (e: { status?: number; code?: string; message?: string }) =>
+      e.code === "note_required" && e.status === 422,
   );
   assert.equal(
     (await w.screening.forCase(sup, w.caseId)).flags[0].status,
-    'open',
+    "open",
   );
   await w.screening.decide(sup, open[0].id, {
-    outcome: 'dismissed',
-    note: 'A short note is enough for this item',
+    outcome: "dismissed",
+    note: "A short note is enough for this item",
   });
   const done = (await w.screening.forCase(sup, w.caseId)).flags[0];
-  assert.equal(done.status, 'dismissed');
-  assert.equal(done.decidedBy, 'Test Supervisor');
+  assert.equal(done.status, "dismissed");
+  assert.equal(done.decidedBy, "Test Supervisor");
   assert.ok(done.decidedAt);
-  assert.equal(done.note, 'A short note is enough for this item');
+  assert.equal(done.note, "A short note is enough for this item");
   await assert.rejects(
-    () => w.screening.decide(sup, open[0].id, {outcome: 'confirmed'}),
-    (e: {code?: string}) => e.code === 'already_decided',
+    () => w.screening.decide(sup, open[0].id, { outcome: "confirmed" }),
+    (e: { code?: string }) => e.code === "already_decided",
   );
 });
 
-test('X-5.4: flags are not yet measured until a labelled sample is measured, and the measured agreement is on file', async () => {
+test("X-5.4: flags are not yet measured until a labelled sample is measured, and the measured agreement is on file", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
-  const dir = await w.P('director');
+  const sup = await w.P("supervisor");
+  const dir = await w.P("director");
   assert.equal((await w.screening.run(sup, w.docId, {})).measured, false);
   assert.equal(await w.screening.latestMeasurement(), null);
 
-  const long = 'This text file holds enough words to pass';
+  const long = "This text file holds enough words to pass";
   const sample = (name: string, text: string, expected: string[]) => ({
     fileName: name,
-    mediaType: 'text/plain' as const,
+    mediaType: "text/plain" as const,
     contentBase64: b64(text),
     expected,
   });
   const samples = [
-    sample('a.txt', 'hi', ['too_short']),
-    sample('b.txt', 'ok', ['too_short']),
-    sample('c.txt', long, []),
-    sample('d.txt', long + ' again', []),
-    sample('e.txt', 'no', []), // the State expected no flag; the check raises one
+    sample("a.txt", "hi", ["too_short"]),
+    sample("b.txt", "ok", ["too_short"]),
+    sample("c.txt", long, []),
+    sample("d.txt", long + " again", []),
+    sample("e.txt", "no", []), // the State expected no flag; the check raises one
   ];
   // Fewer than 5 samples are refused.
   await assert.rejects(() =>
-    w.screening.measure(dir, {samples: samples.slice(0, 4)}),
+    w.screening.measure(dir, { samples: samples.slice(0, 4) }),
   );
-  const m = await w.screening.measure(dir, {samples});
+  const m = await w.screening.measure(dir, { samples });
   assert.equal(m.sampleSize, 5);
   assert.equal(m.agreement, 80);
   assert.deepEqual(m.byFlag, [
     {
-      code: 'too_short',
+      code: "too_short",
       expected: 2,
       raised: 3,
       matched: 2,
@@ -193,22 +193,22 @@ test('X-5.4: flags are not yet measured until a labelled sample is measured, and
       id: undefined,
       runAt: undefined,
     },
-    {id: undefined, runAt: undefined, sampleSize: 5, agreement: 80},
+    { id: undefined, runAt: undefined, sampleSize: 5, agreement: 80 },
   );
   assert.equal((await w.screening.run(sup, w.docId, {})).measured, true);
   // A supervisor cannot record a measurement.
   await assert.rejects(
-    () => w.screening.measure(sup, {samples}),
-    (e: {status?: number}) => e.status === 403,
+    () => w.screening.measure(sup, { samples }),
+    (e: { status?: number }) => e.status === 403,
   );
 });
 
-test('a wrong kind is named in words, not by its code', async () => {
-  const r = await screenFile(sharp, 'image/png', {
+test("a wrong kind is named in words, not by its code", async () => {
+  const r = await screenFile(sharp, "image/png", {
     ...CTX,
-    docType: 'PAYSTUB',
-    acceptedTypes: ['W2'],
-    requirementTitle: 'wages',
+    docType: "PAYSTUB",
+    acceptedTypes: ["W2"],
+    requirementTitle: "wages",
   });
   assert.equal(
     r[0].reason,
@@ -220,78 +220,78 @@ test('a wrong kind is named in words, not by its code', async () => {
 async function picture(
   n: number,
   px: (x: number, y: number) => number,
-  format: 'jpeg' | 'webp' | 'tiff' | 'heif',
+  format: "jpeg" | "webp" | "tiff" | "heif",
 ): Promise<Buffer> {
   const raw = Buffer.alloc(n * n);
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) raw[y * n + x] = px(x, y);
-  const img = sharpLib(raw, {raw: {width: n, height: n, channels: 1}});
-  if (format === 'heif') return img.heif({compression: 'av1'}).toBuffer();
-  if (format === 'jpeg') return img.jpeg({quality: 95}).toBuffer();
-  return (format === 'webp' ? img.webp() : img.tiff()).toBuffer();
+  const img = sharpLib(raw, { raw: { width: n, height: n, channels: 1 } });
+  if (format === "heif") return img.heif({ compression: "av1" }).toBuffer();
+  if (format === "jpeg") return img.jpeg({ quality: 95 }).toBuffer();
+  return (format === "webp" ? img.webp() : img.tiff()).toBuffer();
 }
 const codes = async (b: Buffer, type: string, ctx = CTX) =>
-  (await screenFile(b, type, ctx)).map(f => f.code);
+  (await screenFile(b, type, ctx)).map((f) => f.code);
 
-test('JPEG pictures are measured, not guessed: blank and blurry are flagged, a sharp one passes, a cut-off one is damaged', async () => {
-  const flat = await picture(640, () => 128, 'jpeg');
-  assert.deepEqual(await screenFile(flat, 'image/jpeg', CTX), [
+test("JPEG pictures are measured, not guessed: blank and blurry are flagged, a sharp one passes, a cut-off one is damaged", async () => {
+  const flat = await picture(640, () => 128, "jpeg");
+  assert.deepEqual(await screenFile(flat, "image/jpeg", CTX), [
     {
-      code: 'blank',
-      reason: 'The picture looks blank: almost every part is the same shade.',
+      code: "blank",
+      reason: "The picture looks blank: almost every part is the same shade.",
     },
   ]);
-  const ramp = await picture(640, x => Math.floor((x / 640) * 255), 'jpeg');
-  assert.deepEqual(await codes(ramp, 'image/jpeg'), ['blurry']);
+  const ramp = await picture(640, (x) => Math.floor((x / 640) * 255), "jpeg");
+  assert.deepEqual(await codes(ramp, "image/jpeg"), ["blurry"]);
   const crisp = await picture(
     640,
     (x, y) => (((x >> 1) + (y >> 1)) % 2 ? 230 : 20),
-    'jpeg',
+    "jpeg",
   );
-  assert.deepEqual(await codes(crisp, 'image/jpeg'), []);
+  assert.deepEqual(await codes(crisp, "image/jpeg"), []);
   const small = await picture(
     300,
     (x, y) => (((x >> 1) + (y >> 1)) % 2 ? 230 : 20),
-    'jpeg',
+    "jpeg",
   );
-  assert.deepEqual(await screenFile(small, 'image/jpeg', CTX), [
+  assert.deepEqual(await screenFile(small, "image/jpeg", CTX), [
     {
-      code: 'low_resolution',
+      code: "low_resolution",
       reason:
-        'The picture is only 300 by 300 pixels. Small print may not be readable.',
+        "The picture is only 300 by 300 pixels. Small print may not be readable.",
     },
   ]);
   assert.deepEqual(
-    await screenFile(crisp.subarray(0, crisp.length - 400), 'image/jpeg', CTX),
+    await screenFile(crisp.subarray(0, crisp.length - 400), "image/jpeg", CTX),
     [
       {
-        code: 'damaged',
+        code: "damaged",
         reason:
-          'The picture file is cut off before its end. Ask for a new copy.',
+          "The picture file is cut off before its end. Ask for a new copy.",
       },
     ],
   );
   assert.deepEqual(
-    await screenFile(Buffer.from('not a picture'), 'image/jpeg', CTX),
+    await screenFile(Buffer.from("not a picture"), "image/jpeg", CTX),
     [
       {
-        code: 'damaged',
-        reason: 'The picture file has no readable size. Ask for a new copy.',
+        code: "damaged",
+        reason: "The picture file has no readable size. Ask for a new copy.",
       },
     ],
   );
 });
 
-test('WebP, TIFF and HEIF pictures get the same blank and blurry checks', async () => {
+test("WebP, TIFF and HEIF pictures get the same blank and blurry checks", async () => {
   for (const [format, type] of [
-    ['webp', 'image/webp'],
-    ['tiff', 'image/tiff'],
-    ['heif', 'image/heif'],
+    ["webp", "image/webp"],
+    ["tiff", "image/tiff"],
+    ["heif", "image/heif"],
   ] as const) {
     const flat = await picture(640, () => 128, format);
-    assert.deepEqual(await codes(flat, type), ['blank'], format);
-    const ramp = await picture(640, x => Math.floor((x / 640) * 255), format);
-    assert.deepEqual(await codes(ramp, type), ['blurry'], format);
+    assert.deepEqual(await codes(flat, type), ["blank"], format);
+    const ramp = await picture(640, (x) => Math.floor((x / 640) * 255), format);
+    assert.deepEqual(await codes(ramp, type), ["blurry"], format);
   }
 });
 
@@ -301,16 +301,16 @@ async function bomb(n: number): Promise<Buffer> {
   ihdr.writeUInt32BE(n, 0);
   ihdr.writeUInt32BE(n, 4);
   ihdr[8] = 8;
-  const z = createDeflate({level: 9});
+  const z = createDeflate({ level: 9 });
   const parts: Buffer[] = [];
-  z.on('data', (c: Buffer) => parts.push(c));
-  const done = new Promise(r => z.on('end', r));
+  z.on("data", (c: Buffer) => parts.push(c));
+  const done = new Promise((r) => z.on("end", r));
   const row = Buffer.alloc(n + 1);
   for (let y = 0; y < n; y++) z.write(row);
   z.end();
   await done;
   const chunk = (type: string, body: Buffer) => {
-    const t = Buffer.from(type, 'latin1');
+    const t = Buffer.from(type, "latin1");
     const len = Buffer.alloc(4);
     len.writeUInt32BE(body.length);
     const crc = Buffer.alloc(4);
@@ -319,83 +319,83 @@ async function bomb(n: number): Promise<Buffer> {
   };
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', Buffer.concat(parts)),
-    chunk('IEND', Buffer.alloc(0)),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", Buffer.concat(parts)),
+    chunk("IEND", Buffer.alloc(0)),
   ]);
 }
 
-test('a PNG decompression bomb (small file, huge pixel count) is refused without decoding it', async () => {
+test("a PNG decompression bomb (small file, huge pixel count) is refused without decoding it", async () => {
   const n = 12_000;
   const b = await bomb(n);
   assert.ok(b.length < 1_000_000, `the file is small (${b.length} bytes)`);
   const before = process.memoryUsage().rss;
-  const flags = await screenFile(b, 'image/png', CTX);
+  const flags = await screenFile(b, "image/png", CTX);
   const grew = process.memoryUsage().rss - before;
   assert.deepEqual(flags, [
-    {code: 'damaged', reason: tooManyPixels(n * n, MAX_PIXELS)},
+    { code: "damaged", reason: tooManyPixels(n * n, MAX_PIXELS) },
   ]);
   assert.match(flags[0].reason, /Scan it again at a lower resolution/);
   // Decoding would need n * n = 144,000,000 bytes; refusing from the header needs almost none.
   assert.ok(grew < 32_000_000, `memory grew by ${grew} bytes`);
 });
 
-test('documents.maxImagePixels: the default, an override, a refused value, and the limit applied to a picture', async () => {
+test("documents.maxImagePixels: the default, an override, a refused value, and the limit applied to a picture", async () => {
   const base = loadStateConfig();
   assert.equal(base.documents.maxImagePixels, 100_000_000);
   const ok = AgencyConfigSchema.safeParse({
     ...base,
-    documents: {...base.documents, maxImagePixels: 20_000_000},
+    documents: { ...base.documents, maxImagePixels: 20_000_000 },
   });
   assert.equal(ok.success && ok.data.documents.maxImagePixels, 20_000_000);
   for (const bad of [1000, 300_000_000])
     assert.equal(
       AgencyConfigSchema.safeParse({
         ...base,
-        documents: {...base.documents, maxImagePixels: bad},
+        documents: { ...base.documents, maxImagePixels: bad },
       }).success,
       false,
       String(bad),
     );
   const side = 640 * 640;
   assert.deepEqual(
-    await codes(sharp, 'image/png', {...CTX, maxImagePixels: side}),
+    await codes(sharp, "image/png", { ...CTX, maxImagePixels: side }),
     [],
   );
   assert.deepEqual(
-    await screenFile(sharp, 'image/png', {...CTX, maxImagePixels: side - 1}),
-    [{code: 'damaged', reason: tooManyPixels(side, side - 1)}],
+    await screenFile(sharp, "image/png", { ...CTX, maxImagePixels: side - 1 }),
+    [{ code: "damaged", reason: tooManyPixels(side, side - 1) }],
   );
 });
 
-test('an upload over the pixel limit is refused with words that ask for a lower resolution', async () => {
-  const env = await bootWorld(c => {
+test("an upload over the pixel limit is refused with words that ask for a lower resolution", async () => {
+  const env = await bootWorld((c) => {
     c.documents.maxImagePixels = 360_000;
   });
-  const {cfg, db, audit, auth, svc} = env;
-  const scenario = await createCaseEligibilityScenario(env, {caseCount: 6});
+  const { cfg, db, audit, auth, svc } = env;
+  const scenario = await createCaseEligibilityScenario(env, { caseCount: 6 });
   const r1 = await auth.principalOf(scenario.ids.reviewerOne, 2, new Date());
-  const docs = new DocumentService(db, cfg, audit, () => '2026-10-17');
+  const docs = new DocumentService(db, cfg, audit, () => "2026-10-17");
   const caseId = (await svc.list(r1))[0].id;
   const up = (mediaType: string, b: Buffer) =>
     docs.upload(r1, caseId, {
-      docType: 'PAYSTUB',
-      title: 'Pay stub',
-      fileName: 'stub',
+      docType: "PAYSTUB",
+      title: "Pay stub",
+      fileName: "stub",
       mediaType,
-      contentBase64: b.toString('base64'),
+      contentBase64: b.toString("base64"),
     });
   await assert.rejects(
-    up('image/png', sharp),
-    (e: {status?: number; message?: string}) =>
+    up("image/png", sharp),
+    (e: { status?: number; message?: string }) =>
       e.status === 413 && e.message === tooManyPixels(640 * 640, 360_000),
   );
   await assert.rejects(
-    up('image/webp', sharp),
+    up("image/webp", sharp),
     /do not match the declared type/,
   );
   const ok = await up(
-    'image/png',
+    "image/png",
     png(600, (x, y) => ((x + y) % 2 ? 230 : 20)),
   );
   assert.equal(ok.version, 1);

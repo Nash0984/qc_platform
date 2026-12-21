@@ -8,15 +8,15 @@
  * Data handled: protected case inputs and calculation evidence; no browser persistence.
  * Access: case read, assigned reviewer, and supervisory permissions are enforced by the server.
  */
-import {useState} from 'react';
-import {api, money} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {fmtDateTime} from '@/lib/terms';
-import {Banner, ErrorBox, Loading, Panel} from '@/components/app/bits';
-import {Button} from '@/components/ui/button';
-import {Label} from '@/components/ui/label';
-import {Input} from '@/components/ui/input';
-import {ProgramRuleFacts} from './program_rule_facts';
+import { useState } from "react";
+import { api, money } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { fmtDateTime } from "@/lib/terms";
+import { Banner, ErrorBox, Loading, Panel } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { ProgramRuleFacts } from "./program_rule_facts";
 
 interface RecordSummary {
   id: string;
@@ -34,7 +34,7 @@ interface ReplayList {
   version: number;
   inputs?: Record<string, unknown>;
   message?: string;
-  verification?: {verifiedAt: string};
+  verification?: { verifiedAt: string };
   records: RecordSummary[];
 }
 
@@ -43,7 +43,7 @@ interface SourceAxiomCheck {
   title: string;
   program: string;
   jurisdiction: string;
-  effective: {from: string; to?: string};
+  effective: { from: string; to?: string };
   source: {
     repository: string;
     sourceId: string;
@@ -52,13 +52,13 @@ interface SourceAxiomCheck {
     sourceOccurrenceCount: number;
   };
   status:
-    'verified' | 'facts_missing' | 'solver_unavailable' | 'engine_mismatch';
+    "verified" | "facts_missing" | "solver_unavailable" | "engine_mismatch";
   mappedFactUnits: Record<string, string>;
   missingFacts?: string[];
   result?: boolean;
   evaluatorResult?: unknown;
   solverResult?: unknown;
-  proof?: {ruleSetHash: string; scriptSha256: string; rulesUsed: string[]};
+  proof?: { ruleSetHash: string; scriptSha256: string; rulesUsed: string[] };
   limitation: string;
 }
 
@@ -66,12 +66,12 @@ interface Replay {
   exchangeId: string;
   advice: {
     caseVersion: number;
-    verification: {evidenceReference: string};
+    verification: { evidenceReference: string };
     calculationHash: string;
     calculation: {
-      kind?: 'program_rules';
+      kind?: "program_rules";
       program?: string;
-      scope: {rulesInForceOn: string; jurisdiction?: string};
+      scope: { rulesInForceOn: string; jurisdiction?: string };
       inputs: Record<string, unknown>;
       result: {
         elig?: boolean;
@@ -100,14 +100,14 @@ interface Replay {
   problem?: string;
   decisions: {
     id: number;
-    decision: 'cleared' | 'returned';
+    decision: "cleared" | "returned";
     decidedByName: string;
     decidedAt: string;
     reviewedCaseVersion: number;
   }[];
 }
 
-function Detail({label, value}: {label: string; value: unknown}) {
+function Detail({ label, value }: { label: string; value: unknown }) {
   return (
     <details className="rounded border p-2">
       <summary className="cursor-pointer font-medium">{label}</summary>
@@ -140,14 +140,14 @@ export function CaseEligibilityReplay({
 }) {
   const [selected, setSelected] = useState(
     () =>
-      new URLSearchParams(location.hash.split('?')[1] ?? '').get(
-        'eligibility',
-      ) ?? '',
+      new URLSearchParams(location.hash.split("?")[1] ?? "").get(
+        "eligibility",
+      ) ?? "",
   );
-  const [evidence, setEvidence] = useState('');
+  const [evidence, setEvidence] = useState("");
   const [saving, setSaving] = useState(false);
   const [verified, setVerified] = useState(false);
-  const [problem, setProblem] = useState('');
+  const [problem, setProblem] = useState("");
   const root = `/api/cases/${encodeURIComponent(caseId)}`;
   const list = useApi<ReplayList>(`${root}/eligibility-replay`, [caseVersion]);
   const replay = useApi<Replay>(
@@ -158,18 +158,18 @@ export function CaseEligibilityReplay({
   );
   const current =
     replay.data?.exchangeId === selected ? replay.data : undefined;
-  const linked = list.data?.records.find(r => r.id === linkedId);
-  const active = list.data?.records.find(r => r.id === selected);
+  const linked = list.data?.records.find((r) => r.id === linkedId);
+  const active = list.data?.records.find((r) => r.id === selected);
   const verify = async () => {
     setSaving(true);
-    setProblem('');
+    setProblem("");
     setVerified(false);
     try {
-      await api('POST', `${root}/eligibility-verification`, {
+      await api("POST", `${root}/eligibility-verification`, {
         version: list.data?.version ?? caseVersion,
         evidenceReference: evidence.trim(),
       });
-      setEvidence('');
+      setEvidence("");
       setVerified(true);
       await list.reload();
     } catch (e) {
@@ -185,7 +185,7 @@ export function CaseEligibilityReplay({
     return null;
   return (
     <Panel
-      title={`${list.data?.program ?? 'Program'} QC rule review`}
+      title={`${list.data?.program ?? "Program"} QC rule review`}
       className="mb-4"
       hint="Advisory evidence for this QC review. It cannot change a household’s benefits or decide the case."
     >
@@ -213,7 +213,7 @@ export function CaseEligibilityReplay({
                     >
                   }
                   missing={(list.data.ruleChecks ?? []).flatMap(
-                    check => check.missingFacts ?? [],
+                    (check) => check.missingFacts ?? [],
                   )}
                   onSaved={list.reload}
                 />
@@ -251,7 +251,7 @@ export function CaseEligibilityReplay({
                 id="eligibility-evidence-reference"
                 value={evidence}
                 maxLength={500}
-                onChange={e => setEvidence(e.target.value)}
+                onChange={(e) => setEvidence(e.target.value)}
               />
               <Button
                 type="button"
@@ -268,8 +268,8 @@ export function CaseEligibilityReplay({
           {verified && <p role="status">Verification recorded.</p>}
           {list.data.verification && (
             <p>
-              Current inputs verified{' '}
-              {fmtDateTime(list.data.verification.verifiedAt)}.{' '}
+              Current inputs verified{" "}
+              {fmtDateTime(list.data.verification.verifiedAt)}.{" "}
               <a href={`#/manual/${caseId}`} className="underline">
                 Open case chat to calculate
               </a>
@@ -285,17 +285,17 @@ export function CaseEligibilityReplay({
                 id="eligibility-replay"
                 className="ml-2 max-w-full rounded border p-1"
                 value={selected}
-                onChange={e => setSelected(e.target.value)}
+                onChange={(e) => setSelected(e.target.value)}
               >
                 <option value="">Choose a calculation</option>
-                {list.data.records.map(r => (
+                {list.data.records.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {fmtDateTime(r.at)} · version {r.caseVersion} ·{' '}
+                    {fmtDateTime(r.at)} · version {r.caseVersion} ·{" "}
                     {r.eligible === null
-                      ? 'individual rule checks'
+                      ? "individual rule checks"
                       : r.eligible
-                        ? 'meets evaluated requirements'
-                        : 'does not meet evaluated requirements'}
+                        ? "meets evaluated requirements"
+                        : "does not meet evaluated requirements"}
                   </option>
                 ))}
               </select>
@@ -306,7 +306,7 @@ export function CaseEligibilityReplay({
           {linked && (
             <p role="status">
               Calculation from {fmtDateTime(linked.at)} will be linked when you
-              clear or return the review.{' '}
+              clear or return the review.{" "}
               <Button
                 type="button"
                 variant="link"
@@ -328,29 +328,29 @@ export function CaseEligibilityReplay({
           ) : (
             current && (
               <>
-                <Banner tone={current.matched ? 'ok' : 'warn'}>
+                <Banner tone={current.matched ? "ok" : "warn"}>
                   {current.matched
-                    ? 'The archived rules reproduced the saved result.'
+                    ? "The archived rules reproduced the saved result."
                     : current.problem}
                 </Banner>
                 <p>
-                  Sample date {current.advice.calculation.scope.rulesInForceOn}{' '}
-                  · Case version {current.advice.caseVersion} ·{' '}
-                  {current.advice.calculation.kind === 'program_rules' ? (
-                    'Individual program rule checks; no combined eligibility decision or benefit amount.'
+                  Sample date {current.advice.calculation.scope.rulesInForceOn}{" "}
+                  · Case version {current.advice.caseVersion} ·{" "}
+                  {current.advice.calculation.kind === "program_rules" ? (
+                    "Individual program rule checks; no combined eligibility decision or benefit amount."
                   ) : (
                     <>
                       {current.advice.calculation.result.elig
-                        ? 'Meets'
-                        : 'Does not meet'}{' '}
-                      the evaluated requirements ·{' '}
-                      {money(current.advice.calculation.result.allot!)}{' '}
+                        ? "Meets"
+                        : "Does not meet"}{" "}
+                      the evaluated requirements ·{" "}
+                      {money(current.advice.calculation.result.allot!)}{" "}
                       calculated allotment.
                     </>
                   )}
                 </p>
                 <p>
-                  Evidence reference:{' '}
+                  Evidence reference:{" "}
                   {current.advice.verification.evidenceReference}
                 </p>
                 <Detail
@@ -359,7 +359,7 @@ export function CaseEligibilityReplay({
                 />
                 <Detail
                   label="Rule versions and citations"
-                  value={current.advice.calculation.rules.map(r => ({
+                  value={current.advice.calculation.rules.map((r) => ({
                     id: r.id,
                     title: r.title,
                     jurisdiction: r.jurisdiction,
@@ -386,7 +386,7 @@ export function CaseEligibilityReplay({
                   {current.advice.calculation.result.sourceAxioms?.length ? (
                     <ul className="space-y-3">
                       {current.advice.calculation.result.sourceAxioms.map(
-                        check => (
+                        (check) => (
                           <li
                             key={`${check.ruleId}-${check.source.versionSha256}`}
                             className="min-w-0 rounded border p-3"
@@ -395,44 +395,44 @@ export function CaseEligibilityReplay({
                               {check.title} · {check.ruleId}
                             </p>
                             <p className="mt-1 text-xs">
-                              {check.program} · {check.jurisdiction} · in force{' '}
+                              {check.program} · {check.jurisdiction} · in force{" "}
                               {check.effective.from}
                               {check.effective.to
                                 ? ` through ${check.effective.to}`
-                                : ''}
+                                : ""}
                             </p>
                             <p className="mt-1 text-xs">
-                              {check.status === 'verified'
+                              {check.status === "verified"
                                 ? check.result
-                                  ? 'Z3 verified: predicate satisfied.'
-                                  : 'Z3 verified: predicate not satisfied.'
-                                : check.status === 'facts_missing'
-                                  ? 'Not evaluated: mapped facts are missing.'
-                                  : check.status === 'engine_mismatch'
-                                    ? 'Not verified: evaluator and Z3 disagree.'
-                                    : 'Not verified: evaluator or Z3 unavailable.'}
+                                  ? "Z3 verified: predicate satisfied."
+                                  : "Z3 verified: predicate not satisfied."
+                                : check.status === "facts_missing"
+                                  ? "Not evaluated: mapped facts are missing."
+                                  : check.status === "engine_mismatch"
+                                    ? "Not verified: evaluator and Z3 disagree."
+                                    : "Not verified: evaluator or Z3 unavailable."}
                             </p>
                             {check.missingFacts?.length ? (
                               <p className="mt-1 break-words text-xs">
-                                Missing source facts:{' '}
-                                {check.missingFacts.join(', ')}
+                                Missing source facts:{" "}
+                                {check.missingFacts.join(", ")}
                               </p>
                             ) : null}
                             {Object.keys(check.mappedFactUnits).length > 0 && (
                               <p className="mt-1 break-words text-xs">
-                                Mapped units:{' '}
+                                Mapped units:{" "}
                                 {Object.entries(check.mappedFactUnits)
                                   .map(([name, unit]) => `${name}: ${unit}`)
-                                  .join('; ')}
+                                  .join("; ")}
                               </p>
                             )}
                             <p className="mt-1 break-all font-mono text-xs">
-                              Source version SHA-256:{' '}
+                              Source version SHA-256:{" "}
                               {check.source.versionSha256}
                             </p>
                             {check.proof && (
                               <p className="mt-1 break-all font-mono text-xs">
-                                Solver script SHA-256:{' '}
+                                Solver script SHA-256:{" "}
                                 {check.proof.scriptSha256}
                               </p>
                             )}
@@ -461,10 +461,10 @@ export function CaseEligibilityReplay({
                 />
                 {current.decisions.length > 0 ? (
                   <ul className="list-disc pl-5">
-                    {current.decisions.map(d => (
+                    {current.decisions.map((d) => (
                       <li key={d.id}>
-                        {d.decidedByName}{' '}
-                        {d.decision === 'cleared' ? 'cleared' : 'returned'} the
+                        {d.decidedByName}{" "}
+                        {d.decision === "cleared" ? "cleared" : "returned"} the
                         QC review on {fmtDateTime(d.decidedAt)} after reviewing
                         case version {d.reviewedCaseVersion}.
                       </li>

@@ -78,11 +78,11 @@
   .usa-button:visited {
     color: var(--color-action-on);
   }
-  .usa-button:hover:not(:disabled, [aria-disabled='true']) {
+  .usa-button:hover:not(:disabled, [aria-disabled="true"]) {
     background-color: var(--color-action-hover);
     color: var(--color-action-on);
   }
-  .usa-button:active:not(:disabled, [aria-disabled='true']) {
+  .usa-button:active:not(:disabled, [aria-disabled="true"]) {
     background-color: var(--uswds-primary-darker);
     color: var(--color-action-on);
   }
@@ -110,14 +110,14 @@
     background-color: var(--color-error);
     color: var(--color-action-on);
   }
-  .usa-button--secondary:hover:not(:disabled, [aria-disabled='true']) {
+  .usa-button--secondary:hover:not(:disabled, [aria-disabled="true"]) {
     background-color: color-mix(
       in srgb,
       var(--color-error) 80%,
       var(--color-text)
     );
   }
-  .usa-button--secondary:active:not(:disabled, [aria-disabled='true']) {
+  .usa-button--secondary:active:not(:disabled, [aria-disabled="true"]) {
     background-color: color-mix(
       in srgb,
       var(--color-error) 60%,
@@ -128,14 +128,14 @@
     background-color: var(--color-text-muted);
     color: var(--color-action-on);
   }
-  .usa-button--base:hover:not(:disabled, [aria-disabled='true']) {
+  .usa-button--base:hover:not(:disabled, [aria-disabled="true"]) {
     background-color: color-mix(
       in srgb,
       var(--color-text-muted) 80%,
       var(--color-text)
     );
   }
-  .usa-button--base:active:not(:disabled, [aria-disabled='true']) {
+  .usa-button--base:active:not(:disabled, [aria-disabled="true"]) {
     background-color: color-mix(
       in srgb,
       var(--color-text-muted) 60%,
@@ -143,8 +143,8 @@
     );
   }
   .usa-button--outline,
-  .usa-button--outline:hover:not(:disabled, [aria-disabled='true']),
-  .usa-button--outline:active:not(:disabled, [aria-disabled='true']) {
+  .usa-button--outline:hover:not(:disabled, [aria-disabled="true"]),
+  .usa-button--outline:active:not(:disabled, [aria-disabled="true"]) {
     background-color: transparent;
   }
   .usa-button--outline {
@@ -154,17 +154,17 @@
   .usa-button--outline:visited {
     color: var(--color-action);
   }
-  .usa-button--outline:hover:not(:disabled, [aria-disabled='true']) {
+  .usa-button--outline:hover:not(:disabled, [aria-disabled="true"]) {
     box-shadow: inset 0 0 0 2px var(--color-action-hover);
     color: var(--color-action-hover);
   }
-  .usa-button--outline:active:not(:disabled, [aria-disabled='true']) {
+  .usa-button--outline:active:not(:disabled, [aria-disabled="true"]) {
     box-shadow: inset 0 0 0 2px var(--uswds-primary-darker);
     color: var(--uswds-primary-darker);
   }
   .usa-button--unstyled,
-  .usa-button--unstyled:hover:not(:disabled, [aria-disabled='true']),
-  .usa-button--unstyled:active:not(:disabled, [aria-disabled='true']) {
+  .usa-button--unstyled:hover:not(:disabled, [aria-disabled="true"]),
+  .usa-button--unstyled:active:not(:disabled, [aria-disabled="true"]) {
     background-color: transparent;
   }
   .usa-button--unstyled {
@@ -174,22 +174,22 @@
   .usa-button--unstyled:visited {
     color: var(--color-link-visited);
   }
-  .usa-button--unstyled:hover:not(:disabled, [aria-disabled='true']) {
+  .usa-button--unstyled:hover:not(:disabled, [aria-disabled="true"]) {
     color: var(--color-action-hover);
   }
-  .usa-button--unstyled:active:not(:disabled, [aria-disabled='true']) {
+  .usa-button--unstyled:active:not(:disabled, [aria-disabled="true"]) {
     color: var(--uswds-primary-darker);
   }
-  .usa-button:is(:disabled, [aria-disabled='true']) {
+  .usa-button:is(:disabled, [aria-disabled="true"]) {
     background-color: var(--color-border);
     color: var(--color-text-muted);
   }
-  .usa-button--outline:is(:disabled, [aria-disabled='true']),
-  .usa-button--unstyled:is(:disabled, [aria-disabled='true']) {
+  .usa-button--outline:is(:disabled, [aria-disabled="true"]),
+  .usa-button--unstyled:is(:disabled, [aria-disabled="true"]) {
     background-color: transparent;
     color: var(--bridge-disabled-text);
   }
-  .usa-button--outline:is(:disabled, [aria-disabled='true']) {
+  .usa-button--outline:is(:disabled, [aria-disabled="true"]) {
     box-shadow: inset 0 0 0 2px var(--color-border);
   }
 
@@ -219,7 +219,7 @@
   }
   .usa-button-group--segmented
     .usa-button-group__item:where(:not(:last-child))
-    .usa-button:is(:disabled, [aria-disabled='true'])::before {
+    .usa-button:is(:disabled, [aria-disabled="true"])::before {
     border-right-color: var(--color-surface);
   }
 
@@ -308,17 +308,17 @@
   .usa-input--error {
     border-color: var(--color-error);
   }
-  .usa-input:is(:disabled, [aria-disabled='true']),
-  .usa-select:is(:disabled, [aria-disabled='true']),
-  .usa-textarea:is(:disabled, [aria-disabled='true']) {
+  .usa-input:is(:disabled, [aria-disabled="true"]),
+  .usa-select:is(:disabled, [aria-disabled="true"]),
+  .usa-textarea:is(:disabled, [aria-disabled="true"]) {
     -webkit-text-fill-color: var(--color-text-muted);
     background-color: var(--color-border);
     color: var(--color-text-muted);
   }
   .usa-input-group
-    input:is(:disabled, [aria-disabled='true'])
+    input:is(:disabled, [aria-disabled="true"])
     + .usa-input-suffix,
-  .usa-input-prefix:has(+ input:is(:disabled, [aria-disabled='true'])) {
+  .usa-input-prefix:has(+ input:is(:disabled, [aria-disabled="true"])) {
     background-color: var(--color-border);
     color: var(--color-text-muted);
   }
@@ -345,25 +345,25 @@
     background: var(--color-surface);
     box-shadow: 0 0 0 2px var(--color-text);
   }
-  .usa-radio__input:checked + [class*='__label']::before {
+  .usa-radio__input:checked + [class*="__label"]::before {
     background-color: var(--color-action);
     box-shadow:
       0 0 0 2px var(--color-action),
       inset 0 0 0 2px var(--color-surface);
   }
-  .usa-radio__input:focus + [class*='__label']::before {
+  .usa-radio__input:focus + [class*="__label"]::before {
     outline-color: var(--color-focus);
   }
-  .usa-radio__input:is(:disabled, [aria-disabled='true']) + [class*='__label'] {
+  .usa-radio__input:is(:disabled, [aria-disabled="true"]) + [class*="__label"] {
     color: var(--bridge-disabled-text);
   }
-  .usa-radio__input:is(:disabled, [aria-disabled='true'])
-    + [class*='__label']::before {
+  .usa-radio__input:is(:disabled, [aria-disabled="true"])
+    + [class*="__label"]::before {
     background-color: var(--color-surface);
     box-shadow: 0 0 0 2px var(--bridge-disabled-text);
   }
-  .usa-radio__input:checked:is(:disabled, [aria-disabled='true'])
-    + [class*='__label']::before {
+  .usa-radio__input:checked:is(:disabled, [aria-disabled="true"])
+    + [class*="__label"]::before {
     background-color: var(--bridge-disabled-text);
     box-shadow:
       0 0 0 2px var(--bridge-disabled-text),
@@ -371,29 +371,29 @@
   }
   /* A checked radio prints as a filled dot: the screen ring and dot are a shadow, and USWDS swaps it for a filled one in print. */
   @media print {
-    .usa-radio__input:checked + [class*='__label']::before {
+    .usa-radio__input:checked + [class*="__label"]::before {
       box-shadow:
         inset 0 0 0 2px var(--color-surface),
         inset 0 0 0 1rem var(--color-action),
         0 0 0 2px var(--color-action);
     }
   }
-  .usa-radio__input--tile + [class*='__label'] {
+  .usa-radio__input--tile + [class*="__label"] {
     background-color: var(--color-surface);
     border-color: var(--color-border);
     border-radius: var(--radius);
     color: var(--color-text);
   }
-  .usa-radio__input--tile:checked + [class*='__label'] {
+  .usa-radio__input--tile:checked + [class*="__label"] {
     background-color: color-mix(in srgb, var(--color-action) 10%, transparent);
     border-color: var(--color-action);
   }
-  .usa-radio__input--tile:is(:disabled, [aria-disabled='true'])
-    + [class*='__label'] {
+  .usa-radio__input--tile:is(:disabled, [aria-disabled="true"])
+    + [class*="__label"] {
     border-color: var(--uswds-base-lighter);
   }
-  .usa-radio__input--tile:is(:disabled, [aria-disabled='true']):checked
-    + [class*='__label'] {
+  .usa-radio__input--tile:is(:disabled, [aria-disabled="true"]):checked
+    + [class*="__label"] {
     background-color: var(--color-surface);
   }
 
@@ -409,27 +409,27 @@
     box-shadow: 0 0 0 2px var(--color-text);
   }
   .usa-checkbox__input:is(:checked, :indeterminate, [data-indeterminate])
-    + [class*='__label']::before {
+    + [class*="__label"]::before {
     background-color: var(--color-action);
     box-shadow: 0 0 0 2px var(--color-action);
   }
-  .usa-checkbox__input:focus + [class*='__label']::before {
+  .usa-checkbox__input:focus + [class*="__label"]::before {
     outline-color: var(--color-focus);
   }
-  .usa-checkbox__input:is(:disabled, [aria-disabled='true'])
-    + [class*='__label'] {
+  .usa-checkbox__input:is(:disabled, [aria-disabled="true"])
+    + [class*="__label"] {
     color: var(--bridge-disabled-text);
   }
-  .usa-checkbox__input:is(:disabled, [aria-disabled='true'])
-    + [class*='__label']::before {
+  .usa-checkbox__input:is(:disabled, [aria-disabled="true"])
+    + [class*="__label"]::before {
     background-color: var(--color-surface);
     box-shadow: 0 0 0 2px var(--bridge-disabled-text);
   }
   .usa-checkbox__input:is(:checked, :indeterminate, [data-indeterminate]):is(
       :disabled,
-      [aria-disabled='true']
+      [aria-disabled="true"]
     )
-    + [class*='__label']::before {
+    + [class*="__label"]::before {
     background-color: var(--bridge-disabled-text);
   }
 
@@ -448,16 +448,16 @@
   }
   .usa-modal__close,
   .usa-modal__close:visited,
-  .usa-modal__close:hover:not(:disabled, [aria-disabled='true']),
-  .usa-modal__close:active:not(:disabled, [aria-disabled='true']) {
+  .usa-modal__close:hover:not(:disabled, [aria-disabled="true"]),
+  .usa-modal__close:active:not(:disabled, [aria-disabled="true"]) {
     background-color: transparent;
   }
   .usa-modal__close,
   .usa-modal__close:visited {
     color: var(--color-text-muted);
   }
-  .usa-modal__close:hover:not(:disabled, [aria-disabled='true']),
-  .usa-modal__close:active:not(:disabled, [aria-disabled='true']) {
+  .usa-modal__close:hover:not(:disabled, [aria-disabled="true"]),
+  .usa-modal__close:active:not(:disabled, [aria-disabled="true"]) {
     color: var(--color-text);
   }
 
@@ -483,7 +483,7 @@
   .usa-table--borderless tfoot td {
     background-color: var(--color-surface);
   }
-  .usa-table--borderless tbody th[scope='row'] {
+  .usa-table--borderless tbody th[scope="row"] {
     border-top-color: var(--color-text);
   }
   @media all and (max-width: 29.99em) {

@@ -8,51 +8,51 @@
  * Data handled: temporary test strings only; no real credentials or user data.
  * Access: test process creates and removes a temporary directory.
  */
-import assert from 'node:assert/strict';
-import {execFileSync, spawnSync} from 'node:child_process';
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
   mkdirSync,
   rmSync,
   truncateSync,
   writeFileSync,
-} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {test} from 'node:test';
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { test } from "node:test";
 
 const script = fileURLToPath(
-  new URL('../scripts/scan_secrets.ts', import.meta.url),
+  new URL("../scripts/scan_secrets.ts", import.meta.url),
 );
 
-test('secret scan includes untracked source and excludes ignored environment files', () => {
-  const root = mkdtempSync(join(tmpdir(), 'qc-secret-scan-'));
+test("secret scan includes untracked source and excludes ignored environment files", () => {
+  const root = mkdtempSync(join(tmpdir(), "qc-secret-scan-"));
   try {
-    execFileSync('git', ['-C', root, 'init', '--quiet']);
-    writeFileSync(join(root, '.gitignore'), '.env\n.local/\n');
-    mkdirSync(join(root, 'src'));
-    writeFileSync(join(root, 'src/tracked.ts'), 'export const ready = true;\n');
-    execFileSync('git', ['-C', root, 'add', '.gitignore', 'src/tracked.ts']);
+    execFileSync("git", ["-C", root, "init", "--quiet"]);
+    writeFileSync(join(root, ".gitignore"), ".env\n.local/\n");
+    mkdirSync(join(root, "src"));
+    writeFileSync(join(root, "src/tracked.ts"), "export const ready = true;\n");
+    execFileSync("git", ["-C", root, "add", ".gitignore", "src/tracked.ts"]);
 
     const runScan = () =>
-      spawnSync(process.execPath, ['--import', 'tsx', script, root], {
+      spawnSync(process.execPath, ["--import", "tsx", script, root], {
         cwd: process.cwd(),
-        encoding: 'utf8',
+        encoding: "utf8",
       });
     const clean = runScan();
     assert.equal(clean.status, 0, clean.stderr);
     assert.match(clean.stdout, /No secrets found/);
 
-    const value = ['ghp', 'Z'.repeat(24)].join('-');
-    writeFileSync(join(root, '.env'), `API_KEY="${value}"\n`);
-    mkdirSync(join(root, '.local'));
+    const value = ["ghp", "Z".repeat(24)].join("-");
+    writeFileSync(join(root, ".env"), `API_KEY="${value}"\n`);
+    mkdirSync(join(root, ".local"));
     writeFileSync(
-      join(root, '.local/ignored.ts'),
+      join(root, ".local/ignored.ts"),
       `const value = "${value}";\n`,
     );
     writeFileSync(
-      join(root, 'src/untracked.ts'),
+      join(root, "src/untracked.ts"),
       `const value = "${value}";\n`,
     );
     const result = runScan();
@@ -62,30 +62,30 @@ test('secret scan includes untracked source and excludes ignored environment fil
     assert.doesNotMatch(result.stderr, /\.env|ignored\.ts/);
     assert.equal(result.stderr.includes(value), false);
   } finally {
-    rmSync(root, {recursive: true, force: true});
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('secret scan skips the captured fixture folder and still flags the same text elsewhere', () => {
-  const root = mkdtempSync(join(tmpdir(), 'qc-secret-scan-'));
+test("secret scan skips the captured fixture folder and still flags the same text elsewhere", () => {
+  const root = mkdtempSync(join(tmpdir(), "qc-secret-scan-"));
   try {
-    execFileSync('git', ['-C', root, 'init', '--quiet']);
-    const folder = 'research/rules-mining/jawnarch-axioms/source-bodies';
-    mkdirSync(join(root, folder), {recursive: true});
-    mkdirSync(join(root, 'src'));
-    const line = `const url = "${['postgres', '://', 'user', ':', 'hunter2hunter2', '@', 'db.internal'].join('')}";\n`;
-    writeFileSync(join(root, folder, 'captured.txt'), line);
+    execFileSync("git", ["-C", root, "init", "--quiet"]);
+    const folder = "research/rules-mining/jawnarch-axioms/source-bodies";
+    mkdirSync(join(root, folder), { recursive: true });
+    mkdirSync(join(root, "src"));
+    const line = `const url = "${["postgres", "://", "user", ":", "hunter2hunter2", "@", "db.internal"].join("")}";\n`;
+    writeFileSync(join(root, folder, "captured.txt"), line);
     const runScan = () =>
-      spawnSync(process.execPath, ['--import', 'tsx', script, root], {
+      spawnSync(process.execPath, ["--import", "tsx", script, root], {
         cwd: process.cwd(),
-        encoding: 'utf8',
+        encoding: "utf8",
       });
-    execFileSync('git', ['-C', root, 'add', '-A']);
+    execFileSync("git", ["-C", root, "add", "-A"]);
     const skipped = runScan();
     assert.equal(skipped.status, 0, skipped.stderr);
 
-    writeFileSync(join(root, 'src/other.ts'), line);
-    execFileSync('git', ['-C', root, 'add', '-A']);
+    writeFileSync(join(root, "src/other.ts"), line);
+    execFileSync("git", ["-C", root, "add", "-A"]);
     const flagged = runScan();
     assert.equal(flagged.status, 1, flagged.stderr);
     assert.match(
@@ -94,36 +94,36 @@ test('secret scan skips the captured fixture folder and still flags the same tex
     );
     assert.doesNotMatch(flagged.stderr, /captured\.txt/);
   } finally {
-    rmSync(root, {recursive: true, force: true});
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('secret scan reads Python, CSV and nested dotfiles and knows GitHub, Google and web token shapes', () => {
-  const root = mkdtempSync(join(tmpdir(), 'qc-secret-scan-'));
+test("secret scan reads Python, CSV and nested dotfiles and knows GitHub, Google and web token shapes", () => {
+  const root = mkdtempSync(join(tmpdir(), "qc-secret-scan-"));
   try {
-    execFileSync('git', ['-C', root, 'init', '--quiet']);
-    mkdirSync(join(root, 'tools/deep'), {recursive: true});
-    const github = ['github', 'pat', 'Z'.repeat(24)].join('_');
-    const google = ['AIza', 'Z'.repeat(35)].join('');
+    execFileSync("git", ["-C", root, "init", "--quiet"]);
+    mkdirSync(join(root, "tools/deep"), { recursive: true });
+    const github = ["github", "pat", "Z".repeat(24)].join("_");
+    const google = ["AIza", "Z".repeat(35)].join("");
     const web = [
-      'eyJ' + 'a'.repeat(12),
-      'eyJ' + 'b'.repeat(12),
-      'c'.repeat(12),
-    ].join('.');
-    writeFileSync(join(root, 'tools/job.py'), `value = "${github}"\n`);
-    writeFileSync(join(root, 'tools/table.csv'), `id,value\n1,${google}\n`);
-    writeFileSync(join(root, 'tools/deep/.env.local'), `TOKEN=${web}\n`);
+      "eyJ" + "a".repeat(12),
+      "eyJ" + "b".repeat(12),
+      "c".repeat(12),
+    ].join(".");
+    writeFileSync(join(root, "tools/job.py"), `value = "${github}"\n`);
+    writeFileSync(join(root, "tools/table.csv"), `id,value\n1,${google}\n`);
+    writeFileSync(join(root, "tools/deep/.env.local"), `TOKEN=${web}\n`);
     writeFileSync(
-      join(root, 'tools/deep/.npmrc'),
-      `//registry.npmjs.org/:_authToken="${['npm', 'Z'.repeat(36)].join('_')}"\n`,
+      join(root, "tools/deep/.npmrc"),
+      `//registry.npmjs.org/:_authToken="${["npm", "Z".repeat(36)].join("_")}"\n`,
     );
-    execFileSync('git', ['-C', root, 'add', '-A']);
+    execFileSync("git", ["-C", root, "add", "-A"]);
     const result = spawnSync(
       process.execPath,
-      ['--import', 'tsx', script, root],
+      ["--import", "tsx", script, root],
       {
         cwd: process.cwd(),
-        encoding: 'utf8',
+        encoding: "utf8",
       },
     );
     assert.equal(result.status, 1, result.stderr);
@@ -134,38 +134,38 @@ test('secret scan reads Python, CSV and nested dotfiles and knows GitHub, Google
     for (const value of [github, google, web])
       assert.equal(result.stderr.includes(value), false);
   } finally {
-    rmSync(root, {recursive: true, force: true});
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('secret scan reports a text file that is too large to scan instead of skipping it', () => {
-  const root = mkdtempSync(join(tmpdir(), 'qc-secret-scan-'));
+test("secret scan reports a text file that is too large to scan instead of skipping it", () => {
+  const root = mkdtempSync(join(tmpdir(), "qc-secret-scan-"));
   try {
-    execFileSync('git', ['-C', root, 'init', '--quiet']);
-    writeFileSync(join(root, 'big.json'), '');
-    truncateSync(join(root, 'big.json'), 64 * 1024 * 1024 + 1);
-    execFileSync('git', ['-C', root, 'add', '-A']);
+    execFileSync("git", ["-C", root, "init", "--quiet"]);
+    writeFileSync(join(root, "big.json"), "");
+    truncateSync(join(root, "big.json"), 64 * 1024 * 1024 + 1);
+    execFileSync("git", ["-C", root, "add", "-A"]);
     const result = spawnSync(
       process.execPath,
-      ['--import', 'tsx', script, root],
+      ["--import", "tsx", script, root],
       {
         cwd: process.cwd(),
-        encoding: 'utf8',
+        encoding: "utf8",
       },
     );
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /big\.json:0\s+file too large to scan/);
   } finally {
-    rmSync(root, {recursive: true, force: true});
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('secret scan refuses a root outside the workspace and the temp directory', () => {
-  for (const outside of ['/', '..', join(tmpdir(), '..')]) {
+test("secret scan refuses a root outside the workspace and the temp directory", () => {
+  for (const outside of ["/", "..", join(tmpdir(), "..")]) {
     const result = spawnSync(
       process.execPath,
-      ['--import', 'tsx', script, outside],
-      {cwd: process.cwd(), encoding: 'utf8'},
+      ["--import", "tsx", script, outside],
+      { cwd: process.cwd(), encoding: "utf8" },
     );
     assert.equal(result.status, 2, `${outside}: ${result.stderr}`);
     assert.match(result.stderr, /must be inside the current workspace/);

@@ -13,15 +13,15 @@
 /** A section number: groups of digits joined by single dots, with one dot allowed at the end ("621", "621.3", "621.3."). */
 const isSectionNumber = (tok: string): boolean =>
   tok
-    .replace(/\.$/, '')
-    .split('.')
-    .every(part => /^\d+$/.test(part));
+    .replace(/\.$/, "")
+    .split(".")
+    .every((part) => /^\d+$/.test(part));
 
 /** Section numbers named in one `@see` text: Handbook sections (`Handbook 310 s.1120, 1140`, `ss.621.3, 622`) and CFR sections (`7 CFR 273.9(d)(6)(i)` gives `273.9`). Order kept, repeats removed. */
 export function citedSections(see: string): string[] {
   const out: string[] = [];
   const add = (s: string) => {
-    const t = s.replace(/\.$/, '');
+    const t = s.replace(/\.$/, "");
     if (t && !out.includes(t)) out.push(t);
   };
   for (const m of see.matchAll(/Handbook\s+\d{3}\s+ss?\.\s*([\d.,\s]+)/g))
@@ -34,9 +34,9 @@ export function citedSections(see: string): string[] {
 export function seeText(source: string): string {
   const head = source.slice(
     0,
-    source.indexOf('*/') > 0 ? source.indexOf('*/') : 4000,
+    source.indexOf("*/") > 0 ? source.indexOf("*/") : 4000,
   );
   return [...head.matchAll(/^[ \t]*\*[ \t]*@see[ \t]+([^\r\n]+)$/gm)]
-    .map(m => m[1])
-    .join('; ');
+    .map((m) => m[1])
+    .join("; ");
 }

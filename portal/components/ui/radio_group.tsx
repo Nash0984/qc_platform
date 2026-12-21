@@ -1,6 +1,6 @@
-import * as React from 'react';
+import * as React from "react";
 
-import {cn} from '@/lib/utils';
+import { cn } from "@/lib/utils";
 
 interface Group {
   name: string;
@@ -12,8 +12,8 @@ interface Group {
 const GroupContext = React.createContext<Group | null>(null);
 
 export interface RadioGroupProps extends Omit<
-  React.ComponentPropsWithoutRef<'div'>,
-  'defaultValue' | 'dir'
+  React.ComponentPropsWithoutRef<"div">,
+  "defaultValue" | "dir"
 > {
   value?: string;
   defaultValue?: string;
@@ -50,7 +50,7 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
         value: current,
         disabled,
         required,
-        onValueChange: v => {
+        onValueChange: (v) => {
           setInner(v);
           onValueChange?.(v);
         },
@@ -62,7 +62,7 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
         <div
           role="radiogroup"
           aria-required={required ? true : undefined}
-          className={cn('grid gap-2', className)}
+          className={cn("grid gap-2", className)}
           {...props}
           ref={ref}
         />
@@ -70,11 +70,11 @@ const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
     );
   },
 );
-RadioGroup.displayName = 'RadioGroup';
+RadioGroup.displayName = "RadioGroup";
 
 export interface RadioGroupItemProps extends Omit<
-  React.ComponentPropsWithoutRef<'input'>,
-  'type' | 'checked' | 'defaultChecked' | 'onChange' | 'className' | 'name'
+  React.ComponentPropsWithoutRef<"input">,
+  "type" | "checked" | "defaultChecked" | "onChange" | "className" | "name"
 > {
   value: string;
   /** Classes for the box (the wrapper). */
@@ -82,13 +82,13 @@ export interface RadioGroupItemProps extends Omit<
 }
 
 const RadioGroupItem = React.forwardRef<HTMLInputElement, RadioGroupItemProps>(
-  ({className, value, disabled, ...props}, ref) => {
+  ({ className, value, disabled, ...props }, ref) => {
     const group = React.useContext(GroupContext);
     const checked = group?.value === value;
     return (
       <span
         className={cn(
-          'usa-radio relative inline-block h-6 w-6 shrink-0 bg-transparent align-middle',
+          "usa-radio relative inline-block h-6 w-6 shrink-0 bg-transparent align-middle",
           className,
         )}
       >
@@ -101,7 +101,7 @@ const RadioGroupItem = React.forwardRef<HTMLInputElement, RadioGroupItemProps>(
           required={group?.required}
           disabled={disabled ?? group?.disabled}
           checked={checked}
-          data-state={checked ? 'checked' : 'unchecked'}
+          data-state={checked ? "checked" : "unchecked"}
           className="usa-radio__input absolute inset-0 left-0 right-auto z-10 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
           onChange={() => group?.onValueChange?.(value)}
         />
@@ -113,6 +113,6 @@ const RadioGroupItem = React.forwardRef<HTMLInputElement, RadioGroupItemProps>(
     );
   },
 );
-RadioGroupItem.displayName = 'RadioGroupItem';
+RadioGroupItem.displayName = "RadioGroupItem";
 
-export {RadioGroup, RadioGroupItem};
+export { RadioGroup, RadioGroupItem };

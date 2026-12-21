@@ -1,5 +1,5 @@
 ---
-description: 'Maps each practice in NIST SP 800-218 (SSDF) version 1.1 to the checks and records in this repository, and lists the practices that have no evidence yet.'
+description: "Maps each practice in NIST SP 800-218 (SSDF) version 1.1 to the checks and records in this repository, and lists the practices that have no evidence yet."
 ---
 
 # Secure development practices map (NIST SP 800-218)

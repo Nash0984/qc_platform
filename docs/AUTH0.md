@@ -1,5 +1,5 @@
 ---
-description: 'How to connect Auth0 to the platform as an OpenID Connect sign-in provider, and which settings to change.'
+description: "How to connect Auth0 to the platform as an OpenID Connect sign-in provider, and which settings to change."
 ---
 
 # Auth0 as an OIDC provider
@@ -40,7 +40,7 @@ Auth0 drops custom claims that are not namespaced. Create a Post Login Action wi
 
 ```js
 exports.onExecutePostLogin = async (event, api) => {
-  const namespace = 'https://qc.example.gov';
+  const namespace = "https://qc.example.gov";
   if (event.authorization) {
     api.idToken.setCustomClaim(`${namespace}/roles`, event.authorization.roles);
   }

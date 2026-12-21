@@ -8,7 +8,7 @@
  * @remarks Data handled: signed provider assertions, browser-bound challenges and QC sessions; provider credentials stay server-side.
  * Access: internal federation operations; assertion validation and QC account authorization are preserved.
  */
-import {one} from '../db/client.js';
+import { one } from "../db/client.js";
 import {
   claimAt,
   OidcProvider,
@@ -17,9 +17,13 @@ import {
   safeReturnTo,
   SamlProvider,
   type FederationResources,
-} from './federation_context.js';
-import {samlIssuerOf, type Asserted, type ProviderRef} from './provisioning.js';
-import {AuthError} from './service.js';
+} from "./federation_context.js";
+import {
+  samlIssuerOf,
+  type Asserted,
+  type ProviderRef,
+} from "./provisioning.js";
+import { AuthError } from "./service.js";
 
 /** The person's id in the eligibility system, from the claim or attribute the State names. */
 export function staffRefOf(
@@ -28,7 +32,7 @@ export function staffRefOf(
 ): string | undefined {
   const name = resources.cfg.auth.idpStaffRefClaim;
   const v = name ? claimAt(src, name) : undefined;
-  return typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : undefined;
+  return typeof v === "string" && v.trim() ? v.trim().slice(0, 60) : undefined;
 }
 
 /** Ends the session whose hourly check failed and records why (DE-7.4; NIST 800-53 AC-2(4)). */
@@ -41,16 +45,16 @@ export async function recheckFailed(
   const ended = await resources.auth.endSession(sessionHash);
   await resources.audit.append({
     actorId: ended,
-    action: 'auth.recheck',
-    outcome: 'failure',
-    detail: {provider, reason},
+    action: "auth.recheck",
+    outcome: "failure",
+    detail: { provider, reason },
   });
 }
 
 export async function finish(
   resources: FederationResources,
   p: (OidcProvider | SamlProvider) & {
-    kind: 'oidc' | 'saml';
+    kind: "oidc" | "saml";
   },
   id: Asserted & {
     mfa: boolean;
@@ -71,9 +75,9 @@ export async function finish(
   const ref: ProviderRef = {
     id: p.id,
     kind: p.kind,
-    issuer: p.kind === 'oidc' ? (p as OidcProvider).issuer : samlIssuerOf(p),
+    issuer: p.kind === "oidc" ? (p as OidcProvider).issuer : samlIssuerOf(p),
     jitProvision: !!p.jitProvision,
-    accountResolution: p.accountResolution ?? 'subject',
+    accountResolution: p.accountResolution ?? "subject",
   };
   const returnTo = safeReturnTo(trip.returnTo);
   if (trip.stepUp) {
@@ -89,8 +93,8 @@ export async function finish(
     );
     if (!bound)
       throw new AuthError(
-        'step_up_identity_changed',
-        'Confirm this action using the same agency account you signed in with.',
+        "step_up_identity_changed",
+        "Confirm this action using the same agency account you signed in with.",
         401,
       );
   }
@@ -104,7 +108,7 @@ export async function finish(
         resources,
         trip.sessionHash,
         p.id,
-        (e as AuthError).code ?? 'refused',
+        (e as AuthError).code ?? "refused",
       );
     throw e;
   }
@@ -120,8 +124,8 @@ export async function finish(
       Date.now() - authTime.getTime() > maxAge
     )
       throw new AuthError(
-        'step_up_assurance_required',
-        'The agency sign-in did not confirm the required recent sign-in step.',
+        "step_up_assurance_required",
+        "The agency sign-in did not confirm the required recent sign-in step.",
         403,
       );
     const confirmed = await resources.auth.confirmStepUpFromProvider(
@@ -132,17 +136,17 @@ export async function finish(
     );
     if (!confirmed)
       throw new AuthError(
-        'step_up_session_changed',
-        'Your sign-in changed before it could confirm this action. Try again.',
+        "step_up_session_changed",
+        "Your sign-in changed before it could confirm this action. Try again.",
         401,
       );
     await resources.audit.append({
       actorId: u.id,
-      action: 'auth.mfa.stepup',
-      outcome: 'success',
-      detail: {provider: p.id, assurance: providerFactor, acr: id.acr},
+      action: "auth.mfa.stepup",
+      outcome: "success",
+      detail: { provider: p.id, assurance: providerFactor, acr: id.acr },
     });
-    return {...confirmed, stage: 'full', returnTo};
+    return { ...confirmed, stage: "full", returnTo };
   }
   if (trip.sessionHash) {
     const kept = await resources.auth.confirmFromProvider(
@@ -153,29 +157,29 @@ export async function finish(
     if (kept) {
       await resources.audit.append({
         actorId: u.id,
-        action: 'auth.recheck',
-        outcome: 'success',
-        detail: {provider: p.id},
+        action: "auth.recheck",
+        outcome: "success",
+        detail: { provider: p.id },
       });
-      return {...kept, stage: 'full', returnTo};
+      return { ...kept, stage: "full", returnTo };
     }
     // Another person signed in at the provider, or the session ended meanwhile: the old session ends and this becomes a normal sign-in.
     const ended = await resources.auth.endSession(trip.sessionHash);
     if (ended)
       await resources.audit.append({
         actorId: ended,
-        action: 'auth.recheck',
-        outcome: 'failure',
+        action: "auth.recheck",
+        outcome: "failure",
         detail: {
           provider: p.id,
-          reason: ended === u.id ? 'session_not_kept' : 'other_person',
+          reason: ended === u.id ? "session_not_kept" : "other_person",
         },
       });
   }
   const viaProvider = await providerSecondFactor(resources, p, id, u.id);
   const skipLocal = viaProvider !== null;
   const has = await resources.auth.hasMfa(u.id);
-  const stage = skipLocal ? 'full' : has ? 'pending' : 'enroll';
+  const stage = skipLocal ? "full" : has ? "pending" : "enroll";
   const s = await resources.auth.newSession(
     u.id,
     stage,
@@ -187,15 +191,15 @@ export async function finish(
   );
   await resources.audit.append({
     actorId: u.id,
-    action: 'auth.federated',
-    outcome: 'success',
+    action: "auth.federated",
+    outcome: "success",
     detail: {
       provider: p.id,
       next: stage,
-      ...(viaProvider ? {secondFactor: viaProvider, acr: id.acr} : {}),
+      ...(viaProvider ? { secondFactor: viaProvider, acr: id.acr } : {}),
     },
   });
-  return {...s, stage, returnTo};
+  return { ...s, stage, returnTo };
 }
 
 /**
@@ -206,7 +210,7 @@ export async function finish(
 async function providerSecondFactor(
   resources: FederationResources,
   p: (OidcProvider | SamlProvider) & {
-    kind: 'oidc' | 'saml';
+    kind: "oidc" | "saml";
   },
   id: {
     mfa: boolean;
@@ -214,8 +218,8 @@ async function providerSecondFactor(
     authTime?: Date;
   },
   userId: string,
-): Promise<'acr' | 'amr' | null> {
-  if (p.kind !== 'oidc' || !p.trustIdpMfa) return null;
+): Promise<"acr" | "amr" | null> {
+  if (p.kind !== "oidc" || !p.trustIdpMfa) return null;
   if (
     !id.authTime ||
     id.authTime.getTime() > Date.now() + 60000 ||
@@ -223,7 +227,7 @@ async function providerSecondFactor(
       resources.cfg.auth.mfa.stepUpMinutes * 60000
   )
     return null;
-  if (id.acr && PHISHING_RESISTANT_ACR.includes(id.acr)) return 'acr';
-  if (id.mfa && !(await resources.auth.keyOnly(userId))) return 'amr';
+  if (id.acr && PHISHING_RESISTANT_ACR.includes(id.acr)) return "acr";
+  if (id.mfa && !(await resources.auth.keyOnly(userId))) return "amr";
   return null;
 }

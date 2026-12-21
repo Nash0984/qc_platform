@@ -19,10 +19,10 @@ import {
   todayYmd,
   type Analytics,
   type Case,
-} from '@/lib/api';
-import {plural} from '@/lib/terms';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+} from "@/lib/api";
+import { plural } from "@/lib/terms";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Chip,
   Empty,
@@ -31,21 +31,21 @@ import {
   PageHead,
   Panel,
   Stat,
-} from '@/components/app/bits';
-import {canCases} from '@/components/app/shell';
-import {RoleWorkAreas} from '@/components/app/role_work_areas';
-import {RoleResponsibilities} from '@/components/app/role_responsibilities';
-import {NextStepCard, nextStepEnv} from '@/components/app/start/next_step';
+} from "@/components/app/bits";
+import { canCases } from "@/components/app/shell";
+import { RoleWorkAreas } from "@/components/app/role_work_areas";
+import { RoleResponsibilities } from "@/components/app/role_responsibilities";
+import { NextStepCard, nextStepEnv } from "@/components/app/start/next_step";
 import {
   ForecastNotes,
   type Forecast,
-} from '@/components/app/error_rate_forecast';
-import {ChartFigure} from '@/components/app/charts/chart_frame';
-import {RateChartGraphic} from '@/components/app/charts/rate_chart';
-import {BarChartGraphic} from '@/components/app/charts/bar_chart';
-import {cv} from '@/components/app/charts/chart_colors';
-import {nextStep} from '@/lib/next_step';
-import {fiscalYearOn} from '@/lib/rates';
+} from "@/components/app/error_rate_forecast";
+import { ChartFigure } from "@/components/app/charts/chart_frame";
+import { RateChartGraphic } from "@/components/app/charts/rate_chart";
+import { BarChartGraphic } from "@/components/app/charts/bar_chart";
+import { cv } from "@/components/app/charts/chart_colors";
+import { nextStep } from "@/lib/next_step";
+import { fiscalYearOn } from "@/lib/rates";
 import {
   EARLIER_YEARS,
   elementChart,
@@ -62,27 +62,33 @@ import {
   type ResultRow,
   type TextEnv,
   type UploadIn,
-} from '@/lib/director_start';
+} from "@/lib/director_start";
 
-const env: TextEnv = {plural, month: fmtM};
+const env: TextEnv = { plural, month: fmtM };
 
 type Api<T> = ReturnType<typeof useApi<T>>;
 
 /** Each state of a Federal upload file as a chip tone: only a file recorded as sent is finished. */
 const uploadTone = (status: string) =>
-  status === 'released'
-    ? 'ok'
-    : status === 'none'
-      ? 'neutral'
-      : status === 'withdrawn'
-        ? 'bad'
-        : 'warn';
+  status === "released"
+    ? "ok"
+    : status === "none"
+      ? "neutral"
+      : status === "withdrawn"
+        ? "bad"
+        : "warn";
 
 /** The payment error rate: two numbers, then the chart by month with the forecast and what stands behind it. */
-function PaymentRateSection({fy, go}: {fy: number; go: (to: string) => void}) {
+function PaymentRateSection({
+  fy,
+  go,
+}: {
+  fy: number;
+  go: (to: string) => void;
+}) {
   const rate = useApi<PaymentRateIn>(`/api/payment-error-rate?fy=${fy}`, [fy]);
-  const results = useApi<{rows: ResultRow[]}>('/api/reports/review-results');
-  const forecast = useApi<Forecast>('/api/reports/error-rate-forecast');
+  const results = useApi<{ rows: ResultRow[] }>("/api/reports/review-results");
+  const forecast = useApi<Forecast>("/api/reports/error-rate-forecast");
   // FNA publishes a year's rate after the year ends, so look back for the newest published year, one year at a time.
   const earlierUrl = (k: number, have: (PaymentRateIn | null)[]) => {
     const read = have.filter((r): r is PaymentRateIn => r !== null);
@@ -125,7 +131,7 @@ function PaymentRateSection({fy, go}: {fy: number; go: (to: string) => void}) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => go('/payment-error-rate')}
+            onClick={() => go("/payment-error-rate")}
           >
             Open payment error rate
           </Button>
@@ -145,7 +151,7 @@ function PaymentRateSection({fy, go}: {fy: number; go: (to: string) => void}) {
               <Stat
                 label="Jurisdiction's own rate"
                 value={view.value}
-                tone={view.hasRate ? undefined : 'warn'}
+                tone={view.hasRate ? undefined : "warn"}
                 note={view.note}
               />
               <Stat
@@ -191,13 +197,13 @@ function PaymentRateSection({fy, go}: {fy: number; go: (to: string) => void}) {
                         y1="7"
                         y2="7"
                         strokeWidth="2"
-                        style={{stroke: cv('series')}}
+                        style={{ stroke: cv("series") }}
                       />
                       <circle
                         cx="11"
                         cy="7"
                         r="4"
-                        style={{fill: cv('series')}}
+                        style={{ fill: cv("series") }}
                       />
                     </svg>
                     Finished reviews with an error
@@ -210,7 +216,7 @@ function PaymentRateSection({fy, go}: {fy: number; go: (to: string) => void}) {
                         y1="0"
                         y2="14"
                         strokeWidth="2"
-                        style={{stroke: cv('series')}}
+                        style={{ stroke: cv("series") }}
                       />
                     </svg>
                     Range for the month
@@ -223,7 +229,7 @@ function PaymentRateSection({fy, go}: {fy: number; go: (to: string) => void}) {
                           cy="7"
                           r="4"
                           strokeWidth="2"
-                          style={{fill: cv('surface'), stroke: cv('series')}}
+                          style={{ fill: cv("surface"), stroke: cv("series") }}
                         />
                       </svg>
                       Forecast and its range
@@ -253,17 +259,17 @@ function PaymentRateSection({fy, go}: {fy: number; go: (to: string) => void}) {
                 what="section"
                 retry={() => void forecast.reload()}
               />
-            ) : typeof f?.rate !== 'number' ? (
+            ) : typeof f?.rate !== "number" ? (
               <Empty>
-                {f?.evidenceNote ?? 'Not enough finished months to estimate.'}
+                {f?.evidenceNote ?? "Not enough finished months to estimate."}
               </Empty>
             ) : (
               <>
                 <ForecastNotes data={f} />
                 {chart && chart.cases > 0 && (
                   <p className="mt-2 mb-0 text-sm text-muted-foreground">
-                    The months in the chart hold{' '}
-                    {plural(chart.cases, 'finished review')}. The method uses
+                    The months in the chart hold{" "}
+                    {plural(chart.cases, "finished review")}. The method uses
                     the latest of them.
                   </p>
                 )}
@@ -277,16 +283,19 @@ function PaymentRateSection({fy, go}: {fy: number; go: (to: string) => void}) {
 }
 
 /** The error elements ranked, with the number of reviews behind them. */
-function ElementSection({go}: {go: (to: string) => void}) {
-  const an = useApi<Analytics>('/api/analytics');
+function ElementSection({ go }: { go: (to: string) => void }) {
+  const an = useApi<Analytics>("/api/analytics");
   const names = new Map(
-    S.ref!.ELEMS.flatMap(g => g[1]).map(([code, name]) => [String(code), name]),
+    S.ref!.ELEMS.flatMap((g) => g[1]).map(([code, name]) => [
+      String(code),
+      name,
+    ]),
   );
   const chart = an.data
     ? elementChart(
         an.data.byElem,
         names,
-        {errorCases: an.data.errors, cases: an.data.cases},
+        { errorCases: an.data.errors, cases: an.data.cases },
         money,
         env,
       )
@@ -297,7 +306,7 @@ function ElementSection({go}: {go: (to: string) => void}) {
         title="Error elements"
         hint="Which parts of a case were wrong most often (FNS-380-1 item 12). Counts finished active-case reviews from every fiscal year, including reviews not yet recorded as sent to the Federal office. The monthly chart above counts only reviews recorded as sent."
         actions={
-          <Button variant="outline" size="sm" onClick={() => go('/results')}>
+          <Button variant="outline" size="sm" onClick={() => go("/results")}>
             Open results
           </Button>
         }
@@ -331,7 +340,7 @@ function ElementSection({go}: {go: (to: string) => void}) {
             </ChartFigure>
             {chart.more > 0 && (
               <p className="mt-2 mb-0 text-sm text-muted-foreground">
-                {chart.more} more {chart.more === 1 ? 'element' : 'elements'}{' '}
+                {chart.more} more {chart.more === 1 ? "element" : "elements"}{" "}
                 not shown.
               </p>
             )}
@@ -360,7 +369,7 @@ function PlanSection({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => go('/corrective-actions')}
+            onClick={() => go("/corrective-actions")}
           >
             Open corrective actions
           </Button>
@@ -385,13 +394,13 @@ function PlanSection({
               <Stat
                 label="Open plans"
                 value={chart.open}
-                note={`of ${plural(chart.total, 'plan')}`}
+                note={`of ${plural(chart.total, "plan")}`}
               />
               <Stat
                 label="Past the due date"
                 value={chart.overdue}
-                tone={chart.overdue ? 'bad' : undefined}
-                note={`of ${plural(chart.open, 'open plan')}`}
+                tone={chart.overdue ? "bad" : undefined}
+                note={`of ${plural(chart.open, "open plan")}`}
               />
             </div>
             <ChartFigure
@@ -432,7 +441,7 @@ function UploadSection({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => go('/transmittal')}
+            onClick={() => go("/transmittal")}
           >
             Open Federal upload file
           </Button>
@@ -452,12 +461,12 @@ function UploadSection({
               aria-label={`Federal upload file status, fiscal year ${fy}`}
               className="m-0 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[12rem_1fr]"
             >
-              {view.lines.map(l => (
+              {view.lines.map((l) => (
                 <div key={l.caseType} className="contents">
                   <dt className="font-bold">{l.label}</dt>
                   <dd className="m-0 flex flex-wrap items-center gap-2">
                     <Chip tone={uploadTone(l.status)}>
-                      {l.status === 'none' ? 'No file yet' : 'File made'}
+                      {l.status === "none" ? "No file yet" : "File made"}
                     </Chip>
                     <span>{l.text}</span>
                   </dd>
@@ -471,18 +480,18 @@ function UploadSection({
   );
 }
 
-export function DirectorStart({go}: {go: (to: string) => void}) {
+export function DirectorStart({ go }: { go: (to: string) => void }) {
   const fy = fiscalYearOn(todayYmd());
-  const cases = useApi<Case[]>(canCases() ? '/api/cases' : null);
+  const cases = useApi<Case[]>(canCases() ? "/api/cases" : null);
   const plans = useApi<PlanIn[]>(
-    has('ca:read') ? '/api/corrective-actions' : null,
+    has("ca:read") ? "/api/corrective-actions" : null,
   );
   const files = useApi<UploadIn[]>(
-    has('transmit:create') ? '/api/transmittals' : null,
+    has("transmit:create") ? "/api/transmittals" : null,
   );
-  const canRules = hasAny('config:read', 'param:propose');
+  const canRules = hasAny("config:read", "param:propose");
   const changes = useApi<unknown[]>(
-    canRules ? '/api/rule-changes?status=proposed' : null,
+    canRules ? "/api/rule-changes?status=proposed" : null,
   );
   const how = useApi<{
     roles: Record<
@@ -490,10 +499,10 @@ export function DirectorStart({go}: {go: (to: string) => void}) {
       {
         kind: string;
         label: string;
-        duties: {text: string; source: string}[];
+        duties: { text: string; source: string }[];
       }
     >;
-  }>('/api/how-it-works');
+  }>("/api/how-it-works");
   if (cases.loading || files.loading) return <Loading />;
   const open = (cases.data ?? []).filter(isOpen);
   const step = nextStep(
@@ -517,7 +526,7 @@ export function DirectorStart({go}: {go: (to: string) => void}) {
       <PageHead
         featured
         title="Home"
-        sub={`Welcome, ${S.me!.user!.name.split(' ')[0]}`}
+        sub={`Welcome, ${S.me!.user!.name.split(" ")[0]}`}
       />
       {cases.error && (
         <div className="mb-6">
@@ -529,14 +538,14 @@ export function DirectorStart({go}: {go: (to: string) => void}) {
         </div>
       )}
       <NextStepCard step={step} go={go} />
-      {has('analytics:read:state') && (
+      {has("analytics:read:state") && (
         <>
           <PaymentRateSection fy={fy} go={go} />
           <ElementSection go={go} />
         </>
       )}
-      {has('ca:read') && <PlanSection plans={plans} go={go} />}
-      {has('transmit:create') && (
+      {has("ca:read") && <PlanSection plans={plans} go={go} />}
+      {has("transmit:create") && (
         <UploadSection files={files} fy={fy} go={go} />
       )}
       <RoleResponsibilities

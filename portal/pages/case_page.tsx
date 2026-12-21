@@ -14,11 +14,11 @@
  * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives; the household schedule (age, employment, income, resources and citizenship status by person number, with no name, SSN, date of birth or address). Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
  * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before supervisory review; clearing or returning needs case:clear with step-up; reopening a cleared, unreleased case needs case:reopen with step-up and a reason; the regional panel needs regional:record; recording a second-party review needs case:second_party_review. The server enforces these.
  */
-import {safely} from '@/lib/safely';
-import CaseChatFacts from '@/components/app/case_chat_facts';
-import {CaseEligibilityReplay} from '@/components/app/case_eligibility_replay';
-import {Fns245ReportingForm} from '@/components/app/fns245_reporting_form';
-import {CaseSuggestions} from '@/components/app/case_suggestions';
+import { safely } from "@/lib/safely";
+import CaseChatFacts from "@/components/app/case_chat_facts";
+import { CaseEligibilityReplay } from "@/components/app/case_eligibility_replay";
+import { Fns245ReportingForm } from "@/components/app/fns245_reporting_form";
+import { CaseSuggestions } from "@/components/app/case_suggestions";
 import {
   TextField,
   AreaField,
@@ -26,9 +26,9 @@ import {
   Form,
   useCheck,
   CheckRow,
-} from '@/components/app/form';
-import {useEffect, useRef, useState} from 'react';
-import {Textarea} from '@/components/ui/textarea';
+} from "@/components/app/form";
+import { useEffect, useRef, useState } from "react";
+import { Textarea } from "@/components/ui/textarea";
 import {
   S,
   api,
@@ -42,8 +42,8 @@ import {
   saveFile,
   cite,
   type ApiError,
-} from '@/lib/api';
-import {useApi, useStepUp, useUrlTab} from '@/lib/hooks';
+} from "@/lib/api";
+import { useApi, useStepUp, useUrlTab } from "@/lib/hooks";
 import {
   Banner,
   DueChip,
@@ -51,12 +51,12 @@ import {
   Loading,
   Panel,
   PageHead,
-} from '@/components/app/bits';
-import {Button} from '@/components/ui/button';
-import {Input} from '@/components/ui/input';
-import {Label} from '@/components/ui/label';
-import {Checkbox} from '@/components/ui/checkbox';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+} from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -64,33 +64,33 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   DialogDescription,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import {cn} from '@/lib/utils';
-import {merge3} from '@/lib/save_merge';
-import {gateItemLabel, isOpenTask} from '@/lib/gate_items';
-import {CaseHistory, RegionalPanel} from '@/pages/case_extras';
-import RegionalRecordRequests from '@/components/app/case/regional_record_requests';
-import SecondPartyReview from '@/components/app/case/second_party_review';
-import HouseholdSchedule from '@/components/app/case/household_schedule';
-import {LanguagePanel} from '@/pages/case_language';
-import {PeoplePanel} from '@/pages/people';
-import {SecondLookCasePanel} from '@/pages/second_look_case_panel';
-import {CaseDocuments} from '@/components/app/case_documents';
-import {toast} from 'sonner';
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { merge3 } from "@/lib/save_merge";
+import { gateItemLabel, isOpenTask } from "@/lib/gate_items";
+import { CaseHistory, RegionalPanel } from "@/pages/case_extras";
+import RegionalRecordRequests from "@/components/app/case/regional_record_requests";
+import SecondPartyReview from "@/components/app/case/second_party_review";
+import HouseholdSchedule from "@/components/app/case/household_schedule";
+import { LanguagePanel } from "@/pages/case_language";
+import { PeoplePanel } from "@/pages/people";
+import { SecondLookCasePanel } from "@/pages/second_look_case_panel";
+import { CaseDocuments } from "@/components/app/case_documents";
+import { toast } from "sonner";
 import {
   TERMS,
   supervisoryReviewStage,
@@ -98,37 +98,37 @@ import {
   fmtLong,
   inSentence,
   plural,
-} from '@/lib/terms';
+} from "@/lib/terms";
 import {
   AuthorizedPanel,
   ComparisonTwoPanel,
-} from '@/components/app/case/authorized_panel';
+} from "@/components/app/case/authorized_panel";
 import {
   type Calc,
   type CaseRecord,
   type Inputs,
   field,
-} from '@/components/app/case/case_data';
-import {FindingDialog} from '@/components/app/case/finding_dialog';
-import {LocalAgencyCodeField} from '@/components/app/case/local_agency_code_field';
+} from "@/components/app/case/case_data";
+import { FindingDialog } from "@/components/app/case/finding_dialog";
+import { LocalAgencyCodeField } from "@/components/app/case/local_agency_code_field";
 import {
   DispositionPicker,
   NegativeReviewForm,
   NotCompleteReasonPicker,
   SaveExclusionForm,
-} from '@/components/app/case/negative_review_form';
-import {RecordPreview} from '@/components/app/case/record_preview';
-import {UtilityCheck} from '@/components/app/case/utility_check';
-import {FIND, INPUTS, Waterfall} from '@/components/app/case/waterfall';
+} from "@/components/app/case/negative_review_form";
+import { RecordPreview } from "@/components/app/case/record_preview";
+import { UtilityCheck } from "@/components/app/case/utility_check";
+import { FIND, INPUTS, Waterfall } from "@/components/app/case/waterfall";
 /** Supervisory review decisions as the history shows them. */
 const DECISION: Record<string, string> = {
-  cleared: 'Cleared',
-  returned: 'Returned to the reviewer',
+  cleared: "Cleared",
+  returned: "Returned to the reviewer",
 };
 /** The parts of the record a supervisor can change during supervisory review. */
 const AMEND: Record<string, string> = {
-  narrE: 'Case narrative',
-  narrF: 'Worksheet narrative',
+  narrE: "Case narrative",
+  narrF: "Worksheet narrative",
 };
 export default function CasePage({
   id,
@@ -137,17 +137,17 @@ export default function CasePage({
   id: string;
   go: (t: string) => void;
 }) {
-  const from = new URLSearchParams(location.hash.split('?')[1] ?? '').get(
-    'from',
+  const from = new URLSearchParams(location.hash.split("?")[1] ?? "").get(
+    "from",
   );
   const back =
-    from === 'review' && canOpen('review')
-      ? {to: '/review', label: 'Back to supervisory review'}
-      : from === 'my-tasks' && canOpen('my-tasks')
-        ? {to: '/my-tasks', label: 'Back to My tasks'}
-        : from === 'workspace'
-          ? {to: '/', label: 'Back to Home'}
-          : {to: '/cases', label: 'Back to all cases'};
+    from === "review" && canOpen("review")
+      ? { to: "/review", label: "Back to supervisory review" }
+      : from === "my-tasks" && canOpen("my-tasks")
+        ? { to: "/my-tasks", label: "Back to My tasks" }
+        : from === "workspace"
+          ? { to: "/", label: "Back to Home" }
+          : { to: "/cases", label: "Back to all cases" };
   const {
     data: C,
     error,
@@ -157,62 +157,62 @@ export default function CasePage({
   const stepUp = useStepUp();
   // Saves run one at a time, each on the version the previous save returned. Two saves close together (leaving one narrative box, then switching tabs) would otherwise both send the version on screen, and the server would refuse the second as someone else's change.
   const saving = useRef<Promise<unknown>>(Promise.resolve());
-  const savedVersion = useRef<{id: string; version: number} | null>(null);
+  const savedVersion = useRef<{ id: string; version: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useUrlTab('overview', [
-    'overview',
-    'field',
-    'comp',
-    'findings',
-    'narr',
-    'docs',
-    'record',
+  const [tab, setTab] = useUrlTab("overview", [
+    "overview",
+    "field",
+    "comp",
+    "findings",
+    "narr",
+    "docs",
+    "record",
   ]);
   const [addF, setAddF] = useState(false);
   const [savedAt, setSavedAt] = useState<Record<string, string>>({});
-  const [comment, setComment] = useState('');
+  const [comment, setComment] = useState("");
   const [eligibilityLink, setEligibilityLink] = useState<{
     id: string;
     version: number;
   }>();
   /** The server's refusal of a return with no comment, shown at the comment box. */
   const [commentErr, setCommentErr] = useState<string | undefined>();
-  const [am, setAm] = useState({field: '', text: '', reason: ''});
-  const [reopenWhy, setReopenWhy] = useState('');
+  const [am, setAm] = useState({ field: "", text: "", reason: "" });
+  const [reopenWhy, setReopenWhy] = useState("");
   const [letter, setLetter] = useState<string | null>(null);
   const [ct, setCt] = useState({
-    kind: 'Phone call',
-    outcome: '',
-    source: '',
-    infoDate: '',
+    kind: "Phone call",
+    outcome: "",
+    source: "",
+    infoDate: "",
   });
   const ctChk = useCheck([
     [
-      'outcome',
+      "outcome",
       ct.outcome.trim().length >= 3,
-      'Write who was contacted and what came of it',
+      "Write who was contacted and what came of it",
     ],
   ]);
   const amChk = useCheck([
-    ['text', !am.field || am.text.trim().length >= 5, 'Write the new text'],
+    ["text", !am.field || am.text.trim().length >= 5, "Write the new text"],
     [
-      'reason',
+      "reason",
       !am.field || am.reason.trim().length >= 5,
-      'Write the reason for the change',
+      "Write the reason for the change",
     ],
   ]);
   const reopenChk = useCheck([
     [
-      'reason',
+      "reason",
       reopenWhy.trim().length >= 5,
-      'Write at least 5 characters on why you are reopening this case',
+      "Write at least 5 characters on why you are reopening this case",
     ],
   ]);
   // Each case gets its own browser tab title, so two open cases can be told apart.
   useEffect(() => {
     if (!C?.summary) return;
     const brand =
-      document.title.split(' · ').slice(1).join(' · ') || 'QC Platform';
+      document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
     document.title = `${C.summary.head}, review ${C.summary.reviewNo} · ${brand}`;
   }, [C]);
   if (loading && !C) return <Loading />;
@@ -225,17 +225,17 @@ export default function CasePage({
     copied = C.data.sqCopied ?? [];
   /** Saves a QC figure; entering it, or leaving it as it is, takes it off the copied list. */
   const saveFigure = (k: string, sq: Inputs) =>
-    patch({sq, sqCopied: copied.filter(x => x !== k)});
+    patch({ sq, sqCopied: copied.filter((x) => x !== k) });
   const editable =
-    has('case:work:assigned') &&
+    has("case:work:assigned") &&
     s.reviewerId === S.me!.user!.id &&
     s.stage < marks().supervisory_review;
-  const canClear = has('case:clear') && s.stage === marks().supervisory_review;
+  const canClear = has("case:clear") && s.stage === marks().supervisory_review;
   // A released case is reopened only by a Regional Office return, so the button shows on a cleared case only.
-  const canReopen = has('case:reopen') && s.stage === marks().cleared;
+  const canReopen = has("case:reopen") && s.stage === marks().cleared;
   const clearedOn: string | undefined = [...(C.clearances ?? [])]
     .reverse()
-    .find(c => c.decision === 'cleared')?.at;
+    .find((c) => c.decision === "cleared")?.at;
   /** The newest version this page knows: the last save's answer, or the one on screen. */
   const latestVersion = () => {
     const last = savedVersion.current;
@@ -255,25 +255,25 @@ export default function CasePage({
     const base = C.data as unknown as Record<string, unknown>;
     return queued(async () => {
       try {
-        const fresh = await api<CaseRecord>('GET', `/api/cases/${id}`);
+        const fresh = await api<CaseRecord>("GET", `/api/cases/${id}`);
         const now = fresh.data as unknown as Record<string, unknown>;
         const send: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(p)) {
           const m = merge3(base[k], v, now[k]);
           if (!m) {
             toast.error(
-              'Someone changed this part of the case while you worked. The page now shows the newest version. Make your change again.',
+              "Someone changed this part of the case while you worked. The page now shows the newest version. Make your change again.",
             );
             void reload();
             return false;
           }
           send[k] = m.value;
         }
-        const r = await api<{version: number}>('PATCH', `/api/cases/${id}`, {
+        const r = await api<{ version: number }>("PATCH", `/api/cases/${id}`, {
           version: fresh.summary.version,
           patch: send,
         });
-        savedVersion.current = {id, version: r.version};
+        savedVersion.current = { id, version: r.version };
         await reload();
         return true;
       } catch (e) {
@@ -290,26 +290,26 @@ export default function CasePage({
   const advance = () =>
     queued(async () => {
       try {
-        await api('POST', `/api/cases/${id}/advance`, {
+        await api("POST", `/api/cases/${id}/advance`, {
           version: latestVersion(),
         });
         savedVersion.current = null;
         await reload();
-        toast.success(`Moved to ${stages[s.stage + 1] ?? 'the next stage'}`);
+        toast.success(`Moved to ${stages[s.stage + 1] ?? "the next stage"}`);
       } catch (e) {
         toast.error(
-          (e as ApiError).code === 'gate_open'
-            ? 'Finish the items marked To do, then move the case on.'
+          (e as ApiError).code === "gate_open"
+            ? "Finish the items marked To do, then move the case on."
             : (e as ApiError).message,
         );
         void reload();
       }
     });
-  const decide = async (decision: 'cleared' | 'returned') => {
+  const decide = async (decision: "cleared" | "returned") => {
     if (busy) return;
     setBusy(true);
     // A spread object has an index signature, so a field named at run time can be read from it.
-    const fieldValues: Record<string, unknown> = {...C.data};
+    const fieldValues: Record<string, unknown> = { ...C.data };
     const amendments = am.field
       ? [
           {
@@ -322,7 +322,7 @@ export default function CasePage({
       : [];
     try {
       await stepUp(() =>
-        api('POST', `/api/cases/${id}/clearance`, {
+        api("POST", `/api/cases/${id}/clearance`, {
           decision,
           comment,
           amendments,
@@ -335,13 +335,13 @@ export default function CasePage({
         }),
       );
       toast.success(
-        decision === 'cleared'
+        decision === "cleared"
           ? `Case cleared. It is ready for the ${TERMS.uploadFile}.`
-          : 'Case returned to the reviewer',
+          : "Case returned to the reviewer",
       );
-      go('/review');
+      go("/review");
     } catch (e) {
-      if ((e as ApiError).code === 'comment_required')
+      if ((e as ApiError).code === "comment_required")
         setCommentErr((e as ApiError).message);
       else toast.error((e as Error).message);
     } finally {
@@ -353,7 +353,7 @@ export default function CasePage({
     setBusy(true);
     try {
       const r = await stepUp(() =>
-        api<{withdrawn: string[]}>('POST', `/api/cases/${id}/reopen`, {
+        api<{ withdrawn: string[] }>("POST", `/api/cases/${id}/reopen`, {
           reason: reopenWhy,
         }),
       );
@@ -362,7 +362,7 @@ export default function CasePage({
           ? `Case reopened. The draft ${TERMS.uploadFile} that held it was withdrawn. Clear the case again, then make a new one.`
           : `Case reopened. It is back in ${inSentence(supervisoryReviewStage())}.`,
       );
-      setReopenWhy('');
+      setReopenWhy("");
       await reload();
     } catch (e) {
       toast.error((e as Error).message);
@@ -371,13 +371,13 @@ export default function CasePage({
     }
   };
   const lbl = [
-    'Begin review',
-    'Complete field investigation',
-    'Complete determination',
+    "Begin review",
+    "Complete field investigation",
+    "Complete determination",
     `Send to ${inSentence(supervisoryReviewStage())}`,
   ][s.stage];
   const wc = (t: string) =>
-    (t || '').trim().split(/\s+/).filter(Boolean).length;
+    (t || "").trim().split(/\s+/).filter(Boolean).length;
 
   return (
     <>
@@ -392,7 +392,7 @@ export default function CasePage({
         title={s.head}
         sub={
           <>
-            <span className="mono">Review {s.reviewNo}</span> · case{' '}
+            <span className="mono">Review {s.reviewNo}</span> · case{" "}
             <span className="mono">{s.caseNumber}</span> · {s.office} · sample
             month {fmtM(s.sampleMonth!)}
           </>
@@ -403,8 +403,8 @@ export default function CasePage({
               size="sm"
               variant="outline"
               onClick={safely(() =>
-                saveFile(`/api/cases/${id}/file.pdf`, 'case-file.pdf').catch(
-                  e => toast.error(e.message),
+                saveFile(`/api/cases/${id}/file.pdf`, "case-file.pdf").catch(
+                  (e) => toast.error(e.message),
                 ),
               )}
             >
@@ -432,20 +432,20 @@ export default function CasePage({
               <li
                 key={n}
                 className={cn(
-                  'usa-step-indicator__segment',
-                  i < s.stage && 'usa-step-indicator__segment--complete',
-                  i === s.stage && 'usa-step-indicator__segment--current',
+                  "usa-step-indicator__segment",
+                  i < s.stage && "usa-step-indicator__segment--complete",
+                  i === s.stage && "usa-step-indicator__segment--current",
                 )}
-                aria-current={i === s.stage ? 'step' : undefined}
+                aria-current={i === s.stage ? "step" : undefined}
               >
                 <span className="usa-step-indicator__segment-label">
-                  {n}{' '}
+                  {n}{" "}
                   <span className="usa-sr-only">
                     {i < s.stage
-                      ? 'completed'
+                      ? "completed"
                       : i === s.stage
-                        ? 'current step'
-                        : 'not completed'}
+                        ? "current step"
+                        : "not completed"}
                   </span>
                 </span>
               </li>
@@ -458,7 +458,7 @@ export default function CasePage({
               <span className="usa-sr-only">Step</span>
               <span className="usa-step-indicator__current-step">
                 {s.stage + 1}
-              </span>{' '}
+              </span>{" "}
               <span className="usa-step-indicator__total-steps">
                 of {stages.length}
               </span>
@@ -472,11 +472,11 @@ export default function CasePage({
       {!editable && s.stage < marks().supervisory_review && (
         <Banner>
           {s.reviewerId
-            ? 'Only the assigned reviewer can change this case. You can read it.'
-            : 'No reviewer is assigned yet, so no one can change this case. A supervisor assigns one on the Cases page.'}
+            ? "Only the assigned reviewer can change this case. You can read it."
+            : "No reviewer is assigned yet, so no one can change this case. A supervisor assigns one on the Cases page."}
         </Banner>
       )}
-      {s.stage === marks().supervisory_review && has('case:work:assigned') && (
+      {s.stage === marks().supervisory_review && has("case:work:assigned") && (
         <Banner>
           Sent to {inSentence(supervisoryReviewStage())}. The case is locked
           until a supervisor clears it or returns it.
@@ -486,16 +486,16 @@ export default function CasePage({
         <Banner>
           {clearedOn
             ? `Cleared on ${fmtLong(clearedOn)}. The case is closed for changes.`
-            : 'Cleared. The case is closed for changes.'}
+            : "Cleared. The case is closed for changes."}
         </Banner>
       )}
-      {(C.flags ?? []).map(f => (
+      {(C.flags ?? []).map((f) => (
         <Banner key={f.code} tone="warn">
           <b>
-            {f.code === 'dormant_ebt'
-              ? 'Dormant EBT account:'
-              : 'Frozen decision:'}
-          </b>{' '}
+            {f.code === "dormant_ebt"
+              ? "Dormant EBT account:"
+              : "Frozen decision:"}
+          </b>{" "}
           {f.text}
         </Banner>
       ))}
@@ -512,10 +512,10 @@ export default function CasePage({
           className="mb-4"
           title={
             s.stage < marks().supervisory_review
-              ? 'To finish this step'
+              ? "To finish this step"
               : s.stage === marks().supervisory_review
                 ? supervisoryReviewStage()
-                : 'Status'
+                : "Status"
           }
           actions={
             editable && lbl ? (
@@ -524,7 +524,7 @@ export default function CasePage({
                   C.gate.ok
                     ? advance()
                     : toast.error(
-                        'Finish the items marked To do, then move the case on.',
+                        "Finish the items marked To do, then move the case on.",
                       )
                 }
               >
@@ -534,11 +534,11 @@ export default function CasePage({
           }
         >
           <ul className="space-y-1 text-sm">
-            {C.gate.items.map(i => (
+            {C.gate.items.map((i) => (
               <li
                 key={i.text}
                 className={
-                  i.ok && !i.note ? 'text-ok' : 'text-muted-foreground'
+                  i.ok && !i.note ? "text-ok" : "text-muted-foreground"
                 }
               >
                 {gateItemLabel(i)}
@@ -555,8 +555,8 @@ export default function CasePage({
         editable={editable}
         canLink={canClear}
         linkedId={eligibilityLink?.id}
-        onLink={id =>
-          setEligibilityLink(id ? {id, version: s.version} : undefined)
+        onLink={(id) =>
+          setEligibilityLink(id ? { id, version: s.version } : undefined)
         }
       />
       {(canClear || canReopen || C.clearances.length > 0) && (
@@ -568,10 +568,10 @@ export default function CasePage({
           {C.clearances.map((c, i) => (
             <div key={i} className="text-xs text-muted-foreground">
               {fmtD(c.at)} · <b>{DECISION[c.decision] ?? c.decision}</b>
-              {c.comment ? `: ${c.comment}` : ''}
+              {c.comment ? `: ${c.comment}` : ""}
               {c.amendments.length
-                ? ` · ${plural(c.amendments.length, 'amendment')}: ${c.amendments.map(a => `${AMEND[a.field] ?? 'Record text'} (${a.reason})`).join(', ')}`
-                : ''}
+                ? ` · ${plural(c.amendments.length, "amendment")}: ${c.amendments.map((a) => `${AMEND[a.field] ?? "Record text"} (${a.reason})`).join(", ")}`
+                : ""}
             </div>
           ))}
           {canClear && (
@@ -585,7 +585,7 @@ export default function CasePage({
               <ErrorSummary
                 errors={[
                   ...(commentErr
-                    ? [{id: `clear-comment-${id}`, message: commentErr}]
+                    ? [{ id: `clear-comment-${id}`, message: commentErr }]
                     : []),
                   ...amChk.errors,
                 ]}
@@ -595,7 +595,7 @@ export default function CasePage({
                 label="Comment (required if returning)"
                 error={commentErr}
                 value={comment}
-                onChange={e => {
+                onChange={(e) => {
                   setComment(e.target.value);
                   setCommentErr(undefined);
                 }}
@@ -610,9 +610,9 @@ export default function CasePage({
                     Part of the record you changed
                   </Label>
                   <Select
-                    value={am.field || 'none'}
-                    onValueChange={v =>
-                      setAm({...am, field: v === 'none' ? '' : v})
+                    value={am.field || "none"}
+                    onValueChange={(v) =>
+                      setAm({ ...am, field: v === "none" ? "" : v })
                     }
                   >
                     <SelectTrigger id={`am-field-${id}`} className="w-60">
@@ -625,32 +625,32 @@ export default function CasePage({
                     </SelectContent>
                   </Select>
                   <AreaField
-                    id={amChk.id('text')}
+                    id={amChk.id("text")}
                     label="New text"
-                    error={amChk.err('text')}
+                    error={amChk.err("text")}
                     value={am.text}
-                    onChange={e => setAm({...am, text: e.target.value})}
+                    onChange={(e) => setAm({ ...am, text: e.target.value })}
                   />
                   <TextField
-                    id={amChk.id('reason')}
+                    id={amChk.id("reason")}
                     label="Reason for the change"
-                    error={amChk.err('reason')}
+                    error={amChk.err("reason")}
                     value={am.reason}
-                    onChange={e => setAm({...am, reason: e.target.value})}
+                    onChange={(e) => setAm({ ...am, reason: e.target.value })}
                   />
                 </div>
               </details>
               <div className="flex gap-2">
                 <Button
                   disabled={busy}
-                  onClick={amChk.submit(() => decide('cleared'))}
+                  onClick={amChk.submit(() => decide("cleared"))}
                 >
                   Clear the case
                 </Button>
                 <Button
                   variant="outline"
                   disabled={busy}
-                  onClick={amChk.submit(() => decide('returned'))}
+                  onClick={amChk.submit(() => decide("returned"))}
                 >
                   Return to reviewer
                 </Button>
@@ -666,18 +666,18 @@ export default function CasePage({
               <Banner tone="warn">
                 Reopen this case if its cleared findings need another look
                 before it goes to the {TERMS.federal}, the Food and Nutrition
-                Administration (FNA, formerly FNS). It goes back to{' '}
+                Administration (FNA, formerly FNS). It goes back to{" "}
                 {inSentence(supervisoryReviewStage())}, and it must be cleared
                 again. The app asks for your {TERMS.secondStep} again. You
                 cannot reopen a case you reviewed yourself.
               </Banner>
               <AreaField
-                id={reopenChk.id('reason')}
+                id={reopenChk.id("reason")}
                 label="Why are you reopening this case?"
                 hint="Write at least 5 characters. The reason is saved in the case history."
-                error={reopenChk.err('reason')}
+                error={reopenChk.err("reason")}
                 value={reopenWhy}
-                onChange={e => setReopenWhy(e.target.value)}
+                onChange={(e) => setReopenWhy(e.target.value)}
               />
               <div>
                 <Button type="submit" variant="outline" disabled={busy}>
@@ -695,13 +695,13 @@ export default function CasePage({
           className="workspace-panel mb-3 flex h-auto w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5"
         >
           {[
-            ['overview', 'Overview'],
-            ['field', 'Field investigation'],
-            ['comp', 'Computation'],
-            ['findings', 'Findings'],
-            ['narr', 'Narrative'],
-            ['docs', 'Documents and income'],
-            ['record', 'Case record'],
+            ["overview", "Overview"],
+            ["field", "Field investigation"],
+            ["comp", "Computation"],
+            ["findings", "Findings"],
+            ["narr", "Narrative"],
+            ["docs", "Documents and income"],
+            ["record", "Case record"],
           ].map(([k, l]) => (
             <TabsTrigger
               key={k}
@@ -734,8 +734,8 @@ export default function CasePage({
                 <>
                   <div className="serif text-3xl">No result yet</div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {plural(copied.length, 'QC figure')} still{' '}
-                    {copied.length === 1 ? 'shows' : 'show'} the agency figure.
+                    {plural(copied.length, "QC figure")} still{" "}
+                    {copied.length === 1 ? "shows" : "show"} the agency figure.
                     Enter or confirm each one on the Computation tab to see the
                     result.
                   </div>
@@ -745,23 +745,23 @@ export default function CasePage({
                   <div className="serif text-3xl">
                     {V.over
                       ? `${FIND[V.item8]} ${money(V.amt)}`
-                      : 'No error above the threshold'}
+                      : "No error above the threshold"}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {TERMS.stateFigure}{' '}
+                    {TERMS.stateFigure}{" "}
                     {V.authorizedCents === null ||
                     V.authorizedCents === undefined
-                      ? 'not recorded yet'
+                      ? "not recorded yet"
                       : money(V.authorizedCents)}
-                    . {TERMS.qcFigure} {money(V.b.allot)}. Error threshold:{' '}
+                    . {TERMS.qcFigure} {money(V.b.allot)}. Error threshold:{" "}
                     {C.toleranceCents === null || C.toleranceCents === undefined
-                      ? 'not yet published by the Food and Nutrition Administration (FNA, formerly FNS)'
+                      ? "not yet published by the Food and Nutrition Administration (FNA, formerly FNS)"
                       : money(C.toleranceCents)}
                     . See Rules and sources for its status.
                   </div>
                 </>
               ) : (
-                '—'
+                "—"
               )}
             </Panel>
             <Panel title="Case details">
@@ -772,22 +772,22 @@ export default function CasePage({
                 <dd>{C.data.face.program}</dd>
                 <dt className="text-muted-foreground">Household</dt>
                 <dd>
-                  {C.data.face.hh} {C.data.face.hh === 1 ? 'person' : 'people'}{' '}
+                  {C.data.face.hh} {C.data.face.hh === 1 ? "person" : "people"}{" "}
                   · {C.data.face.participation}
                 </dd>
                 <dt className="text-muted-foreground">Address</dt>
-                <dd>{C.data.face.address ?? 'Not on file'}</dd>
+                <dd>{C.data.face.address ?? "Not on file"}</dd>
               </dl>
               <LocalAgencyCodeField id={id} />
             </Panel>
           </div>
           <PeoplePanel id={id} />
           {hasAny(
-            'language:manage',
-            'letter:send',
-            'letter:edit',
-            'letter:approve',
-            'call:handle',
+            "language:manage",
+            "letter:send",
+            "letter:edit",
+            "letter:approve",
+            "call:handle",
           ) && <LanguagePanel id={id} />}
           <SecondLookCasePanel id={id} />
           <CaseHistory
@@ -795,9 +795,9 @@ export default function CasePage({
             id={id}
             log={C.data.history}
           />
-          {(has('regional:record') ||
-            has('case:read:all') ||
-            has('case:read:state')) && (
+          {(has("regional:record") ||
+            has("case:read:all") ||
+            has("case:read:state")) && (
             <RegionalPanel id={id} released={s.stage >= marks().released} />
           )}
           <RegionalRecordRequests id={id} />
@@ -809,7 +809,7 @@ export default function CasePage({
             title="Review tasks"
             hint={
               <>
-                {cite('review_steps')} ·{' '}
+                {cite("review_steps")} ·{" "}
                 <a className="underline" href={`#/manual/${id}`}>
                   Open the policy manual for this case
                 </a>
@@ -834,7 +834,7 @@ export default function CasePage({
                       {t.label}
                       {!t.req && (
                         <span className="text-xs text-muted-foreground">
-                          {' '}
+                          {" "}
                           (optional)
                         </span>
                       )}
@@ -845,10 +845,10 @@ export default function CasePage({
                       ) : (
                         <Select
                           value={t.st}
-                          onValueChange={v =>
+                          onValueChange={(v) =>
                             patch({
                               tasks: C.data.tasks.map((x, j) =>
-                                j === i ? {...x, st: v} : x,
+                                j === i ? { ...x, st: v } : x,
                               ),
                             })
                           }
@@ -857,9 +857,9 @@ export default function CasePage({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {['Open', 'Scheduled', 'Done', 'N/A'].map(o => (
+                            {["Open", "Scheduled", "Done", "N/A"].map((o) => (
                               <SelectItem key={o} value={o}>
-                                {o === 'N/A' ? 'Not needed' : o}
+                                {o === "N/A" ? "Not needed" : o}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -876,8 +876,8 @@ export default function CasePage({
                             variant="outline"
                             onClick={async () => {
                               try {
-                                const r = await api<{body: string}>(
-                                  'GET',
+                                const r = await api<{ body: string }>(
+                                  "GET",
                                   `/api/cases/${id}/letters/${t.k}`,
                                 );
                                 setLetter(r.body);
@@ -905,8 +905,8 @@ export default function CasePage({
                 check={ctChk}
                 onSubmit={ctChk.submit(async () => {
                   try {
-                    await api('POST', `/api/cases/${id}/contacts`, ct);
-                    setCt({...ct, outcome: '', source: '', infoDate: ''});
+                    await api("POST", `/api/cases/${id}/contacts`, ct);
+                    setCt({ ...ct, outcome: "", source: "", infoDate: "" });
                     await reload();
                   } catch (e) {
                     toast.error((e as ApiError).message);
@@ -918,22 +918,22 @@ export default function CasePage({
                     <Label htmlFor="ct-kind">Type</Label>
                     <Select
                       value={ct.kind}
-                      onValueChange={v => setCt({...ct, kind: v})}
+                      onValueChange={(v) => setCt({ ...ct, kind: v })}
                     >
                       <SelectTrigger id="ct-kind" className="w-44">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         {[
-                          'Phone call',
-                          'Letter drafted',
-                          'Email',
-                          'Interview',
-                          'Collateral contact',
-                          'Data match',
-                          'Household document',
-                          'Agency system record',
-                        ].map(o => (
+                          "Phone call",
+                          "Letter drafted",
+                          "Email",
+                          "Interview",
+                          "Collateral contact",
+                          "Data match",
+                          "Household document",
+                          "Agency system record",
+                        ].map((o) => (
                           <SelectItem key={o} value={o}>
                             {o}
                           </SelectItem>
@@ -942,13 +942,13 @@ export default function CasePage({
                     </Select>
                   </div>
                   <TextField
-                    id={ctChk.id('outcome')}
+                    id={ctChk.id("outcome")}
                     className="min-w-60 flex-1"
                     label="Who was contacted and what came of it"
                     hint="For example: Employer payroll confirmed 38 hours a week"
-                    error={ctChk.err('outcome')}
+                    error={ctChk.err("outcome")}
                     value={ct.outcome}
-                    onChange={e => setCt({...ct, outcome: e.target.value})}
+                    onChange={(e) => setCt({ ...ct, outcome: e.target.value })}
                   />
                   <TextField
                     className="min-w-48"
@@ -956,7 +956,7 @@ export default function CasePage({
                     hint="For example: the agency's eligibility system, pay stub, the client"
                     optional
                     value={ct.source}
-                    onChange={e => setCt({...ct, source: e.target.value})}
+                    onChange={(e) => setCt({ ...ct, source: e.target.value })}
                   />
                   <TextField
                     className="max-w-48"
@@ -964,7 +964,7 @@ export default function CasePage({
                     type="date"
                     optional
                     value={ct.infoDate}
-                    onChange={e => setCt({...ct, infoDate: e.target.value})}
+                    onChange={(e) => setCt({ ...ct, infoDate: e.target.value })}
                   />
                   <Button type="submit">Record contact</Button>
                 </div>
@@ -983,7 +983,7 @@ export default function CasePage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {C.contacts.map(c => (
+                  {C.contacts.map((c) => (
                     <TableRow key={c.id}>
                       <TableCell className="text-xs">
                         {fmtDateTime(c.at)}
@@ -991,9 +991,9 @@ export default function CasePage({
                       <TableCell>{c.kind}</TableCell>
                       <TableCell>{c.by}</TableCell>
                       <TableCell>{c.outcome}</TableCell>
-                      <TableCell>{c.source ?? ''}</TableCell>
+                      <TableCell>{c.source ?? ""}</TableCell>
                       <TableCell>
-                        {c.infoDate ? fmtD(c.infoDate) : ''}
+                        {c.infoDate ? fmtD(c.infoDate) : ""}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -1013,12 +1013,12 @@ export default function CasePage({
           <CaseChatFacts
             caseId={id}
             canWork={editable}
-            members={(C.data.sq.elig?.members ?? []).map(m => m.id)}
+            members={(C.data.sq.elig?.members ?? []).map((m) => m.id)}
             onApplied={safely(reload)}
           />
           <Dialog
             open={letter !== null}
-            onOpenChange={o => !o && setLetter(null)}
+            onOpenChange={(o) => !o && setLetter(null)}
           >
             <DialogContent>
               <DialogHeader>
@@ -1040,9 +1040,9 @@ export default function CasePage({
               <Button
                 onClick={safely(async () => {
                   try {
-                    await api('POST', `/api/cases/${id}/contacts`, {
-                      kind: 'Letter drafted',
-                      outcome: 'Draft letter prepared; not sent',
+                    await api("POST", `/api/cases/${id}/contacts`, {
+                      kind: "Letter drafted",
+                      outcome: "Draft letter prepared; not sent",
                     });
                     setLetter(null);
                     await reload();
@@ -1079,10 +1079,10 @@ export default function CasePage({
                       ) : (
                         <Select
                           value={d.st}
-                          onValueChange={v =>
+                          onValueChange={(v) =>
                             patch({
                               docs: C.data.docs.map((x, j) =>
-                                j === i ? {...x, st: v} : x,
+                                j === i ? { ...x, st: v } : x,
                               ),
                             })
                           }
@@ -1091,7 +1091,7 @@ export default function CasePage({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {['Filed', 'Requested', 'Missing'].map(o => (
+                            {["Filed", "Requested", "Missing"].map((o) => (
                               <SelectItem key={o} value={o}>
                                 {o}
                               </SelectItem>
@@ -1116,7 +1116,7 @@ export default function CasePage({
               <Button
                 variant="link"
                 className="px-0"
-                onClick={() => setTab('docs')}
+                onClick={() => setTab("docs")}
               >
                 Go to Documents and income
               </Button>
@@ -1128,7 +1128,7 @@ export default function CasePage({
                 value={s.disposition}
                 editable={editable}
                 R={R}
-                onPick={x => void patch({disposition: x})}
+                onPick={(x) => void patch({ disposition: x })}
               />
               {s.disposition && (editable || C.data.fns245) ? (
                 <Fns245ReportingForm
@@ -1136,10 +1136,10 @@ export default function CasePage({
                   disposition={s.disposition}
                   value={C.data.fns245}
                   editable={editable}
-                  onSave={v => patchOk({fns245: v})}
+                  onSave={(v) => patchOk({ fns245: v })}
                 />
               ) : null}
-              {s.disposition === '1' ? (
+              {s.disposition === "1" ? (
                 <>
                   {!editable && !C.data.fns245 && C.data.negativeReview && (
                     <NegativeReviewForm
@@ -1153,16 +1153,16 @@ export default function CasePage({
                     value={C.data.negativeReview ?? {}}
                     editable={editable}
                     R={R}
-                    onChange={v => void patch({negativeReview: v})}
+                    onChange={(v) => void patch({ negativeReview: v })}
                   />
                 </>
               ) : null}
-              {s.disposition === '3' ? (
+              {s.disposition === "3" ? (
                 <NotCompleteReasonPicker
                   value={C.data.negativeReview ?? {}}
                   editable={editable}
                   R={R}
-                  onChange={v => void patch({negativeReview: v})}
+                  onChange={(v) => void patch({ negativeReview: v })}
                 />
               ) : null}
             </Panel>
@@ -1201,14 +1201,14 @@ export default function CasePage({
                       return (
                         <TableRow
                           key={k}
-                          className={ev !== sv ? 'bg-warn-soft' : ''}
+                          className={ev !== sv ? "bg-warn-soft" : ""}
                         >
                           <TableCell>
                             {l}
                             {isCopy && (
                               <div className="text-xs text-muted-foreground">
                                 Copied from the agency figure. Enter the QC
-                                figure, or confirm it.{' '}
+                                figure, or confirm it.{" "}
                                 {editable && (
                                   <Button
                                     size="sm"
@@ -1216,7 +1216,7 @@ export default function CasePage({
                                     className="h-auto p-0 text-xs"
                                     onClick={() =>
                                       void patch({
-                                        sqCopied: copied.filter(x => x !== k),
+                                        sqCopied: copied.filter((x) => x !== k),
                                       })
                                     }
                                   >
@@ -1227,31 +1227,31 @@ export default function CasePage({
                             )}
                           </TableCell>
                           <TableCell className="mono text-right">
-                            {t === 'n'
-                              ? k === 'hh'
+                            {t === "n"
+                              ? k === "hh"
                                 ? ev
                                 : money(ev)
                               : ev
-                                ? 'Yes'
-                                : 'No'}
+                                ? "Yes"
+                                : "No"}
                           </TableCell>
                           <TableCell className="text-right">
-                            {t === 'n' ? (
+                            {t === "n" ? (
                               editable &&
                               !(
-                                k === 'earned' && C.data.wageEvidenceReviewId
+                                k === "earned" && C.data.wageEvidenceReviewId
                               ) ? (
                                 <Input
                                   key={`${k}:${sv}`}
                                   type="number"
                                   min={0}
                                   step={1}
-                                  defaultValue={k === 'hh' ? sv : sv / 100}
+                                  defaultValue={k === "hh" ? sv : sv / 100}
                                   aria-label={l}
                                   className="ml-auto w-28 text-right"
-                                  onBlur={e => {
+                                  onBlur={(e) => {
                                     const n =
-                                      k === 'hh'
+                                      k === "hh"
                                         ? +e.target.value
                                         : Math.round(+e.target.value * 100);
                                     if (n !== sv)
@@ -1263,21 +1263,21 @@ export default function CasePage({
                                 />
                               ) : (
                                 <span className="mono">
-                                  {k === 'hh' ? sv : money(sv)}
+                                  {k === "hh" ? sv : money(sv)}
                                 </span>
                               )
                             ) : editable ? (
                               <Checkbox
                                 aria-label={l}
                                 checked={!!sv}
-                                onCheckedChange={c =>
-                                  saveFigure(k, {...C.data.sq, [k]: !!c})
+                                onCheckedChange={(c) =>
+                                  saveFigure(k, { ...C.data.sq, [k]: !!c })
                                 }
                               />
                             ) : sv ? (
-                              'Yes'
+                              "Yes"
                             ) : (
-                              'No'
+                              "No"
                             )}
                           </TableCell>
                         </TableRow>
@@ -1291,22 +1291,22 @@ export default function CasePage({
                       className="mt-3 gap-2 text-sm"
                       checked={!!C.data.compReviewed}
                       disabled={copied.length > 0}
-                      onChange={c => patch({compReviewed: c})}
+                      onChange={(c) => patch({ compReviewed: c })}
                       label="I have reviewed this computation and accept it"
                     />
                     {copied.length > 0 && (
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Enter or confirm each QC figure first.{' '}
-                        {plural(copied.length, 'figure')} still{' '}
-                        {copied.length === 1 ? 'shows' : 'show'} the agency
+                        Enter or confirm each QC figure first.{" "}
+                        {plural(copied.length, "figure")} still{" "}
+                        {copied.length === 1 ? "shows" : "show"} the agency
                         figure.
                       </p>
                     )}
                   </>
                 ) : (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Computation{' '}
-                    {C.data.compReviewed ? 'accepted' : 'not yet accepted'} by
+                    Computation{" "}
+                    {C.data.compReviewed ? "accepted" : "not yet accepted"} by
                     the reviewer.
                   </p>
                 )}
@@ -1315,7 +1315,7 @@ export default function CasePage({
                   value={s.disposition}
                   editable={editable}
                   R={R}
-                  onPick={x => void patch({disposition: x})}
+                  onPick={(x) => void patch({ disposition: x })}
                 />
               </Panel>
               <ComparisonTwoPanel
@@ -1335,8 +1335,8 @@ export default function CasePage({
                 <Panel title="What that does to the allotment">
                   <p className="text-sm">
                     The comparison shows once every QC figure is entered or
-                    confirmed. {plural(copied.length, 'figure')} still{' '}
-                    {copied.length === 1 ? 'shows' : 'show'} the agency figure.
+                    confirmed. {plural(copied.length, "figure")} still{" "}
+                    {copied.length === 1 ? "shows" : "show"} the agency figure.
                   </p>
                 </Panel>
               ) : (
@@ -1388,10 +1388,10 @@ export default function CasePage({
                           <div className="h-2 rounded-sm bg-secondary">
                             <div
                               className={cn(
-                                'h-full rounded-sm',
+                                "h-full rounded-sm",
                                 n === TERMS.qcFigure
-                                  ? 'bg-primary'
-                                  : 'bg-muted-foreground/50',
+                                  ? "bg-primary"
+                                  : "bg-muted-foreground/50",
                               )}
                               style={{
                                 width: `${Math.round((100 * r.allot) / mx)}%`,
@@ -1399,7 +1399,7 @@ export default function CasePage({
                             />
                           </div>
                           <b className="mono text-right">
-                            {r.elig ? money(r.allot) : '$0'}
+                            {r.elig ? money(r.allot) : "$0"}
                           </b>
                         </div>
                       );
@@ -1411,7 +1411,7 @@ export default function CasePage({
                     )}
                     {V.over && V.code !== 4 && (
                       <p className="mt-2 text-xs text-muted-foreground">
-                        The difference is over the threshold. Complete the{' '}
+                        The difference is over the threshold. Complete the{" "}
                         <b>Comparison II</b> panel on this tab.
                       </p>
                     )}
@@ -1456,7 +1456,7 @@ export default function CasePage({
                                   {money(y)}
                                 </TableCell>
                                 <TableCell className="mono text-right text-xs">
-                                  {d ? (d > 0 ? '+' : '') + money(d) : ''}
+                                  {d ? (d > 0 ? "+" : "") + money(d) : ""}
                                 </TableCell>
                               </TableRow>
                             );
@@ -1476,10 +1476,10 @@ export default function CasePage({
             title="Error findings (FNS-380-1 items 12-19)"
             hint={
               C.calculationBlocked
-                ? 'No current computation is available until the wage evidence is re-verified.'
+                ? "No current computation is available until the wage evidence is re-verified."
                 : V?.over
                   ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.`
-                  : 'The computation shows no error above the threshold.'
+                  : "The computation shows no error above the threshold."
             }
             actions={
               editable ? (
@@ -1494,7 +1494,7 @@ export default function CasePage({
           {C.data.findings.map((f, i) => (
             <Panel
               key={i}
-              title={`Finding ${i + 1}: element ${f.elem} ${R.ELNAME[f.elem] || ''}`}
+              title={`Finding ${i + 1}: element ${f.elem} ${R.ELNAME[f.elem] || ""}`}
               actions={
                 editable ? (
                   <Button
@@ -1531,12 +1531,12 @@ export default function CasePage({
                 {f.exclusion && (
                   <>
                     <br />
-                    Left out of the error:{' '}
-                    {((x?: {label: string; citation: string}) =>
+                    Left out of the error:{" "}
+                    {((x?: { label: string; citation: string }) =>
                       x
                         ? `${x.label} (${x.citation})`
-                        : 'a variance exclusion')(
-                      R.EXCLUSIONS.find(x => x.rule === f.exclusion!.rule),
+                        : "a variance exclusion")(
+                      R.EXCLUSIONS.find((x) => x.rule === f.exclusion!.rule),
                     )}
                   </>
                 )}
@@ -1560,17 +1560,17 @@ export default function CasePage({
             <FindingDialog
               C={C}
               onClose={() => setAddF(false)}
-              onSave={f => {
+              onSave={(f) => {
                 setAddF(false);
-                void patch({findings: [...C.data.findings, f]});
+                void patch({ findings: [...C.data.findings, f] });
               }}
             />
           )}
-          {s.type === 'Active' && (
+          {s.type === "Active" && (
             <HouseholdSchedule
               key={JSON.stringify(C.data.schedule ?? null)}
               schedule={C.data.schedule}
-              figures={{sq: C.data.sq, copied}}
+              figures={{ sq: C.data.sq, copied }}
               item7={s.disposition}
               item8={V?.item8 ?? null}
               editable={editable}
@@ -1580,7 +1580,7 @@ export default function CasePage({
         </TabsContent>
 
         <TabsContent value="docs" className="space-y-4">
-          {tab === 'docs' && (
+          {tab === "docs" && (
             <CaseDocuments
               id={id}
               version={s.version}
@@ -1590,14 +1590,14 @@ export default function CasePage({
           )}
         </TabsContent>
         <TabsContent value="record" className="space-y-4">
-          {tab === 'record' && <RecordPreview id={id} />}
+          {tab === "record" && <RecordPreview id={id} />}
         </TabsContent>
 
         <TabsContent value="narr" className="space-y-4">
           {(
             [
-              ['narrE', 'Case narrative'],
-              ['narrF', 'Worksheet narrative'],
+              ["narrE", "Case narrative"],
+              ["narrF", "Worksheet narrative"],
             ] as const
           ).map(([k, t]) => (
             <Panel key={k} title={t}>
@@ -1607,10 +1607,10 @@ export default function CasePage({
                 defaultValue={C.data[k]}
                 readOnly={!editable}
                 className="min-h-40"
-                onBlur={async e => {
+                onBlur={async (e) => {
                   if (editable && e.target.value !== C.data[k]) {
-                    if (await patchOk({[k]: e.target.value}))
-                      setSavedAt(x => ({
+                    if (await patchOk({ [k]: e.target.value }))
+                      setSavedAt((x) => ({
                         ...x,
                         [k]: new Date().toISOString(),
                       }));
@@ -1621,8 +1621,8 @@ export default function CasePage({
                 className="mt-1 text-xs text-muted-foreground"
                 aria-live="polite"
               >
-                {plural(wc(C.data[k]), 'word')}
-                {editable && ' · Saves when you leave the box.'}
+                {plural(wc(C.data[k]), "word")}
+                {editable && " · Saves when you leave the box."}
                 {savedAt[k] && ` Saved ${fmtDateTime(savedAt[k])}.`}
               </p>
             </Panel>

@@ -9,20 +9,20 @@
  * Data handled: public policy text, staff notes and, when a person comes from a case, that case's id. Questions go to policy chat, which removes Social Security numbers before storing. Nothing is kept in the browser.
  * Access: case:read:assigned, config:read or param:propose to read, ask and flag; param:propose to set up profiles and load editions; the HG-7 director step to decide a flag. Enforced by App and the server.
  */
-import {safely} from '@/lib/safely';
-import {useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
-import {api, has, fmtD, roleName, canOpen} from '@/lib/api';
-import {useApi, useUrlParam, useUrlParamState, useUrlTab} from '@/lib/hooks';
-import {BookOpen, Copy, Search, X} from 'lucide-react';
-import {Button} from '@/components/ui/button';
+import { safely } from "@/lib/safely";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { api, has, fmtD, roleName, canOpen } from "@/lib/api";
+import { useApi, useUrlParam, useUrlParamState, useUrlTab } from "@/lib/hooks";
+import { BookOpen, Copy, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Actions,
   AreaField,
   Form,
   PickField,
   TextField,
-} from '@/components/app/form';
+} from "@/components/app/form";
 import {
   Banner,
   Chip,
@@ -31,18 +31,18 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+} from "@/components/app/bits";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from '@/components/ui/sheet';
-import ManualSetup from '@/components/app/manual_setup';
-import PolicyChat from '@/pages/policy_chat';
-import './manual.css';
+} from "@/components/ui/sheet";
+import ManualSetup from "@/components/app/manual_setup";
+import PolicyChat from "@/pages/policy_chat";
+import "./manual.css";
 
 const err = (e: unknown) => toast.error((e as Error).message);
 
@@ -53,21 +53,21 @@ export default function Manual({
   go?: (to: string) => void;
   caseId?: string;
 }) {
-  const mayRead = canOpen('manual');
+  const mayRead = canOpen("manual");
   const [chatContext, setChatContext] = useState<
-    {section: string; title: string} | undefined
+    { section: string; title: string } | undefined
   >();
   const [readerOpen, setReaderOpen] = useState(false);
   const pendingChatFocus = useRef(false);
-  const [requestedBook, setRequestedBook] = useUrlParamState('book');
-  const manualId = requestedBook ?? '';
-  const [tab, setTab] = useUrlTab('read', [
-    'read',
-    ...(mayRead ? ['flags'] : []),
-    ...(has('param:propose') ? ['setup'] : []),
+  const [requestedBook, setRequestedBook] = useUrlParamState("book");
+  const manualId = requestedBook ?? "";
+  const [tab, setTab] = useUrlTab("read", [
+    "read",
+    ...(mayRead ? ["flags"] : []),
+    ...(has("param:propose") ? ["setup"] : []),
   ]);
   const changeTab = (next: string) => {
-    if (next !== 'read') setReaderOpen(false);
+    if (next !== "read") setReaderOpen(false);
     setTab(next);
   };
   const askSection = (page?: ManualPage) => {
@@ -75,7 +75,7 @@ export default function Manual({
       setChatContext(undefined);
       return;
     }
-    setChatContext({section: page.section, title: page.title});
+    setChatContext({ section: page.section, title: page.title });
     pendingChatFocus.current = true;
     setReaderOpen(false);
   };
@@ -86,12 +86,12 @@ export default function Manual({
       const section = document.getElementById(`s-${sectionId}`);
       if (section) {
         section.scrollIntoView({
-          block: 'start',
-          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 'auto'
-            : 'smooth',
+          block: "start",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "auto"
+            : "smooth",
         });
-        section.focus({preventScroll: true});
+        section.focus({ preventScroll: true });
       } else if (attempts-- > 0) {
         window.requestAnimationFrame(reveal);
       }
@@ -110,7 +110,7 @@ export default function Manual({
           {mayRead && (
             <TabsTrigger value="flags">Flags and changes</TabsTrigger>
           )}
-          {has('param:propose') && (
+          {has("param:propose") && (
             <TabsTrigger value="setup">Set up</TabsTrigger>
           )}
         </TabsList>
@@ -149,7 +149,7 @@ export default function Manual({
               {chatContext && (
                 <div className="pm-context-notice mb-3 text-sm">
                   <span>
-                    Question context: Section {chatContext.section} —{' '}
+                    Question context: Section {chatContext.section} —{" "}
                     {chatContext.title}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
@@ -174,7 +174,7 @@ export default function Manual({
                 </div>
               )}
               <PolicyChat
-                key={caseId ?? 'general'}
+                key={caseId ?? "general"}
                 embedded
                 contextCaseId={caseId}
                 sectionContext={chatContext}
@@ -192,20 +192,20 @@ export default function Manual({
               <SheetContent
                 id="manual-reader"
                 className="pm-reader-sheet pm-manual overflow-y-auto"
-                onCloseAutoFocus={event => {
+                onCloseAutoFocus={(event) => {
                   if (!pendingChatFocus.current) return;
                   pendingChatFocus.current = false;
                   event.preventDefault();
                   window.requestAnimationFrame(() => {
-                    const composer = document.getElementById('chat-q');
+                    const composer = document.getElementById("chat-q");
                     composer?.scrollIntoView({
-                      block: 'center',
-                      behavior: matchMedia('(prefers-reduced-motion: reduce)')
+                      block: "center",
+                      behavior: matchMedia("(prefers-reduced-motion: reduce)")
                         .matches
-                        ? 'auto'
-                        : 'smooth',
+                        ? "auto"
+                        : "smooth",
                     });
-                    composer?.focus({preventScroll: true});
+                    composer?.focus({ preventScroll: true });
                   });
                 }}
               >
@@ -222,7 +222,7 @@ export default function Manual({
                     selectedId={manualId}
                     onSelectId={setRequestedBook}
                     caseId={caseId}
-                    toSetup={() => changeTab('setup')}
+                    toSetup={() => changeTab("setup")}
                     onAsk={askSection}
                   />
                 </div>
@@ -237,7 +237,7 @@ export default function Manual({
             </div>
           </TabsContent>
         )}
-        {has('param:propose') && (
+        {has("param:propose") && (
           <TabsContent value="setup">
             <div className="pm-manual-subpage">
               <ManualSetup />
@@ -261,7 +261,7 @@ interface ManualRule {
   jurisdiction?: string;
   status?: string;
   unit?: string | null;
-  effective: {from: string; to?: string | null};
+  effective: { from: string; to?: string | null };
 }
 interface ManualLink {
   id: string;
@@ -284,7 +284,7 @@ interface ManualBook {
   edition: string;
   effectiveOn?: string | null;
   pages: ManualPage[];
-  notPlaced: {id: string; title: string}[];
+  notPlaced: { id: string; title: string }[];
 }
 interface ManualFlag {
   id: string;
@@ -309,19 +309,19 @@ function sectionMatches(p: ManualPage, query: string) {
     p.section,
     p.title,
     p.text,
-    ...p.rules.flatMap(r => [
+    ...p.rules.flatMap((r) => [
       r.title,
       r.kind,
-      r.unit ?? '',
-      typeof r.value === 'string' || typeof r.value === 'number'
+      r.unit ?? "",
+      typeof r.value === "string" || typeof r.value === "number"
         ? String(r.value)
-        : '',
+        : "",
       String(r.effective.from),
-      String(r.effective.to ?? ''),
+      String(r.effective.to ?? ""),
       String(r.tier),
     ]),
   ]
-    .join(' ')
+    .join(" ")
     .toLocaleLowerCase();
   return searchable.includes(term);
 }
@@ -340,13 +340,13 @@ function Reader({
   onAsk: (page?: ManualPage) => void;
 }) {
   const books =
-    useApi<{id: string; family: string; edition: string; status: string}[]>(
-      '/api/manual/books',
+    useApi<{ id: string; family: string; edition: string; status: string }[]>(
+      "/api/manual/books",
     );
   if (books.loading) return <Loading />;
   if (books.error) return <ErrorBox e={books.error} />;
   if (!books.data?.length)
-    return has('param:propose') ? (
+    return has("param:propose") ? (
       <Empty>
         No manual is loaded yet.
         <div className="mt-3">
@@ -355,17 +355,17 @@ function Reader({
       </Empty>
     ) : (
       <Empty>
-        No manual is loaded yet. Policy staff or the {roleName('qc_director')}{' '}
+        No manual is loaded yet. Policy staff or the {roleName("qc_director")}{" "}
         can load one. Ask them, or use Help and contacts at the bottom of the
         menu.
       </Empty>
     );
   const cur =
     selectedId ||
-    books.data.find(b => b.status === 'current')?.id ||
+    books.data.find((b) => b.status === "current")?.id ||
     books.data[0].id;
-  const currentBook = books.data.find(b => b.id === cur) ?? books.data[0];
-  const editions = books.data.filter(b => b.family === currentBook.family);
+  const currentBook = books.data.find((b) => b.id === cur) ?? books.data[0];
+  const editions = books.data.filter((b) => b.family === currentBook.family);
   return (
     <>
       <div className="pm-edition-selector">
@@ -385,9 +385,9 @@ function Reader({
             onAsk();
           }}
           className="w-full sm:max-w-md"
-          options={books.data.map(b => ({
+          options={books.data.map((b) => ({
             value: b.id,
-            label: `${b.family} · ${b.edition}${b.status === 'superseded' ? ' (older edition)' : ''}`,
+            label: `${b.family} · ${b.edition}${b.status === "superseded" ? " (older edition)" : ""}`,
           }))}
         />
       </div>
@@ -399,7 +399,7 @@ function Reader({
         family={currentBook.family}
         status={currentBook.status}
         editions={editions}
-        onSelectEdition={editionId => {
+        onSelectEdition={(editionId) => {
           onSelectId(editionId);
           onAsk();
         }}
@@ -422,54 +422,54 @@ function Book({
   onAsk: (page?: ManualPage) => void;
   family: string;
   status: string;
-  editions: {id: string; family: string; edition: string; status: string}[];
+  editions: { id: string; family: string; edition: string; status: string }[];
   onSelectEdition: (id: string) => void;
 }) {
-  const {data, error, loading, reload} = useApi<ManualBook>(
+  const { data, error, loading, reload } = useApi<ManualBook>(
     `/api/manual/books/${id}`,
     [id],
   );
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const [contentsOpen, setContentsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [fontScale, setFontScale] = useState(1);
   const [wideText, setWideText] = useState(false);
-  const sectionInUrl = useUrlParam('section');
-  const [activeSection, setActiveSection] = useState(sectionInUrl ?? '');
+  const sectionInUrl = useUrlParam("section");
+  const [activeSection, setActiveSection] = useState(sectionInUrl ?? "");
   const book = data;
   const pageSections = book?.pages;
-  const pages = book?.pages.filter(p => sectionMatches(p, query)) ?? [];
+  const pages = book?.pages.filter((p) => sectionMatches(p, query)) ?? [];
   const unplaced =
-    book?.notPlaced.filter(r =>
+    book?.notPlaced.filter((r) =>
       r.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
     ) ?? [];
 
   useEffect(() => {
-    if (!sectionInUrl || !pageSections?.some(p => p.section === sectionInUrl))
+    if (!sectionInUrl || !pageSections?.some((p) => p.section === sectionInUrl))
       return;
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(`s-${sectionInUrl}`);
-      target?.scrollIntoView({block: 'start'});
+      target?.scrollIntoView({ block: "start" });
       target?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [pageSections, sectionInUrl]);
 
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined' || !pageSections) return;
+    if (typeof IntersectionObserver === "undefined" || !pageSections) return;
     const observer = new IntersectionObserver(
-      entries => {
+      (entries) => {
         const visible = entries
-          .filter(entry => entry.isIntersecting)
+          .filter((entry) => entry.isIntersecting)
           .sort(
             (a, b) => a.boundingClientRect.top - b.boundingClientRect.top,
           )[0];
-        const section = visible?.target.getAttribute('data-manual-section');
+        const section = visible?.target.getAttribute("data-manual-section");
         if (section) setActiveSection(section);
       },
-      {rootMargin: '-12% 0px -72% 0px'},
+      { rootMargin: "-12% 0px -72% 0px" },
     );
-    pageSections.forEach(p => {
+    pageSections.forEach((p) => {
       const el = document.getElementById(`s-${p.section}`);
       if (el) observer.observe(el);
     });
@@ -482,36 +482,36 @@ function Book({
 
   const jumpTo = (section: string) => {
     setActiveSection(section);
-    const [route, rawQuery] = window.location.hash.split('?');
-    const params = new URLSearchParams(rawQuery ?? '');
-    params.set('tab', 'read');
-    params.set('section', section);
-    const next = `${window.location.pathname}${window.location.search}${route || '#/manual'}?${params}`;
+    const [route, rawQuery] = window.location.hash.split("?");
+    const params = new URLSearchParams(rawQuery ?? "");
+    params.set("tab", "read");
+    params.set("section", section);
+    const next = `${window.location.pathname}${window.location.search}${route || "#/manual"}?${params}`;
     if (
       window.location.pathname +
         window.location.search +
         window.location.hash !==
       next
     ) {
-      window.history.pushState(null, '', next);
-      window.dispatchEvent(new Event('qc:tab'));
+      window.history.pushState(null, "", next);
+      window.dispatchEvent(new Event("qc:tab"));
     }
     document
       .getElementById(`s-${section}`)
-      ?.scrollIntoView({behavior: 'smooth', block: 'start'});
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const copySectionLink = async (section: string) => {
-    const [route, rawQuery] = window.location.hash.split('?');
-    const params = new URLSearchParams(rawQuery ?? '');
-    params.set('tab', 'read');
-    params.set('section', section);
-    const href = `${window.location.origin}${window.location.pathname}${window.location.search}${route || '#/manual'}?${params}`;
+    const [route, rawQuery] = window.location.hash.split("?");
+    const params = new URLSearchParams(rawQuery ?? "");
+    params.set("tab", "read");
+    params.set("section", section);
+    const href = `${window.location.origin}${window.location.pathname}${window.location.search}${route || "#/manual"}?${params}`;
     try {
       await navigator.clipboard.writeText(href);
-      toast.success('Section link copied');
+      toast.success("Section link copied");
     } catch {
-      toast.error('Could not copy this link. Check browser clipboard access.');
+      toast.error("Could not copy this link. Check browser clipboard access.");
     }
   };
 
@@ -529,20 +529,20 @@ function Book({
             Edition {book.edition}
             {book.effectiveOn
               ? ` · in effect from ${fmtD(String(book.effectiveOn).slice(0, 10))}`
-              : ''}{' '}
+              : ""}{" "}
             · {book.pages.length} sections
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
           <span className="rounded-full border border-primary/30 bg-background px-3 py-1.5 font-semibold text-primary">
-            {pages.length} {query.trim() ? 'matches' : 'sections shown'}
+            {pages.length} {query.trim() ? "matches" : "sections shown"}
           </span>
           <span className="rounded-full border border-border bg-background px-3 py-1.5 text-muted-foreground">
             {book.pages.reduce((total, p) => total + p.rules.length, 0)} linked
             rules
           </span>
           <span className="pm-edition-status rounded-full border border-border bg-background px-3 py-1.5 text-muted-foreground">
-            {status === 'current' ? 'Current edition' : 'Older edition'}
+            {status === "current" ? "Current edition" : "Older edition"}
           </span>
         </div>
       </header>
@@ -568,7 +568,7 @@ function Book({
             aria-label="Decrease policy text size"
             disabled={fontScale <= 0.9}
             onClick={() =>
-              setFontScale(value => Math.max(0.9, +(value - 0.1).toFixed(1)))
+              setFontScale((value) => Math.max(0.9, +(value - 0.1).toFixed(1)))
             }
           >
             A−
@@ -579,7 +579,7 @@ function Book({
             aria-label="Increase policy text size"
             disabled={fontScale >= 1.3}
             onClick={() =>
-              setFontScale(value => Math.min(1.3, +(value + 0.1).toFixed(1)))
+              setFontScale((value) => Math.min(1.3, +(value + 0.1).toFixed(1)))
             }
           >
             A+
@@ -590,18 +590,18 @@ function Book({
             type="button"
             className="pm-reading-control"
             aria-pressed={wideText}
-            onClick={() => setWideText(value => !value)}
+            onClick={() => setWideText((value) => !value)}
           >
-            {wideText ? 'Standard text width' : 'Wide text'}
+            {wideText ? "Standard text width" : "Wide text"}
           </button>
           <button
             type="button"
             className="pm-reading-control"
             aria-expanded={historyOpen}
             aria-controls="manual-edition-history"
-            onClick={() => setHistoryOpen(value => !value)}
+            onClick={() => setHistoryOpen((value) => !value)}
           >
-            {historyOpen ? 'Hide edition history' : 'Edition history'}
+            {historyOpen ? "Hide edition history" : "Edition history"}
           </button>
         </div>
       </section>
@@ -618,7 +618,7 @@ function Book({
         </p>
         {editions.length > 1 ? (
           <ul className="pm-edition-history-list">
-            {editions.map(edition => (
+            {editions.map((edition) => (
               <li key={edition.id}>
                 <button
                   type="button"
@@ -628,7 +628,7 @@ function Book({
                 >
                   <span>Edition {edition.edition}</span>
                   <span className="text-xs text-muted-foreground">
-                    {edition.status === 'current' ? 'Current' : 'Older edition'}
+                    {edition.status === "current" ? "Current" : "Older edition"}
                   </span>
                 </button>
               </li>
@@ -647,14 +647,14 @@ function Book({
           className="pm-contents-toggle"
           aria-expanded={contentsOpen}
           aria-controls="manual-contents-panel"
-          onClick={() => setContentsOpen(value => !value)}
+          onClick={() => setContentsOpen((value) => !value)}
         >
-          {contentsOpen ? 'Hide contents' : `Contents · ${pages.length}`}
+          {contentsOpen ? "Hide contents" : `Contents · ${pages.length}`}
         </button>
         <aside
           id="manual-contents-panel"
           className={`pm-contents-panel h-fit rounded-xl border border-border bg-secondary/35 p-3 ${
-            contentsOpen ? 'is-open' : ''
+            contentsOpen ? "is-open" : ""
           }`}
         >
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -676,9 +676,9 @@ function Book({
               id="manual-search"
               type="search"
               value={query}
-              onChange={event => setQuery(event.target.value)}
-              onKeyDown={event => {
-                if (event.key === 'Escape') setQuery('');
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setQuery("");
               }}
               placeholder="Search sections and rules"
               className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
@@ -687,7 +687,7 @@ function Book({
             {query && (
               <button
                 type="button"
-                onClick={() => setQuery('')}
+                onClick={() => setQuery("")}
                 aria-label="Clear manual search"
                 className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
               >
@@ -701,8 +701,8 @@ function Book({
             aria-live="polite"
           >
             {query.trim()
-              ? `${pages.length} matching section${pages.length === 1 ? '' : 's'}`
-              : 'Search section text, titles, and linked rules.'}
+              ? `${pages.length} matching section${pages.length === 1 ? "" : "s"}`
+              : "Search section text, titles, and linked rules."}
           </p>
           <nav
             aria-label="Manual contents"
@@ -710,18 +710,18 @@ function Book({
           >
             {pages.length ? (
               <ul className="space-y-1">
-                {pages.map(p => (
+                {pages.map((p) => (
                   <li key={p.id}>
                     <button
                       type="button"
                       aria-current={
-                        activeSection === p.section ? 'location' : undefined
+                        activeSection === p.section ? "location" : undefined
                       }
                       onClick={() => jumpTo(p.section)}
                       className={`flex min-h-11 w-full items-start gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
                         activeSection === p.section
-                          ? 'bg-primary/10 font-semibold text-primary'
-                          : 'text-foreground hover:bg-background'
+                          ? "bg-primary/10 font-semibold text-primary"
+                          : "text-foreground hover:bg-background"
                       }`}
                     >
                       <span className="shrink-0 font-mono text-xs text-muted-foreground">
@@ -755,9 +755,9 @@ function Book({
           </div>
           {pages.length ? (
             <div
-              className={`mx-auto divide-y divide-border ${wideText ? 'max-w-none' : 'max-w-4xl'}`}
+              className={`mx-auto divide-y divide-border ${wideText ? "max-w-none" : "max-w-4xl"}`}
             >
-              {pages.map(p => (
+              {pages.map((p) => (
                 <Section
                   key={p.id}
                   p={p}
@@ -779,7 +779,7 @@ function Book({
               <Button
                 variant="outline"
                 className="mt-4"
-                onClick={() => setQuery('')}
+                onClick={() => setQuery("")}
               >
                 Clear search
               </Button>
@@ -792,7 +792,7 @@ function Book({
               className="mt-6 rounded-xl"
             >
               <ul className="list-disc space-y-1 pl-5 text-sm">
-                {unplaced.slice(0, 200).map(r => (
+                {unplaced.slice(0, 200).map((r) => (
                   <li key={r.id}>{r.title}</li>
                 ))}
               </ul>
@@ -843,7 +843,7 @@ function Section({
           </h2>
           {p.openFlags > 0 && (
             <Chip tone="warn" className="mt-2">
-              {p.openFlags} open flag{p.openFlags === 1 ? '' : 's'}
+              {p.openFlags} open flag{p.openFlags === 1 ? "" : "s"}
             </Chip>
           )}
         </div>
@@ -861,9 +861,9 @@ function Section({
       </div>
       <div
         className={`pm-section-source-text mt-4 whitespace-pre-line text-base leading-8 text-foreground ${
-          wideText ? 'max-w-none' : 'max-w-3xl'
+          wideText ? "max-w-none" : "max-w-3xl"
         }`}
-        style={{fontSize: `${1.0625 * fontScale}rem`}}
+        style={{ fontSize: `${1.0625 * fontScale}rem` }}
       >
         {p.text}
       </div>
@@ -879,11 +879,11 @@ function Section({
               </h3>
             </div>
             <span className="rounded-full border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground">
-              {p.rules.length} linked rule{p.rules.length === 1 ? '' : 's'}
+              {p.rules.length} linked rule{p.rules.length === 1 ? "" : "s"}
             </span>
           </div>
           <ul className="divide-y divide-border">
-            {p.rules.map(r => (
+            {p.rules.map((r) => (
               <li
                 key={r.id}
                 className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
@@ -892,11 +892,11 @@ function Section({
                   <p className="font-semibold">{r.title}</p>
                   <code className="pm-rule-id mt-1 block">{r.id}</code>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {r.kind === 'parameter' ? 'Value' : 'Formula'}
-                    {r.kind === 'parameter' &&
-                    (typeof r.value === 'number' || typeof r.value === 'string')
-                      ? ` · ${String(r.value)}${r.unit ? ` ${r.unit}` : ''}`
-                      : ''}
+                    {r.kind === "parameter" ? "Value" : "Formula"}
+                    {r.kind === "parameter" &&
+                    (typeof r.value === "number" || typeof r.value === "string")
+                      ? ` · ${String(r.value)}${r.unit ? ` ${r.unit}` : ""}`
+                      : ""}
                   </p>
                   {r.citation ? (
                     <p className="mt-2 text-sm text-foreground">
@@ -914,7 +914,7 @@ function Section({
                     )}
                     {r.status && <span>Rule status {r.status}</span>}
                   </div>
-                  {r.kind !== 'parameter' &&
+                  {r.kind !== "parameter" &&
                     r.expr !== null &&
                     r.expr !== undefined && (
                       <details className="pm-rule-details mt-2">
@@ -939,7 +939,7 @@ function Section({
                     <dd>
                       {r.approvedBy
                         ? `Approved by ${r.approvedBy}`
-                        : 'No approver recorded'}
+                        : "No approver recorded"}
                     </dd>
                   </div>
                 </dl>
@@ -996,22 +996,22 @@ function Section({
   );
 }
 
-function Links({p, reload}: {p: ManualPage; reload: () => void}) {
+function Links({ p, reload }: { p: ManualPage; reload: () => void }) {
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState('screen');
-  const [ref, setRef] = useState('');
-  const [label, setLabel] = useState('');
-  const can = has('param:propose');
+  const [kind, setKind] = useState("screen");
+  const [ref, setRef] = useState("");
+  const [label, setLabel] = useState("");
+  const can = has("param:propose");
   const add = async () => {
     try {
-      await api('POST', '/api/manual/links', {
+      await api("POST", "/api/manual/links", {
         pageId: p.id,
         kind,
         ref,
         label,
       });
-      setRef('');
-      setLabel('');
+      setRef("");
+      setLabel("");
       setOpen(false);
       reload();
     } catch (e) {
@@ -1020,7 +1020,7 @@ function Links({p, reload}: {p: ManualPage; reload: () => void}) {
   };
   const del = async (id: string) => {
     try {
-      await api('DELETE', `/api/manual/links/${id}`);
+      await api("DELETE", `/api/manual/links/${id}`);
       reload();
     } catch (e) {
       err(e);
@@ -1034,16 +1034,16 @@ function Links({p, reload}: {p: ManualPage; reload: () => void}) {
             Tests and screens built from this section
           </h3>
           <ul className="list-disc pl-5">
-            {p.links.map(l => (
+            {p.links.map((l) => (
               <li key={l.id}>
-                {l.kind === 'screen' ? (
+                {l.kind === "screen" ? (
                   <a className="underline" href={l.ref}>
                     {l.label}
                   </a>
                 ) : (
                   <>{l.label}</>
-                )}{' '}
-                <Chip>{l.kind === 'screen' ? 'Screen' : 'Test'}</Chip>
+                )}{" "}
+                <Chip>{l.kind === "screen" ? "Screen" : "Test"}</Chip>
                 {can && (
                   <Button
                     variant="link"
@@ -1075,24 +1075,24 @@ function Links({p, reload}: {p: ManualPage; reload: () => void}) {
                 value={kind}
                 onChange={setKind}
                 options={[
-                  {value: 'screen', label: 'A screen'},
-                  {value: 'test', label: 'A test'},
+                  { value: "screen", label: "A screen" },
+                  { value: "test", label: "A test" },
                 ]}
               />
               <TextField
-                label={kind === 'screen' ? 'Screen address' : 'Test file'}
+                label={kind === "screen" ? "Screen address" : "Test file"}
                 hint={
-                  kind === 'screen'
-                    ? 'For example #/payment-error-rate'
-                    : 'For example test/costshare.test.ts'
+                  kind === "screen"
+                    ? "For example #/payment-error-rate"
+                    : "For example test/costshare.test.ts"
                 }
                 value={ref}
-                onChange={e => setRef(e.target.value)}
+                onChange={(e) => setRef(e.target.value)}
               />
               <TextField
                 label="Name to show"
                 value={label}
-                onChange={e => setLabel(e.target.value)}
+                onChange={(e) => setLabel(e.target.value)}
               />
               <Actions>
                 <Button
@@ -1119,11 +1119,11 @@ function FlagBox({
   caseId?: string;
   done: () => void;
 }) {
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState("");
   const send = async () => {
     try {
-      await api('POST', '/api/manual/flags', {pageId: p.id, note, caseId: c});
-      toast.success('Sent to the approval list');
+      await api("POST", "/api/manual/flags", { pageId: p.id, note, caseId: c });
+      toast.success("Sent to the approval list");
       done();
     } catch (e) {
       err(e);
@@ -1133,9 +1133,9 @@ function FlagBox({
     <Form className="mt-3" onSubmit={safely(send)}>
       <AreaField
         label="What is unclear or wrong?"
-        hint={c ? 'This note will name the case you came from.' : undefined}
+        hint={c ? "This note will name the case you came from." : undefined}
         value={note}
-        onChange={e => setNote(e.target.value)}
+        onChange={(e) => setNote(e.target.value)}
         rows={2}
       />
       <Actions>
@@ -1148,15 +1148,15 @@ function FlagBox({
 }
 
 function Flags() {
-  const {data, error, loading, reload} = useApi<ManualFlag[]>(
-    '/api/manual/flags?status=open',
+  const { data, error, loading, reload } = useApi<ManualFlag[]>(
+    "/api/manual/flags?status=open",
   );
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState("");
   const decide = async (id: string, accept: boolean) => {
     try {
-      await api('POST', `/api/manual/flags/${id}/decide`, {accept, note});
-      toast.success(accept ? 'Accepted' : 'Dismissed');
-      setNote('');
+      await api("POST", `/api/manual/flags/${id}/decide`, { accept, note });
+      toast.success(accept ? "Accepted" : "Dismissed");
+      setNote("");
       void reload();
     } catch (e) {
       err(e);
@@ -1175,23 +1175,23 @@ function Flags() {
         className="max-w-xl"
         label="Reason for the decision"
         value={note}
-        onChange={e => setNote(e.target.value)}
+        onChange={(e) => setNote(e.target.value)}
       />
-      {data.map(f => (
+      {data.map((f) => (
         <Panel
           key={f.id}
           title={`${f.book} ${f.edition} · ${f.section} ${f.pageTitle}`}
           className="text-sm"
         >
           <p>
-            {f.kind === 'edition_change' ? (
+            {f.kind === "edition_change" ? (
               <Chip tone="warn">Newer edition changed this</Chip>
             ) : (
               <Chip>Flagged by staff</Chip>
-            )}{' '}
-            {f.raisedBy ?? ''} · {fmtD(String(f.raisedAt))}
-            {f.caseId ? ' · raised from a case' : ''}
-            {f.ruleId ? ' · about a rule built from this section' : ''}
+            )}{" "}
+            {f.raisedBy ?? ""} · {fmtD(String(f.raisedAt))}
+            {f.caseId ? " · raised from a case" : ""}
+            {f.ruleId ? " · about a rule built from this section" : ""}
           </p>
           <p className="mt-1">{f.note}</p>
           {f.canDecide ? (

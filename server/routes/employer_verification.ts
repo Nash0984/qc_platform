@@ -9,11 +9,11 @@
  * Data handled: consent details, employer names and amounts for a case id; passed to `EmployerVerificationService`, which does the checks. No sealing or redaction here.
  * Access: enforced in `EmployerVerificationService` (case visibility to read, doc:verify to record), not here.
  */
-import type {FastifyInstance, FastifyRequest} from 'fastify';
-import type {Principal} from '../policy/permissions.js';
-import type {EmployerVerificationService} from '../domain/employer_verification.js';
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { Principal } from "../policy/permissions.js";
+import type { EmployerVerificationService } from "../domain/employer_verification.js";
 
-const par = (req: FastifyRequest) => req.params as {id: string; rid?: string};
+const par = (req: FastifyRequest) => req.params as { id: string; rid?: string };
 
 /** Consents, drafted request letters, the request log and the answers. */
 export function registerEmployerVerificationRoutes(
@@ -24,40 +24,40 @@ export function registerEmployerVerificationRoutes(
   },
 ): void {
   const P = d.principalOf;
-  app.get('/api/cases/:id/employer-verification', async req =>
+  app.get("/api/cases/:id/employer-verification", async (req) =>
     d.svc.forCase(await P(req), par(req).id),
   );
-  app.post('/api/cases/:id/employer-verification/consents', async req =>
+  app.post("/api/cases/:id/employer-verification/consents", async (req) =>
     d.svc.recordConsent(await P(req), par(req).id, req.body),
   );
   app.post(
-    '/api/cases/:id/employer-verification/consents/:rid/withdraw',
-    async req => {
+    "/api/cases/:id/employer-verification/consents/:rid/withdraw",
+    async (req) => {
       await d.svc.withdrawConsent(
         await P(req),
         par(req).id,
-        par(req).rid ?? '',
+        par(req).rid ?? "",
         req.body,
       );
-      return {ok: true};
+      return { ok: true };
     },
   );
-  app.post('/api/cases/:id/employer-verification/draft', async req =>
+  app.post("/api/cases/:id/employer-verification/draft", async (req) =>
     d.svc.draftLetter(await P(req), par(req).id, req.body),
   );
-  app.post('/api/cases/:id/employer-verification/requests', async req =>
+  app.post("/api/cases/:id/employer-verification/requests", async (req) =>
     d.svc.logRequest(await P(req), par(req).id, req.body),
   );
   app.post(
-    '/api/cases/:id/employer-verification/requests/:rid/response',
-    async req => {
+    "/api/cases/:id/employer-verification/requests/:rid/response",
+    async (req) => {
       await d.svc.recordResponse(
         await P(req),
         par(req).id,
-        par(req).rid ?? '',
+        par(req).rid ?? "",
         req.body,
       );
-      return {ok: true};
+      return { ok: true };
     },
   );
 }

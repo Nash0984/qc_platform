@@ -48,23 +48,23 @@ export function daysBetween(from: string, to: string): number {
 
 /** How soon a rule ends, in words: "Ends today" or "Ends in 12 days". */
 export function endsIn(days: number, env: TextEnv): string {
-  return days <= 0 ? 'Ends today' : `Ends in ${env.plural(days, 'day')}`;
+  return days <= 0 ? "Ends today" : `Ends in ${env.plural(days, "day")}`;
 }
 
 /** "3 more rules not shown", or "1 more rule not shown". */
 export function moreRules(more: number): string {
-  return `${more} more ${more === 1 ? 'rule' : 'rules'} not shown`;
+  return `${more} more ${more === 1 ? "rule" : "rules"} not shown`;
 }
 
-const groupKey = (r: Pick<RuleIn, 'id' | 'jurisdiction'>): string =>
+const groupKey = (r: Pick<RuleIn, "id" | "jurisdiction">): string =>
   `${r.id}|${r.jurisdiction}`;
 
 const byText = (a: string, b: string): number =>
-  a.localeCompare(b, 'en', {numeric: true});
+  a.localeCompare(b, "en", { numeric: true });
 
 /** In-force rules that cite a CFR section first, then by citation, title and jurisdiction. The order is the same for every program. */
 export function citationsFirst<
-  T extends Pick<RuleIn, 'citation' | 'title' | 'jurisdiction'>,
+  T extends Pick<RuleIn, "citation" | "title" | "jurisdiction">,
 >(rows: readonly T[]): T[] {
   return [...rows].sort(
     (a, b) =>
@@ -88,15 +88,15 @@ export interface ProgramGroup {
 
 /** In-force rules by program, the program with the most rules first. Each program lists its first PROGRAM_RULE_LIMIT rules, those that cite a CFR section before the rest. */
 export function programGroups(rows: readonly RuleIn[]): ProgramGroup[] {
-  const live = rows.filter(r => r.inForce);
-  const programs = [...new Set(live.map(r => r.program))];
+  const live = rows.filter((r) => r.inForce);
+  const programs = [...new Set(live.map((r) => r.program))];
   return programs
-    .map(program => {
-      const mine = citationsFirst(live.filter(r => r.program === program));
+    .map((program) => {
+      const mine = citationsFirst(live.filter((r) => r.program === program));
       return {
         program,
         inForce: mine.length,
-        cfr: mine.filter(r => citesCfr(r.citation)).length,
+        cfr: mine.filter((r) => citesCfr(r.citation)).length,
         shown: mine.slice(0, PROGRAM_RULE_LIMIT),
         more: Math.max(0, mine.length - PROGRAM_RULE_LIMIT),
       };
@@ -114,14 +114,14 @@ export function endingSoon(
   asOf: string,
   withinDays: number,
 ): RuleIn[] {
-  const active = rows.filter(r => r.status === 'active');
+  const active = rows.filter((r) => r.status === "active");
   return rows
-    .filter(r => {
+    .filter((r) => {
       if (!r.inForce || !r.to) return false;
       const days = daysBetween(asOf, r.to);
       if (days < 0 || days > withinDays) return false;
       return !active.some(
-        o => o !== r && groupKey(o) === groupKey(r) && o.from > r.from,
+        (o) => o !== r && groupKey(o) === groupKey(r) && o.from > r.from,
       );
     })
     .sort(
@@ -142,12 +142,12 @@ export function endingSoon(
 export function lapsedRules(rows: readonly RuleIn[], asOf: string): RuleIn[] {
   const groups = new Map<string, RuleIn[]>();
   for (const r of rows)
-    if (r.status === 'active')
+    if (r.status === "active")
       groups.set(groupKey(r), [...(groups.get(groupKey(r)) ?? []), r]);
   const out: RuleIn[] = [];
   for (const versions of groups.values()) {
-    if (versions.some(v => v.inForce || v.from > asOf)) continue;
-    const ended = versions.filter(v => v.to);
+    if (versions.some((v) => v.inForce || v.from > asOf)) continue;
+    const ended = versions.filter((v) => v.to);
     if (!ended.length) continue;
     out.push(ended.sort((a, b) => byText(b.to!, a.to!))[0]);
   }
@@ -203,10 +203,10 @@ export function jurisdictionChain(
   const out = new Set<string>(
     jurisdiction
       ? [jurisdiction]
-      : list.filter(j => !j.parents.length).map(j => j.id),
+      : list.filter((j) => !j.parents.length).map((j) => j.id),
   );
   for (const id of out)
-    for (const p of list.find(j => j.id === id)?.parents ?? []) out.add(p);
+    for (const p of list.find((j) => j.id === id)?.parents ?? []) out.add(p);
   return out;
 }
 
@@ -230,9 +230,9 @@ export function rulesView(
   env: TextEnv,
   applies: ReadonlySet<string>,
 ): RulesView {
-  const rows = allRows.filter(r => applies.has(r.jurisdiction));
-  const live = rows.filter(r => r.inForce);
-  const cfr = live.filter(r => citesCfr(r.citation)).length;
+  const rows = allRows.filter((r) => applies.has(r.jurisdiction));
+  const live = rows.filter((r) => r.inForce);
+  const cfr = live.filter((r) => citesCfr(r.citation)).length;
   return {
     asOf,
     inForce: live.length,
@@ -243,8 +243,8 @@ export function rulesView(
     lapsed: firstOf(lapsedRules(rows, asOf)),
     none: rows.length === 0,
     summary: rows.length
-      ? `${env.plural(live.length, 'rule')} in force, ${cfr} of them citing the Code of Federal Regulations (CFR), out of ${env.plural(rows.length, 'rule version')} in all.`
-      : 'No rules are on file.',
+      ? `${env.plural(live.length, "rule")} in force, ${cfr} of them citing the Code of Federal Regulations (CFR), out of ${env.plural(rows.length, "rule version")} in all.`
+      : "No rules are on file.",
   };
 }
 
@@ -267,7 +267,7 @@ export interface ChangeView {
 
 /** "2 more changes not shown", or "1 more change not shown". */
 export function moreChanges(more: number): string {
-  return `${more} more ${more === 1 ? 'change' : 'changes'} not shown`;
+  return `${more} more ${more === 1 ? "change" : "changes"} not shown`;
 }
 
 /** The rule changes that wait for a decision, the longest wait first, and the first CHANGE_LIMIT of them. */

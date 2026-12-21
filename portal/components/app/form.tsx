@@ -9,10 +9,10 @@
  * Data handled: none - passes through whatever the user types; storage and protection are up to the calling form.
  * Access: none - presentation only.
  */
-import {useEffect, useId, useRef, useState, type ReactNode} from 'react';
-import {Input} from '@/components/ui/input';
-import {Textarea} from '@/components/ui/textarea';
-import {cn} from '@/lib/utils';
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 /** One label-above-control field with optional hint and error, in U.S. Web Design System markup (usa-form-group, usa-label, usa-hint, usa-error-message). Every form on every page uses these, so spacing, label weight and error wording stay the same. The hint stays visible when there is an error, and both are tied to the control with aria-describedby. */
 export function Field({
@@ -32,28 +32,28 @@ export function Field({
   className?: string;
   children: (a: {
     id: string;
-    'aria-describedby'?: string;
-    'aria-invalid'?: boolean;
+    "aria-describedby"?: string;
+    "aria-invalid"?: boolean;
   }) => ReactNode;
 }) {
   const auto = useId();
   const id = given || auto;
   const hid = hint ? `${id}-h` : undefined;
   const eid = error ? `${id}-e` : undefined;
-  const d = [hid, eid].filter(Boolean).join(' ') || undefined;
-  const {width, rest} = splitWidth(className);
+  const d = [hid, eid].filter(Boolean).join(" ") || undefined;
+  const { width, rest } = splitWidth(className);
   return (
     <div
       className={cn(
-        'usa-form-group margin-top-0 min-w-0',
-        error && 'usa-form-group--error',
+        "usa-form-group margin-top-0 min-w-0",
+        error && "usa-form-group--error",
         rest,
-        width && 'max-w-xl',
+        width && "max-w-xl",
       )}
     >
       <label
         htmlFor={id}
-        className={cn('usa-label margin-top-0', error && 'usa-label--error')}
+        className={cn("usa-label margin-top-0", error && "usa-label--error")}
       >
         {label}
         {optional && (
@@ -74,15 +74,15 @@ export function Field({
         <div className={width}>
           {children({
             id,
-            'aria-describedby': d,
-            'aria-invalid': error ? true : undefined,
+            "aria-describedby": d,
+            "aria-invalid": error ? true : undefined,
           })}
         </div>
       ) : (
         children({
           id,
-          'aria-describedby': d,
-          'aria-invalid': error ? true : undefined,
+          "aria-describedby": d,
+          "aria-invalid": error ? true : undefined,
         })
       )}
     </div>
@@ -90,18 +90,18 @@ export function Field({
 }
 /** Splits a field's classes into its width classes (w-*, max-w-*) and the rest. The width sizes the control only, so a short box such as a date keeps its label and hint at a readable line length (up to max-w-xl, 36rem, the widest field width in use). */
 export function splitWidth(className?: string) {
-  const parts = (className ?? '').split(/\s+/).filter(Boolean);
-  const isWidth = (c: string) => /^(max-)?w-/.test(c) && c !== 'w-full';
+  const parts = (className ?? "").split(/\s+/).filter(Boolean);
+  const isWidth = (c: string) => /^(max-)?w-/.test(c) && c !== "w-full";
   return {
-    width: parts.filter(isWidth).join(' '),
-    rest: parts.filter(c => !isWidth(c)).join(' '),
+    width: parts.filter(isWidth).join(" "),
+    rest: parts.filter((c) => !isWidth(c)).join(" "),
   };
 }
 /** The error summary: shown at the top of a form after a failed submit, takes focus, and links each line to its field. Give each Field the same id you pass here. */
 export function ErrorSummary({
   errors,
 }: {
-  errors: {id: string; message: string}[];
+  errors: { id: string; message: string }[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -117,23 +117,23 @@ export function ErrorSummary({
     >
       <div className="usa-alert__body">
         <h2 className="usa-alert__heading">
-          There{' '}
+          There{" "}
           {errors.length === 1
-            ? 'is 1 problem'
-            : `are ${errors.length} problems`}{' '}
+            ? "is 1 problem"
+            : `are ${errors.length} problems`}{" "}
           with this form
         </h2>
         <ul className="usa-list">
-          {errors.map(e => (
+          {errors.map((e) => (
             <li key={e.id}>
               <a
                 className="usa-link"
                 href={`#${e.id}`}
-                onClick={ev => {
+                onClick={(ev) => {
                   ev.preventDefault();
                   const el = document.getElementById(e.id);
                   el?.focus();
-                  el?.scrollIntoView({block: 'center'});
+                  el?.scrollIntoView({ block: "center" });
                 }}
               >
                 {e.message}
@@ -161,9 +161,9 @@ export const TextField = ({
   optional,
   className,
   ...p
-}: C & Omit<React.ComponentProps<'input'>, 'className' | 'id'>) => (
-  <Field {...{id, label, hint, error, optional, className}}>
-    {a => <Input {...a} {...p} />}
+}: C & Omit<React.ComponentProps<"input">, "className" | "id">) => (
+  <Field {...{ id, label, hint, error, optional, className }}>
+    {(a) => <Input {...a} {...p} />}
   </Field>
 );
 export const AreaField = ({
@@ -175,9 +175,9 @@ export const AreaField = ({
   className,
   rows = 4,
   ...p
-}: C & Omit<React.ComponentProps<'textarea'>, 'className' | 'id'>) => (
-  <Field {...{id, label, hint, error, optional, className}}>
-    {a => <Textarea rows={rows} {...a} {...p} />}
+}: C & Omit<React.ComponentProps<"textarea">, "className" | "id">) => (
+  <Field {...{ id, label, hint, error, optional, className }}>
+    {(a) => <Textarea rows={rows} {...a} {...p} />}
   </Field>
 );
 /** A file chooser in the same label, hint and error markup as every other field, with the design system's file-input styling. `multiple` hands back every chosen file; otherwise `onFile` gets the one file or null. */
@@ -209,10 +209,10 @@ export const FileField = ({
       hint,
       error,
       optional,
-      className: cn('max-w-md', className),
+      className: cn("max-w-md", className),
     }}
   >
-    {a => (
+    {(a) => (
       <input
         {...a}
         type="file"
@@ -221,7 +221,7 @@ export const FileField = ({
         accept={accept}
         multiple={multiple}
         className="usa-file-input"
-        onChange={e => {
+        onChange={(e) => {
           onFile?.(e.target.files?.[0] ?? null);
           onFiles?.(Array.from(e.target.files ?? []));
         }}
@@ -249,7 +249,7 @@ export const PickField = ({
   disabled,
   name,
   required,
-  placeholder = 'Choose one',
+  placeholder = "Choose one",
 }: C & {
   value?: string;
   defaultValue?: string;
@@ -260,19 +260,19 @@ export const PickField = ({
   required?: boolean;
   placeholder?: string | null;
 }) => (
-  <Field {...{id, label, hint, error, optional, className}}>
-    {a => (
+  <Field {...{ id, label, hint, error, optional, className }}>
+    {(a) => (
       <select
         {...a}
-        className={cn('usa-select', error && 'usa-input--error')}
+        className={cn("usa-select", error && "usa-input--error")}
         name={name}
         required={required}
-        {...(value === undefined ? {defaultValue} : {value})}
+        {...(value === undefined ? { defaultValue } : { value })}
         disabled={disabled}
-        onChange={e => onChange?.(e.target.value)}
+        onChange={(e) => onChange?.(e.target.value)}
       >
         {placeholder !== null && <option value="">- {placeholder} -</option>}
-        {options.map(o => (
+        {options.map((o) => (
           <option key={o.value} value={o.value} disabled={o.disabled}>
             {o.label}
           </option>
@@ -296,12 +296,14 @@ export function useCheck(rules: [string, unknown, string][]) {
   // The ref blocks a second click in the same moment, before the busy state has re-rendered.
   const running = useRef(false);
   const id = (k: string) => `${p}-${k}`;
-  const bad = rules.filter(r => !r[1]);
-  const errors = tried ? bad.map(([k, , m]) => ({id: id(k), message: m})) : [];
+  const bad = rules.filter((r) => !r[1]);
+  const errors = tried
+    ? bad.map(([k, , m]) => ({ id: id(k), message: m }))
+    : [];
   return {
     errors,
     id,
-    err: (k: string) => errors.find(e => e.id === id(k))?.message,
+    err: (k: string) => errors.find((e) => e.id === id(k))?.message,
     busy,
     /** Wraps the form's action. An async action is started and left to report its own errors (a toast or a banner); a submit while it runs is ignored. */
     submit: (fn: () => void | Promise<void>) => () => {
@@ -333,26 +335,26 @@ export const Form = ({
   children: ReactNode;
   onSubmit?: () => void;
   className?: string;
-  check?: {errors: {id: string; message: string}[]; busy?: boolean};
+  check?: { errors: { id: string; message: string }[]; busy?: boolean };
 }) => (
   <form
     noValidate
     aria-busy={check?.busy ? true : undefined}
-    onSubmit={e => {
+    onSubmit={(e) => {
       e.preventDefault();
       onSubmit?.();
     }}
-    className={cn('grid gap-6', className)}
+    className={cn("grid gap-6", className)}
   >
     {check && <ErrorSummary errors={check.errors} />}
     {children}
   </form>
 );
-export const Actions = ({children}: {children: ReactNode}) => (
+export const Actions = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-wrap items-center gap-3 pt-1">{children}</div>
 );
-import {Checkbox} from '@/components/ui/checkbox';
-import {RadioGroupItem} from '@/components/ui/radio_group';
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroupItem } from "@/components/ui/radio_group";
 /** A checkbox with its label; the whole row is the click target (44px tall). Give `checked` and `onChange` to control it, or `name` (and `defaultChecked`) to read it from the form when it is sent. */
 export const CheckRow = ({
   label,
@@ -377,7 +379,7 @@ export const CheckRow = ({
   title?: string;
 }) => (
   <label
-    className={cn('flex min-h-11 cursor-pointer items-center gap-3', className)}
+    className={cn("flex min-h-11 cursor-pointer items-center gap-3", className)}
     title={title}
   >
     <Checkbox
@@ -386,7 +388,7 @@ export const CheckRow = ({
       disabled={disabled}
       checked={checked}
       defaultChecked={defaultChecked}
-      onCheckedChange={v => onChange?.(v)}
+      onCheckedChange={(v) => onChange?.(v)}
     />
     {label}
   </label>
@@ -402,7 +404,7 @@ export const RadioRow = ({
   className?: string;
 }) => (
   <label
-    className={cn('flex min-h-11 cursor-pointer items-center gap-3', className)}
+    className={cn("flex min-h-11 cursor-pointer items-center gap-3", className)}
   >
     <RadioGroupItem value={value} />
     {label}
@@ -423,7 +425,7 @@ export const Group = ({
     id={id}
     tabIndex={error ? -1 : undefined}
     aria-describedby={error && id ? `${id}-e` : undefined}
-    className={cn('usa-fieldset', error && 'border-l-4 border-bad pl-3')}
+    className={cn("usa-fieldset", error && "border-l-4 border-bad pl-3")}
   >
     <legend className="usa-legend margin-top-0">{legend}</legend>
     {error && (

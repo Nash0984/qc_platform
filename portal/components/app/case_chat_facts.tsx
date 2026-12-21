@@ -11,41 +11,41 @@
 /**
  * Facts from the case chat. The reviewer who works the case writes down what they learned, and each fact waits here until they confirm it. A confirmed fact is saved to the case; a rejected one changes nothing.
  */
-import {safely} from '@/lib/safely';
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api, money} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { safely } from "@/lib/safely";
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, money } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Actions,
   AreaField,
   Form,
   PickField,
   TextField,
-} from '@/components/app/form';
-import {Chip, Empty, Loading, Panel} from '@/components/app/bits';
+} from "@/components/app/form";
+import { Chip, Empty, Loading, Panel } from "@/components/app/bits";
 
 const err = (e: unknown) => toast.error((e as Error).message);
 const KINDS = [
-  {value: 'household', label: 'A fact about the household'},
-  {value: 'member', label: 'A fact about one household member'},
-  {value: 'contact', label: 'A contact I made'},
-  {value: 'note', label: 'A note for the case'},
+  { value: "household", label: "A fact about the household" },
+  { value: "member", label: "A fact about one household member" },
+  { value: "contact", label: "A contact I made" },
+  { value: "note", label: "A note for the case" },
 ];
 const CONTACTS = [
-  'Phone call',
-  'Email',
-  'Interview',
-  'Collateral contact',
-  'Data match',
-].map(v => ({value: v, label: v}));
+  "Phone call",
+  "Email",
+  "Interview",
+  "Collateral contact",
+  "Data match",
+].map((v) => ({ value: v, label: v }));
 const parse = (s: string): boolean | number | string =>
-  s === 'yes' || s === 'true'
+  s === "yes" || s === "true"
     ? true
-    : s === 'no' || s === 'false'
+    : s === "no" || s === "false"
       ? false
-      : s.trim() !== '' && !Number.isNaN(Number(s))
+      : s.trim() !== "" && !Number.isNaN(Number(s))
         ? Number(s)
         : s;
 
@@ -73,49 +73,49 @@ export default function CaseChatFacts({
 }) {
   const list = useApi<ChatFact[]>(`/api/cases/${caseId}/chat-facts`, [caseId]);
   const cat = useApi<
-    {scope: string; key: string; label: string; money: boolean}[]
-  >('/api/chat-facts/catalogue');
-  const [kind, setKind] = useState('household');
-  const [key, setKey] = useState('');
-  const [member, setMember] = useState('');
-  const [value, setValue] = useState('');
-  const [said, setSaid] = useState('');
+    { scope: string; key: string; label: string; money: boolean }[]
+  >("/api/chat-facts/catalogue");
+  const [kind, setKind] = useState("household");
+  const [key, setKey] = useState("");
+  const [member, setMember] = useState("");
+  const [value, setValue] = useState("");
+  const [said, setSaid] = useState("");
   const facts = cat.data ?? [];
-  const about = (k?: string | null) => facts.find(x => x.key === k);
+  const about = (k?: string | null) => facts.find((x) => x.key === k);
   const isMoney = !!about(key)?.money;
   /** A money fact is typed in dollars and stored in whole cents. */
   const typed = (): boolean | number | string => {
     const v = parse(value);
-    return isMoney && typeof v === 'number' ? Math.round(v * 100) : v;
+    return isMoney && typeof v === "number" ? Math.round(v * 100) : v;
   };
   const shown = (f: ChatFact) => {
     const v: unknown = JSON.parse(f.value);
-    return about(f.factKey)?.money && typeof v === 'number'
+    return about(f.factKey)?.money && typeof v === "number"
       ? money(v)
-      : typeof v === 'boolean'
+      : typeof v === "boolean"
         ? v
-          ? 'Yes'
-          : 'No'
+          ? "Yes"
+          : "No"
         : String(v);
   };
   const options = (cat.data ?? [])
-    .filter(k => k.scope === kind)
-    .map(k => ({value: k.key, label: k.label}));
+    .filter((k) => k.scope === kind)
+    .map((k) => ({ value: k.key, label: k.label }));
   const propose = async () => {
     try {
-      await api('POST', '/api/chat-facts', {
+      await api("POST", "/api/chat-facts", {
         caseId,
         kind,
-        factKey: kind === 'note' ? '' : key,
-        memberId: kind === 'member' ? member : undefined,
-        value: kind === 'household' || kind === 'member' ? typed() : value,
+        factKey: kind === "note" ? "" : key,
+        memberId: kind === "member" ? member : undefined,
+        value: kind === "household" || kind === "member" ? typed() : value,
         statement: said,
       });
-      setValue('');
-      setSaid('');
+      setValue("");
+      setSaid("");
       void list.reload();
       toast.success(
-        'Saved as a proposal. Confirm it below to add it to the case.',
+        "Saved as a proposal. Confirm it below to add it to the case.",
       );
     } catch (e) {
       err(e);
@@ -123,7 +123,7 @@ export default function CaseChatFacts({
   };
   const decide = async (id: string, accept: boolean) => {
     try {
-      await api('POST', `/api/chat-facts/${id}/decide`, {accept});
+      await api("POST", `/api/chat-facts/${id}/decide`, { accept });
       void list.reload();
       if (accept) onApplied();
     } catch (e) {
@@ -131,7 +131,7 @@ export default function CaseChatFacts({
     }
   };
   if (list.loading) return <Loading />;
-  const open = (list.data ?? []).filter(f => f.status === 'proposed');
+  const open = (list.data ?? []).filter((f) => f.status === "proposed");
   return (
     <Panel
       title="Facts from the case chat"
@@ -142,13 +142,13 @@ export default function CaseChatFacts({
           <PickField
             label="What kind of fact?"
             value={kind}
-            onChange={v => {
+            onChange={(v) => {
               setKind(v);
-              setKey('');
+              setKey("");
             }}
             options={KINDS}
           />
-          {(kind === 'household' || kind === 'member') && (
+          {(kind === "household" || kind === "member") && (
             <PickField
               label="Which fact?"
               value={key}
@@ -156,15 +156,15 @@ export default function CaseChatFacts({
               options={options}
             />
           )}
-          {kind === 'member' && (
+          {kind === "member" && (
             <PickField
               label="Which household member?"
               value={member}
               onChange={setMember}
-              options={members.map(m => ({value: m, label: m}))}
+              options={members.map((m) => ({ value: m, label: m }))}
             />
           )}
-          {kind === 'contact' && (
+          {kind === "contact" && (
             <PickField
               label="Type of contact"
               value={key}
@@ -174,23 +174,23 @@ export default function CaseChatFacts({
           )}
           <TextField
             label={
-              kind === 'contact' || kind === 'note' ? 'What to record' : 'Value'
+              kind === "contact" || kind === "note" ? "What to record" : "Value"
             }
             hint={
               isMoney
-                ? 'Enter dollars and cents, such as 250.50.'
-                : kind === 'household' || kind === 'member'
-                  ? 'Type yes or no, a number, or words.'
+                ? "Enter dollars and cents, such as 250.50."
+                : kind === "household" || kind === "member"
+                  ? "Type yes or no, a number, or words."
                   : undefined
             }
             value={value}
-            onChange={e => setValue(e.target.value)}
+            onChange={(e) => setValue(e.target.value)}
           />
           <AreaField
             label="What was said in the chat"
             hint="Do not enter a Social Security number."
             value={said}
-            onChange={e => setSaid(e.target.value)}
+            onChange={(e) => setSaid(e.target.value)}
             rows={2}
           />
           <Actions>
@@ -198,8 +198,8 @@ export default function CaseChatFacts({
               type="submit"
               disabled={
                 said.trim().length < 3 ||
-                value.trim() === '' ||
-                (kind !== 'note' && !key)
+                value.trim() === "" ||
+                (kind !== "note" && !key)
               }
             >
               Propose this fact
@@ -211,33 +211,33 @@ export default function CaseChatFacts({
         <Empty>No facts proposed yet.</Empty>
       ) : (
         <ul className="space-y-3 text-sm">
-          {list.data.map(f => (
+          {list.data.map((f) => (
             <li key={f.id} className="border-b pb-2">
               <b>
-                {about(f.factKey)?.label ?? (f.factKey || 'Note')}
-                {f.memberId ? ` (${f.memberId})` : ''}:
-              </b>{' '}
-              {shown(f)}{' '}
+                {about(f.factKey)?.label ?? (f.factKey || "Note")}
+                {f.memberId ? ` (${f.memberId})` : ""}:
+              </b>{" "}
+              {shown(f)}{" "}
               <Chip
                 tone={
-                  f.status === 'confirmed'
-                    ? 'ok'
-                    : f.status === 'rejected'
-                      ? 'neutral'
-                      : 'warn'
+                  f.status === "confirmed"
+                    ? "ok"
+                    : f.status === "rejected"
+                      ? "neutral"
+                      : "warn"
                 }
               >
-                {f.status === 'proposed'
-                  ? 'Waiting for you'
-                  : f.status === 'confirmed'
-                    ? 'Confirmed'
-                    : 'Rejected'}
+                {f.status === "proposed"
+                  ? "Waiting for you"
+                  : f.status === "confirmed"
+                    ? "Confirmed"
+                    : "Rejected"}
               </Chip>
               <p className="text-muted-foreground">
                 “{f.statement}” · proposed by {f.proposedBy}
-                {f.decidedBy ? ` · decided by ${f.decidedBy}` : ''}
+                {f.decidedBy ? ` · decided by ${f.decidedBy}` : ""}
               </p>
-              {f.status === 'proposed' && canWork && (
+              {f.status === "proposed" && canWork && (
                 <Actions>
                   <Button size="sm" onClick={safely(() => decide(f.id, true))}>
                     Confirm and add to the case

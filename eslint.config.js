@@ -11,51 +11,50 @@
  * Access: run by a developer or the commit hook through npm run lint and npm run format; no credentials.
  * Departures from gts, each needed by this repo and nothing else: the file has ESLint's default name, eslint.config.js, and is an ES module, so it is left out of the CommonJS block gts gives that name; the type information comes from the project service instead of one tsconfig.json, because the web app and scripts have their own compiler files; the ignore list adds this repo's generated and data folders; no-floating-promises accepts the node:test calls (test, it, describe and the hooks), because the test runner collects their promises; no-explicit-any is a warning until stages 2 and 3 of the gts adoption remove the last uses of any, and then goes back to an error. no-unused-vars ignores names that start with an underscore, the typescript-eslint option for a place that must exist but is not read, such as the first parameters of a callback.
  */
-import eslint from '@eslint/js';
-import tseslint from 'typescript-eslint';
-import prettierConfig from 'eslint-config-prettier';
-import pluginN from 'eslint-plugin-n';
-import pluginPrettier from 'eslint-plugin-prettier';
-import globals from 'globals';
-import pluginReactHooks from 'eslint-plugin-react-hooks';
-import pluginJsxA11y from 'eslint-plugin-jsx-a11y-x';
-import {defineConfig} from 'eslint/config';
+import eslint from "@eslint/js";
+import tseslint from "typescript-eslint";
+import prettierConfig from "eslint-config-prettier";
+import pluginN from "eslint-plugin-n";
+import pluginPrettier from "eslint-plugin-prettier";
+import globals from "globals";
+import pluginReactHooks from "eslint-plugin-react-hooks";
+import pluginJsxA11y from "eslint-plugin-jsx-a11y-x";
+import { defineConfig } from "eslint/config";
 
 /** gts 7.0.0's rules (build/src/index.js), as published. */
 const gts = [
   eslint.configs.recommended,
   prettierConfig,
   {
-    plugins: {n: pluginN, prettier: pluginPrettier},
+    plugins: { n: pluginN, prettier: pluginPrettier },
     rules: {
-      'prettier/prettier': 'error',
-      'block-scoped-var': 'error',
-      eqeqeq: 'error',
-      'no-var': 'error',
-      'prefer-const': 'error',
-      'eol-last': 'error',
-      'prefer-arrow-callback': 'error',
-      'no-trailing-spaces': 'error',
-      quotes: ['warn', 'single', {avoidEscape: true}],
-      'no-restricted-properties': [
-        'error',
-        {object: 'describe', property: 'only'},
-        {object: 'it', property: 'only'},
+      "prettier/prettier": "error",
+      "block-scoped-var": "error",
+      eqeqeq: "error",
+      "no-var": "error",
+      "prefer-const": "error",
+      "eol-last": "error",
+      "prefer-arrow-callback": "error",
+      "no-trailing-spaces": "error",
+      "no-restricted-properties": [
+        "error",
+        { object: "describe", property: "only" },
+        { object: "it", property: "only" },
       ],
     },
   },
   {
     // gts lists eslint.config.js here as CommonJS; this repo's eslint.config.js is an ES module ("type": "module" in package.json), so it is left out.
-    files: ['**/.prettierrc.js', '**/eslint.ignores.js'],
-    languageOptions: {sourceType: 'commonjs', globals: globals.node},
+    files: ["**/.prettierrc.js", "**/eslint.ignores.js"],
+    languageOptions: { sourceType: "commonjs", globals: globals.node },
   },
   {
-    files: ['**/*.ts', '**/*.tsx'],
+    files: ["**/*.ts", "**/*.tsx"],
     extends: [tseslint.configs.recommended],
   },
   {
     // Owner's choice, 2026-10-31: typescript-eslint's stable type-checked presets on top of the gts rules, because gts has had no release since 2025-12-15 and typescript-eslint releases weekly.
-    files: ['**/*.ts', '**/*.tsx'],
+    files: ["**/*.ts", "**/*.tsx"],
     extends: [
       tseslint.configs.recommendedTypeChecked,
       tseslint.configs.stylisticTypeChecked,
@@ -64,31 +63,31 @@ const gts = [
       parser: tseslint.parser,
       parserOptions: {
         ecmaVersion: 2018,
-        sourceType: 'module',
-        project: './tsconfig.json',
+        sourceType: "module",
+        project: "./tsconfig.json",
       },
     },
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'warn',
-      '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-non-null-assertion': 'off',
-      '@typescript-eslint/no-use-before-define': 'off',
-      '@typescript-eslint/no-warning-comments': 'off',
-      '@typescript-eslint/no-empty-function': 'off',
-      '@typescript-eslint/no-var-requires': 'off',
-      '@typescript-eslint/no-require-imports': 'off',
-      '@typescript-eslint/no-empty-object-type': 'off',
-      '@typescript-eslint/explicit-function-return-type': 'off',
-      '@typescript-eslint/explicit-module-boundary-types': 'off',
-      '@typescript-eslint/ban-types': 'off',
-      '@typescript-eslint/camelcase': 'off',
-      'n/no-missing-import': 'off',
-      'n/no-empty-function': 'off',
-      'n/no-unsupported-features/es-syntax': 'off',
-      'n/no-missing-require': 'off',
-      'n/shebang': 'off',
-      'no-dupe-class-members': 'off',
-      'require-atomic-updates': 'off',
+      "@typescript-eslint/ban-ts-comment": "warn",
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-non-null-assertion": "off",
+      "@typescript-eslint/no-use-before-define": "off",
+      "@typescript-eslint/no-warning-comments": "off",
+      "@typescript-eslint/no-empty-function": "off",
+      "@typescript-eslint/no-var-requires": "off",
+      "@typescript-eslint/no-require-imports": "off",
+      "@typescript-eslint/no-empty-object-type": "off",
+      "@typescript-eslint/explicit-function-return-type": "off",
+      "@typescript-eslint/explicit-module-boundary-types": "off",
+      "@typescript-eslint/ban-types": "off",
+      "@typescript-eslint/camelcase": "off",
+      "n/no-missing-import": "off",
+      "n/no-empty-function": "off",
+      "n/no-unsupported-features/es-syntax": "off",
+      "n/no-missing-require": "off",
+      "n/shebang": "off",
+      "no-dupe-class-members": "off",
+      "require-atomic-updates": "off",
     },
   },
 ];
@@ -147,28 +146,31 @@ const bannedCopy = [
   ],
   [
     String.raw`[\w.+-]+@[\w-]+(\.[\w-]+)*\.gov\b`,
-    'An example email address on a .gov domain belongs to a real agency: use a name under .example (RFC 2606), such as name@agency.example.',
+    "An example email address on a .gov domain belongs to a real agency: use a name under .example (RFC 2606), such as name@agency.example.",
   ],
 ];
 
 /** One selector for each kind of shown text, for each banned pattern. */
 const bannedCopySelectors = bannedCopy.flatMap(([pattern, message]) => [
-  {selector: `JSXText[value=/${pattern}/i]`, message},
-  {selector: `Literal[value=/${pattern}/i]`, message},
-  {selector: `TemplateElement[value.raw=/${pattern}/i]`, message},
+  { selector: `JSXText[value=/${pattern}/i]`, message },
+  { selector: `Literal[value=/${pattern}/i]`, message },
+  { selector: `TemplateElement[value.raw=/${pattern}/i]`, message },
 ]);
 
 /** A web address on a .gov domain, other than the target of a link (href), which cites a real Federal or agency page. */
 const govUrl = String.raw`https?:\x2F\x2F([\w-]+\.)+gov\b`;
 const govUrlMessage =
-  'An example web address on a .gov domain belongs to a real agency: use a host under .example (RFC 2606). A real page you cite goes in a link (href).';
+  "An example web address on a .gov domain belongs to a real agency: use a host under .example (RFC 2606). A real page you cite goes in a link (href).";
 bannedCopySelectors.push(
-  {selector: `JSXText[value=/${govUrl}/i]`, message: govUrlMessage},
+  { selector: `JSXText[value=/${govUrl}/i]`, message: govUrlMessage },
   {
     selector: `:not(JSXAttribute[name.name="href"]) > Literal[value=/${govUrl}/i]`,
     message: govUrlMessage,
   },
-  {selector: `TemplateElement[value.raw=/${govUrl}/i]`, message: govUrlMessage},
+  {
+    selector: `TemplateElement[value.raw=/${govUrl}/i]`,
+    message: govUrlMessage,
+  },
   {
     selector: String.raw`JSXElement[openingElement.name.name="Button"] > JSXText[value=/^\s*(Submit|OK|Cancel)\s*$/i]`,
     message:
@@ -179,59 +181,63 @@ bannedCopySelectors.push(
 export default defineConfig([
   {
     ignores: [
-      'build/',
-      '**/node_modules/',
-      '.cache/',
-      '.config/',
-      '.venv/',
-      '.pythonlibs/',
-      '.ruff_cache/',
-      '.upm/',
-      'template/',
-      'test/fixtures/',
-      'test-results/',
-      'public/',
-      'portal/public/',
-      'portal/dist/',
-      'attached_assets/',
-      'data/',
-      'test/data/',
-      'research/',
-      '.local/',
-      'settings/sources/raw/',
-      'settings/screening/giannella-snap-qc/',
-      'coverage/',
-      '.claude/handoff/',
-      'generated-artifacts/',
+      "build/",
+      "**/node_modules/",
+      ".cache/",
+      ".config/",
+      ".venv/",
+      ".pythonlibs/",
+      ".ruff_cache/",
+      ".upm/",
+      "template/",
+      "test/fixtures/",
+      "test-results/",
+      "public/",
+      "portal/public/",
+      "portal/dist/",
+      "attached_assets/",
+      "data/",
+      "test/data/",
+      "research/",
+      ".local/",
+      "settings/sources/raw/",
+      "settings/screening/giannella-snap-qc/",
+      "coverage/",
+      ".claude/handoff/",
+      "generated-artifacts/",
       // Git worktrees that Claude Code agents make (git-ignored); each is a full second copy of the repo.
-      '.claude/worktrees/',
+      ".claude/worktrees/",
     ],
   },
   ...gts,
   {
     // The web app's React rules: React's own hooks rules (react.dev, "Rules of Hooks") and the accessibility checks for WCAG 2.1 AA. jsx-a11y-x is the es-tooling fork of eslint-plugin-jsx-a11y, because jsx-a11y 6.10.2 declares ESLint 9 at most and its ESLint 10 support (jsx-eslint/eslint-plugin-jsx-a11y issue #1075) is not released. Go back to eslint-plugin-jsx-a11y when a release supports ESLint 10.
-    files: ['portal/**/*.tsx'],
+    files: ["portal/**/*.tsx"],
     extends: [
       pluginReactHooks.configs.flat.recommended,
       pluginJsxA11y.configs.recommended,
     ],
     rules: {
       // A box that scrolls takes tabIndex 0 with role="region" and a name, so keyboard users can scroll it (axe rule scrollable-region-focusable, WCAG 2.1.1).
-      'jsx-a11y-x/no-noninteractive-tabindex': [
-        'error',
-        {tags: [], roles: ['tabpanel', 'region'], allowExpressionValues: true},
+      "jsx-a11y-x/no-noninteractive-tabindex": [
+        "error",
+        {
+          tags: [],
+          roles: ["tabpanel", "region"],
+          allowExpressionValues: true,
+        },
       ],
       // These components in portal/components/ui render a native input, textarea, button or Radix control, so a label that wraps one names it.
-      'jsx-a11y-x/label-has-associated-control': [
-        'error',
+      "jsx-a11y-x/label-has-associated-control": [
+        "error",
         {
           controlComponents: [
-            'Input',
-            'Textarea',
-            'RadioGroupItem',
-            'Checkbox',
-            'Switch',
-            'SelectTrigger',
+            "Input",
+            "Textarea",
+            "RadioGroupItem",
+            "Checkbox",
+            "Switch",
+            "SelectTrigger",
           ],
         },
       ],
@@ -239,27 +245,27 @@ export default defineConfig([
   },
   {
     // The copy standard's banned words in the web app's shown text. shadcn/ui (portal/components/ui/) keeps its authors' text (REUSE.toml).
-    files: ['portal/**/*.ts', 'portal/**/*.tsx'],
-    ignores: ['portal/components/ui/**'],
-    rules: {'no-restricted-syntax': ['error', ...bannedCopySelectors]},
+    files: ["portal/**/*.ts", "portal/**/*.tsx"],
+    ignores: ["portal/components/ui/**"],
+    rules: { "no-restricted-syntax": ["error", ...bannedCopySelectors] },
   },
   {
     // A sort that feeds a digest, an API reply or a stored list must not follow the host's language setting: `localeCompare` puts "a1" before "B2", code unit order does not. Use comparePaths (server/reference_data_storage/reference_manifest.ts), the order of the default Array.sort.
-    files: ['server/**/*.ts', 'scripts/**/*.ts'],
+    files: ["server/**/*.ts", "scripts/**/*.ts"],
     rules: {
-      'no-restricted-syntax': [
-        'error',
+      "no-restricted-syntax": [
+        "error",
         {
           selector:
             "CallExpression[callee.property.name='sort'] > ArrowFunctionExpression[params.length=2][params.0.type='Identifier'][params.1.type='Identifier'][body.type='CallExpression'][body.callee.property.name='localeCompare'][body.callee.object.name='a'][body.arguments.0.name='b']",
           message:
-            'Sort with comparePaths, not localeCompare. localeCompare follows the host language setting, so the order and any digest built from it change from host to host.',
+            "Sort with comparePaths, not localeCompare. localeCompare follows the host language setting, so the order and any digest built from it change from host to host.",
         },
       ],
     },
   },
   {
-    files: ['**/*.ts', '**/*.tsx'],
+    files: ["**/*.ts", "**/*.tsx"],
     languageOptions: {
       parserOptions: {
         project: null,
@@ -268,35 +274,35 @@ export default defineConfig([
       },
     },
     rules: {
-      '@typescript-eslint/no-floating-promises': [
-        'error',
+      "@typescript-eslint/no-floating-promises": [
+        "error",
         {
           allowForKnownSafeCalls: [
             {
-              from: 'package',
-              package: 'node:test',
+              from: "package",
+              package: "node:test",
               name: [
-                'test',
-                'it',
-                'describe',
-                'suite',
-                'before',
-                'after',
-                'beforeEach',
-                'afterEach',
+                "test",
+                "it",
+                "describe",
+                "suite",
+                "before",
+                "after",
+                "beforeEach",
+                "afterEach",
               ],
             },
           ],
         },
       ],
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': [
-        'error',
+      "@typescript-eslint/no-explicit-any": "warn",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
         {
-          argsIgnorePattern: '^_',
-          varsIgnorePattern: '^_',
-          caughtErrorsIgnorePattern: '^_',
-          destructuredArrayIgnorePattern: '^_',
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+          destructuredArrayIgnorePattern: "^_",
         },
       ],
     },

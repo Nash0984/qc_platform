@@ -7,17 +7,17 @@
  * @remarks Data handled: simulated practice role choice only; no real agency data.
  * Access: renders only for server-verified practice sessions.
  */
-import {useState} from 'react';
-import {api, canOpen, errText, loadMe, S} from '@/lib/api';
-import {Button} from '@/components/ui/button';
-import {PickField} from '@/components/app/form';
-import {toast} from 'sonner';
+import { useState } from "react";
+import { api, canOpen, errText, loadMe, S } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { PickField } from "@/components/app/form";
+import { toast } from "sonner";
 import {
   PRACTICE_ROLE_LABELS,
   PRACTICE_SANDBOX_ROLES,
   type PracticeSandboxRole,
   type PracticeWorkspace,
-} from '../../../shared/practice.js';
+} from "../../../shared/practice.js";
 
 export function PracticeSandboxBanner({
   route,
@@ -29,21 +29,21 @@ export function PracticeSandboxBanner({
   const [busy, setBusy] = useState(false);
   if (!S.me?.practice) return null;
 
-  const activeRole: PracticeSandboxRole = S.me.practiceRole ?? 'qc_reviewer';
+  const activeRole: PracticeSandboxRole = S.me.practiceRole ?? "qc_reviewer";
   const roles = S.me.practiceRoles ?? [...PRACTICE_SANDBOX_ROLES];
 
   async function switchRole(nextRole: PracticeSandboxRole) {
     if (busy || nextRole === activeRole) return;
     setBusy(true);
     try {
-      await api<PracticeWorkspace>('PUT', '/api/practice/role', {
+      await api<PracticeWorkspace>("PUT", "/api/practice/role", {
         role: nextRole,
       });
       await loadMe();
-      window.dispatchEvent(new Event('qc:notes'));
-      const seg = route.replace(/^\//, '').split('/')[0] ?? '';
-      if (seg && !canOpen(seg)) go('/');
-      else go(route || '/');
+      window.dispatchEvent(new Event("qc:notes"));
+      const seg = route.replace(/^\//, "").split("/")[0] ?? "";
+      if (seg && !canOpen(seg)) go("/");
+      else go(route || "/");
       toast.success(
         `Switched role perspective to ${PRACTICE_ROLE_LABELS[nextRole]}.`,
       );
@@ -58,8 +58,8 @@ export function PracticeSandboxBanner({
     if (busy) return;
     setBusy(true);
     try {
-      await api<PracticeWorkspace>('POST', '/api/practice/reset', {});
-      toast.success('Practice agency reset to fresh example cases.');
+      await api<PracticeWorkspace>("POST", "/api/practice/reset", {});
+      toast.success("Practice agency reset to fresh example cases.");
       window.location.reload();
     } catch (e) {
       toast.error(errText(e));
@@ -90,8 +90,8 @@ export function PracticeSandboxBanner({
           placeholder={null}
           disabled={busy}
           value={activeRole}
-          onChange={v => void switchRole(v as PracticeSandboxRole)}
-          options={roles.map(role => ({
+          onChange={(v) => void switchRole(v as PracticeSandboxRole)}
+          options={roles.map((role) => ({
             value: role,
             label: PRACTICE_ROLE_LABELS[role],
           }))}

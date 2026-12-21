@@ -16,9 +16,9 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
-import {PickField, TextField} from '@/components/app/form';
-import {Pager, usePages} from '@/components/app/pager';
+} from "@/components/app/bits";
+import { PickField, TextField } from "@/components/app/form";
+import { Pager, usePages } from "@/components/app/pager";
 import {
   Table,
   TableBody,
@@ -26,11 +26,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {has, roleName, todayYmd} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {useMemo, useState} from 'react';
-import {actionName, detailFields, detailLine} from '../audit_labels';
+} from "@/components/ui/table";
+import { has, roleName, todayYmd } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { useMemo, useState } from "react";
+import { actionName, detailFields, detailLine } from "../audit_labels";
 
 interface AuditRow {
   seq: number;
@@ -57,46 +57,46 @@ interface AuditVerify {
 
 const when = (ts: string) =>
   new Date(ts)
-    .toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZoneName: 'short',
+    .toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
     })
-    .replace(' AM', ' am')
-    .replace(' PM', ' pm');
+    .replace(" AM", " am")
+    .replace(" PM", " pm");
 
 const OUTCOME: Record<string, string> = {
-  success: 'Done',
-  deny: 'Refused',
-  failure: 'Failed',
+  success: "Done",
+  deny: "Refused",
+  failure: "Failed",
 };
 
 /** Audit log: who did what and when, 25 entries to a page, with filters. Actions show in plain words; the full stored entry stays one click away for auditors. */
 export function Audit() {
-  const canVerify = has('audit:verify');
-  const v = useApi<AuditVerify>(canVerify ? '/api/audit/verify' : null);
-  const a = useApi<{rows: AuditRow[]}>('/api/audit');
+  const canVerify = has("audit:verify");
+  const v = useApi<AuditVerify>(canVerify ? "/api/audit/verify" : null);
+  const a = useApi<{ rows: AuditRow[] }>("/api/audit");
   const [f, setF] = useState({
-    who: 'all',
-    action: 'all',
-    result: 'all',
-    from: '',
-    to: '',
+    who: "all",
+    action: "all",
+    result: "all",
+    from: "",
+    to: "",
   });
   const rows = useMemo(() => a.data?.rows ?? [], [a.data]);
   const list = useMemo(
     () =>
       rows.filter(
-        r =>
-          (f.who === 'all' || (r.actor_name ?? 'System') === f.who) &&
-          (f.action === 'all' || r.action === f.action) &&
-          (f.result === 'all' ||
-            (f.result === 'problem'
-              ? r.outcome !== 'success'
-              : r.outcome === 'success')) &&
+        (r) =>
+          (f.who === "all" || (r.actor_name ?? "System") === f.who) &&
+          (f.action === "all" || r.action === f.action) &&
+          (f.result === "all" ||
+            (f.result === "problem"
+              ? r.outcome !== "success"
+              : r.outcome === "success")) &&
           (!f.from || todayYmd(new Date(r.ts)) >= f.from) &&
           (!f.to || todayYmd(new Date(r.ts)) <= f.to),
       ),
@@ -105,11 +105,11 @@ export function Audit() {
   const pg = usePages(list, 25, JSON.stringify(f));
   if (v.loading || a.loading) return <Loading />;
   if (v.error ?? a.error) return <ErrorBox e={(v.error ?? a.error)!} />;
-  const people = [...new Set(rows.map(r => r.actor_name ?? 'System'))].sort(
+  const people = [...new Set(rows.map((r) => r.actor_name ?? "System"))].sort(
     (a, b) => a.localeCompare(b),
   );
-  const actions = [...new Set(rows.map(r => r.action))]
-    .map(c => [c, actionName(c)] as [string, string])
+  const actions = [...new Set(rows.map((r) => r.action))]
+    .map((c) => [c, actionName(c)] as [string, string])
     .sort((x, y) => x[1].localeCompare(y[1]));
   const sel = (
     k: keyof typeof f,
@@ -121,11 +121,11 @@ export function Audit() {
       label={label}
       className="w-56"
       value={f[k]}
-      onChange={value => setF({...f, [k]: value})}
+      onChange={(value) => setF({ ...f, [k]: value })}
       placeholder={null}
       options={[
-        {value: 'all', label: all},
-        ...opts.map(([value, label]) => ({value, label})),
+        { value: "all", label: all },
+        ...opts.map(([value, label]) => ({ value, label })),
       ]}
     />
   );
@@ -136,7 +136,7 @@ export function Audit() {
         sub="Entries can only be added, never changed or deleted. Each entry is linked to the one before it by a hash (SHA-256), so any change would show."
       />
       {v.data ? (
-        <Banner tone={v.data.ok ? 'ok' : 'bad'}>
+        <Banner tone={v.data.ok ? "ok" : "bad"}>
           {v.data.ok
             ? `Log check passed: ${v.data.checked} entries checked, none changed. The check itself is then added to the log as the newest entry.`
             : `Log check failed at entry ${v.data.brokenAtSeq}: ${v.data.reason}. Tell the security manager now.`}
@@ -149,36 +149,36 @@ export function Audit() {
       )}
       <div className="mb-3 flex flex-wrap items-end gap-x-4 gap-y-3">
         {sel(
-          'who',
-          'Who',
-          'Everyone',
-          people.map(n => [n, n]),
+          "who",
+          "Who",
+          "Everyone",
+          people.map((n) => [n, n]),
         )}
-        {sel('action', 'Action', 'All actions', actions)}
-        {sel('result', 'Result', 'All results', [
-          ['problem', 'Refused or failed'],
-          ['success', 'Done'],
+        {sel("action", "Action", "All actions", actions)}
+        {sel("result", "Result", "All results", [
+          ["problem", "Refused or failed"],
+          ["success", "Done"],
         ])}
         <TextField
           label="From"
           type="date"
           className="w-44"
           value={f.from}
-          onChange={e => setF({...f, from: e.target.value})}
+          onChange={(e) => setF({ ...f, from: e.target.value })}
         />
         <TextField
           label="To"
           type="date"
           className="w-44"
           value={f.to}
-          onChange={e => setF({...f, to: e.target.value})}
+          onChange={(e) => setF({ ...f, to: e.target.value })}
         />
       </div>
       <p className="mb-2 text-sm text-muted-foreground" role="status">
         {list.length
           ? `Showing ${pg.from} to ${pg.to} of ${list.length} entries`
-          : 'No entries shown'}
-        {list.length !== rows.length ? ` (${rows.length} in all)` : ''}. This
+          : "No entries shown"}
+        {list.length !== rows.length ? ` (${rows.length} in all)` : ""}. This
         page shows the latest {rows.length} entries.
       </p>
       <Panel className="p-0">
@@ -191,29 +191,29 @@ export function Audit() {
           <Table aria-label="Audit log">
             <TableHeader>
               <TableRow>
-                {['Entry', 'Time', 'Who', 'Action', 'Result', 'Detail'].map(
-                  x => (
+                {["Entry", "Time", "Who", "Action", "Result", "Detail"].map(
+                  (x) => (
                     <TableHead key={x}>{x}</TableHead>
                   ),
                 )}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pg.rows.map(r => (
+              {pg.rows.map((r) => (
                 <TableRow key={r.seq}>
                   <TableCell>{r.seq}</TableCell>
                   <TableCell className="lg:whitespace-nowrap">
                     {when(r.ts)}
                   </TableCell>
                   <TableCell>
-                    {r.actor_name ?? 'System'}
+                    {r.actor_name ?? "System"}
                     {r.actor_roles && (
                       <div className="text-sm text-muted-foreground">
                         {String(r.actor_roles)
-                          .split(',')
+                          .split(",")
                           .filter(Boolean)
                           .map(roleName)
-                          .join(', ')}
+                          .join(", ")}
                       </div>
                     )}
                   </TableCell>
@@ -221,13 +221,13 @@ export function Audit() {
                     {actionName(r.action, r.detail)}
                     {r.resource_name && (
                       <div className="text-sm text-muted-foreground">
-                        {r.resource_type === 'case' ? 'Case' : 'About'}:{' '}
+                        {r.resource_type === "case" ? "Case" : "About"}:{" "}
                         {r.resource_name}
                       </div>
                     )}
                   </TableCell>
                   <TableCell>
-                    {r.outcome === 'success' ? (
+                    {r.outcome === "success" ? (
                       OUTCOME.success
                     ) : (
                       <Chip tone="bad">{OUTCOME[r.outcome] ?? r.outcome}</Chip>
@@ -235,9 +235,9 @@ export function Audit() {
                   </TableCell>
                   <TableCell className="min-w-48 text-sm">
                     {detailLine(r.detail)}
-                    {detailFields(r.detail, roleName).map(x => (
+                    {detailFields(r.detail, roleName).map((x) => (
                       <div key={x.label}>
-                        <span className="font-semibold">{x.label}:</span>{' '}
+                        <span className="font-semibold">{x.label}:</span>{" "}
                         {x.value}
                       </div>
                     ))}
@@ -283,7 +283,7 @@ export function Audit() {
 }
 
 const parse = (d: unknown) => {
-  if (typeof d !== 'string') return d;
+  if (typeof d !== "string") return d;
   try {
     const parsed: unknown = JSON.parse(d);
     return parsed;

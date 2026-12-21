@@ -13,13 +13,13 @@ import {
   customFetch as joseFetch,
   jwtVerify,
   type JWTPayload,
-} from 'jose';
-import * as client from 'openid-client';
-import {z} from 'zod';
-import {one, q} from '../db/client.js';
-import {checkOutbound, guardFetch} from '../outbound.js';
-import {sha256} from './crypto.js';
-import {finish, recheckFailed, staffRefOf} from './federated_session.js';
+} from "jose";
+import * as client from "openid-client";
+import { z } from "zod";
+import { one, q } from "../db/client.js";
+import { checkOutbound, guardFetch } from "../outbound.js";
+import { sha256 } from "./crypto.js";
+import { finish, recheckFailed, staffRefOf } from "./federated_session.js";
 import {
   CHALLENGE_MS,
   claimAt,
@@ -29,9 +29,9 @@ import {
   sameBrowser,
   stringValues,
   type FederationResources,
-} from './federation_context.js';
-import {purgeExpired, redirectUri} from './federation_trips.js';
-import {AuthError} from './service.js';
+} from "./federation_context.js";
+import { purgeExpired, redirectUri } from "./federation_trips.js";
+import { AuthError } from "./service.js";
 
 const OidcChallengeSchema = z
   .object({
@@ -58,9 +58,9 @@ function readOidcChallenge(
 }
 
 function oidcProvider(resources: FederationResources, id: string) {
-  const p = resources.cfg.auth.oidc.providers.find(x => x.id === id);
+  const p = resources.cfg.auth.oidc.providers.find((x) => x.id === id);
   if (!p)
-    throw new AuthError('unknown_provider', 'Unknown sign-in provider', 404);
+    throw new AuthError("unknown_provider", "Unknown sign-in provider", 404);
   return p;
 }
 
@@ -99,10 +99,10 @@ export async function oidcStart(
   const p = oidcProvider(resources, id);
   const cfg = await oidcConfig(resources, p);
   const authorizationEndpoint = cfg.serverMetadata().authorization_endpoint;
-  if (typeof authorizationEndpoint !== 'string')
+  if (typeof authorizationEndpoint !== "string")
     throw new AuthError(
-      'idp_invalid',
-      'Identity provider has no authorization endpoint',
+      "idp_invalid",
+      "Identity provider has no authorization endpoint",
       503,
     );
   checkOutbound(authorizationEndpoint, resources.cfg.outboundHosts);
@@ -127,19 +127,19 @@ export async function oidcStart(
     ],
   );
   const url = client.buildAuthorizationUrl(cfg, {
-    redirect_uri: redirectUri(resources, id, 'oidc'),
-    scope: p.scopes ?? 'openid email profile groups',
+    redirect_uri: redirectUri(resources, id, "oidc"),
+    scope: p.scopes ?? "openid email profile groups",
     code_challenge: challenge,
-    code_challenge_method: 'S256',
+    code_challenge_method: "S256",
     state,
     nonce,
     // Ask a trusted provider for a phishing-resistant sign-in; only an ID token that says so skips the local key (OpenID Connect Core 1.0 sec. 3.1.2.1).
     ...(p.trustIdpMfa
       ? {
-          acr_values: 'phr',
-          claims: JSON.stringify({id_token: {auth_time: null}}),
+          acr_values: "phr",
+          claims: JSON.stringify({ id_token: { auth_time: null } }),
           ...(trip.stepUp
-            ? {max_age: String(resources.cfg.auth.mfa.stepUpMinutes * 60)}
+            ? { max_age: String(resources.cfg.auth.mfa.stepUpMinutes * 60) }
             : {}),
         }
       : {}),
@@ -159,7 +159,7 @@ export async function oidcCallback(
 ) {
   const p = oidcProvider(resources, id);
   const cfg = await oidcConfig(resources, p);
-  const state = currentUrl.searchParams.get('state') ?? '';
+  const state = currentUrl.searchParams.get("state") ?? "";
   // Read and delete in one statement, so two callbacks with the same state cannot both pass.
   const ch = await one<{
     value: string;
@@ -171,16 +171,16 @@ export async function oidcCallback(
   );
   if (!ch || new Date(ch.expires_at).getTime() <= Date.now())
     throw new AuthError(
-      'bad_state',
-      'Sign-in expired or was tampered with',
+      "bad_state",
+      "Sign-in expired or was tampered with",
       400,
     );
   const v = readOidcChallenge(ch.value);
-  if (v?.id !== id) throw new AuthError('bad_state', 'Provider mismatch', 400);
+  if (v?.id !== id) throw new AuthError("bad_state", "Provider mismatch", 400);
   if (!sameBrowser(v.browser, browser))
     throw new AuthError(
-      'bad_state',
-      'Sign-in must finish in the browser that started it',
+      "bad_state",
+      "Sign-in must finish in the browser that started it",
       400,
     );
   let tokens;
@@ -189,15 +189,17 @@ export async function oidcCallback(
       pkceCodeVerifier: v.verifier,
       expectedState: state,
       expectedNonce: v.nonce,
-      ...(v.stepUp ? {maxAge: resources.cfg.auth.mfa.stepUpMinutes * 60} : {}),
+      ...(v.stepUp
+        ? { maxAge: resources.cfg.auth.mfa.stepUpMinutes * 60 }
+        : {}),
     });
   } catch {
     // The provider refused (for example, the person is switched off there) or its answer did not check out.
     // A session that came back for its hourly check ends here (DE-7.4).
     if (v.sessionHash && !v.stepUp)
-      await recheckFailed(resources, v.sessionHash, p.id, 'provider_refused');
+      await recheckFailed(resources, v.sessionHash, p.id, "provider_refused");
     throw new AuthError(
-      'idp_refused',
+      "idp_refused",
       "Your State sign-in did not let you in. Sign in again, or ask your State's help desk.",
       401,
     );
@@ -205,20 +207,20 @@ export async function oidcCallback(
   const claims = tokens.claims()!;
   return finish(
     resources,
-    {...p, kind: 'oidc'},
+    { ...p, kind: "oidc" },
     {
       sub: String(claims.sub),
-      email: typeof claims.email === 'string' ? claims.email : undefined,
+      email: typeof claims.email === "string" ? claims.email : undefined,
       emailVerified: claims.email_verified === true,
-      name: typeof claims.name === 'string' ? claims.name : undefined,
+      name: typeof claims.name === "string" ? claims.name : undefined,
       groups: stringValues(
         claimAt(claims, resources.cfg.auth.idpRoleMapping.claim),
       ),
       staffRef: staffRefOf(resources, claims),
-      mfa: Array.isArray(claims.amr) && claims.amr.includes('mfa'),
-      acr: typeof claims.acr === 'string' ? claims.acr : undefined,
+      mfa: Array.isArray(claims.amr) && claims.amr.includes("mfa"),
+      acr: typeof claims.acr === "string" ? claims.acr : undefined,
       authTime:
-        typeof claims.auth_time === 'number'
+        typeof claims.auth_time === "number"
           ? new Date(claims.auth_time * 1000)
           : undefined,
     },
@@ -247,8 +249,8 @@ export async function oidcBackchannelLogout(
   const meta = cfg.serverMetadata();
   if (!meta.jwks_uri)
     throw new AuthError(
-      'bad_logout_token',
-      'Provider publishes no signing keys',
+      "bad_logout_token",
+      "Provider publishes no signing keys",
       400,
     );
   let keys = resources.jwks.get(p.id);
@@ -265,44 +267,44 @@ export async function oidcBackchannelLogout(
       await jwtVerify(logoutToken, keys, {
         issuer: meta.issuer,
         audience: p.clientId,
-        maxTokenAge: '5 minutes',
-        algorithms: ['RS256', 'PS256', 'ES256'],
+        maxTokenAge: "5 minutes",
+        algorithms: ["RS256", "PS256", "ES256"],
       })
     ).payload;
   } catch (e) {
     await resources.audit.append({
-      action: 'auth.backchannel_logout',
-      outcome: 'deny',
-      detail: {provider: p.id, why: (e as Error).message.slice(0, 120)},
+      action: "auth.backchannel_logout",
+      outcome: "deny",
+      detail: { provider: p.id, why: (e as Error).message.slice(0, 120) },
     });
-    throw new AuthError('bad_logout_token', 'Logout token is not valid', 400);
+    throw new AuthError("bad_logout_token", "Logout token is not valid", 400);
   }
   const events = c.events as Record<string, unknown> | undefined;
   const why =
     !events ||
-    typeof events !== 'object' ||
-    !('http://schemas.openid.net/event/backchannel-logout' in events)
-      ? 'no logout event'
-      : 'nonce' in c
-        ? 'nonce present'
+    typeof events !== "object" ||
+    !("http://schemas.openid.net/event/backchannel-logout" in events)
+      ? "no logout event"
+      : "nonce" in c
+        ? "nonce present"
         : !c.sub
-          ? 'no subject'
+          ? "no subject"
           : !c.jti
-            ? 'no token id'
+            ? "no token id"
             : null;
   if (why) {
     await resources.audit.append({
-      action: 'auth.backchannel_logout',
-      outcome: 'deny',
-      detail: {provider: p.id, why},
+      action: "auth.backchannel_logout",
+      outcome: "deny",
+      detail: { provider: p.id, why },
     });
-    throw new AuthError('bad_logout_token', 'Logout token is not valid', 400);
+    throw new AuthError("bad_logout_token", "Logout token is not valid", 400);
   }
   const seen = `bcl:${p.id}:${c.jti}`;
-  if (await one(resources.db, 'SELECT 1 FROM challenges WHERE id=$1', [seen]))
+  if (await one(resources.db, "SELECT 1 FROM challenges WHERE id=$1", [seen]))
     throw new AuthError(
-      'bad_logout_token',
-      'Logout token was already used',
+      "bad_logout_token",
+      "Logout token was already used",
       400,
     );
   await resources.db.query(
@@ -313,34 +315,34 @@ export async function oidcBackchannelLogout(
     id: string;
   }>(
     resources.db,
-    'SELECT id FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3',
+    "SELECT id FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3",
     [resources.cfg.agencyId, p.issuer, String(c.sub)],
   );
   if (!u) {
     await resources.audit.append({
-      action: 'auth.backchannel_logout',
-      outcome: 'success',
-      detail: {provider: p.id, matched: false},
+      action: "auth.backchannel_logout",
+      outcome: "success",
+      detail: { provider: p.id, matched: false },
     });
-    return {ended: 0};
+    return { ended: 0 };
   }
   const ended = (
     await q<{
-      '1': number;
+      "1": number;
     }>(
       resources.db,
-      'SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL',
+      "SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL",
       [u.id],
     )
   ).length;
   await resources.auth.revokeSessions(u.id);
   await resources.audit.append({
     actorId: u.id,
-    action: 'auth.backchannel_logout',
-    resourceType: 'user',
+    action: "auth.backchannel_logout",
+    resourceType: "user",
     resourceId: u.id,
-    outcome: 'success',
-    detail: {provider: p.id, ended},
+    outcome: "success",
+    detail: { provider: p.id, ended },
   });
-  return {ended};
+  return { ended };
 }

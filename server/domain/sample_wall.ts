@@ -8,10 +8,10 @@
  * Data handled: case numbers from the agency's QC sample list, turned at once into keyed digests; no case number leaves this module.
  * Access: none of its own; called by the daily flag job and the pre-approval run, which run as the system.
  */
-import type {Db} from '../db/client.js';
-import {q} from '../db/client.js';
-import {caseKeyOf} from '../iee/mapping.js';
-import {todayYmd} from './deadlines.js';
+import type { Db } from "../db/client.js";
+import { q } from "../db/client.js";
+import { caseKeyOf } from "../iee/mapping.js";
+import { todayYmd } from "./deadlines.js";
 
 /**
  * Keyed digests of the cases in the agency's QC sample list: every sample month, or the recent window the State set.
@@ -28,12 +28,12 @@ export async function sampledCaseKeys(
   now = new Date(),
 ): Promise<Set<string>> {
   const from = months === undefined ? null : firstMonth(now, months, timeZone);
-  const rows = await q<{case_number: string}>(
+  const rows = await q<{ case_number: string }>(
     db,
-    'SELECT case_number FROM sample_list WHERE agency_id=$1 AND ($2::text IS NULL OR sample_month >= $2)',
+    "SELECT case_number FROM sample_list WHERE agency_id=$1 AND ($2::text IS NULL OR sample_month >= $2)",
     [agencyId, from],
   );
-  return new Set(rows.map(r => caseKeyOf(key, r.case_number.trim())));
+  return new Set(rows.map((r) => caseKeyOf(key, r.case_number.trim())));
 }
 
 /** The first sample month (YYYY-MM) inside a window of `months` months ending with the month of `now` in the agency's time zone. */
@@ -42,7 +42,7 @@ export function firstMonth(
   months: number,
   timeZone: string,
 ): string {
-  const [y, m] = todayYmd(timeZone, now).split('-').map(Number);
+  const [y, m] = todayYmd(timeZone, now).split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 1 - (months - 1), 1));
   return d.toISOString().slice(0, 7);
 }

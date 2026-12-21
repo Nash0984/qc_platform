@@ -9,30 +9,30 @@
  * Data handled: none.
  * Access: none - build configuration.
  */
-import path from 'path';
-import {existsSync, readFileSync} from 'node:fs';
-import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
-import {defineConfig} from 'vite';
-import {DESIGN_SYSTEMS} from '../shared/design_systems.js';
-import {themeContractProblem} from '../shared/theme_css.js';
+import path from "path";
+import { existsSync, readFileSync } from "node:fs";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { DESIGN_SYSTEMS } from "../shared/design_systems.js";
+import { themeContractProblem } from "../shared/theme_css.js";
 
 // The build fails when an installed design has no theme file, or its theme file does not define every token in THEME_TOKENS.
-for (const {id} of DESIGN_SYSTEMS) {
+for (const { id } of DESIGN_SYSTEMS) {
   const file = new URL(`./design-systems/${id}.css`, import.meta.url);
   if (!existsSync(file))
     throw new Error(
       `Missing stylesheet for the installed design system "${id}"`,
     );
-  const problem = themeContractProblem(readFileSync(file, 'utf8'), id);
+  const problem = themeContractProblem(readFileSync(file, "utf8"), id);
   if (problem) throw new Error(problem);
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss({optimize: false})],
+  plugins: [react(), tailwindcss({ optimize: false })],
   resolve: {
-    alias: {'@': path.resolve(import.meta.dirname, '.')},
-    dedupe: ['react', 'react-dom'],
+    alias: { "@": path.resolve(import.meta.dirname, ".") },
+    dedupe: ["react", "react-dom"],
   },
   css: {
     preprocessorOptions: {
@@ -40,7 +40,7 @@ export default defineConfig({
         loadPaths: [
           path.resolve(
             import.meta.dirname,
-            'node_modules/@uswds/uswds/packages',
+            "node_modules/@uswds/uswds/packages",
           ),
         ],
       },
@@ -48,14 +48,14 @@ export default defineConfig({
   },
   // The oldest browsers Tailwind CSS 4 is built for. Vite's own default allows Firefox 114, which renders rings, shadows and colors wrongly.
   build: {
-    outDir: '../public',
+    outDir: "../public",
     emptyOutDir: true,
-    target: ['chrome111', 'edge111', 'firefox128', 'safari16.4'],
+    target: ["chrome111", "edge111", "firefox128", "safari16.4"],
   },
   // Where `pnpm dev` sends /api calls. The `dev` script in portal/package.json sets it; with none set, the dev server has no API to call.
   server: {
     proxy: process.env.QCP_API_ORIGIN
-      ? {'/api': process.env.QCP_API_ORIGIN}
+      ? { "/api": process.env.QCP_API_ORIGIN }
       : undefined,
   },
 });

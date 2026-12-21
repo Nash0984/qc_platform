@@ -9,89 +9,93 @@
  * Data handled: closed-review features and frozen labels in memory. Only aggregates, the candidate artifact, and evidence digests are retained; no case identifiers or feature rows are saved. Results are scoped to the agency database.
  * Access: a human with `second_look:configure` or `second_look:train` may request training; `second_look:configure`, `second_look:read` or `second_look:train` may read aggregate run history.
  */
-import {createHash, randomUUID} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-import type {Db} from '../db/client.js';
-import {q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
-import type {QcRules} from './qc_rules.js';
+import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Db } from "../db/client.js";
+import { q } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import type { QcRules } from "./qc_rules.js";
 import {
   loadLabelledCases,
   type ErrorLabelRule,
   type LabelledSet,
-} from './labelled_cases.js';
+} from "./labelled_cases.js";
 import {
   backtest,
   type BacktestResult,
   type LabelledCase,
-} from './second_look_backtest.js';
-import {fairnessReport, type FairnessReport} from './second_look_fairness.js';
+} from "./second_look_backtest.js";
+import { fairnessReport, type FairnessReport } from "./second_look_fairness.js";
 import {
   evaluateConformalCalibration,
   type CalibrationEvaluation,
-} from './conformal_calibration.js';
-import {learnRules, TRAIN_LIMITS, type ModelCard} from './second_look_train.js';
-import {capacityAnalysis} from './second_look_capacity.js';
-import {publishLearned} from './second_look_publish.js';
+} from "./conformal_calibration.js";
+import {
+  learnRules,
+  TRAIN_LIMITS,
+  type ModelCard,
+} from "./second_look_train.js";
+import { capacityAnalysis } from "./second_look_capacity.js";
+import { publishLearned } from "./second_look_publish.js";
 import {
   indexRules,
   loadDeliveredList,
   packageRoot,
   runningCodeSha256,
   SECOND_LOOK_DIR,
-} from './second_look_rules.js';
-import type {SecondLookSettingsService} from './second_look_settings.js';
-import {DomainError} from './errors.js';
-import {loadPublicHypotheses} from './public_qc_hypotheses.js';
+} from "./second_look_rules.js";
+import type { SecondLookSettingsService } from "./second_look_settings.js";
+import { DomainError } from "./errors.js";
+import { loadPublicHypotheses } from "./public_qc_hypotheses.js";
 import {
   ELEMENT_CODES,
   elementLabel,
   elementOutcomeKnown,
   learnElementRules,
-} from './second_look_elements.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+} from "./second_look_elements.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const STRATA = ['1', '2-3', '4+'] as const;
+const STRATA = ["1", "2-3", "4+"] as const;
 export const TRAINING_PIPELINE_FILES = [
-  'server/domain/second_look_training.ts',
-  'server/domain/labelled_cases.ts',
-  'server/domain/second_look_features.ts',
-  'server/domain/second_look_train.ts',
-  'server/domain/public_qc_hypotheses.ts',
-  'server/domain/bgl_candidate_mining.ts',
-  'server/domain/bgl_rule_normalization.ts',
-  'ml_pipeline/bgl_candidate_mining.py',
-  'uv.lock',
-  'server/domain/second_look_elements.ts',
-  'server/domain/second_look_backtest.ts',
-  'server/domain/second_look_capacity.ts',
-  'server/domain/second_look_fairness.ts',
-  'server/domain/second_look_publish.ts',
-  'server/domain/second_look_rules.ts',
-  'server/domain/qc_rules.ts',
-  'server/domain/calc.ts',
-  'server/iee/case_for_recompute.ts',
-  'shared/wilson.ts',
-  'settings/data/fns-380-1-codes.json',
-  'server/rules/evaluate.ts',
-  'server/rules/expr.ts',
-  'server/rules/ruleset.ts',
+  "server/domain/second_look_training.ts",
+  "server/domain/labelled_cases.ts",
+  "server/domain/second_look_features.ts",
+  "server/domain/second_look_train.ts",
+  "server/domain/public_qc_hypotheses.ts",
+  "server/domain/bgl_candidate_mining.ts",
+  "server/domain/bgl_rule_normalization.ts",
+  "ml_pipeline/bgl_candidate_mining.py",
+  "uv.lock",
+  "server/domain/second_look_elements.ts",
+  "server/domain/second_look_backtest.ts",
+  "server/domain/second_look_capacity.ts",
+  "server/domain/second_look_fairness.ts",
+  "server/domain/second_look_publish.ts",
+  "server/domain/second_look_rules.ts",
+  "server/domain/qc_rules.ts",
+  "server/domain/calc.ts",
+  "server/iee/case_for_recompute.ts",
+  "shared/wilson.ts",
+  "settings/data/fns-380-1-codes.json",
+  "server/rules/evaluate.ts",
+  "server/rules/expr.ts",
+  "server/rules/ruleset.ts",
 ] as const;
 
 function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
-  if (value && typeof value === 'object') {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
     const record = value as Record<string, unknown>;
     return `{${Object.keys(record)
       .sort(comparePaths)
-      .map(key => `${JSON.stringify(key)}:${stableJson(record[key])}`)
-      .join(',')}}`;
+      .map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`)
+      .join(",")}}`;
   }
-  return JSON.stringify(value) ?? 'null';
+  return JSON.stringify(value) ?? "null";
 }
 
 /** Fingerprint the full in-memory feature/label input without retaining case keys or rows. */
@@ -101,7 +105,7 @@ export function trainingInputSha256(
   referencePoolSha256?: string,
 ): string {
   const rows = cases
-    .map(c =>
+    .map((c) =>
       stableJson({
         key: c.key,
         month: c.month,
@@ -114,25 +118,25 @@ export function trainingInputSha256(
       }),
     )
     .sort(comparePaths);
-  return createHash('sha256')
+  return createHash("sha256")
     .update(
       stableJson({
         schemaVersion: 1,
         errorLabel,
         rows,
-        ...(referencePoolSha256 ? {referencePoolSha256} : {}),
+        ...(referencePoolSha256 ? { referencePoolSha256 } : {}),
       }),
     )
-    .digest('hex');
+    .digest("hex");
 }
 
 /** Digest the exact source files used for label construction, training, evaluation, and candidate handling. */
 export function trainingPipelineSha256(root: string = packageRoot()): string {
-  const lines = TRAINING_PIPELINE_FILES.map(file => {
+  const lines = TRAINING_PIPELINE_FILES.map((file) => {
     const bytes = readFileSync(join(root, file));
-    return `${createHash('sha256').update(bytes).digest('hex')}  ${file}\n`;
-  }).join('');
-  return createHash('sha256').update(lines).digest('hex');
+    return `${createHash("sha256").update(bytes).digest("hex")}  ${file}\n`;
+  }).join("");
+  return createHash("sha256").update(lines).digest("hex");
 }
 
 /** Minimum evidence for each chronological slice. These are candidate-generation floors, not approval thresholds. */
@@ -150,23 +154,23 @@ export interface TrainingMetrics {
   nUnavailable: number;
   nUnavailableErrors: number;
   nFlagged: number;
-  flagRate: BacktestResult['flagRate'];
-  baseRate: BacktestResult['baseRate'];
-  precision: BacktestResult['precision'];
-  falseFlagRate: BacktestResult['falseFlagRate'];
-  specificity: BacktestResult['specificity'];
-  confusion: BacktestResult['confusion'];
-  recall: BacktestResult['recall'];
+  flagRate: BacktestResult["flagRate"];
+  baseRate: BacktestResult["baseRate"];
+  precision: BacktestResult["precision"];
+  falseFlagRate: BacktestResult["falseFlagRate"];
+  specificity: BacktestResult["specificity"];
+  confusion: BacktestResult["confusion"];
+  recall: BacktestResult["recall"];
   lift: number | null;
   liftLow: number | null;
   dollarRecall: number | null;
   dollarsPerFlag: number | null;
-  errorDirections: BacktestResult['errorDirections'];
+  errorDirections: BacktestResult["errorDirections"];
 }
 
 export interface TrainingRun {
   id: string;
-  status: 'candidate' | 'no_result' | 'evidence_failed';
+  status: "candidate" | "no_result" | "evidence_failed";
   createdAt: string;
   requestedBy: string;
   candidateFile: string | null;
@@ -176,8 +180,8 @@ export interface TrainingRun {
   scoringCodeSha256: string | null;
   evidenceId: string | null;
   evidencePassed: boolean | null;
-  training: {year: string[]; nCases: number; nErrors: number};
-  validation: {year: string | null; nCases: number; nErrors: number};
+  training: { year: string[]; nCases: number; nErrors: number };
+  validation: { year: string | null; nCases: number; nErrors: number };
   evaluation: {
     year: string | null;
     nCases: number;
@@ -193,7 +197,7 @@ export interface TrainingRun {
     calibration?: CalibrationEvaluation;
     capacity?: ReturnType<typeof capacityAnalysis>;
   };
-  skipped: LabelledSet['skipped'];
+  skipped: LabelledSet["skipped"];
   noResultReason: string | null;
   modelCard: ModelCard | null;
   evidenceFailure: string | null;
@@ -203,7 +207,7 @@ export interface TrainingRun {
 export interface ElementTrainingResult {
   code: string;
   name: string;
-  status: TrainingRun['status'];
+  status: TrainingRun["status"];
   nTrain: number;
   nValidation: number;
   nEvaluation: number;
@@ -221,7 +225,7 @@ export interface ElementTrainingResult {
 interface TrainingRunRow {
   id: string;
   requested_by: string;
-  status: TrainingRun['status'];
+  status: TrainingRun["status"];
   candidate_file: string | null;
   candidate_sha256: string | null;
   input_sha256: string | null;
@@ -229,10 +233,10 @@ interface TrainingRunRow {
   scoring_code_sha256: string | null;
   evidence_id: string | null;
   evidence_passed: boolean | null;
-  training: TrainingRun['training'];
-  validation: TrainingRun['validation'];
-  evaluation: TrainingRun['evaluation'];
-  skipped: LabelledSet['skipped'];
+  training: TrainingRun["training"];
+  validation: TrainingRun["validation"];
+  evaluation: TrainingRun["evaluation"];
+  skipped: LabelledSet["skipped"];
   no_result_reason: string | null;
   model_card: ModelCard | null;
   evidence_failure: string | null;
@@ -263,15 +267,15 @@ const metrics = (r: BacktestResult): TrainingMetrics => ({
 const stratum = (c: LabelledCase): (typeof STRATA)[number] | null => {
   const hh = c.features.HH_size_n;
   if (!hh?.ok) return null;
-  return hh.value <= 1 ? '1' : hh.value <= 3 ? '2-3' : '4+';
+  return hh.value <= 1 ? "1" : hh.value <= 3 ? "2-3" : "4+";
 };
 
 const countErrors = (cases: readonly LabelledCase[]) =>
-  cases.filter(c => c.error).length;
+  cases.filter((c) => c.error).length;
 
 /** Split by complete calendar years so a later case never contributes to an earlier stage. */
 export function splitTrainingYears(cases: readonly LabelledCase[]) {
-  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort(
+  const years = [...new Set(cases.map((c) => c.month.slice(0, 4)))].sort(
     comparePaths,
   );
   if (years.length < 3)
@@ -281,22 +285,26 @@ export function splitTrainingYears(cases: readonly LabelledCase[]) {
       validation: [] as LabelledCase[],
       evaluation: [] as LabelledCase[],
       reason:
-        'At least three distinct sample years with cleared, scoreable SNAP QC reviews are needed for separate training, validation, and untouched evaluation.',
+        "At least three distinct sample years with cleared, scoreable SNAP QC reviews are needed for separate training, validation, and untouched evaluation.",
     };
   const evaluationYear = years.at(-1)!;
   const validationYear = years.at(-2)!;
   const trainYears = years.slice(0, -2);
-  const train = cases.filter(c => trainYears.includes(c.month.slice(0, 4)));
-  const validation = cases.filter(c => c.month.slice(0, 4) === validationYear);
-  const evaluation = cases.filter(c => c.month.slice(0, 4) === evaluationYear);
+  const train = cases.filter((c) => trainYears.includes(c.month.slice(0, 4)));
+  const validation = cases.filter(
+    (c) => c.month.slice(0, 4) === validationYear,
+  );
+  const evaluation = cases.filter(
+    (c) => c.month.slice(0, 4) === evaluationYear,
+  );
   const failures: string[] = [];
   for (const s of STRATA) {
-    const n = train.filter(c => stratum(c) === s).length;
+    const n = train.filter((c) => stratum(c) === s).length;
     if (n < TRAINING_MINIMUMS.trainingPerHouseholdStratum)
       failures.push(
         `training household-size group ${s}: ${n} cases; need ${TRAINING_MINIMUMS.trainingPerHouseholdStratum}`,
       );
-    const v = validation.filter(c => stratum(c) === s).length;
+    const v = validation.filter((c) => stratum(c) === s).length;
     if (v < TRAINING_MINIMUMS.validationPerHouseholdStratum)
       failures.push(
         `validation household-size group ${s}: ${v} cases; need ${TRAINING_MINIMUMS.validationPerHouseholdStratum}`,
@@ -325,7 +333,7 @@ export function splitTrainingYears(cases: readonly LabelledCase[]) {
     train,
     validation,
     evaluation,
-    reason: failures.length ? failures.join('; ') : null,
+    reason: failures.length ? failures.join("; ") : null,
   };
 }
 
@@ -345,13 +353,13 @@ export class SecondLookTrainingService {
 
   async publicReference(p: Principal) {
     if (
-      p.kind !== 'human' ||
-      !this.policy.hasAny(p, ['second_look:train', 'second_look:configure'])
+      p.kind !== "human" ||
+      !this.policy.hasAny(p, ["second_look:train", "second_look:configure"])
     )
       return this.deny(
         p,
-        'second_look.training.reference',
-        'no permission to inspect training references',
+        "second_look.training.reference",
+        "no permission to inspect training references",
       );
     return loadPublicHypotheses().source;
   }
@@ -359,31 +367,31 @@ export class SecondLookTrainingService {
   /** Pre-flight readiness check: counts eligible closed QC reviews by year, household-size stratum, and FNS-380-1 element without mutating state. */
   async readiness(
     p: Principal,
-    input: {fromMonth?: string; toMonth?: string} = {},
+    input: { fromMonth?: string; toMonth?: string } = {},
   ) {
     if (
-      p.kind !== 'human' ||
+      p.kind !== "human" ||
       !this.policy.hasAny(p, [
-        'second_look:train',
-        'second_look:configure',
-        'second_look:read',
+        "second_look:train",
+        "second_look:configure",
+        "second_look:read",
       ])
     )
       return this.deny(
         p,
-        'second_look.training.readiness',
-        'no permission to inspect training readiness',
+        "second_look.training.readiness",
+        "no permission to inspect training readiness",
       );
     if (
       (input.fromMonth && !MONTH.test(input.fromMonth)) ||
       (input.toMonth && !MONTH.test(input.toMonth))
     )
       throw new DomainError(
-        'bad_month',
-        'fromMonth and toMonth must be YYYY-MM.',
+        "bad_month",
+        "fromMonth and toMonth must be YYYY-MM.",
         400,
       );
-    const errorLabel = this.cfg.qcSafeguards?.errorLabel ?? 'fns';
+    const errorLabel = this.cfg.qcSafeguards?.errorLabel ?? "fns";
     const labelled = await this.load(this.db, this.cfg.agencyId, this.qc, {
       fromMonth: input.fromMonth,
       toMonth: input.toMonth,
@@ -391,25 +399,25 @@ export class SecondLookTrainingService {
       releasedOnly: this.policy.postTransmissionOnly(p),
     });
     const split = splitTrainingYears(labelled.cases);
-    const years = [...new Set(labelled.cases.map(c => c.month.slice(0, 4)))]
+    const years = [...new Set(labelled.cases.map((c) => c.month.slice(0, 4)))]
       .sort(comparePaths)
-      .map(year => {
-        const rows = labelled.cases.filter(c => c.month.slice(0, 4) === year);
+      .map((year) => {
+        const rows = labelled.cases.filter((c) => c.month.slice(0, 4) === year);
         return {
           year,
           nCases: rows.length,
           nErrors: countErrors(rows),
           strata: {
-            '1': rows.filter(c => stratum(c) === '1').length,
-            '2-3': rows.filter(c => stratum(c) === '2-3').length,
-            '4+': rows.filter(c => stratum(c) === '4+').length,
+            "1": rows.filter((c) => stratum(c) === "1").length,
+            "2-3": rows.filter((c) => stratum(c) === "2-3").length,
+            "4+": rows.filter((c) => stratum(c) === "4+").length,
           },
         };
       });
     const knownElementCases = labelled.cases.filter(elementOutcomeKnown);
-    const elementSummary = ELEMENT_CODES.map(el => {
+    const elementSummary = ELEMENT_CODES.map((el) => {
       const errors = knownElementCases.filter(
-        c => elementLabel(c, el.code).error,
+        (c) => elementLabel(c, el.code).error,
       ).length;
       return {
         code: el.code,
@@ -419,11 +427,11 @@ export class SecondLookTrainingService {
       };
     });
     const elementsWithErrors = elementSummary
-      .filter(e => e.nErrors > 0)
+      .filter((e) => e.nErrors > 0)
       .sort((a, b) => b.nErrors - a.nErrors);
     return {
       ready: !split.reason,
-      missingRequirements: split.reason ? split.reason.split('; ') : [],
+      missingRequirements: split.reason ? split.reason.split("; ") : [],
       totalEligibleCases: labelled.cases.length,
       totalErrors: countErrors(labelled.cases),
       years,
@@ -449,33 +457,33 @@ export class SecondLookTrainingService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'second_look_training',
-      outcome: 'deny',
-      detail: {reason: why},
+      resourceType: "second_look_training",
+      outcome: "deny",
+      detail: { reason: why },
     });
-    throw new DomainError('forbidden', why, 403);
+    throw new DomainError("forbidden", why, 403);
   }
 
   async list(p: Principal): Promise<TrainingRun[]> {
     if (
-      p.kind !== 'human' ||
+      p.kind !== "human" ||
       !this.policy.hasAny(p, [
-        'second_look:configure',
-        'second_look:read',
-        'second_look:train',
+        "second_look:configure",
+        "second_look:read",
+        "second_look:train",
       ])
     )
       return this.deny(
         p,
-        'second_look.training.list',
-        'no permission to view SNAP QC review-prioritization training results',
+        "second_look.training.list",
+        "no permission to view SNAP QC review-prioritization training results",
       );
     const rows = await q<TrainingRunRow>(
       this.db,
-      'SELECT id, requested_by, status, candidate_file, candidate_sha256, input_sha256, training_code_sha256, scoring_code_sha256, evidence_id, evidence_passed, training, validation, evaluation, skipped, no_result_reason, model_card, evidence_failure, created_at, elements FROM second_look_training_runs WHERE agency_id=$1 ORDER BY created_at DESC, id DESC LIMIT 100',
+      "SELECT id, requested_by, status, candidate_file, candidate_sha256, input_sha256, training_code_sha256, scoring_code_sha256, evidence_id, evidence_passed, training, validation, evaluation, skipped, no_result_reason, model_card, evidence_failure, created_at, elements FROM second_look_training_runs WHERE agency_id=$1 ORDER BY created_at DESC, id DESC LIMIT 100",
       [this.cfg.agencyId],
     );
-    return rows.map(r => ({
+    return rows.map((r) => ({
       id: r.id,
       status: r.status,
       createdAt: new Date(r.created_at).toISOString(),
@@ -507,13 +515,13 @@ export class SecondLookTrainingService {
     } = {},
   ): Promise<TrainingRun> {
     if (
-      p.kind !== 'human' ||
-      !this.policy.hasAny(p, ['second_look:train', 'second_look:configure'])
+      p.kind !== "human" ||
+      !this.policy.hasAny(p, ["second_look:train", "second_look:configure"])
     )
       return this.deny(
         p,
-        'second_look.training.request',
-        'no permission to request SNAP QC review-prioritization training',
+        "second_look.training.request",
+        "no permission to request SNAP QC review-prioritization training",
       );
     if (
       (input.fromMonth !== undefined && !MONTH.test(input.fromMonth)) ||
@@ -521,15 +529,15 @@ export class SecondLookTrainingService {
       (input.fromMonth && input.toMonth && input.fromMonth > input.toMonth)
     )
       throw new DomainError(
-        'bad_training_period',
-        'Training dates must be valid YYYY-MM sample months, with the start no later than the end.',
+        "bad_training_period",
+        "Training dates must be valid YYYY-MM sample months, with the start no later than the end.",
         400,
       );
     const reference = input.includePublicReference
       ? loadPublicHypotheses()
       : undefined;
     const id = randomUUID();
-    const errorLabel = this.cfg.qcSafeguards?.errorLabel ?? 'fns';
+    const errorLabel = this.cfg.qcSafeguards?.errorLabel ?? "fns";
     const labelled = await this.load(this.db, this.cfg.agencyId, this.qc, {
       fromMonth: input.fromMonth,
       toMonth: input.toMonth,
@@ -547,7 +555,7 @@ export class SecondLookTrainingService {
     if (split.reason || !split.train.length || !split.validation.length) {
       const reason =
         split.reason ??
-        'The closed-review set did not contain enough scoreable cases to train and validate a candidate.';
+        "The closed-review set did not contain enough scoreable cases to train and validate a candidate.";
       return this.saveNoResult(
         p,
         id,
@@ -564,22 +572,22 @@ export class SecondLookTrainingService {
     const trained = await learnRules({
       train: split.train,
       validation: split.validation,
-      provenance: 'real',
+      provenance: "real",
       z: this.cfg.qcSafeguards?.ruleZ,
       additionalCandidates: reference?.templates,
       referencePool: reference?.source,
       targetDefinition: {
         id: errorLabel,
         definition:
-          errorLabel === 'fns'
-            ? 'Independent closed random SNAP QC outcome under the configured FNS tolerance; unresolved or disputed outcomes and targeted extra-check cases are excluded.'
-            : 'Any independently recorded variance on eligible closed random SNAP QC reviews; not an official payment-error rate.',
+          errorLabel === "fns"
+            ? "Independent closed random SNAP QC outcome under the configured FNS tolerance; unresolved or disputed outcomes and targeted extra-check cases are excluded."
+            : "Any independently recorded variance on eligible closed random SNAP QC reviews; not an official payment-error rate.",
       },
     });
     if (!trained.list.rules.length) {
       const reason =
-        trained.card.warnings.find(w => w.startsWith('No rule passed')) ??
-        'No rule passed the false-discovery check and later-year validation.';
+        trained.card.warnings.find((w) => w.startsWith("No rule passed")) ??
+        "No rule passed the false-discovery check and later-year validation.";
       return this.saveNoResult(
         p,
         id,
@@ -594,7 +602,7 @@ export class SecondLookTrainingService {
       );
     }
 
-    const file = `learned_run_${id.replaceAll('-', '')}.csv`;
+    const file = `learned_run_${id.replaceAll("-", "")}.csv`;
     let published: ReturnType<typeof publishLearned>;
     let list: ReturnType<typeof loadDeliveredList>;
     try {
@@ -606,24 +614,24 @@ export class SecondLookTrainingService {
         id,
         labelled,
         split,
-        'Candidate publication or artifact verification failed. No model was activated or replaced; review this failed run before retrying.',
+        "Candidate publication or artifact verification failed. No model was activated or replaced; review this failed run before retrying.",
         inputSha256,
         trainingCodeSha256,
         scoringCodeSha256,
         elements,
         trained.card,
-        'evidence_failed',
+        "evidence_failed",
       );
     }
-    const evalIndex = indexRules(list, ['core']);
+    const evalIndex = indexRules(list, ["core"]);
     const evalBacktest = backtest(split.evaluation, evalIndex);
     const evaluationFairness = fairnessReport(
       split.evaluation,
       evalIndex,
-      'household',
+      "household",
     );
     const current = await this.settings.current();
-    let approvedBaseline: TrainingRun['evaluation']['approvedBaseline'] = null;
+    let approvedBaseline: TrainingRun["evaluation"]["approvedBaseline"] = null;
     if (current?.enabled) {
       try {
         const baselineList = loadDeliveredList(this.dir, current.listFile);
@@ -645,30 +653,32 @@ export class SecondLookTrainingService {
     try {
       const evidence = await this.settings.evidence.prepareForTraining(p, {
         listFile: file,
-        roles: 'core',
+        roles: "core",
         cases: split.evaluation,
-        groupName: 'household',
+        groupName: "household",
         attestRandomSample: true,
       });
       evidenceId = evidence.id;
       evidencePassed = evidence.pass;
       if (!evidence.pass)
         evidenceFailure = evidence.gates
-          .filter(g => !g.pass)
-          .map(g => g.detail)
-          .join('; ');
+          .filter((g) => !g.pass)
+          .map((g) => g.detail)
+          .join("; ");
     } catch (e) {
       evidenceFailure =
         e instanceof DomainError
           ? e.message.slice(0, 500)
-          : 'The existing evidence checks could not be completed. Ask an administrator to review the server logs.';
+          : "The existing evidence checks could not be completed. Ask an administrator to review the server logs.";
     }
     const groupDimensions = [
       ...new Set(
-        split.evaluation.flatMap(c => (c.groups ? Object.keys(c.groups) : [])),
+        split.evaluation.flatMap((c) =>
+          c.groups ? Object.keys(c.groups) : [],
+        ),
       ),
     ].sort(comparePaths);
-    const fairnessAll = groupDimensions.map(dim =>
+    const fairnessAll = groupDimensions.map((dim) =>
       fairnessReport(split.evaluation, evalIndex, dim),
     );
     // Split the untouched evaluation cohort into disjoint calibration and test halves so conformal calibration never reuses validation labels seen by learnRules.
@@ -690,14 +700,14 @@ export class SecondLookTrainingService {
       capacity: capacityAnalysis(split.evaluation, list),
     };
     await this.db.query(
-      'INSERT INTO second_look_training_runs (id, agency_id, requested_by, status, candidate_file, candidate_sha256, input_sha256, training_code_sha256, scoring_code_sha256, evidence_id, evidence_passed, training, validation, evaluation, skipped, model_card, evidence_failure, elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)',
+      "INSERT INTO second_look_training_runs (id, agency_id, requested_by, status, candidate_file, candidate_sha256, input_sha256, training_code_sha256, scoring_code_sha256, evidence_id, evidence_passed, training, validation, evaluation, skipped, model_card, evidence_failure, elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)",
       [
         id,
         this.cfg.agencyId,
         p.id,
         evidenceFailure || evidencePassed === false
-          ? 'evidence_failed'
-          : 'candidate',
+          ? "evidence_failed"
+          : "candidate",
         file,
         published.csvSha256,
         inputSha256,
@@ -725,15 +735,15 @@ export class SecondLookTrainingService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'second_look.training.request',
-      resourceType: 'second_look_training',
+      action: "second_look.training.request",
+      resourceType: "second_look_training",
       resourceId: id,
-      outcome: 'success',
+      outcome: "success",
       detail: {
         status:
           evidenceFailure || evidencePassed === false
-            ? 'evidence_failed'
-            : 'candidate',
+            ? "evidence_failed"
+            : "candidate",
         file,
         sha256: published.csvSha256,
         inputSha256,
@@ -751,8 +761,8 @@ export class SecondLookTrainingService {
       id,
       status:
         evidenceFailure || evidencePassed === false
-          ? 'evidence_failed'
-          : 'candidate',
+          ? "evidence_failed"
+          : "candidate",
       createdAt: new Date().toISOString(),
       requestedBy: p.id,
       candidateFile: file,
@@ -792,29 +802,29 @@ export class SecondLookTrainingService {
     scoringCodeSha256: string,
     elements: ElementTrainingResult[],
     card: ModelCard | null = null,
-    status: 'no_result' | 'evidence_failed' = 'no_result',
+    status: "no_result" | "evidence_failed" = "no_result",
   ): Promise<TrainingRun> {
-    const years = new Set(labelled.cases.map(c => c.month.slice(0, 4)));
+    const years = new Set(labelled.cases.map((c) => c.month.slice(0, 4)));
     const yearCounts = [...years].sort(comparePaths);
     const nErrors = countErrors(labelled.cases);
     const trainYears = split.trainYears ?? yearCounts;
     const trainCount =
-      'train' in split ? split.train.length : labelled.cases.length;
+      "train" in split ? split.train.length : labelled.cases.length;
     const training = {
       year: trainYears,
       nCases: trainCount,
-      nErrors: 'train' in split ? countErrors(split.train) : nErrors,
+      nErrors: "train" in split ? countErrors(split.train) : nErrors,
     };
     const validation =
-      'validationYear' in split
+      "validationYear" in split
         ? {
             year: split.validationYear ?? null,
             nCases: split.validation.length,
             nErrors: countErrors(split.validation),
           }
-        : {year: null, nCases: 0, nErrors: 0};
+        : { year: null, nCases: 0, nErrors: 0 };
     const evaluation =
-      'evaluationYear' in split
+      "evaluationYear" in split
         ? {
             year: split.evaluationYear ?? null,
             nCases: split.evaluation.length,
@@ -832,7 +842,7 @@ export class SecondLookTrainingService {
             fairness: null,
           };
     await this.db.query(
-      'INSERT INTO second_look_training_runs (id, agency_id, requested_by, status, input_sha256, training_code_sha256, scoring_code_sha256, training, validation, evaluation, skipped, no_result_reason, model_card, elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
+      "INSERT INTO second_look_training_runs (id, agency_id, requested_by, status, input_sha256, training_code_sha256, scoring_code_sha256, training, validation, evaluation, skipped, no_result_reason, model_card, elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
       [
         id,
         this.cfg.agencyId,
@@ -853,10 +863,10 @@ export class SecondLookTrainingService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'second_look.training.request',
-      resourceType: 'second_look_training',
+      action: "second_look.training.request",
+      resourceType: "second_look_training",
       resourceId: id,
-      outcome: 'success',
+      outcome: "success",
       detail: {
         status,
         cases: labelled.cases.length,
@@ -897,23 +907,23 @@ export class SecondLookTrainingService {
     const model = await learnElementRules({
       train: split.train,
       validation: split.validation,
-      provenance: 'real',
+      provenance: "real",
       minimumZ: this.cfg.qcSafeguards?.ruleZ,
       additionalCandidates: reference?.templates,
       referencePool: reference?.source,
     });
     const results: ElementTrainingResult[] = [];
-    for (const {code, name} of ELEMENT_CODES) {
+    for (const { code, name } of ELEMENT_CODES) {
       const target = (c: LabelledCase) => elementLabel(c, code);
       const evaluation = split.evaluation
         .filter(elementOutcomeKnown)
         .map(target);
       const errors = countErrors(evaluation);
-      const learned = model.results.find(r => r.code === code)!;
+      const learned = model.results.find((r) => r.code === code)!;
       const result: ElementTrainingResult = {
         code,
         name,
-        status: 'no_result',
+        status: "no_result",
         nTrain: learned.nTrain,
         nValidation: learned.nLater,
         nEvaluation: evaluation.length,
@@ -923,7 +933,7 @@ export class SecondLookTrainingService {
           ...split.train,
           ...split.validation,
           ...split.evaluation,
-        ].filter(c => !elementOutcomeKnown(c)).length,
+        ].filter((c) => !elementOutcomeKnown(c)).length,
         candidateFile: null,
         candidateSha256: null,
         evidenceId: null,
@@ -939,7 +949,7 @@ export class SecondLookTrainingService {
         ) {
           result.reason = `Untouched evaluation has ${errors} element errors and ${evaluation.length - errors} non-errors; need at least ${TRAINING_MINIMUMS.evaluationErrors} of each.`;
         } else {
-          const file = `learned_el${code}_${id.replaceAll('-', '')}.csv`;
+          const file = `learned_el${code}_${id.replaceAll("-", "")}.csv`;
           try {
             const published = publishLearned(this.dir, file, trained, code);
             result.candidateFile = file;
@@ -948,8 +958,8 @@ export class SecondLookTrainingService {
               backtest(
                 evaluation,
                 indexRules(loadDeliveredList(this.dir, file), [
-                  'core',
-                  'buffer',
+                  "core",
+                  "buffer",
                 ]),
               ),
             );
@@ -957,27 +967,27 @@ export class SecondLookTrainingService {
               p,
               {
                 listFile: file,
-                roles: 'core,buffer',
+                roles: "core,buffer",
                 cases: split.evaluation,
-                groupName: 'household',
+                groupName: "household",
                 attestRandomSample: true,
               },
             );
             result.evidenceId = evidence.id;
             result.evidencePassed = evidence.pass;
-            result.status = evidence.pass ? 'candidate' : 'evidence_failed';
+            result.status = evidence.pass ? "candidate" : "evidence_failed";
             result.reason = evidence.pass
-              ? 'Candidate ready for human review; not active.'
+              ? "Candidate ready for human review; not active."
               : evidence.gates
-                  .filter(g => !g.pass)
-                  .map(g => `${g.id}: ${g.detail}`)
-                  .join('; ');
+                  .filter((g) => !g.pass)
+                  .map((g) => `${g.id}: ${g.detail}`)
+                  .join("; ");
           } catch (e) {
-            result.status = 'evidence_failed';
+            result.status = "evidence_failed";
             result.reason =
               e instanceof DomainError
                 ? e.message
-                : 'Candidate publication, artifact verification or evidence preparation failed; no model was activated or replaced.';
+                : "Candidate publication, artifact verification or evidence preparation failed; no model was activated or replaced.";
           }
         }
       }

@@ -1,5 +1,5 @@
 ---
-description: 'States what 7 CFR 277.18 says about federal funding, software ownership and security reviews, and how the platform stands against the commercial software test.'
+description: "States what 7 CFR 277.18 says about federal funding, software ownership and security reviews, and how the platform stands against the commercial software test."
 ---
 
 # Ownership, license and the commercial software position

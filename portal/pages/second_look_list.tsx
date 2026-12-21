@@ -9,12 +9,12 @@
  * Data handled: Case numbers and decisions on the work list; counts, rates, list names, user ids and reasons elsewhere. Impact-upload files use opaque keys, QC labels, assignments, and operational measures for one request; the server stores digests and aggregates, not case rows.
  * Access: Open the page with second_look:work, second_look:read, second_look:run or second_look:configure. Deciding a case needs second_look:work; starting a run needs second_look:run; proposing a change or preparing evidence needs second_look:configure; approving a change needs the QC director (qc_director) with step-up. The server checks the same permissions.
  */
-import {useMemo, useState} from 'react';
-import {toast} from 'sonner';
-import {ApiError, api, has, fmtD, fmtM, S, roleName} from '@/lib/api';
-import {useApi, useStepUp, useUrlTab} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { ApiError, api, has, fmtD, fmtM, S, roleName } from "@/lib/api";
+import { useApi, useStepUp, useUrlTab } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -23,7 +23,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   Actions,
   AreaField,
@@ -32,7 +32,7 @@ import {
   Form,
   PickField,
   useCheck,
-} from '@/components/app/form';
+} from "@/components/app/form";
 import {
   Banner,
   Chip,
@@ -42,16 +42,16 @@ import {
   PageHead,
   Panel,
   Stat,
-} from '@/components/app/bits';
-import {listLabel} from '@/pages/second_look_case_panel';
-import {MonthField} from '@/components/app/month_field';
+} from "@/components/app/bits";
+import { listLabel } from "@/pages/second_look_case_panel";
+import { MonthField } from "@/components/app/month_field";
 import {
   ElementTrainingResults,
   type CandidateReview,
-} from '@/components/app/element_training_results';
-import type {ElementTrainingResult} from '@/lib/predictive_contracts';
-import {ModelMonitoring} from '@/components/app/model_monitoring';
-import {PilotImpact} from '@/components/app/pilot_impact';
+} from "@/components/app/element_training_results";
+import type { ElementTrainingResult } from "@/lib/predictive_contracts";
+import { ModelMonitoring } from "@/components/app/model_monitoring";
+import { PilotImpact } from "@/components/app/pilot_impact";
 
 interface Interval {
   estimate: number | null;
@@ -80,7 +80,7 @@ interface Back {
   liftLow: number | null;
   dollarRecall: number | null;
   errorDirections?: Record<
-    'over' | 'under' | 'ineligible' | 'unknown',
+    "over" | "under" | "ineligible" | "unknown",
     {
       errors: number;
       flaggedErrors: number;
@@ -149,7 +149,7 @@ interface SettingsView {
     rolesText: string;
   } | null;
   changes: Change[];
-  elements: Record<string, NonNullable<SettingsView['current']>>;
+  elements: Record<string, NonNullable<SettingsView["current"]>>;
 }
 interface TrainingMetrics {
   nCases: number;
@@ -173,7 +173,7 @@ interface TrainingMetrics {
   liftLow: number | null;
   dollarRecall: number | null;
   dollarsPerFlag: number | null;
-  errorDirections: NonNullable<Back['errorDirections']>;
+  errorDirections: NonNullable<Back["errorDirections"]>;
 }
 interface CapacityAnalysis {
   method: string;
@@ -181,7 +181,7 @@ interface CapacityAnalysis {
   denominator: number;
   months: string[];
   unavailable: number;
-  baseline: {method: string; errorShare: Interval};
+  baseline: { method: string; errorShare: Interval };
   uncertainty: string;
   sweeps: {
     share: number;
@@ -199,12 +199,12 @@ interface CapacityAnalysis {
       note: string;
     };
   }[];
-  calibration: {note: string};
-  impact: {note: string};
+  calibration: { note: string };
+  impact: { note: string };
 }
 interface TrainingRun {
   id: string;
-  status: 'candidate' | 'no_result' | 'evidence_failed';
+  status: "candidate" | "no_result" | "evidence_failed";
   createdAt: string;
   candidateFile: string | null;
   candidateSha256: string | null;
@@ -213,8 +213,8 @@ interface TrainingRun {
   scoringCodeSha256: string | null;
   evidenceId: string | null;
   evidencePassed: boolean | null;
-  training: {year: string[]; nCases: number; nErrors: number};
-  validation: {year: string | null; nCases: number; nErrors: number};
+  training: { year: string[]; nCases: number; nErrors: number };
+  validation: { year: string | null; nCases: number; nErrors: number };
   evaluation: {
     year: string | null;
     nCases: number;
@@ -234,8 +234,8 @@ interface TrainingRun {
   elements: ElementTrainingResult[];
   modelCard?: {
     referencePool?: PublicReferenceSource;
-    confidenceBound?: {method: string; z: number};
-    targetDefinition?: {id: string; definition: string};
+    confidenceBound?: { method: string; z: number };
+    targetDefinition?: { id: string; definition: string };
   };
 }
 interface PublicReferenceSource {
@@ -294,55 +294,55 @@ interface Report {
 }
 
 const pct = (x: number | null | undefined, d = 1) =>
-  x === null || x === undefined ? 'No data' : `${(x * 100).toFixed(d)}%`;
+  x === null || x === undefined ? "No data" : `${(x * 100).toFixed(d)}%`;
 const ci = (i: Interval) =>
   i.estimate === null
-    ? 'No data'
+    ? "No data"
     : `${pct(i.estimate)} (95% sample interval: ${pct(i.low)}–${pct(i.high)})`;
 const WORDS: Record<string, string> = {
-  proposed: 'Waiting for director approval',
-  active: 'In force',
-  superseded: 'No longer in force',
-  rejected: 'Rejected',
-  withdrawn: 'Withdrawn',
+  proposed: "Waiting for director approval",
+  active: "In force",
+  superseded: "No longer in force",
+  rejected: "Rejected",
+  withdrawn: "Withdrawn",
 };
-const TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = {
-  proposed: 'warn',
-  active: 'ok',
-  superseded: 'neutral',
-  rejected: 'bad',
-  withdrawn: 'neutral',
+const TONE: Record<string, "ok" | "warn" | "bad" | "neutral"> = {
+  proposed: "warn",
+  active: "ok",
+  superseded: "neutral",
+  rejected: "bad",
+  withdrawn: "neutral",
 };
 const DISP: Record<string, string> = {
-  reviewed_no_issue: 'Checked, no change needed',
-  reviewed_corrected: 'Checked and fixed',
-  not_reviewed: 'Not checked',
+  reviewed_no_issue: "Checked, no change needed",
+  reviewed_corrected: "Checked and fixed",
+  not_reviewed: "Not checked",
 };
 const err = (e: unknown) => toast.error((e as ApiError).message);
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** The two choices for which rules a list uses, with what each one means. */
-const ROLES: {value: string; label: string; desc: string}[] = [
+const ROLES: { value: string; label: string; desc: string }[] = [
   {
-    value: 'core',
-    label: 'Core rules',
-    desc: 'Only the main rules. They pick the cases to look at.',
+    value: "core",
+    label: "Core rules",
+    desc: "Only the main rules. They pick the cases to look at.",
   },
   {
-    value: 'core,buffer',
-    label: 'Core and buffer rules',
-    desc: 'Adds the backup (buffer) rules, which can stand in for a core rule.',
+    value: "core,buffer",
+    label: "Core and buffer rules",
+    desc: "Adds the backup (buffer) rules, which can stand in for a core rule.",
   },
 ];
 const roleWords = (r: string) =>
-  r === 'core' ? 'core rules' : 'core and buffer rules';
+  r === "core" ? "core rules" : "core and buffer rules";
 /** Plain names for the checks a rule list must pass before it can be turned on. */
 const GATE: Record<string, string> = {
-  sample: 'Enough cases',
-  accuracy: 'Finds more errors than chance',
-  availability: 'Most cases could be scored',
-  holdout: 'Tested on a year it was not built on',
-  health: 'The live list is working',
-  separation: 'A different person approves',
+  sample: "Enough cases",
+  accuracy: "Finds more errors than chance",
+  availability: "Most cases could be scored",
+  holdout: "Tested on a year it was not built on",
+  health: "The live list is working",
+  separation: "A different person approves",
 };
 /** The hint under every reason box: the rule and a running count, so the person sees how far they are. */
 const reasonHint = (s: string) =>
@@ -351,20 +351,20 @@ const reasonHint = (s: string) =>
 const SAMPLE_CASES = JSON.stringify(
   [
     {
-      key: 'case-001',
-      month: '2025-03',
+      key: "case-001",
+      month: "2025-03",
       error: true,
       errorDollars: 42,
-      features: {HH_size_n: {ok: true, value: 3}},
-      groups: {household: 'With children'},
+      features: { HH_size_n: { ok: true, value: 3 } },
+      groups: { household: "With children" },
     },
     {
-      key: 'case-002',
-      month: '2025-03',
+      key: "case-002",
+      month: "2025-03",
       error: false,
       errorDollars: 0,
-      features: {HH_size_n: {ok: false, needs: ['household size']}},
-      groups: {household: 'No children'},
+      features: { HH_size_n: { ok: false, needs: ["household size"] } },
+      groups: { household: "No children" },
     },
   ],
   null,
@@ -387,7 +387,7 @@ function ReviewerGuidance() {
   );
 }
 
-function Backtest({b, label}: {b: Back; label: string}) {
+function Backtest({ b, label }: { b: Back; label: string }) {
   return (
     <div className="mt-2">
       <div className="text-sm font-semibold">{label}</div>
@@ -418,7 +418,7 @@ function Backtest({b, label}: {b: Back; label: string}) {
           <div className="flex justify-between gap-3">
             <dt>False flags among non-error cases</dt>
             <dd>
-              {b.confusion?.falsePositive ?? 'Not recorded'} ·{' '}
+              {b.confusion?.falsePositive ?? "Not recorded"} ·{" "}
               {ci(b.falseFlagRate)}
             </dd>
           </div>
@@ -433,8 +433,8 @@ function Backtest({b, label}: {b: Back; label: string}) {
           <dt>How much more often flagged cases had errors</dt>
           <dd>
             {b.lift === null
-              ? 'No data'
-              : `${b.lift.toFixed(1)} times as often as all scored cases${b.liftLow === null ? '' : ` (probably at least ${b.liftLow.toFixed(1)} times)`}`}
+              ? "No data"
+              : `${b.lift.toFixed(1)} times as often as all scored cases${b.liftLow === null ? "" : ` (probably at least ${b.liftLow.toFixed(1)} times)`}`}
           </dd>
         </div>
         <div className="flex justify-between gap-3">
@@ -478,17 +478,17 @@ function Backtest({b, label}: {b: Back; label: string}) {
   );
 }
 
-function EvidenceCard({e}: {e: Evidence}) {
+function EvidenceCard({ e }: { e: Evidence }) {
   return (
     <li className="min-w-0 py-3 text-sm wrap-anywhere">
       <div className="font-semibold wrap-anywhere">
-        {listLabel(e.listFile)}{' '}
+        {listLabel(e.listFile)}{" "}
         <span className="font-normal text-muted-foreground">
           · {roleWords(e.roles)}
         </span>
       </div>
       <div className="text-xs text-muted-foreground">
-        {e.nCases} past cases · prepared {fmtD(e.preparedAt)} by{' '}
+        {e.nCases} past cases · prepared {fmtD(e.preparedAt)} by{" "}
         {e.preparedByName ?? e.preparedBy}
       </div>
       <details className="mt-1">
@@ -509,7 +509,7 @@ function EvidenceCard({e}: {e: Evidence}) {
   );
 }
 
-function FairnessSummary({fair}: {fair: Fair}) {
+function FairnessSummary({ fair }: { fair: Fair }) {
   return (
     <div className="mt-3">
       <div className="font-semibold">Groups by {fair.groupName}</div>
@@ -536,13 +536,13 @@ function FairnessSummary({fair}: {fair: Fair}) {
             </tr>
           </thead>
           <tbody>
-            {fair.rows.map(r => (
+            {fair.rows.map((r) => (
               <tr key={r.group} className="border-t">
                 <td className="py-1 pr-3">
                   {r.group}
-                  {r.status === 'insufficient_data'
-                    ? ' (too few to compare)'
-                    : ''}
+                  {r.status === "insufficient_data"
+                    ? " (too few to compare)"
+                    : ""}
                 </td>
                 <td className="pr-3">{r.n}</td>
                 <td className="pr-3">{ci(r.falseFlagRate)}</td>
@@ -556,7 +556,7 @@ function FairnessSummary({fair}: {fair: Fair}) {
           </tbody>
         </table>
       </div>
-      {fair.findings.map(f => (
+      {fair.findings.map((f) => (
         <p key={f} className="mt-1 text-xs">
           {f}
         </p>
@@ -565,7 +565,7 @@ function FairnessSummary({fair}: {fair: Fair}) {
   );
 }
 
-function ReviewCapacityAnalysis({analysis}: {analysis: CapacityAnalysis}) {
+function ReviewCapacityAnalysis({ analysis }: { analysis: CapacityAnalysis }) {
   return (
     <details className="mt-3 rounded border p-3">
       <summary className="min-h-11 cursor-pointer py-2 font-semibold">
@@ -588,8 +588,8 @@ function ReviewCapacityAnalysis({analysis}: {analysis: CapacityAnalysis}) {
           <dt className="font-semibold">Source months</dt>
           <dd className="break-words">
             {analysis.months.length
-              ? analysis.months.join(', ')
-              : 'Not recorded'}
+              ? analysis.months.join(", ")
+              : "Not recorded"}
           </dd>
         </div>
         <div className="min-w-0">
@@ -605,7 +605,7 @@ function ReviewCapacityAnalysis({analysis}: {analysis: CapacityAnalysis}) {
         <div className="min-w-0 sm:col-span-2">
           <dt className="font-semibold">Random-review baseline</dt>
           <dd className="break-words">
-            {analysis.baseline.method}; error share{' '}
+            {analysis.baseline.method}; error share{" "}
             {ci(analysis.baseline.errorShare)}
           </dd>
         </div>
@@ -654,7 +654,7 @@ function ReviewCapacityAnalysis({analysis}: {analysis: CapacityAnalysis}) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {analysis.sweeps.map(sweep => (
+          {analysis.sweeps.map((sweep) => (
             <TableRow key={sweep.share}>
               <TableCell className="py-2 pr-3">{pct(sweep.share)}</TableCell>
               <TableCell className="pr-3">{sweep.capacity}</TableCell>
@@ -669,8 +669,8 @@ function ReviewCapacityAnalysis({analysis}: {analysis: CapacityAnalysis}) {
               <TableCell className="pr-3">{sweep.missedErrors}</TableCell>
               <TableCell className="pr-3">
                 {sweep.randomExpectedErrors === null
-                  ? 'No data'
-                  : sweep.randomExpectedErrors.toLocaleString('en-US', {
+                  ? "No data"
+                  : sweep.randomExpectedErrors.toLocaleString("en-US", {
                       maximumFractionDigits: 1,
                     })}
               </TableCell>
@@ -683,9 +683,9 @@ function ReviewCapacityAnalysis({analysis}: {analysis: CapacityAnalysis}) {
         </TableBody>
       </Table>
       <p className="mt-3 text-sm">
-        <b>Excluded-workload note:</b>{' '}
+        <b>Excluded-workload note:</b>{" "}
         {analysis.sweeps[0]?.exclusion.note ??
-          'No capacity shares were recorded.'}
+          "No capacity shares were recorded."}
       </p>
       <div className="mt-3 space-y-2 text-sm">
         <p className="break-words">
@@ -700,55 +700,55 @@ function ReviewCapacityAnalysis({analysis}: {analysis: CapacityAnalysis}) {
 }
 
 function WorkTab() {
-  const runs = useApi<Run[]>('/api/second-look/runs');
-  const [runId, setRunId] = useState('');
-  const [month, setMonth] = useState('');
+  const runs = useApi<Run[]>("/api/second-look/runs");
+  const [runId, setRunId] = useState("");
+  const [month, setMonth] = useState("");
   const [reason, setReason] = useState<Record<string, string>>({});
   const [pick, setPick] = useState<Record<string, string>>({});
-  const canAssign = has('second_look:work') && has('case:assign');
-  const reviewers = useApi<{id: string; name: string}[]>(
-    canAssign ? '/api/second-look/reviewers' : null,
+  const canAssign = has("second_look:work") && has("case:assign");
+  const reviewers = useApi<{ id: string; name: string }[]>(
+    canAssign ? "/api/second-look/reviewers" : null,
   );
-  const id = runId || (runs.data?.[0]?.id ?? '');
+  const id = runId || (runs.data?.[0]?.id ?? "");
   const work = useApi<Item[]>(id ? `/api/second-look/runs/${id}/work` : null, [
     id,
   ]);
   const report = useApi<Report>(
-    id && has('second_look:read') ? `/api/second-look/runs/${id}/report` : null,
+    id && has("second_look:read") ? `/api/second-look/runs/${id}/report` : null,
     [id],
   );
   const rchk = useCheck([
     [
-      'month',
+      "month",
       MONTH.test(month.trim()),
-      'Choose the sample month and enter its 4-digit year',
+      "Choose the sample month and enter its 4-digit year",
     ],
   ]);
   if (runs.loading) return <Loading />;
   if (runs.error) return <ErrorBox e={runs.error} />;
   const start = rchk.submit(async () => {
     try {
-      await api('POST', '/api/second-look/runs', {sampleMonth: month.trim()});
-      toast.success('Run finished');
-      setRunId('');
+      await api("POST", "/api/second-look/runs", { sampleMonth: month.trim() });
+      toast.success("Run finished");
+      setRunId("");
       void runs.reload();
     } catch (e) {
       err(e);
     }
   });
   const decide = async (it: Item, disposition: string) => {
-    const why = (reason[it.predictionId] ?? '').trim();
-    if (disposition === 'not_reviewed' && why.length < 10) {
-      toast.error('Say why the case was not reviewed (at least 10 characters)');
+    const why = (reason[it.predictionId] ?? "").trim();
+    if (disposition === "not_reviewed" && why.length < 10) {
+      toast.error("Say why the case was not reviewed (at least 10 characters)");
       return;
     }
     try {
       await api(
-        'POST',
+        "POST",
         `/api/second-look/runs/${id}/work/${it.predictionId}/decision`,
-        {disposition, reason: why},
+        { disposition, reason: why },
       );
-      toast.success('Decision recorded');
+      toast.success("Decision recorded");
       void work.reload();
       void report.reload();
     } catch (e) {
@@ -758,16 +758,16 @@ function WorkTab() {
   const assign = async (it: Item) => {
     const to = pick[it.predictionId];
     if (!to) {
-      toast.error('Choose a reviewer first');
+      toast.error("Choose a reviewer first");
       return;
     }
     try {
       await api(
-        'POST',
+        "POST",
         `/api/second-look/runs/${id}/work/${it.predictionId}/assign`,
-        {assigneeId: to},
+        { assigneeId: to },
       );
-      toast.success('Case assigned');
+      toast.success("Case assigned");
       void work.reload();
     } catch (e) {
       err(e);
@@ -775,15 +775,15 @@ function WorkTab() {
   };
   const nameOf = (uid: string | null) =>
     uid
-      ? (reviewers.data?.find(r => r.id === uid)?.name ?? 'a reviewer')
+      ? (reviewers.data?.find((r) => r.id === uid)?.name ?? "a reviewer")
       : null;
-  const run = runs.data?.find(r => r.id === id);
+  const run = runs.data?.find((r) => r.id === id);
   const arm = (a: Arm | undefined) =>
-    a ? `${a.corrected} of ${a.reviewed} reviewed cases corrected` : '';
+    a ? `${a.corrected} of ${a.reviewed} reviewed cases corrected` : "";
   return (
     <>
       <ReviewerGuidance />
-      {has('second_look:run') && (
+      {has("second_look:run") && (
         <Panel
           title="Start a run"
           hint="Scores every sampled case in the month under the approved settings. It does nothing while the list is off."
@@ -791,8 +791,8 @@ function WorkTab() {
         >
           <Form onSubmit={start} check={rchk}>
             <MonthField
-              id={rchk.id('month')}
-              error={rchk.err('month')}
+              id={rchk.id("month")}
+              error={rchk.err("month")}
               legend="Sample month"
               hint="For example, September 2026."
               value={month}
@@ -818,7 +818,7 @@ function WorkTab() {
             value={id}
             onChange={setRunId}
             className="max-w-md"
-            options={runs.data.map(r => ({
+            options={runs.data.map((r) => ({
               value: r.id,
               label: `${fmtM(r.sampleMonth)} · run ${fmtD(r.createdAt)}`,
             }))}
@@ -839,13 +839,13 @@ function WorkTab() {
             >
               <ul className="space-y-1 text-sm">
                 <li>
-                  <b>Flagged:</b> {report.data.flagged.decided} of{' '}
-                  {report.data.flagged.onList} decided;{' '}
+                  <b>Flagged:</b> {report.data.flagged.decided} of{" "}
+                  {report.data.flagged.onList} decided;{" "}
                   {arm(report.data.flagged)}
                 </li>
                 <li>
-                  <b>Comparison:</b> {report.data.comparison.decided} of{' '}
-                  {report.data.comparison.onList} decided;{' '}
+                  <b>Comparison:</b> {report.data.comparison.decided} of{" "}
+                  {report.data.comparison.onList} decided;{" "}
                   {arm(report.data.comparison)}
                 </li>
               </ul>
@@ -863,7 +863,7 @@ function WorkTab() {
               <Empty>No cases on this list for you.</Empty>
             ) : (
               <ul className="divide-y text-sm">
-                {work.data.map(it => (
+                {work.data.map((it) => (
                   <li key={it.predictionId} className="py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <a
@@ -875,9 +875,9 @@ function WorkTab() {
                       {it.disposition ? (
                         <Chip
                           tone={
-                            it.disposition === 'reviewed_corrected'
-                              ? 'warn'
-                              : 'neutral'
+                            it.disposition === "reviewed_corrected"
+                              ? "warn"
+                              : "neutral"
                           }
                         >
                           {DISP[it.disposition]}
@@ -887,12 +887,12 @@ function WorkTab() {
                       )}
                       {it.arm && (
                         <span className="text-xs text-muted-foreground">
-                          {it.arm === 'flagged'
-                            ? 'Flagged'
-                            : 'Chance comparison'}
+                          {it.arm === "flagged"
+                            ? "Flagged"
+                            : "Chance comparison"}
                           {it.firedRanks?.length
-                            ? ` · rules ${it.firedRanks.join(', ')}`
-                            : ''}
+                            ? ` · rules ${it.firedRanks.join(", ")}`
+                            : ""}
                         </span>
                       )}
                     </div>
@@ -902,14 +902,14 @@ function WorkTab() {
                           label={
                             it.assignedTo
                               ? `Assigned to ${nameOf(it.assignedTo)}. Reassign to`
-                              : 'Assign to'
+                              : "Assign to"
                           }
-                          value={pick[it.predictionId] ?? ''}
-                          onChange={v =>
-                            setPick({...pick, [it.predictionId]: v})
+                          value={pick[it.predictionId] ?? ""}
+                          onChange={(v) =>
+                            setPick({ ...pick, [it.predictionId]: v })
                           }
                           className="min-w-0 max-w-xs flex-1"
-                          options={(reviewers.data ?? []).map(r => ({
+                          options={(reviewers.data ?? []).map((r) => ({
                             value: r.id,
                             label: r.name,
                           }))}
@@ -924,7 +924,7 @@ function WorkTab() {
                         </Button>
                       </div>
                     )}
-                    {has('second_look:work') && !it.disposition && (
+                    {has("second_look:work") && !it.disposition && (
                       <div className="mt-2">
                         <AreaField
                           label="Why was it not reviewed?"
@@ -932,8 +932,8 @@ function WorkTab() {
                           hint="Only if you choose Not reviewed. At least 10 characters."
                           rows={2}
                           className="max-w-xl"
-                          value={reason[it.predictionId] ?? ''}
-                          onChange={e =>
+                          value={reason[it.predictionId] ?? ""}
+                          onChange={(e) =>
                             setReason({
                               ...reason,
                               [it.predictionId]: e.target.value,
@@ -943,14 +943,14 @@ function WorkTab() {
                         <div className="flex flex-wrap gap-2">
                           <Button
                             size="sm"
-                            onClick={() => void decide(it, 'reviewed_no_issue')}
+                            onClick={() => void decide(it, "reviewed_no_issue")}
                           >
                             Reviewed, no issue
                           </Button>
                           <Button
                             size="sm"
                             onClick={() =>
-                              void decide(it, 'reviewed_corrected')
+                              void decide(it, "reviewed_corrected")
                             }
                           >
                             Reviewed and corrected
@@ -958,7 +958,7 @@ function WorkTab() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => void decide(it, 'not_reviewed')}
+                            onClick={() => void decide(it, "not_reviewed")}
                           >
                             Not reviewed
                           </Button>
@@ -987,7 +987,7 @@ function RolePick({
   return (
     <fieldset className="usa-fieldset">
       <legend className="usa-legend margin-top-0">Rules used</legend>
-      {ROLES.map(r => (
+      {ROLES.map((r) => (
         <div key={r.value} className="usa-radio">
           <input
             className="usa-radio__input usa-radio__input--tile"
@@ -1013,22 +1013,22 @@ function SettingsTab({
 }: {
   trainingPreset: CandidateReview | null;
 }) {
-  const view = useApi<SettingsView>('/api/second-look/settings');
+  const view = useApi<SettingsView>("/api/second-look/settings");
   const lists = useApi<{
     lists: string[];
     elementScopes: Record<string, string | null>;
-  }>('/api/second-look/lists');
-  const ev = useApi<Evidence[]>('/api/second-look/evidence');
+  }>("/api/second-look/lists");
+  const ev = useApi<Evidence[]>("/api/second-look/evidence");
   const stepUp = useStepUp();
-  const [listFile, setListFile] = useState('');
-  const [elementCode, setElementCode] = useState('');
-  const [roles, setRoles] = useState('core');
-  const [enabled, setEnabled] = useState('on');
-  const [evidenceId, setEvidenceId] = useState('');
-  const [reason, setReason] = useState('');
+  const [listFile, setListFile] = useState("");
+  const [elementCode, setElementCode] = useState("");
+  const [roles, setRoles] = useState("core");
+  const [enabled, setEnabled] = useState("on");
+  const [evidenceId, setEvidenceId] = useState("");
+  const [reason, setReason] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [offReason, setOffReason] = useState('');
-  const [groupName, setGroupName] = useState('');
+  const [offReason, setOffReason] = useState("");
+  const [groupName, setGroupName] = useState("");
   const [attest, setAttest] = useState(false);
   const [gates, setGates] = useState<Gate[] | null>(null);
   const [warns, setWarns] = useState<string[]>([]);
@@ -1036,7 +1036,7 @@ function SettingsTab({
   const [busy, setBusy] = useState(false);
   // The chosen file is read once when it is picked, so the group choices can come from it.
   const [cases, setCases] = useState<unknown[] | null>(null);
-  const [fileErr, setFileErr] = useState('');
+  const [fileErr, setFileErr] = useState("");
   const [groups, setGroups] = useState<string[]>([]);
   const presetId = trainingPreset?.id ?? null;
   const [appliedPresetId, setAppliedPresetId] = useState<string | null>(null);
@@ -1045,44 +1045,46 @@ function SettingsTab({
     if (trainingPreset) {
       setListFile(trainingPreset.candidateFile);
       setEvidenceId(trainingPreset.evidenceId);
-      setElementCode(trainingPreset.elementCode ?? '');
-      setRoles(trainingPreset.elementCode ? 'core,buffer' : 'core');
-      setEnabled('on');
+      setElementCode(trainingPreset.elementCode ?? "");
+      setRoles(trainingPreset.elementCode ? "core,buffer" : "core");
+      setEnabled("on");
       setReason(
         `Review trained candidate ${trainingPreset.id} with its held-out evidence.`,
       );
     }
   }
   const echk = useCheck([
-    ['list', !!listFile, 'Choose a rule list'],
-    ['file', !!cases, fileErr || 'Choose the file of past cases'],
-    ['group', !groups.length || !!groupName, 'Choose the group to compare'],
-    ['attest', attest, 'Confirm every case came from the random QC sample'],
+    ["list", !!listFile, "Choose a rule list"],
+    ["file", !!cases, fileErr || "Choose the file of past cases"],
+    ["group", !groups.length || !!groupName, "Choose the group to compare"],
+    ["attest", attest, "Confirm every case came from the random QC sample"],
   ]);
   const chk = useCheck([
-    ['list', !!listFile, 'Choose a rule list in step 1'],
+    ["list", !!listFile, "Choose a rule list in step 1"],
     [
-      'reason',
+      "reason",
       reason.trim().length >= 10,
-      'Write at least 10 characters on why you are making this change',
+      "Write at least 10 characters on why you are making this change",
     ],
     [
-      'evidence',
-      enabled === 'off' || !!evidenceId,
-      'Choose the evidence this rests on',
+      "evidence",
+      enabled === "off" || !!evidenceId,
+      "Choose the evidence this rests on",
     ],
   ]);
   const ochk = useCheck([
     [
-      'why',
+      "why",
       offReason.trim().length >= 10,
-      'Write at least 10 characters on why the list is being turned off',
+      "Write at least 10 characters on why the list is being turned off",
     ],
   ]);
   const mine = S.me?.user?.id;
   const fits = useMemo(
     () =>
-      (ev.data ?? []).filter(e => e.listFile === listFile && e.roles === roles),
+      (ev.data ?? []).filter(
+        (e) => e.listFile === listFile && e.roles === roles,
+      ),
     [ev.data, listFile, roles],
   );
   if (view.loading || ev.loading || lists.loading) return <Loading />;
@@ -1090,8 +1092,8 @@ function SettingsTab({
   if (!view.data) return null;
   const cur = elementCode ? view.data.elements[elementCode] : view.data.current;
   const listOpts = (lists.data?.lists ?? [])
-    .filter(file => (lists.data?.elementScopes[file] ?? '') === elementCode)
-    .map(l => ({
+    .filter((file) => (lists.data?.elementScopes[file] ?? "") === elementCode)
+    .map((l) => ({
       value: l,
       label: listLabel(l),
     }));
@@ -1099,21 +1101,21 @@ function SettingsTab({
   const pickFile = async (f: File | null) => {
     setCases(null);
     setGroups([]);
-    setGroupName('');
-    setFileErr('');
+    setGroupName("");
+    setFileErr("");
     if (!f) return;
     try {
       const data: unknown = JSON.parse(await f.text());
       if (!Array.isArray(data) || !data.length) {
         setFileErr(
-          'The file must hold a list of past cases. Download the sample file to see the format',
+          "The file must hold a list of past cases. Download the sample file to see the format",
         );
         return;
       }
       const names = [
         ...new Set(
-          data.flatMap((c: {groups?: Record<string, unknown>} | null) =>
-            c && typeof c.groups === 'object' && c.groups
+          data.flatMap((c: { groups?: Record<string, unknown> } | null) =>
+            c && typeof c.groups === "object" && c.groups
               ? Object.keys(c.groups)
               : [],
           ),
@@ -1122,46 +1124,46 @@ function SettingsTab({
       setCases(data);
       setGroups(names);
       setGroupName(
-        names.includes('household') ? 'household' : (names[0] ?? ''),
+        names.includes("household") ? "household" : (names[0] ?? ""),
       );
     } catch {
       setFileErr(
-        'This file is not in the right format. Download the sample file to see the format',
+        "This file is not in the right format. Download the sample file to see the format",
       );
     }
   };
   const propose = chk.submit(async () => {
     try {
-      await api('POST', '/api/second-look/settings/changes', {
-        enabled: enabled === 'on',
+      await api("POST", "/api/second-look/settings/changes", {
+        enabled: enabled === "on",
         listFile,
         roles,
         reason: reason.trim(),
         elementCode: elementCode || null,
-        ...(enabled === 'on' ? {evidenceId} : {}),
+        ...(enabled === "on" ? { evidenceId } : {}),
       });
-      toast.success(`Proposed. Next, the ${roleName('qc_director')} approves.`);
-      setReason('');
+      toast.success(`Proposed. Next, the ${roleName("qc_director")} approves.`);
+      setReason("");
       void view.reload();
     } catch (e) {
       err(e);
     }
   });
   const decide = async (c: Change, approve: boolean) => {
-    const note = (notes[c.id] ?? '').trim();
+    const note = (notes[c.id] ?? "").trim();
     if (note.length < 10) {
-      toast.error('Write at least 10 characters in the note for your decision');
+      toast.error("Write at least 10 characters in the note for your decision");
       return;
     }
     try {
       await stepUp(() =>
-        api('POST', `/api/second-look/settings/changes/${c.id}/decision`, {
+        api("POST", `/api/second-look/settings/changes/${c.id}/decision`, {
           approve,
           note,
         }),
       );
-      toast.success(approve ? 'Approved' : 'Rejected');
-      setNotes({...notes, [c.id]: ''});
+      toast.success(approve ? "Approved" : "Rejected");
+      setNotes({ ...notes, [c.id]: "" });
       void view.reload();
     } catch (e) {
       err(e);
@@ -1169,17 +1171,17 @@ function SettingsTab({
   };
   const isDirector =
     S.me?.softwareOwner?.enabled === true ||
-    S.me?.user?.roles?.includes('qc_director') === true;
+    S.me?.user?.roles?.includes("qc_director") === true;
   const emergencyOff = ochk.submit(async () => {
     try {
       await stepUp(() =>
-        api('POST', '/api/second-look/settings/emergency-off', {
+        api("POST", "/api/second-look/settings/emergency-off", {
           reason: offReason.trim(),
           elementCode: elementCode || null,
         }),
       );
-      toast.success('SNAP QC review prioritization is off');
-      setOffReason('');
+      toast.success("SNAP QC review prioritization is off");
+      setOffReason("");
       void view.reload();
     } catch (e) {
       err(e);
@@ -1187,8 +1189,8 @@ function SettingsTab({
   });
   const withdraw = async (c: Change) => {
     try {
-      await api('POST', `/api/second-look/settings/changes/${c.id}/withdraw`);
-      toast.success('Withdrawn');
+      await api("POST", `/api/second-look/settings/changes/${c.id}/withdraw`);
+      toast.success("Withdrawn");
       void view.reload();
     } catch (e) {
       err(e);
@@ -1204,11 +1206,11 @@ function SettingsTab({
         gates: Gate[];
         warnings: string[];
         summary?: string[];
-      }>('POST', '/api/second-look/evidence', {
+      }>("POST", "/api/second-look/evidence", {
         listFile,
         roles,
         cases,
-        groupName: groupName || 'household',
+        groupName: groupName || "household",
         attestRandomSample: attest,
       });
       setGates(r.gates);
@@ -1216,8 +1218,8 @@ function SettingsTab({
       setWarnSummary(r.summary ?? []);
       toast.success(
         r.pass
-          ? 'Evidence prepared. It passes every check.'
-          : 'Evidence prepared, but it does not pass every check.',
+          ? "Evidence prepared. It passes every check."
+          : "Evidence prepared, but it does not pass every check.",
       );
       void ev.reload();
     } catch (e) {
@@ -1232,14 +1234,14 @@ function SettingsTab({
       <PickField
         label="Model scope"
         value={elementCode}
-        onChange={code => {
+        onChange={(code) => {
           setElementCode(code);
-          setListFile('');
-          setEvidenceId('');
-          setRoles(code ? 'core,buffer' : 'core');
+          setListFile("");
+          setEvidenceId("");
+          setRoles(code ? "core,buffer" : "core");
         }}
         options={[
-          {value: '', label: 'General QC model'},
+          { value: "", label: "General QC model" },
           ...[
             ...new Set([
               ...Object.keys(view.data.elements),
@@ -1249,22 +1251,22 @@ function SettingsTab({
             ]),
           ]
             .sort((a, b) => a.localeCompare(b))
-            .map(code => ({value: code, label: `Element ${code}`})),
+            .map((code) => ({ value: code, label: `Element ${code}` })),
         ]}
       />
-      <Banner tone={cur?.enabled ? 'ok' : 'warn'}>
+      <Banner tone={cur?.enabled ? "ok" : "warn"}>
         {cur?.enabled ? (
           <>
-            SNAP QC review prioritization is <b>on</b> (version {cur.version}){' '}
-            using{' '}
+            SNAP QC review prioritization is <b>on</b> (version {cur.version}){" "}
+            using{" "}
             <span className="wrap-anywhere">{listLabel(cur.listFile)}</span>.
           </>
         ) : (
           <>
-            SNAP QC review prioritization is <b>off</b>.{' '}
+            SNAP QC review prioritization is <b>off</b>.{" "}
             {cur
               ? `Version ${cur.version} switched it off.`
-              : 'Nothing has been approved yet.'}
+              : "Nothing has been approved yet."}
           </>
         )}
       </Banner>
@@ -1276,14 +1278,14 @@ function SettingsTab({
         >
           <Form onSubmit={emergencyOff} check={ochk}>
             <AreaField
-              id={ochk.id('why')}
-              error={ochk.err('why')}
+              id={ochk.id("why")}
+              error={ochk.err("why")}
               label="Why are you making this change?"
               hint={reasonHint(offReason)}
               rows={2}
               className="max-w-xl"
               value={offReason}
-              onChange={e => setOffReason(e.target.value)}
+              onChange={(e) => setOffReason(e.target.value)}
             />
             <Actions>
               <Button type="submit" variant="destructive">
@@ -1293,10 +1295,10 @@ function SettingsTab({
           </Form>
         </Panel>
       )}
-      {has('second_look:configure') && (
+      {has("second_look:configure") && (
         <Panel
           title="Change the rule list"
-          hint={`Two steps. Nothing changes until the ${roleName('qc_director')} approves.`}
+          hint={`Two steps. Nothing changes until the ${roleName("qc_director")} approves.`}
           className="mb-4"
         >
           <ol className="usa-process-list">
@@ -1310,8 +1312,8 @@ function SettingsTab({
               </p>
               <Form onSubmit={upload} check={echk} className="mt-3">
                 <PickField
-                  id={echk.id('list')}
-                  error={echk.err('list')}
+                  id={echk.id("list")}
+                  error={echk.err("list")}
                   label="Rule list"
                   value={listFile}
                   onChange={setListFile}
@@ -1323,35 +1325,35 @@ function SettingsTab({
                   <RolePick value={roles} onChange={setRoles} />
                 )}
                 <FileField
-                  id={echk.id('file')}
-                  error={echk.err('file')}
+                  id={echk.id("file")}
+                  error={echk.err("file")}
                   label="Past cases file"
                   hint={
                     <>
-                      Past cases with their final QC result.{' '}
+                      Past cases with their final QC result.{" "}
                       <a
                         className="usa-link"
                         href={sampleHref}
                         download="past-cases-sample.json"
                       >
                         Download a sample file
-                      </a>{' '}
+                      </a>{" "}
                       to see the format.
                     </>
                   }
                   accept="application/json,.json"
-                  onFile={file => void pickFile(file)}
+                  onFile={(file) => void pickFile(file)}
                 />
                 {groups.length > 0 && (
                   <PickField
-                    id={echk.id('group')}
-                    error={echk.err('group')}
+                    id={echk.id("group")}
+                    error={echk.err("group")}
                     label="Group to compare"
                     hint="The groups to compare for fairness. These come from your file."
                     className="max-w-sm"
                     value={groupName}
                     onChange={setGroupName}
-                    options={groups.map(g => ({value: g, label: g}))}
+                    options={groups.map((g) => ({ value: g, label: g }))}
                   />
                 )}
                 {cases && !groups.length && (
@@ -1361,17 +1363,17 @@ function SettingsTab({
                   </p>
                 )}
                 <div
-                  id={echk.id('attest')}
+                  id={echk.id("attest")}
                   tabIndex={-1}
                   className={
-                    echk.err('attest')
-                      ? 'usa-form-group usa-form-group--error margin-top-0'
+                    echk.err("attest")
+                      ? "usa-form-group usa-form-group--error margin-top-0"
                       : undefined
                   }
                 >
-                  {echk.err('attest') && (
+                  {echk.err("attest") && (
                     <span className="usa-error-message">
-                      Error: {echk.err('attest')}
+                      Error: {echk.err("attest")}
                     </span>
                   )}
                   <CheckRow
@@ -1386,7 +1388,7 @@ function SettingsTab({
                 </div>
                 <Actions>
                   <Button type="submit" disabled={busy}>
-                    {busy ? 'Scoring…' : 'Score and keep the results'}
+                    {busy ? "Scoring…" : "Score and keep the results"}
                   </Button>
                 </Actions>
               </Form>
@@ -1396,7 +1398,7 @@ function SettingsTab({
                   className="mt-3 rounded border border-warn p-3 text-sm"
                 >
                   <b>Check before you trust these numbers</b>
-                  {warnSummary.map(l => (
+                  {warnSummary.map((l) => (
                     <p key={l} className="mt-1">
                       {l}
                     </p>
@@ -1405,15 +1407,15 @@ function SettingsTab({
               )}
               {gates && (
                 <ul className="mt-3 space-y-1 text-sm" aria-label="Checks">
-                  {gates.map(g => (
+                  {gates.map((g) => (
                     <li key={g.id}>
-                      <Chip tone={g.pass ? 'ok' : 'bad'}>
-                        {g.pass ? 'Pass' : 'Fails'}
-                      </Chip>{' '}
+                      <Chip tone={g.pass ? "ok" : "bad"}>
+                        {g.pass ? "Pass" : "Fails"}
+                      </Chip>{" "}
                       <b>
-                        {g.id === 'separation' &&
+                        {g.id === "separation" &&
                         S.me?.softwareOwner?.soloApproval
-                          ? 'Solo software-owner authorization'
+                          ? "Solo software-owner authorization"
                           : (GATE[g.id] ?? g.id)}
                       </b>
                       : {g.detail}
@@ -1426,22 +1428,22 @@ function SettingsTab({
               <h3 className="usa-process-list__heading">Send for approval</h3>
               <Form onSubmit={propose} check={chk} className="mt-3">
                 <div
-                  id={chk.id('list')}
+                  id={chk.id("list")}
                   tabIndex={-1}
                   className={
-                    chk.err('list')
-                      ? 'usa-form-group usa-form-group--error margin-top-0'
-                      : 'margin-top-0'
+                    chk.err("list")
+                      ? "usa-form-group usa-form-group--error margin-top-0"
+                      : "margin-top-0"
                   }
                 >
-                  {chk.err('list') && (
+                  {chk.err("list") && (
                     <span className="usa-error-message">
-                      Error: {chk.err('list')}
+                      Error: {chk.err("list")}
                     </span>
                   )}
                   <p className="text-base">
-                    <b>Rule list:</b>{' '}
-                    {listFile ? listLabel(listFile) : 'none chosen yet'}.{' '}
+                    <b>Rule list:</b>{" "}
+                    {listFile ? listLabel(listFile) : "none chosen yet"}.{" "}
                     <b>Rules used:</b> {roleWords(roles)}. Change these in step
                     1.
                   </p>
@@ -1452,36 +1454,36 @@ function SettingsTab({
                   onChange={setEnabled}
                   className="max-w-xs"
                   options={[
-                    {value: 'on', label: 'Turn on'},
-                    {value: 'off', label: 'Turn off'},
+                    { value: "on", label: "Turn on" },
+                    { value: "off", label: "Turn off" },
                   ]}
                 />
-                {enabled === 'on' && (
+                {enabled === "on" && (
                   <PickField
-                    id={chk.id('evidence')}
-                    error={chk.err('evidence')}
+                    id={chk.id("evidence")}
+                    error={chk.err("evidence")}
                     label="Evidence"
                     hint={
                       listFile && !fits.length
-                        ? 'None prepared for this list and these rules yet. Do step 1 first.'
-                        : 'Turning the list on needs evidence that passes every check.'
+                        ? "None prepared for this list and these rules yet. Do step 1 first."
+                        : "Turning the list on needs evidence that passes every check."
                     }
                     value={evidenceId}
                     onChange={setEvidenceId}
-                    options={fits.map(e => ({
+                    options={fits.map((e) => ({
                       value: e.id,
                       label: `${fmtD(e.preparedAt)} · ${e.nCases} cases`,
                     }))}
                   />
                 )}
                 <AreaField
-                  id={chk.id('reason')}
-                  error={chk.err('reason')}
+                  id={chk.id("reason")}
+                  error={chk.err("reason")}
                   label="Why are you making this change?"
                   hint={reasonHint(reason)}
                   rows={2}
                   value={reason}
-                  onChange={e => setReason(e.target.value)}
+                  onChange={(e) => setReason(e.target.value)}
                 />
                 <Actions>
                   <Button type="submit">Send for approval</Button>
@@ -1503,10 +1505,10 @@ function SettingsTab({
         >
           <ul className="divide-y text-sm">
             {view.data.changes
-              .filter(c => (c.elementCode ?? '') === elementCode)
-              .map(c => (
+              .filter((c) => (c.elementCode ?? "") === elementCode)
+              .map((c) => (
                 <li key={c.id} className="py-3">
-                  <Chip tone={TONE[c.status] ?? 'neutral'}>
+                  <Chip tone={TONE[c.status] ?? "neutral"}>
                     {WORDS[c.status] ?? c.status}
                   </Chip>
                   {c.version !== null && c.version !== undefined && (
@@ -1515,21 +1517,21 @@ function SettingsTab({
                   <div className="mt-1 wrap-anywhere">
                     <b>
                       {c.emergency
-                        ? 'Emergency switch-off'
+                        ? "Emergency switch-off"
                         : c.enabled
-                          ? 'Turn on'
-                          : 'Turn off'}
-                    </b>{' '}
+                          ? "Turn on"
+                          : "Turn off"}
+                    </b>{" "}
                     · {listLabel(c.listFile)} · {roleWords(c.roles)}
                   </div>
                   <div className="mt-1">{c.reason}</div>
                   <div className="text-xs text-muted-foreground">
-                    {c.emergency ? 'Turned off' : 'Proposed'}{' '}
+                    {c.emergency ? "Turned off" : "Proposed"}{" "}
                     {fmtD(c.proposedAt)} by {c.proposedByName ?? c.proposedBy}
-                    {c.evidenceId ? ' · rests on stored evidence' : ''}
-                    {c.decisionNote ? ` · Note: ${c.decisionNote}` : ''}
+                    {c.evidenceId ? " · rests on stored evidence" : ""}
+                    {c.decisionNote ? ` · Note: ${c.decisionNote}` : ""}
                   </div>
-                  {c.status === 'proposed' &&
+                  {c.status === "proposed" &&
                     isDirector &&
                     (c.proposedBy !== mine ||
                       S.me?.softwareOwner?.soloApproval) && (
@@ -1538,14 +1540,14 @@ function SettingsTab({
                         hint="At least 10 characters."
                         rows={2}
                         className="mt-2 max-w-xl"
-                        value={notes[c.id] ?? ''}
-                        onChange={e =>
-                          setNotes({...notes, [c.id]: e.target.value})
+                        value={notes[c.id] ?? ""}
+                        onChange={(e) =>
+                          setNotes({ ...notes, [c.id]: e.target.value })
                         }
                       />
                     )}
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {c.status === 'proposed' &&
+                    {c.status === "proposed" &&
                       isDirector &&
                       (c.proposedBy !== mine ||
                         S.me?.softwareOwner?.soloApproval) && (
@@ -1565,7 +1567,7 @@ function SettingsTab({
                           </Button>
                         </>
                       )}
-                    {c.status === 'proposed' && c.proposedBy === mine && (
+                    {c.status === "proposed" && c.proposedBy === mine && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -1583,9 +1585,9 @@ function SettingsTab({
       {!ev.data?.length ? (
         <p className="text-base">
           <b>Evidence on file:</b> none yet.
-          {has('second_look:configure')
-            ? ' Test a rule list in step 1 above.'
-            : ''}
+          {has("second_look:configure")
+            ? " Test a rule list in step 1 above."
+            : ""}
         </p>
       ) : (
         <Panel
@@ -1595,10 +1597,10 @@ function SettingsTab({
           <ul className="divide-y">
             {ev.data
               .filter(
-                e =>
-                  (lists.data?.elementScopes[e.listFile] ?? '') === elementCode,
+                (e) =>
+                  (lists.data?.elementScopes[e.listFile] ?? "") === elementCode,
               )
-              .map(e => (
+              .map((e) => (
                 <EvidenceCard key={e.id} e={e} />
               ))}
           </ul>
@@ -1613,19 +1615,19 @@ function TrainingTab({
 }: {
   onUseCandidate: (run: CandidateReview) => void;
 }) {
-  const runs = useApi<TrainingRun[]>('/api/second-look/training');
+  const runs = useApi<TrainingRun[]>("/api/second-look/training");
   const readiness = useApi<{
     ready: boolean;
     missingRequirements: string[];
     totalEligibleCases: number;
     totalErrors: number;
-    years: {year: string; nCases: number; nErrors: number}[];
+    years: { year: string; nCases: number; nErrors: number }[];
     elementsTotal: number;
     elementsWithKnownErrors: number;
-  }>('/api/second-look/training/readiness');
+  }>("/api/second-look/training/readiness");
   const reference = useApi<PublicReferenceSource>(
-    has('second_look:train') || has('second_look:configure')
-      ? '/api/second-look/training/reference'
+    has("second_look:train") || has("second_look:configure")
+      ? "/api/second-look/training/reference"
       : null,
   );
   const [busy, setBusy] = useState(false);
@@ -1634,21 +1636,21 @@ function TrainingTab({
     setBusy(true);
     try {
       const result = await api<TrainingRun>(
-        'POST',
-        '/api/second-look/training',
-        includePublicReference ? {includePublicReference: true} : {},
+        "POST",
+        "/api/second-look/training",
+        includePublicReference ? { includePublicReference: true } : {},
       );
-      if (result.status === 'evidence_failed')
+      if (result.status === "evidence_failed")
         toast.error(
           result.candidateFile
-            ? 'Candidate saved, but its evidence did not pass. It is not active.'
-            : 'Training saved as failed; no general candidate was published or activated.',
+            ? "Candidate saved, but its evidence did not pass. It is not active."
+            : "Training saved as failed; no general candidate was published or activated.",
         );
       else
         toast.success(
-          result.status === 'no_result'
-            ? 'General model returned no candidate. Review the separate element outcomes.'
-            : 'Candidate and held-out evaluation are ready; nothing was activated.',
+          result.status === "no_result"
+            ? "General model returned no candidate. Review the separate element outcomes."
+            : "Candidate and held-out evaluation are ready; nothing was activated.",
         );
       void runs.reload();
     } catch (e) {
@@ -1659,7 +1661,7 @@ function TrainingTab({
   };
   if (runs.loading) return <Loading />;
   if (runs.error) return <ErrorBox e={runs.error} />;
-  const mayTrain = has('second_look:train') || has('second_look:configure');
+  const mayTrain = has("second_look:train") || has("second_look:configure");
   return (
     <div className="space-y-4">
       <Banner tone="info">
@@ -1674,20 +1676,20 @@ function TrainingTab({
           hint="Checks eligible closed random SNAP QC reviews by sample year and error element before starting a training run."
         >
           <p className="text-sm">
-            <b>Status:</b>{' '}
+            <b>Status:</b>{" "}
             {readiness.data.ready
-              ? 'Ready to train a local candidate.'
-              : 'Not yet ready for a general candidate.'}{' '}
+              ? "Ready to train a local candidate."
+              : "Not yet ready for a general candidate."}{" "}
             {readiness.data.totalEligibleCases} eligible closed reviews (
-            {readiness.data.totalErrors} errors) across{' '}
-            {readiness.data.years.length} sample year(s);{' '}
-            {readiness.data.elementsWithKnownErrors} of{' '}
+            {readiness.data.totalErrors} errors) across{" "}
+            {readiness.data.years.length} sample year(s);{" "}
+            {readiness.data.elementsWithKnownErrors} of{" "}
             {readiness.data.elementsTotal} FNS-380-1 elements have recorded
             errors.
           </p>
           {readiness.data.missingRequirements.length > 0 && (
             <ul className="mt-2 list-disc pl-5 text-sm text-muted-foreground">
-              {readiness.data.missingRequirements.map(req => (
+              {readiness.data.missingRequirements.map((req) => (
                 <li key={req}>{req}</li>
               ))}
             </ul>
@@ -1773,7 +1775,7 @@ function TrainingTab({
                   <div className="min-w-0 sm:col-span-2">
                     <dt className="font-semibold">Features</dt>
                     <dd className="break-words">
-                      {reference.data.features.join(', ') || 'Not recorded'}
+                      {reference.data.features.join(", ") || "Not recorded"}
                     </dd>
                   </div>
                   <div className="min-w-0 sm:col-span-2">
@@ -1799,27 +1801,27 @@ function TrainingTab({
             ) : null}
           </div>
           <Button disabled={busy} onClick={() => void request()}>
-            {busy ? 'Training…' : 'Request training'}
+            {busy ? "Training…" : "Request training"}
           </Button>
         </Panel>
       )}
       {runs.data?.length ? (
-        runs.data.map(run => (
+        runs.data.map((run) => (
           <Panel
             key={run.id}
             title={
               !run.candidateFile
-                ? run.status === 'evidence_failed'
-                  ? 'Training failed; no candidate published'
-                  : 'No candidate created'
-                : 'General model candidate'
+                ? run.status === "evidence_failed"
+                  ? "Training failed; no candidate published"
+                  : "No candidate created"
+                : "General model candidate"
             }
-            hint={`${fmtD(run.createdAt)} · ${run.status === 'candidate' ? 'Not active' : run.status === 'evidence_failed' ? 'Evidence failed; not active' : 'No result'}`}
+            hint={`${fmtD(run.createdAt)} · ${run.status === "candidate" ? "Not active" : run.status === "evidence_failed" ? "Evidence failed; not active" : "No result"}`}
           >
             {!run.candidateFile ? (
               <Banner tone="warn">
                 {run.noResultReason ??
-                  'The available reviews did not support a reliable candidate.'}
+                  "The available reviews did not support a reliable candidate."}
               </Banner>
             ) : (
               <div className="space-y-3">
@@ -1827,12 +1829,12 @@ function TrainingTab({
                   {run.candidateFile}
                 </p>
                 <p className="text-sm">
-                  Training: {run.training.nCases} cases ({run.training.nErrors}{' '}
-                  errors) in {run.training.year.join(', ') || 'no years'}.
-                  Validation: {run.validation.nCases} cases in{' '}
-                  {run.validation.year ?? 'not available'}. Untouched
-                  evaluation: {run.evaluation.nCases} cases in{' '}
-                  {run.evaluation.year ?? 'not available'}.
+                  Training: {run.training.nCases} cases ({run.training.nErrors}{" "}
+                  errors) in {run.training.year.join(", ") || "no years"}.
+                  Validation: {run.validation.nCases} cases in{" "}
+                  {run.validation.year ?? "not available"}. Untouched
+                  evaluation: {run.evaluation.nCases} cases in{" "}
+                  {run.evaluation.year ?? "not available"}.
                 </p>
                 {run.evaluation.candidate && (
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1866,20 +1868,20 @@ function TrainingTab({
                   <FairnessSummary fair={run.evaluation.fairness} />
                 )}
                 <p className="text-sm">
-                  Random-baseline error rate:{' '}
+                  Random-baseline error rate:{" "}
                   {pct(run.evaluation.candidate?.baseRate.estimate)}.
                   {run.evaluation.approvedBaseline
                     ? ` Approved list ${listLabel(run.evaluation.approvedBaseline.listFile)} (version ${run.evaluation.approvedBaseline.version}) precision: ${ci(run.evaluation.approvedBaseline.metrics.precision)}; recall: ${ci(run.evaluation.approvedBaseline.metrics.recall)}.`
-                    : ' No active approved list was available for a same-year comparison.'}
+                    : " No active approved list was available for a same-year comparison."}
                 </p>
                 <p className="text-sm">
-                  Evidence:{' '}
+                  Evidence:{" "}
                   {run.evidencePassed === true
-                    ? 'all existing promotion checks passed'
+                    ? "all existing promotion checks passed"
                     : run.evidencePassed === false
-                      ? 'one or more promotion checks did not pass'
-                      : 'not available'}
-                  {run.evidenceId ? ` · ${run.evidenceId}` : ''}
+                      ? "one or more promotion checks did not pass"
+                      : "not available"}
+                  {run.evidenceId ? ` · ${run.evidenceId}` : ""}
                 </p>
                 {run.evidenceFailure && (
                   <Banner tone="warn">{run.evidenceFailure}</Banner>
@@ -1921,23 +1923,23 @@ function TrainingTab({
                       Public reference recorded for this run
                     </h3>
                     <p className="text-sm">
-                      {run.modelCard.referencePool.id} ·{' '}
+                      {run.modelCard.referencePool.id} ·{" "}
                       {run.modelCard.referencePool.nTemplates} condition
                       templates
                     </p>
                     <dl className="mt-2 grid min-w-0 gap-2 text-xs sm:grid-cols-2">
                       {[
-                        ['Source file', run.modelCard.referencePool.file],
+                        ["Source file", run.modelCard.referencePool.file],
                         [
-                          'Artifact SHA-256',
+                          "Artifact SHA-256",
                           run.modelCard.referencePool.sha256,
                         ],
                         [
-                          'Dataset SHA-256',
+                          "Dataset SHA-256",
                           run.modelCard.referencePool.datasetSha256,
                         ],
                         [
-                          'Protocol SHA-256',
+                          "Protocol SHA-256",
                           run.modelCard.referencePool.protocolSha256,
                         ],
                       ].map(([label, value]) => (
@@ -1949,7 +1951,7 @@ function TrainingTab({
                       <div className="min-w-0 sm:col-span-2">
                         <dt className="font-semibold">Scope and use</dt>
                         <dd className="break-words">
-                          {run.modelCard.referencePool.scope}{' '}
+                          {run.modelCard.referencePool.scope}{" "}
                           {run.modelCard.referencePool.use}
                         </dd>
                       </div>
@@ -1964,14 +1966,14 @@ function TrainingTab({
                 )}
                 {run.modelCard.targetDefinition && (
                   <p className="mt-3 break-words text-sm">
-                    <b>Recorded target:</b> {run.modelCard.targetDefinition.id}{' '}
+                    <b>Recorded target:</b> {run.modelCard.targetDefinition.id}{" "}
                     — {run.modelCard.targetDefinition.definition}
                   </p>
                 )}
                 {run.modelCard.confidenceBound && (
                   <p className="mt-2 break-words text-sm">
-                    <b>Recorded confidence bound:</b>{' '}
-                    {run.modelCard.confidenceBound.method}; z ={' '}
+                    <b>Recorded confidence bound:</b>{" "}
+                    {run.modelCard.confidenceBound.method}; z ={" "}
                     {run.modelCard.confidenceBound.z}
                   </p>
                 )}
@@ -1983,10 +1985,10 @@ function TrainingTab({
               onReview={onUseCandidate}
             />
             <p className="mt-3 text-sm">
-              Excluded reviews:{' '}
+              Excluded reviews:{" "}
               {Object.entries(run.skipped)
-                .map(([reason, n]) => `${reason.replaceAll('_', ' ')}: ${n}`)
-                .join('; ')}
+                .map(([reason, n]) => `${reason.replaceAll("_", " ")}: ${n}`)
+                .join("; ")}
               .
             </p>
             <details className="mt-3 rounded border p-3">
@@ -2001,7 +2003,7 @@ function TrainingTab({
                 <div className="min-w-0">
                   <dt className="font-semibold">Input data</dt>
                   <dd className="break-all font-mono">
-                    {run.inputSha256 ?? 'Not recorded for this earlier run'}
+                    {run.inputSha256 ?? "Not recorded for this earlier run"}
                   </dd>
                 </div>
                 <div className="min-w-0">
@@ -2010,14 +2012,14 @@ function TrainingTab({
                   </dt>
                   <dd className="break-all font-mono">
                     {run.trainingCodeSha256 ??
-                      'Not recorded for this earlier run'}
+                      "Not recorded for this earlier run"}
                   </dd>
                 </div>
                 <div className="min-w-0">
                   <dt className="font-semibold">Candidate scoring code</dt>
                   <dd className="break-all font-mono">
                     {run.scoringCodeSha256 ??
-                      'Not recorded for this earlier run'}
+                      "Not recorded for this earlier run"}
                   </dd>
                 </div>
                 {run.candidateSha256 && (
@@ -2042,18 +2044,18 @@ function TrainingTab({
 /** SNAP QC Review Prioritization: the review list for staff, plus the settings and evidence for its approvers. */
 export default function SecondLookList() {
   const mayWork =
-    has('second_look:work') ||
-    has('second_look:read') ||
-    has('second_look:run');
-  const mayGovern = has('second_look:configure') || has('second_look:read');
-  const mayTrain = has('second_look:train') || has('second_look:configure');
+    has("second_look:work") ||
+    has("second_look:read") ||
+    has("second_look:run");
+  const mayGovern = has("second_look:configure") || has("second_look:read");
+  const mayTrain = has("second_look:train") || has("second_look:configure");
   const [trainingPreset, setTrainingPreset] = useState<CandidateReview | null>(
     null,
   );
-  const [tab, setTab] = useUrlTab(mayWork ? 'work' : 'settings', [
-    ...(mayWork ? ['work'] : []),
-    ...(mayGovern ? ['settings', 'monitoring', 'impact'] : []),
-    ...(mayTrain ? ['training'] : []),
+  const [tab, setTab] = useUrlTab(mayWork ? "work" : "settings", [
+    ...(mayWork ? ["work"] : []),
+    ...(mayGovern ? ["settings", "monitoring", "impact"] : []),
+    ...(mayTrain ? ["training"] : []),
   ]);
   return (
     <>
@@ -2090,7 +2092,7 @@ export default function SecondLookList() {
         {mayTrain && (
           <TabsContent value="training">
             <TrainingTab
-              onUseCandidate={run => {
+              onUseCandidate={(run) => {
                 if (!run.candidateFile || !run.evidenceId) return;
                 setTrainingPreset({
                   id: run.id,
@@ -2098,7 +2100,7 @@ export default function SecondLookList() {
                   evidenceId: run.evidenceId,
                   elementCode: run.elementCode,
                 });
-                setTab('settings');
+                setTab("settings");
               }}
             />
           </TabsContent>
@@ -2110,7 +2112,7 @@ export default function SecondLookList() {
         )}
         {mayGovern && (
           <TabsContent value="impact">
-            <PilotImpact canConfigure={has('second_look:configure')} />
+            <PilotImpact canConfigure={has("second_look:configure")} />
           </TabsContent>
         )}
       </Tabs>

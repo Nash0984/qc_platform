@@ -7,25 +7,28 @@
  * @remarks Data handled: invented SNAP QC example cases (example household names, addresses, and income figures), disputes, and corrective actions scoped exclusively to practice:<userId>[:v<epoch>].
  * Access: called only from authenticated practice sign-in or reset actions; never runs at startup.
  */
-import {randomUUID} from 'node:crypto';
-import type {Db} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import type {PracticeSandboxRole} from '../../shared/practice.js';
-import {practiceAgencyIdFor, runInPracticeSandbox} from './sandbox_context.js';
-import {PRACTICE_CASES} from './case_content.js';
+import { randomUUID } from "node:crypto";
+import type { Db } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import type { PracticeSandboxRole } from "../../shared/practice.js";
+import {
+  practiceAgencyIdFor,
+  runInPracticeSandbox,
+} from "./sandbox_context.js";
+import { PRACTICE_CASES } from "./case_content.js";
 
 interface SandboxCaseSeed {
   reviewNo: string;
   caseNumber: string;
-  caseType: 'Active' | 'Negative';
+  caseType: "Active" | "Negative";
   sampleMonth: string;
   dueDate: string;
   stage: number;
   item8?: number | null;
   errorAmount?: number | null;
   cleared?: boolean;
-  disposition?: '1' | '2' | '3' | '4' | null;
+  disposition?: "1" | "2" | "3" | "4" | null;
   face: {
     head: string;
     hh: number;
@@ -53,18 +56,18 @@ interface SandboxCaseSeed {
 
 const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
   {
-    reviewNo: 'PRAC-2601',
-    caseNumber: 'P-100101',
-    caseType: 'Active',
-    sampleMonth: '2026-10',
-    dueDate: '2027-02-15',
+    reviewNo: "PRAC-2601",
+    caseNumber: "P-100101",
+    caseType: "Active",
+    sampleMonth: "2026-10",
+    dueDate: "2027-02-15",
     stage: 1,
     face: {
-      head: 'Practice Household A (Initial-month budget)',
+      head: "Practice Household A (Initial-month budget)",
       hh: 1,
-      program: 'SNAP',
-      participation: 'Active',
-      address: '100 Example Ave, Practice City, ST 00001',
+      program: "SNAP",
+      participation: "Active",
+      address: "100 Example Ave, Practice City, ST 00001",
     },
     ew: {
       hh: 1,
@@ -84,18 +87,18 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
     summary: PRACTICE_CASES[0].summary,
   },
   {
-    reviewNo: 'PRAC-2602',
-    caseNumber: 'P-100102',
-    caseType: 'Active',
-    sampleMonth: '2026-10',
-    dueDate: '2027-02-20',
+    reviewNo: "PRAC-2602",
+    caseNumber: "P-100102",
+    caseType: "Active",
+    sampleMonth: "2026-10",
+    dueDate: "2027-02-20",
     stage: 2,
     face: {
-      head: 'Practice Household B (Wage evidence)',
+      head: "Practice Household B (Wage evidence)",
       hh: 2,
-      program: 'SNAP',
-      participation: 'Active',
-      address: '200 Example Blvd, Practice City, ST 00001',
+      program: "SNAP",
+      participation: "Active",
+      address: "200 Example Blvd, Practice City, ST 00001",
     },
     ew: {
       hh: 2,
@@ -114,18 +117,18 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
     summary: PRACTICE_CASES[1].summary,
   },
   {
-    reviewNo: 'PRAC-2603',
-    caseNumber: 'P-100103',
-    caseType: 'Active',
-    sampleMonth: '2026-10',
-    dueDate: '2027-02-25',
+    reviewNo: "PRAC-2603",
+    caseNumber: "P-100103",
+    caseType: "Active",
+    sampleMonth: "2026-10",
+    dueDate: "2027-02-25",
     stage: 1,
     face: {
-      head: 'Practice Household C (Residency follow-up)',
+      head: "Practice Household C (Residency follow-up)",
       hh: 3,
-      program: 'SNAP',
-      participation: 'Active',
-      address: '300 Example Ct, Practice City, ST 00001',
+      program: "SNAP",
+      participation: "Active",
+      address: "300 Example Ct, Practice City, ST 00001",
     },
     ew: {
       hh: 3,
@@ -144,18 +147,18 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
     summary: PRACTICE_CASES[2].summary,
   },
   {
-    reviewNo: 'PRAC-2604',
-    caseNumber: 'P-100104',
-    caseType: 'Active',
-    sampleMonth: '2026-10',
-    dueDate: '2027-02-10',
+    reviewNo: "PRAC-2604",
+    caseNumber: "P-100104",
+    caseType: "Active",
+    sampleMonth: "2026-10",
+    dueDate: "2027-02-10",
     stage: 3,
     face: {
-      head: 'Practice Household D (Supervisory review — shelter variance)',
+      head: "Practice Household D (Supervisory review — shelter variance)",
       hh: 2,
-      program: 'SNAP',
-      participation: 'Active',
-      address: '400 Example Ln, Practice City, ST 00001',
+      program: "SNAP",
+      participation: "Active",
+      address: "400 Example Ln, Practice City, ST 00001",
     },
     ew: {
       hh: 2,
@@ -172,21 +175,21 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
       initial: false,
     },
     summary:
-      'Submitted for supervisory review: verified rent receipt is $1,150/mo versus $1,350/mo budgeted at certification.',
+      "Submitted for supervisory review: verified rent receipt is $1,150/mo versus $1,350/mo budgeted at certification.",
   },
   {
-    reviewNo: 'PRAC-2605',
-    caseNumber: 'P-100105',
-    caseType: 'Negative',
-    sampleMonth: '2026-10',
-    dueDate: '2027-02-18',
+    reviewNo: "PRAC-2605",
+    caseNumber: "P-100105",
+    caseType: "Negative",
+    sampleMonth: "2026-10",
+    dueDate: "2027-02-18",
     stage: 2,
     face: {
-      head: 'Practice Household E (Negative review — missed interview denial)',
+      head: "Practice Household E (Negative review — missed interview denial)",
       hh: 1,
-      program: 'SNAP',
-      participation: 'Negative',
-      address: '500 Example Way, Practice City, ST 00001',
+      program: "SNAP",
+      participation: "Negative",
+      address: "500 Example Way, Practice City, ST 00001",
     },
     ew: {
       hh: 1,
@@ -203,25 +206,25 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
       initial: true,
     },
     summary:
-      'Negative case review (FNS-245): verify whether timely Notice of Missed Interview was sent before procedural denial.',
+      "Negative case review (FNS-245): verify whether timely Notice of Missed Interview was sent before procedural denial.",
   },
   {
-    reviewNo: 'PRAC-2606',
-    caseNumber: 'P-100106',
-    caseType: 'Active',
-    sampleMonth: '2026-10',
-    dueDate: '2027-01-30',
+    reviewNo: "PRAC-2606",
+    caseNumber: "P-100106",
+    caseType: "Active",
+    sampleMonth: "2026-10",
+    dueDate: "2027-01-30",
     stage: 4,
     item8: 2,
     errorAmount: 84,
     cleared: true,
-    disposition: '1',
+    disposition: "1",
     face: {
-      head: 'Practice Household F (Cleared — overissuance finding)',
+      head: "Practice Household F (Cleared — overissuance finding)",
       hh: 4,
-      program: 'SNAP',
-      participation: 'Active',
-      address: '600 Example Dr, Practice City, ST 00001',
+      program: "SNAP",
+      participation: "Active",
+      address: "600 Example Dr, Practice City, ST 00001",
     },
     ew: {
       hh: 4,
@@ -238,7 +241,7 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
       initial: false,
     },
     summary:
-      'Cleared active review with $84 overissuance variance tied to unverified overtime wages; linked to sample dispute and corrective action.',
+      "Cleared active review with $84 overissuance variance tied to unverified overtime wages; linked to sample dispute and corrective action.",
   },
 ];
 
@@ -253,32 +256,32 @@ export async function seedPracticeSandbox(
 ): Promise<void> {
   const sandboxAgencyId = practiceAgencyIdFor(userId, epoch);
   await runInPracticeSandbox(
-    {userId, sandboxAgencyId, activeRole},
+    { userId, sandboxAgencyId, activeRole },
     async () => {
-      await db.transaction(async tx => {
-        const existing = await tx.query<{review_no: string; id: string}>(
-          'SELECT review_no, id FROM cases WHERE agency_id=$1',
+      await db.transaction(async (tx) => {
+        const existing = await tx.query<{ review_no: string; id: string }>(
+          "SELECT review_no, id FROM cases WHERE agency_id=$1",
           [sandboxAgencyId],
         );
-        const present = new Map(existing.rows.map(r => [r.review_no, r.id]));
+        const present = new Map(existing.rows.map((r) => [r.review_no, r.id]));
         for (const item of SANDBOX_CASES) {
           if (present.has(item.reviewNo)) continue;
           const caseId = randomUUID();
           const data = {
             face: item.face,
             ew: item.ew,
-            sq: {...item.ew},
+            sq: { ...item.ew },
             tasks: [
               {
-                k: 'cert',
-                label: 'Review certification and benefit history',
-                st: item.cleared ? 'Done' : 'Open',
+                k: "cert",
+                label: "Review certification and benefit history",
+                st: item.cleared ? "Done" : "Open",
                 req: true,
               },
               {
-                k: 'int',
-                label: 'Client interview',
-                st: item.cleared ? 'Done' : 'Open',
+                k: "int",
+                label: "Client interview",
+                st: item.cleared ? "Done" : "Open",
                 req: true,
               },
             ],
@@ -286,7 +289,7 @@ export async function seedPracticeSandbox(
             results: {},
             findings: [],
             narrE: item.summary,
-            narrF: '',
+            narrF: "",
             compReviewed: !!item.cleared,
             negDone: false,
             history: [],
@@ -305,7 +308,7 @@ export async function seedPracticeSandbox(
               item.caseNumber,
               item.caseType,
               item.sampleMonth,
-              'Practice Unit',
+              "Practice Unit",
               item.stage,
               userId,
               item.dueDate,
@@ -320,10 +323,10 @@ export async function seedPracticeSandbox(
           present.set(item.reviewNo, caseId);
         }
 
-        const clearedCaseId = present.get('PRAC-2606');
+        const clearedCaseId = present.get("PRAC-2606");
         if (clearedCaseId) {
           const existingDisputes = await tx.query(
-            'SELECT 1 FROM disputes WHERE agency_id=$1 AND case_id=$2 LIMIT 1',
+            "SELECT 1 FROM disputes WHERE agency_id=$1 AND case_id=$2 LIMIT 1",
             [sandboxAgencyId, clearedCaseId],
           );
           if (!existingDisputes.rows.length) {
@@ -335,7 +338,7 @@ export async function seedPracticeSandbox(
             );
           }
           const existingCaps = await tx.query(
-            'SELECT 1 FROM corrective_actions WHERE agency_id=$1 AND case_id=$2 LIMIT 1',
+            "SELECT 1 FROM corrective_actions WHERE agency_id=$1 AND case_id=$2 LIMIT 1",
             [sandboxAgencyId, clearedCaseId],
           );
           if (!existingCaps.rows.length) {
@@ -351,15 +354,15 @@ export async function seedPracticeSandbox(
         await audit.appendIn(tx, {
           actorId: userId,
           actorRoles: [activeRole],
-          action: 'practice.sandbox.seed',
-          outcome: 'success',
-          detail: {sandboxAgencyId, epoch, count: SANDBOX_CASES.length},
+          action: "practice.sandbox.seed",
+          outcome: "success",
+          detail: { sandboxAgencyId, epoch, count: SANDBOX_CASES.length },
         });
       });
     },
   );
   await db.query(
-    'UPDATE practice_accounts SET sandbox_seeded_at=now() WHERE agency_id=$1 AND user_id=$2',
+    "UPDATE practice_accounts SET sandbox_seeded_at=now() WHERE agency_id=$1 AND user_id=$2",
     [cfg.agencyId, userId],
   );
 }
@@ -374,8 +377,8 @@ export async function ensurePracticeSandboxSeeded(
   epoch = 1,
 ): Promise<boolean> {
   const row = (
-    await db.query<{sandbox_seeded_at: Date | null}>(
-      'SELECT sandbox_seeded_at FROM practice_accounts WHERE agency_id=$1 AND user_id=$2',
+    await db.query<{ sandbox_seeded_at: Date | null }>(
+      "SELECT sandbox_seeded_at FROM practice_accounts WHERE agency_id=$1 AND user_id=$2",
       [cfg.agencyId, userId],
     )
   ).rows[0];
@@ -393,7 +396,7 @@ export async function resetPracticeSandbox(
   userId: string,
   activeRole: PracticeSandboxRole,
 ): Promise<number> {
-  const bumped = await db.query<{sandbox_epoch: number}>(
+  const bumped = await db.query<{ sandbox_epoch: number }>(
     `UPDATE practice_accounts
         SET sandbox_epoch = sandbox_epoch + 1
       WHERE agency_id=$1 AND user_id=$2

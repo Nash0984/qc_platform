@@ -1,5 +1,5 @@
 ---
-description: 'Reviews the extra check list, the accuracy monitor and the error-rate forecast against the machine learning pipeline rules. Lists what is met and what is open.'
+description: "Reviews the extra check list, the accuracy monitor and the error-rate forecast against the machine learning pipeline rules. Lists what is met and what is open."
 ---
 
 # Review of the predictive modules against the ML pipeline rules

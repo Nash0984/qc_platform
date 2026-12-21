@@ -9,16 +9,16 @@
  * Data handled: none; it reads and rewrites rule files holding public legal source quotes, with no personal data.
  * Access: run by a developer from the command line; it only reports unless given --write; needs only read and write access to settings/rules, with no credentials.
  */
-import {readFileSync, writeFileSync, readdirSync} from 'node:fs';
-import {join} from 'node:path';
-import {hashSnippet} from '../server/rules/integrity.js';
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { hashSnippet } from "../server/rules/integrity.js";
 
-const dir = join(import.meta.dirname, '..', 'settings', 'rules');
-const write = process.argv.includes('--write'); // without it, only report what would change
+const dir = join(import.meta.dirname, "..", "settings", "rules");
+const write = process.argv.includes("--write"); // without it, only report what would change
 let added = 0;
-for (const f of readdirSync(dir).filter(n => n.endsWith('.json'))) {
+for (const f of readdirSync(dir).filter((n) => n.endsWith(".json"))) {
   const path = join(dir, f);
-  const doc = JSON.parse(readFileSync(path, 'utf8'));
+  const doc = JSON.parse(readFileSync(path, "utf8"));
   let touched = false;
   for (const r of doc.rules ?? []) {
     const s = r.source;
@@ -29,7 +29,7 @@ for (const f of readdirSync(dir).filter(n => n.endsWith('.json'))) {
     }
   }
   if (touched && write)
-    writeFileSync(path, JSON.stringify(doc, null, 2) + '\n');
+    writeFileSync(path, JSON.stringify(doc, null, 2) + "\n");
 }
 console.log(
   write

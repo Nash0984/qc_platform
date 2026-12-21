@@ -9,18 +9,18 @@
  * Data handled: synthetic cases made from a fixed pseudo-random sequence; no real data.
  * Access: none - test only.
  */
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import type {LabelledCase} from '../server/domain/second_look_backtest.js';
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { LabelledCase } from "../server/domain/second_look_backtest.js";
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from '../server/domain/second_look_features.js';
+} from "../server/domain/second_look_features.js";
 import {
   benjaminiHochberg,
   binomialUpperP,
   learnRules,
-} from '../server/domain/second_look_train.js';
+} from "../server/domain/second_look_train.js";
 
 function rng(seed: number) {
   let s = seed;
@@ -40,15 +40,15 @@ function build(
       const earned = Math.round(r() * 1000);
       const kids = r() < 0.5 ? 1 : 0;
       const f = Object.fromEntries(
-        FEATURE_NAMES.map(n => [
+        FEATURE_NAMES.map((n) => [
           n,
-          n === 'HH_size_n'
-            ? {ok: true, value: 2}
-            : n === 'earned_by_hh_size'
-              ? {ok: true, value: earned}
-              : n === 'children_i'
-                ? {ok: true, value: kids}
-                : {ok: false, needs: ['x.' + n]},
+          n === "HH_size_n"
+            ? { ok: true, value: 2 }
+            : n === "earned_by_hh_size"
+              ? { ok: true, value: earned }
+              : n === "children_i"
+                ? { ok: true, value: kids }
+                : { ok: false, needs: ["x." + n] },
         ]),
       ) as FeatureSet;
       const err = r() < errP(earned, kids, month);
@@ -62,69 +62,70 @@ function build(
     }
   return out;
 }
-const M1 = ['2023-01', '2023-02', '2023-03', '2023-04', '2023-05', '2023-06'];
-const M2 = ['2024-01', '2024-02', '2024-03'];
+const M1 = ["2023-01", "2023-02", "2023-03", "2023-04", "2023-05", "2023-06"];
+const M2 = ["2024-01", "2024-02", "2024-03"];
 
-test('finds a planted pattern and keeps it because it holds on later cases', async () => {
+test("finds a planted pattern and keeps it because it holds on later cases", async () => {
   const p = (e: number, k: number) => (e > 600 && k === 1 ? 0.45 : 0.06);
   const res = await learnRules({
     train: build(M1, 200, p, 1),
     validation: build(M2, 200, p, 2),
-    provenance: 'seeded',
+    provenance: "seeded",
   });
   assert.ok(res.list.rules.length >= 1);
   assert.ok(
     res.list.rules[0].conditions.some(
-      c => c.feature === 'earned_by_hh_size' || c.feature === 'children_i',
+      (c) => c.feature === "earned_by_hh_size" || c.feature === "children_i",
     ),
   );
-  assert.ok(res.card.rules.every(r => r.validation.n >= 0));
+  assert.ok(res.card.rules.every((r) => r.validation.n >= 0));
   assert.equal(res.card.claimAllowed, false);
-  assert.ok(res.card.warnings.some(w => w.startsWith('Seeded labels')));
+  assert.ok(res.card.warnings.some((w) => w.startsWith("Seeded labels")));
   assert.ok(
     res.list.rules
-      .flatMap(rule => rule.conditions)
+      .flatMap((rule) => rule.conditions)
       .every(
-        condition => Number(condition.value.toPrecision(3)) === condition.value,
+        (condition) =>
+          Number(condition.value.toPrecision(3)) === condition.value,
       ),
   );
 });
 
-test('drops a pattern that vanishes on later cases', async () => {
+test("drops a pattern that vanishes on later cases", async () => {
   const early = (e: number, k: number) => (e > 600 && k === 1 ? 0.45 : 0.06);
   const res = await learnRules({
     train: build(M1, 200, early, 3),
     validation: build(M2, 200, () => 0.06, 4),
-    provenance: 'seeded',
+    provenance: "seeded",
   });
   assert.equal(res.list.rules.length, 0);
-  assert.ok(res.card.rules.some(r => !r.kept));
+  assert.ok(res.card.rules.some((r) => !r.kept));
 });
 
-test('admits a planted pattern through the false-discovery pass and ranks kept rules by their lower bound', async () => {
+test("admits a planted pattern through the false-discovery pass and ranks kept rules by their lower bound", async () => {
   const p = (e: number, k: number) => (e > 600 && k === 1 ? 0.45 : 0.06);
   const res = await learnRules({
     train: build(M1, 200, p, 11),
     validation: build(M2, 200, p, 12),
-    provenance: 'seeded',
+    provenance: "seeded",
   });
-  const kept = res.card.rules.filter(r => r.kept);
+  const kept = res.card.rules.filter((r) => r.kept);
   assert.ok(kept.length >= 1);
-  assert.ok(kept.every(r => r.admitted && r.pValue <= 0.1));
+  assert.ok(kept.every((r) => r.admitted && r.pValue <= 0.1));
   assert.ok(res.card.fdr.tests >= kept.length);
   assert.ok(res.card.fdr.cutoffP !== null);
-  const lows = res.list.rules.map(r => r.precisionTrainLcb);
+  const lows = res.list.rules.map((r) => r.precisionTrainLcb);
   assert.deepEqual(
     lows,
     [...lows].sort((a, b) => b - a),
   );
   assert.deepEqual(
-    res.list.rules.map(r => r.rank),
+    res.list.rules.map((r) => r.rank),
     res.list.rules.map((_, i) => i + 1),
   );
 });
 
-test('exact binomial upper tail matches hand-worked values', () => {
+test("exact binomial upper tail matches hand-worked values", () => {
   // 8 or more heads in 10 fair tosses: (45 + 10 + 1) / 1024.
   assert.ok(Math.abs(binomialUpperP(8, 10, 0.5) - 56 / 1024) < 1e-12);
   // At least one error in 3 cases at 10 percent each: 1 - 0.9^3.
@@ -133,7 +134,7 @@ test('exact binomial upper tail matches hand-worked values', () => {
   assert.equal(binomialUpperP(6, 5, 0.3), 0);
 });
 
-test('Benjamini-Hochberg admits the sorted prefix that clears the stepped limit', () => {
+test("Benjamini-Hochberg admits the sorted prefix that clears the stepped limit", () => {
   // Four tests at q = 0.05: every p value clears its step, so all are admitted.
   const all = benjaminiHochberg([0.01, 0.04, 0.03, 0.005], 0.05);
   assert.deepEqual(all.admitted, [true, true, true, true]);
@@ -147,33 +148,33 @@ test('Benjamini-Hochberg admits the sorted prefix that clears the stepped limit'
   assert.equal(none.cutoffP, null);
 });
 
-test('finds nothing in this fixed noise fixture', async () => {
+test("finds nothing in this fixed noise fixture", async () => {
   const res = await learnRules({
     train: build(M1, 200, () => 0.1, 5),
     validation: build(M2, 200, () => 0.1, 6),
-    provenance: 'seeded',
+    provenance: "seeded",
   });
   assert.equal(res.list.rules.length, 0);
 });
 
-test('a seeded run cannot support an accuracy claim and says so', async () => {
+test("a seeded run cannot support an accuracy claim and says so", async () => {
   const p = (e: number, k: number) => (e > 600 && k === 1 ? 0.45 : 0.06);
   const res = await learnRules({
     train: build(M1, 100, p, 7),
     validation: build(M2, 100, p, 8),
-    provenance: 'seeded',
+    provenance: "seeded",
   });
   assert.equal(res.card.claimAllowed, false);
-  assert.ok(res.card.warnings.some(w => w.startsWith('Seeded labels')));
+  assert.ok(res.card.warnings.some((w) => w.startsWith("Seeded labels")));
 });
 
-test('overlapping time periods or repeated case keys are refused before mining', async () => {
+test("overlapping time periods or repeated case keys are refused before mining", async () => {
   const train = build(M1, 1, () => 0.1, 7);
   await assert.rejects(
     learnRules({
       train,
       validation: train,
-      provenance: 'seeded',
+      provenance: "seeded",
     }),
     /strictly later/,
   );
@@ -183,7 +184,7 @@ test('overlapping time periods or repeated case keys are refused before mining',
     learnRules({
       train,
       validation,
-      provenance: 'seeded',
+      provenance: "seeded",
     }),
     /unique and disjoint/,
   );

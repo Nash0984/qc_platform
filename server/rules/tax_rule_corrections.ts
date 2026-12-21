@@ -8,14 +8,14 @@
  * Data handled: public tax-rule source captures and correction citations.
  * Access: pure projection; installation remains behind rule-change proposal and approval routes.
  */
-import {readFileSync} from 'node:fs';
+import { readFileSync } from "node:fs";
 import {
   referenceDataPath,
   referenceDataRoot,
-} from '../reference_data_storage/reference_data_location.js';
-import type {Expr, RuleRecord} from './types.js';
-import type {JawnarchCapturedRule} from './jawnarch_capture.js';
-import {currentJurisdictions} from './jurisdictions.js';
+} from "../reference_data_storage/reference_data_location.js";
+import type { Expr, RuleRecord } from "./types.js";
+import type { JawnarchCapturedRule } from "./jawnarch_capture.js";
+import { currentJurisdictions } from "./jurisdictions.js";
 
 interface CorrectionDefinition {
   captureId: string;
@@ -35,7 +35,7 @@ interface CorrectionDefinition {
 }
 
 let definitionsCache:
-  {root: string; corrections: CorrectionDefinition[]} | undefined;
+  { root: string; corrections: CorrectionDefinition[] } | undefined;
 /** The corrections file is read on first use and again when the reference data folder changes, so a start-up that moved the data to the cache folder is seen. */
 function definitions(): CorrectionDefinition[] {
   const root = referenceDataRoot();
@@ -46,11 +46,11 @@ function definitions(): CorrectionDefinition[] {
         JSON.parse(
           readFileSync(
             referenceDataPath(
-              'research/rules-mining/tax-rule-corrections.json',
+              "research/rules-mining/tax-rule-corrections.json",
             ),
-            'utf8',
+            "utf8",
           ),
-        ) as {corrections: CorrectionDefinition[]}
+        ) as { corrections: CorrectionDefinition[] }
       ).corrections,
     };
   return definitionsCache.corrections;
@@ -74,14 +74,14 @@ function recordFromUnavailableCapture(
     id: correction.ruleId,
     jurisdiction: capture.canonicalJurisdiction,
     program: capture.canonicalProgram,
-    kind: 'test',
+    kind: "test",
     title: correction.title,
     description: correction.description,
     effective: {
       from: `${correction.taxYear}-01-01`,
       to: `${correction.taxYear}-12-31`,
     },
-    unit: 'bool',
+    unit: "bool",
     expr: correction.expr,
     inputs: correction.inputs,
     source: {
@@ -91,23 +91,23 @@ function recordFromUnavailableCapture(
       tier: 3,
     },
     origin: {
-      repository: 'Nash0984/jawnarch',
+      repository: "Nash0984/jawnarch",
       sourceId: capture.sourceKey,
       locator: capture.sourceOccurrences?.[0]?.sourcePath ?? capture.sourceKey,
       versionSha256: capture.versionSha256,
       sourceTaxYear: correction.taxYear,
-      effectiveDateBasis: 'source_tax_year',
+      effectiveDateBasis: "source_tax_year",
       sourcePayloadSha256: capture.sourcePayloadSha256,
       captureSourceRecordSha256: capture.captureSourceRecordSha256,
       sourceRecordJson: capture.sourceRecordJson,
       ...(capture.sourceOccurrences?.length
-        ? {sourceOccurrences: capture.sourceOccurrences}
+        ? { sourceOccurrences: capture.sourceOccurrences }
         : {}),
       ...(capture.sourceRecordCopies?.length
-        ? {sourceRecordCopies: capture.sourceRecordCopies}
+        ? { sourceRecordCopies: capture.sourceRecordCopies }
         : {}),
     },
-    status: 'active',
+    status: "active",
   };
 }
 
@@ -116,7 +116,7 @@ export function applyTaxRuleCorrections(
   captures: readonly JawnarchCapturedRule[],
 ): JawnarchCapturedRule[] {
   const availableById = new Map(
-    captures.map(capture => [capture.captureId, capture]),
+    captures.map((capture) => [capture.captureId, capture]),
   );
   const correctedById = new Map<string, JawnarchCapturedRule>();
   for (const correction of definitions()) {
@@ -162,7 +162,7 @@ export function applyTaxRuleCorrections(
       origin: {
         ...sourceRecord.origin,
         sourceTaxYear: correction.taxYear,
-        effectiveDateBasis: 'source_tax_year',
+        effectiveDateBasis: "source_tax_year",
       },
       notes: [
         sourceRecord.notes,
@@ -171,16 +171,16 @@ export function applyTaxRuleCorrections(
         `Original captured rule hash retained: ${correction.captureId}.`,
       ]
         .filter(Boolean)
-        .join(' '),
+        .join(" "),
     };
     correctedById.set(capture.captureId, {
       ...capture,
       title: corrected.title,
-      proposal: {available: true, record: corrected},
+      proposal: { available: true, record: corrected },
     });
   }
   return captures.map(
-    capture => correctedById.get(capture.captureId) ?? capture,
+    (capture) => correctedById.get(capture.captureId) ?? capture,
   );
 }
 
@@ -189,7 +189,7 @@ export function taxRuleCorrectionBundle(
   capturedRules: readonly JawnarchCapturedRule[],
 ): RuleRecord[] {
   const captures = new Map(
-    capturedRules.map(capture => [capture.captureId, capture]),
+    capturedRules.map((capture) => [capture.captureId, capture]),
   );
   const installed = currentJurisdictions();
   const records: RuleRecord[] = [];

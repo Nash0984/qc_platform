@@ -7,15 +7,15 @@
  * @remarks Data handled: configured role ids, permissions and screen paths only.
  * Access: pure configuration test; no database or user records.
  */
-import assert from 'node:assert/strict';
-import {test} from 'node:test';
-import {loadStateConfig} from '../server/config.js';
-import {pagesFor} from '../server/domain/page_registry.js';
-import {Policy} from '../server/policy/permissions.js';
-import {roleWorkAreas} from '../portal/lib/role_work_areas.js';
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadStateConfig } from "../server/config.js";
+import { pagesFor } from "../server/domain/page_registry.js";
+import { Policy } from "../server/policy/permissions.js";
+import { roleWorkAreas } from "../portal/lib/role_work_areas.js";
 
-test('all human roles get their authorized pages and service roles get no browser work areas', () => {
-  const cfg = loadStateConfig('demo');
+test("all human roles get their authorized pages and service roles get no browser work areas", () => {
+  const cfg = loadStateConfig("demo");
   const policy = new Policy(cfg);
 
   for (const [roleId, role] of Object.entries(cfg.roles)) {
@@ -29,18 +29,18 @@ test('all human roles get their authorized pages and service roles get no browse
       callCenter: true,
     });
     const areas = roleWorkAreas(role.kind, pages);
-    const destinations = areas.flatMap(area =>
-      area.pages.map(page => page.key),
+    const destinations = areas.flatMap((area) =>
+      area.pages.map((page) => page.key),
     );
 
-    if (role.kind === 'service') {
+    if (role.kind === "service") {
       assert.deepEqual(areas, [], `${roleId} is API-only`);
       continue;
     }
 
     const expected = pages
-      .filter(page => !!page.group && !!page.key)
-      .map(page => page.key);
+      .filter((page) => !!page.group && !!page.key)
+      .map((page) => page.key);
     assert.deepEqual(
       [...destinations].sort(),
       [...expected].sort(),
@@ -48,7 +48,7 @@ test('all human roles get their authorized pages and service roles get no browse
     );
     assert.equal(
       areas[0]?.group,
-      'My queue',
+      "My queue",
       `${roleId} starts with the first server-defined navigation group`,
     );
   }

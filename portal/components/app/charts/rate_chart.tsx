@@ -9,10 +9,10 @@
  * Data handled: monthly rates and counts handed in by the page; no household or worker detail. Nothing is stored.
  * Access: none - it shows what the caller already read.
  */
-import {useLayoutEffect, useRef, useState} from 'react';
-import {SERIES_WASH, cv} from '@/components/app/charts/chart_colors';
-import type {RateChart} from '@/lib/director_start';
-import {formatRate} from '@/lib/rates';
+import { useLayoutEffect, useRef, useState } from "react";
+import { SERIES_WASH, cv } from "@/components/app/charts/chart_colors";
+import type { RateChart } from "@/lib/director_start";
+import { formatRate } from "@/lib/rates";
 
 const HEIGHT = 260;
 const LEFT = 48;
@@ -39,7 +39,7 @@ function useWidth() {
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  return {ref, width};
+  return { ref, width };
 }
 
 export function RateChartGraphic({
@@ -55,8 +55,8 @@ export function RateChartGraphic({
   /** The same month, short, for the x-axis. */
   shortMonth: (ym: string) => string;
 }) {
-  const {ref, width} = useWidth();
-  const {marks, axis} = chart;
+  const { ref, width } = useWidth();
+  const { marks, axis } = chart;
   const n = marks.length;
   const plotW = width - LEFT - RIGHT;
   const plotH = HEIGHT - TOP - BOTTOM;
@@ -65,15 +65,15 @@ export function RateChartGraphic({
   const every = Math.max(1, Math.ceil(LABEL_GAP / (plotW / n)));
   // The line breaks at a month with no rate: a gap is never joined across.
   const line = marks
-    .map((m, i) => ({m, i}))
-    .filter(({m}) => !m.forecast)
-    .map(({m, i}, k, all) =>
+    .map((m, i) => ({ m, i }))
+    .filter(({ m }) => !m.forecast)
+    .map(({ m, i }, k, all) =>
       m.rate === null
-        ? ''
-        : `${all[k - 1] && all[k - 1].m.rate !== null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(m.rate).toFixed(1)}`,
+        ? ""
+        : `${all[k - 1] && all[k - 1].m.rate !== null ? "L" : "M"}${x(i).toFixed(1)} ${y(m.rate).toFixed(1)}`,
     )
-    .join('');
-  const fi = marks.findIndex(m => m.forecast);
+    .join("");
+  const fi = marks.findIndex((m) => m.forecast);
   const li = marks.reduce(
     (at, m, i) => (!m.forecast && m.rate !== null ? i : at),
     -1,
@@ -81,8 +81,8 @@ export function RateChartGraphic({
   const bandHalf = Math.min(20, (plotW / n) * 0.3);
   const lm = li >= 0 ? marks[li] : null;
   const fm = fi >= 0 ? marks[fi] : null;
-  const latestText = lm ? formatRate(lm.rate) : '';
-  const forecastText = fm ? formatRate(fm.rate) : '';
+  const latestText = lm ? formatRate(lm.rate) : "";
+  const forecastText = fm ? formatRate(fm.rate) : "";
   // Value labels: the last month's above its range, the forecast's above its band. When their boxes would meet, the forecast's goes below its band.
   const latestBox =
     lm && fm
@@ -118,16 +118,16 @@ export function RateChartGraphic({
         height={HEIGHT}
         viewBox={`0 0 ${width} ${HEIGHT}`}
         className="block max-w-full"
-        style={{fontSize: FONT}}
+        style={{ fontSize: FONT }}
       >
-        {axis.ticks.map(t => (
+        {axis.ticks.map((t) => (
           <g key={t}>
             <line
               x1={LEFT}
               x2={width - RIGHT}
               y1={y(t)}
               y2={y(t)}
-              style={{stroke: t === 0 ? cv('axis') : cv('grid')}}
+              style={{ stroke: t === 0 ? cv("axis") : cv("grid") }}
               strokeWidth={1}
             />
             <text
@@ -135,7 +135,7 @@ export function RateChartGraphic({
               y={y(t)}
               dy="0.35em"
               textAnchor="end"
-              style={{fill: cv('textMuted')}}
+              style={{ fill: cv("textMuted") }}
             >
               {formatRate(t, 0)}
             </text>
@@ -147,8 +147,8 @@ export function RateChartGraphic({
               key={m.month}
               x={x(i)}
               y={HEIGHT - 8}
-              textAnchor={i === n - 1 ? 'end' : 'middle'}
-              style={{fill: cv('textMuted')}}
+              textAnchor={i === n - 1 ? "end" : "middle"}
+              style={{ fill: cv("textMuted") }}
             >
               {shortMonth(m.month)}
             </text>
@@ -161,16 +161,16 @@ export function RateChartGraphic({
               width={bandHalf * 2}
               y={y(fm.high!)}
               height={Math.max(1, y(fm.low!) - y(fm.high!))}
-              style={{fill: SERIES_WASH}}
+              style={{ fill: SERIES_WASH }}
             />
-            {[fm.high!, fm.low!].map(v => (
+            {[fm.high!, fm.low!].map((v) => (
               <line
                 key={v}
                 x1={x(fi) - bandHalf}
                 x2={x(fi) + bandHalf}
                 y1={y(v)}
                 y2={y(v)}
-                style={{stroke: cv('series')}}
+                style={{ stroke: cv("series") }}
                 strokeWidth={2}
               />
             ))}
@@ -180,7 +180,7 @@ export function RateChartGraphic({
                 y1={y(lm.rate!)}
                 x2={x(fi)}
                 y2={y(fm.rate!)}
-                style={{stroke: cv('series')}}
+                style={{ stroke: cv("series") }}
                 strokeWidth={2}
                 strokeDasharray="6 4"
               />
@@ -193,7 +193,7 @@ export function RateChartGraphic({
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
-          style={{stroke: cv('series')}}
+          style={{ stroke: cv("series") }}
         />
         {marks.map((m, i) =>
           m.rate === null ? (
@@ -205,7 +205,7 @@ export function RateChartGraphic({
                 y1={y(0)}
                 y2={y(0)}
                 strokeWidth={2}
-                style={{stroke: cv('axis')}}
+                style={{ stroke: cv("axis") }}
               />
             </g>
           ) : (
@@ -228,7 +228,7 @@ export function RateChartGraphic({
                   x2={x(i)}
                   y1={y(m.high!)}
                   y2={y(m.low!)}
-                  style={{stroke: cv('series')}}
+                  style={{ stroke: cv("series") }}
                   strokeWidth={2}
                 />
               )}
@@ -238,8 +238,8 @@ export function RateChartGraphic({
                 r={5}
                 strokeWidth={2}
                 style={{
-                  fill: m.forecast ? cv('surface') : cv('series'),
-                  stroke: m.forecast ? cv('series') : cv('surface'),
+                  fill: m.forecast ? cv("surface") : cv("series"),
+                  stroke: m.forecast ? cv("series") : cv("surface"),
                 }}
               />
             </g>
@@ -250,9 +250,9 @@ export function RateChartGraphic({
             data-label="latest"
             x={x(li)}
             y={y(lm.high!) - 8}
-            textAnchor={fm ? 'end' : 'middle'}
+            textAnchor={fm ? "end" : "middle"}
             fontWeight={700}
-            style={{fill: cv('text')}}
+            style={{ fill: cv("text") }}
           >
             {latestText}
           </text>
@@ -260,12 +260,12 @@ export function RateChartGraphic({
         {fm && (
           <text
             data-label="forecast"
-            data-below={meets ? 'true' : 'false'}
+            data-below={meets ? "true" : "false"}
             x={x(fi) + bandHalf}
             y={forecastY}
             textAnchor="end"
             fontWeight={700}
-            style={{fill: cv('text')}}
+            style={{ fill: cv("text") }}
           >
             {forecastText}
           </text>

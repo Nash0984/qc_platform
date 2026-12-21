@@ -9,35 +9,35 @@
  * Data handled: Names of the proposer and decider and the rule text under review.
  * Access: Opening the list needs config:read or param:propose; the server decides whether this person may approve or reject, including the configured solo-owner exception and step-up.
  */
-import {safely} from '@/lib/safely';
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api, fmtD} from '@/lib/api';
-import {useApi, useStepUp} from '@/lib/hooks';
-import {Banner, Chip, ErrorBox, Loading} from '@/components/app/bits';
-import {Button} from '@/components/ui/button';
-import {AreaField, useCheck} from '@/components/app/form';
+import { safely } from "@/lib/safely";
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, fmtD } from "@/lib/api";
+import { useApi, useStepUp } from "@/lib/hooks";
+import { Banner, Chip, ErrorBox, Loading } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { AreaField, useCheck } from "@/components/app/form";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from '@/components/ui/sheet';
-import {S} from '@/lib/api';
+} from "@/components/ui/sheet";
+import { S } from "@/lib/api";
 import {
   CHANGE_TONE,
   place,
   STATUS_WORDS,
   type RuleChangeDetail,
-} from './rule_display';
-import {fmtLong} from '@/lib/terms';
-import {ChangeTest} from './change_test';
+} from "./rule_display";
+import { fmtLong } from "@/lib/terms";
+import { ChangeTest } from "./change_test";
 
 const show = (v: unknown) =>
   v === null || v === undefined
-    ? '(none)'
-    : typeof v === 'object'
+    ? "(none)"
+    : typeof v === "object"
       ? JSON.stringify(v)
       : String(v);
 
@@ -58,20 +58,20 @@ export function ChangeReview({
     reload,
   } = useApi<RuleChangeDetail>(id ? `/api/rule-changes/${id}` : null);
   const stepUp = useStepUp();
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState("");
   const chk = useCheck([
-    ['note', note.trim().length >= 5, 'Write at least 5 characters to reject'],
+    ["note", note.trim().length >= 5, "Write at least 5 characters to reject"],
   ]);
   const mine = c && c.proposedById === S.me?.user?.id;
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);
-    setErr('');
+    setErr("");
     try {
       await stepUp(fn);
       toast.success(done);
-      setNote('');
+      setNote("");
       await reload();
       onChanged();
     } catch (e) {
@@ -82,20 +82,20 @@ export function ChangeReview({
   };
   const decide = (approve: boolean) =>
     act(
-      () => api('POST', `/api/rule-changes/${id}/decide`, {approve, note}),
-      approve ? 'Approved. The rule is now live.' : 'Rejected.',
+      () => api("POST", `/api/rule-changes/${id}/decide`, { approve, note }),
+      approve ? "Approved. The rule is now live." : "Rejected.",
     );
   return (
-    <Sheet open={!!id} onOpenChange={o => !o && onClose()}>
+    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-x-hidden overflow-y-auto sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle className="serif break-words text-base">
-            {c?.proposed?.title ?? 'Rule change'}
+            {c?.proposed?.title ?? "Rule change"}
           </SheetTitle>
           <SheetDescription>
             {c
-              ? `${c.kind === 'new' ? 'New version' : 'Revision'} proposed by ${c.proposedBy ?? 'unknown'} on ${fmtLong(c.proposedAt)}`
-              : 'Loading'}
+              ? `${c.kind === "new" ? "New version" : "Revision"} proposed by ${c.proposedBy ?? "unknown"} on ${fmtLong(c.proposedAt)}`
+              : "Loading"}
           </SheetDescription>
         </SheetHeader>
         <div className="min-w-0 space-y-4 px-4 pb-6">
@@ -111,7 +111,7 @@ export function ChangeReview({
                   {place(c.proposed)} · from {c.proposed.effective.from}
                   {c.proposed.effective.to
                     ? ` to ${c.proposed.effective.to}`
-                    : ''}
+                    : ""}
                 </span>
               </div>
               <section>
@@ -120,9 +120,9 @@ export function ChangeReview({
               </section>
               <section>
                 <h3 className="text-sm font-semibold">
-                  {c.kind === 'new' ? 'What is being added' : 'What changes'}
+                  {c.kind === "new" ? "What is being added" : "What changes"}
                 </h3>
-                {c.kind === 'new' ? (
+                {c.kind === "new" ? (
                   <p className="mt-1 text-sm text-muted-foreground">
                     A new version of the rule. Its value or expression is shown
                     below.
@@ -137,7 +137,7 @@ export function ChangeReview({
                       </tr>
                     </thead>
                     <tbody>
-                      {c.changes.map(d => (
+                      {c.changes.map((d) => (
                         <tr key={d.field} className="border-t align-top">
                           <td className="mono py-1 pr-2 text-xs">{d.field}</td>
                           <td className="break-all pr-2 text-muted-foreground line-through decoration-1">
@@ -149,7 +149,7 @@ export function ChangeReview({
                     </tbody>
                   </table>
                 )}
-                {c.kind === 'new' && (
+                {c.kind === "new" && (
                   <details className="mt-2">
                     <summary className="cursor-pointer text-sm font-medium">
                       View rule definition
@@ -161,7 +161,7 @@ export function ChangeReview({
                       className="mono mt-2 max-h-48 overflow-auto rounded-sm bg-secondary p-2 text-xs"
                     >
                       {JSON.stringify(
-                        c.proposed.kind === 'parameter'
+                        c.proposed.kind === "parameter"
                           ? c.proposed.value
                           : c.proposed.expr,
                         null,
@@ -181,11 +181,11 @@ export function ChangeReview({
                 )}
                 <p className="mt-1 text-xs text-muted-foreground">
                   {c.proposed.source.verifiedBy
-                    ? `Checked by ${c.proposed.source.verifiedBy} on ${c.proposed.source.verifiedAt ? fmtD(c.proposed.source.verifiedAt) : 'an unknown date'}`
-                    : 'No approver recorded'}
+                    ? `Checked by ${c.proposed.source.verifiedBy} on ${c.proposed.source.verifiedAt ? fmtD(c.proposed.source.verifiedAt) : "an unknown date"}`
+                    : "No approver recorded"}
                 </p>
               </section>
-              {c.proposed.origin?.repository === 'Nash0984/jawnarch' && (
+              {c.proposed.origin?.repository === "Nash0984/jawnarch" && (
                 <section className="min-w-0 rounded-md border p-3">
                   <h3 className="text-sm font-semibold">
                     Captured policy source version
@@ -218,7 +218,7 @@ export function ChangeReview({
                       </dt>
                       <dd className="break-all font-mono">
                         {c.proposed.origin.sourcePayloadSha256 ??
-                          'Not recorded'}
+                          "Not recorded"}
                       </dd>
                     </div>
                     <div>
@@ -227,7 +227,7 @@ export function ChangeReview({
                       </dt>
                       <dd className="break-all font-mono">
                         {c.proposed.origin.captureSourceRecordSha256 ??
-                          'Not recorded'}
+                          "Not recorded"}
                       </dd>
                     </div>
                   </dl>
@@ -245,27 +245,27 @@ export function ChangeReview({
                               className="min-w-0 border-t pt-2"
                             >
                               <p className="break-all">
-                                Revisions:{' '}
-                                {occurrence.revisions?.join(', ') ??
+                                Revisions:{" "}
+                                {occurrence.revisions?.join(", ") ??
                                   occurrence.revision ??
-                                  'Not recorded'}
+                                  "Not recorded"}
                               </p>
                               <p className="break-words">
-                                Branches:{' '}
-                                {occurrence.branches.join(', ') ||
-                                  'None recorded'}
+                                Branches:{" "}
+                                {occurrence.branches.join(", ") ||
+                                  "None recorded"}
                               </p>
                               <p className="break-all">
                                 {occurrence.sourcePath}
                                 {occurrence.exportName
                                   ? ` · ${occurrence.exportName}`
-                                  : ''}
+                                  : ""}
                                 {occurrence.sourcePointer
-                                  ? ` · ${typeof occurrence.sourcePointer === 'string' ? occurrence.sourcePointer : `${occurrence.sourcePointer.sheet} row ${occurrence.sourcePointer.row}`}`
-                                  : ''}
+                                  ? ` · ${typeof occurrence.sourcePointer === "string" ? occurrence.sourcePointer : `${occurrence.sourcePointer.sheet} row ${occurrence.sourcePointer.row}`}`
+                                  : ""}
                               </p>
                               <p className="break-all font-mono">
-                                Source body SHA-256:{' '}
+                                Source body SHA-256:{" "}
                                 {occurrence.sourceBodySha256}
                               </p>
                             </li>
@@ -342,43 +342,43 @@ export function ChangeReview({
                   </p>
                 </section>
               )}
-              {c.status === 'proposed' &&
-                c.proposed.status === 'active' &&
+              {c.status === "proposed" &&
+                c.proposed.status === "active" &&
                 !c.stale &&
                 c.problems.length === 0 && <ChangeTest key={c.id} change={c} />}
-              {c.status === 'proposed' && c.stale && (
+              {c.status === "proposed" && c.stale && (
                 <Banner tone="bad">
                   The rule has changed since this was proposed, so it cannot be
                   approved. Withdraw it and propose again from the current
                   version.
                 </Banner>
               )}
-              {c.status === 'proposed' && c.problems.length > 0 && (
+              {c.status === "proposed" && c.problems.length > 0 && (
                 <Banner tone="bad">
-                  This no longer passes its checks: {c.problems.join('; ')}
+                  This no longer passes its checks: {c.problems.join("; ")}
                 </Banner>
               )}
-              {c.status !== 'proposed' && (
-                <Banner tone={c.status === 'approved' ? 'info' : 'warn'}>
+              {c.status !== "proposed" && (
+                <Banner tone={c.status === "approved" ? "info" : "warn"}>
                   {c.status[0].toUpperCase() + c.status.slice(1)}
-                  {c.decidedBy ? ` by ${c.decidedBy}` : ''}
-                  {c.decidedAt ? ` on ${fmtLong(c.decidedAt)}` : ''}.
-                  {c.decisionNote ? ` ${c.decisionNote}` : ''}
+                  {c.decidedBy ? ` by ${c.decidedBy}` : ""}
+                  {c.decidedAt ? ` on ${fmtLong(c.decidedAt)}` : ""}.
+                  {c.decisionNote ? ` ${c.decisionNote}` : ""}
                 </Banner>
               )}
-              {c.status === 'proposed' && (
+              {c.status === "proposed" && (
                 <section className="space-y-2 rounded-md border p-3">
                   {c.canDecide ? (
                     <>
                       <AreaField
                         optional
                         label="Note"
-                        id={chk.id('note')}
-                        error={chk.err('note')}
+                        id={chk.id("note")}
+                        error={chk.err("note")}
                         hint="Required to reject."
                         rows={2}
                         value={note}
-                        onChange={e => setNote(e.target.value)}
+                        onChange={(e) => setNote(e.target.value)}
                       />
                       <div className="flex flex-wrap gap-2">
                         <Button
@@ -405,9 +405,9 @@ export function ChangeReview({
                       {mine
                         ? S.me?.softwareOwner?.enabled &&
                           S.me.softwareOwner.soloApproval
-                          ? 'You proposed this. As the solo software owner, you may decide it after the required sign-in check.'
-                          : 'You proposed this, so another authorized person must decide it.'
-                        : (c.decideBlockedBy ?? 'Only a director can decide.')}
+                          ? "You proposed this. As the solo software owner, you may decide it after the required sign-in check."
+                          : "You proposed this, so another authorized person must decide it."
+                        : (c.decideBlockedBy ?? "Only a director can decide.")}
                     </p>
                   )}
                   {mine && (
@@ -417,8 +417,8 @@ export function ChangeReview({
                       disabled={busy}
                       onClick={safely(() =>
                         act(
-                          () => api('POST', `/api/rule-changes/${id}/withdraw`),
-                          'Withdrawn.',
+                          () => api("POST", `/api/rule-changes/${id}/withdraw`),
+                          "Withdrawn.",
                         ),
                       )}
                     >

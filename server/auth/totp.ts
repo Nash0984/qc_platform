@@ -9,30 +9,30 @@
  * Data handled: TOTP secrets and one-time codes held in memory. Protection: none here; the caller seals the secret before storing it.
  * Access: none - pure computation.
  */
-import * as OTPAuth from 'otpauth';
-import QRCode from 'qrcode';
+import * as OTPAuth from "otpauth";
+import QRCode from "qrcode";
 
 export function newTotp(issuer: string, label: string) {
-  const secret = new OTPAuth.Secret({size: 20});
+  const secret = new OTPAuth.Secret({ size: 20 });
   const totp = new OTPAuth.TOTP({
     issuer,
     label,
-    algorithm: 'SHA1',
+    algorithm: "SHA1",
     digits: 6,
     period: 30,
     secret,
   });
-  return {secretBase32: secret.base32, uri: totp.toString(), totp};
+  return { secretBase32: secret.base32, uri: totp.toString(), totp };
 }
 export function totpFrom(
   secretBase32: string,
-  issuer = 'QC Platform',
-  label = 'user',
+  issuer = "QC Platform",
+  label = "user",
 ) {
   return new OTPAuth.TOTP({
     issuer,
     label,
-    algorithm: 'SHA1',
+    algorithm: "SHA1",
     digits: 6,
     period: 30,
     secret: OTPAuth.Secret.fromBase32(secretBase32),
@@ -46,13 +46,13 @@ export function checkTotp(
 ): number | null {
   if (!/^\d{6}$/.test(code)) return null;
   const t = totpFrom(secretBase32);
-  const delta = t.validate({token: code, timestamp: nowMs, window: 1});
+  const delta = t.validate({ token: code, timestamp: nowMs, window: 1 });
   if (delta === null) return null;
   return Math.floor(nowMs / 1000 / 30) + delta;
 }
 export function currentCode(secretBase32: string, nowMs = Date.now()): string {
-  return totpFrom(secretBase32).generate({timestamp: nowMs});
+  return totpFrom(secretBase32).generate({ timestamp: nowMs });
 }
 export async function qrDataUrl(uri: string) {
-  return QRCode.toDataURL(uri, {margin: 1, width: 220});
+  return QRCode.toDataURL(uri, { margin: 1, width: 220 });
 }

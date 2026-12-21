@@ -16,7 +16,7 @@ export interface HowRole {
   /** Given by hand only when the role of gate HG-14 approves it (accountManagement.privilegedRoles). */
   privileged?: boolean;
   permissions: string[];
-  duties: {text: string; source: string}[];
+  duties: { text: string; source: string }[];
 }
 
 export interface HowItWorks {
@@ -28,7 +28,7 @@ export interface HowItWorks {
     requiredRole: string;
     stepUp?: boolean;
   }[];
-  sod: {id: string; text: string}[];
+  sod: { id: string; text: string }[];
   exclusions: string[][];
-  params: Record<string, {verified?: boolean}>;
+  params: Record<string, { verified?: boolean }>;
 }

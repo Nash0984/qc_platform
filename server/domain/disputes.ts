@@ -9,15 +9,15 @@
  * Data handled: case id, finding text, dates and decision notes; no direct identifiers stored here (case data is read elsewhere); every change is audited.
  * Access: `dispute:respond` or `dispute:decide` to open, revise, list and read; request, decision and close need the HG-6 gate (step-up) and `arbitration:request` to request.
  */
-import {randomUUID} from 'node:crypto';
-import type {Db} from '../db/client.js';
-import {one, q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
-import {DomainError} from './cases.js';
-import {stageMarks} from './stages.js';
-import type {QcRules} from './qc_rules.js';
+import { randomUUID } from "node:crypto";
+import type { Db } from "../db/client.js";
+import { one, q } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import { DomainError } from "./cases.js";
+import { stageMarks } from "./stages.js";
+import type { QcRules } from "./qc_rules.js";
 import {
   arbitrationDeadline,
   daysLate,
@@ -26,26 +26,26 @@ import {
   isTimely,
   parseYmd,
   todayYmd,
-} from './deadlines.js';
+} from "./deadlines.js";
 
 /** Documents the arbitration request should carry, from Handbook 310 s.1421. */
 export const PACKET_ITEMS = [
-  'Regional finding and all later correspondence from the regional office',
-  'Computation sheet and attachments (FNS-380 and FNS-380-1 for active cases; FNS-245 and attachments for negative cases)',
-  'State option information such as budgeting and reporting options',
-  'All waivers that apply to the case, with approval, start and end dates',
-  'Applicable State policies with implementation dates',
-  'Written policy interpretations from FNA, with the date each was given',
-  'A clear record of every action the reviewer took',
+  "Regional finding and all later correspondence from the regional office",
+  "Computation sheet and attachments (FNS-380 and FNS-380-1 for active cases; FNS-245 and attachments for negative cases)",
+  "State option information such as budgeting and reporting options",
+  "All waivers that apply to the case, with approval, start and end dates",
+  "Applicable State policies with implementation dates",
+  "Written policy interpretations from FNA, with the date each was given",
+  "A clear record of every action the reviewer took",
   "Verification and documentation of every aspect of the household's circumstances",
-  'Legible, complete copies of all case record material',
+  "Legible, complete copies of all case record material",
 ] as const;
 
 const ymd = (v: unknown): string =>
   v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
 const text = (v: unknown, min: number, what: string) => {
-  const t = String(v ?? '').trim();
-  if (t.length < min) throw new DomainError('text_required', what, 400);
+  const t = String(v ?? "").trim();
+  if (t.length < min) throw new DomainError("text_required", what, 400);
   return t.slice(0, 4000);
 };
 const date = (v: unknown, what: string) => {
@@ -54,7 +54,7 @@ const date = (v: unknown, what: string) => {
     return String(v);
   } catch {
     throw new DomainError(
-      'bad_date',
+      "bad_date",
       `${what} must be a real date (YYYY-MM-DD)`,
       400,
     );
@@ -67,7 +67,7 @@ interface DisputeRow {
   agency_id: string;
   case_id: string;
   status:
-    'Informal resolution' | 'Arbitration requested' | 'Decided' | 'Closed';
+    "Informal resolution" | "Arbitration requested" | "Decided" | "Closed";
   letter_received: Date;
   finding: string;
   disposed_on: Date;
@@ -78,13 +78,13 @@ interface DisputeRow {
   letters: string;
   packet: string;
   request_date: Date | null;
-  request_basis: 'postmark' | 'email received' | null;
+  request_basis: "postmark" | "email received" | null;
   region_copied_on: Date | null;
   request_reason: string | null;
   decision:
-    | 'State finding upheld'
-    | 'Regional finding upheld'
-    | 'Alternate finding'
+    | "State finding upheld"
+    | "Regional finding upheld"
+    | "Alternate finding"
     | null;
   decision_date: Date | null;
   decision_note: string | null;
@@ -110,8 +110,8 @@ export class DisputeService {
 
   private can(p: Principal) {
     return (
-      this.policy.has(p, 'dispute:respond') ||
-      this.policy.has(p, 'dispute:decide')
+      this.policy.has(p, "dispute:respond") ||
+      this.policy.has(p, "dispute:decide")
     );
   }
   private async deny(
@@ -125,13 +125,13 @@ export class DisputeService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'dispute',
+      resourceType: "dispute",
       resourceId: id,
-      outcome: 'deny',
-      detail: {reason},
+      outcome: "deny",
+      detail: { reason },
     });
     throw new DomainError(
-      step ? 'step_up_required' : 'forbidden',
+      step ? "step_up_required" : "forbidden",
       reason,
       step ? 401 : 403,
     );
@@ -139,10 +139,10 @@ export class DisputeService {
   private async row(id: string) {
     const r = await one<DisputeRow>(
       this.db,
-      'SELECT * FROM disputes WHERE id=$1 AND agency_id=$2',
+      "SELECT * FROM disputes WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError('not_found', 'Dispute not found', 404);
+    if (!r) throw new DomainError("not_found", "Dispute not found", 404);
     return r;
   }
 
@@ -156,18 +156,18 @@ export class DisputeService {
     });
   }
   private async sampleMonthOf(caseId: string): Promise<string> {
-    const c = await one<{sample_month: string}>(
+    const c = await one<{ sample_month: string }>(
       this.db,
-      'SELECT sample_month FROM cases WHERE id=$1 AND agency_id=$2',
+      "SELECT sample_month FROM cases WHERE id=$1 AND agency_id=$2",
       [caseId, this.cfg.agencyId],
     );
-    if (!c) throw new DomainError('not_found', 'Case not found', 404);
+    if (!c) throw new DomainError("not_found", "Case not found", 404);
     return c.sample_month;
   }
 
   private shape(r: DisputeRow, now = this.today()) {
     const lastDay = ymd(r.last_day);
-    const open = r.status === 'Informal resolution';
+    const open = r.status === "Informal resolution";
     const left = daysRemaining(lastDay, now);
     return {
       id: r.id,
@@ -195,7 +195,7 @@ export class DisputeService {
       decisionNote: r.decision_note,
       closedReason: r.closed_reason,
       /** The agency's roles that may request arbitration, so a person who cannot is told who acts. */
-      whoRequests: this.policy.roleNamesHolding('arbitration:request'),
+      whoRequests: this.policy.roleNamesHolding("arbitration:request"),
     };
   }
 
@@ -203,10 +203,10 @@ export class DisputeService {
   async open(
     p: Principal,
     caseId: string,
-    b: {letterReceived: string; finding: string; disposedOn?: string},
+    b: { letterReceived: string; finding: string; disposedOn?: string },
   ) {
     if (!this.can(p))
-      return this.deny(p, 'dispute.open', caseId, 'no dispute permission');
+      return this.deny(p, "dispute.open", caseId, "no dispute permission");
     const c = await one<{
       id: string;
       agency_id: string;
@@ -214,7 +214,7 @@ export class DisputeService {
       case_number: string;
       household_id: string | null;
       client_id: string | null;
-      case_type: 'Active' | 'Negative';
+      case_type: "Active" | "Negative";
       sample_month: string;
       office: string;
       stage: number;
@@ -231,16 +231,16 @@ export class DisputeService {
       version: number;
       created_at: Date;
       stage_entered_at: Date;
-      kind: 'qc' | 'qa';
-    }>(this.db, 'SELECT * FROM cases WHERE id=$1 AND agency_id=$2', [
+      kind: "qc" | "qa";
+    }>(this.db, "SELECT * FROM cases WHERE id=$1 AND agency_id=$2", [
       caseId,
       this.cfg.agencyId,
     ]);
-    if (!c) throw new DomainError('not_found', 'Case not found', 404);
+    if (!c) throw new DomainError("not_found", "Case not found", 404);
     if (c.stage < stageMarks(this.cfg).cleared)
       throw new DomainError(
-        'not_disposed',
-        'The review has not been cleared yet, so there can be no regional finding to dispute',
+        "not_disposed",
+        "The review has not been cleared yet, so there can be no regional finding to dispute",
         409,
       );
     if (
@@ -253,32 +253,32 @@ export class DisputeService {
       ).length
     )
       throw new DomainError(
-        'already_open',
-        'This case already has an open dispute',
+        "already_open",
+        "This case already has an open dispute",
         409,
       );
     const received = date(
       b.letterReceived,
-      'Date the findings letter was received',
+      "Date the findings letter was received",
     );
     if (received > this.today())
       throw new DomainError(
-        'future_date',
-        'The findings letter cannot be received in the future',
+        "future_date",
+        "The findings letter cannot be received in the future",
         400,
       );
     const disposed = b.disposedOn
-      ? date(b.disposedOn, 'Disposition date')
+      ? date(b.disposedOn, "Disposition date")
       : c.cleared_at
         ? todayYmd(
             this.cfg.accountManagement.workHours.timeZone,
             new Date(c.cleared_at),
           )
-        : '';
+        : "";
     if (!disposed)
       throw new DomainError(
-        'disposed_required',
-        'Enter the date the State disposed of the review (no date cleared is on file)',
+        "disposed_required",
+        "Enter the date the State disposed of the review (no date cleared is on file)",
         400,
       );
     const late = daysLate(
@@ -293,14 +293,14 @@ export class DisputeService {
         finding: text(
           b.finding,
           5,
-          'Describe what the regional finding disagrees with',
+          "Describe what the regional finding disagrees with",
         ),
         recordedBy: p.id,
         recordedAt: new Date().toISOString(),
       },
     ];
     await this.db.query(
-      'INSERT INTO disputes (id, agency_id, case_id, letter_received, finding, disposed_on, days_late, last_day, window_open, extended_from, letters, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+      "INSERT INTO disputes (id, agency_id, case_id, letter_received, finding, disposed_on, days_late, last_day, window_open, extended_from, letters, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
       [
         id,
         this.cfg.agencyId,
@@ -319,11 +319,11 @@ export class DisputeService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'dispute.open',
-      resourceType: 'dispute',
+      action: "dispute.open",
+      resourceType: "dispute",
       resourceId: id,
-      outcome: 'success',
-      detail: {caseId, lastDay: k.lastDay, daysLate: late},
+      outcome: "success",
+      detail: { caseId, lastDay: k.lastDay, daysLate: late },
     });
     return id;
   }
@@ -332,31 +332,31 @@ export class DisputeService {
   async reviseLetter(
     p: Principal,
     id: string,
-    b: {letterReceived: string; finding: string},
+    b: { letterReceived: string; finding: string },
   ) {
     if (!this.can(p))
-      return this.deny(p, 'dispute.revise', id, 'no dispute permission');
+      return this.deny(p, "dispute.revise", id, "no dispute permission");
     const r = await this.row(id);
-    if (r.status !== 'Informal resolution')
+    if (r.status !== "Informal resolution")
       throw new DomainError(
-        'wrong_state',
-        'Only a dispute in informal resolution can take a revised letter',
+        "wrong_state",
+        "Only a dispute in informal resolution can take a revised letter",
         409,
       );
     const received = date(
       b.letterReceived,
-      'Date the revised letter was received',
+      "Date the revised letter was received",
     );
     if (received > this.today())
       throw new DomainError(
-        'future_date',
-        'The letter cannot be received in the future',
+        "future_date",
+        "The letter cannot be received in the future",
         400,
       );
     if (received <= ymd(r.letter_received))
       throw new DomainError(
-        'not_newer',
-        'A revised letter must be received after the one on file',
+        "not_newer",
+        "A revised letter must be received after the one on file",
         400,
       );
     const k = this.clock(
@@ -367,12 +367,12 @@ export class DisputeService {
     const letters = JSON.parse(r.letters);
     letters.push({
       received,
-      finding: text(b.finding, 5, 'Describe the revised finding'),
+      finding: text(b.finding, 5, "Describe the revised finding"),
       recordedBy: p.id,
       recordedAt: new Date().toISOString(),
     });
     await this.db.query(
-      'UPDATE disputes SET letter_received=$2, finding=$3, last_day=$4, window_open=$5, extended_from=$6, letters=$7 WHERE id=$1',
+      "UPDATE disputes SET letter_received=$2, finding=$3, last_day=$4, window_open=$5, extended_from=$6, letters=$7 WHERE id=$1",
       [
         id,
         received,
@@ -386,40 +386,40 @@ export class DisputeService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'dispute.revise',
-      resourceType: 'dispute',
+      action: "dispute.revise",
+      resourceType: "dispute",
       resourceId: id,
-      outcome: 'success',
-      detail: {lastDay: k.lastDay},
+      outcome: "success",
+      detail: { lastDay: k.lastDay },
     });
   }
 
   async setPacket(p: Principal, id: string, packet: Record<string, boolean>) {
     if (!this.can(p))
-      return this.deny(p, 'dispute.packet', id, 'no dispute permission');
+      return this.deny(p, "dispute.packet", id, "no dispute permission");
     const r = await this.row(id);
-    if (r.status !== 'Informal resolution')
+    if (r.status !== "Informal resolution")
       throw new DomainError(
-        'wrong_state',
-        'The packet can only change before the request is sent',
+        "wrong_state",
+        "The packet can only change before the request is sent",
         409,
       );
     const clean: Record<string, boolean> = {};
     PACKET_ITEMS.forEach((_, i) => {
       clean[String(i)] = !!packet[String(i)];
     });
-    await this.db.query('UPDATE disputes SET packet=$2 WHERE id=$1', [
+    await this.db.query("UPDATE disputes SET packet=$2 WHERE id=$1", [
       id,
       JSON.stringify(clean),
     ]);
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'dispute.packet',
-      resourceType: 'dispute',
+      action: "dispute.packet",
+      resourceType: "dispute",
       resourceId: id,
-      outcome: 'success',
-      detail: {ready: Object.values(clean).filter(Boolean).length},
+      outcome: "success",
+      detail: { ready: Object.values(clean).filter(Boolean).length },
     });
   }
 
@@ -429,40 +429,40 @@ export class DisputeService {
     id: string,
     b: {
       requestDate: string;
-      basis: 'postmark' | 'email received';
+      basis: "postmark" | "email received";
       regionCopiedOn: string;
       reason: string;
     },
   ) {
     const r = await this.row(id);
-    const dec = this.policy.canDecide(p, 'HG-6');
+    const dec = this.policy.canDecide(p, "HG-6");
     if (!dec.allow)
-      return this.deny(p, 'dispute.request', id, dec.reason, !!dec.needsStepUp);
-    if (!this.policy.has(p, 'arbitration:request'))
+      return this.deny(p, "dispute.request", id, dec.reason, !!dec.needsStepUp);
+    if (!this.policy.has(p, "arbitration:request"))
       return this.deny(
         p,
-        'dispute.request',
+        "dispute.request",
         id,
-        'role cannot request arbitration',
+        "role cannot request arbitration",
       );
-    if (r.status !== 'Informal resolution')
+    if (r.status !== "Informal resolution")
       throw new DomainError(
-        'wrong_state',
-        'Arbitration can only be requested once, from informal resolution',
+        "wrong_state",
+        "Arbitration can only be requested once, from informal resolution",
         409,
       );
-    if (!['postmark', 'email received'].includes(b.basis))
+    if (!["postmark", "email received"].includes(b.basis))
       throw new DomainError(
-        'bad_basis',
-        'Say whether the date is the postmark or the day the email reached the arbitrator',
+        "bad_basis",
+        "Say whether the date is the postmark or the day the email reached the arbitrator",
         400,
       );
-    const reqDate = date(b.requestDate, 'Request date');
+    const reqDate = date(b.requestDate, "Request date");
     const copied = date(
       b.regionCopiedOn,
-      'Date the regional office was sent a copy',
+      "Date the regional office was sent a copy",
     );
-    const reason = text(b.reason, 5, 'A reason is required');
+    const reason = text(b.reason, 5, "A reason is required");
     const k = this.clock(
       await this.sampleMonthOf(r.case_id),
       ymd(r.letter_received),
@@ -470,10 +470,10 @@ export class DisputeService {
     );
     if (!isTimely(reqDate, k))
       throw new DomainError(
-        'late_request',
+        "late_request",
         `This request is outside the arbitration period (last day ${k.lastDay}). Late requests are not subject to arbitration (Handbook 310 s.1422).`,
         409,
-        {lastDay: k.lastDay},
+        { lastDay: k.lastDay },
       );
     await this.db.query(
       "UPDATE disputes SET status='Arbitration requested', request_date=$2, request_basis=$3, region_copied_on=$4, request_reason=$5 WHERE id=$1",
@@ -487,10 +487,10 @@ export class DisputeService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'dispute.request',
-      resourceType: 'dispute',
+      action: "dispute.request",
+      resourceType: "dispute",
       resourceId: id,
-      outcome: 'success',
+      outcome: "success",
       detail: {
         requestDate: reqDate,
         packetItemsNotConfirmed: missing,
@@ -503,41 +503,41 @@ export class DisputeService {
   async recordDecision(
     p: Principal,
     id: string,
-    b: {decision: string; decisionDate: string; note: string},
+    b: { decision: string; decisionDate: string; note: string },
   ) {
     const r = await this.row(id);
-    const dec = this.policy.canDecide(p, 'HG-6');
+    const dec = this.policy.canDecide(p, "HG-6");
     if (!dec.allow)
       return this.deny(
         p,
-        'dispute.decision',
+        "dispute.decision",
         id,
         dec.reason,
         !!dec.needsStepUp,
       );
-    if (r.status !== 'Arbitration requested')
+    if (r.status !== "Arbitration requested")
       throw new DomainError(
-        'wrong_state',
-        'No arbitration request is waiting for a decision',
+        "wrong_state",
+        "No arbitration request is waiting for a decision",
         409,
       );
     if (
       ![
-        'State finding upheld',
-        'Regional finding upheld',
-        'Alternate finding',
+        "State finding upheld",
+        "Regional finding upheld",
+        "Alternate finding",
       ].includes(b.decision)
     )
       throw new DomainError(
-        'bad_decision',
+        "bad_decision",
         "Choose the arbitrator's decision: State finding upheld, Regional finding upheld or Alternate finding.",
         400,
       );
-    const dd = date(b.decisionDate, 'Decision date');
+    const dd = date(b.decisionDate, "Decision date");
     if (dd < ymd(r.request_date))
       throw new DomainError(
-        'bad_date',
-        'The decision cannot come before the request',
+        "bad_date",
+        "The decision cannot come before the request",
         400,
       );
     await this.db.query(
@@ -552,51 +552,51 @@ export class DisputeService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'dispute.decision',
-      resourceType: 'dispute',
+      action: "dispute.decision",
+      resourceType: "dispute",
       resourceId: id,
-      outcome: 'success',
-      detail: {decision: b.decision},
+      outcome: "success",
+      detail: { decision: b.decision },
     });
   }
 
   /** The State accepts the regional finding, or informal resolution settled it. */
   async close(p: Principal, id: string, reason: string) {
     const r = await this.row(id);
-    const dec = this.policy.canDecide(p, 'HG-6');
+    const dec = this.policy.canDecide(p, "HG-6");
     if (!dec.allow)
-      return this.deny(p, 'dispute.close', id, dec.reason, !!dec.needsStepUp);
-    if (r.status !== 'Informal resolution')
+      return this.deny(p, "dispute.close", id, dec.reason, !!dec.needsStepUp);
+    if (r.status !== "Informal resolution")
       throw new DomainError(
-        'wrong_state',
-        'Only a dispute in informal resolution can be closed without arbitration',
+        "wrong_state",
+        "Only a dispute in informal resolution can be closed without arbitration",
         409,
       );
     await this.db.query(
       "UPDATE disputes SET status='Closed', closed_reason=$2 WHERE id=$1",
-      [id, text(reason, 5, 'A reason is required')],
+      [id, text(reason, 5, "A reason is required")],
     );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'dispute.close',
-      resourceType: 'dispute',
+      action: "dispute.close",
+      resourceType: "dispute",
       resourceId: id,
-      outcome: 'success',
+      outcome: "success",
     });
   }
 
   async list(p: Principal, now = this.today()) {
     if (!this.can(p))
-      return this.deny(p, 'dispute.list', undefined, 'no dispute permission');
+      return this.deny(p, "dispute.list", undefined, "no dispute permission");
     const rows = await q<
-      DisputeRow & {review_no: string; case_number: string; office: string}
+      DisputeRow & { review_no: string; case_number: string; office: string }
     >(
       this.db,
-      'SELECT d.*, c.review_no, c.case_number, c.office FROM disputes d JOIN cases c ON c.id=d.case_id WHERE d.agency_id=$1 ORDER BY d.last_day ASC',
+      "SELECT d.*, c.review_no, c.case_number, c.office FROM disputes d JOIN cases c ON c.id=d.case_id WHERE d.agency_id=$1 ORDER BY d.last_day ASC",
       [this.cfg.agencyId],
     );
-    return rows.map(r => ({
+    return rows.map((r) => ({
       ...this.shape(r, now),
       reviewNo: r.review_no,
       caseNumber: r.case_number,
@@ -605,7 +605,7 @@ export class DisputeService {
   }
   async get(p: Principal, id: string, now = this.today()) {
     if (!this.can(p))
-      return this.deny(p, 'dispute.read', id, 'no dispute permission');
+      return this.deny(p, "dispute.read", id, "no dispute permission");
     return this.shape(await this.row(id), now);
   }
 }

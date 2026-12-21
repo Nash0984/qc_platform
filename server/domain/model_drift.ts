@@ -13,11 +13,11 @@ import {
   type BacktestResult,
   type Interval,
   type LabelledCase,
-} from './second_look_backtest.js';
-import {FEATURE_NAMES, type FeatureName} from './second_look_features.js';
-import {fairnessReport, type FairnessReport} from './second_look_fairness.js';
-import type {RuleIndex} from './second_look_rules.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+} from "./second_look_backtest.js";
+import { FEATURE_NAMES, type FeatureName } from "./second_look_features.js";
+import { fairnessReport, type FairnessReport } from "./second_look_fairness.js";
+import type { RuleIndex } from "./second_look_rules.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 /** Standard Population Stability Index thresholds (Siddiqi; NIST AI RMF monitoring practice). */
 export const PSI_WARNING = 0.1;
@@ -40,7 +40,7 @@ export const DRIFT_MIN_SCORED = 20;
 export const RECALL_WARN_DROP = 0.1;
 export const FLAG_RATE_SHIFT_MIN = 0.05;
 
-export type DriftLevel = 'stable' | 'warning' | 'alert' | 'insufficient_data';
+export type DriftLevel = "stable" | "warning" | "alert" | "insufficient_data";
 
 export interface FeatureDriftItem {
   feature: FeatureName;
@@ -66,7 +66,7 @@ export interface FeatureDriftSummary {
 }
 
 export interface MetricDriftAssessment {
-  level: 'thin' | 'ok' | 'warning' | 'alert' | 'unmeasured';
+  level: "thin" | "ok" | "warning" | "alert" | "unmeasured";
   stated: number | null;
   observed: Interval | null;
   sampleSize: number;
@@ -74,7 +74,7 @@ export interface MetricDriftAssessment {
 }
 
 export interface OutcomeStarvationAssessment {
-  level: 'ok' | 'warning' | 'alert' | 'not_applicable';
+  level: "ok" | "warning" | "alert" | "not_applicable";
   activeDays: number;
   livePredictions: number;
   closedOutcomes: number;
@@ -89,13 +89,13 @@ export interface OngoingFairnessSummary {
 }
 
 export interface RetrainingTrigger {
-  recommendation: 'none' | 'review' | 'retrain_recommended';
+  recommendation: "none" | "review" | "retrain_recommended";
   reasons: string[];
   note: string;
 }
 
 function pct(x: number | null): string {
-  return x === null ? 'n/a' : `${(x * 100).toFixed(1)}%`;
+  return x === null ? "n/a" : `${(x * 100).toFixed(1)}%`;
 }
 
 /**
@@ -167,7 +167,7 @@ export function evaluateFeatureDrift(
     recentCases.length < DRIFT_MIN_RECENT
   ) {
     return {
-      level: 'insufficient_data',
+      level: "insufficient_data",
       baselineCases: baselineCases.length,
       recentCases: recentCases.length,
       featuresChecked: 0,
@@ -202,26 +202,26 @@ export function evaluateFeatureDrift(
     const missingRateShift = Math.abs(recentMissingRate - baselineMissingRate);
     const psi = computePsi(baseVals, recVals);
 
-    let level: DriftLevel = 'stable';
+    let level: DriftLevel = "stable";
     if (
       (psi !== null && psi >= PSI_ALERT) ||
       missingRateShift >= MISSING_SHIFT_ALERT
     ) {
-      level = 'alert';
+      level = "alert";
       alertFeatures.push(feature);
     } else if (
       (psi !== null && psi >= PSI_WARNING) ||
       missingRateShift >= MISSING_SHIFT_WARNING
     ) {
-      level = 'warning';
+      level = "warning";
       warningFeatures.push(feature);
     } else if (psi === null) {
-      level = 'insufficient_data';
+      level = "insufficient_data";
     }
 
     const parts: string[] = [];
     if (psi !== null) parts.push(`PSI ${psi.toFixed(3)}`);
-    else parts.push('too few non-missing values for PSI');
+    else parts.push("too few non-missing values for PSI");
     if (missingRateShift >= MISSING_SHIFT_WARNING)
       parts.push(
         `missingness shifted from ${pct(baselineMissingRate)} to ${pct(recentMissingRate)}`,
@@ -236,31 +236,31 @@ export function evaluateFeatureDrift(
       baselineCount: baseVals.length,
       recentCount: recVals.length,
       level,
-      note: parts.join('; '),
+      note: parts.join("; "),
     });
   }
 
   const insufficientFeatures = features.filter(
-    f => f.level === 'insufficient_data',
+    (f) => f.level === "insufficient_data",
   );
   const measuredCount = features.length - insufficientFeatures.length;
   const overall: DriftLevel = alertFeatures.length
-    ? 'alert'
+    ? "alert"
     : warningFeatures.length
-      ? 'warning'
+      ? "warning"
       : measuredCount === 0
-        ? 'insufficient_data'
-        : 'stable';
+        ? "insufficient_data"
+        : "stable";
   const note =
-    overall === 'alert'
-      ? `Significant input shift detected on ${alertFeatures.length} feature(s): ${alertFeatures.join(', ')}.`
-      : overall === 'warning'
-        ? `Moderate input shift detected on ${warningFeatures.length} feature(s): ${warningFeatures.join(', ')}.`
-        : overall === 'insufficient_data'
-          ? 'Too few non-missing values across all 19 SNAP features to measure distribution drift.'
+    overall === "alert"
+      ? `Significant input shift detected on ${alertFeatures.length} feature(s): ${alertFeatures.join(", ")}.`
+      : overall === "warning"
+        ? `Moderate input shift detected on ${warningFeatures.length} feature(s): ${warningFeatures.join(", ")}.`
+        : overall === "insufficient_data"
+          ? "Too few non-missing values across all 19 SNAP features to measure distribution drift."
           : insufficientFeatures.length > 0
             ? `${measuredCount} of ${features.length} SNAP input distributions remain within baseline tolerances (${insufficientFeatures.length} had too few non-missing values for PSI).`
-            : 'All 19 SNAP input distributions and missingness rates remain within baseline tolerances.';
+            : "All 19 SNAP input distributions and missingness rates remain within baseline tolerances.";
 
   return {
     level: overall,
@@ -281,11 +281,11 @@ export function classifyRecallDrift(
 ): MetricDriftAssessment {
   if (!metrics || statedRecall === null) {
     return {
-      level: 'unmeasured',
+      level: "unmeasured",
       stated: statedRecall,
       observed: null,
       sampleSize: 0,
-      note: 'Recall drift cannot be measured without both stated approval recall and later closed QC outcomes.',
+      note: "Recall drift cannot be measured without both stated approval recall and later closed QC outcomes.",
     };
   }
   const totalErrors =
@@ -293,7 +293,7 @@ export function classifyRecallDrift(
   const observed = wilson(metrics.confusion.truePositive, totalErrors);
   if (totalErrors < DRIFT_MIN_ERRORS) {
     return {
-      level: 'thin',
+      level: "thin",
       stated: statedRecall,
       observed,
       sampleSize: totalErrors,
@@ -304,7 +304,7 @@ export function classifyRecallDrift(
   const high = observed.high!;
   if (statedRecall > high) {
     return {
-      level: 'alert',
+      level: "alert",
       stated: statedRecall,
       observed,
       sampleSize: totalErrors,
@@ -313,7 +313,7 @@ export function classifyRecallDrift(
   }
   if (est < statedRecall - RECALL_WARN_DROP) {
     return {
-      level: 'warning',
+      level: "warning",
       stated: statedRecall,
       observed,
       sampleSize: totalErrors,
@@ -321,7 +321,7 @@ export function classifyRecallDrift(
     };
   }
   return {
-    level: 'ok',
+    level: "ok",
     stated: statedRecall,
     observed,
     sampleSize: totalErrors,
@@ -336,31 +336,31 @@ export function classifyFlagRateDrift(
 ): MetricDriftAssessment {
   if (!metrics || statedFlagRate === null) {
     return {
-      level: 'unmeasured',
+      level: "unmeasured",
       stated: statedFlagRate,
       observed: null,
       sampleSize: 0,
-      note: 'Flag-rate drift cannot be measured without both stated approval flag rate and later closed QC outcomes.',
+      note: "Flag-rate drift cannot be measured without both stated approval flag rate and later closed QC outcomes.",
     };
   }
   const observed = wilson(metrics.nFlagged, metrics.nScored);
   if (metrics.nScored < DRIFT_MIN_SCORED) {
     return {
-      level: 'thin',
+      level: "thin",
       stated: statedFlagRate,
       observed,
       sampleSize: metrics.nScored,
       note: `Only ${metrics.nScored} later scored cases; need at least ${DRIFT_MIN_SCORED} to judge flag-rate drift.`,
     };
   }
-  const {estimate: est, low, high} = observed;
+  const { estimate: est, low, high } = observed;
   if (est === null || low === null || high === null)
-    throw new Error('Wilson interval is missing for a scored cohort.');
+    throw new Error("Wilson interval is missing for a scored cohort.");
   const shift = Math.abs(est - statedFlagRate);
   const outside = statedFlagRate < low || statedFlagRate > high;
   if (outside && shift >= FLAG_RATE_SHIFT_MIN) {
     return {
-      level: 'alert',
+      level: "alert",
       stated: statedFlagRate,
       observed,
       sampleSize: metrics.nScored,
@@ -369,7 +369,7 @@ export function classifyFlagRateDrift(
   }
   if (shift >= FLAG_RATE_SHIFT_MIN) {
     return {
-      level: 'warning',
+      level: "warning",
       stated: statedFlagRate,
       observed,
       sampleSize: metrics.nScored,
@@ -377,7 +377,7 @@ export function classifyFlagRateDrift(
     };
   }
   return {
-    level: 'ok',
+    level: "ok",
     stated: statedFlagRate,
     observed,
     sampleSize: metrics.nScored,
@@ -387,19 +387,19 @@ export function classifyFlagRateDrift(
 
 /** Detects when an active model is flagging cases in production without independent closed QC feedback. */
 export function detectOutcomeStarvation(input: {
-  status: 'active' | 'superseded';
+  status: "active" | "superseded";
   approvedAt: string;
   livePredictions: number;
   closedOutcomes: number;
   now?: Date;
 }): OutcomeStarvationAssessment {
-  if (input.status !== 'active') {
+  if (input.status !== "active") {
     return {
-      level: 'not_applicable',
+      level: "not_applicable",
       activeDays: 0,
       livePredictions: input.livePredictions,
       closedOutcomes: input.closedOutcomes,
-      note: 'Superseded version; outcome starvation applies only to active models.',
+      note: "Superseded version; outcome starvation applies only to active models.",
     };
   }
   const now = input.now ?? new Date();
@@ -414,7 +414,7 @@ export function detectOutcomeStarvation(input: {
       activeDays >= STARVATION_ALERT_DAYS)
   ) {
     return {
-      level: 'alert',
+      level: "alert",
       activeDays,
       livePredictions: input.livePredictions,
       closedOutcomes: input.closedOutcomes,
@@ -427,7 +427,7 @@ export function detectOutcomeStarvation(input: {
       activeDays >= STARVATION_WARNING_DAYS)
   ) {
     return {
-      level: 'warning',
+      level: "warning",
       activeDays,
       livePredictions: input.livePredictions,
       closedOutcomes: input.closedOutcomes,
@@ -435,7 +435,7 @@ export function detectOutcomeStarvation(input: {
     };
   }
   return {
-    level: 'ok',
+    level: "ok",
     activeDays,
     livePredictions: input.livePredictions,
     closedOutcomes: input.closedOutcomes,
@@ -452,22 +452,22 @@ export function evaluateOngoingFairness(
   idx: RuleIndex,
 ): OngoingFairnessSummary {
   const dims = [
-    ...new Set(cases.flatMap(c => (c.groups ? Object.keys(c.groups) : []))),
+    ...new Set(cases.flatMap((c) => (c.groups ? Object.keys(c.groups) : []))),
   ].sort(comparePaths);
   if (!dims.length || !cases.length) {
     return {
       dimensionsChecked: 0,
       flaggedDimensions: [],
       reports: [],
-      note: 'No later closed QC cases with subgroup labels available for ongoing fairness monitoring.',
+      note: "No later closed QC cases with subgroup labels available for ongoing fairness monitoring.",
     };
   }
-  const reports = dims.map(dim => fairnessReport(cases, idx, dim));
+  const reports = dims.map((dim) => fairnessReport(cases, idx, dim));
   const flaggedDimensions = reports
-    .filter(r => r.comparisons.some(c => c.flagged))
-    .map(r => r.groupName);
+    .filter((r) => r.comparisons.some((c) => c.flagged))
+    .map((r) => r.groupName);
   const note = flaggedDimensions.length
-    ? `Post-deployment subgroup differences flagged on: ${flaggedDimensions.join(', ')}. Review with program leadership; findings do not automatically disable the model.`
+    ? `Post-deployment subgroup differences flagged on: ${flaggedDimensions.join(", ")}. Review with program leadership; findings do not automatically disable the model.`
     : `Checked ${reports.length} subgroup dimension(s) on ${cases.length} later closed QC cases; no statistically and practically significant disparities flagged.`;
   return {
     dimensionsChecked: reports.length,
@@ -479,7 +479,7 @@ export function evaluateOngoingFairness(
 
 /** Synthesizes monitoring signals into an explicit human-review retraining recommendation. Never auto-retrains. */
 export function evaluateRetrainingTrigger(input: {
-  latestPrecisionLevel: 'thin' | 'ok' | 'warning' | 'alert' | null;
+  latestPrecisionLevel: "thin" | "ok" | "warning" | "alert" | null;
   recallDrift: MetricDriftAssessment;
   flagRateDrift: MetricDriftAssessment;
   featureDrift: FeatureDriftSummary;
@@ -490,81 +490,81 @@ export function evaluateRetrainingTrigger(input: {
   let retrain = false;
   let review = false;
 
-  if (input.latestPrecisionLevel === 'alert') {
+  if (input.latestPrecisionLevel === "alert") {
     retrain = true;
     reasons.push(
-      'Monthly closed-QC precision dropped below the approved 95% confidence range.',
+      "Monthly closed-QC precision dropped below the approved 95% confidence range.",
     );
-  } else if (input.latestPrecisionLevel === 'warning') {
+  } else if (input.latestPrecisionLevel === "warning") {
     review = true;
     reasons.push(
-      'Monthly closed-QC precision is more than 10 points below stated approval precision.',
+      "Monthly closed-QC precision is more than 10 points below stated approval precision.",
     );
   }
 
-  if (input.recallDrift.level === 'alert') {
+  if (input.recallDrift.level === "alert") {
     retrain = true;
     reasons.push(
-      'Later closed-QC recall fell significantly below approved evidence.',
+      "Later closed-QC recall fell significantly below approved evidence.",
     );
-  } else if (input.recallDrift.level === 'warning') {
+  } else if (input.recallDrift.level === "warning") {
     review = true;
     reasons.push(
-      'Later closed-QC recall dropped more than 10 points below approved evidence.',
+      "Later closed-QC recall dropped more than 10 points below approved evidence.",
     );
   }
 
-  if (input.flagRateDrift.level === 'alert') {
+  if (input.flagRateDrift.level === "alert") {
     retrain = true;
     reasons.push(
-      'Flag volume rate shifted significantly outside the approved range.',
+      "Flag volume rate shifted significantly outside the approved range.",
     );
-  } else if (input.flagRateDrift.level === 'warning') {
+  } else if (input.flagRateDrift.level === "warning") {
     review = true;
-    reasons.push('Flag volume rate shifted by at least 5 percentage points.');
+    reasons.push("Flag volume rate shifted by at least 5 percentage points.");
   }
 
-  if (input.featureDrift.level === 'alert') {
+  if (input.featureDrift.level === "alert") {
     retrain = true;
     reasons.push(
-      `Significant SNAP input drift (PSI >= ${PSI_ALERT} or missingness shift >= ${Math.round(MISSING_SHIFT_ALERT * 100)}%) on: ${input.featureDrift.alertFeatures.join(', ')}.`,
+      `Significant SNAP input drift (PSI >= ${PSI_ALERT} or missingness shift >= ${Math.round(MISSING_SHIFT_ALERT * 100)}%) on: ${input.featureDrift.alertFeatures.join(", ")}.`,
     );
-  } else if (input.featureDrift.level === 'warning') {
+  } else if (input.featureDrift.level === "warning") {
     review = true;
     reasons.push(
-      `Moderate SNAP input drift on: ${input.featureDrift.warningFeatures.join(', ')}.`,
+      `Moderate SNAP input drift on: ${input.featureDrift.warningFeatures.join(", ")}.`,
     );
   }
 
   if (input.ongoingFairness.flaggedDimensions.length > 0) {
     review = true;
     reasons.push(
-      `Ongoing subgroup fairness differences flagged on: ${input.ongoingFairness.flaggedDimensions.join(', ')}.`,
+      `Ongoing subgroup fairness differences flagged on: ${input.ongoingFairness.flaggedDimensions.join(", ")}.`,
     );
   }
 
-  if (input.outcomeStarvation.level === 'alert') {
+  if (input.outcomeStarvation.level === "alert") {
     review = true;
     reasons.push(
-      'Outcome starvation: active model has live predictions with zero independent closed QC outcomes.',
+      "Outcome starvation: active model has live predictions with zero independent closed QC outcomes.",
     );
-  } else if (input.outcomeStarvation.level === 'warning') {
+  } else if (input.outcomeStarvation.level === "warning") {
     review = true;
     reasons.push(
-      'Outcome starvation warning: too few independent closed QC outcomes to verify live accuracy.',
+      "Outcome starvation warning: too few independent closed QC outcomes to verify live accuracy.",
     );
   }
 
   const recommendation = retrain
-    ? 'retrain_recommended'
+    ? "retrain_recommended"
     : review
-      ? 'review'
-      : 'none';
+      ? "review"
+      : "none";
   const note =
-    recommendation === 'retrain_recommended'
-      ? 'Retraining recommended: collect recent closed QC cases, run Model training, and route any new candidate through separated human approval. No automatic retraining occurs.'
-      : recommendation === 'review'
-        ? 'Human review recommended before next review cycle. No automatic model change occurs.'
-        : 'No retraining trigger active.';
-  return {recommendation, reasons, note};
+    recommendation === "retrain_recommended"
+      ? "Retraining recommended: collect recent closed QC cases, run Model training, and route any new candidate through separated human approval. No automatic retraining occurs."
+      : recommendation === "review"
+        ? "Human review recommended before next review cycle. No automatic model change occurs."
+        : "No retraining trigger active.";
+  return { recommendation, reasons, note };
 }

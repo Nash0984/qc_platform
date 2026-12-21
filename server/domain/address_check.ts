@@ -11,31 +11,31 @@
  */
 
 export type AddressResult =
-  | {result: 'ok'}
-  | {result: 'moved'; correctedAddress: string}
-  | {result: 'undeliverable'};
+  | { result: "ok" }
+  | { result: "moved"; correctedAddress: string }
+  | { result: "undeliverable" };
 export interface AddressCheckProvider {
   name: string;
   check(address: string): Promise<AddressResult>;
 }
 /** What the letter record keeps. `unavailable` means the service did not answer; the letter goes ahead. */
 export type AddressCheckOutcome =
-  | (AddressResult & {provider: string})
-  | {result: 'unavailable'; provider: string}
-  | {result: 'not_checked'; provider: null};
+  | (AddressResult & { provider: string })
+  | { result: "unavailable"; provider: string }
+  | { result: "not_checked"; provider: null };
 
 /**
  * For tests and demos only. An address that contains `[MOVED: new address]` comes back moved to that address, `[UNDELIVERABLE]` comes back undeliverable, `[OUTAGE]` makes the service fail, and anything else is fine.
  * It is refused in a production deployment.
  */
 export const testAddressProvider: AddressCheckProvider = {
-  name: 'test-addresses',
+  name: "test-addresses",
   async check(address) {
-    if (address.includes('[OUTAGE]')) throw new Error('service unavailable');
+    if (address.includes("[OUTAGE]")) throw new Error("service unavailable");
     const moved = /\[MOVED:[ \t]*([^[\]]+)\]/.exec(address);
-    if (moved) return {result: 'moved', correctedAddress: moved[1].trim()};
-    if (address.includes('[UNDELIVERABLE]')) return {result: 'undeliverable'};
-    return {result: 'ok'};
+    if (moved) return { result: "moved", correctedAddress: moved[1].trim() };
+    if (address.includes("[UNDELIVERABLE]")) return { result: "undeliverable" };
+    return { result: "ok" };
   },
 };
 
@@ -52,26 +52,26 @@ export function registerAddressProvider(p: AddressCheckProvider): void {
  */
 export async function checkAddress(
   address: string,
-  cfg: {provider?: string; timeoutMs?: number; production: boolean},
+  cfg: { provider?: string; timeoutMs?: number; production: boolean },
 ): Promise<AddressCheckOutcome> {
-  if (!cfg.provider) return {result: 'not_checked', provider: null};
+  if (!cfg.provider) return { result: "not_checked", provider: null };
   const p = registry.get(cfg.provider);
   if (!p || (p.name === testAddressProvider.name && cfg.production))
-    return {result: 'unavailable', provider: cfg.provider};
+    return { result: "unavailable", provider: cfg.provider };
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const r = await Promise.race([
       p.check(address),
       new Promise<never>((_, no) => {
         timer = setTimeout(
-          () => no(new Error('timeout')),
+          () => no(new Error("timeout")),
           cfg.timeoutMs ?? 5000,
         );
       }),
     ]);
-    return {...r, provider: p.name};
+    return { ...r, provider: p.name };
   } catch {
-    return {result: 'unavailable', provider: p.name};
+    return { result: "unavailable", provider: p.name };
   } finally {
     if (timer) clearTimeout(timer);
   }

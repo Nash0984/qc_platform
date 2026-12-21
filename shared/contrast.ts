@@ -17,7 +17,7 @@ const FLARE = 0.05;
 export function relativeLuminance(hex: string): number | null {
   const m = HEX6.exec(hex);
   if (!m) return null;
-  const [r, g, b] = [0, 2, 4].map(i => {
+  const [r, g, b] = [0, 2, 4].map((i) => {
     const v = Number.parseInt(m[1].slice(i, i + 2), 16) / 255;
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   });
@@ -34,10 +34,10 @@ export function contrastRatio(a: string, b: string): number | null {
 }
 
 /** Which text shade reads better on an agency accent color: "light" (white) or "dark" (near-black). A value that is not a six-digit hex color gets "light". */
-export function textToneOnAccent(accent: string): 'light' | 'dark' {
+export function textToneOnAccent(accent: string): "light" | "dark" {
   const L = relativeLuminance(accent);
-  if (L === null) return 'light';
-  return contrastRatio(accent, '#ffffff')! >= contrastRatio(accent, '#1b1b1b')!
-    ? 'light'
-    : 'dark';
+  if (L === null) return "light";
+  return contrastRatio(accent, "#ffffff")! >= contrastRatio(accent, "#1b1b1b")!
+    ? "light"
+    : "dark";
 }

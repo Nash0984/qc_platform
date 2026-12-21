@@ -9,13 +9,13 @@
  * Data handled: none - public rule records only.
  * Access: none - reads local files.
  */
-import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import type {RuleRecord} from './types.js';
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import type { RuleRecord } from "./types.js";
 
 /** The folder that holds the pinned rules jawn records and their lock. */
 export const RULES_JAWN_DIR = new URL(
-  '../../settings/rules-jawn/',
+  "../../settings/rules-jawn/",
   import.meta.url,
 );
 
@@ -35,7 +35,7 @@ export interface ReleaseLock {
 
 /** One dated version of a rules jawn rule, reduced to what a figure needs. */
 interface PinnedVersion {
-  effective: {from?: string; to?: string};
+  effective: { from?: string; to?: string };
   status?: string;
   value?: unknown;
   legal_basis?: {
@@ -45,7 +45,7 @@ interface PinnedVersion {
     quote?: string;
     quote_sha256?: string;
   }[];
-  evidence?: {verified_by?: string; verified_at?: string};
+  evidence?: { verified_by?: string; verified_at?: string };
 }
 
 interface PinnedRule {
@@ -66,26 +66,26 @@ export interface PinnedFigure {
 /** Reads the lock. */
 export function readReleaseLock(dir = RULES_JAWN_DIR): ReleaseLock {
   return JSON.parse(
-    readFileSync(new URL('release-lock.json', dir), 'utf8'),
+    readFileSync(new URL("release-lock.json", dir), "utf8"),
   ) as ReleaseLock;
 }
 
 const sha256 = (bytes: Buffer): string =>
-  createHash('sha256').update(bytes).digest('hex');
+  createHash("sha256").update(bytes).digest("hex");
 
-const figureKey = (id: string, jurisdiction: string, from = '', to = '') =>
-  [id, jurisdiction, from, to].join('|');
+const figureKey = (id: string, jurisdiction: string, from = "", to = "") =>
+  [id, jurisdiction, from, to].join("|");
 
 /** Every pinned rules jawn rule. Throws when a pinned file's bytes no longer match the lock, so a hand-edited copy is never read. */
 export function readPinnedRules(dir = RULES_JAWN_DIR): PinnedRule[] {
-  return readReleaseLock(dir).records.map(record => {
+  return readReleaseLock(dir).records.map((record) => {
     const bytes = readFileSync(new URL(`rules/${record.path}`, dir));
     if (sha256(bytes) !== record.sha256)
       throw new Error(
         `settings/rules-jawn/rules/${record.path} does not match its SHA-256 in release-lock.json. Copy it again with npm run rules:jawn:pin.`,
       );
     return {
-      ...(JSON.parse(bytes.toString('utf8')) as PinnedRule),
+      ...(JSON.parse(bytes.toString("utf8")) as PinnedRule),
       path: record.path,
     };
   });
@@ -101,10 +101,10 @@ export function readPinnedFigures(
   rules: PinnedRule[] = readPinnedRules(),
 ): Map<string, PinnedFigure> {
   return new Map(
-    rules.flatMap(rule =>
+    rules.flatMap((rule) =>
       rule.versions
-        .filter(version => version.value !== undefined)
-        .flatMap(version =>
+        .filter((version) => version.value !== undefined)
+        .flatMap((version) =>
           idsOf(rule).map((id): [string, PinnedFigure] => [
             figureKey(
               id,
@@ -115,8 +115,8 @@ export function readPinnedFigures(
             {
               value: version.value,
               quoteSha256: (version.legal_basis ?? [])
-                .map(x => x.quote_sha256)
-                .filter((x): x is string => typeof x === 'string'),
+                .map((x) => x.quote_sha256)
+                .filter((x): x is string => typeof x === "string"),
               path: rule.path,
             },
           ]),
@@ -140,17 +140,17 @@ export function pinnedFigureFor(
   );
 }
 
-const LAST_DAY = '9999-12-31';
+const LAST_DAY = "9999-12-31";
 
 /** True when rules jawn names a person, not Claude, as the one who checked the quote. */
 const checkedByPerson = (verifiedBy?: string): boolean =>
-  Boolean(verifiedBy?.trim()) && !verifiedBy!.trim().startsWith('Claude');
+  Boolean(verifiedBy?.trim()) && !verifiedBy!.trim().startsWith("Claude");
 
 const overlaps = (
-  a: {from?: string; to?: string},
-  b: {from?: string; to?: string},
+  a: { from?: string; to?: string },
+  b: { from?: string; to?: string },
 ): boolean =>
-  (a.from ?? '') <= (b.to ?? LAST_DAY) && (b.from ?? '') <= (a.to ?? LAST_DAY);
+  (a.from ?? "") <= (b.to ?? LAST_DAY) && (b.from ?? "") <= (a.to ?? LAST_DAY);
 
 /**
  * A settings/rules record for a dated rules jawn figure that settings/rules has no version for, copied from the newest settings/rules version of the same rule.
@@ -163,16 +163,16 @@ function recordFromPinnedVersion(
   commit: string,
 ): RuleRecord {
   const basis =
-    (version.legal_basis ?? []).find(b => b.role === 'sets' && b.quote) ??
-    (version.legal_basis ?? []).find(b => b.quote);
+    (version.legal_basis ?? []).find((b) => b.role === "sets" && b.quote) ??
+    (version.legal_basis ?? []).find((b) => b.quote);
   return {
     ...template,
     effective: {
       from: version.effective.from ?? template.effective.from,
-      ...(version.effective.to ? {to: version.effective.to} : {}),
+      ...(version.effective.to ? { to: version.effective.to } : {}),
     },
     value: version.value,
-    status: 'active',
+    status: "active",
     source: {
       citation: basis?.citation ?? template.source.citation,
       snippet: basis?.quote,
@@ -186,7 +186,7 @@ function recordFromPinnedVersion(
           }
         : {}),
     },
-    notes: `From rules jawn ${rule.path} at commit ${commit.slice(0, 8)}. Rules jawn records the check as: ${version.evidence?.verified_by ?? 'none'}.`,
+    notes: `From rules jawn ${rule.path} at commit ${commit.slice(0, 8)}. Rules jawn records the check as: ${version.evidence?.verified_by ?? "none"}.`,
   };
 }
 
@@ -199,15 +199,15 @@ export function applyPinnedFigures(
   commit: string = readReleaseLock().commit,
 ): RuleRecord[] {
   const figures = readPinnedFigures(pinnedRules);
-  const updated = rules.map(rule => {
+  const updated = rules.map((rule) => {
     if (rule.value === undefined) return rule;
     const pinned = pinnedFigureFor(rule, figures);
-    return pinned ? {...rule, value: pinned.value} : rule;
+    return pinned ? { ...rule, value: pinned.value } : rule;
   });
-  const added = pinnedRules.flatMap(pinned => {
+  const added = pinnedRules.flatMap((pinned) => {
     const versions = updated
       .filter(
-        r =>
+        (r) =>
           r.value !== undefined &&
           r.jurisdiction === pinned.jurisdiction &&
           idsOf(pinned).includes(r.id),
@@ -217,12 +217,12 @@ export function applyPinnedFigures(
     if (!template) return [];
     return pinned.versions
       .filter(
-        v =>
+        (v) =>
           v.value !== undefined &&
-          v.status === 'active' &&
-          versions.every(r => !overlaps(r.effective, v.effective)),
+          v.status === "active" &&
+          versions.every((r) => !overlaps(r.effective, v.effective)),
       )
-      .map(v => recordFromPinnedVersion(template, pinned, v, commit));
+      .map((v) => recordFromPinnedVersion(template, pinned, v, commit));
   });
   return [...updated, ...added];
 }

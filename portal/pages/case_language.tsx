@@ -9,19 +9,19 @@
  * Data handled: The household's spoken and written language, interpreter need and its source; no household identifiers.
  * Access: Shown by the case page to staff who may open the language pages; letter:send, call:handle or language:manage change it. The server checks both (LanguageAccessService).
  */
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api, hasAny, fmtD, type Languages} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, hasAny, fmtD, type Languages } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Actions,
   CheckRow,
   Form,
   PickField,
   useCheck,
-} from '@/components/app/form';
-import {Panel} from '@/components/app/bits';
+} from "@/components/app/form";
+import { Panel } from "@/components/app/bits";
 
 /** A household's language choice as /api/language-access/cases/:id/preference sends it; an empty object when none is recorded. */
 interface LanguageChoice {
@@ -33,9 +33,9 @@ interface LanguageChoice {
 }
 /** Where the language choice came from, in the words staff use. */
 const FROM: Record<string, string> = {
-  self_reported: 'The household told us',
+  self_reported: "The household told us",
   state_system: "The State's eligibility system",
-  worker_entered: 'A worker entered it',
+  worker_entered: "A worker entered it",
 };
 
 /**
@@ -43,21 +43,21 @@ const FROM: Record<string, string> = {
  * Letters set to "Household's choice" use the written language; with none recorded they go in English.
  * Shown to staff who may open the language pages; changed by staff who send letters, take calls or manage languages (the server checks both).
  */
-export function LanguagePanel({id}: {id: string}) {
+export function LanguagePanel({ id }: { id: string }) {
   const P = useApi<LanguageChoice>(
     `/api/language-access/cases/${id}/preference`,
   );
-  const L = useApi<Languages>('/api/language-access/languages');
+  const L = useApi<Languages>("/api/language-access/languages");
   const [f, setF] = useState<LanguageChoice | null>(null);
   const [busy, setBusy] = useState(false);
   const chk = useCheck([
-    ['from', !!f?.source, 'Choose where this language choice came from'],
+    ["from", !!f?.source, "Choose where this language choice came from"],
   ]);
-  const can = hasAny('letter:send', 'call:handle', 'language:manage');
+  const can = hasAny("letter:send", "call:handle", "language:manage");
   const langs = L.data?.languages ?? [];
   const name = (c?: string | null) =>
-    c ? (langs.find(x => x.code === c)?.label ?? c) : 'Not recorded';
-  const opts = langs.map(x => ({value: x.code, label: x.label}));
+    c ? (langs.find((x) => x.code === c)?.label ?? c) : "Not recorded";
+  const opts = langs.map((x) => ({ value: x.code, label: x.label }));
   const cur = P.data ?? {};
   const close = () => {
     setF(null);
@@ -66,13 +66,13 @@ export function LanguagePanel({id}: {id: string}) {
   const save = async () => {
     setBusy(true);
     try {
-      await api('PUT', `/api/language-access/cases/${id}/preference`, {
+      await api("PUT", `/api/language-access/cases/${id}/preference`, {
         spokenLanguage: f!.spokenLanguage ? f!.spokenLanguage : null,
         writtenLanguage: f!.writtenLanguage ? f!.writtenLanguage : null,
         needsInterpreter: !!f!.needsInterpreter,
         source: f!.source,
       });
-      toast.success('Language saved');
+      toast.success("Language saved");
       close();
       void P.reload();
     } catch (e) {
@@ -90,8 +90,8 @@ export function LanguagePanel({id}: {id: string}) {
             optional
             placeholder="Not recorded"
             className="max-w-md"
-            value={f.spokenLanguage ?? ''}
-            onChange={v => setF({...f, spokenLanguage: v})}
+            value={f.spokenLanguage ?? ""}
+            onChange={(v) => setF({ ...f, spokenLanguage: v })}
             options={opts}
           />
           <PickField
@@ -100,22 +100,22 @@ export function LanguagePanel({id}: {id: string}) {
             optional
             placeholder="Not recorded"
             className="max-w-md"
-            value={f.writtenLanguage ?? ''}
-            onChange={v => setF({...f, writtenLanguage: v})}
+            value={f.writtenLanguage ?? ""}
+            onChange={(v) => setF({ ...f, writtenLanguage: v })}
             options={opts}
           />
           <CheckRow
             label="The household needs an interpreter"
             checked={!!f.needsInterpreter}
-            onChange={v => setF({...f, needsInterpreter: v})}
+            onChange={(v) => setF({ ...f, needsInterpreter: v })}
           />
           <PickField
-            id={chk.id('from')}
-            error={chk.err('from')}
+            id={chk.id("from")}
+            error={chk.err("from")}
             label="Where this came from"
             className="max-w-md"
-            value={f.source ?? ''}
-            onChange={v => setF({...f, source: v})}
+            value={f.source ?? ""}
+            onChange={(v) => setF({ ...f, source: v })}
             options={Object.entries(FROM).map(([value, label]) => ({
               value,
               label,
@@ -139,15 +139,15 @@ export function LanguagePanel({id}: {id: string}) {
             <dd>
               {cur.writtenLanguage
                 ? name(cur.writtenLanguage)
-                : 'English (no choice recorded)'}
+                : "English (no choice recorded)"}
             </dd>
             <dt className="text-muted-foreground">Interpreter</dt>
             <dd>
               {cur.source
                 ? cur.needsInterpreter
-                  ? 'Needed'
-                  : 'Not needed'
-                : 'Not recorded'}
+                  ? "Needed"
+                  : "Not needed"
+                : "Not recorded"}
             </dd>
             {cur.source && (
               <>
@@ -164,9 +164,9 @@ export function LanguagePanel({id}: {id: string}) {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => setF({...cur})}
+                onClick={() => setF({ ...cur })}
               >
-                {cur.source ? 'Change language' : 'Record language'}
+                {cur.source ? "Change language" : "Record language"}
               </Button>
             </div>
           )}

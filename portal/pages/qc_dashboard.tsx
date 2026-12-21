@@ -21,8 +21,8 @@ import {
   marks,
   type Analytics,
   type Case,
-} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+} from "@/lib/api";
+import { useApi } from "@/lib/hooks";
 import {
   PageHead,
   Panel,
@@ -33,7 +33,7 @@ import {
   Empty,
   Banner,
   Disclosure,
-} from '@/components/app/bits';
+} from "@/components/app/bits";
 import {
   Table,
   TableBody,
@@ -41,18 +41,18 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 
 /** QC summary: every number is counted from the cases and results the API returns. */
-export default function QcDashboard({go}: {go: (t: string) => void}) {
-  const cs = useApi<Case[]>('/api/cases');
+export default function QcDashboard({ go }: { go: (t: string) => void }) {
+  const cs = useApi<Case[]>("/api/cases");
   const an = useApi<Analytics>(
     hasAny(
-      'analytics:read:state',
-      'analytics:read:office',
-      'analytics:read:unit',
+      "analytics:read:state",
+      "analytics:read:office",
+      "analytics:read:unit",
     )
-      ? '/api/analytics'
+      ? "/api/analytics"
       : null,
   );
   const co = useApi<
@@ -63,18 +63,18 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
       submitted: number;
       returned: number;
     }[]
-  >(has('coaching:read:unit') ? '/api/coaching' : null);
+  >(has("coaching:read:unit") ? "/api/coaching" : null);
   if (cs.loading) return <Loading />;
   if (cs.error) return <ErrorBox e={cs.error} />;
   const all = cs.data ?? [],
     open = all.filter(isOpen);
   const late = open.filter(isLate);
-  const pending = open.filter(c => c.stage === marks().supervisory_review),
-    done = all.filter(c => c.stage >= marks().cleared);
-  const flagged = [...new Map([...late].map(c => [c.id, c])).values()]
+  const pending = open.filter((c) => c.stage === marks().supervisory_review),
+    done = all.filter((c) => c.stage >= marks().cleared);
+  const flagged = [...new Map([...late].map((c) => [c.id, c])).values()]
     .sort((a, b) => a.due.localeCompare(b.due))
     .slice(0, 8);
-  const els = S.ref!.ELEMS.flatMap(g => g[1]);
+  const els = S.ref!.ELEMS.flatMap((g) => g[1]);
   const elems = an.data
     ? Object.entries(an.data.byElem).sort((x, y) => y[1].dollars - x[1].dollars)
     : [];
@@ -90,12 +90,12 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
         <Stat
           label="Awaiting review"
           value={pending.length}
-          tone={pending.length ? 'info' : undefined}
+          tone={pending.length ? "info" : undefined}
         />
         <Stat
           label={`Past the ${S.ref!.dispositionDays}-day limit`}
           value={late.length}
-          tone={late.length ? 'bad' : undefined}
+          tone={late.length ? "bad" : undefined}
         />
         <Stat label="Cleared or sent" value={done.length} tone="ok" />
       </div>
@@ -108,13 +108,13 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
             <Empty>No open case is past its limit.</Empty>
           ) : (
             <ul className="divide-y">
-              {flagged.map(c => (
+              {flagged.map((c) => (
                 <li key={c.id} className="flex items-center gap-3 py-2">
                   <span className="min-w-0 flex-1">
                     <a
                       className="usa-link font-bold"
                       href={`#/case/${c.id}`}
-                      onClick={e => {
+                      onClick={(e) => {
                         e.preventDefault();
                         go(`/case/${c.id}`);
                       }}
@@ -135,8 +135,8 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
           title="Where errors concentrate"
           hint={
             an.data?.postTransmissionOnly
-              ? 'Only reviews sent to the Federal office. Dollars are the error amount found.'
-              : 'Dollars are the error amount found.'
+              ? "Only reviews sent to the Federal office. Dollars are the error amount found."
+              : "Dollars are the error amount found."
           }
         >
           {!an.data ? (
@@ -148,7 +148,7 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
               {elems.slice(0, 6).map(([e, v]) => (
                 <li key={e} className="flex justify-between text-sm">
                   <span>
-                    {e} {S.ref!.ELNAME[e] ?? ''}
+                    {e} {S.ref!.ELNAME[e] ?? ""}
                   </span>
                   <span className="text-muted-foreground">
                     {v.n} · {money(v.dollars)}
@@ -175,7 +175,7 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {co.data.map(r => (
+                {co.data.map((r) => (
                   <TableRow key={r.id}>
                     <TableHead scope="row" className="font-normal">
                       {r.name}
@@ -184,7 +184,7 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
                     <TableCell className="text-right">{r.submitted}</TableCell>
                     <TableCell
                       className={
-                        r.returned ? 'text-right text-warn' : 'text-right'
+                        r.returned ? "text-right text-warn" : "text-right"
                       }
                     >
                       {r.returned}
@@ -201,7 +201,7 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
         >
           <Disclosure summary={`Show all ${els.length} element codes`}>
             <ul className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-              {els.map(e => (
+              {els.map((e) => (
                 <li key={e[0]}>
                   <span className="mr-2 text-muted-foreground">{e[0]}</span>
                   {e[1]}

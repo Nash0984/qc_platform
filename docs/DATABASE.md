@@ -1,5 +1,5 @@
 ---
-description: 'How qc-platform connects to Postgres, keeps agencies apart, changes the schema, loads rules, and backs up and restores a hosted database.'
+description: "How qc-platform connects to Postgres, keeps agencies apart, changes the schema, loads rules, and backs up and restores a hosted database."
 ---
 
 # Database

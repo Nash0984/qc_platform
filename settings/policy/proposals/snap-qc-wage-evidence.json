@@ -8,7 +8,7 @@
       "kind": "parameter",
       "title": "Verify reported wages and salaries",
       "status": "active",
-      "effective": {"from": "2026-10-01"},
+      "effective": { "from": "2026-10-01" },
       "unit": "json",
       "value": {
         "target": "case.sq.earned",

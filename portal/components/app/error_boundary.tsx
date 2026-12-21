@@ -8,23 +8,23 @@
  * Data handled: none shown - the error text, which could include record text, goes only to the browser console; nothing is stored or sent.
  * Access: none - wraps whatever page is shown.
  */
-import {Component, type ReactNode} from 'react';
+import { Component, type ReactNode } from "react";
 
 /** Catches render errors so one bad record cannot blank the whole app. Reset by changing resetKey (the route). */
 export class ErrorBoundary extends Component<
-  {children: ReactNode; resetKey?: string; fallback?: ReactNode},
-  {err: Error | null}
+  { children: ReactNode; resetKey?: string; fallback?: ReactNode },
+  { err: Error | null }
 > {
-  state = {err: null as Error | null};
+  state = { err: null as Error | null };
   static getDerivedStateFromError(err: Error) {
-    return {err};
+    return { err };
   }
-  componentDidUpdate(prev: {resetKey?: string}) {
+  componentDidUpdate(prev: { resetKey?: string }) {
     if (prev.resetKey !== this.props.resetKey && this.state.err)
-      this.setState({err: null});
+      this.setState({ err: null });
   }
   componentDidCatch(err: Error) {
-    console.error('render error', err);
+    console.error("render error", err);
   }
   render() {
     if (!this.state.err) return this.props.children;

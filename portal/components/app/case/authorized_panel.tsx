@@ -8,11 +8,11 @@
  * Data handled: Income, deduction and allotment amounts for a case; not stored in the browser.
  * Access: Editing needs case:work:assigned and being the assigned reviewer; the server enforces this.
  */
-import {money} from '@/lib/api';
-import {Panel} from '@/components/app/bits';
-import {Button} from '@/components/ui/button';
-import {Input} from '@/components/ui/input';
-import {Checkbox} from '@/components/ui/checkbox';
+import { money } from "@/lib/api";
+import { Panel } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -20,14 +20,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {TERMS} from '@/lib/terms';
+} from "@/components/ui/table";
+import { TERMS } from "@/lib/terms";
 import {
   type CaseData,
   type Variance,
   field,
-} from '@/components/app/case/case_data';
-import {INPUTS} from '@/components/app/case/waterfall';
+} from "@/components/app/case/case_data";
+import { INPUTS } from "@/components/app/case/waterfall";
 
 /** The allotment the agency authorized for the sample month: what both comparisons are measured against (7 CFR 275.10(a); Handbook 310 s.231). */
 export function AuthorizedPanel({
@@ -50,7 +50,7 @@ export function AuthorizedPanel({
       restoredCents < 0
     )
       return;
-    patch({authorized: {cents, restoredCents, source: 'reviewer'}});
+    patch({ authorized: { cents, restoredCents, source: "reviewer" } });
   };
   return (
     <Panel title={`${TERMS.stateFigure}: the allotment the agency authorized`}>
@@ -65,14 +65,14 @@ export function AuthorizedPanel({
           <label className="grid gap-1 text-sm">
             Amount authorized ($)
             <Input
-              key={`a:${a?.cents ?? ''}`}
+              key={`a:${a?.cents ?? ""}`}
               type="number"
               min={0}
               step={1}
               className="w-36 text-right"
-              defaultValue={a ? a.cents / 100 : ''}
-              onBlur={e => {
-                if (e.target.value === '') return;
+              defaultValue={a ? a.cents / 100 : ""}
+              onBlur={(e) => {
+                if (e.target.value === "") return;
                 const c = Math.round(+e.target.value * 100);
                 if (c !== a?.cents) save(c, a?.restoredCents ?? 0);
               }}
@@ -81,14 +81,14 @@ export function AuthorizedPanel({
           <label className="grid gap-1 text-sm">
             Restored or back benefits in it ($)
             <Input
-              key={`r:${a?.restoredCents ?? ''}`}
+              key={`r:${a?.restoredCents ?? ""}`}
               type="number"
               min={0}
               step={1}
               className="w-36 text-right"
               defaultValue={a ? a.restoredCents / 100 : 0}
               disabled={!a}
-              onBlur={e => {
+              onBlur={(e) => {
                 if (!a) return;
                 const r = Math.round(+e.target.value * 100);
                 if (r !== a.restoredCents) save(a.cents, r);
@@ -99,8 +99,8 @@ export function AuthorizedPanel({
       ) : null}
       <p className="mt-2 text-sm">
         {a
-          ? `Amount QC reviews: ${money(a.cents - a.restoredCents)}${a.restoredCents ? ` (${money(a.cents)} less ${money(a.restoredCents)} restored)` : ''}. Recorded at ${a.source === 'intake' ? 'case intake' : 'review'}.`
-          : 'Not recorded yet. The review cannot go past the determination step without it.'}
+          ? `Amount QC reviews: ${money(a.cents - a.restoredCents)}${a.restoredCents ? ` (${money(a.cents)} less ${money(a.restoredCents)} restored)` : ""}. Recorded at ${a.source === "intake" ? "case intake" : "review"}.`
+          : "Not recorded yet. The review cannot go past the determination step without it."}
       </p>
       {V?.authorizedCents !== null &&
       V?.authorizedCents !== undefined &&
@@ -128,9 +128,9 @@ export function ComparisonTwoPanel({
 }) {
   if (
     !V ||
-    (V.comparisonII !== 'required' &&
-      V.comparisonII !== 'done' &&
-      V.comparisonII !== 'ineligible_unresolved' &&
+    (V.comparisonII !== "required" &&
+      V.comparisonII !== "done" &&
+      V.comparisonII !== "ineligible_unresolved" &&
       !data.cmp2)
   )
     return null;
@@ -147,7 +147,10 @@ export function ComparisonTwoPanel({
       </p>
       {!c2 ? (
         editable ? (
-          <Button className="mt-3" onClick={() => patch({cmp2: {...data.sq}})}>
+          <Button
+            className="mt-3"
+            onClick={() => patch({ cmp2: { ...data.sq } })}
+          >
             Start Comparison II from the QC figures
           </Button>
         ) : (
@@ -167,16 +170,16 @@ export function ComparisonTwoPanel({
               <TableRow key={k}>
                 <TableCell>{l}</TableCell>
                 <TableCell className="mono text-right">
-                  {t === 'n'
-                    ? k === 'hh'
+                  {t === "n"
+                    ? k === "hh"
                       ? field(data.sq, k)
                       : money(field(data.sq, k))
                     : field(data.sq, k)
-                      ? 'Yes'
-                      : 'No'}
+                      ? "Yes"
+                      : "No"}
                 </TableCell>
                 <TableCell className="text-right">
-                  {t === 'n' ? (
+                  {t === "n" ? (
                     editable ? (
                       <Input
                         key={`c2:${k}:${field(c2, k)}`}
@@ -186,32 +189,34 @@ export function ComparisonTwoPanel({
                         aria-label={`${l}, budget month`}
                         className="ml-auto w-28 text-right"
                         defaultValue={
-                          k === 'hh' ? field(c2, k) : field(c2, k) / 100
+                          k === "hh" ? field(c2, k) : field(c2, k) / 100
                         }
-                        onBlur={e => {
+                        onBlur={(e) => {
                           const n =
-                            k === 'hh'
+                            k === "hh"
                               ? +e.target.value
                               : Math.round(+e.target.value * 100);
                           if (n !== field(c2, k))
-                            patch({cmp2: {...c2, [k]: n}});
+                            patch({ cmp2: { ...c2, [k]: n } });
                         }}
                       />
                     ) : (
                       <span className="mono">
-                        {k === 'hh' ? field(c2, k) : money(field(c2, k))}
+                        {k === "hh" ? field(c2, k) : money(field(c2, k))}
                       </span>
                     )
                   ) : editable ? (
                     <Checkbox
                       aria-label={`${l}, budget month`}
                       checked={!!field(c2, k)}
-                      onCheckedChange={v => patch({cmp2: {...c2, [k]: !!v}})}
+                      onCheckedChange={(v) =>
+                        patch({ cmp2: { ...c2, [k]: !!v } })
+                      }
                     />
                   ) : field(c2, k) ? (
-                    'Yes'
+                    "Yes"
                   ) : (
-                    'No'
+                    "No"
                   )}
                 </TableCell>
               </TableRow>
@@ -219,14 +224,14 @@ export function ComparisonTwoPanel({
           </TableBody>
         </Table>
       )}
-      {V.comparisonII === 'done' ? (
+      {V.comparisonII === "done" ? (
         <p className="mt-2 text-sm">
-          Allotment test code {V.item71}:{' '}
+          Allotment test code {V.item71}:{" "}
           {V.item71 === 3
-            ? 'Comparison II used'
+            ? "Comparison II used"
             : V.item71 === 4
-              ? 'both comparisons gave the same result'
-              : 'Comparison I used'}
+              ? "both comparisons gave the same result"
+              : "Comparison I used"}
           .
         </p>
       ) : null}

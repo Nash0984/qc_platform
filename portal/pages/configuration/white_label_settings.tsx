@@ -8,41 +8,41 @@
  * Data handled: Agency contact details (return address, help phone, help email) and the agency name. These are agency data, not client data. The scan list shows document ids and scan status only, not client names.
  * Access: config:admin, checked by the server on every read and write, including scan retry. The configuration page shows this section only to people who hold it.
  */
-import {useState, type FormEvent} from 'react';
-import {Panel} from '@/components/app/bits';
-import {api, errText} from '@/lib/api';
-import {S} from '@/lib/api';
-import {applyAgencyAccent} from '@/design-systems/apply';
-import {useApi} from '@/lib/hooks';
+import { useState, type FormEvent } from "react";
+import { Panel } from "@/components/app/bits";
+import { api, errText } from "@/lib/api";
+import { S } from "@/lib/api";
+import { applyAgencyAccent } from "@/design-systems/apply";
+import { useApi } from "@/lib/hooks";
 import {
   OPTIONAL_PRODUCT_MODULES,
   TENANT_BRAND_FIELDS,
   type OptionalProductModule,
   type TenantBrandField,
-} from '../../../shared/white_label.js';
+} from "../../../shared/white_label.js";
 
-const PATH = '/api/config/white-label';
+const PATH = "/api/config/white-label";
 const FIELD_LABELS: Record<TenantBrandField, string> = {
-  agency: 'Agency name',
-  product: 'Product name',
-  returnAddress: 'Letter return address',
-  accent: 'Brand color',
-  legalFooter: 'Legal footer',
-  helpPhone: 'Help phone',
-  helpEmail: 'Help email',
-  languageAccessNotice: 'Language access notice',
+  agency: "Agency name",
+  product: "Product name",
+  returnAddress: "Letter return address",
+  accent: "Brand color",
+  legalFooter: "Legal footer",
+  helpPhone: "Help phone",
+  helpEmail: "Help email",
+  languageAccessNotice: "Language access notice",
 };
 
 interface BrandingState {
   profile: {
     id: string;
-    dataBoundary: 'shared_database' | 'agency_dedicated';
-    status: 'declared_not_independently_verified';
+    dataBoundary: "shared_database" | "agency_dedicated";
+    status: "declared_not_independently_verified";
   } | null;
   allowedFields: TenantBrandField[];
   allowedAccents: string[];
   effective: Record<TenantBrandField, string | null>;
-  sources: Record<TenantBrandField, 'agency' | 'deployment'>;
+  sources: Record<TenantBrandField, "agency" | "deployment">;
   savedOverrides: Record<TenantBrandField, string | null>;
   installedDesignSystems: string[];
   updatedAt: string | null;
@@ -55,8 +55,8 @@ interface ModuleState {
   available: boolean;
   enabled: boolean;
   editable: boolean;
-  source: 'agency' | 'deployment';
-  compatibility: 'compatible' | 'unavailable' | 'deployment_disallows';
+  source: "agency" | "deployment";
+  compatibility: "compatible" | "unavailable" | "deployment_disallows";
   savedOverride: boolean | null;
 }
 
@@ -70,27 +70,27 @@ interface ScanJob {
   documentId: string;
   version: number;
   provider: string;
-  status: 'pending' | 'clean' | 'infected' | 'failed';
+  status: "pending" | "clean" | "infected" | "failed";
   attempts: number;
   lastError: string | null;
   submittedAt: string;
   nextAttemptAt: string;
 }
 
-type ModuleChoice = 'inherit' | 'enabled' | 'disabled';
+type ModuleChoice = "inherit" | "enabled" | "disabled";
 
 /** First value that is not empty, so a blank draft falls back to the saved value. */
 function firstText(...values: (string | null | undefined)[]) {
-  return values.find(value => value) ?? undefined;
+  return values.find((value) => value) ?? undefined;
 }
 
 function initialBrandDraft(
   brand: BrandingState,
 ): Record<TenantBrandField, string> {
   return Object.fromEntries(
-    TENANT_BRAND_FIELDS.map(field => [
+    TENANT_BRAND_FIELDS.map((field) => [
       field,
-      brand.savedOverrides[field] ?? '',
+      brand.savedOverrides[field] ?? "",
     ]),
   ) as Record<TenantBrandField, string>;
 }
@@ -99,15 +99,15 @@ function initialModuleDraft(
   modules: ModuleState[],
 ): Record<OptionalProductModule, ModuleChoice> {
   return Object.fromEntries(
-    OPTIONAL_PRODUCT_MODULES.map(({id}) => {
-      const saved = modules.find(module => module.id === id)?.savedOverride;
+    OPTIONAL_PRODUCT_MODULES.map(({ id }) => {
+      const saved = modules.find((module) => module.id === id)?.savedOverride;
       return [
         id,
         saved === null || saved === undefined
-          ? 'inherit'
+          ? "inherit"
           : saved
-            ? 'enabled'
-            : 'disabled',
+            ? "enabled"
+            : "disabled",
       ];
     }),
   ) as Record<OptionalProductModule, ModuleChoice>;
@@ -115,7 +115,7 @@ function initialModuleDraft(
 
 export function WhiteLabelSettings() {
   const state = useApi<WhiteLabelState>(PATH);
-  const scanQueue = useApi<ScanJob[]>('/api/document-scans');
+  const scanQueue = useApi<ScanJob[]>("/api/document-scans");
   const [brandDraft, setBrandDraft] = useState<Record<
     TenantBrandField,
     string
@@ -124,12 +124,12 @@ export function WhiteLabelSettings() {
     OptionalProductModule,
     ModuleChoice
   > | null>(null);
-  const [busy, setBusy] = useState<'branding' | 'modules' | null>(null);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [busy, setBusy] = useState<"branding" | "modules" | null>(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const [retryingScan, setRetryingScan] = useState<string | null>(null);
-  const [scanError, setScanError] = useState('');
-  const [scanMessage, setScanMessage] = useState('');
+  const [scanError, setScanError] = useState("");
+  const [scanMessage, setScanMessage] = useState("");
   const data = state.data;
 
   // Reset both drafts whenever a new copy of the saved settings arrives.
@@ -156,11 +156,13 @@ export function WhiteLabelSettings() {
     );
 
   const allowed = new Set(data.branding.allowedFields);
-  const modulesById = new Map(data.modules.map(module => [module.id, module]));
-  const changedModules = OPTIONAL_PRODUCT_MODULES.filter(({id}) => {
+  const modulesById = new Map(
+    data.modules.map((module) => [module.id, module]),
+  );
+  const changedModules = OPTIONAL_PRODUCT_MODULES.filter(({ id }) => {
     const before = modulesById.get(id)?.savedOverride ?? null;
     const after =
-      moduleDraft[id] === 'inherit' ? null : moduleDraft[id] === 'enabled';
+      moduleDraft[id] === "inherit" ? null : moduleDraft[id] === "enabled";
     return before !== after;
   });
   const legalFooter = firstText(
@@ -174,12 +176,12 @@ export function WhiteLabelSettings() {
 
   const saveBranding = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setBusy('branding');
-    setError('');
-    setMessage('');
+    setBusy("branding");
+    setError("");
+    setMessage("");
     try {
       const payload = Object.fromEntries(
-        TENANT_BRAND_FIELDS.map(field => [
+        TENANT_BRAND_FIELDS.map((field) => [
           field,
           allowed.has(field) && brandDraft[field].trim()
             ? brandDraft[field].trim()
@@ -187,7 +189,7 @@ export function WhiteLabelSettings() {
         ]),
       );
       const branding = await api<BrandingState>(
-        'PUT',
+        "PUT",
         `${PATH}/branding`,
         payload,
       );
@@ -199,19 +201,19 @@ export function WhiteLabelSettings() {
           branding.effective.product ?? currentBrand.product;
         currentBrand.accent = branding.effective.accent ?? currentBrand.accent;
         for (const field of [
-          'legalFooter',
-          'helpPhone',
-          'helpEmail',
-          'languageAccessNotice',
+          "legalFooter",
+          "helpPhone",
+          "helpEmail",
+          "languageAccessNotice",
         ] as const) {
           const value = branding.effective[field];
           if (value === null) delete currentBrand[field];
           else currentBrand[field] = value;
         }
-        window.dispatchEvent(new Event('qc:public-config-updated'));
+        window.dispatchEvent(new Event("qc:public-config-updated"));
       }
-      state.setData({...data, branding});
-      setMessage('Agency identity saved.');
+      state.setData({ ...data, branding });
+      setMessage("Agency identity saved.");
     } catch (saveError) {
       setError(errText(saveError));
     } finally {
@@ -221,20 +223,20 @@ export function WhiteLabelSettings() {
 
   const saveModules = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setBusy('modules');
-    setError('');
-    setMessage('');
+    setBusy("modules");
+    setError("");
+    setMessage("");
     try {
-      const modules = changedModules.map(({id}) => ({
+      const modules = changedModules.map(({ id }) => ({
         id,
         enabled:
-          moduleDraft[id] === 'inherit' ? null : moduleDraft[id] === 'enabled',
+          moduleDraft[id] === "inherit" ? null : moduleDraft[id] === "enabled",
       }));
-      const savedModules = await api<ModuleState[]>('PUT', `${PATH}/modules`, {
+      const savedModules = await api<ModuleState[]>("PUT", `${PATH}/modules`, {
         modules,
       });
-      state.setData({...data, modules: savedModules});
-      setMessage('Optional service settings saved.');
+      state.setData({ ...data, modules: savedModules });
+      setMessage("Optional service settings saved.");
     } catch (saveError) {
       setError(errText(saveError));
     } finally {
@@ -244,11 +246,11 @@ export function WhiteLabelSettings() {
 
   const retryScan = async (jobId: string) => {
     setRetryingScan(jobId);
-    setScanError('');
-    setScanMessage('');
+    setScanError("");
+    setScanMessage("");
     try {
-      await api('POST', `/api/document-scans/${jobId}/retry`, {});
-      setScanMessage('Scan retry queued.');
+      await api("POST", `/api/document-scans/${jobId}/retry`, {});
+      setScanMessage("Scan retry queued.");
       await scanQueue.reload();
     } catch (retryError) {
       setScanError(errText(retryError));
@@ -268,10 +270,10 @@ export function WhiteLabelSettings() {
         {data.branding.profile ? (
           <>
             <p className="mt-1">
-              {data.branding.profile.id} ·{' '}
-              {data.branding.profile.dataBoundary === 'shared_database'
-                ? 'Shared database'
-                : 'Agency-dedicated database'}
+              {data.branding.profile.id} ·{" "}
+              {data.branding.profile.dataBoundary === "shared_database"
+                ? "Shared database"
+                : "Agency-dedicated database"}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
               Declared configuration only. The infrastructure and provider
@@ -307,11 +309,11 @@ export function WhiteLabelSettings() {
           }}
         >
           {firstText(brandDraft.product, data.branding.effective.product) ??
-            'Product name'}
+            "Product name"}
         </h3>
         <p>
           {firstText(brandDraft.agency, data.branding.effective.agency) ??
-            'Agency name'}
+            "Agency name"}
         </p>
         {legalFooter && (
           <p className="mt-3 border-t border-border pt-2 text-sm text-muted-foreground">
@@ -327,7 +329,7 @@ export function WhiteLabelSettings() {
 
       <form
         className="grid max-w-3xl gap-4"
-        onSubmit={event => void saveBranding(event)}
+        onSubmit={(event) => void saveBranding(event)}
       >
         <div>
           <h3 className="font-semibold">Agency identity</h3>
@@ -337,22 +339,22 @@ export function WhiteLabelSettings() {
             provider addresses, credentials, or policy rules.
           </p>
         </div>
-        {TENANT_BRAND_FIELDS.map(field => {
+        {TENANT_BRAND_FIELDS.map((field) => {
           const canEdit = allowed.has(field);
           const labelId = `white-label-${field}`;
-          const effective = data.branding.effective[field] ?? '';
+          const effective = data.branding.effective[field] ?? "";
           return (
             <div key={field} className="grid gap-1">
               <label htmlFor={labelId} className="font-semibold">
                 {FIELD_LABELS[field]}
               </label>
-              {field === 'accent' ? (
+              {field === "accent" ? (
                 <select
                   id={labelId}
                   className="usa-select mt-0"
                   value={brandDraft[field]}
                   disabled={!canEdit || busy !== null}
-                  onChange={event =>
+                  onChange={(event) =>
                     setBrandDraft({
                       ...brandDraft,
                       [field]: event.currentTarget.value,
@@ -360,23 +362,23 @@ export function WhiteLabelSettings() {
                   }
                 >
                   <option value="">Use deployment color</option>
-                  {data.branding.allowedAccents.map(color => (
+                  {data.branding.allowedAccents.map((color) => (
                     <option key={color} value={color}>
                       {color}
                     </option>
                   ))}
                 </select>
-              ) : field === 'legalFooter' ||
-                field === 'returnAddress' ||
-                field === 'languageAccessNotice' ? (
+              ) : field === "legalFooter" ||
+                field === "returnAddress" ||
+                field === "languageAccessNotice" ? (
                 <textarea
                   id={labelId}
                   className="usa-textarea"
-                  rows={field === 'returnAddress' ? 4 : 3}
-                  maxLength={field === 'legalFooter' ? 600 : 300}
+                  rows={field === "returnAddress" ? 4 : 3}
+                  maxLength={field === "legalFooter" ? 600 : 300}
                   value={brandDraft[field]}
                   disabled={!canEdit || busy !== null}
-                  onChange={event =>
+                  onChange={(event) =>
                     setBrandDraft({
                       ...brandDraft,
                       [field]: event.currentTarget.value,
@@ -387,19 +389,19 @@ export function WhiteLabelSettings() {
                 <input
                   id={labelId}
                   className="usa-input"
-                  type={field === 'helpEmail' ? 'email' : 'text'}
+                  type={field === "helpEmail" ? "email" : "text"}
                   maxLength={
-                    field === 'agency'
+                    field === "agency"
                       ? 120
-                      : field === 'product'
+                      : field === "product"
                         ? 80
-                        : field === 'helpPhone'
+                        : field === "helpPhone"
                           ? 40
                           : 200
                   }
                   value={brandDraft[field]}
                   disabled={!canEdit || busy !== null}
-                  onChange={event =>
+                  onChange={(event) =>
                     setBrandDraft({
                       ...brandDraft,
                       [field]: event.currentTarget.value,
@@ -408,13 +410,13 @@ export function WhiteLabelSettings() {
                 />
               )}
               <p className="text-sm text-muted-foreground">
-                Current value: {effective || 'not set'} · Source:{' '}
-                {data.branding.sources[field] === 'agency'
-                  ? 'Agency setting'
-                  : 'Deployment'}
+                Current value: {effective || "not set"} · Source:{" "}
+                {data.branding.sources[field] === "agency"
+                  ? "Agency setting"
+                  : "Deployment"}
                 {!canEdit && data.branding.savedOverrides[field] !== null
-                  ? ' · Saved value is blocked by the deployment profile'
-                  : ''}
+                  ? " · Saved value is blocked by the deployment profile"
+                  : ""}
               </p>
             </div>
           );
@@ -425,7 +427,7 @@ export function WhiteLabelSettings() {
             className="usa-button"
             disabled={busy !== null || !data.branding.allowedFields.length}
           >
-            {busy === 'branding' ? 'Saving…' : 'Save agency identity'}
+            {busy === "branding" ? "Saving…" : "Save agency identity"}
           </button>
           {message && (
             <p role="status" aria-live="polite">
@@ -443,7 +445,7 @@ export function WhiteLabelSettings() {
       <div className="my-6 border-t border-border" />
       <form
         className="grid max-w-3xl gap-4"
-        onSubmit={event => void saveModules(event)}
+        onSubmit={(event) => void saveModules(event)}
       >
         <div>
           <h3 className="font-semibold">Optional services</h3>
@@ -453,11 +455,11 @@ export function WhiteLabelSettings() {
             modules.
           </p>
         </div>
-        {OPTIONAL_PRODUCT_MODULES.map(({id, label, description}) => {
+        {OPTIONAL_PRODUCT_MODULES.map(({ id, label, description }) => {
           const module = modulesById.get(id)!;
           const choice = moduleDraft[id];
           const displayEnabled =
-            choice === 'inherit' ? module.enabled : choice === 'enabled';
+            choice === "inherit" ? module.enabled : choice === "enabled";
           return (
             <div
               key={id}
@@ -467,11 +469,11 @@ export function WhiteLabelSettings() {
                 <h4 className="font-semibold">{label}</h4>
                 <p className="text-sm">{description}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {module.compatibility === 'unavailable'
-                    ? 'Unavailable: required deployment service configuration is missing.'
-                    : module.compatibility === 'deployment_disallows'
-                      ? 'Not enabled for this deployment.'
-                      : `Currently ${module.enabled ? 'enabled' : 'disabled'} · Source: ${module.source === 'agency' ? 'Agency setting' : 'Deployment'}`}
+                  {module.compatibility === "unavailable"
+                    ? "Unavailable: required deployment service configuration is missing."
+                    : module.compatibility === "deployment_disallows"
+                      ? "Not enabled for this deployment."
+                      : `Currently ${module.enabled ? "enabled" : "disabled"} · Source: ${module.source === "agency" ? "Agency setting" : "Deployment"}`}
                 </p>
               </div>
               <label className="grid min-w-48 gap-1 font-semibold">
@@ -485,7 +487,7 @@ export function WhiteLabelSettings() {
                     (!module.available && module.savedOverride === null) ||
                     (!module.editable && module.savedOverride === null)
                   }
-                  onChange={event =>
+                  onChange={(event) =>
                     setModuleDraft({
                       ...moduleDraft,
                       [id]: event.currentTarget.value as ModuleChoice,
@@ -493,7 +495,7 @@ export function WhiteLabelSettings() {
                   }
                 >
                   <option value="inherit">
-                    Use deployment setting ({displayEnabled ? 'on' : 'off'})
+                    Use deployment setting ({displayEnabled ? "on" : "off"})
                   </option>
                   {module.editable && (
                     <>
@@ -512,7 +514,7 @@ export function WhiteLabelSettings() {
             className="usa-button"
             disabled={busy !== null || changedModules.length === 0}
           >
-            {busy === 'modules' ? 'Saving…' : 'Save service settings'}
+            {busy === "modules" ? "Saving…" : "Save service settings"}
           </button>
           {message && (
             <p role="status" aria-live="polite">
@@ -558,47 +560,47 @@ export function WhiteLabelSettings() {
           <p>No document scan jobs are recorded.</p>
         ) : (
           <ul className="grid gap-2">
-            {scanQueue.data.map(job => (
+            {scanQueue.data.map((job) => (
               <li
                 key={job.id}
                 className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-[1fr_auto]"
               >
                 <div>
                   <p className="font-semibold">
-                    {job.status === 'clean'
-                      ? 'Clean result recorded'
-                      : job.status === 'infected'
-                        ? 'File blocked by scanner'
-                        : job.status === 'failed'
-                          ? 'Scan could not be completed'
-                          : 'Waiting for scan result'}
+                    {job.status === "clean"
+                      ? "Clean result recorded"
+                      : job.status === "infected"
+                        ? "File blocked by scanner"
+                        : job.status === "failed"
+                          ? "Scan could not be completed"
+                          : "Waiting for scan result"}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Document {job.documentId}, version {job.version} ·{' '}
+                    Document {job.documentId}, version {job.version} ·{" "}
                     {job.provider} · {job.attempts} attempts
-                    {job.lastError ? ` · ${job.lastError}` : ''}
+                    {job.lastError ? ` · ${job.lastError}` : ""}
                   </p>
-                  {job.status === 'infected' && (
+                  {job.status === "infected" && (
                     <p className="text-sm">
                       Do not retry this file. Request a new copy from the
                       sender.
                     </p>
                   )}
-                  {job.status === 'failed' && (
+                  {job.status === "failed" && (
                     <p className="text-sm">
                       The stored file failed its integrity check. Keep it
                       blocked and upload a new copy.
                     </p>
                   )}
                 </div>
-                {job.status === 'pending' && (
+                {job.status === "pending" && (
                   <button
                     type="button"
                     className="usa-button usa-button--outline"
                     disabled={retryingScan !== null}
                     onClick={() => void retryScan(job.id)}
                   >
-                    {retryingScan === job.id ? 'Retrying…' : 'Retry scan'}
+                    {retryingScan === job.id ? "Retrying…" : "Retry scan"}
                   </button>
                 )}
               </li>

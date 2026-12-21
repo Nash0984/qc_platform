@@ -7,21 +7,21 @@
  * @remarks Data handled: receipt provenance and page references, not eligibility findings.
  * Access: validated after mailroom authorization.
  */
-import {z} from 'zod';
-import {DATE, documentHash} from '../documents/service.js';
-import {DOC_TYPES} from '../documents/reference.js';
+import { z } from "zod";
+import { DATE, documentHash } from "../documents/service.js";
+import { DOC_TYPES } from "../documents/reference.js";
 
 export const key = z
   .string()
   .regex(/^[\w.-]{1,100}$/)
-  .refine(s => s !== '.' && s !== '..');
+  .refine((s) => s !== "." && s !== "..");
 export const note = z.string().trim().min(5).max(500);
 export const timestamp = z.iso
-  .datetime({offset: true})
-  .refine(s => Number.isFinite(Date.parse(s)));
+  .datetime({ offset: true })
+  .refine((s) => Number.isFinite(Date.parse(s)));
 const required = z.string().trim().min(1).max(160);
 const count = z.number().int().min(1).max(500);
-const page = z.object({file: key, page: count}).strict();
+const page = z.object({ file: key, page: count }).strict();
 export const grouping = z
   .object({
     expectedPages: count,
@@ -32,7 +32,7 @@ export const grouping = z
 
 export const receipt = z
   .object({
-    kind: z.enum(['agency', 'carrier', 'unknown']),
+    kind: z.enum(["agency", "carrier", "unknown"]),
     receivedAt: timestamp.optional(),
     postmark: DATE.optional(),
     evidence: note,
@@ -40,8 +40,8 @@ export const receipt = z
   })
   .strict()
   .refine(
-    r => r.kind === 'unknown' || !!r.receivedAt,
-    'Record the time of the observed receipt event',
+    (r) => r.kind === "unknown" || !!r.receivedAt,
+    "Record the time of the observed receipt event",
   );
 
 export const manifest = z
@@ -50,7 +50,7 @@ export const manifest = z
     source: required,
     receivingSite: required,
     files: z
-      .array(z.object({name: key, scannedAt: timestamp}).strict())
+      .array(z.object({ name: key, scannedAt: timestamp }).strict())
       .min(1)
       .max(100),
     documents: z
@@ -60,9 +60,9 @@ export const manifest = z
             key,
             title: required,
             receipt,
-            program: z.enum(['SNAP', 'Medicaid', 'other', 'unknown']),
-            kind: z.enum(['application', 'other', 'unknown']),
-            urgencySignal: z.enum(['possible', 'unreadable', 'none']),
+            program: z.enum(["SNAP", "Medicaid", "other", "unknown"]),
+            kind: z.enum(["application", "other", "unknown"]),
+            urgencySignal: z.enum(["possible", "unreadable", "none"]),
             caseReference: required.optional(),
           })
           .strict(),
@@ -72,25 +72,25 @@ export const manifest = z
   })
   .strict()
   .superRefine((b, ctx) => {
-    const files = new Set(b.files.map(f => f.name));
+    const files = new Set(b.files.map((f) => f.name));
     if (files.size !== b.files.length)
       ctx.addIssue({
-        code: 'custom',
-        path: ['files'],
-        message: 'File names must be unique',
+        code: "custom",
+        path: ["files"],
+        message: "File names must be unique",
       });
-    if (new Set(b.documents.map(d => d.key)).size !== b.documents.length)
+    if (new Set(b.documents.map((d) => d.key)).size !== b.documents.length)
       ctx.addIssue({
-        code: 'custom',
-        path: ['documents'],
-        message: 'Mail item keys must be unique',
+        code: "custom",
+        path: ["documents"],
+        message: "Mail item keys must be unique",
       });
     for (const [i, d] of b.documents.entries())
-      if ([...d.pages, ...d.envelopePages].some(p => !files.has(p.file)))
+      if ([...d.pages, ...d.envelopePages].some((p) => !files.has(p.file)))
         ctx.addIssue({
-          code: 'custom',
-          path: ['documents', i],
-          message: 'A page references a file not declared in the manifest',
+          code: "custom",
+          path: ["documents", i],
+          message: "A page references a file not declared in the manifest",
         });
   });
 export const scan = z
@@ -101,9 +101,11 @@ export const scan = z
   })
   .strict();
 export const revision = z.number().int().min(1);
-export const readScan = z.object({revision}).strict();
-export type PageRef = Grouping['pages'][number];
-export const correction = z.object({revision, grouping, reason: note}).strict();
+export const readScan = z.object({ revision }).strict();
+export type PageRef = Grouping["pages"][number];
+export const correction = z
+  .object({ revision, grouping, reason: note })
+  .strict();
 export const match = z
   .object({
     revision,
@@ -120,10 +122,10 @@ export const attach = z
   })
   .strict();
 export const queueKinds = [
-  'priority',
-  'matching',
-  'general',
-  'escalation',
+  "priority",
+  "matching",
+  "general",
+  "escalation",
 ] as const;
 const activeQueues = z.enum(queueKinds);
 export const settings = z
@@ -147,7 +149,7 @@ export const routing = z
   .object({
     revision,
     queue: activeQueues,
-    assignTo: z.enum(['self', 'unassigned']),
+    assignTo: z.enum(["self", "unassigned"]),
     reason: note,
   })
   .strict();
@@ -155,27 +157,27 @@ export const resolution = z
   .object({
     revision,
     disposition: z.enum([
-      'handed_off',
-      'no_case_link_needed',
-      'program_team_received',
+      "handed_off",
+      "no_case_link_needed",
+      "program_team_received",
     ]),
     reason: note,
   })
   .strict();
-export const filingWithdrawal = z.object({revision, reason: note}).strict();
+export const filingWithdrawal = z.object({ revision, reason: note }).strict();
 export const filingReassignment = filingWithdrawal
-  .extend({caseReference: required, verifiedCaseAndPages: z.literal(true)})
+  .extend({ caseReference: required, verifiedCaseAndPages: z.literal(true) })
   .strict();
 export const review = z
   .object({
     revision,
-    program: z.enum(['SNAP', 'Medicaid', 'other', 'unknown']),
-    kind: z.enum(['application', 'other', 'unknown']),
+    program: z.enum(["SNAP", "Medicaid", "other", "unknown"]),
+    kind: z.enum(["application", "other", "unknown"]),
     outcome: z.enum([
-      'needs_screening',
-      'urgent',
-      'not_identified',
-      'no_urgency_identified',
+      "needs_screening",
+      "urgent",
+      "not_identified",
+      "no_urgency_identified",
     ]),
     screenedAt: timestamp,
     reason: note,
@@ -183,9 +185,9 @@ export const review = z
       .object({
         date: DATE,
         mode: z.enum([
-          'designated_receipt',
-          'after_hours',
-          'institutional_release',
+          "designated_receipt",
+          "after_hours",
+          "institutional_release",
         ]),
         controllingEventAt: timestamp,
         minimumFilingRequirementsVerified: z.literal(true),
@@ -194,13 +196,13 @@ export const review = z
       .strict()
       .optional(),
     lateDiscovery: z
-      .object({discoveredAt: timestamp, evidence: note})
+      .object({ discoveredAt: timestamp, evidence: note })
       .strict()
       .optional(),
   })
   .strict();
 export type Manifest = z.infer<typeof manifest>;
-export type MailDocument = Manifest['documents'][number];
+export type MailDocument = Manifest["documents"][number];
 export type Grouping = z.infer<typeof grouping>;
 export type Review = z.infer<typeof review>;
 export type QueueSettings = z.infer<typeof settings>;
@@ -236,14 +238,14 @@ export function pageProblems(
     );
   if (doc.receipt.envelopePolicy && !g.envelopePages.length)
     errors.push(
-      'The cited receiving policy calls for an envelope or postmark image.',
+      "The cited receiving policy calls for an envelope or postmark image.",
     );
   if (
-    new Set(g.envelopePages.map(p => `${p.file}:${p.page}`)).size <
+    new Set(g.envelopePages.map((p) => `${p.file}:${p.page}`)).size <
     g.envelopePages.length
   )
-    errors.push('The same envelope page is listed more than once.');
-  for (const {file, page: n} of [...g.pages, ...g.envelopePages]) {
+    errors.push("The same envelope page is listed more than once.");
+  for (const { file, page: n } of [...g.pages, ...g.envelopePages]) {
     if (!files.has(file)) errors.push(`Waiting for ${file}, page ${n}.`);
     else if (files.get(file)! < n)
       errors.push(`${file} does not contain page ${n}.`);

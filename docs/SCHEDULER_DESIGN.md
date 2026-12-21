@@ -1,5 +1,5 @@
 ---
-description: 'A design for running the background jobs from an outside timer, so qc-platform can scale to zero on Google Cloud Run at no new monthly cost. Nothing in this design is built.'
+description: "A design for running the background jobs from an outside timer, so qc-platform can scale to zero on Google Cloud Run at no new monthly cost. Nothing in this design is built."
 ---
 
 # Scheduler design for Cloud Run

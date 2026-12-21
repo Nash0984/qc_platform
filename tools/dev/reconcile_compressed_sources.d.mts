@@ -9,11 +9,11 @@
  * Access: no external APIs or credential values.
  */
 export type CapturedRowClass =
-  'path_metadata' | 'search_log_event' | 'stored_rule_row' | 'other_record';
+  "path_metadata" | "search_log_event" | "stored_rule_row" | "other_record";
 
 export type CapturedObjectInspection = {
   state:
-    'syntax_unresolved' | 'not_an_object_literal' | 'parsed_without_execution';
+    "syntax_unresolved" | "not_an_object_literal" | "parsed_without_execution";
   fields: string[];
   literals: Record<string, string | number | boolean>;
 };

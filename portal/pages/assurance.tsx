@@ -8,12 +8,18 @@
  * Data handled: none. The server sends configuration and evidence records with no case data and no client personal data.
  * Access: assurance:read, held by the QA contractor role. The server checks it on every read and records each read in the audit log.
  */
-import {useState, type ReactNode} from 'react';
-import {fmtD} from '@/lib/api';
-import {useApi, useUrlTab} from '@/lib/hooks';
-import {Empty, ErrorBox, Loading, PageHead, Panel} from '@/components/app/bits';
-import {Input} from '@/components/ui/input';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import { useState, type ReactNode } from "react";
+import { fmtD } from "@/lib/api";
+import { useApi, useUrlTab } from "@/lib/hooks";
+import {
+  Empty,
+  ErrorBox,
+  Loading,
+  PageHead,
+  Panel,
+} from "@/components/app/bits";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface Configuration {
   agencyId: string;
@@ -21,15 +27,20 @@ interface Configuration {
   stages: string[];
   roles: Record<
     string,
-    {kind: string; readOnly: boolean; casework: boolean; permissions: string[]}
+    {
+      kind: string;
+      readOnly: boolean;
+      casework: boolean;
+      permissions: string[];
+    }
   >;
   roleExclusions: [string, string][];
-  humanGates: {id: string; requiredRole: string}[];
-  switches: {key: string; enabled: boolean}[];
+  humanGates: { id: string; requiredRole: string }[];
+  switches: { key: string; enabled: boolean }[];
 }
 
 interface RuleEditions {
-  health: {rulesInForceOn: string; inForce: number; total: number};
+  health: { rulesInForceOn: string; inForce: number; total: number };
   editions: {
     id: string;
     title: string;
@@ -49,7 +60,7 @@ interface RuleEditions {
 
 interface Check {
   kind: string;
-  result: 'pass' | 'fail' | 'findings';
+  result: "pass" | "fail" | "findings";
   performedOn: string;
   findingsOpen: number | null;
   restoreMinutes: number | null;
@@ -82,7 +93,7 @@ interface Changes {
   }[];
 }
 
-const label = (key: string) => key.replaceAll('_', ' ');
+const label = (key: string) => key.replaceAll("_", " ");
 
 function ReadSection<T>({
   section,
@@ -91,7 +102,9 @@ function ReadSection<T>({
   section: string;
   children: (data: T) => ReactNode;
 }) {
-  const {data, error, loading, reload} = useApi<T>(`/api/assurance/${section}`);
+  const { data, error, loading, reload } = useApi<T>(
+    `/api/assurance/${section}`,
+  );
   if (loading) return <Loading />;
   if (error)
     return <ErrorBox e={error} what="section" retry={() => void reload()} />;
@@ -105,15 +118,15 @@ function ReadSection<T>({
 function ConfigurationSection() {
   return (
     <ReadSection<Configuration> section="configuration">
-      {data => (
+      {(data) => (
         <Panel title="Deployment configuration">
           <p className="mb-4 break-words">
-            <strong>Agency:</strong> {data.agencyId} ·{' '}
+            <strong>Agency:</strong> {data.agencyId} ·{" "}
             <strong>Environment:</strong> {data.environment}
           </p>
           <h3 className="font-bold">Case stages</h3>
           <ol className="mb-4 list-decimal space-y-1 pl-6">
-            {data.stages.map(stage => (
+            {data.stages.map((stage) => (
               <li key={stage}>{stage}</li>
             ))}
           </ol>
@@ -125,15 +138,15 @@ function ConfigurationSection() {
                   {label(role)}
                 </summary>
                 <p className="mb-2 text-sm">
-                  {details.kind === 'service'
-                    ? 'Service account'
-                    : 'Staff account'}{' '}
-                  · {details.readOnly ? 'Read only' : 'Not marked read only'} ·{' '}
-                  {details.casework ? 'Casework role' : 'Not a casework role'}
+                  {details.kind === "service"
+                    ? "Service account"
+                    : "Staff account"}{" "}
+                  · {details.readOnly ? "Read only" : "Not marked read only"} ·{" "}
+                  {details.casework ? "Casework role" : "Not a casework role"}
                 </p>
                 <p className="mb-3 text-sm">
-                  <strong>Configured permissions:</strong>{' '}
-                  {details.permissions.join(', ') || 'None specified'}
+                  <strong>Configured permissions:</strong>{" "}
+                  {details.permissions.join(", ") || "None specified"}
                 </p>
               </details>
             ))}
@@ -152,7 +165,7 @@ function ConfigurationSection() {
           )}
           <h3 className="font-bold">Required human review</h3>
           <ul className="mb-4 list-disc pl-6">
-            {data.humanGates.map(g => (
+            {data.humanGates.map((g) => (
               <li key={g.id}>
                 {g.id}: {label(g.requiredRole)}
               </li>
@@ -161,9 +174,9 @@ function ConfigurationSection() {
           <h3 className="font-bold">Feature switches</h3>
           {data.switches.length ? (
             <ul className="list-disc pl-6">
-              {data.switches.map(s => (
+              {data.switches.map((s) => (
                 <li key={s.key}>
-                  {label(s.key)}: {s.enabled ? 'On' : 'Off'}
+                  {label(s.key)}: {s.enabled ? "On" : "Off"}
                 </li>
               ))}
             </ul>
@@ -177,13 +190,13 @@ function ConfigurationSection() {
 }
 
 function RuleSection() {
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = useState("");
   return (
     <ReadSection<RuleEditions> section="rules">
-      {({health, editions}) => {
+      {({ health, editions }) => {
         const query = filter.trim().toLowerCase();
-        const visible = editions.filter(e =>
-          [e.title, e.jurisdiction, e.program, e.citation].some(value =>
+        const visible = editions.filter((e) =>
+          [e.title, e.jurisdiction, e.program, e.citation].some((value) =>
             value.toLowerCase().includes(query),
           ),
         );
@@ -202,41 +215,41 @@ function RuleSection() {
               id="assurance-rule-search"
               type="search"
               value={filter}
-              onChange={event => setFilter(event.target.value)}
+              onChange={(event) => setFilter(event.target.value)}
               className="mb-3 max-w-lg"
             />
             <p role="status" className="mb-2 text-sm text-muted-foreground">
-              {visible.length} {visible.length === 1 ? 'edition' : 'editions'}
+              {visible.length} {visible.length === 1 ? "edition" : "editions"}
             </p>
             {!visible.length ? (
               <Empty>
                 {editions.length
-                  ? 'No matching rule editions.'
-                  : 'No rule editions are recorded.'}
+                  ? "No matching rule editions."
+                  : "No rule editions are recorded."}
               </Empty>
             ) : (
               <div className="divide-y rounded-md border px-3">
-                {visible.map(rule => (
+                {visible.map((rule) => (
                   <details key={rule.id} className="break-words">
                     <summary className="cursor-pointer py-3 font-medium">
                       {rule.title} · {rule.jurisdiction} · {rule.program}
                     </summary>
                     <p className="mb-2 text-sm">
-                      {rule.inForce ? 'In force' : 'Not in force'} ·{' '}
-                      {label(rule.status)} ·{' '}
+                      {rule.inForce ? "In force" : "Not in force"} ·{" "}
+                      {label(rule.status)} ·{" "}
                       {rule.approvedBy
                         ? `Approved by ${rule.approvedBy}`
-                        : 'No approver recorded'}
+                        : "No approver recorded"}
                     </p>
                     <p className="mb-2 text-sm">
                       <strong>Effective:</strong> {fmtD(rule.from)}
-                      {rule.to ? ` through ${fmtD(rule.to)}` : ' onward'}
+                      {rule.to ? ` through ${fmtD(rule.to)}` : " onward"}
                     </p>
                     <p className="mb-2 text-sm">
                       <strong>Source:</strong> {rule.citation}
                     </p>
                     <p className="mb-3 text-sm">
-                      <strong>Source fingerprint:</strong> {label(rule.hash)} ·{' '}
+                      <strong>Source fingerprint:</strong> {label(rule.hash)} ·{" "}
                       {rule.problems} recorded rule check issues
                     </p>
                   </details>
@@ -253,7 +266,7 @@ function RuleSection() {
 function TestsSection() {
   return (
     <ReadSection<Check[]> section="tests">
-      {checks => (
+      {(checks) => (
         <Panel
           title="Recorded tests and scans"
           hint="Shows test evidence already on file. This screen does not run a test or certify the result."
@@ -274,7 +287,7 @@ function TestsSection() {
                     <strong>Recorded result:</strong> {check.result}
                     {check.findingsOpen !== null
                       ? ` · ${check.findingsOpen} open findings`
-                      : ''}
+                      : ""}
                   </p>
                   {check.restoreMinutes !== null && (
                     <p className="text-sm">
@@ -305,7 +318,7 @@ function TestsSection() {
 function ChangeSection() {
   return (
     <ReadSection<Changes> section="changes">
-      {data => (
+      {(data) => (
         <div className="grid min-w-0 gap-4">
           <Panel
             title="Rule changes"
@@ -313,13 +326,13 @@ function ChangeSection() {
           >
             {data.ruleChanges.length ? (
               <ul className="divide-y">
-                {data.ruleChanges.map(change => (
+                {data.ruleChanges.map((change) => (
                   <li key={change.id} className="break-words py-2">
                     <strong>{change.ruleKey}</strong> · {label(change.status)} ·
                     proposed {fmtD(change.proposedAt)}
                     {change.decidedAt
                       ? ` · decided ${fmtD(change.decidedAt)}`
-                      : ''}
+                      : ""}
                   </li>
                 ))}
               </ul>
@@ -330,13 +343,13 @@ function ChangeSection() {
           <Panel title="Policy documents">
             {data.policyDocuments.length ? (
               <ul className="divide-y">
-                {data.policyDocuments.map(doc => (
+                {data.policyDocuments.map((doc) => (
                   <li key={doc.identifier} className="break-words py-2">
-                    <strong>{doc.title}</strong> · {doc.issuer} ·{' '}
+                    <strong>{doc.title}</strong> · {doc.issuer} ·{" "}
                     {label(doc.status)}
                     {doc.effectiveOn
                       ? ` · effective ${fmtD(doc.effectiveOn)}`
-                      : ''}
+                      : ""}
                   </li>
                 ))}
               </ul>
@@ -352,14 +365,14 @@ function ChangeSection() {
                     key={`${release.version}/${release.createdAt}/${i}`}
                     className="break-words py-2"
                   >
-                    <strong>{release.version}</strong> · {label(release.action)}{' '}
+                    <strong>{release.version}</strong> · {label(release.action)}{" "}
                     · {fmtD(release.createdAt)}
                     {release.fromEnvironment
                       ? ` · from ${release.fromEnvironment}`
-                      : ''}
+                      : ""}
                     {release.rolledBackTo
                       ? ` · restored ${release.rolledBackTo}`
-                      : ''}
+                      : ""}
                   </li>
                 ))}
               </ul>
@@ -374,16 +387,16 @@ function ChangeSection() {
 }
 
 const sections = [
-  {id: 'configuration', name: 'Configuration', View: ConfigurationSection},
-  {id: 'rules', name: 'Rule editions', View: RuleSection},
-  {id: 'tests', name: 'Tests and scans', View: TestsSection},
-  {id: 'changes', name: 'Change history', View: ChangeSection},
+  { id: "configuration", name: "Configuration", View: ConfigurationSection },
+  { id: "rules", name: "Rule editions", View: RuleSection },
+  { id: "tests", name: "Tests and scans", View: TestsSection },
+  { id: "changes", name: "Change history", View: ChangeSection },
 ];
 
 export default function Assurance() {
   const [tab, setTab] = useUrlTab(
-    'configuration',
-    sections.map(s => s.id),
+    "configuration",
+    sections.map((s) => s.id),
   );
   return (
     <>
@@ -396,13 +409,13 @@ export default function Assurance() {
           className="mb-4 flex h-auto flex-wrap justify-start"
           aria-label="Assurance sections"
         >
-          {sections.map(s => (
+          {sections.map((s) => (
             <TabsTrigger key={s.id} value={s.id} className="min-h-11">
               {s.name}
             </TabsTrigger>
           ))}
         </TabsList>
-        {sections.map(({id, View}) => (
+        {sections.map(({ id, View }) => (
           <TabsContent key={id} value={id}>
             <View />
           </TabsContent>

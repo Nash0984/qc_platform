@@ -8,17 +8,17 @@
  * Data handled: public policy rules, competing versions, and package fingerprints.
  * Access: internal package preparation only; callers authorize explicit installation.
  */
-import {jawnarchAllZ3Axioms} from './jawnarch_all_z3.js';
+import { jawnarchAllZ3Axioms } from "./jawnarch_all_z3.js";
 import {
   currentJurisdictions,
   deliveredJurisdictions,
   readJurisdictionFile,
   useJurisdictions,
-} from './jurisdictions.js';
-import {validatedPolicyPackage} from '../domain/policy_package.js';
-import {readRuleFiles, ruleKey} from './store.js';
-import type {RuleRecord} from './types.js';
-import {isDeepStrictEqual} from 'node:util';
+} from "./jurisdictions.js";
+import { validatedPolicyPackage } from "../domain/policy_package.js";
+import { readRuleFiles, ruleKey } from "./store.js";
+import type { RuleRecord } from "./types.js";
+import { isDeepStrictEqual } from "node:util";
 
 function withoutCapturedLineage(rule: RuleRecord): RuleRecord {
   if (!rule.origin) return rule;
@@ -27,7 +27,7 @@ function withoutCapturedLineage(rule: RuleRecord): RuleRecord {
     sourceRecordCopies: _copies,
     ...origin
   } = rule.origin;
-  return {...rule, origin};
+  return { ...rule, origin };
 }
 
 function mergeUnique<T>(
@@ -36,7 +36,7 @@ function mergeUnique<T>(
 ): T[] | undefined {
   const merged: T[] = [];
   for (const item of [...(first ?? []), ...(second ?? [])]) {
-    if (!merged.some(existing => isDeepStrictEqual(existing, item)))
+    if (!merged.some((existing) => isDeepStrictEqual(existing, item)))
       merged.push(item);
   }
   return merged.length ? merged : undefined;
@@ -60,8 +60,8 @@ function mergeCapturedLineage(
     ...first,
     origin: {
       ...first.origin,
-      ...(sourceOccurrences ? {sourceOccurrences} : {}),
-      ...(sourceRecordCopies ? {sourceRecordCopies} : {}),
+      ...(sourceOccurrences ? { sourceOccurrences } : {}),
+      ...(sourceRecordCopies ? { sourceRecordCopies } : {}),
     },
   };
 }
@@ -78,7 +78,7 @@ export function jawnarchPolicyPackage() {
   useJurisdictions(deliveredJurisdictions());
   try {
     const capture = jawnarchAllZ3Axioms();
-    const prepared = capture.rules.flatMap(source =>
+    const prepared = capture.rules.flatMap((source) =>
       source.proposal.available ? [source.proposal.record] : [],
     );
     // Several exact source versions can resolve to one reviewed executable record.
@@ -104,11 +104,11 @@ export function jawnarchPolicyPackage() {
     const capturedRules = [...byIdentity.values()];
     const reusableRules = readRuleFiles()
       .filter(
-        ({file}) =>
-          file.endsWith('/education-credits.json') ||
-          file === 'education-credits.json',
+        ({ file }) =>
+          file.endsWith("/education-credits.json") ||
+          file === "education-credits.json",
       )
-      .map(({rule}) => rule);
+      .map(({ rule }) => rule);
     const candidates = [...capturedRules, ...reusableRules];
     const competing = new Set<RuleRecord>();
     const groups = new Map<string, RuleRecord[]>();
@@ -133,12 +133,12 @@ export function jawnarchPolicyPackage() {
         }
       }
     }
-    const rules: RuleRecord[] = candidates.map(rule =>
+    const rules: RuleRecord[] = candidates.map((rule) =>
       competing.has(rule)
         ? {
             ...rule,
-            status: 'draft',
-            notes: `${rule.notes ?? ''} Not activated: captured source versions have overlapping applicability periods; no competing version was chosen.`,
+            status: "draft",
+            notes: `${rule.notes ?? ""} Not activated: captured source versions have overlapping applicability periods; no competing version was chosen.`,
           }
         : rule,
     );
@@ -150,14 +150,14 @@ export function jawnarchPolicyPackage() {
         resolvedSourceVersions: prepared.length,
         executableCapturedVersions: capturedRules.length,
         reusedEducationRules: reusableRules.length,
-        active: rules.filter(rule => rule.status === 'active').length,
-        draft: rules.filter(rule => rule.status === 'draft').length,
+        active: rules.filter((rule) => rule.status === "active").length,
+        draft: rules.filter((rule) => rule.status === "draft").length,
         unresolved: capture.rules
-          .filter(rule => !rule.proposal.available)
-          .map(rule => ({
+          .filter((rule) => !rule.proposal.available)
+          .map((rule) => ({
             sourceKey: rule.sourceKey,
             versionSha256: rule.versionSha256,
-            reason: rule.proposal.available ? '' : rule.proposal.reason,
+            reason: rule.proposal.available ? "" : rule.proposal.reason,
           })),
       },
     };

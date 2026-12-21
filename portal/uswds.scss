@@ -7,17 +7,17 @@
  * @see https://designsystem.digital.gov/documentation/getting-started/developers/phase-two-compile/
  * @remarks Data handled: none. Access: build-time styles only.
  */
-@use 'sass:meta';
-@use 'uswds-core' with (
-  $theme-font-path: './node_modules/@uswds/uswds/dist/fonts',
-  $theme-image-path: './node_modules/@uswds/uswds/dist/img',
+@use "sass:meta";
+@use "uswds-core" with (
+  $theme-font-path: "./node_modules/@uswds/uswds/dist/fonts",
+  $theme-image-path: "./node_modules/@uswds/uswds/dist/img",
   // These utility families are used by shared forms, tables and prose screens.
   $output-these-utilities: (
-      'margin',
-      'margin-vertical',
-      'color',
-      'font-weight',
-      'max-width',
+      "margin",
+      "margin-vertical",
+      "color",
+      "font-weight",
+      "max-width",
     )
 );
 
@@ -25,7 +25,7 @@
 @layer theme, base, components, utilities;
 @layer base {
   // A single module graph emits shared dependencies only once.
-  @include meta.load-css('uswds-components');
+  @include meta.load-css("uswds-components");
 }
 
 // Tailwind supplies other layout utilities. Do not purge selectors: complete

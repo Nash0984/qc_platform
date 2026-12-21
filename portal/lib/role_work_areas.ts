@@ -16,7 +16,7 @@ export interface AvailablePage {
 
 export interface RoleWorkArea {
   group: string;
-  pages: {key: string; label: string}[];
+  pages: { key: string; label: string }[];
 }
 
 /** Retain the server's permission-filtered page order for the home-page wayfinder. */
@@ -24,18 +24,18 @@ export function roleWorkAreas(
   kind: string | undefined,
   pages: readonly AvailablePage[] = [],
 ): RoleWorkArea[] {
-  if (kind !== 'human') return [];
+  if (kind !== "human") return [];
 
   const groups = new Map<string, RoleWorkArea>();
   for (const page of pages) {
     if (!page.group) continue;
-    const area = groups.get(page.group) ?? {group: page.group, pages: []};
+    const area = groups.get(page.group) ?? { group: page.group, pages: [] };
     groups.set(page.group, area);
     if (!page.key) continue;
     area.pages.push({
       key: page.key,
-      label: page.key === 'manual' ? 'Living policy manual' : page.label,
+      label: page.key === "manual" ? "Living policy manual" : page.label,
     });
   }
-  return [...groups.values()].filter(area => area.pages.length > 0);
+  return [...groups.values()].filter((area) => area.pages.length > 0);
 }

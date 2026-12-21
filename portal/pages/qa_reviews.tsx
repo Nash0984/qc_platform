@@ -9,11 +9,11 @@
  * Data handled: case numbers pasted into the upload box; to start a review, the case number, the head of household's name, the office and household facts the reviewer types, including earned and unearned income and expense amounts. All of it goes to the server and none is kept in the browser.
  * Access: sample:manage, enforced by the server; the menu entry hides without it.
  */
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api, fmtM, errText, todayYmd} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, fmtM, errText, todayYmd } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Actions,
   AreaField,
@@ -22,8 +22,8 @@ import {
   PickField,
   TextField,
   useCheck,
-} from '@/components/app/form';
-import {MonthField} from '@/components/app/month_field';
+} from "@/components/app/form";
+import { MonthField } from "@/components/app/month_field";
 import {
   Banner,
   Empty,
@@ -32,8 +32,8 @@ import {
   PageHead,
   Panel,
   SummaryBox,
-} from '@/components/app/bits';
-import QaRecordErrors from '@/components/app/qa_record_errors';
+} from "@/components/app/bits";
+import QaRecordErrors from "@/components/app/qa_record_errors";
 import {
   Table,
   TableBody,
@@ -41,34 +41,34 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 
 const err = (e: unknown) => toast.error(errText(e));
 const thisMonth = () => todayYmd().slice(0, 7);
 
 const STATUS: Record<string, string> = {
-  drawn: 'Drawn',
-  assigned: 'Assigned',
-  in_review: 'In review',
-  done: 'Done',
+  drawn: "Drawn",
+  assigned: "Assigned",
+  in_review: "In review",
+  done: "Done",
 };
 const cents = (v: string) => Math.round((Number(v) || 0) * 100);
 const BLANK = {
-  reviewerId: '',
-  caseNumber: '',
-  type: 'Active',
-  office: '',
-  head: '',
-  program: '',
-  participation: 'Ongoing',
-  hh: '1',
-  earned: '',
-  unearned: '',
-  medical: '',
-  depcare: '',
-  child: '',
-  rent: '',
-  util: '',
+  reviewerId: "",
+  caseNumber: "",
+  type: "Active",
+  office: "",
+  head: "",
+  program: "",
+  participation: "Ongoing",
+  hh: "1",
+  earned: "",
+  unearned: "",
+  medical: "",
+  depcare: "",
+  child: "",
+  rent: "",
+  util: "",
   ed: false,
   homeless: false,
 };
@@ -83,7 +83,7 @@ interface Draw {
   drawn: number;
 }
 interface DrawReviews {
-  workers: {workerRef: string; target: number; drawn: number; done: number}[];
+  workers: { workerRef: string; target: number; drawn: number; done: number }[];
   reviews: {
     id: string;
     workerRef: string;
@@ -96,72 +96,74 @@ interface DrawReviews {
   }[];
 }
 
-export default function QaReviews({go}: {go: (t: string) => void}) {
-  const settings = useApi<{perWorkerCount: number | null}>('/api/qa/settings');
-  const draws = useApi<Draw[]>('/api/qa/draws');
+export default function QaReviews({ go }: { go: (t: string) => void }) {
+  const settings = useApi<{ perWorkerCount: number | null }>(
+    "/api/qa/settings",
+  );
+  const draws = useApi<Draw[]>("/api/qa/draws");
   const programCatalog = useApi<{
-    rows: {program: string; inForce: boolean}[];
-  }>('/api/rules');
-  const [count, setCount] = useState('');
+    rows: { program: string; inForce: boolean }[];
+  }>("/api/rules");
+  const [count, setCount] = useState("");
   const [period, setPeriod] = useState(thisMonth());
-  const [source, setSource] = useState('extract');
-  const [rows, setRows] = useState('');
-  const [viewed, setViewed] = useState('');
+  const [source, setSource] = useState("extract");
+  const [rows, setRows] = useState("");
+  const [viewed, setViewed] = useState("");
   const reviews = useApi<DrawReviews>(
     viewed ? `/api/qa/reviews?period=${viewed}` : null,
   );
-  const people = useApi<{id: string; name: string}[]>('/api/coaching');
+  const people = useApi<{ id: string; name: string }[]>("/api/coaching");
   const [starting, setStarting] = useState<string | null>(null);
   const [recording, setRecording] = useState<string | null>(null);
   const [f, setF] = useState(BLANK);
   const programOptions = [
     ...new Set(
       (programCatalog.data?.rows ?? [])
-        .filter(rule => rule.inForce)
-        .map(rule => rule.program),
+        .filter((rule) => rule.inForce)
+        .map((rule) => rule.program),
     ),
   ].sort((a, b) => a.localeCompare(b));
   const set = (k: keyof typeof BLANK, v: string | boolean) =>
-    setF({...f, [k]: v});
+    setF({ ...f, [k]: v });
   const perWorker = settings.data?.perWorkerCount ?? null;
   const n = Number(count);
   const countChk = useCheck([
     [
-      'count',
-      count.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 50,
-      'Enter a number of reviews from 0 to 50',
+      "count",
+      count.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 50,
+      "Enter a number of reviews from 0 to 50",
     ],
   ]);
   const drawChk = useCheck([
     [
-      'count',
+      "count",
       perWorker !== null && perWorker !== undefined,
-      'Set the number of reviews for each worker in step 1 first',
+      "Set the number of reviews for each worker in step 1 first",
     ],
-    ['month', !!period, 'Choose a month and type a 4-digit year'],
+    ["month", !!period, "Choose a month and type a 4-digit year"],
   ]);
   const listChk = useCheck([
-    ['rows', !!rows.trim(), 'Paste at least one case, one case to a line'],
+    ["rows", !!rows.trim(), "Paste at least one case, one case to a line"],
   ]);
   const startChk = useCheck([
-    ['reviewer', !!f.reviewerId, 'Choose the reviewer'],
-    ['case', !!f.caseNumber.trim(), 'Enter the case number'],
-    ['program', !!f.program.trim(), 'Enter the program under review'],
+    ["reviewer", !!f.reviewerId, "Choose the reviewer"],
+    ["case", !!f.caseNumber.trim(), "Enter the case number"],
+    ["program", !!f.program.trim(), "Enter the program under review"],
     [
-      'program',
+      "program",
       f.program.trim().length <= 80,
-      'Program name must be 80 characters or fewer',
+      "Program name must be 80 characters or fewer",
     ],
-    ['office', !!f.office.trim(), 'Enter the office'],
-    ['head', !!f.head.trim(), 'Enter the head of household'],
+    ["office", !!f.office.trim(), "Enter the office"],
+    ["head", !!f.head.trim(), "Enter the head of household"],
   ]);
   if (settings.loading || draws.loading) return <Loading />;
   if (settings.error) return <ErrorBox e={settings.error} />;
   const saveCount = async () => {
     try {
-      await api('PUT', '/api/qa/settings', {perWorkerCount: Number(count)});
-      toast.success('Saved. It applies to the next draw.');
-      setCount('');
+      await api("PUT", "/api/qa/settings", { perWorkerCount: Number(count) });
+      toast.success("Saved. It applies to the next draw.");
+      setCount("");
       void settings.reload();
     } catch (e) {
       err(e);
@@ -169,11 +171,13 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
   };
   const upload = async () => {
     const parsed = rows
-      .split('\n')
-      .map(l => l.trim())
+      .split("\n")
+      .map((l) => l.trim())
       .filter(Boolean)
-      .map(l => {
-        const [caseNumber, workerRef, office] = l.split(',').map(x => x.trim());
+      .map((l) => {
+        const [caseNumber, workerRef, office] = l
+          .split(",")
+          .map((x) => x.trim());
         return {
           caseNumber,
           workerRef: workerRef || undefined,
@@ -181,12 +185,12 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
         };
       });
     try {
-      const r = await api<{loaded: number}>('POST', '/api/qa/pool', {
+      const r = await api<{ loaded: number }>("POST", "/api/qa/pool", {
         period,
         rows: parsed,
       });
       toast.success(`${r.loaded} cases loaded for ${fmtM(period)}`);
-      setRows('');
+      setRows("");
     } catch (e) {
       err(e);
     }
@@ -206,8 +210,8 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
       homeless: f.homeless,
     };
     try {
-      const r = await api<{caseId: string}>(
-        'POST',
+      const r = await api<{ caseId: string }>(
+        "POST",
         `/api/qa/reviews/${starting}/start`,
         {
           reviewerId: f.reviewerId,
@@ -220,7 +224,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
           ew,
         },
       );
-      toast.success('Review started and assigned');
+      toast.success("Review started and assigned");
       setStarting(null);
       setF(BLANK);
       void reviews.reload();
@@ -231,10 +235,10 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
   };
   const draw = async () => {
     try {
-      const r = await api<{drawn: number; workers: number}>(
-        'POST',
-        '/api/qa/draws',
-        {period, source},
+      const r = await api<{ drawn: number; workers: number }>(
+        "POST",
+        "/api/qa/draws",
+        { period, source },
       );
       toast.success(`${r.drawn} reviews drawn for ${r.workers} workers`);
       void draws.reload();
@@ -274,13 +278,13 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
       >
         <SummaryBox title="Reviews per worker">
           {perWorker === null || perWorker === undefined
-            ? 'No monthly target is set. Set one before drawing reviews.'
+            ? "No monthly target is set. Set one before drawing reviews."
             : `${perWorker} per month. A new target applies to the next draw.`}
         </SummaryBox>
         <Form check={countChk} onSubmit={countChk.submit(saveCount)}>
           <TextField
-            id={countChk.id('count')}
-            error={countChk.err('count')}
+            id={countChk.id("count")}
+            error={countChk.err("count")}
             className="max-w-xs"
             label="Reviews per worker"
             hint="Enter a whole number from 0 to 50."
@@ -288,7 +292,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
             min={0}
             max={50}
             value={count}
-            onChange={e => setCount(e.target.value)}
+            onChange={(e) => setCount(e.target.value)}
           />
           <Actions>
             <Button type="submit">Save monthly target</Button>
@@ -302,8 +306,8 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
       >
         <Form check={drawChk} onSubmit={drawChk.submit(draw)}>
           <MonthField
-            id={drawChk.id('month')}
-            error={drawChk.err('month')}
+            id={drawChk.id("month")}
+            error={drawChk.err("month")}
             legend="Review month"
             value={period}
             onChange={setPeriod}
@@ -312,27 +316,27 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
             className="w-full max-w-sm"
             label="Case list source"
             value={source}
-            onChange={v => setSource(v || 'extract')}
+            onChange={(v) => setSource(v || "extract")}
             options={[
-              {value: 'extract', label: 'Eligibility system extract'},
-              {value: 'upload', label: 'Uploaded case list'},
+              { value: "extract", label: "Eligibility system extract" },
+              { value: "upload", label: "Uploaded case list" },
             ]}
           />
-          {source === 'upload' && (
+          {source === "upload" && (
             <div className="rounded-md border border-border bg-secondary/40 p-3 sm:p-4">
               <h3 className="mb-2 text-base font-bold">Load the case list</h3>
               <p className="mb-3 text-sm text-muted-foreground">
-                Load cases for {period ? fmtM(period) : 'the selected month'}{' '}
+                Load cases for {period ? fmtM(period) : "the selected month"}{" "}
                 before drawing.
               </p>
               <ErrorSummary errors={listChk.errors} />
               <AreaField
-                id={listChk.id('rows')}
-                error={listChk.err('rows')}
+                id={listChk.id("rows")}
+                error={listChk.err("rows")}
                 label="Cases to load"
                 hint="One case per line: case number, worker, office. Worker and office are optional."
                 value={rows}
-                onChange={e => setRows(e.target.value)}
+                onChange={(e) => setRows(e.target.value)}
               />
               <Actions>
                 <Button
@@ -345,20 +349,20 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
               </Actions>
             </div>
           )}
-          {drawChk.err('count') && (
+          {drawChk.err("count") && (
             <p
-              id={drawChk.id('count')}
+              id={drawChk.id("count")}
               tabIndex={-1}
               className="usa-error-message"
             >
-              Error: {drawChk.err('count')}
+              Error: {drawChk.err("count")}
             </p>
           )}
           <Actions>
             <Button type="submit">
               {period
                 ? `Draw QA reviews for ${fmtM(period)}`
-                : 'Draw QA reviews'}
+                : "Draw QA reviews"}
             </Button>
           </Actions>
         </Form>
@@ -389,13 +393,13 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {draws.data.map(d => (
+              {draws.data.map((d) => (
                 <TableRow key={d.id}>
                   <TableCell>{fmtM(d.period)}</TableCell>
                   <TableCell>
-                    {d.source === 'extract'
-                      ? 'Eligibility system'
-                      : 'Uploaded list'}
+                    {d.source === "extract"
+                      ? "Eligibility system"
+                      : "Uploaded list"}
                   </TableCell>
                   <TableCell>{d.perWorkerCount}</TableCell>
                   <TableCell>{d.poolSize}</TableCell>
@@ -451,7 +455,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {reviews.data.workers.map(w => (
+                {reviews.data.workers.map((w) => (
                   <TableRow key={w.workerRef}>
                     <TableCell>{w.workerRef}</TableCell>
                     <TableCell>{w.target}</TableCell>
@@ -488,18 +492,18 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {reviews.data.reviews.map(r => (
+                {reviews.data.reviews.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell>{r.workerRef}</TableCell>
                     <TableCell>
                       {r.reviewNo ??
-                        (r.source === 'upload'
+                        (r.source === "upload"
                           ? r.caseRef
-                          : 'Held in the extract')}
+                          : "Held in the extract")}
                     </TableCell>
                     <TableCell>
                       <span className="font-medium">
-                        {STATUS[r.status] ?? 'Status unavailable'}
+                        {STATUS[r.status] ?? "Status unavailable"}
                       </span>
                     </TableCell>
                     <TableCell>
@@ -532,8 +536,8 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                             setF({
                               ...BLANK,
                               caseNumber:
-                                r.source === 'upload' ? (r.caseRef ?? '') : '',
-                              office: r.office ?? '',
+                                r.source === "upload" ? (r.caseRef ?? "") : "",
+                              office: r.office ?? "",
                             });
                           }}
                         >
@@ -567,36 +571,36 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
           </Banner>
           <Form check={startChk} onSubmit={startChk.submit(start)}>
             <PickField
-              id={startChk.id('reviewer')}
-              error={startChk.err('reviewer')}
+              id={startChk.id("reviewer")}
+              error={startChk.err("reviewer")}
               label="Reviewer"
               value={f.reviewerId}
-              onChange={v => set('reviewerId', v)}
-              options={(people.data ?? []).map(u => ({
+              onChange={(v) => set("reviewerId", v)}
+              options={(people.data ?? []).map((u) => ({
                 value: u.id,
                 label: u.name,
               }))}
             />
             <TextField
-              id={startChk.id('case')}
-              error={startChk.err('case')}
+              id={startChk.id("case")}
+              error={startChk.err("case")}
               label="Case number"
               hint="Must be the case that was drawn"
               value={f.caseNumber}
-              onChange={e => set('caseNumber', e.target.value)}
+              onChange={(e) => set("caseNumber", e.target.value)}
             />
             <PickField
               label="Case type"
               value={f.type}
-              onChange={v => set('type', v)}
+              onChange={(v) => set("type", v)}
               options={[
-                {value: 'Active', label: 'Active'},
-                {value: 'Negative', label: 'Negative'},
+                { value: "Active", label: "Active" },
+                { value: "Negative", label: "Negative" },
               ]}
             />
             <TextField
-              id={startChk.id('program')}
-              error={startChk.err('program')}
+              id={startChk.id("program")}
+              error={startChk.err("program")}
               label="Program"
               hint={
                 <>
@@ -609,10 +613,10 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
               maxLength={80}
               required
               value={f.program}
-              onChange={e => set('program', e.target.value)}
+              onChange={(e) => set("program", e.target.value)}
             />
             <datalist id="qa-program-options">
-              {programOptions.map(program => (
+              {programOptions.map((program) => (
                 <option key={program} value={program} />
               ))}
             </datalist>
@@ -623,54 +627,54 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
               </p>
             )}
             <TextField
-              id={startChk.id('office')}
-              error={startChk.err('office')}
+              id={startChk.id("office")}
+              error={startChk.err("office")}
               label="Office"
               value={f.office}
-              onChange={e => set('office', e.target.value)}
+              onChange={(e) => set("office", e.target.value)}
             />
             <TextField
-              id={startChk.id('head')}
-              error={startChk.err('head')}
+              id={startChk.id("head")}
+              error={startChk.err("head")}
               label="Head of household"
               value={f.head}
-              onChange={e => set('head', e.target.value)}
+              onChange={(e) => set("head", e.target.value)}
             />
             <TextField
               label="Household size"
               type="number"
               min={1}
               value={f.hh}
-              onChange={e => set('hh', e.target.value)}
+              onChange={(e) => set("hh", e.target.value)}
             />
             {(
               [
-                'earned',
-                'unearned',
-                'medical',
-                'depcare',
-                'child',
-                'rent',
-                'util',
+                "earned",
+                "unearned",
+                "medical",
+                "depcare",
+                "child",
+                "rent",
+                "util",
               ] as const
-            ).map(k => (
+            ).map((k) => (
               <TextField
                 key={k}
                 label={
                   {
-                    earned: 'Earned income per month ($)',
-                    unearned: 'Other income per month ($)',
-                    medical: 'Medical costs per month ($)',
-                    depcare: 'Dependent care per month ($)',
-                    child: 'Child support paid per month ($)',
-                    rent: 'Rent or mortgage per month ($)',
-                    util: 'Utilities per month ($)',
+                    earned: "Earned income per month ($)",
+                    unearned: "Other income per month ($)",
+                    medical: "Medical costs per month ($)",
+                    depcare: "Dependent care per month ($)",
+                    child: "Child support paid per month ($)",
+                    rent: "Rent or mortgage per month ($)",
+                    util: "Utilities per month ($)",
                   }[k]
                 }
                 type="number"
                 min={0}
                 value={f[k]}
-                onChange={e => set(k, e.target.value)}
+                onChange={(e) => set(k, e.target.value)}
               />
             ))}
             <Actions>

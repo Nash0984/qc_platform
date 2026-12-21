@@ -7,39 +7,39 @@
  * @remarks Data handled: email, reset token and new password in component memory only.
  * Access: public reset endpoints; the server checks the token and practice-account boundary.
  */
-import {useEffect, useState, type FormEvent} from 'react';
-import {api, errText} from '@/lib/api';
-import {Button} from '@/components/ui/button';
-import {Actions, TextField} from '@/components/app/form';
-import {SignInFrame} from '@/components/app/sign_in_frame';
+import { useEffect, useState, type FormEvent } from "react";
+import { api, errText } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Actions, TextField } from "@/components/app/form";
+import { SignInFrame } from "@/components/app/sign_in_frame";
 import {
   PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES,
   type PracticeAvailability,
-} from '../../../shared/practice.js';
+} from "../../../shared/practice.js";
 
-type Mode = 'request' | 'receipt' | 'reset' | 'complete';
+type Mode = "request" | "receipt" | "reset" | "complete";
 
-export function PracticePasswordReset({onBack}: {onBack: () => void}) {
+export function PracticePasswordReset({ onBack }: { onBack: () => void }) {
   const [availability, setAvailability] = useState<PracticeAvailability | null>(
     null,
   );
   const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState<Mode>('request');
-  const [email, setEmail] = useState('');
-  const [token, setToken] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
+  const [mode, setMode] = useState<Mode>("request");
+  const [email, setEmail] = useState("");
+  const [token, setToken] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [noticeSent, setNoticeSent] = useState(true);
 
   useEffect(() => {
     let active = true;
-    void api<PracticeAvailability>('GET', '/api/auth/practice/config')
-      .then(config => {
+    void api<PracticeAvailability>("GET", "/api/auth/practice/config")
+      .then((config) => {
         if (active) setAvailability(config);
       })
-      .catch(reason => {
+      .catch((reason) => {
         if (active) setError(errText(reason));
       })
       .finally(() => {
@@ -51,14 +51,14 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
       );
       if (!match) return;
       setToken(match[1]);
-      setMode('reset');
-      history.replaceState(null, '', location.pathname + location.search);
+      setMode("reset");
+      history.replaceState(null, "", location.pathname + location.search);
     };
     readToken();
-    window.addEventListener('hashchange', readToken);
+    window.addEventListener("hashchange", readToken);
     return () => {
       active = false;
-      window.removeEventListener('hashchange', readToken);
+      window.removeEventListener("hashchange", readToken);
     };
   }, []);
 
@@ -66,32 +66,32 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
-    setError('');
+    setError("");
     try {
-      if (mode === 'request') {
-        await api<{ok: true; message: string}>(
-          'POST',
-          '/api/auth/password-reset/request',
-          {email: email.trim()},
+      if (mode === "request") {
+        await api<{ ok: true; message: string }>(
+          "POST",
+          "/api/auth/password-reset/request",
+          { email: email.trim() },
         );
-        setMode('receipt');
+        setMode("receipt");
       } else {
         if (password !== confirmation) {
-          setError('Enter the same new password twice.');
+          setError("Enter the same new password twice.");
           return;
         }
         const result = await api<{
           ok: true;
           notificationSent: boolean;
-        }>('POST', '/api/auth/password-reset/complete', {
+        }>("POST", "/api/auth/password-reset/complete", {
           token,
           password,
         });
-        setPassword('');
-        setConfirmation('');
-        setToken('');
+        setPassword("");
+        setConfirmation("");
+        setToken("");
         setNoticeSent(result.notificationSent);
-        setMode('complete');
+        setMode("complete");
       }
     } catch (reason) {
       setError(errText(reason));
@@ -110,7 +110,7 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
           <h1 className="text-2xl font-semibold">Password recovery</h1>
           <p className="mt-3 text-muted-foreground">Loading…</p>
         </section>
-      ) : mode === 'complete' ? (
+      ) : mode === "complete" ? (
         <>
           <h1 className="text-2xl font-semibold">Password updated</h1>
           <p className="mt-3 text-muted-foreground" role="status">
@@ -126,7 +126,7 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
             Back to sign in
           </Button>
         </>
-      ) : mode === 'receipt' ? (
+      ) : mode === "receipt" ? (
         <>
           <h1 className="text-2xl font-semibold">Check your email</h1>
           <p className="mt-3 text-muted-foreground" role="status">
@@ -137,19 +137,19 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
             Back to sign in
           </Button>
         </>
-      ) : mode === 'reset' ? (
+      ) : mode === "reset" ? (
         <>
           <h1 className="text-2xl font-semibold">Choose a new password</h1>
           <p className="mt-2 mb-5 text-muted-foreground">
             {availability
               ? `Use at least ${availability.passwordMinLength} characters.`
-              : 'Use a password that meets the platform requirements.'}{' '}
-            This reset link works once and expires after{' '}
+              : "Use a password that meets the platform requirements."}{" "}
+            This reset link works once and expires after{" "}
             {PRACTICE_EMAIL_CHALLENGE_TTL_MINUTES} minutes.
           </p>
           <form
             className="grid gap-5"
-            onSubmit={event => void submit(event)}
+            onSubmit={(event) => void submit(event)}
             aria-busy={busy}
           >
             {error && (
@@ -161,7 +161,7 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
               label="New password"
               type="password"
               value={password}
-              onChange={event => setPassword(event.target.value)}
+              onChange={(event) => setPassword(event.target.value)}
               autoComplete="new-password"
               minLength={availability?.passwordMinLength}
               maxLength={256}
@@ -171,14 +171,14 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
               label="Confirm new password"
               type="password"
               value={confirmation}
-              onChange={event => setConfirmation(event.target.value)}
+              onChange={(event) => setConfirmation(event.target.value)}
               autoComplete="new-password"
               maxLength={256}
               required
             />
             <Actions>
               <Button className="w-full" type="submit" aria-disabled={busy}>
-                {busy ? 'Updating…' : 'Update password'}
+                {busy ? "Updating…" : "Update password"}
               </Button>
             </Actions>
           </form>
@@ -213,7 +213,7 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
               </p>
               <form
                 className="grid gap-5"
-                onSubmit={event => void submit(event)}
+                onSubmit={(event) => void submit(event)}
                 aria-busy={busy}
               >
                 {error && (
@@ -225,7 +225,7 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
                   label="Email"
                   type="email"
                   value={email}
-                  onChange={event => setEmail(event.target.value)}
+                  onChange={(event) => setEmail(event.target.value)}
                   autoComplete="email"
                   inputMode="email"
                   maxLength={254}
@@ -233,7 +233,7 @@ export function PracticePasswordReset({onBack}: {onBack: () => void}) {
                 />
                 <Actions>
                   <Button className="w-full" type="submit" aria-disabled={busy}>
-                    {busy ? 'Sending…' : 'Email me a reset link'}
+                    {busy ? "Sending…" : "Email me a reset link"}
                   </Button>
                 </Actions>
               </form>

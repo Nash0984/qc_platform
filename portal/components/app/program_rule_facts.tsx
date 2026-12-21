@@ -8,13 +8,13 @@
  * Data handled: case rule facts and their declared types and units.
  * Access: signed-in case review; saves require server-authorized case access.
  */
-import {useState} from 'react';
-import {api} from '@/lib/api';
-import {Button} from '@/components/ui/button';
-import {Input} from '@/components/ui/input';
-import {Label} from '@/components/ui/label';
-import {PickField} from './form';
-import {Banner} from './bits';
+import { useState } from "react";
+import { api } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PickField } from "./form";
+import { Banner } from "./bits";
 
 interface Fact {
   value: number | boolean | string;
@@ -38,54 +38,54 @@ export function ProgramRuleFacts({
     (a, b) => a.localeCompare(b),
   );
   const [edits, setEdits] = useState<
-    Record<string, {value: string; type: string; unit: string}>
+    Record<string, { value: string; type: string; unit: string }>
   >({});
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const valueFor = (name: string) =>
     edits[name] ?? {
-      value: inputs[name] === undefined ? '' : String(inputs[name].value),
-      type: inputs[name] === undefined ? '' : typeof inputs[name].value,
-      unit: inputs[name]?.unit ?? '',
+      value: inputs[name] === undefined ? "" : String(inputs[name].value),
+      type: inputs[name] === undefined ? "" : typeof inputs[name].value,
+      unit: inputs[name]?.unit ?? "",
     };
   const change = (name: string, key: string, value: string) =>
-    setEdits(current => ({
+    setEdits((current) => ({
       ...current,
-      [name]: {...valueFor(name), [key]: value},
+      [name]: { ...valueFor(name), [key]: value },
     }));
   async function save() {
-    setError('');
+    setError("");
     setSaving(true);
     try {
       const ruleFacts: Record<string, Fact> = {};
       for (const name of names) {
         const field = valueFor(name);
         if (!field.value.trim()) continue;
-        if (!['number', 'boolean', 'string'].includes(field.type))
+        if (!["number", "boolean", "string"].includes(field.type))
           throw new Error(`Choose the source value type for ${name}.`);
         const value =
-          field.type === 'boolean'
-            ? field.value === 'true'
+          field.type === "boolean"
+            ? field.value === "true"
               ? true
-              : field.value === 'false'
+              : field.value === "false"
                 ? false
                 : undefined
-            : field.type === 'number'
+            : field.type === "number"
               ? Number(field.value)
               : field.value;
         if (
           value === undefined ||
-          (typeof value === 'number' && !Number.isFinite(value)) ||
+          (typeof value === "number" && !Number.isFinite(value)) ||
           !field.unit.trim()
         )
           throw new Error(
             `Enter a valid ${field.type} value and its verified unit for ${name}.`,
           );
-        ruleFacts[name] = {value, unit: field.unit.trim()};
+        ruleFacts[name] = { value, unit: field.unit.trim() };
       }
-      await api('PATCH', `/api/cases/${encodeURIComponent(caseId)}`, {
+      await api("PATCH", `/api/cases/${encodeURIComponent(caseId)}`, {
         version,
-        patch: {ruleFacts},
+        patch: { ruleFacts },
       });
       setEdits({});
       await onSaved();
@@ -116,12 +116,12 @@ export function ProgramRuleFacts({
               id={`${id}-type`}
               label="Value type"
               value={field.type}
-              onChange={value => change(name, 'type', value)}
+              onChange={(value) => change(name, "type", value)}
               placeholder="Choose the source type"
               options={[
-                {value: 'number', label: 'Number'},
-                {value: 'boolean', label: 'True or false'},
-                {value: 'string', label: 'Text'},
+                { value: "number", label: "Number" },
+                { value: "boolean", label: "True or false" },
+                { value: "string", label: "Text" },
               ]}
             />
             <Label htmlFor={`${id}-value`}>Verified value</Label>
@@ -129,7 +129,7 @@ export function ProgramRuleFacts({
               id={`${id}-value`}
               value={field.value}
               maxLength={200}
-              onChange={e => change(name, 'value', e.target.value)}
+              onChange={(e) => change(name, "value", e.target.value)}
             />
             <Label htmlFor={`${id}-unit`}>
               Unit or meaning from the source
@@ -138,7 +138,7 @@ export function ProgramRuleFacts({
               id={`${id}-unit`}
               value={field.unit}
               maxLength={200}
-              onChange={e => change(name, 'unit', e.target.value)}
+              onChange={(e) => change(name, "unit", e.target.value)}
             />
           </fieldset>
         );

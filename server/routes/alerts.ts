@@ -9,12 +9,12 @@
  * Data handled: Alert text tied to case references; no names, SSN, DOB, addresses or income are handled in the route. Protection: none beyond the service.
  * Access: enforced in `AlertService` (alert:own, alert:manager, alert:admin), not here; each route hands the principal over.
  */
-import type {FastifyInstance, FastifyRequest} from 'fastify';
-import {z} from 'zod';
-import type {Principal} from '../policy/permissions.js';
-import {ALERT_EMAIL_MODES, type AlertService} from '../domain/alerts.js';
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { Principal } from "../policy/permissions.js";
+import { ALERT_EMAIL_MODES, type AlertService } from "../domain/alerts.js";
 
-const id = (req: FastifyRequest) => (req.params as {id: string}).id;
+const id = (req: FastifyRequest) => (req.params as { id: string }).id;
 
 /** Alert rules (administrator) and a person's own alerts. */
 export function registerAlertRoutes(
@@ -24,13 +24,13 @@ export function registerAlertRoutes(
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
-  app.get('/api/alert-rules', async req =>
+  app.get("/api/alert-rules", async (req) =>
     d.svc.listRules(await d.principalOf(req)),
   );
-  app.post('/api/alert-rules', async req =>
+  app.post("/api/alert-rules", async (req) =>
     d.svc.createRule(await d.principalOf(req), req.body),
   );
-  app.patch('/api/alert-rules/:id', async req => {
+  app.patch("/api/alert-rules/:id", async (req) => {
     const b = z
       .object({
         enabled: z.boolean().optional(),
@@ -47,30 +47,30 @@ export function registerAlertRoutes(
       .strict()
       .parse(req.body);
     await d.svc.setRule(await d.principalOf(req), id(req), b);
-    return {ok: true};
+    return { ok: true };
   });
-  app.get('/api/alerts', async req => d.svc.inbox(await d.principalOf(req)));
-  app.post('/api/alerts/:id/acknowledge', async req => {
+  app.get("/api/alerts", async (req) => d.svc.inbox(await d.principalOf(req)));
+  app.post("/api/alerts/:id/acknowledge", async (req) => {
     await d.svc.acknowledge(await d.principalOf(req), id(req));
-    return {ok: true};
+    return { ok: true };
   });
-  app.post('/api/alerts/:id/snooze', async req => {
+  app.post("/api/alerts/:id/snooze", async (req) => {
     await d.svc.snooze(
       await d.principalOf(req),
       id(req),
-      z.object({hours: z.number()}).parse(req.body).hours,
+      z.object({ hours: z.number() }).parse(req.body).hours,
     );
-    return {ok: true};
+    return { ok: true };
   });
-  app.post('/api/alerts/:id/escalate', async req => {
+  app.post("/api/alerts/:id/escalate", async (req) => {
     await d.svc.escalate(
       await d.principalOf(req),
       id(req),
-      z.object({note: z.string().max(300)}).parse(req.body).note,
+      z.object({ note: z.string().max(300) }).parse(req.body).note,
     );
-    return {ok: true};
+    return { ok: true };
   });
-  app.put('/api/alert-preferences', async req => {
+  app.put("/api/alert-preferences", async (req) => {
     await d.svc.setPreference(
       await d.principalOf(req),
       z
@@ -80,6 +80,6 @@ export function registerAlertRoutes(
         })
         .parse(req.body),
     );
-    return {ok: true};
+    return { ok: true };
   });
 }

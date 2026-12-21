@@ -1,5 +1,5 @@
 ---
-description: 'The color, type and shared-part rules the web app follows, with contrast ratios computed from the token values.'
+description: "The color, type and shared-part rules the web app follows, with contrast ratios computed from the token values."
 ---
 
 # Design tokens

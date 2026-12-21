@@ -8,7 +8,7 @@
  * Data handled: policy metadata only.
  * Access: requires config:read; the API independently enforces that permission.
  */
-import {useMemo, useState} from 'react';
+import { useMemo, useState } from "react";
 import {
   Banner,
   Chip,
@@ -17,42 +17,42 @@ import {
   Loading,
   Panel,
   Stat,
-} from '@/components/app/bits';
-import {Field} from '@/components/app/form';
-import {Input} from '@/components/ui/input';
-import {agencyZone, errText, saveFile, saveText} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {SourceInventoryAssets} from './source_inventory_assets';
-import {SourceInventoryCaptures} from './source_inventory_captures';
+} from "@/components/app/bits";
+import { Field } from "@/components/app/form";
+import { Input } from "@/components/ui/input";
+import { agencyZone, errText, saveFile, saveText } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { SourceInventoryAssets } from "./source_inventory_assets";
+import { SourceInventoryCaptures } from "./source_inventory_captures";
 import {
   InventoryTerm,
   SourceInventoryGlossary,
-} from './source_inventory_glossary';
-import {SourceInventoryRecord} from './source_inventory_record';
-import {inventoryGlossaryCsv} from './source_inventory_export';
-import type {Inventory} from './source_inventory_types';
+} from "./source_inventory_glossary";
+import { SourceInventoryRecord } from "./source_inventory_record";
+import { inventoryGlossaryCsv } from "./source_inventory_export";
+import type { Inventory } from "./source_inventory_types";
 
 const readable = (value: string) =>
-  value.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  value.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
 const inspectionLabel = (value: string) => {
-  if (/unread|not[_ -]?read|not[_ -]?inspected/i.test(value)) return 'Not read';
-  if (/partial/i.test(value)) return 'Partially read';
-  if (/full|content|complete/i.test(value)) return 'Read full content';
-  if (/metadata|catalog/i.test(value)) return 'Read metadata';
+  if (/unread|not[_ -]?read|not[_ -]?inspected/i.test(value)) return "Not read";
+  if (/partial/i.test(value)) return "Partially read";
+  if (/full|content|complete/i.test(value)) return "Read full content";
+  if (/metadata|catalog/i.test(value)) return "Read metadata";
   return readable(value);
 };
 const number = (value: number | null | undefined) =>
-  value === null || value === undefined ? 'Unknown' : value.toLocaleString();
+  value === null || value === undefined ? "Unknown" : value.toLocaleString();
 const dateTime = (value: string) => {
   const date = new Date(value);
   // The agency's own calendar and clock, the same as the rest of the app, wherever the viewer sits.
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleString('en-US', {timeZone: agencyZone()});
+    : date.toLocaleString("en-US", { timeZone: agencyZone() });
 };
-const effectivePeriod = (record: Inventory['captured']['records'][number]) =>
-  `${record.effective.from ?? 'unknown'}..${record.effective.to ?? 'open'}`;
-const periodTags = (record: Inventory['captured']['records'][number]) => [
+const effectivePeriod = (record: Inventory["captured"]["records"][number]) =>
+  `${record.effective.from ?? "unknown"}..${record.effective.to ?? "open"}`;
+const periodTags = (record: Inventory["captured"]["records"][number]) => [
   `effective:${effectivePeriod(record)}`,
   ...(record.declaredTaxYear === null
     ? []
@@ -61,23 +61,23 @@ const periodTags = (record: Inventory['captured']['records'][number]) => [
 
 /** Read-only source and runtime inventory. Counts describe records, never verified unique rules. */
 export function SourceInventory() {
-  const {data, error, loading, reload} = useApi<Inventory>(
-    '/api/rules/inventory',
+  const { data, error, loading, reload } = useApi<Inventory>(
+    "/api/rules/inventory",
   );
-  const [search, setSearch] = useState('');
-  const [downloadError, setDownloadError] = useState('');
+  const [search, setSearch] = useState("");
+  const [downloadError, setDownloadError] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [visibleSources, setVisibleSources] = useState(30);
   const [visibleRecords, setVisibleRecords] = useState(20);
   const [visibleProgramGroups, setVisibleProgramGroups] = useState(30);
-  const [selectedProgram, setSelectedProgram] = useState('');
-  const [selectedJurisdiction, setSelectedJurisdiction] = useState('');
-  const [selectedPeriod, setSelectedPeriod] = useState('');
-  const [selectedShape, setSelectedShape] = useState('');
+  const [selectedProgram, setSelectedProgram] = useState("");
+  const [selectedJurisdiction, setSelectedJurisdiction] = useState("");
+  const [selectedPeriod, setSelectedPeriod] = useState("");
+  const [selectedShape, setSelectedShape] = useState("");
   const needle = search.trim().toLowerCase();
   const sources = useMemo(
     () =>
-      (data?.sources ?? []).filter(source =>
+      (data?.sources ?? []).filter((source) =>
         [
           source.id,
           source.locator,
@@ -86,15 +86,15 @@ export function SourceInventory() {
           source.classification,
           source.countsAs,
           source.note,
-          source.sha256 ?? '',
+          source.sha256 ?? "",
           source.extraction,
           source.reviewFreshness,
           source.provenanceFreshness,
-          source.upstream?.repository ?? '',
-          source.upstream?.revision ?? '',
-          source.upstream?.path ?? '',
+          source.upstream?.repository ?? "",
+          source.upstream?.revision ?? "",
+          source.upstream?.path ?? "",
         ]
-          .join(' ')
+          .join(" ")
           .toLowerCase()
           .includes(needle),
       ),
@@ -102,7 +102,7 @@ export function SourceInventory() {
   );
   const catalogEntries = useMemo(
     () =>
-      (data?.externalCatalog.entries ?? []).filter(entry =>
+      (data?.externalCatalog.entries ?? []).filter((entry) =>
         [
           entry.projectId,
           entry.projectName,
@@ -113,7 +113,7 @@ export function SourceInventory() {
           entry.inspection,
           entry.note,
         ]
-          .join(' ')
+          .join(" ")
           .toLowerCase()
           .includes(needle),
       ),
@@ -122,7 +122,7 @@ export function SourceInventory() {
   const capturedRecords = useMemo(
     () =>
       (data?.captured.records ?? []).filter(
-        record =>
+        (record) =>
           (!selectedProgram || record.canonicalProgram === selectedProgram) &&
           (!selectedJurisdiction ||
             record.jurisdiction === selectedJurisdiction) &&
@@ -137,12 +137,12 @@ export function SourceInventory() {
             record.locator,
             record.kind,
             record.status,
-            record.declaredTaxYear ?? 'unknown',
+            record.declaredTaxYear ?? "unknown",
             effectivePeriod(record),
             record.representation,
             record.contentSha256,
           ]
-            .join(' ')
+            .join(" ")
             .toLowerCase()
             .includes(needle),
       ),
@@ -157,7 +157,7 @@ export function SourceInventory() {
   );
   const canonicalProgramGroups = useMemo(
     () =>
-      data?.captured.canonicalByProgram.filter(group =>
+      data?.captured.canonicalByProgram.filter((group) =>
         [
           group.canonicalProgram,
           group.mappingStatus,
@@ -166,7 +166,7 @@ export function SourceInventory() {
           ...group.effectivePeriods,
           ...group.taxYears,
         ]
-          .join(' ')
+          .join(" ")
           .toLowerCase()
           .includes(needle),
       ) ?? [],
@@ -181,7 +181,9 @@ export function SourceInventory() {
     () =>
       [
         ...new Set(
-          (data?.captured.records ?? []).map(record => record.canonicalProgram),
+          (data?.captured.records ?? []).map(
+            (record) => record.canonicalProgram,
+          ),
         ),
       ].sort((a, b) => a.localeCompare(b)),
     [data],
@@ -190,7 +192,7 @@ export function SourceInventory() {
     () =>
       [
         ...new Set(
-          (data?.captured.records ?? []).map(record => record.jurisdiction),
+          (data?.captured.records ?? []).map((record) => record.jurisdiction),
         ),
       ].sort((a, b) => a.localeCompare(b)),
     [data],
@@ -205,22 +207,22 @@ export function SourceInventory() {
   const shapeOptions = useMemo(
     () =>
       [
-        ...new Set((data?.captured.records ?? []).map(record => record.kind)),
+        ...new Set((data?.captured.records ?? []).map((record) => record.kind)),
       ].sort((a, b) => a.localeCompare(b)),
     [data],
   );
   const priorFamilies = (data?.priorRegisters.sourceFamilies ?? []).filter(
-    family =>
+    (family) =>
       [family.name, family.path, family.kind, family.content]
-        .join(' ')
+        .join(" ")
         .toLowerCase()
         .includes(needle),
   );
   const download = async () => {
     setDownloading(true);
-    setDownloadError('');
+    setDownloadError("");
     try {
-      await saveFile('/api/rules/inventory/export', 'rules-inventory.json');
+      await saveFile("/api/rules/inventory/export", "rules-inventory.json");
     } catch (e) {
       setDownloadError(errText(e));
     } finally {
@@ -254,7 +256,7 @@ export function SourceInventory() {
             onClick={() => void download()}
             disabled={downloading}
           >
-            {downloading ? 'Preparing JSON…' : 'Download source register JSON'}
+            {downloading ? "Preparing JSON…" : "Download source register JSON"}
           </button>
           <button
             type="button"
@@ -262,8 +264,8 @@ export function SourceInventory() {
             onClick={() =>
               saveText(
                 inventoryGlossaryCsv(data.glossary, data.generatedAt),
-                'rules-inventory-glossary.csv',
-                'text/csv;charset=utf-8',
+                "rules-inventory-glossary.csv",
+                "text/csv;charset=utf-8",
               )
             }
           >
@@ -281,7 +283,7 @@ export function SourceInventory() {
         <Banner tone="warn">
           <b>
             Inventory is evidence of what was found, not a completeness review.
-          </b>{' '}
+          </b>{" "}
           Source files, staging material and sibling registers are distinct from
           records installed in this runtime. Record totals can include
           duplicates and do not imply verified unique rules. Missing or unread
@@ -317,7 +319,7 @@ export function SourceInventory() {
                 />
               </div>
               <p className="text-sm break-words">
-                Master entry point:{' '}
+                Master entry point:{" "}
                 <code>research/rules-inventory/portable-corpus-index.json</code>
                 . Prior registers are source evidence; downloads and application
                 tables are derived views. Missing source data is not excluded
@@ -364,41 +366,41 @@ export function SourceInventory() {
               Portfolio discovery catalogs
             </summary>
             <p className="mt-2 text-sm">
-              Google Drive: {data.discovery.drive.count.toLocaleString()}{' '}
-              entries across {data.discovery.drive.pages} result pages, observed{' '}
-              {dateTime(data.discovery.drive.observedAt)}.{' '}
+              Google Drive: {data.discovery.drive.count.toLocaleString()}{" "}
+              entries across {data.discovery.drive.pages} result pages, observed{" "}
+              {dateTime(data.discovery.drive.observedAt)}.{" "}
               {data.discovery.drive.censusComplete
-                ? 'Listing completed'
-                : 'Listing incomplete'}
-              ; contents remain{' '}
-              {readable(data.discovery.drive.contentInspection)}.{' '}
+                ? "Listing completed"
+                : "Listing incomplete"}
+              ; contents remain{" "}
+              {readable(data.discovery.drive.contentInspection)}.{" "}
               {number(
                 data.discovery.drive.types[
-                  'application/vnd.google-apps.spreadsheet'
+                  "application/vnd.google-apps.spreadsheet"
                 ],
-              )}{' '}
+              )}{" "}
               native spreadsheet locators; cells, formulas and hidden sheets are
               not thereby inspected.
             </p>
             <p className="mt-2 text-sm">
-              GitHub listings observed{' '}
+              GitHub listings observed{" "}
               {dateTime(data.discovery.github.observedAt)}. A complete tree
               listing is not full-content inspection.
             </p>
             <ul className="mt-2 space-y-2 text-sm">
-              {data.discovery.github.repositories.map(repository => (
+              {data.discovery.github.repositories.map((repository) => (
                 <li
                   key={repository.repository}
                   className="min-w-0 border-t pt-2"
                 >
-                  <b>{repository.repository}</b> · {number(repository.files)}{' '}
+                  <b>{repository.repository}</b> · {number(repository.files)}{" "}
                   file locators · {readable(repository.inspection)}
                   <p className="break-all font-mono text-xs">
-                    {repository.revision ?? 'Revision unresolved'}
+                    {repository.revision ?? "Revision unresolved"}
                   </p>
                   <p>
                     {repository.recursiveTreeTruncated
-                      ? 'Tree listing truncated; more traversal required.'
+                      ? "Tree listing truncated; more traversal required."
                       : readable(repository.status)}
                   </p>
                 </li>
@@ -437,7 +439,7 @@ export function SourceInventory() {
           />
           {data.installed.byProgram.length ? (
             <ul className="divide-y border-y">
-              {data.installed.byProgram.map(item => (
+              {data.installed.byProgram.map((item) => (
                 <li key={item.program} className="py-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <h4 className="font-semibold">
@@ -535,12 +537,12 @@ export function SourceInventory() {
             label="Search sources and external catalog"
             hint="Search identifiers, names, locations, status, inspection, or notes."
           >
-            {attrs => (
+            {(attrs) => (
               <Input
                 {...attrs}
                 type="search"
                 value={search}
-                onChange={event => setSearch(event.target.value)}
+                onChange={(event) => setSearch(event.target.value)}
               />
             )}
           </Field>
@@ -552,14 +554,14 @@ export function SourceInventory() {
               Source rule records
             </h4>
             <p className="text-sm">
-              Showing {capturedRecords.length.toLocaleString()} matching of{' '}
+              Showing {capturedRecords.length.toLocaleString()} matching of{" "}
               {data.captured.totalOccurrences.toLocaleString()} local
-              occurrences; {data.captured.distinctPayloads.toLocaleString()}{' '}
-              distinct payloads;{' '}
-              {data.captured.identitiesWithDifferentPayloads.length.toLocaleString()}{' '}
+              occurrences; {data.captured.distinctPayloads.toLocaleString()}{" "}
+              distinct payloads;{" "}
+              {data.captured.identitiesWithDifferentPayloads.length.toLocaleString()}{" "}
               identities with differing payloads. These are extraction counts,
               not a completeness count. Expand any record to inspect its
-              citations, logic, and complete original source object.{' '}
+              citations, logic, and complete original source object.{" "}
               {data.captured.limitation}
             </p>
             <details className="rounded border p-3">
@@ -567,9 +569,9 @@ export function SourceInventory() {
                 Canonical program coverage and installation
               </summary>
               <p className="mt-2 text-sm">
-                The source-record groups sum to{' '}
+                The source-record groups sum to{" "}
                 {canonicalOccurrenceTotal.toLocaleString()} occurrences; the
-                register reports{' '}
+                register reports{" "}
                 {data.captured.totalOccurrences.toLocaleString()}. Exact payload
                 hashes identify byte-equivalent extracted values, not unique
                 laws. Installed counts and statuses come from this instance;
@@ -613,7 +615,7 @@ export function SourceInventory() {
                   <tbody>
                     {canonicalProgramGroups
                       .slice(0, visibleProgramGroups)
-                      .map(group => (
+                      .map((group) => (
                         <tr
                           key={group.canonicalProgram}
                           className="border-t align-top"
@@ -630,16 +632,16 @@ export function SourceInventory() {
                               {group.canonicalProgram}
                             </button>
                             <div>
-                              {group.mappingStatus === 'unresolved'
-                                ? 'Unresolved source label'
-                                : 'Mapped; original labels retained'}
+                              {group.mappingStatus === "unresolved"
+                                ? "Unresolved source label"
+                                : "Mapped; original labels retained"}
                             </div>
                             <details className="mt-1">
                               <summary className="min-h-11 cursor-pointer">
                                 {group.rawAliases.length} original labels
                               </summary>
                               <p className="max-w-xl whitespace-normal">
-                                {group.rawAliases.join(', ')}
+                                {group.rawAliases.join(", ")}
                               </p>
                             </details>
                           </td>
@@ -662,7 +664,7 @@ export function SourceInventory() {
                                 ([shape, count]) =>
                                   `${readable(shape)}: ${count}`,
                               )
-                              .join('; ') || 'None extracted'}
+                              .join("; ") || "None extracted"}
                           </td>
                           <td className="py-2 pr-3 whitespace-normal">
                             {group.installedRecords.toLocaleString()}
@@ -675,7 +677,7 @@ export function SourceInventory() {
                                     ([status, count]) =>
                                       `${readable(status)}: ${count}`,
                                   )
-                                  .join('; ')}
+                                  .join("; ")}
                               </>
                             )}
                           </td>
@@ -700,10 +702,10 @@ export function SourceInventory() {
                 <button
                   type="button"
                   className="usa-button usa-button--outline mt-3"
-                  onClick={() => setVisibleProgramGroups(n => n + 30)}
+                  onClick={() => setVisibleProgramGroups((n) => n + 30)}
                 >
                   Show more program groups (
-                  {canonicalProgramGroups.length - visibleProgramGroups}{' '}
+                  {canonicalProgramGroups.length - visibleProgramGroups}{" "}
                   remaining)
                 </button>
               )}
@@ -714,10 +716,10 @@ export function SourceInventory() {
                 <select
                   className="block min-h-11 w-full rounded border bg-background px-3 py-2"
                   value={selectedProgram}
-                  onChange={event => setSelectedProgram(event.target.value)}
+                  onChange={(event) => setSelectedProgram(event.target.value)}
                 >
                   <option value="">All program families</option>
-                  {programOptions.map(value => (
+                  {programOptions.map((value) => (
                     <option key={value} value={value}>
                       {value}
                     </option>
@@ -729,12 +731,12 @@ export function SourceInventory() {
                 <select
                   className="block min-h-11 w-full rounded border bg-background px-3 py-2"
                   value={selectedJurisdiction}
-                  onChange={event =>
+                  onChange={(event) =>
                     setSelectedJurisdiction(event.target.value)
                   }
                 >
                   <option value="">All jurisdiction labels</option>
-                  {jurisdictionOptions.map(value => (
+                  {jurisdictionOptions.map((value) => (
                     <option key={value} value={value}>
                       {value}
                     </option>
@@ -746,14 +748,14 @@ export function SourceInventory() {
                 <select
                   className="block min-h-11 w-full rounded border bg-background px-3 py-2"
                   value={selectedPeriod}
-                  onChange={event => setSelectedPeriod(event.target.value)}
+                  onChange={(event) => setSelectedPeriod(event.target.value)}
                 >
                   <option value="">All periods</option>
-                  {periodOptions.map(value => (
+                  {periodOptions.map((value) => (
                     <option key={value} value={value}>
                       {value
-                        .replace(/^effective:/, 'Effective ')
-                        .replace(/^tax-year:/, 'Tax year ')}
+                        .replace(/^effective:/, "Effective ")
+                        .replace(/^tax-year:/, "Tax year ")}
                     </option>
                   ))}
                 </select>
@@ -763,10 +765,10 @@ export function SourceInventory() {
                 <select
                   className="block min-h-11 w-full rounded border bg-background px-3 py-2"
                   value={selectedShape}
-                  onChange={event => setSelectedShape(event.target.value)}
+                  onChange={(event) => setSelectedShape(event.target.value)}
                 >
                   <option value="">All rule shapes</option>
-                  {shapeOptions.map(value => (
+                  {shapeOptions.map((value) => (
                     <option key={value} value={value}>
                       {readable(value)}
                     </option>
@@ -775,7 +777,7 @@ export function SourceInventory() {
               </label>
             </div>
             <ul className="space-y-2">
-              {capturedRecords.slice(0, visibleRecords).map(record => (
+              {capturedRecords.slice(0, visibleRecords).map((record) => (
                 <SourceInventoryRecord
                   key={record.occurrenceId}
                   record={record}
@@ -793,7 +795,7 @@ export function SourceInventory() {
               <button
                 type="button"
                 className="usa-button usa-button--outline"
-                onClick={() => setVisibleRecords(n => n + 20)}
+                onClick={() => setVisibleRecords((n) => n + 20)}
               >
                 Show more captured records (
                 {capturedRecords.length - visibleRecords} remaining)
@@ -806,16 +808,16 @@ export function SourceInventory() {
               Recovered sibling source families ({priorFamilies.length} match)
             </summary>
             <p className="mt-2 text-sm">
-              Earlier register dated {data.priorRegisters.sourceDate}:{' '}
-              {data.priorRegisters.completion}{' '}
-              {data.priorRegisters.reportedFindings} reported findings and{' '}
-              {data.priorRegisters.reportedDecisionEvidenceEntries}{' '}
+              Earlier register dated {data.priorRegisters.sourceDate}:{" "}
+              {data.priorRegisters.completion}{" "}
+              {data.priorRegisters.reportedFindings} reported findings and{" "}
+              {data.priorRegisters.reportedDecisionEvidenceEntries}{" "}
               decision-evidence entries. Reading the register does not establish
               that its referenced code has been fully inspected or installed
               here.
             </p>
             <ul className="mt-3 space-y-3">
-              {priorFamilies.map(family => (
+              {priorFamilies.map((family) => (
                 <li
                   key={family.path + family.name}
                   className="min-w-0 border-t pt-2 text-sm"
@@ -834,7 +836,7 @@ export function SourceInventory() {
           </details>
           {sources.length ? (
             <ul className="space-y-3">
-              {sources.slice(0, visibleSources).map(source => (
+              {sources.slice(0, visibleSources).map((source) => (
                 <li key={source.id} className="min-w-0 border p-3 sm:p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -873,24 +875,24 @@ export function SourceInventory() {
                       <dd>
                         {number(source.recordCount)}
                         {source.recordCount !== null
-                          ? ' (not unique rules)'
-                          : ''}
+                          ? " (not unique rules)"
+                          : ""}
                       </dd>
                     </div>
                     <div>
                       <dt className="font-semibold">Counts as</dt>
-                      <dd>{source.countsAs || 'Not specified'}</dd>
+                      <dd>{source.countsAs || "Not specified"}</dd>
                     </div>
                     <div className="sm:col-span-2">
                       <dt className="font-semibold">SHA-256</dt>
                       <dd className="break-all font-mono text-xs">
-                        {source.sha256 ?? 'Not available'}
+                        {source.sha256 ?? "Not available"}
                       </dd>
                     </div>
                     <div className="sm:col-span-2">
                       <dt className="font-semibold">Note</dt>
                       <dd className="break-words">
-                        {source.note || 'No note provided.'}
+                        {source.note || "No note provided."}
                       </dd>
                     </div>
                     <div className="sm:col-span-2">
@@ -915,15 +917,15 @@ export function SourceInventory() {
           ) : (
             <Empty>
               {needle
-                ? 'No sources match this search.'
-                : 'No source entries were reported. This does not mean no rules exist.'}
+                ? "No sources match this search."
+                : "No source entries were reported. This does not mean no rules exist."}
             </Empty>
           )}
           {sources.length > visibleSources && (
             <button
               type="button"
               className="usa-button usa-button--outline"
-              onClick={() => setVisibleSources(n => n + 30)}
+              onClick={() => setVisibleSources((n) => n + 30)}
             >
               Show more sources ({sources.length - visibleSources} remaining)
             </button>
@@ -939,7 +941,7 @@ export function SourceInventory() {
               External database catalog
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Catalog metadata observed{' '}
+              Catalog metadata observed{" "}
               {dateTime(data.externalCatalog.observedAt)}. “Read metadata” means
               catalog details were inspected; “read full content” means database
               contents were read. Neither status certifies policy completeness.
@@ -969,8 +971,8 @@ export function SourceInventory() {
                     <Chip
                       tone={
                         /full|content|complete/i.test(entry.inspection)
-                          ? 'ok'
-                          : 'neutral'
+                          ? "ok"
+                          : "neutral"
                       }
                     >
                       {inspectionLabel(entry.inspection)}
@@ -988,7 +990,7 @@ export function SourceInventory() {
                     <div className="sm:col-span-2">
                       <dt className="inline font-semibold">Note: </dt>
                       <dd className="inline">
-                        {entry.note || 'No note provided.'}
+                        {entry.note || "No note provided."}
                       </dd>
                     </div>
                   </dl>
@@ -998,8 +1000,8 @@ export function SourceInventory() {
           ) : (
             <Empty>
               {needle
-                ? 'No external catalog entries match this search.'
-                : 'No external catalog entries were reported. Their absence here is not evidence that no policy data exists.'}
+                ? "No external catalog entries match this search."
+                : "No external catalog entries were reported. Their absence here is not evidence that no policy data exists."}
             </Empty>
           )}
         </section>

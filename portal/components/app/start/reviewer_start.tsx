@@ -19,10 +19,10 @@ import {
   supervisoryReviewQueue,
   type Case,
   type HitlTask,
-} from '@/lib/api';
-import {plural} from '@/lib/terms';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+} from "@/lib/api";
+import { plural } from "@/lib/terms";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Empty,
   ErrorBox,
@@ -30,25 +30,25 @@ import {
   PageHead,
   Panel,
   Stat,
-} from '@/components/app/bits';
-import {canCases} from '@/components/app/shell';
-import {RoleWorkAreas} from '@/components/app/role_work_areas';
-import {RoleResponsibilities} from '@/components/app/role_responsibilities';
-import {NextStepCard, nextStepEnv} from '@/components/app/start/next_step';
-import {nextStep} from '@/lib/next_step';
-import type {ReviewerTask} from '@/lib/reviewer_tasks';
-import {firstCases, moreNotShown, myOpenCases} from '@/lib/reviewer_start';
-import {StartCaseRow} from '@/components/app/start/case_row';
+} from "@/components/app/bits";
+import { canCases } from "@/components/app/shell";
+import { RoleWorkAreas } from "@/components/app/role_work_areas";
+import { RoleResponsibilities } from "@/components/app/role_responsibilities";
+import { NextStepCard, nextStepEnv } from "@/components/app/start/next_step";
+import { nextStep } from "@/lib/next_step";
+import type { ReviewerTask } from "@/lib/reviewer_tasks";
+import { firstCases, moreNotShown, myOpenCases } from "@/lib/reviewer_start";
+import { StartCaseRow } from "@/components/app/start/case_row";
 
-export function ReviewerStart({go}: {go: (to: string) => void}) {
-  const cases = useApi<Case[]>(canCases() ? '/api/cases' : null);
+export function ReviewerStart({ go }: { go: (to: string) => void }) {
+  const cases = useApi<Case[]>(canCases() ? "/api/cases" : null);
   const work = useApi<ReviewerTask[]>(
-    has('case:work:assigned') ? '/api/my-tasks' : null,
+    has("case:work:assigned") ? "/api/my-tasks" : null,
   );
-  const tasks = useApi<HitlTask[]>(has('case:clear') ? '/api/hitl' : null);
-  const canRules = hasAny('config:read', 'param:propose');
+  const tasks = useApi<HitlTask[]>(has("case:clear") ? "/api/hitl" : null);
+  const canRules = hasAny("config:read", "param:propose");
   const changes = useApi<unknown[]>(
-    canRules ? '/api/rule-changes?status=proposed' : null,
+    canRules ? "/api/rule-changes?status=proposed" : null,
   );
   const how = useApi<{
     roles: Record<
@@ -56,15 +56,15 @@ export function ReviewerStart({go}: {go: (to: string) => void}) {
       {
         kind: string;
         label: string;
-        duties: {text: string; source: string}[];
+        duties: { text: string; source: string }[];
       }
     >;
-  }>('/api/how-it-works');
+  }>("/api/how-it-works");
   if (cases.loading || work.loading) return <Loading />;
   if (cases.error) return <ErrorBox e={cases.error} />;
   if (work.error) return <ErrorBox e={work.error} />;
   const mine = myOpenCases(cases.data ?? [], S.me?.user?.id, marks().cleared);
-  const {shown, more} = firstCases(mine);
+  const { shown, more } = firstCases(mine);
   const late = mine.filter(isLate).length;
   const soon = mine.filter(isDueSoon).length;
   const step = nextStep(
@@ -86,7 +86,7 @@ export function ReviewerStart({go}: {go: (to: string) => void}) {
       <PageHead
         featured
         title="Home"
-        sub={`Welcome, ${S.me!.user!.name.split(' ')[0]}`}
+        sub={`Welcome, ${S.me!.user!.name.split(" ")[0]}`}
       />
       <NextStepCard step={step} go={go} />
       <div className="mb-6">
@@ -94,7 +94,7 @@ export function ReviewerStart({go}: {go: (to: string) => void}) {
           title="My cases"
           hint={`Your open cases, earliest due date first. The limit for a final decision is ${S.ref!.dispositionDays} days.`}
           actions={
-            <Button variant="outline" size="sm" onClick={() => go('/cases')}>
+            <Button variant="outline" size="sm" onClick={() => go("/cases")}>
               See all cases
             </Button>
           }
@@ -102,14 +102,14 @@ export function ReviewerStart({go}: {go: (to: string) => void}) {
           <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
             <Stat label="Open cases" value={mine.length} />
             <Stat
-              label={`Due within ${plural(dueSoonDays(), 'day')}`}
+              label={`Due within ${plural(dueSoonDays(), "day")}`}
               value={soon}
-              tone={soon ? 'warn' : undefined}
+              tone={soon ? "warn" : undefined}
             />
             <Stat
               label={`Past the ${S.ref!.dispositionDays}-day limit`}
               value={late}
-              tone={late ? 'bad' : undefined}
+              tone={late ? "bad" : undefined}
             />
           </div>
           {shown.length === 0 ? (
@@ -118,7 +118,7 @@ export function ReviewerStart({go}: {go: (to: string) => void}) {
             </Empty>
           ) : (
             <ul className="divide-y">
-              {shown.map(c => (
+              {shown.map((c) => (
                 <li key={c.id}>
                   <StartCaseRow c={c} go={go} />
                 </li>

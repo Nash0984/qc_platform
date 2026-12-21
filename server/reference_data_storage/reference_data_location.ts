@@ -8,9 +8,9 @@
  * Data handled: a folder path only; no file is read here.
  * Access: none - code calls it. Only start-up sets the folder.
  */
-import {join} from 'node:path';
+import { join } from "node:path";
 
-const REPOSITORY_ROOT = join(import.meta.dirname, '..', '..');
+const REPOSITORY_ROOT = join(import.meta.dirname, "..", "..");
 let installedRoot: string | undefined;
 
 /** Start-up calls this once with the verified copy. Pass undefined to go back to the repository copy (tests do). */

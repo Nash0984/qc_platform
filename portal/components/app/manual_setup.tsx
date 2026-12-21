@@ -9,40 +9,40 @@
  * Data handled: public policy text and profile settings; nothing personal. Nothing is kept in the browser.
  * Access: param:propose to change profiles, load an edition and send changes for review. Enforced by the server; the tab is hidden without it.
  */
-import {safely} from '@/lib/safely';
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { safely } from "@/lib/safely";
+import { useState } from "react";
+import { toast } from "sonner";
+import { api } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Actions,
   AreaField,
   Form,
   PickField,
   TextField,
-} from '@/components/app/form';
-import {Chip, Empty, Loading, Panel} from '@/components/app/bits';
+} from "@/components/app/form";
+import { Chip, Empty, Loading, Panel } from "@/components/app/bits";
 
 const err = (e: unknown) => toast.error((e as Error).message);
 const MODES = [
-  {value: 'heading', label: 'By numbered headings'},
-  {value: 'xml', label: 'By XML sections'},
-  {value: 'size', label: 'By size'},
-  {value: 'whole', label: 'One page'},
+  { value: "heading", label: "By numbered headings" },
+  { value: "xml", label: "By XML sections" },
+  { value: "size", label: "By size" },
+  { value: "whole", label: "One page" },
 ];
 const SAMPLE = {
   heading: {
-    mode: 'heading',
+    mode: "heading",
     pattern:
-      '^\\s{0,12}(?<section>\\d{3,4}(?:\\.\\d+)*)\\s+(?<title>[A-Z][^.\\n]{2,100})$',
+      "^\\s{0,12}(?<section>\\d{3,4}(?:\\.\\d+)*)\\s+(?<title>[A-Z][^.\\n]{2,100})$",
     skipContents: true,
     ordered: true,
     maxJump: 100,
   },
-  xml: {mode: 'xml', element: 'DIV8', sectionAttr: 'N', titleElement: 'HEAD'},
-  size: {mode: 'size', maxChars: 4000},
-  whole: {mode: 'whole'},
+  xml: { mode: "xml", element: "DIV8", sectionAttr: "N", titleElement: "HEAD" },
+  size: { mode: "size", maxChars: 4000 },
+  whole: { mode: "whole" },
 } as Record<string, unknown>;
 
 export default function ManualSetup() {
@@ -58,7 +58,7 @@ export default function ManualSetup() {
 interface Profile {
   id: string;
   name: string;
-  profile: {mode: string};
+  profile: { mode: string };
 }
 interface Comparison {
   changed: unknown[];
@@ -74,22 +74,22 @@ interface Comparison {
 }
 
 function Profiles() {
-  const {data, loading, reload} = useApi<Profile[]>('/api/manual/profiles');
+  const { data, loading, reload } = useApi<Profile[]>("/api/manual/profiles");
   const [id, setId] = useState<string | undefined>();
-  const [name, setName] = useState('');
+  const [name, setName] = useState("");
   const [json, setJson] = useState(JSON.stringify(SAMPLE.heading, null, 2));
   const save = async () => {
     try {
       setId(
         (
-          await api<{id: string}>('PUT', '/api/manual/profiles', {
+          await api<{ id: string }>("PUT", "/api/manual/profiles", {
             id,
             name,
             profile: JSON.parse(json),
           })
         ).id,
       );
-      toast.success('Saved');
+      toast.success("Saved");
       void reload();
     } catch (e) {
       err(e);
@@ -106,7 +106,7 @@ function Profiles() {
         <Empty>No profiles yet. Start from an example below.</Empty>
       ) : (
         <ul className="mb-3 divide-y text-sm">
-          {data.map(p => (
+          {data.map((p) => (
             <li key={p.id} className="flex items-center justify-between py-1">
               <span>
                 {p.name} <Chip>{p.profile.mode}</Chip>
@@ -131,7 +131,7 @@ function Profiles() {
           className="max-w-sm"
           label="Profile name"
           value={name}
-          onChange={e => setName(e.target.value)}
+          onChange={(e) => setName(e.target.value)}
         />
         <PickField
           className="max-w-sm"
@@ -147,12 +147,12 @@ function Profiles() {
           label="Settings"
           hint="The heading pattern needs a (?<section>…) part and, if you want titles, a (?<title>…) part."
           value={json}
-          onChange={e => setJson(e.target.value)}
+          onChange={(e) => setJson(e.target.value)}
           rows={8}
         />
         <Actions>
           <Button type="submit" disabled={name.trim().length < 2}>
-            {id ? 'Save changes' : 'Save profile'}
+            {id ? "Save changes" : "Save profile"}
           </Button>
           {id && (
             <Button
@@ -160,7 +160,7 @@ function Profiles() {
               variant="outline"
               onClick={() => {
                 setId(undefined);
-                setName('');
+                setName("");
               }}
             >
               New profile
@@ -173,25 +173,25 @@ function Profiles() {
 }
 
 function Load() {
-  const profiles = useApi<Profile[]>('/api/manual/profiles');
+  const profiles = useApi<Profile[]>("/api/manual/profiles");
   const [f, setF] = useState({
-    family: '',
-    title: '',
-    edition: '',
-    profileId: '',
-    sourceId: '',
-    effectiveOn: '',
-    text: '',
+    family: "",
+    title: "",
+    edition: "",
+    profileId: "",
+    sourceId: "",
+    effectiveOn: "",
+    text: "",
   });
   const go = async () => {
     try {
-      const r = await api<{pages: number}>('POST', '/api/manual/books', {
+      const r = await api<{ pages: number }>("POST", "/api/manual/books", {
         family: f.family,
         title: f.title,
         edition: f.edition,
         profileId: f.profileId,
         effectiveOn: f.effectiveOn || undefined,
-        ...(f.sourceId ? {sourceId: f.sourceId} : {text: f.text}),
+        ...(f.sourceId ? { sourceId: f.sourceId } : { text: f.text }),
       });
       toast.success(`Loaded ${r.pages} sections`);
     } catch (e) {
@@ -209,19 +209,19 @@ function Load() {
           label="Manual name"
           hint="The same name for every edition, such as the handbook's title."
           value={f.family}
-          onChange={e => setF({...f, family: e.target.value})}
+          onChange={(e) => setF({ ...f, family: e.target.value })}
         />
         <TextField
           className="max-w-sm"
           label="Title shown"
           value={f.title}
-          onChange={e => setF({...f, title: e.target.value})}
+          onChange={(e) => setF({ ...f, title: e.target.value })}
         />
         <TextField
           className="max-w-xs"
           label="Edition"
           value={f.edition}
-          onChange={e => setF({...f, edition: e.target.value})}
+          onChange={(e) => setF({ ...f, edition: e.target.value })}
         />
         <TextField
           className="max-w-xs"
@@ -229,14 +229,14 @@ function Load() {
           type="date"
           optional
           value={f.effectiveOn}
-          onChange={e => setF({...f, effectiveOn: e.target.value})}
+          onChange={(e) => setF({ ...f, effectiveOn: e.target.value })}
         />
         <PickField
           className="max-w-sm"
           label="Split profile"
           value={f.profileId}
-          onChange={(v: string) => setF({...f, profileId: v})}
-          options={(profiles.data ?? []).map(p => ({
+          onChange={(v: string) => setF({ ...f, profileId: v })}
+          options={(profiles.data ?? []).map((p) => ({
             value: p.id,
             label: p.name,
           }))}
@@ -246,14 +246,14 @@ function Load() {
           label="Stored source name"
           optional
           value={f.sourceId}
-          onChange={e => setF({...f, sourceId: e.target.value})}
+          onChange={(e) => setF({ ...f, sourceId: e.target.value })}
         />
         {!f.sourceId && (
           <AreaField
             label="Or paste the text"
             optional
             value={f.text}
-            onChange={e => setF({...f, text: e.target.value})}
+            onChange={(e) => setF({ ...f, text: e.target.value })}
             rows={5}
           />
         )}
@@ -278,26 +278,26 @@ function Load() {
 
 function Compare() {
   const books =
-    useApi<{id: string; family: string; edition: string}[]>(
-      '/api/manual/books',
+    useApi<{ id: string; family: string; edition: string }[]>(
+      "/api/manual/books",
     );
-  const [a, setA] = useState('');
-  const [b, setB] = useState('');
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
   const [r, setR] = useState<Comparison | null>(null);
-  const opts = (books.data ?? []).map(x => ({
+  const opts = (books.data ?? []).map((x) => ({
     value: x.id,
     label: `${x.family} · ${x.edition}`,
   }));
   const run = async (raise: boolean) => {
     try {
       setR(
-        await api<Comparison>('POST', '/api/manual/compare', {
+        await api<Comparison>("POST", "/api/manual/compare", {
           oldId: a,
           newId: b,
           raise,
         }),
       );
-      if (raise) toast.success('Sent for review');
+      if (raise) toast.success("Sent for review");
     } catch (e) {
       err(e);
     }
@@ -337,11 +337,11 @@ function Compare() {
       {r && (
         <div className="mt-3 text-sm">
           <p>
-            {r.changed.length} changed · {r.added.length} added ·{' '}
+            {r.changed.length} changed · {r.added.length} added ·{" "}
             {r.removed.length} removed · {r.impact.length} rule(s) touched
           </p>
           <ul className="mt-2 list-disc pl-5">
-            {r.impact.map(i => (
+            {r.impact.map((i) => (
               <li key={i.pageId + i.ruleId}>
                 Section {i.section}: {i.title} — {i.openCases} open case(s)
               </li>

@@ -8,11 +8,11 @@
  * Data handled: Household head names, review and case numbers and stage timing.
  * Access: Viewing needs a case read permission (case:read:assigned, case:read:unit or case:read:all); the Move action needs case:move_stage. The server enforces both.
  */
-import {useEffect, useState} from 'react';
-import {toast} from 'sonner';
-import {S, api, has, marks, dueSoonDays} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { S, api, has, marks, dueSoonDays } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -20,13 +20,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
   AreaField,
   ErrorSummary,
   PickField,
   useCheck,
-} from '@/components/app/form';
+} from "@/components/app/form";
 import {
   Banner,
   Chip,
@@ -34,8 +34,8 @@ import {
   Stat,
   Loading,
   ErrorBox,
-} from '@/components/app/bits';
-import {daysText, plural} from '@/lib/terms';
+} from "@/components/app/bits";
+import { daysText, plural } from "@/lib/terms";
 
 interface BCase {
   id: string;
@@ -55,16 +55,16 @@ interface BCase {
 const STUCK_DAYS = 14;
 
 /** Case board: every open case in its stage. Refreshes when the server reports a change. */
-export default function Board({go}: {go: (to: string) => void}) {
-  const {data, error, loading, reload} = useApi<{
+export default function Board({ go }: { go: (to: string) => void }) {
+  const { data, error, loading, reload } = useApi<{
     stages: string[];
     cases: BCase[];
-  }>('/api/board', []);
+  }>("/api/board", []);
   const [live, setLive] = useState(true);
   const [moving, setMoving] = useState<BCase | null>(null);
-  const [show, setShow] = useState('');
+  const [show, setShow] = useState("");
   useEffect(() => {
-    const es = new EventSource('/api/board/stream');
+    const es = new EventSource("/api/board/stream");
     es.onopen = () => setLive(true);
     es.onerror = () => setLive(false);
     es.onmessage = () => reload();
@@ -75,21 +75,21 @@ export default function Board({go}: {go: (to: string) => void}) {
   const stages = data?.stages ?? [];
   const all = data?.cases ?? [];
   const pastDue = all.filter(
-    c =>
-      typeof c.daysLeft === 'number' &&
+    (c) =>
+      typeof c.daysLeft === "number" &&
       c.daysLeft < 0 &&
       c.stage < marks().cleared,
   ).length;
   const soon = all.filter(
-    c =>
-      typeof c.daysLeft === 'number' &&
+    (c) =>
+      typeof c.daysLeft === "number" &&
       c.daysLeft >= 0 &&
       c.daysLeft <= dueSoonDays() &&
       c.stage < marks().cleared,
   ).length;
   const shown = stages
-    .map((name, i) => ({name, i}))
-    .filter(s => show === '' || show === String(s.i));
+    .map((name, i) => ({ name, i }))
+    .filter((s) => show === "" || show === String(s.i));
   return (
     <>
       <PageHead
@@ -105,17 +105,17 @@ export default function Board({go}: {go: (to: string) => void}) {
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat
           label="Open cases"
-          value={all.filter(c => c.stage < marks().cleared).length}
+          value={all.filter((c) => c.stage < marks().cleared).length}
         />
         <Stat
           label={`Past the ${S.ref!.dispositionDays}-day limit`}
           value={pastDue}
-          tone={pastDue ? 'bad' : 'ok'}
+          tone={pastDue ? "bad" : "ok"}
         />
         <Stat
-          label={`Due within ${plural(dueSoonDays(), 'day')}`}
+          label={`Due within ${plural(dueSoonDays(), "day")}`}
           value={soon}
-          tone={soon ? 'warn' : 'ok'}
+          tone={soon ? "warn" : "ok"}
         />
       </div>
       <div className="mb-4 md:hidden">
@@ -126,7 +126,7 @@ export default function Board({go}: {go: (to: string) => void}) {
           onChange={setShow}
           options={stages.map((s, i) => ({
             value: String(i),
-            label: `${s} (${all.filter(c => c.stage === i).length})`,
+            label: `${s} (${all.filter((c) => c.stage === i).length})`,
           }))}
         />
       </div>
@@ -136,33 +136,33 @@ export default function Board({go}: {go: (to: string) => void}) {
         aria-label="Stages, scroll sideways to see all"
         className="grid gap-3 pb-2 md:flex md:items-start md:overflow-x-auto"
       >
-        {shown.map(({name, i}) => {
-          const list = all.filter(c => c.stage === i);
+        {shown.map(({ name, i }) => {
+          const list = all.filter((c) => c.stage === i);
           return (
             <section
               key={name}
               aria-labelledby={`st-${i}`}
-              className={`min-w-0 border-2 border-border bg-secondary p-3 ${list.length ? 'md:w-60 md:shrink-0' : 'md:w-auto md:shrink-0'}`}
+              className={`min-w-0 border-2 border-border bg-secondary p-3 ${list.length ? "md:w-60 md:shrink-0" : "md:w-auto md:shrink-0"}`}
             >
               <h2 id={`st-${i}`} className="text-lg font-bold">
                 {name} <span className="font-normal">({list.length})</span>
               </h2>
               {list.length > 0 && (
                 <ul className="mt-2 grid gap-2">
-                  {list.map(c => {
+                  {list.map((c) => {
                     const done = c.stage >= marks().cleared;
                     const edge = done
-                      ? 'border-l-ok'
-                      : typeof c.daysLeft !== 'number'
-                        ? 'border-l-primary'
+                      ? "border-l-ok"
+                      : typeof c.daysLeft !== "number"
+                        ? "border-l-primary"
                         : c.daysLeft < 0
-                          ? 'border-l-bad'
+                          ? "border-l-bad"
                           : c.daysLeft <= dueSoonDays()
-                            ? 'border-l-warn'
-                            : 'border-l-primary';
+                            ? "border-l-warn"
+                            : "border-l-primary";
                     const num = c.reviewNo ?? c.caseNumber ?? c.id.slice(0, 8);
                     const days =
-                      typeof c.hoursInStage === 'number'
+                      typeof c.hoursInStage === "number"
                         ? Math.floor(c.hoursInStage / 24)
                         : 0;
                     return (
@@ -174,7 +174,7 @@ export default function Board({go}: {go: (to: string) => void}) {
                           <a
                             href={`#/case/${c.id}`}
                             className="usa-link"
-                            onClick={e => {
+                            onClick={(e) => {
                               e.preventDefault();
                               go(`/case/${c.id}`);
                             }}
@@ -191,14 +191,14 @@ export default function Board({go}: {go: (to: string) => void}) {
                           {done ? (
                             <Chip tone="ok">Done</Chip>
                           ) : (
-                            typeof c.daysLeft === 'number' && (
+                            typeof c.daysLeft === "number" && (
                               <Chip
                                 tone={
                                   c.daysLeft < 0
-                                    ? 'bad'
+                                    ? "bad"
                                     : c.daysLeft <= dueSoonDays()
-                                      ? 'warn'
-                                      : 'neutral'
+                                      ? "warn"
+                                      : "neutral"
                                 }
                               >
                                 {daysText(c.daysLeft)}
@@ -208,10 +208,10 @@ export default function Board({go}: {go: (to: string) => void}) {
                         </div>
                         {days >= STUCK_DAYS && (
                           <div className="mt-1 text-sm">
-                            In this stage {plural(days, 'day')}
+                            In this stage {plural(days, "day")}
                           </div>
                         )}
-                        {has('case:move_stage') && (
+                        {has("case:move_stage") && (
                           <Button
                             variant="outline"
                             size="sm"
@@ -235,7 +235,7 @@ export default function Board({go}: {go: (to: string) => void}) {
         <MoveStage
           c={moving}
           stages={stages}
-          onClose={done => {
+          onClose={(done) => {
             setMoving(null);
             if (done) void reload();
           }}
@@ -254,22 +254,22 @@ export function MoveStage({
   stages: string[];
   onClose: (done: boolean) => void;
 }) {
-  const [to, setTo] = useState('');
-  const [reason, setReason] = useState('');
+  const [to, setTo] = useState("");
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const chk = useCheck([
-    ['to', to !== '', 'Choose a stage'],
-    ['why', reason.trim().length >= 5, 'Write at least 5 characters'],
+    ["to", to !== "", "Choose a stage"],
+    ["why", reason.trim().length >= 5, "Write at least 5 characters"],
   ]);
   const submit = async () => {
     setBusy(true);
     try {
-      await api('POST', `/api/cases/${c.id}/move-stage`, {
+      await api("POST", `/api/cases/${c.id}/move-stage`, {
         toStage: Number(to),
         reason: reason.trim(),
         version: c.version,
       });
-      toast.success('Case moved');
+      toast.success("Case moved");
       onClose(true);
     } catch (e) {
       toast.error((e as Error).message);
@@ -277,7 +277,7 @@ export function MoveStage({
     }
   };
   return (
-    <Dialog open onOpenChange={o => !o && onClose(false)}>
+    <Dialog open onOpenChange={(o) => !o && onClose(false)}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Move case to another stage</DialogTitle>
@@ -290,23 +290,23 @@ export function MoveStage({
         <div className="grid gap-6">
           <PickField
             label="Move to"
-            id={chk.id('to')}
-            error={chk.err('to')}
+            id={chk.id("to")}
+            error={chk.err("to")}
             placeholder="Choose a stage"
             value={to}
             onChange={setTo}
             options={stages
-              .map((s, i) => ({value: String(i), label: s}))
+              .map((s, i) => ({ value: String(i), label: s }))
               .filter((_, i) => i !== c.stage)}
           />
           <AreaField
             label="Reason"
-            id={chk.id('why')}
-            error={chk.err('why')}
+            id={chk.id("why")}
+            error={chk.err("why")}
             hint="Write at least 5 characters."
             rows={3}
             value={reason}
-            onChange={e => setReason(e.target.value)}
+            onChange={(e) => setReason(e.target.value)}
           />
         </div>
         <DialogFooter>

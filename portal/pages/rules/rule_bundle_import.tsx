@@ -9,19 +9,19 @@
  * Access: the caller opens the Rules workspace; the proposal API enforces `param:propose`.
  * Rule bodies stay as JSON data and are validated by the server. Upload creates proposals only; approval installs them in the database-backed rule store.
  */
-import {useEffect, useRef, useState, type FormEvent} from 'react';
-import {api, ApiError, S} from '@/lib/api';
-import {useStepUp} from '@/lib/hooks';
-import {Banner} from '@/components/app/bits';
-import {Button} from '@/components/ui/button';
-import {AreaField, PickField} from '@/components/app/form';
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { api, ApiError, S } from "@/lib/api";
+import { useStepUp } from "@/lib/hooks";
+import { Banner } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { AreaField, PickField } from "@/components/app/form";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_RULES = 100;
@@ -29,35 +29,35 @@ const MAX_RULES = 100;
 type RuleRecordInput = Record<string, unknown>;
 interface ImportEntry {
   record: RuleRecordInput;
-  status: 'ready' | 'proposed' | 'failed';
+  status: "ready" | "proposed" | "failed";
   error?: string;
 }
 
 function isRecord(value: unknown): value is RuleRecordInput {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function text(value: unknown, fallback = '—'): string {
-  return typeof value === 'string' && value.trim() ? value : fallback;
+function text(value: unknown, fallback = "—"): string {
+  return typeof value === "string" && value.trim() ? value : fallback;
 }
 
 function effectiveStart(record: RuleRecordInput): string {
   const effective = record.effective;
-  return isRecord(effective) ? text(effective.from) : '—';
+  return isRecord(effective) ? text(effective.from) : "—";
 }
 
 function identity(record: RuleRecordInput): string | null {
   const effective = record.effective;
   const origin = record.origin;
   const sourceVersion =
-    isRecord(origin) && typeof origin.versionSha256 === 'string'
+    isRecord(origin) && typeof origin.versionSha256 === "string"
       ? origin.versionSha256
-      : '';
+      : "";
   if (
-    typeof record.id !== 'string' ||
-    typeof record.jurisdiction !== 'string' ||
+    typeof record.id !== "string" ||
+    typeof record.jurisdiction !== "string" ||
     !isRecord(effective) ||
-    typeof effective.from !== 'string'
+    typeof effective.from !== "string"
   )
     return null;
   return `${record.id}|${record.jurisdiction}|${effective.from}|${sourceVersion}`;
@@ -75,8 +75,8 @@ interface CapturedAxiomEntry {
   contentSha256: string;
   sourceOccurrenceCount: number;
   proposal:
-    | {available: true; record: RuleRecordInput}
-    | {available: false; reason: string};
+    | { available: true; record: RuleRecordInput }
+    | { available: false; reason: string };
 }
 
 interface CapturedAxiomPage {
@@ -114,23 +114,23 @@ export function RuleBundleImport({
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [entries, setEntries] = useState<ImportEntry[]>([]);
-  const [fileName, setFileName] = useState('');
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState('');
-  const [progress, setProgress] = useState('');
+  const [fileName, setFileName] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [progress, setProgress] = useState("");
   const [busy, setBusy] = useState(false);
   const [captureOptions, setCaptureOptions] = useState<{
     programs: string[];
     jurisdictions: string[];
-    capture: CapturedAxiomPage['capture'];
+    capture: CapturedAxiomPage["capture"];
   } | null>(null);
-  const [captureProgram, setCaptureProgram] = useState('');
-  const [captureJurisdiction, setCaptureJurisdiction] = useState('');
+  const [captureProgram, setCaptureProgram] = useState("");
+  const [captureJurisdiction, setCaptureJurisdiction] = useState("");
   const [captureLoading, setCaptureLoading] = useState(false);
-  const [captureError, setCaptureError] = useState('');
+  const [captureError, setCaptureError] = useState("");
   const [taxCorrectionLoading, setTaxCorrectionLoading] = useState(false);
-  const [taxCorrectionError, setTaxCorrectionError] = useState('');
-  const [taxCorrectionLimitation, setTaxCorrectionLimitation] = useState('');
+  const [taxCorrectionError, setTaxCorrectionError] = useState("");
+  const [taxCorrectionLimitation, setTaxCorrectionLimitation] = useState("");
   const [captureBlocked, setCaptureBlocked] = useState<CapturedAxiomEntry[]>(
     [],
   );
@@ -145,19 +145,19 @@ export function RuleBundleImport({
   const [activation, setActivation] = useState<{
     activated: number;
     unchanged: number;
-    issues: {sourceKey: string; reason: string}[];
+    issues: { sourceKey: string; reason: string }[];
   } | null>(null);
 
   useEffect(() => {
     if (!open || captureOptions) return;
     let ignore = false;
     void api<CapturedAxiomPage>(
-      'GET',
-      '/api/rules/captured-sources/axioms?limit=1',
+      "GET",
+      "/api/rules/captured-sources/axioms?limit=1",
     ).then(
-      result => {
+      (result) => {
         if (ignore) return;
-        setCaptureError('');
+        setCaptureError("");
         setActivation(null);
         setCaptureOptions({
           programs: result.programOptions,
@@ -170,7 +170,7 @@ export function RuleBundleImport({
         setCaptureError(
           cause instanceof Error
             ? cause.message
-            : 'The captured policy rules could not be loaded.',
+            : "The captured policy rules could not be loaded.",
         );
       },
     );
@@ -182,16 +182,16 @@ export function RuleBundleImport({
   const reset = () => {
     setActivation(null);
     setEntries([]);
-    setFileName('');
-    setReason('');
-    setError('');
-    setProgress('');
+    setFileName("");
+    setReason("");
+    setError("");
+    setProgress("");
     setCaptureBlocked([]);
     setCaptureOffset(0);
     setCaptureNextOffset(null);
     setCaptureTotal(0);
-    setCaptureError('');
-    if (fileInput.current) fileInput.current.value = '';
+    setCaptureError("");
+    if (fileInput.current) fileInput.current.value = "";
   };
 
   const close = () => {
@@ -201,20 +201,20 @@ export function RuleBundleImport({
   };
 
   const loadFile = async (file: File | undefined) => {
-    setError('');
+    setError("");
     setEntries([]);
-    setFileName('');
+    setFileName("");
     setCaptureBlocked([]);
     setCaptureNextOffset(null);
     setCaptureTotal(0);
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.json')) {
-      setError('Choose a JSON rule file.');
+    if (!file.name.toLowerCase().endsWith(".json")) {
+      setError("Choose a JSON rule file.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
       setError(
-        'The file is larger than 2 MB. Split it into smaller rule bundles.',
+        "The file is larger than 2 MB. Split it into smaller rule bundles.",
       );
       return;
     }
@@ -225,7 +225,7 @@ export function RuleBundleImport({
         return;
       }
       if (parsed.rules.length === 0) {
-        setError('The file does not contain any rules.');
+        setError("The file does not contain any rules.");
         return;
       }
       if (parsed.rules.length > MAX_RULES) {
@@ -249,15 +249,15 @@ export function RuleBundleImport({
         if (key) seen.add(key);
       }
       setEntries(
-        rules.map(record => ({
+        rules.map((record) => ({
           record,
-          status: 'ready' as const,
+          status: "ready" as const,
         })),
       );
       setFileName(file.name);
-      setProgress('');
+      setProgress("");
     } catch {
-      setError('The file is not valid JSON. Nothing was sent.');
+      setError("The file is not valid JSON. Nothing was sent.");
     }
   };
 
@@ -267,17 +267,17 @@ export function RuleBundleImport({
   ): Promise<void> => {
     if (busy || captureLoading) return;
     setCaptureLoading(true);
-    setCaptureError('');
-    setError('');
+    setCaptureError("");
+    setError("");
     try {
       const query = new URLSearchParams({
         offset: String(offset),
         limit: String(MAX_RULES),
       });
-      if (captureProgram) query.set('program', captureProgram);
-      if (captureJurisdiction) query.set('jurisdiction', captureJurisdiction);
+      if (captureProgram) query.set("program", captureProgram);
+      if (captureJurisdiction) query.set("jurisdiction", captureJurisdiction);
       const page = await api<CapturedAxiomPage>(
-        'GET',
+        "GET",
         `/api/rules/captured-sources/axioms?${query.toString()}`,
       );
       const ready = page.entries
@@ -285,16 +285,16 @@ export function RuleBundleImport({
           (
             entry,
           ): entry is CapturedAxiomEntry & {
-            proposal: {available: true; record: RuleRecordInput};
+            proposal: { available: true; record: RuleRecordInput };
           } => entry.proposal.available,
         )
-        .map(entry => ({
+        .map((entry) => ({
           record: entry.proposal.record,
-          status: 'ready' as const,
+          status: "ready" as const,
         }));
-      setEntries(current => {
+      setEntries((current) => {
         const existing = new Set(
-          current.map(entry => identity(entry.record)).filter(Boolean),
+          current.map((entry) => identity(entry.record)).filter(Boolean),
         );
         const additions: ImportEntry[] = [];
         for (const entry of ready) {
@@ -306,7 +306,7 @@ export function RuleBundleImport({
         return append ? [...current, ...additions] : additions;
       });
       setCaptureBlocked(
-        page.entries.filter(entry => !entry.proposal.available),
+        page.entries.filter((entry) => !entry.proposal.available),
       );
       setCaptureOffset(offset);
       setCaptureNextOffset(page.nextOffset);
@@ -317,14 +317,14 @@ export function RuleBundleImport({
         capture: page.capture,
       });
       setFileName(
-        `Captured policy rules · ${captureProgram || 'all programs'}${captureJurisdiction ? ` · ${captureJurisdiction}` : ''} · ${offset + 1}–${offset + page.entries.length}`,
+        `Captured policy rules · ${captureProgram || "all programs"}${captureJurisdiction ? ` · ${captureJurisdiction}` : ""} · ${offset + 1}–${offset + page.entries.length}`,
       );
-      setProgress('');
+      setProgress("");
     } catch (cause) {
       setCaptureError(
         cause instanceof Error
           ? cause.message
-          : 'The captured rules could not be prepared.',
+          : "The captured rules could not be prepared.",
       );
     } finally {
       setCaptureLoading(false);
@@ -334,36 +334,36 @@ export function RuleBundleImport({
   const loadTaxCorrections = async () => {
     if (busy || captureLoading || taxCorrectionLoading) return;
     setTaxCorrectionLoading(true);
-    setTaxCorrectionError('');
-    setError('');
+    setTaxCorrectionError("");
+    setError("");
     try {
       const bundle = await api<TaxCorrectionBundle>(
-        'GET',
-        '/api/rules/inventory/tax-corrections',
+        "GET",
+        "/api/rules/inventory/tax-corrections",
       );
       if (
         !Array.isArray(bundle.rules) ||
         bundle.rules.length === 0 ||
         !bundle.rules.every(isRecord)
       )
-        throw new Error('The reviewed tax correction bundle is invalid.');
+        throw new Error("The reviewed tax correction bundle is invalid.");
       setEntries(
-        bundle.rules.map(record => ({
+        bundle.rules.map((record) => ({
           record,
-          status: 'ready' as const,
+          status: "ready" as const,
         })),
       );
-      setFileName('Reviewed IRS and California FTB tax corrections');
+      setFileName("Reviewed IRS and California FTB tax corrections");
       setTaxCorrectionLimitation(bundle.limitation);
       setCaptureBlocked([]);
       setCaptureNextOffset(null);
       setCaptureTotal(0);
-      setProgress('');
+      setProgress("");
     } catch (cause) {
       setTaxCorrectionError(
         cause instanceof Error
           ? cause.message
-          : 'The reviewed tax corrections could not be loaded.',
+          : "The reviewed tax corrections could not be loaded.",
       );
     } finally {
       setTaxCorrectionLoading(false);
@@ -373,25 +373,25 @@ export function RuleBundleImport({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const pending = entries
-      .map((entry, index) => ({entry, index}))
-      .filter(({entry}) => entry.status !== 'proposed');
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry }) => entry.status !== "proposed");
     if (!pending.length || reason.trim().length < 5) return;
     setBusy(true);
-    setError('');
+    setError("");
     let proposedCount = 0;
     for (let i = 0; i < pending.length; i++) {
-      const {entry, index} = pending[i];
+      const { entry, index } = pending[i];
       setProgress(`Submitting rule ${i + 1} of ${pending.length}`);
       try {
-        await api('POST', '/api/rule-changes', {
+        await api("POST", "/api/rule-changes", {
           record: entry.record,
           reason: reason.trim(),
         });
         proposedCount++;
-        setEntries(current =>
+        setEntries((current) =>
           current.map((item, row) =>
             row === index
-              ? {...item, status: 'proposed', error: undefined}
+              ? { ...item, status: "proposed", error: undefined }
               : item,
           ),
         );
@@ -399,34 +399,36 @@ export function RuleBundleImport({
         const message =
           cause instanceof Error
             ? cause.message
-            : 'The server did not accept this rule.';
-        setEntries(current =>
+            : "The server did not accept this rule.";
+        setEntries((current) =>
           current.map((item, row) =>
-            row === index ? {...item, status: 'failed', error: message} : item,
+            row === index
+              ? { ...item, status: "failed", error: message }
+              : item,
           ),
         );
       }
     }
     setBusy(false);
-    setProgress('');
+    setProgress("");
     if (proposedCount) onImported();
   };
 
   const activateAll = async () => {
     if (busy || captureLoading || reason.trim().length < 5) return;
     setBusy(true);
-    setError('');
+    setError("");
     const result = {
       activated: 0,
       unchanged: 0,
-      issues: [] as {sourceKey: string; reason: string}[],
+      issues: [] as { sourceKey: string; reason: string }[],
     };
     setActivation(result);
     try {
       let offset: number | null = 0;
       while (offset !== null) {
         const page: CapturedAxiomPage = await api(
-          'GET',
+          "GET",
           `/api/rules/captured-sources/axioms?offset=${offset}&limit=${MAX_RULES}`,
         );
         for (let index = 0; index < page.entries.length; index++) {
@@ -442,13 +444,13 @@ export function RuleBundleImport({
           } else {
             try {
               const installed = await stepUp(() =>
-                api<{status: 'activated' | 'already_active'}>(
-                  'POST',
+                api<{ status: "activated" | "already_active" }>(
+                  "POST",
                   `/api/rule-changes/captured/${entry.captureId}/activate`,
-                  {reason: reason.trim()},
+                  { reason: reason.trim() },
                 ),
               );
-              if (installed.status === 'activated') result.activated++;
+              if (installed.status === "activated") result.activated++;
               else result.unchanged++;
             } catch (cause) {
               if (
@@ -462,30 +464,32 @@ export function RuleBundleImport({
               } else {
                 // Authentication, server, and transport failures stop the run.
                 throw new Error(
-                  `${entry.sourceKey}: ${cause instanceof Error ? cause.message : 'Activation failed.'}`,
-                  {cause},
+                  `${entry.sourceKey}: ${cause instanceof Error ? cause.message : "Activation failed."}`,
+                  { cause },
                 );
               }
             }
           }
-          setActivation({...result, issues: [...result.issues]});
+          setActivation({ ...result, issues: [...result.issues] });
         }
         offset = page.nextOffset;
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Activation stopped.');
+      setError(cause instanceof Error ? cause.message : "Activation stopped.");
     } finally {
-      setProgress('');
+      setProgress("");
       setBusy(false);
       onImported();
     }
   };
 
-  const remaining = entries.filter(entry => entry.status !== 'proposed').length;
+  const remaining = entries.filter(
+    (entry) => entry.status !== "proposed",
+  ).length;
   const proposed = entries.length - remaining;
 
   return (
-    <Dialog open={open} onOpenChange={value => !value && close()}>
+    <Dialog open={open} onOpenChange={(value) => !value && close()}>
       <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Upload rule data</DialogTitle>
@@ -496,7 +500,7 @@ export function RuleBundleImport({
           </DialogDescription>
         </DialogHeader>
 
-        <form className="space-y-4" onSubmit={event => void submit(event)}>
+        <form className="space-y-4" onSubmit={(event) => void submit(event)}>
           <label
             className="block text-sm font-medium"
             htmlFor="rule-bundle-file"
@@ -509,7 +513,7 @@ export function RuleBundleImport({
             type="file"
             accept=".json,application/json"
             disabled={busy}
-            onChange={event => void loadFile(event.currentTarget.files?.[0])}
+            onChange={(event) => void loadFile(event.currentTarget.files?.[0])}
             className="block min-h-11 w-full max-w-full rounded-sm border p-2 text-sm file:mr-3 file:min-h-9 file:rounded-sm file:border-0 file:bg-secondary file:px-3 file:font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
           <p className="text-sm text-muted-foreground">
@@ -529,8 +533,8 @@ export function RuleBundleImport({
               onClick={() => void loadTaxCorrections()}
             >
               {taxCorrectionLoading
-                ? 'Loading tax corrections…'
-                : 'Load reviewed tax corrections'}
+                ? "Loading tax corrections…"
+                : "Load reviewed tax corrections"}
             </Button>
             {taxCorrectionError && (
               <p role="alert" className="text-sm text-bad">
@@ -555,7 +559,7 @@ export function RuleBundleImport({
               <p className="mt-1 text-sm text-muted-foreground">
                 {captureOptions
                   ? `${captureOptions.capture.totalRules} unique rule versions from ${captureOptions.capture.registryRuleVersions} registry and ${captureOptions.capture.workbookRuleVersions} workbook entries, linked across ${captureOptions.capture.linkedVersionGroups} matching versions and ${captureOptions.capture.revisionCount} revisions in ${captureOptions.capture.branchCount} branches.`
-                  : 'Loading the captured source summary…'}{' '}
+                  : "Loading the captured source summary…"}{" "}
                 The initial filter includes all programs and jurisdictions.
                 Loading creates proposals only; each still requires the normal
                 review, test, and approval steps.
@@ -572,7 +576,7 @@ export function RuleBundleImport({
                 <textarea
                   id="captured-activation-reason"
                   value={reason}
-                  onChange={event => setReason(event.currentTarget.value)}
+                  onChange={(event) => setReason(event.currentTarget.value)}
                   disabled={busy || captureLoading}
                   className="min-h-24 w-full rounded-sm border bg-background p-2"
                 />
@@ -594,7 +598,7 @@ export function RuleBundleImport({
                 {activation && (
                   <div role="status" className="space-y-2 text-sm">
                     <p>
-                      {activation.activated} activated; {activation.unchanged}{' '}
+                      {activation.activated} activated; {activation.unchanged}{" "}
                       already active; {activation.issues.length} source versions
                       unresolved.
                     </p>
@@ -623,7 +627,7 @@ export function RuleBundleImport({
                   onChange={setCaptureProgram}
                   disabled={busy || captureLoading}
                   placeholder="All programs"
-                  options={captureOptions.programs.map(program => ({
+                  options={captureOptions.programs.map((program) => ({
                     value: program,
                     label: program,
                   }))}
@@ -635,7 +639,7 @@ export function RuleBundleImport({
                   onChange={setCaptureJurisdiction}
                   disabled={busy || captureLoading}
                   placeholder="All jurisdictions"
-                  options={captureOptions.jurisdictions.map(jurisdiction => ({
+                  options={captureOptions.jurisdictions.map((jurisdiction) => ({
                     value: jurisdiction,
                     label: jurisdiction,
                   }))}
@@ -662,7 +666,7 @@ export function RuleBundleImport({
                 disabled={!captureOptions || busy || captureLoading}
                 onClick={() => void loadCapturedPage(0, false)}
               >
-                {captureLoading ? 'Loading…' : 'Load matching captured rules'}
+                {captureLoading ? "Loading…" : "Load matching captured rules"}
               </Button>
               {captureNextOffset !== null && (
                 <Button
@@ -679,11 +683,11 @@ export function RuleBundleImport({
               <details>
                 <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">
                   {captureBlocked.length} record
-                  {captureBlocked.length === 1 ? '' : 's'} on this page need
+                  {captureBlocked.length === 1 ? "" : "s"} on this page need
                   mapping or source review
                 </summary>
                 <ul className="max-h-48 space-y-2 overflow-y-auto text-xs">
-                  {captureBlocked.map(entry => (
+                  {captureBlocked.map((entry) => (
                     <li
                       key={entry.captureId}
                       className="break-words border-t pt-2"
@@ -692,8 +696,8 @@ export function RuleBundleImport({
                         {entry.title ?? entry.ruleId ?? entry.sourceKey}
                       </p>
                       <p>
-                        {entry.program ?? 'Program not mapped'} ·{' '}
-                        {entry.jurisdiction ?? 'Jurisdiction not mapped'}
+                        {entry.program ?? "Program not mapped"} ·{" "}
+                        {entry.jurisdiction ?? "Jurisdiction not mapped"}
                       </p>
                       {!entry.proposal.available && (
                         <p>{entry.proposal.reason}</p>
@@ -710,7 +714,7 @@ export function RuleBundleImport({
               <div className="rounded-md border p-3">
                 <p className="font-medium">
                   {fileName}: {entries.length} rule
-                  {entries.length === 1 ? '' : 's'}
+                  {entries.length === 1 ? "" : "s"}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Review the program, jurisdiction, effective date, and rule ID
@@ -721,7 +725,7 @@ export function RuleBundleImport({
                     const record = entry.record;
                     return (
                       <li
-                        key={`${text(record.id, 'row')}-${index}`}
+                        key={`${text(record.id, "row")}-${index}`}
                         className="break-words rounded-sm bg-secondary/50 p-3 text-sm"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -729,36 +733,36 @@ export function RuleBundleImport({
                             <p className="font-medium">
                               {text(
                                 record.title,
-                                text(record.id, 'Untitled rule'),
+                                text(record.id, "Untitled rule"),
                               )}
                             </p>
                             <p className="mono text-xs text-muted-foreground">
-                              {text(record.id)} · {text(record.program)} ·{' '}
-                              {text(record.jurisdiction)} · from{' '}
+                              {text(record.id)} · {text(record.program)} ·{" "}
+                              {text(record.jurisdiction)} · from{" "}
                               {effectiveStart(record)}
                             </p>
                           </div>
                           <span
                             className={
-                              entry.status === 'failed'
-                                ? 'text-bad'
-                                : entry.status === 'proposed'
-                                  ? 'text-foreground'
-                                  : 'text-muted-foreground'
+                              entry.status === "failed"
+                                ? "text-bad"
+                                : entry.status === "proposed"
+                                  ? "text-foreground"
+                                  : "text-muted-foreground"
                             }
                             aria-label={
-                              entry.status === 'failed'
-                                ? 'Import failed'
-                                : entry.status === 'proposed'
-                                  ? 'Proposal created'
-                                  : 'Ready to submit'
+                              entry.status === "failed"
+                                ? "Import failed"
+                                : entry.status === "proposed"
+                                  ? "Proposal created"
+                                  : "Ready to submit"
                             }
                           >
-                            {entry.status === 'failed'
-                              ? 'Failed'
-                              : entry.status === 'proposed'
-                                ? 'Proposed'
-                                : 'Ready'}
+                            {entry.status === "failed"
+                              ? "Failed"
+                              : entry.status === "proposed"
+                                ? "Proposed"
+                                : "Ready"}
                           </span>
                         </div>
                         {entry.error && (
@@ -778,7 +782,7 @@ export function RuleBundleImport({
                 minLength={5}
                 maxLength={2000}
                 value={reason}
-                onChange={event => setReason(event.currentTarget.value)}
+                onChange={(event) => setReason(event.currentTarget.value)}
                 disabled={busy}
                 placeholder="Example: Add the approved Medicaid rules from the current source register"
                 rows={4}
@@ -794,7 +798,7 @@ export function RuleBundleImport({
           {progress && <p role="status">{progress}</p>}
           {proposed > 0 && (
             <p role="status" className="text-sm">
-              {proposed} proposal{proposed === 1 ? '' : 's'} created. They are
+              {proposed} proposal{proposed === 1 ? "" : "s"} created. They are
               not active; review them in Changes, test them, and approve them
               there to install them in the database-backed rule set.
             </p>
@@ -804,9 +808,9 @@ export function RuleBundleImport({
             {entries.length > 0 && remaining > 0 && (
               <Button type="submit" disabled={busy || reason.trim().length < 5}>
                 {busy
-                  ? 'Submitting…'
+                  ? "Submitting…"
                   : proposed
-                    ? `Retry ${remaining} rule${remaining === 1 ? '' : 's'}`
+                    ? `Retry ${remaining} rule${remaining === 1 ? "" : "s"}`
                     : `Create ${entries.length} proposals`}
               </Button>
             )}
@@ -816,7 +820,7 @@ export function RuleBundleImport({
               disabled={busy}
               onClick={close}
             >
-              {proposed > 0 ? 'Close' : 'Cancel'}
+              {proposed > 0 ? "Close" : "Cancel"}
             </Button>
           </div>
         </form>

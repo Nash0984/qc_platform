@@ -7,11 +7,11 @@
  * @remarks Data handled: visitor user id, derived practice tenant id and simulated role only.
  * Access: set only by the authenticated request gate for verified practice accounts; never from client input.
  */
-import {AsyncLocalStorage} from 'node:async_hooks';
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   PRACTICE_SANDBOX_ROLES,
   type PracticeSandboxRole,
-} from '../../shared/practice.js';
+} from "../../shared/practice.js";
 
 export interface PracticeSandboxContext {
   userId: string;
@@ -21,7 +21,7 @@ export interface PracticeSandboxContext {
 
 const storage = new AsyncLocalStorage<PracticeSandboxContext | undefined>();
 
-export const PRACTICE_AGENCY_PREFIX = 'practice:';
+export const PRACTICE_AGENCY_PREFIX = "practice:";
 
 export function practiceAgencyIdFor(userId: string, epoch = 1): string {
   return epoch <= 1
@@ -33,7 +33,7 @@ export function isPracticeSandboxRole(
   value: unknown,
 ): value is PracticeSandboxRole {
   return (
-    typeof value === 'string' &&
+    typeof value === "string" &&
     (PRACTICE_SANDBOX_ROLES as readonly string[]).includes(value)
   );
 }

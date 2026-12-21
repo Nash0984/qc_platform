@@ -9,22 +9,22 @@
  * Access: internal authentication operations; QC permissions, role gates and audit checks remain enforced.
  */
 
-import {randomUUID} from 'node:crypto';
-import {roleName, rolesFor} from '../config.js';
-import type {Queryable} from '../db/client.js';
-import {one} from '../db/client.js';
-import {newlyPrivileged, refuseIeeRoles} from './account_roles.js';
-import {type AuthResources, AuthError} from './auth_context.js';
-import {checkPasswordPolicy, hashPassword} from './crypto.js';
-import {currentPasswordMinimum} from './password_minimum.js';
-import {requestGrant} from './role_grants.js';
-import type {AuthService} from './service.js';
+import { randomUUID } from "node:crypto";
+import { roleName, rolesFor } from "../config.js";
+import type { Queryable } from "../db/client.js";
+import { one } from "../db/client.js";
+import { newlyPrivileged, refuseIeeRoles } from "./account_roles.js";
+import { type AuthResources, AuthError } from "./auth_context.js";
+import { checkPasswordPolicy, hashPassword } from "./crypto.js";
+import { currentPasswordMinimum } from "./password_minimum.js";
+import { requestGrant } from "./role_grants.js";
+import type { AuthService } from "./service.js";
 
 // ---------- accounts ----------
 /** Creates an account and returns its id. createAccount also returns any privileged role request it made. */
 export async function createUser(
   resources: AuthResources,
-  a: Parameters<AuthService['createAccount']>[0],
+  a: Parameters<AuthService["createAccount"]>[0],
 ) {
   return (await createAccount(resources, a)).id;
 }
@@ -37,7 +37,7 @@ export async function createAccount(
     name: string;
     password?: string;
     roles: string[];
-    kind?: 'human' | 'service';
+    kind?: "human" | "service";
     office?: string;
     staffRef?: string;
     mustChange?: boolean;
@@ -45,7 +45,7 @@ export async function createAccount(
     supervisorId?: string;
     viaIdp?: boolean;
     /** Where the account came from. "scim" and "sign_in" accounts belong to the agency's identity provider: no platform password, roles from provider groups. */
-    provisionedBy?: 'admin' | 'sign_in' | 'scim';
+    provisionedBy?: "admin" | "sign_in" | "scim";
     givenName?: string;
     familyName?: string;
     /** True only where another two-person control already covers the grant: the break-glass account is turned on only after two other people approve (server/auth/break_glass.ts). */
@@ -59,9 +59,9 @@ export async function createAccount(
   },
 ) {
   // The same role sent twice is one role.
-  const a = {...input, roles: [...new Set(input.roles)]};
-  const kind = a.kind ?? 'human';
-  const fromIdp = a.provisionedBy === 'scim' || a.provisionedBy === 'sign_in';
+  const a = { ...input, roles: [...new Set(input.roles)] };
+  const kind = a.kind ?? "human";
+  const fromIdp = a.provisionedBy === "scim" || a.provisionedBy === "sign_in";
   if (a.supervisorId) await checkSupervisor(resources, a.roles, a.supervisorId);
   const email = a.email.trim().toLowerCase();
   await refuseBreakGlassEmail(resources, email, a);
@@ -78,40 +78,40 @@ export async function createAccount(
   const id = randomUUID();
   // SEC-101(c): an administrator's hand-made account gets no privileged role until the role of gate HG-14 approves it (NIST 800-53 AC-5).
   const held = heldAtCreate(resources, a);
-  const applied = a.roles.filter(r => !held.includes(r));
+  const applied = a.roles.filter((r) => !held.includes(r));
   // With only privileged roles asked for, the account has no role until approval, so it waits turned off and approval turns it on.
   const off = !!a.disabled || (held.length > 0 && applied.length === 0);
   const actorId = a.actorId ?? null;
-  const via = a.auditVia ?? a.provisionedBy ?? 'admin';
+  const via = a.auditVia ?? a.provisionedBy ?? "admin";
   const row = accountRow(resources, id, email, kind, hash, {
     ...a,
     disabled: off,
   });
   // The account, its roles, the request for any held role and their audit rows commit together.
-  const [notify, request] = await resources.db.transaction(async tx => {
+  const [notify, request] = await resources.db.transaction(async (tx) => {
     await a.guard?.(tx);
     await tx.query(
-      'INSERT INTO users (id, agency_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
+      "INSERT INTO users (id, agency_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
       row,
     );
     for (const r of applied)
       await tx.query(
-        'INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)',
+        "INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)",
         [id, r, actorId],
       );
     const told = [
       await resources.audit.appendIn(tx, {
         actorId,
-        action: 'user.create',
-        resourceType: 'user',
+        action: "user.create",
+        resourceType: "user",
         resourceId: id,
-        outcome: 'success',
+        outcome: "success",
         detail: {
           roles: applied,
           kind,
           via,
-          ...(held.length ? {waiting: held} : {}),
-          ...(off ? {status: 'disabled'} : {}),
+          ...(held.length ? { waiting: held } : {}),
+          ...(off ? { status: "disabled" } : {}),
         },
       }),
     ];
@@ -120,10 +120,10 @@ export async function createAccount(
       ? await requestGrant(resources, tx, id, a.roles, a.actorId!, applied)
       : undefined;
     if (g) told.push(g.notify);
-    return [() => told.forEach(f => f()), g?.id] as const;
+    return [() => told.forEach((f) => f()), g?.id] as const;
   });
   notify();
-  return request ? {id, roleGrant: {id: request, roles: held}} : {id};
+  return request ? { id, roleGrant: { id: request, roles: held } } : { id };
 }
 
 /**
@@ -142,19 +142,19 @@ async function refuseBreakGlassEmail(
   const bg = resources.cfg.breakGlass?.email.toLowerCase();
   if (!bg || email !== bg || a.twoPersonControl) return;
   // A person signing in, or the identity provider, gets no page name they cannot open.
-  const fromIdp = a.provisionedBy === 'scim' || a.provisionedBy === 'sign_in';
+  const fromIdp = a.provisionedBy === "scim" || a.provisionedBy === "sign_in";
   await resources.audit.append({
     actorId: a.actorId ?? null,
-    action: 'user.create',
-    resourceType: 'user',
-    outcome: 'deny',
-    detail: {reason: 'break_glass_account'},
+    action: "user.create",
+    resourceType: "user",
+    outcome: "deny",
+    detail: { reason: "break_glass_account" },
   });
   throw new AuthError(
-    'break_glass_account',
+    "break_glass_account",
     fromIdp
-      ? 'This email address is kept for the agency emergency account, so no account can be made for it here. Ask your administrator to use another email address.'
-      : 'This is the emergency account address. Set up the emergency account on the Emergency access page, or use another email address.',
+      ? "This email address is kept for the agency emergency account, so no account can be made for it here. Ask your administrator to use another email address."
+      : "This is the emergency account address. Set up the emergency account on the Emergency access page, or use another email address.",
     403,
   );
 }
@@ -162,11 +162,11 @@ async function refuseBreakGlassEmail(
 /** The privileged roles a new account waits for: only on an account an administrator makes by hand, outside the provider and any other two-person control. */
 function heldAtCreate(
   resources: AuthResources,
-  a: Parameters<AuthService['createAccount']>[0],
+  a: Parameters<AuthService["createAccount"]>[0],
 ) {
   const byHand =
     !!a.actorId &&
-    (a.provisionedBy ?? 'admin') === 'admin' &&
+    (a.provisionedBy ?? "admin") === "admin" &&
     !a.viaIdp &&
     !a.twoPersonControl;
   return byHand ? newlyPrivileged(resources, a.roles, []) : [];
@@ -177,9 +177,9 @@ function accountRow(
   resources: AuthResources,
   id: string,
   email: string,
-  kind: 'human' | 'service',
+  kind: "human" | "service",
   hash: string | null,
-  a: Parameters<AuthService['createAccount']>[0],
+  a: Parameters<AuthService["createAccount"]>[0],
 ) {
   return [
     id,
@@ -192,10 +192,10 @@ function accountRow(
     a.office ?? null,
     a.supervisorId ?? null,
     a.staffRef ?? null,
-    a.provisionedBy ?? 'admin',
+    a.provisionedBy ?? "admin",
     a.givenName ?? null,
     a.familyName ?? null,
-    a.disabled ? 'disabled' : 'active',
+    a.disabled ? "disabled" : "active",
   ];
 }
 
@@ -205,14 +205,14 @@ async function checkSupervisor(
   roles: string[],
   supervisorId: string,
 ) {
-  if (!roles.some(r => rolesFor(resources.cfg, 'reviewer').includes(r)))
+  if (!roles.some((r) => rolesFor(resources.cfg, "reviewer").includes(r)))
     throw new AuthError(
-      'bad_supervisor',
-      'Only a QC reviewer reports to a supervisor',
+      "bad_supervisor",
+      "Only a QC reviewer reports to a supervisor",
       400,
     );
-  const supervisorRoles = rolesFor(resources.cfg, 'supervisor');
-  const rolePlaceholders = supervisorRoles.map((_, i) => `$${i + 3}`).join(',');
+  const supervisorRoles = rolesFor(resources.cfg, "supervisor");
+  const rolePlaceholders = supervisorRoles.map((_, i) => `$${i + 3}`).join(",");
   const sup = await one(
     resources.db,
     `SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${rolePlaceholders}) WHERE u.id=$1 AND u.agency_id=$2 AND u.status='active'`,
@@ -220,8 +220,8 @@ async function checkSupervisor(
   );
   if (!sup)
     throw new AuthError(
-      'bad_supervisor',
-      'Supervisor must be an active QC supervisor in this agency',
+      "bad_supervisor",
+      "Supervisor must be an active QC supervisor in this agency",
       400,
     );
 }
@@ -230,19 +230,19 @@ async function checkSupervisor(
 function checkNewRoles(
   resources: AuthResources,
   roles: string[],
-  kind: 'human' | 'service',
+  kind: "human" | "service",
   viaIdp: boolean,
 ) {
-  if (roles.includes('software_owner'))
+  if (roles.includes("software_owner"))
     throw new AuthError(
-      'owner_operator_only',
-      'Software ownership is assigned by the trusted operator setup, never through signup or role provisioning.',
+      "owner_operator_only",
+      "Software ownership is assigned by the trusted operator setup, never through signup or role provisioning.",
       403,
     );
   const conflict = resources.policy.rolesAreCompatible(roles);
-  if (conflict) throw new AuthError('role_conflict', conflict, 400);
+  if (conflict) throw new AuthError("role_conflict", conflict, 400);
   if (!viaIdp) refuseIeeRoles(resources, roles);
-  const wrong = roles.find(r => resources.roleDefs.get(r)?.kind !== kind);
+  const wrong = roles.find((r) => resources.roleDefs.get(r)?.kind !== kind);
   if (wrong) throw roleKindError(resources, wrong, kind);
 }
 
@@ -250,12 +250,12 @@ function checkNewRoles(
 export function roleKindError(
   resources: AuthResources,
   role: string,
-  kind: 'human' | 'service',
+  kind: "human" | "service",
 ) {
   const name = roleName(resources.cfg, role);
   return new AuthError(
-    'role_kind',
-    kind === 'service'
+    "role_kind",
+    kind === "service"
       ? `${name} is a role for people, and this is a service account. Choose a service role, then save again.`
       : `${name} is a role for service accounts, and this account is for a person. Choose a role for people, then save again.`,
     400,
@@ -267,18 +267,18 @@ async function newPasswordHash(
   resources: AuthResources,
   password: string | undefined,
   email: string,
-  kind: 'human' | 'service',
+  kind: "human" | "service",
   fromIdp: boolean,
   actorId?: string,
   twoPersonControl?: boolean,
 ): Promise<string | null> {
   if (fromIdp && password)
     throw new AuthError(
-      'password_not_allowed',
+      "password_not_allowed",
       "Accounts from the agency's identity provider have no password here. Leave the password out.",
       400,
     );
-  if (kind !== 'human' || fromIdp) return null;
+  if (kind !== "human" || fromIdp) return null;
   const providerConfigured =
     resources.cfg.auth.oidc.providers.length +
       resources.cfg.auth.saml.providers.length >
@@ -288,23 +288,23 @@ async function newPasswordHash(
     twoPersonControl === true;
   const localDemo =
     !providerConfigured &&
-    resources.cfg.auth.localSignIn === 'demo' &&
-    resources.cfg.environment !== 'production';
+    resources.cfg.auth.localSignIn === "demo" &&
+    resources.cfg.environment !== "production";
   // An administrator must not create staff accounts that cannot be bound to
   // the configured identity source. Local demo credentials stay test-only.
   if (actorId && !localDemo && !breakGlass) {
     throw new AuthError(
       providerConfigured
-        ? 'federated_provisioning_required'
-        : 'local_signin_disabled',
+        ? "federated_provisioning_required"
+        : "local_signin_disabled",
       providerConfigured
         ? "Staff accounts and roles come from the agency's identity provider. Use its group mapping or SCIM provisioning."
-        : 'This deployment does not allow local staff accounts. Configure agency sign-in first.',
+        : "This deployment does not allow local staff accounts. Configure agency sign-in first.",
       400,
     );
   }
   if (!password)
-    throw new AuthError('password_required', 'A password is required', 400);
+    throw new AuthError("password_required", "A password is required", 400);
   const issues = checkPasswordPolicy(
     password,
     email,
@@ -316,6 +316,6 @@ async function newPasswordHash(
     resources.cfg.auth.password.denyCommon,
   );
   if (issues.length)
-    throw new AuthError('weak_password', issues.join('; '), 400);
+    throw new AuthError("weak_password", issues.join("; "), 400);
   return hashPassword(password, resources.cfg.auth.password.pbkdf2Iterations);
 }

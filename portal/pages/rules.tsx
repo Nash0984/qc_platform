@@ -9,53 +9,53 @@
  * Data handled: none - rule configuration only.
  * Access: Open to any signed-in user; the Changes tab needs config:read or param:propose. The server enforces the rest.
  */
-import {useState} from 'react';
-import {useApi, useUrlParam, useUrlTab} from '@/lib/hooks';
-import {PageHead, Loading, ErrorBox} from '@/components/app/bits';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
-import {RulesList} from './rules/rules_list';
-import {RuleDetail} from './rules/rule_detail';
-import {TryIt} from './rules/try_it';
-import {Codes} from './rules/codes';
-import {ChangeForm} from './rules/change_form';
-import {ChangesTab} from './rules/changes_tab';
-import {CoverageTab} from './rules/coverage_tab';
-import {PolicyDocumentsTab} from './rules/policy_documents_tab';
-import {has, hasAny} from '@/lib/api';
-import {S} from '@/lib/api';
-import {PolicyPackageImport} from '@/components/app/policy_package_import';
+import { useState } from "react";
+import { useApi, useUrlParam, useUrlTab } from "@/lib/hooks";
+import { PageHead, Loading, ErrorBox } from "@/components/app/bits";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RulesList } from "./rules/rules_list";
+import { RuleDetail } from "./rules/rule_detail";
+import { TryIt } from "./rules/try_it";
+import { Codes } from "./rules/codes";
+import { ChangeForm } from "./rules/change_form";
+import { ChangesTab } from "./rules/changes_tab";
+import { CoverageTab } from "./rules/coverage_tab";
+import { PolicyDocumentsTab } from "./rules/policy_documents_tab";
+import { has, hasAny } from "@/lib/api";
+import { S } from "@/lib/api";
+import { PolicyPackageImport } from "@/components/app/policy_package_import";
 import type {
   Health,
   RuleChangeRow,
   RuleRow,
   RuleVersion,
-} from './rules/rule_display';
+} from "./rules/rule_display";
 
 /** Rules workspace: what is in force, how well each rule is sourced, a what-if evaluator, and the reviewer code lists. */
 export default function Rules() {
-  const changeFocus = useUrlParam('change');
-  const {data, error, loading, reload} = useApi<{
+  const changeFocus = useUrlParam("change");
+  const { data, error, loading, reload } = useApi<{
     rows: RuleRow[];
     health: Health;
-  }>('/api/rules');
+  }>("/api/rules");
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useUrlTab('rules', [
-    'rules',
-    'coverage',
-    ...(hasAny('config:read', 'param:propose') ? ['documents'] : []),
-    'try',
-    'el',
-    'na',
-    'ca',
-    ...(hasAny('config:read', 'param:propose') ? ['changes'] : []),
+  const [tab, setTab] = useUrlTab("rules", [
+    "rules",
+    "coverage",
+    ...(hasAny("config:read", "param:propose") ? ["documents"] : []),
+    "try",
+    "el",
+    "na",
+    "ca",
+    ...(hasAny("config:read", "param:propose") ? ["changes"] : []),
   ]);
   const [form, setForm] = useState<{
-    mode: 'revise' | 'new';
+    mode: "revise" | "new";
     base: RuleVersion;
   } | null>(null);
-  const canSee = hasAny('config:read', 'param:propose');
+  const canSee = hasAny("config:read", "param:propose");
   const pending = useApi<RuleChangeRow[]>(
-    canSee ? '/api/rule-changes?status=proposed' : null,
+    canSee ? "/api/rule-changes?status=proposed" : null,
   );
   void has;
   if (loading) return <Loading />;
@@ -102,7 +102,7 @@ export default function Rules() {
           <TabsTrigger value="try">Try it</TabsTrigger>
           {canSee && (
             <TabsTrigger value="changes">
-              Changes{pending.data?.length ? ` (${pending.data.length})` : ''}
+              Changes{pending.data?.length ? ` (${pending.data.length})` : ""}
             </TabsTrigger>
           )}
           <TabsTrigger value="el">Elements</TabsTrigger>
@@ -122,7 +122,7 @@ export default function Rules() {
         )}
         <TabsContent value="try">
           <TryIt
-            ids={[...new Set(data.rows.map(r => r.id))].sort((a, b) =>
+            ids={[...new Set(data.rows.map((r) => r.id))].sort((a, b) =>
               a.localeCompare(b),
             )}
           />
@@ -153,7 +153,7 @@ export default function Rules() {
         onClose={() => setOpen(null)}
         onPropose={(mode, base) => {
           setOpen(null);
-          setForm({mode, base});
+          setForm({ mode, base });
         }}
       />
       {form && (
@@ -163,7 +163,7 @@ export default function Rules() {
           onClose={() => setForm(null)}
           onDone={() => {
             setForm(null);
-            setTab('changes');
+            setTab("changes");
             void pending.reload();
           }}
         />

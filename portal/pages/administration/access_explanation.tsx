@@ -14,7 +14,7 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
+} from "@/components/app/bits";
 import {
   Table,
   TableBody,
@@ -22,13 +22,13 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {roleName} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import type {HowItWorks} from './access_types';
+} from "@/components/ui/table";
+import { roleName } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import type { HowItWorks } from "./access_types";
 
 /** The agency's current name in running text. Citation titles ("FNS Handbook 310", "FNS-380") keep the printed name. */
-const fna = (t: string) => t.replace(/\bFNS\b(?![- ]?(Handbook|\d))/g, 'FNA');
+const fna = (t: string) => t.replace(/\bFNS\b(?![- ]?(Handbook|\d))/g, "FNA");
 
 /** Only public sources (regulations, handbooks, federal memos, standards) are shown beside a duty. Design notes and job postings stay in the design docs. */
 const PUBLIC =
@@ -40,14 +40,14 @@ const publicSource = (s: string) =>
   !NOTE.test(s)
     ? PUBLIC.test(s)
       ? s
-      : ''
+      : ""
     : s
         .split(/;\s*|\.\s+(?=[A-Z0-9])/)
-        .filter(x => PUBLIC.test(x) && !NOTE.test(x))
-        .join('; ');
+        .filter((x) => PUBLIC.test(x) && !NOTE.test(x))
+        .join("; ");
 
 export function How() {
-  const {data, error, loading} = useApi<HowItWorks>('/api/how-it-works');
+  const { data, error, loading } = useApi<HowItWorks>("/api/how-it-works");
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const h = data!;
@@ -57,10 +57,10 @@ export function How() {
       : roleName(k);
   const conflicts = (k: string) =>
     h.exclusions
-      .filter(e => e.includes(k))
+      .filter((e) => e.includes(k))
       .map((e: string[]) => name(e[0] === k ? e[1] : e[0]));
   const params = Object.values(h.params);
-  const unchecked = params.filter(p => !p.verified).length;
+  const unchecked = params.filter((p) => !p.verified).length;
   return (
     <>
       <PageHead
@@ -78,12 +78,12 @@ export function How() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {h.gates.map(g => (
+            {h.gates.map((g) => (
               <TableRow key={g.id}>
                 <TableCell>{fna(g.name)}</TableCell>
                 <TableCell>{fna(g.decides)}</TableCell>
                 <TableCell>{name(g.requiredRole)}</TableCell>
-                <TableCell>{g.stepUp ? 'Yes' : 'No'}</TableCell>
+                <TableCell>{g.stepUp ? "Yes" : "No"}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -99,7 +99,7 @@ export function How() {
         className="mb-4"
       >
         <ul className="usa-list">
-          {h.sod.map(s => (
+          {h.sod.map((s) => (
             <li key={s.id}>{fna(s.text)}</li>
           ))}
         </ul>
@@ -111,7 +111,7 @@ export function How() {
             title={name(k)}
             actions={
               <div className="flex flex-wrap gap-1">
-                {r.kind === 'service' && (
+                {r.kind === "service" && (
                   <Chip tone="warn">System account</Chip>
                 )}
                 {r.postTransmissionOnly && (
@@ -127,12 +127,12 @@ export function How() {
               </p>
             )}
             <ul className="mb-3 list-disc space-y-1 wrap-break-word pl-5">
-              {r.duties.map(d => (
+              {r.duties.map((d) => (
                 <li key={d.text}>
                   {fna(d.text)}
                   {publicSource(d.source) && (
                     <span className="text-sm text-muted-foreground">
-                      {' '}
+                      {" "}
                       ({publicSource(d.source)})
                     </span>
                   )}
@@ -141,12 +141,12 @@ export function How() {
             </ul>
             {conflicts(k).length > 0 && (
               <p className="mb-3 text-sm">
-                <b>Cannot also be:</b> {conflicts(k).join(', ')}
+                <b>Cannot also be:</b> {conflicts(k).join(", ")}
               </p>
             )}
             <Disclosure summary="Permission names (for administrators)">
               <div className="flex flex-wrap gap-1">
-                {r.permissions.map(p => (
+                {r.permissions.map((p) => (
                   <Chip key={p} className="mono">
                     {p}
                   </Chip>
@@ -158,9 +158,9 @@ export function How() {
       </div>
       <Panel title="Benefit tables and error threshold">
         <p>
-          {params.length} rule figures are in force today.{' '}
+          {params.length} rule figures are in force today.{" "}
           {unchecked === 0
-            ? 'All are checked against their source.'
+            ? "All are checked against their source."
             : `${unchecked} are not yet checked against their source.`}
         </p>
         <p className="mt-2">

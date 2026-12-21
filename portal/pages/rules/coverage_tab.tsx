@@ -8,7 +8,7 @@
  * Data handled: rule coverage counts and configured jurisdiction names only.
  * Access: none - the parent Rules page is gated by sign-in.
  */
-import {useEffect, useMemo, useState} from 'react';
+import { useEffect, useMemo, useState } from "react";
 import {
   Banner,
   Chip,
@@ -17,13 +17,13 @@ import {
   Loading,
   Panel,
   Stat,
-} from '@/components/app/bits';
-import {Field, PickField} from '@/components/app/form';
-import {Table} from '@/components/ui/table';
-import {Input} from '@/components/ui/input';
-import {useApi, useUrlParam} from '@/lib/hooks';
-import {has} from '@/lib/api';
-import {SourceInventory} from './source_inventory';
+} from "@/components/app/bits";
+import { Field, PickField } from "@/components/app/form";
+import { Table } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { useApi, useUrlParam } from "@/lib/hooks";
+import { has } from "@/lib/api";
+import { SourceInventory } from "./source_inventory";
 
 interface CoverageRow {
   program: string;
@@ -31,7 +31,7 @@ interface CoverageRow {
   jurisdictionName: string;
   jurisdictionType: string;
   parents: string[];
-  status: 'rules_found' | 'no_records' | 'ambiguous';
+  status: "rules_found" | "no_records" | "ambiguous";
   resolvedRules: number;
   directRules: number;
   inheritedRules: number;
@@ -54,7 +54,7 @@ interface Coverage {
   islandAreas: {
     source: string;
     baselineCount: number;
-    missing: {code: string; name: string}[];
+    missing: { code: string; name: string }[];
   };
   limitations: {
     programsComeFromStoredRuleRecords: true;
@@ -66,7 +66,7 @@ interface Coverage {
 
 interface JawnarchCoverageRow {
   program: string;
-  jurisdiction: {id: string; name: string; type: string};
+  jurisdiction: { id: string; name: string; type: string };
   sourceRecords: number;
   distinctSourceVersions: number;
   registryRules: number;
@@ -93,7 +93,7 @@ interface JawnarchCoverage {
     sourceFileOccurrences: number;
     distinctSourceFileBodies: number;
   };
-  families: {id: string; records: number; occurrences: number}[];
+  families: { id: string; records: number; occurrences: number }[];
   relations: {
     workbookZ3NormalizedApplicabilityMatches: number;
     workbookZ3SameIdAndLogic: number;
@@ -112,57 +112,57 @@ interface JawnarchCoverage {
   };
   jurisdictionCount: number;
   matrix: JawnarchCoverageRow[];
-  outsideQcTree: {id: string; sourceRecords: number}[];
+  outsideQcTree: { id: string; sourceRecords: number }[];
   activeRuleVersions: number;
   installedRuleVersions: number;
   draftRuleVersions: number;
 }
 
-const statusText = (status: CoverageRow['status']) =>
-  status === 'rules_found'
-    ? 'Some records resolve'
-    : status === 'ambiguous'
-      ? 'Conflicting records'
-      : 'No records resolve';
+const statusText = (status: CoverageRow["status"]) =>
+  status === "rules_found"
+    ? "Some records resolve"
+    : status === "ambiguous"
+      ? "Conflicting records"
+      : "No records resolve";
 
 /** A read-only rule-footprint view. It never changes eligibility or QC decisions. */
 export function CoverageTab() {
-  const [asOf, setAsOf] = useState('');
-  const [program, setProgram] = useState('');
-  const [search, setSearch] = useState('');
-  const [sourceProgram, setSourceProgram] = useState('');
-  const {data, error, loading} = useApi<Coverage>(
-    `/api/rules/coverage${asOf ? `?asOf=${encodeURIComponent(asOf)}` : ''}`,
+  const [asOf, setAsOf] = useState("");
+  const [program, setProgram] = useState("");
+  const [search, setSearch] = useState("");
+  const [sourceProgram, setSourceProgram] = useState("");
+  const { data, error, loading } = useApi<Coverage>(
+    `/api/rules/coverage${asOf ? `?asOf=${encodeURIComponent(asOf)}` : ""}`,
   );
   const {
     data: sourceCoverage,
     error: sourceCoverageError,
     loading: sourceCoverageLoading,
   } = useApi<JawnarchCoverage>(
-    has('config:read') ? '/api/rules/source-coverage' : null,
+    has("config:read") ? "/api/rules/source-coverage" : null,
   );
-  const focusSources = useUrlParam('section') === 'sources';
+  const focusSources = useUrlParam("section") === "sources";
   useEffect(() => {
     if (!focusSources || !data || error) return;
     const frame = requestAnimationFrame(() => {
-      const target = document.getElementById('rule-source-inventory');
-      target?.scrollIntoView({block: 'start'});
+      const target = document.getElementById("rule-source-inventory");
+      target?.scrollIntoView({ block: "start" });
       target?.focus();
     });
     return () => cancelAnimationFrame(frame);
   }, [data, error, focusSources]);
   const selectedProgram = useMemo(() => {
-    if (!data?.programs.length) return '';
-    return data.programs.some(x => x.program === program)
+    if (!data?.programs.length) return "";
+    return data.programs.some((x) => x.program === program)
       ? program
       : data.programs[0].program;
   }, [data, program]);
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return (data?.rows ?? [])
-      .filter(r => r.program === selectedProgram)
+      .filter((r) => r.program === selectedProgram)
       .filter(
-        r =>
+        (r) =>
           !needle ||
           r.jurisdictionName.toLowerCase().includes(needle) ||
           r.jurisdiction.toLowerCase().includes(needle) ||
@@ -171,19 +171,19 @@ export function CoverageTab() {
       .sort((a, b) => a.jurisdictionName.localeCompare(b.jurisdictionName));
   }, [data, selectedProgram, search]);
   const selectedSourceProgram = useMemo(() => {
-    if (!sourceCoverage?.programs.length) return '';
+    if (!sourceCoverage?.programs.length) return "";
     if (sourceCoverage.programs.includes(sourceProgram)) return sourceProgram;
     return (
-      sourceCoverage.programs.find(value => value === 'SNAP') ??
+      sourceCoverage.programs.find((value) => value === "SNAP") ??
       sourceCoverage.programs[0]
     );
   }, [sourceCoverage, sourceProgram]);
   const sourceRows = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return (sourceCoverage?.matrix ?? [])
-      .filter(row => row.program === selectedSourceProgram)
+      .filter((row) => row.program === selectedSourceProgram)
       .filter(
-        row =>
+        (row) =>
           !needle ||
           row.jurisdiction.name.toLowerCase().includes(needle) ||
           row.jurisdiction.id.toLowerCase().includes(needle) ||
@@ -195,7 +195,7 @@ export function CoverageTab() {
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   if (!data) return null;
-  const summary = data.programs.find(x => x.program === selectedProgram);
+  const summary = data.programs.find((x) => x.program === selectedProgram);
   const asOfText = asOf || data.asOf;
 
   return (
@@ -203,7 +203,7 @@ export function CoverageTab() {
       <Banner tone="warn">
         <b>
           This is a rule-record inventory, not a completeness certification.
-        </b>{' '}
+        </b>{" "}
         It shows records the current hierarchy resolver can find, including
         inherited federal rules. It does not confirm the program is offered in
         each jurisdiction or that local requirements are complete. The program
@@ -224,10 +224,10 @@ export function CoverageTab() {
         <Stat
           label="Jurisdictions with no resolvable records"
           value={summary?.jurisdictionsWithoutRules ?? 0}
-          tone={summary?.jurisdictionsWithoutRules ? 'warn' : 'ok'}
+          tone={summary?.jurisdictionsWithoutRules ? "warn" : "ok"}
         />
       </div>
-      {has('config:read') && (
+      {has("config:read") && (
         <section
           id="rule-source-inventory"
           tabIndex={-1}
@@ -236,7 +236,7 @@ export function CoverageTab() {
           <SourceInventory />
         </section>
       )}
-      {has('config:read') && (
+      {has("config:read") && (
         <Panel
           title="Imported rule coverage"
           hint="Source presence, import readiness, activation, and case execution are shown separately."
@@ -248,11 +248,11 @@ export function CoverageTab() {
           ) : !sourceCoverage ? null : (
             <div className="space-y-4">
               <p className="text-sm">
-                The captured source set covers{' '}
-                {sourceCoverage.capture.branchCount} branches and{' '}
-                {sourceCoverage.capture.revisionCount} revisions. It contains{' '}
+                The captured source set covers{" "}
+                {sourceCoverage.capture.branchCount} branches and{" "}
+                {sourceCoverage.capture.revisionCount} revisions. It contains{" "}
                 {sourceCoverage.capture.sourceFileOccurrences} source-file
-                occurrences across{' '}
+                occurrences across{" "}
                 {sourceCoverage.capture.distinctSourceFileBodies} distinct file
                 bodies. These counts describe captured material, not active
                 policy.
@@ -269,25 +269,25 @@ export function CoverageTab() {
                 <Stat
                   label="Blocked from proposal"
                   value={sourceCoverage.z3Import.proposalBlocked}
-                  tone={sourceCoverage.z3Import.proposalBlocked ? 'warn' : 'ok'}
+                  tone={sourceCoverage.z3Import.proposalBlocked ? "warn" : "ok"}
                 />
                 <Stat
                   label="Active imported rule versions"
                   value={sourceCoverage.activeRuleVersions}
-                  tone={sourceCoverage.activeRuleVersions ? 'info' : 'warn'}
+                  tone={sourceCoverage.activeRuleVersions ? "info" : "warn"}
                 />
               </div>
               <p className="text-sm">
                 {sourceCoverage.installedRuleVersions} source versions are
-                installed in this database, including{' '}
+                installed in this database, including{" "}
                 {sourceCoverage.draftRuleVersions} drafts awaiting resolution.
                 Available program rule reviews use reviewer-verified facts;
                 availability does not mean a case has already been checked.
               </p>
               <p className="text-sm text-muted-foreground">
-                {sourceCoverage.z3Import.registryRuleVersions} registry and{' '}
+                {sourceCoverage.z3Import.registryRuleVersions} registry and{" "}
                 {sourceCoverage.z3Import.workbookRuleVersions} workbook Z3
-                versions are reconciled;{' '}
+                versions are reconciled;{" "}
                 {sourceCoverage.z3Import.linkedVersionGroups} matching versions
                 share one proposal identity while retaining both source copies.
                 Matching IDs or logic alone do not merge distinct versions.
@@ -314,10 +314,10 @@ export function CoverageTab() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sourceCoverage.families.map(family => (
+                    {sourceCoverage.families.map((family) => (
                       <tr key={family.id} className="border-b">
                         <th scope="row" className="px-2 py-2 font-medium">
-                          {family.id.replaceAll('_', ' ')}
+                          {family.id.replaceAll("_", " ")}
                         </th>
                         <td className="px-2 py-2">{family.records}</td>
                         <td className="px-2 py-2">{family.occurrences}</td>
@@ -328,16 +328,16 @@ export function CoverageTab() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Captured source program" className="w-full">
-                  {attrs => (
+                  {(attrs) => (
                     <select
                       {...attrs}
                       className="usa-select"
                       value={selectedSourceProgram}
-                      onChange={event =>
+                      onChange={(event) =>
                         setSourceProgram(event.currentTarget.value)
                       }
                     >
-                      {sourceCoverage.programs.map(item => (
+                      {sourceCoverage.programs.map((item) => (
                         <option key={item} value={item}>
                           {item}
                         </option>
@@ -358,7 +358,7 @@ export function CoverageTab() {
                     className="w-full border-collapse text-left text-sm"
                   >
                     <caption className="sr-only">
-                      Captured JAWN policy and execution status for{' '}
+                      Captured JAWN policy and execution status for{" "}
                       {selectedSourceProgram}
                     </caption>
                     <thead>
@@ -387,7 +387,7 @@ export function CoverageTab() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sourceRows.map(row => (
+                      {sourceRows.map((row) => (
                         <tr
                           key={`${row.program}|${row.jurisdiction.id}`}
                           className="border-b align-top"
@@ -399,30 +399,30 @@ export function CoverageTab() {
                             </span>
                           </th>
                           <td className="px-2 py-2">
-                            {row.registryRules} found ·{' '}
-                            {row.registryProposalReady} ready ·{' '}
+                            {row.registryRules} found ·{" "}
+                            {row.registryProposalReady} ready ·{" "}
                             {row.registryProposalBlocked} blocked
                           </td>
                           <td className="px-2 py-2">
-                            {row.workbookZ3Rows} found ·{' '}
-                            {row.workbookZ3ProposalReady} ready ·{' '}
+                            {row.workbookZ3Rows} found ·{" "}
+                            {row.workbookZ3ProposalReady} ready ·{" "}
                             {row.workbookZ3ProposalBlocked} blocked
                           </td>
                           <td className="px-2 py-2">
-                            {row.ontologyRows} ontology ·{' '}
+                            {row.ontologyRows} ontology ·{" "}
                             {row.workbookOntologyRows} workbook
                           </td>
                           <td className="px-2 py-2">
                             {row.activeRuleVersions}
                           </td>
                           <td className="px-2 py-2">
-                            {row.activeExternalRuleVersions} active ·{' '}
+                            {row.activeExternalRuleVersions} active ·{" "}
                             {row.externalRulesBoundToProgramReview} review-bound
-                            {' · '}
+                            {" · "}
                             {row.externalRulesNotBound} not bound
                           </td>
                           <td className="px-2 py-2">
-                            {row.workflowStatus.replaceAll('_', ' ')}
+                            {row.workflowStatus.replaceAll("_", " ")}
                           </td>
                         </tr>
                       ))}
@@ -445,7 +445,7 @@ export function CoverageTab() {
                     {sourceCoverage.outsideQcTree.length})
                   </summary>
                   <ul className="list-disc pl-6 text-sm">
-                    {sourceCoverage.outsideQcTree.map(item => (
+                    {sourceCoverage.outsideQcTree.map((item) => (
                       <li key={item.id}>
                         {item.id}: {item.sourceRecords} captured records
                       </li>
@@ -464,7 +464,7 @@ export function CoverageTab() {
                     {sourceCoverage.unresolvedProgramLabels.length})
                   </summary>
                   <ul className="columns-1 list-disc pl-6 text-sm sm:columns-2">
-                    {sourceCoverage.unresolvedProgramLabels.map(item => (
+                    {sourceCoverage.unresolvedProgramLabels.map((item) => (
                       <li key={item} className="break-words">
                         {item}
                       </li>
@@ -491,7 +491,7 @@ export function CoverageTab() {
         </p>
         {data.islandAreas.missing.length ? (
           <ul className="mt-2 list-disc pl-6">
-            {data.islandAreas.missing.map(area => (
+            {data.islandAreas.missing.map((area) => (
               <li key={area.code}>
                 {area.name} ({area.code})
               </li>
@@ -526,7 +526,7 @@ export function CoverageTab() {
             value={selectedProgram}
             onChange={setProgram}
             placeholder={null}
-            options={data.programs.map(item => ({
+            options={data.programs.map((item) => ({
               value: item.program,
               label: item.program,
             }))}
@@ -536,12 +536,12 @@ export function CoverageTab() {
             hint="Leave blank to use today."
             className="w-48"
           >
-            {attrs => (
+            {(attrs) => (
               <Input
                 {...attrs}
                 type="date"
                 value={asOf}
-                onChange={event => setAsOf(event.target.value)}
+                onChange={(event) => setAsOf(event.target.value)}
               />
             )}
           </Field>
@@ -550,12 +550,12 @@ export function CoverageTab() {
             hint="Search by name, code or type."
             className="w-64"
           >
-            {attrs => (
+            {(attrs) => (
               <Input
                 {...attrs}
                 type="search"
                 value={search}
-                onChange={event => setSearch(event.target.value)}
+                onChange={(event) => setSearch(event.target.value)}
               />
             )}
           </Field>
@@ -569,7 +569,7 @@ export function CoverageTab() {
           <Empty>No configured jurisdictions match this search.</Empty>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {rows.map(row => (
+            {rows.map((row) => (
               <li
                 key={`${row.program}|${row.jurisdiction}`}
                 className="min-w-0 rounded-md border p-4"
@@ -583,11 +583,11 @@ export function CoverageTab() {
                   </div>
                   <Chip
                     tone={
-                      row.status === 'ambiguous'
-                        ? 'bad'
-                        : row.status === 'no_records'
-                          ? 'warn'
-                          : 'info'
+                      row.status === "ambiguous"
+                        ? "bad"
+                        : row.status === "no_records"
+                          ? "warn"
+                          : "info"
                     }
                   >
                     {statusText(row.status)}

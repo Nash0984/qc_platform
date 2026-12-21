@@ -9,28 +9,28 @@
  * Data handled: policy text only, sent to the embedding server at policyChat.search.baseUrl (checked against outboundHosts on every call) with the key in POLICY_SEARCH_API_KEY; no case or personal data.
  * Access: run by an operator with the agency's database login; writes only policy_chunks rows for the configured agency.
  */
-import {createHash} from 'node:crypto';
-import {resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {loadStateConfig} from '../server/config.js';
-import {openDbFromEnv, q, type Db} from '../server/db/client.js';
-import {loadSourceManifest} from '../server/rules/sources.js';
-import {sourceChunks} from '../server/domain/policy_chat/retrieval.js';
+import { createHash } from "node:crypto";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadStateConfig } from "../server/config.js";
+import { openDbFromEnv, q, type Db } from "../server/db/client.js";
+import { loadSourceManifest } from "../server/rules/sources.js";
+import { sourceChunks } from "../server/domain/policy_chat/retrieval.js";
 import {
   sectionsOf,
   type Section,
-} from '../server/domain/policy_chat/sections.js';
+} from "../server/domain/policy_chat/sections.js";
 import {
   httpEmbedder,
   POLICY_SEARCH_KEY_NAME,
   type Embedder,
-} from '../server/domain/policy_chat/embedder.js';
+} from "../server/domain/policy_chat/embedder.js";
 
 const sha256 = (s: string): string =>
-  createHash('sha256').update(s).digest('hex');
+  createHash("sha256").update(s).digest("hex");
 
 /** pgvector's text form of a vector: "[0.1,0.2,...]". */
-const asVector = (v: readonly number[]): string => `[${v.join(',')}]`;
+const asVector = (v: readonly number[]): string => `[${v.join(",")}]`;
 
 /** What one run changed. `reused` counts the added or updated sections whose embedding was copied from a stored row with the same text and model, so nothing was sent for them. */
 export interface IngestCounts {
@@ -43,7 +43,7 @@ export interface IngestCounts {
 
 /** The number of values the policy_chunks.embedding column holds. The column type in schema.sql is the one place the size is set; pgvector keeps it as the column's type modifier. */
 export async function embeddingDimensions(db: Db): Promise<number> {
-  const [row] = await q<{dims: number}>(
+  const [row] = await q<{ dims: number }>(
     db,
     "SELECT atttypmod AS dims FROM pg_attribute WHERE attrelid = 'policy_chunks'::regclass AND attname = 'embedding'",
   );
@@ -65,41 +65,41 @@ export async function ingestPolicyChunks(
 ): Promise<IngestCounts> {
   if (!sections.length)
     throw new Error(
-      'No policy text sections to load, so nothing was changed. Check that the files in settings/sources can be read.',
+      "No policy text sections to load, so nothing was changed. Check that the files in settings/sources can be read.",
     );
   const stored = new Map(
     (
-      await q<{id: string; text_sha256: string; embedding_model: string}>(
+      await q<{ id: string; text_sha256: string; embedding_model: string }>(
         db,
-        'SELECT id, text_sha256, embedding_model FROM policy_chunks WHERE agency_id=$1',
+        "SELECT id, text_sha256, embedding_model FROM policy_chunks WHERE agency_id=$1",
         [agencyId],
       )
-    ).map(r => [r.id, r]),
+    ).map((r) => [r.id, r]),
   );
-  const hashed = sections.map(s => ({...s, sha: sha256(s.text)}));
-  const changed = hashed.filter(s => {
+  const hashed = sections.map((s) => ({ ...s, sha: sha256(s.text) }));
+  const changed = hashed.filter((s) => {
     const was = stored.get(s.id);
     return was?.text_sha256 !== s.sha || was.embedding_model !== embedder.id;
   });
-  const kept = hashed.filter(s => !changed.includes(s));
+  const kept = hashed.filter((s) => !changed.includes(s));
   // Embeddings already stored for the same text and model, read before any row is written.
   const reusable = new Map(
     (
-      await q<{text_sha256: string; embedding: string}>(
+      await q<{ text_sha256: string; embedding: string }>(
         db,
-        'SELECT DISTINCT ON (text_sha256) text_sha256, embedding::text AS embedding FROM policy_chunks WHERE agency_id=$1 AND embedding_model=$2 AND text_sha256 = ANY($3)',
-        [agencyId, embedder.id, changed.map(s => s.sha)],
+        "SELECT DISTINCT ON (text_sha256) text_sha256, embedding::text AS embedding FROM policy_chunks WHERE agency_id=$1 AND embedding_model=$2 AND text_sha256 = ANY($3)",
+        [agencyId, embedder.id, changed.map((s) => s.sha)],
       )
-    ).map(r => [r.text_sha256, r.embedding]),
+    ).map((r) => [r.text_sha256, r.embedding]),
   );
-  const toEmbed = changed.filter(s => !reusable.has(s.sha));
+  const toEmbed = changed.filter((s) => !reusable.has(s.sha));
   const fresh = toEmbed.length
-    ? await embedder.embed(toEmbed.map(s => s.text))
+    ? await embedder.embed(toEmbed.map((s) => s.text))
     : [];
   const vectorOf = new Map(toEmbed.map((s, i) => [s.id, asVector(fresh[i])]));
-  const wanted = new Set(sections.map(s => s.id));
-  const gone = [...stored.keys()].filter(id => !wanted.has(id));
-  await db.transaction(async tx => {
+  const wanted = new Set(sections.map((s) => s.id));
+  const gone = [...stored.keys()].filter((id) => !wanted.has(id));
+  await db.transaction(async (tx) => {
     for (const s of changed)
       await tx.query(
         `INSERT INTO policy_chunks (id, agency_id, source_id, citation, section, jurisdiction, passage_ids, text_sha256, embedding_model, embedding)
@@ -138,11 +138,11 @@ export async function ingestPolicyChunks(
       );
     if (gone.length)
       await tx.query(
-        'DELETE FROM policy_chunks WHERE agency_id=$1 AND id = ANY($2)',
+        "DELETE FROM policy_chunks WHERE agency_id=$1 AND id = ANY($2)",
         [agencyId, gone],
       );
   });
-  const added = changed.filter(s => !stored.has(s.id)).length;
+  const added = changed.filter((s) => !stored.has(s.id)).length;
   return {
     added,
     updated: changed.length - added,
@@ -154,20 +154,20 @@ export async function ingestPolicyChunks(
 
 /** The ids of the manifest's documents that gave no section, because their text file is missing or cannot be read. */
 export const unreadSources = (
-  docs: readonly {id: string}[],
+  docs: readonly { id: string }[],
   sections: readonly Section[],
 ): string[] => {
-  const seen = new Set(sections.map(s => s.sourceId));
-  return docs.map(d => d.id).filter(id => !seen.has(id));
+  const seen = new Set(sections.map((s) => s.sourceId));
+  return docs.map((d) => d.id).filter((id) => !seen.has(id));
 };
 
 // Run only when started as a script, not when a test imports it.
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
+if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? "")) {
   const cfg = loadStateConfig();
   const search = cfg.policyChat?.search;
   if (!search?.enabled || !search.baseUrl || !search.model) {
     console.error(
-      'policyChat.search is off for this agency. Turn it on and set baseUrl, model and minSimilarity before loading policy text.',
+      "policyChat.search is off for this agency. Turn it on and set baseUrl, model and minSimilarity before loading policy text.",
     );
     process.exit(2);
   }
@@ -176,7 +176,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const unread = unreadSources(docs, sections);
   if (unread.length) {
     console.error(
-      `These source documents could not be read, so nothing was changed: ${unread.join(', ')}. Restore their files in settings/sources, then run npm run chunks:ingest again.`,
+      `These source documents could not be read, so nothing was changed: ${unread.join(", ")}. Restore their files in settings/sources, then run npm run chunks:ingest again.`,
     );
     process.exit(2);
   }

@@ -12,10 +12,10 @@
 
 /** A rate (a fraction from 0 to 1) as a percent, or "No data". One decimal unless `digits` says otherwise. */
 export const formatRate = (v: number | null | undefined, digits = 1): string =>
-  v === null || v === undefined ? 'No data' : `${(v * 100).toFixed(digits)}%`;
+  v === null || v === undefined ? "No data" : `${(v * 100).toFixed(digits)}%`;
 
 /** The federal fiscal year (October to September) a YYYY-MM-DD date falls in. October 1, 2026 is in fiscal year 2027. */
 export function fiscalYearOn(ymd: string): number {
-  const [y, m] = ymd.split('-').map(Number);
+  const [y, m] = ymd.split("-").map(Number);
   return m >= 10 ? y + 1 : y;
 }

@@ -9,10 +9,10 @@
  * Data handled: Agency-entered wording and word lists; interpreter requests show a case id, a language and a date. Everything goes to the server; nothing is kept in the browser.
  * Access: language:manage to change anything; letter:send, letter:edit, letter:approve or call:handle to open the page and view. Interpreter requests tied to a case show only when the person may read that case, so letter:edit alone sees only requests with no case. Enforced by App and the server.
  */
-import {safely} from '@/lib/safely';
-import {InterpreterLists} from '@/components/app/interpreter_lists';
-import {useState} from 'react';
-import {toast} from 'sonner';
+import { safely } from "@/lib/safely";
+import { InterpreterLists } from "@/components/app/interpreter_lists";
+import { useState } from "react";
+import { toast } from "sonner";
 import {
   api,
   has,
@@ -20,9 +20,9 @@ import {
   type InterpreterOption,
   type InterpreterOptions,
   type Languages as LanguageList,
-} from '@/lib/api';
-import {useApi, useUrlTab} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+} from "@/lib/api";
+import { useApi, useUrlTab } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Actions,
   AreaField,
@@ -31,7 +31,7 @@ import {
   PickField,
   TextField,
   useCheck,
-} from '@/components/app/form';
+} from "@/components/app/form";
 import {
   Chip,
   Empty,
@@ -39,22 +39,22 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+} from "@/components/app/bits";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const err = (e: unknown) => toast.error((e as Error).message);
 /** Names for the codes in one of the agency's interpreter lists. A switched-off choice keeps its name for old requests. */
 const names = (l: InterpreterOption[] | undefined) =>
-  Object.fromEntries((l ?? []).map(o => [o.code, o.label])) as Record<
+  Object.fromEntries((l ?? []).map((o) => [o.code, o.label])) as Record<
     string,
     string
   >;
 const onlyOn = (l: InterpreterOption[] | undefined) =>
   Object.fromEntries(
-    (l ?? []).filter(o => o.enabled).map(o => [o.code, o.label]),
+    (l ?? []).filter((o) => o.enabled).map((o) => [o.code, o.label]),
   ) as Record<string, string>;
 
-type LanguageItem = LanguageList['languages'][number];
+type LanguageItem = LanguageList["languages"][number];
 interface Section {
   key: string;
   title: string;
@@ -75,23 +75,23 @@ interface InterpreterRequest {
   context: string;
   neededOn: string | null;
   status: string;
-  booking: 'not_booked' | 'booked' | 'declined' | 'unavailable';
+  booking: "not_booked" | "booked" | "declined" | "unavailable";
   bookingReference: string | null;
   bookedFor: string | null;
   bookingNote: string | null;
 }
 interface LangReport {
-  letters: {language: string; letters: number}[];
-  households: {language: string; households: number}[];
-  interpreterRequests: {language: string; status: string; n: number}[];
+  letters: { language: string; letters: number }[];
+  households: { language: string; households: number }[];
+  interpreterRequests: { language: string; status: string; n: number }[];
 }
 
 export default function LanguageAccess() {
-  const [tab, setTab] = useUrlTab('languages', [
-    'languages',
-    'reading',
-    'interpreters',
-    'report',
+  const [tab, setTab] = useUrlTab("languages", [
+    "languages",
+    "reading",
+    "interpreters",
+    "report",
   ]);
   return (
     <>
@@ -124,34 +124,34 @@ export default function LanguageAccess() {
 }
 
 function Languages() {
-  const {data, error, loading, reload} = useApi<LanguageList>(
-    '/api/language-access/languages',
+  const { data, error, loading, reload } = useApi<LanguageList>(
+    "/api/language-access/languages",
   );
-  const lib = useApi<{code: string; name: string; native: string}[]>(
-    '/api/language-access/library',
+  const lib = useApi<{ code: string; name: string; native: string }[]>(
+    "/api/language-access/library",
   );
-  const [pick, setPick] = useState('');
-  const chk = useCheck([['pick', !!pick, 'Choose a language to add']]);
+  const [pick, setPick] = useState("");
+  const chk = useCheck([["pick", !!pick, "Choose a language to add"]]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const canEdit = has('language:manage');
+  const canEdit = has("language:manage");
   const add = async () => {
-    const l = (lib.data ?? []).find(x => x.code === pick);
+    const l = (lib.data ?? []).find((x) => x.code === pick);
     if (!l) return;
     try {
-      await api('PUT', `/api/language-access/languages/${l.code}`, {
+      await api("PUT", `/api/language-access/languages/${l.code}`, {
         label: l.name,
-        tagline: '',
+        tagline: "",
         enabled: false,
       });
-      setPick('');
+      setPick("");
       toast.success(`${l.name} added. Add its help line and wording next.`);
       void reload();
     } catch (e) {
       err(e);
     }
   };
-  const have = new Set((data?.languages ?? []).map(l => l.code));
+  const have = new Set((data?.languages ?? []).map((l) => l.code));
   return (
     <>
       <Panel title="Your languages" className="mb-4">
@@ -190,7 +190,7 @@ function Languages() {
           <Empty>No languages yet. Add one below.</Empty>
         ) : (
           <div className="space-y-4">
-            {data.languages.map(l => (
+            {data.languages.map((l) => (
               <LanguageRow
                 key={l.code}
                 l={l}
@@ -205,16 +205,16 @@ function Languages() {
         <Panel title="Add a language">
           <Form check={chk} onSubmit={chk.submit(add)}>
             <PickField
-              id={chk.id('pick')}
-              error={chk.err('pick')}
+              id={chk.id("pick")}
+              error={chk.err("pick")}
               className="max-w-sm"
               label="Language"
               value={pick}
-              onChange={v => setPick(v || '')}
+              onChange={(v) => setPick(v || "")}
               placeholder="Choose a language"
               options={(lib.data ?? [])
-                .filter(l => !have.has(l.code))
-                .map(l => ({
+                .filter((l) => !have.has(l.code))
+                .map((l) => ({
                   value: l.code,
                   label: `${l.name} (${l.native})`,
                 }))}
@@ -240,18 +240,18 @@ function LanguageRow({
 }) {
   const [f, setF] = useState({
     tagline: l.tagline,
-    sourceNote: l.sourceNote ?? '',
+    sourceNote: l.sourceNote ?? "",
     rtl: !!l.rtl,
   });
   const chk = useCheck([
-    ['tagline', f.tagline.trim().length >= 2, 'Write the language-help line'],
+    ["tagline", f.tagline.trim().length >= 2, "Write the language-help line"],
   ]);
   const put = (enabled: boolean, ok: string) => async () => {
     try {
-      await api('PUT', `/api/language-access/languages/${l.code}`, {
+      await api("PUT", `/api/language-access/languages/${l.code}`, {
         label: l.label,
         tagline: l.tagline,
-        sourceNote: l.sourceNote ?? '',
+        sourceNote: l.sourceNote ?? "",
         rtl: !!l.rtl,
         enabled,
       });
@@ -263,12 +263,12 @@ function LanguageRow({
   };
   const save = async () => {
     try {
-      await api('PUT', `/api/language-access/languages/${l.code}`, {
+      await api("PUT", `/api/language-access/languages/${l.code}`, {
         label: l.label,
         ...f,
         enabled: l.enabled,
       });
-      toast.success('Help line saved');
+      toast.success("Help line saved");
       onSaved();
     } catch (e) {
       err(e);
@@ -277,17 +277,17 @@ function LanguageRow({
   return (
     <details className="rounded border p-3" open={!l.ready}>
       <summary className="cursor-pointer font-bold">
-        {l.label}{' '}
+        {l.label}{" "}
         {l.ready ? (
           <Chip tone="ok">Ready</Chip>
         ) : (
           <Chip tone="warn">Not ready</Chip>
-        )}{' '}
+        )}{" "}
         {l.enabled ? (
-          <Chip tone={l.ready ? 'ok' : 'warn'}>On</Chip>
+          <Chip tone={l.ready ? "ok" : "warn"}>On</Chip>
         ) : (
           <Chip>Off</Chip>
-        )}{' '}
+        )}{" "}
         {l.rtl && <Chip tone="info">Right to left</Chip>}
       </summary>
       <div className="mt-3">
@@ -299,25 +299,25 @@ function LanguageRow({
           </p>
         ) : (
           <p>
-            {l.label} can't be used in letters yet.{' '}
-            {!l.tagline?.trim() && 'Add the language-help line. '}
-            {!l.sections && 'Add at least one required wording.'}
+            {l.label} can't be used in letters yet.{" "}
+            {!l.tagline?.trim() && "Add the language-help line. "}
+            {!l.sections && "Add at least one required wording."}
           </p>
         )}
         {canEdit && (l.enabled || l.ready) && (
           <Actions>
             <Button
-              variant={l.enabled ? 'outline' : 'default'}
+              variant={l.enabled ? "outline" : "default"}
               onClick={safely(
                 put(
                   !l.enabled,
                   l.enabled
-                    ? 'Turned off for letters'
-                    : 'Turned on for letters',
+                    ? "Turned off for letters"
+                    : "Turned on for letters",
                 ),
               )}
             >
-              {l.enabled ? 'Turn off for letters' : 'Turn on for letters'}
+              {l.enabled ? "Turn off for letters" : "Turn on for letters"}
             </Button>
           </Actions>
         )}
@@ -326,14 +326,14 @@ function LanguageRow({
         <h3 className="mb-2 text-lg font-bold">Language-help line</h3>
         <Form check={canEdit ? chk : undefined} onSubmit={chk.submit(save)}>
           <AreaField
-            id={chk.id('tagline')}
-            error={chk.err('tagline')}
+            id={chk.id("tagline")}
+            error={chk.err("tagline")}
             label="Language-help line"
             rows={3}
             hint="The line that tells readers how to get free language help."
             disabled={!canEdit}
             value={f.tagline}
-            onChange={e => setF({...f, tagline: e.target.value})}
+            onChange={(e) => setF({ ...f, tagline: e.target.value })}
           />
           <TextField
             optional
@@ -341,12 +341,12 @@ function LanguageRow({
             hint="For example the agency notice it was copied from."
             disabled={!canEdit}
             value={f.sourceNote}
-            onChange={e => setF({...f, sourceNote: e.target.value})}
+            onChange={(e) => setF({ ...f, sourceNote: e.target.value })}
           />
           <CheckRow
             disabled={!canEdit}
             checked={f.rtl}
-            onChange={v => setF({...f, rtl: v})}
+            onChange={(v) => setF({ ...f, rtl: v })}
             label="This language reads right to left"
           />
           {canEdit && (
@@ -363,8 +363,8 @@ function LanguageRow({
 
 /** Kinds of required wording. The key links the same notice across languages, so it comes from this list, never from a title. */
 const KINDS: Record<string, string> = {
-  fair_hearing: 'Fair hearing rights',
-  nondiscrimination: 'Nondiscrimination statement',
+  fair_hearing: "Fair hearing rights",
+  nondiscrimination: "Nondiscrimination statement",
 };
 
 function Sections({
@@ -376,41 +376,41 @@ function Sections({
   canEdit: boolean;
   onSaved: () => void;
 }) {
-  const {data, error, loading, reload} = useApi<Section[]>(
+  const { data, error, loading, reload } = useApi<Section[]>(
     `/api/language-access/languages/${code}/sections`,
   );
   const blank = {
-    key: 'fair_hearing',
-    title: '',
-    content: '',
-    source: '',
+    key: "fair_hearing",
+    title: "",
+    content: "",
+    source: "",
     editing: false,
   };
   const [f, setF] = useState(blank);
   const chk = useCheck([
-    ['key', !!f.key, 'Choose the kind of wording'],
+    ["key", !!f.key, "Choose the kind of wording"],
     [
-      'title',
+      "title",
       f.title.trim().length >= 2,
-      'Enter the title shown in the letter',
+      "Enter the title shown in the letter",
     ],
-    ['content', f.content.trim().length >= 2, 'Paste the wording'],
+    ["content", f.content.trim().length >= 2, "Paste the wording"],
     [
-      'source',
+      "source",
       f.source.trim().length >= 3,
-      'Say where the wording came from, at least 3 characters',
+      "Say where the wording came from, at least 3 characters",
     ],
   ]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const list = data ?? [];
   const put = (
-    s: Pick<Section, 'key' | 'title' | 'content' | 'source'> & {
+    s: Pick<Section, "key" | "title" | "content" | "source"> & {
       enabled?: boolean;
     },
     sortOrder: number,
   ) =>
-    api('PUT', `/api/language-access/languages/${code}/sections/${s.key}`, {
+    api("PUT", `/api/language-access/languages/${code}/sections/${s.key}`, {
       title: s.title,
       content: s.content,
       source: s.source,
@@ -418,13 +418,13 @@ function Sections({
       enabled: s.enabled ?? true,
     });
   const save = async () => {
-    const old = list.find(s => s.key === f.key);
+    const old = list.find((s) => s.key === f.key);
     const order = old
       ? old.sortOrder
       : list.reduce((m, s) => Math.max(m, s.sortOrder ?? 0), 0) + 1;
     try {
       await put(f, order);
-      toast.success(old ? 'Wording saved' : 'Wording added');
+      toast.success(old ? "Wording saved" : "Wording added");
       setF(blank);
       void reload();
       onSaved();
@@ -446,10 +446,10 @@ function Sections({
     }
   };
   const kindName = (k: string) =>
-    KINDS[k] ?? list.find(s => s.key === k)?.title ?? 'Other wording';
+    KINDS[k] ?? list.find((s) => s.key === k)?.title ?? "Other wording";
   const keyOpts = [
-    ...new Set([...Object.keys(KINDS), ...list.map(s => s.key)]),
-  ].map(k => ({value: k, label: kindName(k)}));
+    ...new Set([...Object.keys(KINDS), ...list.map((s) => s.key)]),
+  ].map((k) => ({ value: k, label: kindName(k) }));
   return (
     <div className="mt-4 border-t pt-3">
       <h3 className="mb-2 text-lg font-bold">Required wording</h3>
@@ -512,43 +512,43 @@ function Sections({
             <p className="font-bold">Editing: {kindName(f.key)}</p>
           ) : (
             <PickField
-              id={chk.id('key')}
-              error={chk.err('key')}
+              id={chk.id("key")}
+              error={chk.err("key")}
               className="max-w-sm"
               label="Kind of wording"
               hint="Wording of the same kind is matched across languages."
               value={f.key}
-              onChange={v => setF({...f, key: v})}
+              onChange={(v) => setF({ ...f, key: v })}
               options={keyOpts}
             />
           )}
           <TextField
-            id={chk.id('title')}
-            error={chk.err('title')}
+            id={chk.id("title")}
+            error={chk.err("title")}
             label="Title shown in the letter"
             value={f.title}
-            onChange={e => setF({...f, title: e.target.value})}
+            onChange={(e) => setF({ ...f, title: e.target.value })}
           />
           <AreaField
-            id={chk.id('content')}
-            error={chk.err('content')}
+            id={chk.id("content")}
+            error={chk.err("content")}
             label="Wording"
             rows={5}
             hint="Copy it from your jurisdiction's approved notice."
             value={f.content}
-            onChange={e => setF({...f, content: e.target.value})}
+            onChange={(e) => setF({ ...f, content: e.target.value })}
           />
           <TextField
-            id={chk.id('source')}
-            error={chk.err('source')}
+            id={chk.id("source")}
+            error={chk.err("source")}
             label="Source"
             hint="The rule, law or notice the wording came from."
             value={f.source}
-            onChange={e => setF({...f, source: e.target.value})}
+            onChange={(e) => setF({ ...f, source: e.target.value })}
           />
           <Actions>
             <Button type="submit">
-              {f.editing ? 'Save wording' : 'Add wording'}
+              {f.editing ? "Save wording" : "Add wording"}
             </Button>
             {f.editing && (
               <Button
@@ -567,37 +567,37 @@ function Sections({
 }
 
 function Reading() {
-  const langs = useApi<LanguageList>('/api/language-access/languages');
-  const terms = useApi<Term[]>('/api/language-access/terms');
-  const [grade, setGrade] = useState('');
-  const [t, setT] = useState({term: '', plain: ''});
+  const langs = useApi<LanguageList>("/api/language-access/languages");
+  const terms = useApi<Term[]>("/api/language-access/terms");
+  const [grade, setGrade] = useState("");
+  const [t, setT] = useState({ term: "", plain: "" });
   const g = Number(grade);
   const gradeChk = useCheck([
     [
-      'grade',
+      "grade",
       Number.isInteger(g) && g >= 3 && g <= 16,
-      'Enter a grade from 3 to 16',
+      "Enter a grade from 3 to 16",
     ],
   ]);
   const termChk = useCheck([
     [
-      'term',
+      "term",
       t.term.trim().length >= 2,
-      'Enter the word or phrase, at least 2 characters',
+      "Enter the word or phrase, at least 2 characters",
     ],
-    ['plain', !!t.plain.trim(), 'Enter the plainer choice'],
+    ["plain", !!t.plain.trim(), "Enter the plainer choice"],
   ]);
   if (langs.loading || terms.loading) return <Loading />;
   if (langs.error) return <ErrorBox e={langs.error} />;
   if (terms.error) return <ErrorBox e={terms.error} />;
-  const canEdit = has('language:manage');
+  const canEdit = has("language:manage");
   const saveGrade = async () => {
     try {
-      await api('PUT', '/api/language-access/reading-limit', {
+      await api("PUT", "/api/language-access/reading-limit", {
         maxGrade: Number(grade),
       });
-      toast.success('Saved');
-      setGrade('');
+      toast.success("Saved");
+      setGrade("");
       void langs.reload();
     } catch (e) {
       err(e);
@@ -606,11 +606,11 @@ function Reading() {
   const saveTerm = async (term: string, plain: string, enabled = true) => {
     try {
       await api(
-        'PUT',
+        "PUT",
         `/api/language-access/terms/${encodeURIComponent(term)}`,
-        {plain, enabled},
+        { plain, enabled },
       );
-      setT({term: '', plain: ''});
+      setT({ term: "", plain: "" });
       void terms.reload();
     } catch (e) {
       err(e);
@@ -626,15 +626,15 @@ function Reading() {
         {canEdit ? (
           <Form check={gradeChk} onSubmit={gradeChk.submit(saveGrade)}>
             <TextField
-              id={gradeChk.id('grade')}
-              error={gradeChk.err('grade')}
+              id={gradeChk.id("grade")}
+              error={gradeChk.err("grade")}
               className="max-w-32"
               label="Highest grade"
               type="number"
               min={3}
               max={16}
               value={grade}
-              onChange={e => setGrade(e.target.value)}
+              onChange={(e) => setGrade(e.target.value)}
             />
             <Actions>
               <Button type="submit">Save reading level</Button>
@@ -653,13 +653,13 @@ function Reading() {
           <Empty>No words yet. Add the words your agency wants replaced.</Empty>
         )}
         <ul className="divide-y text-sm">
-          {(terms.data ?? []).map(r => (
+          {(terms.data ?? []).map((r) => (
             <li
               key={r.term}
               className="flex flex-wrap items-center justify-between gap-2 py-2"
             >
               <span>
-                <b>{r.term}</b> → {r.plain}{' '}
+                <b>{r.term}</b> → {r.plain}{" "}
                 {!r.enabled && <Chip tone="warn">Off</Chip>}
               </span>
               {canEdit && (
@@ -668,7 +668,7 @@ function Reading() {
                   size="sm"
                   onClick={safely(() => saveTerm(r.term, r.plain, !r.enabled))}
                 >
-                  {r.enabled ? 'Turn off' : 'Turn on'}
+                  {r.enabled ? "Turn off" : "Turn on"}
                 </Button>
               )}
             </li>
@@ -682,20 +682,20 @@ function Reading() {
             onSubmit={termChk.submit(() => saveTerm(t.term, t.plain))}
           >
             <TextField
-              id={termChk.id('term')}
-              error={termChk.err('term')}
+              id={termChk.id("term")}
+              error={termChk.err("term")}
               className="max-w-sm"
               label="Word or phrase"
               value={t.term}
-              onChange={e => setT({...t, term: e.target.value})}
+              onChange={(e) => setT({ ...t, term: e.target.value })}
             />
             <TextField
-              id={termChk.id('plain')}
-              error={termChk.err('plain')}
+              id={termChk.id("plain")}
+              error={termChk.err("plain")}
               className="max-w-sm"
               label="Plainer choice"
               value={t.plain}
-              onChange={e => setT({...t, plain: e.target.value})}
+              onChange={(e) => setT({ ...t, plain: e.target.value })}
             />
             <Actions>
               <Button type="submit">Save word</Button>
@@ -708,48 +708,48 @@ function Reading() {
 }
 
 function Interpreters() {
-  const {data, error, loading, reload} = useApi<InterpreterRequest[]>(
-    '/api/language-access/interpreter-requests',
+  const { data, error, loading, reload } = useApi<InterpreterRequest[]>(
+    "/api/language-access/interpreter-requests",
   );
   const opts = useApi<InterpreterOptions>(
-    '/api/language-access/interpreter-options',
+    "/api/language-access/interpreter-options",
   );
   const SERVICE = names(opts.data?.serviceTypes),
     CONTEXT = names(opts.data?.contexts),
     STATUS = names(opts.data?.statuses);
   const [f, setF] = useState({
-    caseId: '',
-    language: '',
-    serviceType: 'phone',
-    context: 'interview',
-    neededOn: '',
-    note: '',
+    caseId: "",
+    language: "",
+    serviceType: "phone",
+    context: "interview",
+    neededOn: "",
+    note: "",
   });
   const chk = useCheck([
     [
-      'lang',
+      "lang",
       f.language.trim().length >= 2,
-      'Enter the language code, for example es',
+      "Enter the language code, for example es",
     ],
   ]);
   if (loading || opts.loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   if (opts.error) return <ErrorBox e={opts.error} />;
   const canAsk =
-    has('letter:send') || has('call:handle') || has('language:manage');
-  const canUpdate = has('call:handle') || has('language:manage');
+    has("letter:send") || has("call:handle") || has("language:manage");
+  const canUpdate = has("call:handle") || has("language:manage");
   const add = async () => {
     try {
-      await api('POST', '/api/language-access/interpreter-requests', {
+      await api("POST", "/api/language-access/interpreter-requests", {
         language: f.language.trim(),
         serviceType: f.serviceType,
         context: f.context,
-        ...(f.caseId.trim() ? {caseId: f.caseId.trim()} : {}),
-        ...(f.neededOn ? {neededOn: f.neededOn} : {}),
-        ...(f.note.trim() ? {note: f.note.trim()} : {}),
+        ...(f.caseId.trim() ? { caseId: f.caseId.trim() } : {}),
+        ...(f.neededOn ? { neededOn: f.neededOn } : {}),
+        ...(f.note.trim() ? { note: f.note.trim() } : {}),
       });
-      toast.success('Request recorded');
-      setF({...f, caseId: '', note: ''});
+      toast.success("Request recorded");
+      setF({ ...f, caseId: "", note: "" });
       void reload();
     } catch (e) {
       err(e);
@@ -757,14 +757,14 @@ function Interpreters() {
   };
   const rebook = async (id: string) => {
     try {
-      const r = await api<{booking: string; bookingReference?: string}>(
-        'POST',
+      const r = await api<{ booking: string; bookingReference?: string }>(
+        "POST",
         `/api/language-access/interpreter-requests/${id}/book`,
         {},
       );
-      if (r.booking === 'booked')
+      if (r.booking === "booked")
         toast.success(`Booked. Reference ${r.bookingReference}`);
-      else toast.warning('Not booked. The request is still open.');
+      else toast.warning("Not booked. The request is still open.");
       void reload();
     } catch (e) {
       err(e);
@@ -773,9 +773,9 @@ function Interpreters() {
   const setStatus = async (id: string, status: string) => {
     try {
       await api(
-        'PUT',
+        "PUT",
         `/api/language-access/interpreter-requests/${id}/status`,
-        {status},
+        { status },
       );
       void reload();
     } catch (e) {
@@ -793,44 +793,44 @@ function Interpreters() {
           <Empty>No interpreter requests.</Empty>
         ) : (
           <ul className="divide-y text-sm">
-            {data.map(r => (
+            {data.map((r) => (
               <li
                 key={r.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2"
               >
                 <span>
-                  <b>{r.language}</b> · {SERVICE[r.serviceType]} ·{' '}
+                  <b>{r.language}</b> · {SERVICE[r.serviceType]} ·{" "}
                   {CONTEXT[r.context]}
                   {r.neededOn
                     ? ` · needed ${fmtD(String(r.neededOn).slice(0, 10))}`
-                    : ''}{' '}
-                  ·{' '}
+                    : ""}{" "}
+                  ·{" "}
                   <Chip
                     tone={
-                      r.status === 'confirmed' || r.status === 'completed'
-                        ? 'ok'
-                        : 'warn'
+                      r.status === "confirmed" || r.status === "completed"
+                        ? "ok"
+                        : "warn"
                     }
                   >
                     {STATUS[r.status]}
                   </Chip>
-                  {r.booking === 'booked' && (
+                  {r.booking === "booked" && (
                     <span>
-                      {' '}
+                      {" "}
                       · Booked, reference {r.bookingReference}
                       {r.bookedFor
                         ? ` for ${fmtD(String(r.bookedFor).slice(0, 10))}`
-                        : ''}
+                        : ""}
                     </span>
                   )}
-                  {(r.booking === 'declined' ||
-                    r.booking === 'unavailable') && (
+                  {(r.booking === "declined" ||
+                    r.booking === "unavailable") && (
                     <span> · Not booked: {r.bookingNote}</span>
                   )}
                 </span>
                 {canUpdate &&
-                  r.status === 'requested' &&
-                  r.booking !== 'booked' && (
+                  r.status === "requested" &&
+                  r.booking !== "booked" && (
                     <Button
                       type="button"
                       size="sm"
@@ -847,10 +847,10 @@ function Interpreters() {
                     label="Change status"
                     value={r.status}
                     onChange={safely(
-                      v => v && v !== r.status && setStatus(r.id, v),
+                      (v) => v && v !== r.status && setStatus(r.id, v),
                     )}
                     options={Object.entries(onlyOn(opts.data?.statuses)).map(
-                      ([value, label]) => ({value, label}),
+                      ([value, label]) => ({ value, label }),
                     )}
                   />
                 )}
@@ -863,30 +863,30 @@ function Interpreters() {
         <Panel title="Request an interpreter">
           <Form check={chk} onSubmit={chk.submit(add)}>
             <TextField
-              id={chk.id('lang')}
-              error={chk.err('lang')}
+              id={chk.id("lang")}
+              error={chk.err("lang")}
               className="max-w-40"
               label="Language code"
               hint="For example es or vi."
               value={f.language}
-              onChange={e => setF({...f, language: e.target.value})}
+              onChange={(e) => setF({ ...f, language: e.target.value })}
             />
             <PickField
               className="max-w-sm"
               label="Type of help"
               value={f.serviceType}
-              onChange={v => setF({...f, serviceType: v || 'phone'})}
+              onChange={(v) => setF({ ...f, serviceType: v || "phone" })}
               options={Object.entries(onlyOn(opts.data?.serviceTypes)).map(
-                ([value, label]) => ({value, label}),
+                ([value, label]) => ({ value, label }),
               )}
             />
             <PickField
               className="max-w-sm"
               label="For a"
               value={f.context}
-              onChange={v => setF({...f, context: v || 'interview'})}
+              onChange={(v) => setF({ ...f, context: v || "interview" })}
               options={Object.entries(onlyOn(opts.data?.contexts)).map(
-                ([value, label]) => ({value, label}),
+                ([value, label]) => ({ value, label }),
               )}
             />
             <TextField
@@ -895,7 +895,7 @@ function Interpreters() {
               label="Review number"
               hint="Or the agency's case number."
               value={f.caseId}
-              onChange={e => setF({...f, caseId: e.target.value})}
+              onChange={(e) => setF({ ...f, caseId: e.target.value })}
             />
             <TextField
               optional
@@ -903,13 +903,13 @@ function Interpreters() {
               label="Needed on"
               type="date"
               value={f.neededOn}
-              onChange={e => setF({...f, neededOn: e.target.value})}
+              onChange={(e) => setF({ ...f, neededOn: e.target.value })}
             />
             <TextField
               optional
               label="Note"
               value={f.note}
-              onChange={e => setF({...f, note: e.target.value})}
+              onChange={(e) => setF({ ...f, note: e.target.value })}
             />
             <Actions>
               <Button type="submit">Record request</Button>
@@ -917,7 +917,7 @@ function Interpreters() {
           </Form>
         </Panel>
       )}
-      {has('language:manage') && (
+      {has("language:manage") && (
         <InterpreterLists data={opts.data} reload={safely(opts.reload)} />
       )}
     </>
@@ -925,11 +925,11 @@ function Interpreters() {
 }
 
 function Report() {
-  const {data, error, loading} = useApi<LangReport>(
-    '/api/language-access/report',
+  const { data, error, loading } = useApi<LangReport>(
+    "/api/language-access/report",
   );
   const STATUS = names(
-    useApi<InterpreterOptions>('/api/language-access/interpreter-options').data
+    useApi<InterpreterOptions>("/api/language-access/interpreter-options").data
       ?.statuses,
   );
   if (loading) return <Loading />;
@@ -956,19 +956,19 @@ function Report() {
   return (
     <>
       {rows(
-        'Letters made, by language',
+        "Letters made, by language",
         data?.letters,
-        r => `${r.language}: ${r.letters}`,
+        (r) => `${r.language}: ${r.letters}`,
       )}
       {rows(
-        'Households by written language',
+        "Households by written language",
         data?.households,
-        r => `${r.language}: ${r.households}`,
+        (r) => `${r.language}: ${r.households}`,
       )}
       {rows(
-        'Interpreter requests',
+        "Interpreter requests",
         data?.interpreterRequests,
-        r => `${r.language}, ${STATUS[r.status] ?? r.status}: ${r.n}`,
+        (r) => `${r.language}, ${STATUS[r.status] ?? r.status}: ${r.n}`,
       )}
     </>
   );

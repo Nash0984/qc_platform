@@ -1,5 +1,5 @@
 ---
-description: 'The starting duties of the QC supervisor role, the permission that backs each one, the public source for it, and the limits the code enforces.'
+description: "The starting duties of the QC supervisor role, the permission that backs each one, the public source for it, and the limits the code enforces."
 ---
 
 # QC supervisor duties (configuration, with sources)

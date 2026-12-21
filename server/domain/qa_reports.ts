@@ -9,14 +9,14 @@
  * Data handled: counts and rates only, grouped by office, supervisor unit and worker reference; no client data.
  * Access: sample:manage (people only); denials are audited.
  */
-import {z} from 'zod';
-import type {Db} from '../db/client.js';
-import {q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
-import {DomainError} from './errors.js';
-import {stageMarks} from './stages.js';
+import { z } from "zod";
+import type { Db } from "../db/client.js";
+import { q } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import { DomainError } from "./errors.js";
+import { stageMarks } from "./stages.js";
 
 export interface Rate {
   key: string;
@@ -40,7 +40,7 @@ const Range = z
 
 /** Groups finished reviews and counts those with at least one recorded error. A group with no finished reviews has no rate, never zero. */
 export function rates(
-  rows: {key: string; hasError: boolean; errors: number}[],
+  rows: { key: string; hasError: boolean; errors: number }[],
 ): Rate[] {
   const m = new Map<string, Rate>();
   for (const r of rows) {
@@ -57,7 +57,7 @@ export function rates(
     m.set(r.key, g);
   }
   return [...m.values()]
-    .map(g => ({...g, rate: g.reviews ? g.withError / g.reviews : null}))
+    .map((g) => ({ ...g, rate: g.reviews ? g.withError / g.reviews : null }))
     .sort((a, b) => a.key.localeCompare(b.key));
 }
 
@@ -73,18 +73,18 @@ export class QaReportService {
 
   /** An error rate is errors found over finished QA reviews. "Locality" and "office" are the same field in this build: the office on the QA case. */
   async report(p: Principal, query: unknown) {
-    if (p.kind !== 'human' || !this.policy.has(p, 'sample:manage')) {
+    if (p.kind !== "human" || !this.policy.has(p, "sample:manage")) {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: 'qa.report',
-        resourceType: 'qa',
-        outcome: 'deny',
-        detail: {reason: 'requires sample:manage as a person'},
+        action: "qa.report",
+        resourceType: "qa",
+        outcome: "deny",
+        detail: { reason: "requires sample:manage as a person" },
       });
       throw new DomainError(
-        'forbidden',
-        'You do not have permission to read QA reports',
+        "forbidden",
+        "You do not have permission to read QA reports",
         403,
       );
     }
@@ -106,24 +106,24 @@ export class QaReportService {
     );
     const by = (key: (x: (typeof rows)[number]) => string) =>
       rates(
-        rows.map(x => ({
+        rows.map((x) => ({
           key: key(x),
           hasError: x.errors > 0,
           errors: x.errors,
         })),
       );
-    const causes = await q<{cause: string; n: number}>(
+    const causes = await q<{ cause: string; n: number }>(
       this.db,
       `SELECT k.name AS cause, count(*)::int AS n FROM qa_errors e JOIN qa_causes k ON k.id=e.cause_id JOIN qa_reviews v ON v.id=e.review_id
       WHERE e.agency_id=$1 AND ($2::text IS NULL OR v.period>=$2) AND ($3::text IS NULL OR v.period<=$3) GROUP BY k.name ORDER BY n DESC, k.name`,
       [this.cfg.agencyId, r.from ?? null, r.to ?? null],
     );
     return {
-      overall: by(() => 'All')[0] ?? null,
-      byOffice: by(x => x.office),
-      byUnit: by(x => x.unit),
-      byWorker: by(x => x.worker_ref),
-      trend: by(x => x.period),
+      overall: by(() => "All")[0] ?? null,
+      byOffice: by((x) => x.office),
+      byUnit: by((x) => x.unit),
+      byWorker: by((x) => x.worker_ref),
+      trend: by((x) => x.period),
       byCause: causes,
     };
   }

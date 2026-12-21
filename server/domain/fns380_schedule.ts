@@ -9,15 +9,15 @@
  * Data handled: household characteristics by coded answer (relationship to the head of household, sex, race, citizenship status, employment status, age in years, income and resource amounts, deductions, certification dates). Members are identified by a person number only. No name, SSN, date of birth or address. Values are never written to the audit log; the case service records the field name only.
  * Access: none - pure computation; the case service checks who may save the schedule.
  */
-import {z} from 'zod';
+import { z } from "zod";
 import {
   DISP,
   DISP_COMPLETE,
   SCHEDULE_LIMITS,
   SCHEDULE_LISTS,
   SCHEDULE_VALUES,
-} from './codes.js';
-import {parseYmd} from './deadlines.js';
+} from "./codes.js";
+import { parseYmd } from "./deadlines.js";
 import {
   HOUSEHOLD_FIELDS,
   INCOME_AMOUNT_LABEL,
@@ -29,27 +29,27 @@ import {
   type HouseholdKey,
   type MemberKey,
   type ScheduleField,
-} from '../../shared/fns380_schedule_fields.js';
+} from "../../shared/fns380_schedule_fields.js";
 
 /** The most people a household can have in the QC figures (the largest household size the case record takes). */
 export const MAX_HOUSEHOLD_SIZE = 30;
 /** What a reviewer enters for a dollar amount that exists but is not known. The preview turns it into the form's 9s. */
-export const UNKNOWN = 'unknown' as const;
+export const UNKNOWN = "unknown" as const;
 export type Dollars = number | typeof UNKNOWN;
 
 /** Item 23 code 1, no adjustment: item 24 stays blank (FNS-380-1 item 24, line 1099). */
-const NO_ADJUSTMENT = '1';
+const NO_ADJUSTMENT = "1";
 /** Item 44(a) code 1, no utilities and no LIHEAP: item 44(b) stays blank (item 44, line 1253). */
-const NO_UTILITIES = '1';
+const NO_UTILITIES = "1";
 /** Item 47 code 1: an eligible member entitled to benefits. */
-const ELIGIBLE_MEMBER = '1';
+const ELIGIBLE_MEMBER = "1";
 /** Item 47 code 99, unknown: the member is not yet known to be disqualified or ineligible, so item 48 is not forced (line 1318). */
-const PARTICIPATION_UNKNOWN = '99';
+const PARTICIPATION_UNKNOWN = "99";
 /** Item 48 code 1, head of household. The head is person 1 (items 46 and 48, lines 1313 and 1353). */
-const HEAD_OF_HOUSEHOLD = '1';
+const HEAD_OF_HOUSEHOLD = "1";
 /** Item 47 code 10 (ABAWD time limit used up) and item 57 code 1: the form asks for both (item 57, line 1529). */
-const ABAWD_NOT_ELIGIBLE_PARTICIPATION = '10';
-const ABAWD_EXHAUSTED = '1';
+const ABAWD_NOT_ELIGIBLE_PARTICIPATION = "10";
+const ABAWD_EXHAUSTED = "1";
 /** The head of the household is person 1 (item 46, line 1313). */
 export const HEAD_PERSON = 1;
 /** Item 8 codes 4 and 5: the household was ineligible, so sections 4 and 5 are skipped (item 8, line 303). */
@@ -116,15 +116,15 @@ export interface Schedule {
   income?: ScheduleIncome[];
 }
 
-const named = (f: {item: string; label: string}) =>
+const named = (f: { item: string; label: string }) =>
   `Item ${f.item} (${f.label})`;
 /** The codes of a list in words for a short list, "1 Certification or 2 Recertification"; a long list is on the form. */
 const SHORT_LIST = 6;
 function codeHint(list: Record<string, string>): string {
   const all = Object.entries(list).map(([c, t]) => `${c} ${t}`);
   return all.length <= SHORT_LIST
-    ? `choose ${all.length > 1 ? `${all.slice(0, -1).join(', ')} or ${all.at(-1)}` : all[0]}.`
-    : 'choose a code from the list.';
+    ? `choose ${all.length > 1 ? `${all.slice(0, -1).join(", ")} or ${all.at(-1)}` : all[0]}.`
+    : "choose a code from the list.";
 }
 
 const isDollars = (v: unknown, min: number): v is Dollars =>
@@ -132,7 +132,7 @@ const isDollars = (v: unknown, min: number): v is Dollars =>
 const isWhole = (v: unknown, min: number, max: number): v is number =>
   Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= max;
 const isRealDay = (v: unknown): v is string => {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   try {
     parseYmd(v);
     return true;
@@ -142,43 +142,43 @@ const isRealDay = (v: unknown): v is string => {
 };
 
 /** One entry's check, with the message a reviewer reads when it fails. */
-function leaf(f: ScheduleField & {noZero?: boolean}): z.ZodType {
+function leaf(f: ScheduleField & { noZero?: boolean }): z.ZodType {
   const who = named(f);
   switch (f.kind) {
-    case 'date':
+    case "date":
       return z.custom<string>(isRealDay, {
         error: `${who}: enter a real date.`,
       });
-    case 'code': {
+    case "code": {
       const list = SCHEDULE_LISTS[f.list!];
       return z.custom<string>(
-        v => typeof v === 'string' && Object.hasOwn(list, v),
-        {error: `${who}: ${codeHint(list)}`},
+        (v) => typeof v === "string" && Object.hasOwn(list, v),
+        { error: `${who}: ${codeHint(list)}` },
       );
     }
-    case 'months':
+    case "months":
       return z.custom<number>(
-        v => isWhole(v, 1, SCHEDULE_VALUES.uncertifiedMonths),
+        (v) => isWhole(v, 1, SCHEDULE_VALUES.uncertifiedMonths),
         {
           error: `${who}: enter the number of months, from 1 to ${SCHEDULE_VALUES.uncertifiedMonths}. Enter ${SCHEDULE_VALUES.uncertifiedMonths} for a household that was not certified for the month.`,
         },
       );
-    case 'count':
-      return z.custom<number>(v => isWhole(v, 0, MAX_HOUSEHOLD_SIZE), {
+    case "count":
+      return z.custom<number>((v) => isWhole(v, 0, MAX_HOUSEHOLD_SIZE), {
         error: `${who}: enter a whole number from 0 to ${MAX_HOUSEHOLD_SIZE}. Enter 0 if the household was ineligible.`,
       });
-    case 'age':
-      return z.custom<number>(v => isWhole(v, 0, SCHEDULE_VALUES.ageCap), {
+    case "age":
+      return z.custom<number>((v) => isWhole(v, 0, SCHEDULE_VALUES.ageCap), {
         error: `${who}: enter a whole number from 0 to ${SCHEDULE_VALUES.ageCap}. Enter 0 for a child under 1 year and ${SCHEDULE_VALUES.ageCap} for anyone ${SCHEDULE_VALUES.ageCap} or older.`,
       });
-    case 'person':
-      return z.custom<number>(v => isWhole(v, 1, SCHEDULE_LIMITS.members), {
+    case "person":
+      return z.custom<number>((v) => isWhole(v, 1, SCHEDULE_LIMITS.members), {
         error: `${who}: enter a person number from 1 to ${SCHEDULE_LIMITS.members}.`,
       });
-    case 'dollars':
-    case 'resource': {
+    case "dollars":
+    case "resource": {
       const min = f.noZero ? 1 : 0;
-      return z.custom<Dollars>(v => isDollars(v, min), {
+      return z.custom<Dollars>((v) => isDollars(v, min), {
         error: f.noZero
           ? `${who}: enter whole dollars of 1 or more, or "${UNKNOWN}" if the cost is not known. Leave it blank if there is no cost. Do not enter zero.`
           : `${who}: enter whole dollars, or "${UNKNOWN}" if the amount is not known. Leave it blank if you have no information. Do not enter zero for no information.`,
@@ -188,28 +188,28 @@ function leaf(f: ScheduleField & {noZero?: boolean}): z.ZodType {
 }
 
 /** Item 58 takes no zero (the note before item 46, line 1309). */
-const NO_ZERO: readonly string[] = ['dependentCareCost'];
-const fieldShape = (fields: Record<string, ScheduleField>, required = '') =>
+const NO_ZERO: readonly string[] = ["dependentCareCost"];
+const fieldShape = (fields: Record<string, ScheduleField>, required = "") =>
   Object.fromEntries(
     Object.entries(fields).map(([k, f]) => {
-      const one = leaf({...f, noZero: NO_ZERO.includes(k)});
+      const one = leaf({ ...f, noZero: NO_ZERO.includes(k) });
       return [k, k === required ? one : one.optional()];
     }),
   );
-const memberSchema = z.strictObject(fieldShape(MEMBER_FIELDS, 'personNumber'));
+const memberSchema = z.strictObject(fieldShape(MEMBER_FIELDS, "personNumber"));
 const sourceSchema = z.strictObject({
   type: leaf({
     item: INCOME_SOURCE_FIELDS[0].type.item,
     label: INCOME_TYPE_LABEL,
-    kind: 'code',
-    list: 'incomeType',
-    preview: '',
+    kind: "code",
+    list: "incomeType",
+    preview: "",
   }).optional(),
   amount: leaf({
     item: INCOME_SOURCE_FIELDS[0].amount.item,
     label: INCOME_AMOUNT_LABEL,
-    kind: 'dollars',
-    preview: '',
+    kind: "dollars",
+    preview: "",
   }).optional(),
 });
 const incomeSchema = z.strictObject({
@@ -226,11 +226,11 @@ function crossChecks(s: Schedule, say: Check): void {
     s.adjustmentAmount !== undefined
   )
     say(
-      'Leave item 24 (amount of allotment adjustment) blank when item 23 is code 1, no adjustment.',
+      "Leave item 24 (amount of allotment adjustment) blank when item 23 is code 1, no adjustment.",
     );
   if (s.suaUsage === NO_UTILITIES && s.suaProration !== undefined)
     say(
-      'Leave item 44(b) (proration of the standard utility allowance) blank when item 44(a) is code 1.',
+      "Leave item 44(b) (proration of the standard utility allowance) blank when item 44(a) is code 1.",
     );
   const members = s.members ?? [];
   const income = s.income ?? [];
@@ -238,9 +238,9 @@ function crossChecks(s: Schedule, say: Check): void {
     say(
       `Section 4 takes up to ${SCHEDULE_LIMITS.members} people. Put the others on a paper page.`,
     );
-  const numbers = members.map(m => m.personNumber);
+  const numbers = members.map((m) => m.personNumber);
   if (new Set(numbers).size !== numbers.length)
-    say('Each person in section 4 needs a different person number (item 46).');
+    say("Each person in section 4 needs a different person number (item 46).");
   if (members.length && !numbers.includes(HEAD_PERSON))
     say(`Number the head of the household as person ${HEAD_PERSON} (item 46).`);
   for (const m of members) {
@@ -265,16 +265,16 @@ function crossChecks(s: Schedule, say: Check): void {
       );
   if (s.householdMembers === 0 && (members.length || income.length))
     say(
-      'Item 25 is 0, so the household was ineligible. Leave sections 4 and 5 empty.',
+      "Item 25 is 0, so the household was ineligible. Leave sections 4 and 5 empty.",
     );
   if (income.length > SCHEDULE_LIMITS.incomeMembers)
     say(
       `Section 5 takes income for up to ${SCHEDULE_LIMITS.incomeMembers} people. Put the others on a paper page.`,
     );
-  const incomeNumbers = income.map(i => i.personNumber);
+  const incomeNumbers = income.map((i) => i.personNumber);
   if (new Set(incomeNumbers).size !== incomeNumbers.length)
     say(
-      'Each person in section 5 can appear once. Put all of a person’s income on one line (item 59).',
+      "Each person in section 5 can appear once. Put all of a person’s income on one line (item 59).",
     );
   for (const i of income) {
     if (!numbers.includes(i.personNumber))
@@ -300,8 +300,8 @@ export const ScheduleSchema = z
     income: z.array(incomeSchema).optional(),
   })
   .superRefine((s, ctx) =>
-    crossChecks(s as Schedule, message =>
-      ctx.addIssue({code: 'custom', message}),
+    crossChecks(s as Schedule, (message) =>
+      ctx.addIssue({ code: "custom", message }),
     ),
   ) as unknown as z.ZodType<Schedule>;
 
@@ -349,8 +349,8 @@ export function scheduleProblems(
     ][]) {
       if (!inRange(itemNumber(f), REQUIRED_HOUSEHOLD_ITEMS)) continue;
       if (
-        key === 'adjustmentAmount' &&
-        !['2', '3'].includes(s.allotmentAdjustment ?? '')
+        key === "adjustmentAmount" &&
+        !["2", "3"].includes(s.allotmentAdjustment ?? "")
       )
         continue;
       if (s[key] === undefined)
@@ -376,8 +376,8 @@ export function scheduleProblems(
   // Item 48: once any member has a value, one member (person 1) must hold code 1. A disqualified or ineligible member must have a value (line 1302), unless item 7 already asks for every item 46 to 53 above.
   if (!sectionsSkipped(ctx.item8) && s.householdMembers !== 0) {
     if (
-      members.some(m => m.relationship !== undefined) &&
-      !members.some(m => m.relationship === HEAD_OF_HOUSEHOLD)
+      members.some((m) => m.relationship !== undefined) &&
+      !members.some((m) => m.relationship === HEAD_OF_HOUSEHOLD)
     )
       out.push(
         `Item 48: enter code ${HEAD_OF_HOUSEHOLD}, head of household, for person ${HEAD_PERSON}.`,
@@ -395,17 +395,17 @@ export function scheduleProblems(
           );
   }
   const eligible = members.filter(
-    m => m.participation === ELIGIBLE_MEMBER,
+    (m) => m.participation === ELIGIBLE_MEMBER,
   ).length;
   if (
     s.householdMembers !== undefined &&
     s.householdMembers > 0 &&
     members.length > 0 &&
-    members.every(m => m.participation !== undefined) &&
+    members.every((m) => m.participation !== undefined) &&
     eligible !== s.householdMembers
   )
     out.push(
-      `Item 25 is ${s.householdMembers}, but ${eligible} ${eligible === 1 ? 'person is' : 'people are'} coded 1 in item 47.`,
+      `Item 25 is ${s.householdMembers}, but ${eligible} ${eligible === 1 ? "person is" : "people are"} coded 1 in item 47.`,
     );
   return out;
 }
@@ -413,12 +413,12 @@ export function scheduleProblems(
 /** The value one item has in the case record preview. A blank is null. */
 function recordValue(f: ScheduleField, v: unknown): unknown {
   if (v === undefined) return null;
-  if (f.kind === 'code') return Number(v);
-  if (f.kind === 'resource')
+  if (f.kind === "code") return Number(v);
+  if (f.kind === "resource")
     return v === UNKNOWN
       ? SCHEDULE_VALUES.resourceUnknown
       : Math.min(v as number, SCHEDULE_VALUES.resourceOver);
-  if (f.kind === 'dollars' && v === UNKNOWN) return NINES;
+  if (f.kind === "dollars" && v === UNKNOWN) return NINES;
   return v;
 }
 
@@ -442,8 +442,8 @@ export function schedulePreview(
     item7_disposition:
       ctx.disposition === null ? null : Number(ctx.disposition),
     ...fromTable(HOUSEHOLD_FIELDS, s),
-    members: (s.members ?? []).map(m => fromTable(MEMBER_FIELDS, m)),
-    income: (s.income ?? []).map(i => ({
+    members: (s.members ?? []).map((m) => fromTable(MEMBER_FIELDS, m)),
+    income: (s.income ?? []).map((i) => ({
       [INCOME_PERSON_FIELD.preview]: i.personNumber,
       ...Object.fromEntries(
         INCOME_SOURCE_FIELDS.flatMap((f, n) => [

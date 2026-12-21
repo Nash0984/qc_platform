@@ -9,12 +9,12 @@
  * Data handled: Carries every API payload, including case data. The session is a same-origin cookie; the CSRF token and signed-in profile are held in memory only. Passkey credentials go straight to the server and are not stored.
  * Access: none - helper code; has()/hasAny() only read the permission list the server sent, and the server enforces access.
  */
-import {passkeyProblem} from './passkey_problem.js';
-import {clearCaseSearchMemory} from './case_search_memory.js';
-import type {PracticeSandboxRole} from '../../shared/practice.js';
+import { passkeyProblem } from "./passkey_problem.js";
+import { clearCaseSearchMemory } from "./case_search_memory.js";
+import type { PracticeSandboxRole } from "../../shared/practice.js";
 
 /** What /api/auth/me sends about the signed-in person. */
-export type JobFunction = 'reviewer' | 'supervisor' | 'qaLead';
+export type JobFunction = "reviewer" | "supervisor" | "qaLead";
 export interface Me {
   authenticated: boolean;
   practice?: boolean;
@@ -33,20 +33,20 @@ export interface Me {
   };
   recheck?: Recheck | null;
   keyOnly?: boolean;
-  notices?: {id: string; kind: string; message: string; createdAt: string}[];
+  notices?: { id: string; kind: string; message: string; createdAt: string }[];
   permissions?: string[];
   /** Agency-assigned work functions, separate from permission grants. */
   jobFunctions?: JobFunction[];
-  softwareOwner?: {enabled: boolean; soloApproval: boolean};
+  softwareOwner?: { enabled: boolean; soloApproval: boolean };
   pages?: PageView[];
   /** The role's start page kind and main menu page keys, or null when the role has no short menu. */
   menu?: {
-    start: 'director' | 'manager' | 'reviewer' | 'policy';
+    start: "director" | "manager" | "reviewer" | "policy";
     main: string[];
   } | null;
   stepUpValid?: boolean;
   /** Trusted OIDC provider that can perform a fresh step-up for this session. */
-  stepUpProvider?: {label: string; start: string} | null;
+  stepUpProvider?: { label: string; start: string } | null;
   /** The person signed in with a password an administrator set and must choose their own first. */
   mustChangePassword?: boolean;
   /** The agency's password rules (auth.password), sent while the person must choose a password. */
@@ -75,12 +75,12 @@ interface PublicConfig {
     languageAccessNotice?: string;
   };
   vocabulary: Record<string, string>;
-  stageMarks: {supervisory_review: number; cleared: number; released: number};
+  stageMarks: { supervisory_review: number; cleared: number; released: number };
   environment: string;
   callCenterEnabled: boolean;
-  providers: {id: string; label: string; type: 'oidc' | 'saml'}[];
+  providers: { id: string; label: string; type: "oidc" | "saml" }[];
   mfaMethods: string[];
-  localSignIn: 'off' | 'break_glass_only' | 'demo';
+  localSignIn: "off" | "break_glass_only" | "demo";
   ownerLocalSignIn?: boolean;
   practiceRegistration?: boolean;
   /** IANA time zone of the agency (accountManagement.workHours.timeZone). */
@@ -104,7 +104,10 @@ export interface Reference {
   FNS245: Record<string, Record<string, string>> & {
     /** FNS-245 items O and P: each element's name and the natures item P takes under it; `anyElement` natures apply to every element. */
     variance: {
-      element: Record<string, {name: string; natures: Record<string, string>}>;
+      element: Record<
+        string,
+        { name: string; natures: Record<string, string> }
+      >;
       anyElement: Record<string, string>;
     };
   };
@@ -112,7 +115,7 @@ export interface Reference {
   dispositionDays: number;
   dueSoonDays: number;
   processingDays: number;
-  figures: {inForce: number; unchecked: number};
+  figures: { inForce: number; unchecked: number };
   cites: Record<string, string>;
   /** The 7 CFR 275.12(d)(2) variance exclusions a finding may record: the rule record that holds each test, its plain name, its title and citation, and the questions to answer. */
   EXCLUSIONS: {
@@ -123,7 +126,7 @@ export interface Reference {
     questions: {
       fact: string;
       label: string;
-      kind: 'yes_no' | 'date' | 'text';
+      kind: "yes_no" | "date" | "text";
       /** The answers the agency setting allows, for a text question that names a rule change. */
       options?: string[];
     }[];
@@ -135,7 +138,7 @@ export interface Reference {
   /** The FNS-380-1 household schedule: code lists (items 11 and 21 to 60) by list name, the most members and income sources the form takes, and the form values the entries use. */
   SCHEDULE: {
     lists: Record<string, Record<string, string>>;
-    limits: {members: number; incomeMembers: number; incomeSources: number};
+    limits: { members: number; incomeMembers: number; incomeSources: number };
     values: {
       uncertifiedMonths: number;
       ageCap: number;
@@ -158,11 +161,11 @@ export const S: {
 /** A role's display name: the agency's own word for it when it has one, otherwise the role code made readable ("system_admin" becomes "System admin", "qa_vendor" becomes "QA vendor"). Use this everywhere a role is shown. */
 export const roleName = (r: string): string => {
   const own = S.pub?.vocabulary?.[r];
-  if (typeof own === 'string' && own) return own;
+  if (typeof own === "string" && own) return own;
   const t = r
-    .split('_')
-    .map(w => (['qc', 'qa', 'fna', 'iee'].includes(w) ? w.toUpperCase() : w))
-    .join(' ');
+    .split("_")
+    .map((w) => (["qc", "qa", "fna", "iee"].includes(w) ? w.toUpperCase() : w))
+    .join(" ");
   return t ? t[0].toUpperCase() + t.slice(1) : r;
 };
 /** A role's display name for the middle of a sentence: "Security manager" becomes "security manager"; a name such as "QC director" stays. */
@@ -184,18 +187,18 @@ export class ApiError extends Error {
 }
 
 /** The HTTP methods the API answers. A fixed list lets the compiler catch a call that passes the address where the method goes. */
-export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 const inflight = new Map<string, Promise<unknown>>();
 /** Revoke the application session before returning to the sign-in screen. */
 export async function signOut(): Promise<void> {
-  await api('POST', '/api/auth/logout', {});
+  await api("POST", "/api/auth/logout", {});
   clearCaseSearchMemory();
   S.me = null;
   S.csrf = null;
   S.ref = null;
   inflight.clear();
-  location.assign('/');
+  location.assign("/");
 }
 /** Concurrent identical GETs share one request (Shell, notifications and a page all ask for /api/cases at once). Any write clears the map. */
 export function api<T = unknown>(
@@ -203,7 +206,7 @@ export function api<T = unknown>(
   url: string,
   body?: unknown,
 ): Promise<T> {
-  if (method !== 'GET') {
+  if (method !== "GET") {
     inflight.clear();
     return request<T>(method, url, body);
   }
@@ -220,15 +223,15 @@ export function announceSignIn(
   url: string,
 ): void {
   // DE-7.4: the hourly check with the agency's sign-in is due. The page stays as it is so the person can copy unsaved work first.
-  if (status === 401 && error === 'reauth_required')
-    window.dispatchEvent(new Event('qc:reauth'));
+  if (status === 401 && error === "reauth_required")
+    window.dispatchEvent(new Event("qc:reauth"));
   else if (
     status === 401 &&
-    error !== 'step_up_required' &&
-    !url.startsWith('/api/auth/')
+    error !== "step_up_required" &&
+    !url.startsWith("/api/auth/")
   ) {
     clearCaseSearchMemory();
-    window.dispatchEvent(new Event('qc:signed-out'));
+    window.dispatchEvent(new Event("qc:signed-out"));
   }
 }
 async function request<T>(
@@ -238,14 +241,14 @@ async function request<T>(
 ): Promise<T> {
   const res = await fetch(url, {
     method,
-    credentials: 'same-origin',
+    credentials: "same-origin",
     headers: {
-      ...(body !== undefined ? {'content-type': 'application/json'} : {}),
-      ...(S.csrf && method !== 'GET' ? {'x-csrf-token': S.csrf} : {}),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(S.csrf && method !== "GET" ? { "x-csrf-token": S.csrf } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  let j: {message?: string; error?: string; detail?: unknown} | null = null;
+  let j: { message?: string; error?: string; detail?: unknown } | null = null;
   try {
     j = await res.json();
   } catch {
@@ -264,27 +267,27 @@ async function request<T>(
 /** Words for a failed request that came back without a message: never the raw HTTP status text. */
 const noMessage = (status: number): string =>
   status >= 500 || status === 0
-    ? 'The server did not answer.'
+    ? "The server did not answer."
     : status === 404
-      ? 'That item was not found.'
+      ? "That item was not found."
       : status === 403
-        ? 'You do not have access to this.'
-        : 'The server did not accept the request.';
+        ? "You do not have access to this."
+        : "The server did not accept the request.";
 
 /** Words for a failed action. Server messages pass through; a browser network failure (a TypeError such as "Failed to fetch") and anything without a message become plain words. */
 export const errText = (e: unknown): string =>
   e instanceof Error && e.message && !(e instanceof TypeError)
     ? e.message
-    : 'That did not save. Check your connection and try again. If it keeps happening, tell your supervisor.';
+    : "That did not save. Check your connection and try again. If it keeps happening, tell your supervisor.";
 
 /** Fetches a file the server builds (a PDF, say) and saves it. A refusal is thrown as an ApiError with the server's message, not shown as a broken page. */
 export async function saveFile(
   url: string,
   fallbackName: string,
 ): Promise<void> {
-  const res = await fetch(url, {credentials: 'same-origin'});
+  const res = await fetch(url, { credentials: "same-origin" });
   if (!res.ok) {
-    let j: {message?: string; error?: string} | null = null;
+    let j: { message?: string; error?: string } | null = null;
     try {
       j = await res.json();
     } catch {
@@ -298,14 +301,14 @@ export async function saveFile(
   }
   const name =
     /filename="([^"]+)"/.exec(
-      res.headers.get('content-disposition') ?? '',
+      res.headers.get("content-disposition") ?? "",
     )?.[1] ?? fallbackName;
   saveBlob(await res.blob(), name);
 }
 
 /** Hands the browser a file to save under the given name. */
 function saveBlob(b: Blob, name: string): void {
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = URL.createObjectURL(b);
   a.download = name;
   a.click();
@@ -313,8 +316,8 @@ function saveBlob(b: Blob, name: string): void {
 }
 
 /** Saves text the page already holds (a CSV report, the Federal upload file) as a file. */
-export const saveText = (text: string, name: string, type = 'text/plain') =>
-  saveBlob(new Blob([text], {type}), name);
+export const saveText = (text: string, name: string, type = "text/plain") =>
+  saveBlob(new Blob([text], { type }), name);
 
 /** The hourly check with the agency's sign-in (DE-7.4), as /api/auth/me reports it. Null for sessions that did not come from the agency's sign-in. */
 export interface Recheck {
@@ -337,17 +340,17 @@ export function recheckTrip(path?: string): boolean {
   if (!r) return false;
   // One tab takes the trip. The others share its new cookie, so they wait a few seconds and reload instead of starting a second trip.
   try {
-    const t = Number(localStorage.getItem('qc:recheck-trip') ?? 0);
+    const t = Number(localStorage.getItem("qc:recheck-trip") ?? 0);
     if (Date.now() - t < 20_000) {
       setTimeout(() => location.reload(), 5_000);
       return true;
     }
-    localStorage.setItem('qc:recheck-trip', String(Date.now()));
+    localStorage.setItem("qc:recheck-trip", String(Date.now()));
   } catch {
     /* no storage: take the trip */
   }
   location.assign(
-    `${r.start}?return=${encodeURIComponent(path ?? (location.hash.replace(/^#/, '') || '/'))}`,
+    `${r.start}?return=${encodeURIComponent(path ?? (location.hash.replace(/^#/, "") || "/"))}`,
   );
   return true;
 }
@@ -367,9 +370,9 @@ export const canOpen = (key: string) =>
 export const hasAny = (...p: string[]) => p.some(has);
 /** Money is whole cents everywhere in the API. This is where it becomes dollars for display: $1,183 with no cents, $1,183.50 with cents, so the lines of a sheet add up on screen. Keep it the same as `usd` in server/domain/lines.ts (the server cannot import this file: it needs the browser's types, so no test compares them). */
 export const money = (cents: number) =>
-  (cents < 0 ? '-' : '') +
-  '$' +
-  (Math.abs(cents || 0) / 100).toLocaleString('en-US', {
+  (cents < 0 ? "-" : "") +
+  "$" +
+  (Math.abs(cents || 0) / 100).toLocaleString("en-US", {
     minimumFractionDigits: (cents || 0) % 100 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   });
@@ -377,40 +380,40 @@ export const money = (cents: number) =>
 export function dollarsToCents(input: string): number | null {
   const parts = /^(\d+)(?:\.(\d{1,2}))?$/.exec(input.trim());
   if (!parts) return null;
-  const cents = Number(parts[1] + (parts[2] ?? '').padEnd(2, '0'));
+  const cents = Number(parts[1] + (parts[2] ?? "").padEnd(2, "0"));
   return Number.isSafeInteger(cents) ? cents : null;
 }
 /** The agency's time zone once the public settings have loaded; before then, this computer's own zone. */
 export const agencyZone = (): string | undefined => S.pub?.agencyTimeZone;
 /** A moment's date as YYYY-MM-DD in the agency's time zone, the same date the server uses, wherever the viewer sits. */
 export const todayYmd = (now: Date = new Date()): string =>
-  new Intl.DateTimeFormat('en-CA', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
+  new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
     timeZone: agencyZone(),
   }).format(now);
 /** A date for display, such as "Oct 23, 2026". A plain YYYY-MM-DD date is shown as written; a moment in time is shown on the agency's calendar. */
 export const fmtD = (d: string) =>
-  new Date(d).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: /^\d{4}-\d{2}-\d{2}$/.test(d) ? 'UTC' : agencyZone(),
+  new Date(d).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: /^\d{4}-\d{2}-\d{2}$/.test(d) ? "UTC" : agencyZone(),
   });
 /** "2026-05" becomes "May 2026". */
 export const fmtM = (m: string) =>
   /^\d{4}-\d{2}$/.test(m)
-    ? new Date(m + '-01T00:00:00Z').toLocaleDateString('en-US', {
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
+    ? new Date(m + "-01T00:00:00Z").toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
       })
     : m;
 /** Days from today on the agency's calendar to `iso`. */
 export const daysLeft = (iso: string) =>
   Math.round(
-    (+new Date(iso + 'T00:00:00Z') - +new Date(todayYmd() + 'T00:00:00Z')) /
+    (+new Date(iso + "T00:00:00Z") - +new Date(todayYmd() + "T00:00:00Z")) /
       864e5,
   );
 
@@ -472,13 +475,13 @@ export interface Analytics {
   postTransmissionOnly?: boolean;
   scope: string;
   unratedReviewsByMonth?: Record<string, number>;
-  byOffice: Record<string, {n: number; err: number; dollars: number}>;
-  byElem: Record<string, {n: number; dollars: number}>;
+  byOffice: Record<string, { n: number; err: number; dollars: number }>;
+  byElem: Record<string, { n: number; dollars: number }>;
   byMonth: Record<
     string,
-    {n: number; err: number; issued: number; dollars: number}
+    { n: number; err: number; issued: number; dollars: number }
   >;
-  byCause: Record<string, {party: string; n: number; dollars: number}>;
+  byCause: Record<string, { party: string; n: number; dollars: number }>;
 }
 /** A document on a case (/api/cases/:id/documents). */
 export interface CaseDocument {
@@ -500,12 +503,12 @@ export interface CaseDocument {
     contentHash: string;
     disposed: boolean;
     scanStatus:
-      | 'quarantined'
-      | 'pending'
-      | 'clean'
-      | 'infected'
-      | 'unavailable'
-      | 'failed';
+      | "quarantined"
+      | "pending"
+      | "clean"
+      | "infected"
+      | "unavailable"
+      | "failed";
     scanCompletedAt: string | null;
   }[];
 }
@@ -525,7 +528,7 @@ export interface ChecklistItem {
 }
 export interface Checklist {
   items: ChecklistItem[];
-  notInForce: {title: string}[];
+  notInForce: { title: string }[];
 }
 /** One open decision waiting in a queue (/api/hitl). */
 export interface HitlTask {
@@ -536,11 +539,11 @@ export interface HitlTask {
   reviewNo: string;
   caseNumber: string;
   office: string;
-  payload: {item8: number; amount: number; reopened?: string};
+  payload: { item8: number; amount: number; reopened?: string };
   createdAt: string;
   reviewerName?: string | null;
   due?: string;
-  caseType?: 'Active' | 'Negative';
+  caseType?: "Active" | "Negative";
   independentReviewRequired?: boolean;
 }
 /** Stage positions come from the server's named milestones, never from fixed numbers. */
@@ -548,10 +551,10 @@ export const marks = (): {
   supervisory_review: number;
   cleared: number;
   released: number;
-} => S.pub?.stageMarks ?? {supervisory_review: 4, cleared: 5, released: 6};
-export const isOpen = (c: {stage: number}) => c.stage < marks().cleared;
-export const isLate = (c: {due: string}) => daysLeft(c.due) < 0;
-export const isDueSoon = (c: {due: string}) => {
+} => S.pub?.stageMarks ?? { supervisory_review: 4, cleared: 5, released: 6 };
+export const isOpen = (c: { stage: number }) => c.stage < marks().cleared;
+export const isLate = (c: { due: string }) => daysLeft(c.due) < 0;
+export const isDueSoon = (c: { due: string }) => {
   const d = daysLeft(c.due);
   return d >= 0 && d <= dueSoonDays();
 };
@@ -568,45 +571,45 @@ export const supervisoryReviewQueue = <
   cases: Case[],
 ): T[] => {
   const own = new Set(
-    cases.filter(c => c.reviewerId === S.me?.user?.id).map(c => c.id),
+    cases.filter((c) => c.reviewerId === S.me?.user?.id).map((c) => c.id),
   );
   return tasks.filter(
-    t =>
-      t.gate === 'HG-3' &&
+    (t) =>
+      t.gate === "HG-3" &&
       !(t.independentReviewRequired ?? (t.caseId && own.has(t.caseId))),
   );
 };
 
 const b2b = (s: string) => {
-  s = s.replace(/-/g, '+').replace(/_/g, '/');
-  const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4));
-  return Uint8Array.from(bin, c => c.charCodeAt(0)).buffer;
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(s + "=".repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0)).buffer;
 };
 const buf2b = (b: ArrayBuffer) => {
   let s = btoa(String.fromCharCode(...new Uint8Array(b)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
-  while (s.endsWith('=')) s = s.slice(0, -1);
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+  while (s.endsWith("=")) s = s.slice(0, -1);
   return s;
 };
 
 export async function passkeyRegister(label: string) {
   const o = await api<{
     challenge: string | ArrayBuffer;
-    user: {id: string | ArrayBuffer};
-    excludeCredentials?: {id: string | ArrayBuffer}[];
-  }>('POST', '/api/auth/webauthn/register/options', {});
+    user: { id: string | ArrayBuffer };
+    excludeCredentials?: { id: string | ArrayBuffer }[];
+  }>("POST", "/api/auth/webauthn/register/options", {});
   o.challenge = b2b(o.challenge as string);
   o.user.id = b2b(o.user.id as string);
-  (o.excludeCredentials ?? []).forEach(c => (c.id = b2b(c.id as string)));
+  (o.excludeCredentials ?? []).forEach((c) => (c.id = b2b(c.id as string)));
   const c = (await navigator.credentials
-    .create({publicKey: o as unknown as PublicKeyCredentialCreationOptions})
+    .create({ publicKey: o as unknown as PublicKeyCredentialCreationOptions })
     .catch((e: unknown) => {
       throw passkeyProblem(
         e,
-        typeof window !== 'undefined' && window.self !== window.top,
+        typeof window !== "undefined" && window.self !== window.top,
       );
-    })) as PublicKeyCredential & {response: AuthenticatorAttestationResponse};
+    })) as PublicKeyCredential & { response: AuthenticatorAttestationResponse };
   const r = {
     id: c.id,
     rawId: buf2b(c.rawId),
@@ -618,26 +621,26 @@ export async function passkeyRegister(label: string) {
       transports: c.response.getTransports?.() ?? [],
     },
   };
-  await api('POST', '/api/auth/webauthn/register/verify', {
+  await api("POST", "/api/auth/webauthn/register/verify", {
     response: r,
     label,
   });
 }
-export async function passkeyAuth(purpose: 'login' | 'stepup') {
+export async function passkeyAuth(purpose: "login" | "stepup") {
   const o = await api<{
     challenge: string | ArrayBuffer;
-    allowCredentials?: {id: string | ArrayBuffer}[];
-  }>('POST', '/api/auth/webauthn/auth/options', {});
+    allowCredentials?: { id: string | ArrayBuffer }[];
+  }>("POST", "/api/auth/webauthn/auth/options", {});
   o.challenge = b2b(o.challenge as string);
-  (o.allowCredentials ?? []).forEach(c => (c.id = b2b(c.id as string)));
+  (o.allowCredentials ?? []).forEach((c) => (c.id = b2b(c.id as string)));
   const c = (await navigator.credentials
-    .get({publicKey: o as unknown as PublicKeyCredentialRequestOptions})
+    .get({ publicKey: o as unknown as PublicKeyCredentialRequestOptions })
     .catch((e: unknown) => {
       throw passkeyProblem(
         e,
-        typeof window !== 'undefined' && window.self !== window.top,
+        typeof window !== "undefined" && window.self !== window.top,
       );
-    })) as PublicKeyCredential & {response: AuthenticatorAssertionResponse};
+    })) as PublicKeyCredential & { response: AuthenticatorAssertionResponse };
   const r = {
     id: c.id,
     rawId: buf2b(c.rawId),
@@ -652,17 +655,17 @@ export async function passkeyAuth(purpose: 'login' | 'stepup') {
         : undefined,
     },
   };
-  await api('POST', '/api/auth/webauthn/auth/verify', {response: r, purpose});
+  await api("POST", "/api/auth/webauthn/auth/verify", { response: r, purpose });
 }
 
 export async function loadMe() {
-  const me = await api<Me>('GET', '/api/auth/me');
+  const me = await api<Me>("GET", "/api/auth/me");
   if (me.csrf) S.csrf = me.csrf;
   S.me = me.authenticated ? me : null;
   return me;
 }
 export async function loadContext() {
-  S.pub = await api<PublicConfig>('GET', '/api/config/public');
-  if (S.me?.stage === 'full')
-    S.ref = await api<Reference>('GET', '/api/reference');
+  S.pub = await api<PublicConfig>("GET", "/api/config/public");
+  if (S.me?.stage === "full")
+    S.ref = await api<Reference>("GET", "/api/reference");
 }

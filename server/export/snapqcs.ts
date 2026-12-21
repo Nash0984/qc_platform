@@ -18,7 +18,7 @@
  * One file = one case type, one fiscal year, one state. Escapes: \n newline, \{ brace, \\ backslash.
  * UNVERIFIED: exact line layout, date format and code lists. Validate against a SNAP-QCS test upload before any real submission.
  */
-import {DISP_CODES, DISP_COMPLETE, DISP_WORDS} from '../domain/codes.js';
+import { DISP_CODES, DISP_COMPLETE, DISP_WORDS } from "../domain/codes.js";
 
 export interface ExportCase {
   reviewNo: string;
@@ -41,33 +41,33 @@ export interface ExportCase {
 }
 
 const FIELD_MAX: Record<string, number> = {
-  '380.A.CaseNumber': 10,
-  '380.A.LAC': 3,
-  '380.A.SampleMonth': 6,
-  '380.A.Reviewer': 50,
-  '380.A.Supervisor': 50,
-  '380.A.AssignedDate': 10,
-  '380.A.CompletedDate': 10,
-  '380.A.ClearedDate': 10,
-  '380.D.Disposition': 1,
-  '380.D.Finding': 1,
-  '380.D.Allotment': 4,
-  '380.D.ErrorAmount': 4,
+  "380.A.CaseNumber": 10,
+  "380.A.LAC": 3,
+  "380.A.SampleMonth": 6,
+  "380.A.Reviewer": 50,
+  "380.A.Supervisor": 50,
+  "380.A.AssignedDate": 10,
+  "380.A.CompletedDate": 10,
+  "380.A.ClearedDate": 10,
+  "380.D.Disposition": 1,
+  "380.D.Finding": 1,
+  "380.D.Allotment": 4,
+  "380.D.ErrorAmount": 4,
 };
 
 /** Free-text fields checked against FIELD_MAX before any file is built, with the words used in the error. */
 const TEXT_FIELDS: [keyof ExportCase, string, string][] = [
-  ['caseNumber', '380.A.CaseNumber', 'case number'],
-  ['lac', '380.A.LAC', 'local agency code'],
-  ['reviewer', '380.A.Reviewer', 'reviewer staff reference number'],
-  ['supervisor', '380.A.Supervisor', 'supervisor staff reference number'],
+  ["caseNumber", "380.A.CaseNumber", "case number"],
+  ["lac", "380.A.LAC", "local agency code"],
+  ["reviewer", "380.A.Reviewer", "reviewer staff reference number"],
+  ["supervisor", "380.A.Supervisor", "supervisor staff reference number"],
 ];
 
 export function esc(v: string) {
-  return v.replace(/\\/g, '\\\\').replace(/\{/g, '\\{').replace(/\n/g, '\\n');
+  return v.replace(/\\/g, "\\\\").replace(/\{/g, "\\{").replace(/\n/g, "\\n");
 }
 export const mdy = (iso: string) =>
-  iso ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}` : '';
+  iso ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}` : "";
 
 /** FNS-380-1 item 7: items 8 and 10 are entered for a complete review only. */
 function dispositionProblems(c: ExportCase): string[] {
@@ -88,7 +88,7 @@ function dispositionProblems(c: ExportCase): string[] {
 function textProblems(c: ExportCase): string[] {
   return TEXT_FIELDS.flatMap(([key, id, name]) => {
     const v = c[key];
-    return typeof v === 'string' && v.length > FIELD_MAX[id]
+    return typeof v === "string" && v.length > FIELD_MAX[id]
       ? [
           `Review ${c.reviewNo}: ${name} is longer than ${FIELD_MAX[id]} characters`,
         ]
@@ -124,8 +124,8 @@ export function validateExport(
 ): string[] {
   const errs: string[] = [];
   if (!/^\d{2}$/.test(jurisdictionFips))
-    errs.push('Jurisdiction FIPS code must be two digits');
-  if (!(fy >= 2000 && fy <= 2100)) errs.push('Fiscal year is invalid');
+    errs.push("Jurisdiction FIPS code must be two digits");
+  if (!(fy >= 2000 && fy <= 2100)) errs.push("Fiscal year is invalid");
   const seen = new Set<string>();
   for (const c of cases) errs.push(...caseProblems(c, seen));
   return errs;
@@ -133,26 +133,26 @@ export function validateExport(
 
 /** A missing number is left out of the file: items 8 and 10 for a review that is not complete. */
 const optional = (n: number | null) =>
-  n === null ? '' : String(Math.round(n));
+  n === null ? "" : String(Math.round(n));
 
 /** The field lines for one case. An empty value is left out; a value longer than its field stops the file. */
 function caseLines(c: ExportCase): string[] {
   const f: [string, string][] = [
-    ['380.A.CaseNumber', c.caseNumber],
-    ['380.A.LAC', c.lac],
-    ['380.A.SampleMonth', c.sampleMonth],
-    ['380.A.Reviewer', c.reviewer],
-    ['380.A.AssignedDate', mdy(c.assignedDate)],
-    ['380.A.CompletedDate', mdy(c.completedDate)],
-    ['380.A.Supervisor', c.supervisor],
-    ['380.A.ClearedDate', mdy(c.clearedDate)],
-    ['380.D.Disposition', c.disposition],
-    ['380.D.Finding', optional(c.item8)],
-    ['380.D.Allotment', String(Math.round(c.allotment))],
-    ['380.D.ErrorAmount', optional(c.errorAmount)],
+    ["380.A.CaseNumber", c.caseNumber],
+    ["380.A.LAC", c.lac],
+    ["380.A.SampleMonth", c.sampleMonth],
+    ["380.A.Reviewer", c.reviewer],
+    ["380.A.AssignedDate", mdy(c.assignedDate)],
+    ["380.A.CompletedDate", mdy(c.completedDate)],
+    ["380.A.Supervisor", c.supervisor],
+    ["380.A.ClearedDate", mdy(c.clearedDate)],
+    ["380.D.Disposition", c.disposition],
+    ["380.D.Finding", optional(c.item8)],
+    ["380.D.Allotment", String(Math.round(c.allotment))],
+    ["380.D.ErrorAmount", optional(c.errorAmount)],
   ];
   return f.flatMap(([id, v]) => {
-    if (v === null || v === undefined || v === '') return [];
+    if (v === null || v === undefined || v === "") return [];
     if (v.length > (FIELD_MAX[id] ?? 7000))
       throw new Error(
         `Review ${c.reviewNo}: ${id} exceeds ${FIELD_MAX[id]} characters`,
@@ -164,18 +164,18 @@ function caseLines(c: ExportCase): string[] {
 export function buildUpload(
   cases: ExportCase[],
   o: {
-    caseType: 'Active';
+    caseType: "Active";
     fy: number;
     jurisdictionFips: string;
     jurisdictionName: string;
   },
 ): string {
   const errs = validateExport(cases, o.fy, o.jurisdictionFips);
-  if (errs.length) throw new Error('Export blocked:\n' + errs.join('\n'));
-  const lines: string[] = ['$Active'];
+  if (errs.length) throw new Error("Export blocked:\n" + errs.join("\n"));
+  const lines: string[] = ["$Active"];
   for (const c of cases) lines.push(c.reviewNo, ...caseLines(c));
   lines.push(
     `$TRAIL$${o.fy}$${o.jurisdictionFips}$${o.jurisdictionName}$${cases.length}`,
   );
-  return lines.join('\n') + '\n';
+  return lines.join("\n") + "\n";
 }

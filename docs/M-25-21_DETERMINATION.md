@@ -1,5 +1,5 @@
 ---
-description: 'Sets out whether the extra check list is a high-impact use of AI under OMB memorandum M-25-21. Gives the proposed answer and the practices in place.'
+description: "Sets out whether the extra check list is a high-impact use of AI under OMB memorandum M-25-21. Gives the proposed answer and the practices in place."
 ---
 
 # OMB M-25-21 determination for the extra check list

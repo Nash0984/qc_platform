@@ -9,11 +9,11 @@
  * Data handled: Proposer names and change reasons; no personal data.
  * Access: config:read or param:propose (the tab is shown only with one).
  */
-import {useState} from 'react';
-import {fmtD, has} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Chip, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
-import {Button} from '@/components/ui/button';
+import { useState } from "react";
+import { fmtD, has } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Chip, Empty, ErrorBox, Loading, Panel } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -21,11 +21,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle_group';
-import {ChangeReview} from './change_review';
-import {CHANGE_TONE, STATUS_WORDS, type RuleChangeRow} from './rule_display';
-import {RuleBundleImport} from './rule_bundle_import';
+} from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle_group";
+import { ChangeReview } from "./change_review";
+import { CHANGE_TONE, STATUS_WORDS, type RuleChangeRow } from "./rule_display";
+import { RuleBundleImport } from "./rule_bundle_import";
 
 /** "waiting for a decision", "approved": the status inside a sentence. */
 const inSentenceStatus = (s: string) => (STATUS_WORDS[s] ?? s).toLowerCase();
@@ -38,23 +38,23 @@ export function ChangesTab({
   onChanged: () => void;
   focus?: string | null;
 }) {
-  const [status, setStatus] = useState('proposed');
+  const [status, setStatus] = useState("proposed");
   const open = focus ?? null;
   const [importOpen, setImportOpen] = useState(false);
-  const {data, error, loading, reload} = useApi<RuleChangeRow[]>(
+  const { data, error, loading, reload } = useApi<RuleChangeRow[]>(
     `/api/rule-changes?status=${status}`,
   );
   const setOpen = (id: string | null) => {
-    const [path, rawQuery] = location.hash.split('?');
-    const params = new URLSearchParams(rawQuery ?? '');
+    const [path, rawQuery] = location.hash.split("?");
+    const params = new URLSearchParams(rawQuery ?? "");
     if (id) {
-      params.set('tab', 'changes');
-      params.set('change', id);
+      params.set("tab", "changes");
+      params.set("change", id);
     } else {
-      params.delete('change');
+      params.delete("change");
     }
-    history.pushState(null, '', `${path}${params.size ? `?${params}` : ''}`);
-    window.dispatchEvent(new Event('qc:tab'));
+    history.pushState(null, "", `${path}${params.size ? `?${params}` : ""}`);
+    window.dispatchEvent(new Event("qc:tab"));
   };
   return (
     <>
@@ -64,16 +64,16 @@ export function ChangesTab({
           variant="outline"
           className="flex-wrap"
           value={status}
-          onValueChange={v => v && setStatus(v)}
+          onValueChange={(v) => v && setStatus(v)}
           aria-label="Status"
         >
-          {['proposed', 'approved', 'rejected', 'withdrawn'].map(s => (
+          {["proposed", "approved", "rejected", "withdrawn"].map((s) => (
             <ToggleGroupItem key={s} value={s}>
               {STATUS_WORDS[s]}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {has('param:propose') && (
+        {has("param:propose") && (
           <Button onClick={() => setImportOpen(true)}>
             Upload rule bundle
           </Button>
@@ -101,14 +101,14 @@ export function ChangesTab({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.map(c => (
+                {data.map((c) => (
                   <TableRow
                     key={c.id}
                     className="cursor-pointer"
                     tabIndex={0}
                     onClick={() => setOpen(c.id)}
-                    onKeyDown={e =>
-                      (e.key === 'Enter' || e.key === ' ') &&
+                    onKeyDown={(e) =>
+                      (e.key === "Enter" || e.key === " ") &&
                       (e.preventDefault(), setOpen(c.id))
                     }
                   >
@@ -119,9 +119,10 @@ export function ChangesTab({
                       </div>
                     </TableCell>
                     <TableCell className="text-sm">
-                      {c.kind === 'new'
-                        ? 'New version'
-                        : c.changes.map(d => d.field).join(', ') || 'Revision'}
+                      {c.kind === "new"
+                        ? "New version"
+                        : c.changes.map((d) => d.field).join(", ") ||
+                          "Revision"}
                       <div
                         className="max-w-xs truncate text-xs text-muted-foreground"
                         title={c.reason}

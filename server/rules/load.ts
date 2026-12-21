@@ -9,15 +9,15 @@
  * Data handled: none - rule records only.
  * Access: none - reads local files.
  */
-import {RuleSet} from './ruleset.js';
-import {readRuleFiles} from './store.js';
-import {assertSnippetsIntact} from './integrity.js';
-import {deliveredJurisdictions} from './jurisdictions.js';
-import type {RuleRecord} from './types.js';
+import { RuleSet } from "./ruleset.js";
+import { readRuleFiles } from "./store.js";
+import { assertSnippetsIntact } from "./integrity.js";
+import { deliveredJurisdictions } from "./jurisdictions.js";
+import type { RuleRecord } from "./types.js";
 
 /** Every rule in settings/rules/*.json. Reading source records here never writes database rows. */
 export function loadRuleFiles(dir?: URL): RuleRecord[] {
-  const rules = readRuleFiles(dir).map(x => x.rule);
+  const rules = readRuleFiles(dir).map((x) => x.rule);
   assertSnippetsIntact(rules);
   return rules;
 }

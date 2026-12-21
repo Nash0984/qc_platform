@@ -8,21 +8,21 @@
  * Data handled: extracted identifiers, hashes, source provenance, and workbook structure; no policy content is executed or approved.
  * Access: receives data from the protected Rules inventory endpoint.
  */
-import {useMemo, useState} from 'react';
-import {Chip, Empty} from '@/components/app/bits';
-import {HistoricalDatabaseSchema} from './source_inventory_database_schema';
-import {InventoryTerm} from './source_inventory_glossary';
-import {SourceInventoryAssetDetail} from './source_inventory_asset_detail';
-import {fileUrl} from './source_links';
-import type {Inventory} from './source_inventory_types';
+import { useMemo, useState } from "react";
+import { Chip, Empty } from "@/components/app/bits";
+import { HistoricalDatabaseSchema } from "./source_inventory_database_schema";
+import { InventoryTerm } from "./source_inventory_glossary";
+import { SourceInventoryAssetDetail } from "./source_inventory_asset_detail";
+import { fileUrl } from "./source_links";
+import type { Inventory } from "./source_inventory_types";
 
 const readable = (value: string) =>
-  value.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  value.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
 const count = (value: number | null | undefined) =>
-  value === null || value === undefined ? 'Unknown' : value.toLocaleString();
+  value === null || value === undefined ? "Unknown" : value.toLocaleString();
 const dateOrUnknown = (value: string | null | undefined) =>
-  value === null || value === undefined || value.trim() === ''
-    ? 'Unknown'
+  value === null || value === undefined || value.trim() === ""
+    ? "Unknown"
     : value;
 
 function PageControls({
@@ -99,13 +99,13 @@ function SourceInventoryAssetsContent({
   const [programPage, setProgramPage] = useState(0);
   const [canonicalPage, setCanonicalPage] = useState(0);
   const [supplementPage, setSupplementPage] = useState(0);
-  const [supplementKind, setSupplementKind] = useState('all');
+  const [supplementKind, setSupplementKind] = useState("all");
   const [workbookPage, setWorkbookPage] = useState(0);
   const [capturePage, setCapturePage] = useState(0);
 
   const programs = useMemo(
     () =>
-      data.captured.byProgram.filter(item =>
+      data.captured.byProgram.filter((item) =>
         [
           item.program,
           item.occurrences,
@@ -113,7 +113,7 @@ function SourceInventoryAssetsContent({
           item.jurisdictions,
           item.undated,
         ]
-          .join(' ')
+          .join(" ")
           .toLowerCase()
           .includes(needle),
       ),
@@ -121,21 +121,21 @@ function SourceInventoryAssetsContent({
   );
   const canonicalPrograms = useMemo(
     () =>
-      data.captured.canonicalByProgram.filter(item =>
+      data.captured.canonicalByProgram.filter((item) =>
         [
           item.canonicalProgram,
           item.mappingStatus,
           item.occurrences,
           item.distinctPayloads,
-          item.rawAliases.join(' '),
-          item.jurisdictions.join(' '),
-          item.effectivePeriods.join(' '),
-          item.taxYears.join(' '),
-          Object.keys(item.ruleShapes).join(' '),
+          item.rawAliases.join(" "),
+          item.jurisdictions.join(" "),
+          item.effectivePeriods.join(" "),
+          item.taxYears.join(" "),
+          Object.keys(item.ruleShapes).join(" "),
           item.installedRecords,
           item.exactInstalledPayloadMatches,
         ]
-          .join(' ')
+          .join(" ")
           .toLowerCase()
           .includes(needle),
       ),
@@ -144,25 +144,25 @@ function SourceInventoryAssetsContent({
   const supplemental = useMemo(
     () =>
       data.supplemental.records.filter(
-        item =>
-          (supplementKind === 'all' || item.kind === supplementKind) &&
+        (item) =>
+          (supplementKind === "all" || item.kind === supplementKind) &&
           [
             item.kind,
             item.name,
             item.representation,
-            item.programNamespace ?? '',
-            item.jurisdiction ?? '',
-            item.effectiveFrom ?? '',
-            item.effectiveTo ?? '',
-            item.sourceStatus ?? '',
-            item.sourceDatabase ?? '',
+            item.programNamespace ?? "",
+            item.jurisdiction ?? "",
+            item.effectiveFrom ?? "",
+            item.effectiveTo ?? "",
+            item.sourceStatus ?? "",
+            item.sourceDatabase ?? "",
             item.sourceId,
             item.locator,
             item.jsonPointer,
             item.contentSha256,
             item.inspection,
           ]
-            .join(' ')
+            .join(" ")
             .toLowerCase()
             .includes(needle),
       ),
@@ -171,8 +171,10 @@ function SourceInventoryAssetsContent({
   const workbookSheets = useMemo(
     () =>
       (data.workbookCapture?.workbooks ?? [])
-        .flatMap(workbook => workbook.sheets.map(sheet => ({workbook, sheet})))
-        .filter(({workbook, sheet}) =>
+        .flatMap((workbook) =>
+          workbook.sheets.map((sheet) => ({ workbook, sheet })),
+        )
+        .filter(({ workbook, sheet }) =>
           [
             workbook.name,
             workbook.sha256,
@@ -184,7 +186,7 @@ function SourceInventoryAssetsContent({
             sheet.cells,
             sheet.formulaCells,
           ]
-            .join(' ')
+            .join(" ")
             .toLowerCase()
             .includes(needle),
         ),
@@ -192,7 +194,7 @@ function SourceInventoryAssetsContent({
   );
   const captures = useMemo(
     () =>
-      data.sourceCaptures.filter(capture =>
+      data.sourceCaptures.filter((capture) =>
         [
           capture.locator,
           capture.repository,
@@ -200,9 +202,9 @@ function SourceInventoryAssetsContent({
           capture.path,
           capture.blobSha,
           capture.sha256,
-          capture.bytes ?? '',
+          capture.bytes ?? "",
         ]
-          .join(' ')
+          .join(" ")
           .toLowerCase()
           .includes(needle),
       ),
@@ -236,27 +238,27 @@ function SourceInventoryAssetsContent({
         </div>
         {canonicalRows.length ? (
           <ul className="divide-y border-y">
-            {canonicalRows.map(item => (
+            {canonicalRows.map((item) => (
               <li key={item.canonicalProgram} className="space-y-2 py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h4 className="font-semibold">{item.canonicalProgram}</h4>
-                  <Chip tone={item.mappingStatus === 'mapped' ? 'ok' : 'warn'}>
-                    {item.mappingStatus === 'mapped'
-                      ? 'Alias mapped'
-                      : 'Unresolved'}
+                  <Chip tone={item.mappingStatus === "mapped" ? "ok" : "warn"}>
+                    {item.mappingStatus === "mapped"
+                      ? "Alias mapped"
+                      : "Unresolved"}
                   </Chip>
                 </div>
                 <p className="text-sm">
-                  {count(item.occurrences)} source occurrences ·{' '}
+                  {count(item.occurrences)} source occurrences ·{" "}
                   {count(item.distinctPayloads)} distinct record payload hashes
-                  · {count(item.installedRecords)} installed runtime records ·{' '}
+                  · {count(item.installedRecords)} installed runtime records ·{" "}
                   {count(item.exactInstalledPayloadMatches)} exact payload
                   matches
                 </p>
                 <p className="text-sm">
-                  {count(item.jurisdictions.length)} jurisdiction labels ·{' '}
+                  {count(item.jurisdictions.length)} jurisdiction labels ·{" "}
                   {count(item.effectivePeriods.length)} effective-period labels
-                  · {count(item.taxYears.length)} tax-year labels ·{' '}
+                  · {count(item.taxYears.length)} tax-year labels ·{" "}
                   {count(Object.keys(item.ruleShapes).length)} source shapes
                 </p>
                 <details className="text-sm">
@@ -264,23 +266,23 @@ function SourceInventoryAssetsContent({
                     View retained aliases and shape counts
                   </summary>
                   <p className="mt-2 break-words">
-                    Original labels: {item.rawAliases.join(', ') || 'none'}
+                    Original labels: {item.rawAliases.join(", ") || "none"}
                   </p>
                   <p className="mt-1 break-words">
-                    Source shapes:{' '}
+                    Source shapes:{" "}
                     {Object.entries(item.ruleShapes)
                       .map(([shape, total]) => `${shape} (${count(total)})`)
-                      .join(', ') || 'none'}
+                      .join(", ") || "none"}
                   </p>
                   <p className="mt-1 break-words">
-                    Installed shapes:{' '}
+                    Installed shapes:{" "}
                     {Object.entries(item.installedRuleShapes)
                       .map(([shape, total]) => `${shape} (${count(total)})`)
-                      .join(', ') || 'none'}
+                      .join(", ") || "none"}
                   </p>
                   <p className="mt-1 break-words">
-                    Installed record IDs:{' '}
-                    {item.installedRuleIds.join(', ') || 'none'}
+                    Installed record IDs:{" "}
+                    {item.installedRuleIds.join(", ") || "none"}
                   </p>
                 </details>
               </li>
@@ -289,8 +291,8 @@ function SourceInventoryAssetsContent({
         ) : (
           <Empty>
             {needle
-              ? 'No canonical program families match this search.'
-              : 'No canonical program-family summary was reported.'}
+              ? "No canonical program families match this search."
+              : "No canonical program-family summary was reported."}
           </Empty>
         )}
         <PageControls
@@ -317,7 +319,7 @@ function SourceInventoryAssetsContent({
         </div>
         {programRows.length ? (
           <ul className="divide-y border-y">
-            {programRows.map(item => (
+            {programRows.map((item) => (
               <li
                 key={item.program}
                 className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-[minmax(10rem,1fr)_repeat(4,minmax(6rem,auto))] sm:items-center"
@@ -332,23 +334,23 @@ function SourceInventoryAssetsContent({
                 <p className="text-sm">
                   <span className="font-semibold">
                     {count(item.occurrences)}
-                  </span>{' '}
+                  </span>{" "}
                   occurrences
                 </p>
                 <p className="text-sm">
                   <span className="font-semibold">
                     {count(item.distinctPayloads)}
-                  </span>{' '}
+                  </span>{" "}
                   distinct payloads
                 </p>
                 <p className="text-sm">
                   <span className="font-semibold">
                     {count(item.jurisdictions)}
-                  </span>{' '}
+                  </span>{" "}
                   jurisdiction codes
                 </p>
                 <p className="text-sm">
-                  <span className="font-semibold">{count(item.undated)}</span>{' '}
+                  <span className="font-semibold">{count(item.undated)}</span>{" "}
                   with no effective start date
                 </p>
               </li>
@@ -357,8 +359,8 @@ function SourceInventoryAssetsContent({
         ) : (
           <Empty>
             {needle
-              ? 'No captured program codes match this search.'
-              : 'No captured program-code summary was reported.'}
+              ? "No captured program codes match this search."
+              : "No captured program-code summary was reported."}
           </Empty>
         )}
         <PageControls
@@ -388,11 +390,11 @@ function SourceInventoryAssetsContent({
             {count(data.supplemental.totalOccurrences)} extracted occurrences
             {Object.keys(data.supplemental.byKind).length > 0 && (
               <>
-                {' '}
-                ·{' '}
+                {" "}
+                ·{" "}
                 {Object.entries(data.supplemental.byKind)
                   .map(([kind, total]) => `${readable(kind)}: ${count(total)}`)
-                  .join(' · ')}
+                  .join(" · ")}
               </>
             )}
           </p>
@@ -406,7 +408,7 @@ function SourceInventoryAssetsContent({
             id="supplement-kind"
             value={supplementKind}
             className="block min-h-11 w-full rounded border bg-background px-3 py-2 text-base sm:max-w-sm"
-            onChange={event => {
+            onChange={(event) => {
               setSupplementKind(event.target.value);
               setSupplementPage(0);
             }}
@@ -414,7 +416,7 @@ function SourceInventoryAssetsContent({
             <option value="all">All asset types</option>
             {Object.keys(data.supplemental.byKind)
               .sort((a, b) => a.localeCompare(b))
-              .map(kind => (
+              .map((kind) => (
                 <option key={kind} value={kind}>
                   {readable(kind)}
                 </option>
@@ -423,7 +425,7 @@ function SourceInventoryAssetsContent({
         </label>
         {supplementRows.length ? (
           <ul className="space-y-3">
-            {supplementRows.map(item => (
+            {supplementRows.map((item) => (
               <li
                 key={item.occurrenceId}
                 className="min-w-0 rounded border p-3 sm:p-4"
@@ -437,8 +439,8 @@ function SourceInventoryAssetsContent({
                         value={item.kind}
                         displayValue={readable(item.kind)}
                         glossary={data.glossary}
-                      />{' '}
-                      ·{' '}
+                      />{" "}
+                      ·{" "}
                       <InventoryTerm
                         termKey={item.termKeys.representation}
                         value={item.representation}
@@ -460,7 +462,7 @@ function SourceInventoryAssetsContent({
                           glossary={data.glossary}
                         />
                       ) : (
-                        'Unknown'
+                        "Unknown"
                       )}
                     </dd>
                   </div>
@@ -474,7 +476,7 @@ function SourceInventoryAssetsContent({
                           glossary={data.glossary}
                         />
                       ) : (
-                        'Unknown'
+                        "Unknown"
                       )}
                     </dd>
                   </div>
@@ -488,21 +490,21 @@ function SourceInventoryAssetsContent({
                           glossary={data.glossary}
                         />
                       ) : (
-                        'Unknown'
-                      )}{' '}
+                        "Unknown"
+                      )}{" "}
                       — not current approval
                     </dd>
                   </div>
                   <div>
                     <dt className="font-semibold">Source database</dt>
                     <dd className="break-words">
-                      {item.sourceDatabase ?? 'Unknown'}
+                      {item.sourceDatabase ?? "Unknown"}
                     </dd>
                   </div>
                   <div>
                     <dt className="font-semibold">Effective period</dt>
                     <dd>
-                      {dateOrUnknown(item.effectiveFrom)} through{' '}
+                      {dateOrUnknown(item.effectiveFrom)} through{" "}
                       {dateOrUnknown(item.effectiveTo)}
                     </dd>
                   </div>
@@ -537,8 +539,8 @@ function SourceInventoryAssetsContent({
         ) : (
           <Empty>
             {needle
-              ? 'No supplemental assets match this search.'
-              : 'No supplemental asset occurrences were extracted; absence does not establish absence of policy data.'}
+              ? "No supplemental assets match this search."
+              : "No supplemental asset occurrences were extracted; absence does not establish absence of policy data."}
           </Empty>
         )}
         <PageControls
@@ -560,14 +562,14 @@ function SourceInventoryAssetsContent({
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {data.workbookCapture?.limitation ??
-              'No workbook capture was reported.'}{' '}
+              "No workbook capture was reported."}{" "}
             Structural extraction counts do not establish semantic review, full
             inspection, policy authority, or installed status.
           </p>
         </div>
         {workbookRows.length ? (
           <ul className="space-y-3">
-            {workbookRows.map(({workbook, sheet}, index) => (
+            {workbookRows.map(({ workbook, sheet }, index) => (
               <li
                 key={`${workbook.sha256}:${sheet.name}:${index}`}
                 className="min-w-0 rounded border p-3 sm:p-4"
@@ -578,7 +580,7 @@ function SourceInventoryAssetsContent({
                       {workbook.name} / {sheet.name}
                     </h4>
                     <p className="text-sm">
-                      Sheet state: {readable(sheet.state)} · Workbook capture:{' '}
+                      Sheet state: {readable(sheet.state)} · Workbook capture:{" "}
                       {readable(workbook.inspection)}
                     </p>
                   </div>
@@ -620,8 +622,8 @@ function SourceInventoryAssetsContent({
         ) : (
           <Empty>
             {needle
-              ? 'No workbook sheets match this search.'
-              : 'No workbook sheets were captured.'}
+              ? "No workbook sheets match this search."
+              : "No workbook sheets were captured."}
           </Empty>
         )}
         <PageControls
@@ -655,7 +657,7 @@ function SourceInventoryAssetsContent({
           <ul className="space-y-3">
             {captureRows.map((capture, index) => {
               const source = data.sources.find(
-                item => item.locator === capture.locator,
+                (item) => item.locator === capture.locator,
               );
               const hashBound =
                 !!source?.upstream && source.sha256 === capture.sha256;
@@ -673,10 +675,10 @@ function SourceInventoryAssetsContent({
                     <h4 className="break-all font-semibold">
                       {capture.locator}
                     </h4>
-                    <Chip tone={hashBound ? 'ok' : 'warn'}>
+                    <Chip tone={hashBound ? "ok" : "warn"}>
                       {hashBound
-                        ? 'Hash-bound to inventoried source'
-                        : 'Hash match not confirmed'}
+                        ? "Hash-bound to inventoried source"
+                        : "Hash match not confirmed"}
                     </Chip>
                   </div>
                   <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -729,10 +731,10 @@ function SourceInventoryAssetsContent({
                   )}
                   <p className="mt-2 text-sm text-muted-foreground">
                     {hashBound
-                      ? 'The local source hash matches this capture.'
+                      ? "The local source hash matches this capture."
                       : source
-                        ? 'The local source differs from this historical capture.'
-                        : 'This original is outside the local application-source scan; its stored capture is not a current local-byte verification.'}
+                        ? "The local source differs from this historical capture."
+                        : "This original is outside the local application-source scan; its stored capture is not a current local-byte verification."}
                   </p>
                 </li>
               );
@@ -741,8 +743,8 @@ function SourceInventoryAssetsContent({
         ) : (
           <Empty>
             {needle
-              ? 'No repository captures match this search.'
-              : 'No upstream repository captures were reported.'}
+              ? "No repository captures match this search."
+              : "No upstream repository captures were reported."}
           </Empty>
         )}
         <PageControls

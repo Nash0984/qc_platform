@@ -1,5 +1,5 @@
 ---
-description: 'How to connect Okta for staff sign-in over OpenID Connect and for account feeds over SCIM, with the platform settings to change.'
+description: "How to connect Okta for staff sign-in over OpenID Connect and for account feeds over SCIM, with the platform settings to change."
 ---
 
 # Signing in through Okta

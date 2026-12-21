@@ -7,21 +7,21 @@
  * @remarks Data handled: timing and asset paths only; no sessions or user records.
  * Access: browser benchmark and unit tests; limits approved in docs/WORKSPACE_PERFORMANCE.md.
  */
-import {z} from 'zod';
-import budgets from './workspace_performance_budgets.json' with {type: 'json'};
+import { z } from "zod";
+import budgets from "./workspace_performance_budgets.json" with { type: "json" };
 
 const measurement = z.number().finite().nonnegative();
 const resource = z.object({
-  path: z.string().startsWith('/'),
+  path: z.string().startsWith("/"),
   transferBytes: measurement,
   encodedBytes: measurement,
   decodedBytes: measurement,
 });
 const actions = [
-  'cases-first',
-  'account-first',
-  'home-return',
-  'cases-repeat',
+  "cases-first",
+  "account-first",
+  "home-return",
+  "cases-repeat",
 ] as const;
 const sample = z.object({
   profile: z.string(),
@@ -61,25 +61,25 @@ export function evaluateWorkspacePerformance(
   const parsed = z.array(sample).safeParse(input);
   if (!parsed.success)
     return {
-      failures: ['Invalid measurement data: ' + parsed.error.message],
+      failures: ["Invalid measurement data: " + parsed.error.message],
       warnings,
       medians,
     };
   const samples = parsed.data;
-  const expected = selectedProfiles.flatMap(profile =>
-    [1, 2, 3].map(run => `${profile}/${run}`),
+  const expected = selectedProfiles.flatMap((profile) =>
+    [1, 2, 3].map((run) => `${profile}/${run}`),
   );
-  const actual = samples.map(s => `${s.profile}/${s.run}`);
+  const actual = samples.map((s) => `${s.profile}/${s.run}`);
   if (
     !selectedProfiles.length ||
     new Set(selectedProfiles).size !== selectedProfiles.length ||
-    selectedProfiles.some(p => !(p in budgets.readinessBaselineMs)) ||
+    selectedProfiles.some((p) => !(p in budgets.readinessBaselineMs)) ||
     expected.length !== actual.length ||
     new Set(actual).size !== actual.length ||
-    expected.some(key => !actual.includes(key))
+    expected.some((key) => !actual.includes(key))
   )
     failures.push(
-      'Incomplete or duplicate measurements: require three runs per selected profile',
+      "Incomplete or duplicate measurements: require three runs per selected profile",
     );
   const limit = (label: string, actual: number, maximum: number) => {
     if (actual > maximum)
@@ -88,8 +88,8 @@ export function evaluateWorkspacePerformance(
   for (const s of samples) {
     const label = `${s.profile}/${s.run}`;
     for (const [stage, assets] of [
-      ['signin', s.signinResources],
-      ['startup', s.startupResources],
+      ["signin", s.signinResources],
+      ["startup", s.startupResources],
     ] as const) {
       limit(
         `${label} ${stage} transfer`,
@@ -105,7 +105,7 @@ export function evaluateWorkspacePerformance(
         failures.push(
           `${label} ${stage}: missing JavaScript transfer evidence`,
         );
-      for (const r of assets.filter(r => forbiddenStartup.test(r.path)))
+      for (const r of assets.filter((r) => forbiddenStartup.test(r.path)))
         failures.push(
           `${label} ${stage}: unopened workspace download ${r.path}`,
         );
@@ -118,7 +118,7 @@ export function evaluateWorkspacePerformance(
         `${label}: missing, duplicate or out-of-order workspace switch`,
       );
     for (const sw of s.switches) {
-      if (sw.action === 'cases-first' || sw.action === 'account-first') {
+      if (sw.action === "cases-first" || sw.action === "account-first") {
         if (!sw.resources.some(isJavaScript) || jsBytes(sw.resources) === 0)
           failures.push(
             `${label} ${sw.action}: missing first-visit JavaScript transfer evidence`,
@@ -126,7 +126,7 @@ export function evaluateWorkspacePerformance(
         limit(
           `${label} ${sw.action} JavaScript`,
           jsBytes(sw.resources),
-          sw.action === 'cases-first'
+          sw.action === "cases-first"
             ? budgets.firstCasesJavaScriptBytes
             : budgets.firstAccountJavaScriptBytes,
         );
@@ -141,28 +141,28 @@ export function evaluateWorkspacePerformance(
     budgets.readinessBaselineMs,
   )) {
     if (!selectedProfiles.includes(profile)) continue;
-    const group = samples.filter(s => s.profile === profile);
+    const group = samples.filter((s) => s.profile === profile);
     if (group.length !== 3) continue;
     for (const [action, baselineMs] of Object.entries(baseline)) {
       const values = group
-        .map(s =>
-          action === 'signin'
+        .map((s) =>
+          action === "signin"
             ? s.signinReadyMs
-            : action === 'startup'
+            : action === "startup"
               ? s.startupReadyMs
-              : (s.switches.find(sw => sw.action === action)?.readyMs ??
+              : (s.switches.find((sw) => sw.action === action)?.readyMs ??
                 Number.NaN),
         )
         .sort((a, b) => a - b);
-      if (values.some(v => !Number.isFinite(v))) continue;
+      if (values.some((v) => !Number.isFinite(v))) continue;
       const actualMs = values[1];
       const warningMs = baselineMs * budgets.readinessWarningMultiplier;
-      medians.push({profile, action, actualMs, warningMs});
+      medians.push({ profile, action, actualMs, warningMs });
       if (actualMs > warningMs)
         warnings.push(
           `${profile} ${action}: median ${actualMs.toFixed(1)} ms exceeds advisory ${warningMs.toFixed(1)} ms; timing is not a merge blocker`,
         );
     }
   }
-  return {failures, warnings, medians};
+  return { failures, warnings, medians };
 }

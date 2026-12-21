@@ -8,9 +8,9 @@
  * Data handled: published income-limit percentages and cited source excerpts; no personal data.
  * Access: explicit rules-data generation run by a developer; never writes to an application database.
  */
-import {createHash} from 'node:crypto';
-import {readFileSync, writeFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 interface Group {
   code: string;
@@ -23,7 +23,7 @@ interface Group {
 interface SourceAsset {
   jurisdiction: string;
   program: string;
-  effective: {from: string; to?: string};
+  effective: { from: string; to?: string };
   notes: string;
   source: {
     citation: string;
@@ -38,22 +38,22 @@ interface SourceAsset {
 
 interface BatchSource {
   path: string;
-  activation: 'active' | 'draft';
+  activation: "active" | "draft";
   reason: string;
 }
 
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(import.meta.dirname, "..");
 const readJson = (path: string) =>
-  JSON.parse(readFileSync(resolve(root, path), 'utf8')) as Record<
+  JSON.parse(readFileSync(resolve(root, path), "utf8")) as Record<
     string,
     unknown
   >;
 const batch = readJson(
-  'reference_data/state-income-rule-batch.json',
-) as unknown as {sources: BatchSource[]};
+  "reference_data/state-income-rule-batch.json",
+) as unknown as { sources: BatchSource[] };
 const template = readJson(
-  'reference_data/state-income-screen-template.json',
-) as unknown as Omit<Record<string, unknown>, 'expr' | 'inputs'> & {
+  "reference_data/state-income-screen-template.json",
+) as unknown as Omit<Record<string, unknown>, "expr" | "inputs"> & {
   expr: unknown;
   inputs: string[];
   notes: string;
@@ -61,16 +61,16 @@ const template = readJson(
 
 if (
   !Array.isArray(batch.sources) ||
-  new Set(batch.sources.map(source => source.path)).size !==
+  new Set(batch.sources.map((source) => source.path)).size !==
     batch.sources.length
 )
-  throw new Error('State income sources must be present and unique.');
+  throw new Error("State income sources must be present and unique.");
 
 function replaceTemplate(
   value: unknown,
   substitutions: Record<string, string>,
 ): unknown {
-  if (typeof value === 'string')
+  if (typeof value === "string")
     return value.replace(/\{\{([A-Z_]+)\}\}/g, (match, key: string) => {
       const replacement = substitutions[key];
       if (replacement === undefined)
@@ -78,8 +78,8 @@ function replaceTemplate(
       return replacement;
     });
   if (Array.isArray(value))
-    return value.map(item => replaceTemplate(item, substitutions));
-  if (value !== null && typeof value === 'object')
+    return value.map((item) => replaceTemplate(item, substitutions));
+  if (value !== null && typeof value === "object")
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [
         key,
@@ -89,7 +89,7 @@ function replaceTemplate(
   return value;
 }
 
-const rules = batch.sources.flatMap(batchSource => {
+const rules = batch.sources.flatMap((batchSource) => {
   const asset = readJson(batchSource.path) as unknown as SourceAsset;
   if (
     !/^[A-Z]{2}$/.test(asset.jurisdiction) ||
@@ -99,7 +99,7 @@ const rules = batch.sources.flatMap(batchSource => {
   )
     throw new Error(`Incomplete state-income source: ${batchSource.path}`);
 
-  return asset.groups.flatMap(group => {
+  return asset.groups.flatMap((group) => {
     if (
       !/^[a-z0-9_]+$/.test(group.code) ||
       !Number.isSafeInteger(group.maxPercent) ||
@@ -113,10 +113,10 @@ const rules = batch.sources.flatMap(batchSource => {
     const program = asset.program.trim();
     const prefix = `${program.toLowerCase()}.${asset.jurisdiction.toLowerCase()}`;
     const limitId = `${prefix}.income_limit_percent.${group.code}`;
-    const sourcePayloadSha256 = createHash('sha256')
+    const sourcePayloadSha256 = createHash("sha256")
       .update(JSON.stringify(asset))
-      .digest('hex');
-    const versionSha256 = createHash('sha256')
+      .digest("hex");
+    const versionSha256 = createHash("sha256")
       .update(
         JSON.stringify({
           sourcePayloadSha256,
@@ -126,9 +126,9 @@ const rules = batch.sources.flatMap(batchSource => {
           jurisdiction: asset.jurisdiction,
         }),
       )
-      .digest('hex');
+      .digest("hex");
     const origin = {
-      repository: 'qc_platform',
+      repository: "qc_platform",
       sourceId: batchSource.path,
       locator: asset.source.url,
       versionSha256,
@@ -149,10 +149,10 @@ const rules = batch.sources.flatMap(batchSource => {
     const parameter = {
       ...common,
       id: limitId,
-      kind: 'parameter',
+      kind: "parameter",
       title: `${asset.jurisdiction} ${program} income ceiling: ${group.label}`,
       description: `Maximum countable income as a percentage of the federal poverty guideline for ${group.label}.`,
-      unit: 'percent',
+      unit: "percent",
       value: group.maxPercent,
       notes: `${asset.notes} ${batchSource.reason}`,
     };
@@ -160,8 +160,8 @@ const rules = batch.sources.flatMap(batchSource => {
       GROUP_CODE: group.code,
       LIMIT_RULE_ID: limitId,
     }) as {
-      kind: 'test';
-      unit: 'bool';
+      kind: "test";
+      unit: "bool";
       description: string;
       expr: unknown;
       inputs: string[];
@@ -185,11 +185,13 @@ const rules = batch.sources.flatMap(batchSource => {
 
 if (
   new Set(
-    rules.map(rule => `${rule.id}|${rule.jurisdiction}|${rule.effective.from}`),
+    rules.map(
+      (rule) => `${rule.id}|${rule.jurisdiction}|${rule.effective.from}`,
+    ),
   ).size !== rules.length
 )
   throw new Error(
-    'State income source batch contains duplicate rule identities.',
+    "State income source batch contains duplicate rule identities.",
   );
 
 // Checked rules (tier 0 and 1) carry the hash of their quoted passage, so a later edit to the quote shows up (server/rules/integrity.ts).
@@ -200,11 +202,11 @@ for (const rule of rules) {
     snippetHash?: string;
   };
   if (source.tier <= 1 && source.snippet && !source.snippetHash)
-    source.snippetHash = createHash('sha256')
-      .update(source.snippet, 'utf8')
-      .digest('hex');
+    source.snippetHash = createHash("sha256")
+      .update(source.snippet, "utf8")
+      .digest("hex");
 }
 
-const outputPath = resolve(root, 'settings/rules/state-income-policy.json');
-writeFileSync(outputPath, `${JSON.stringify({rules}, null, 2)}\n`);
+const outputPath = resolve(root, "settings/rules/state-income-policy.json");
+writeFileSync(outputPath, `${JSON.stringify({ rules }, null, 2)}\n`);
 console.log(`Wrote ${rules.length} state income rule records to ${outputPath}`);

@@ -12,11 +12,11 @@ export interface EvidenceRule {
   id: string;
   title: string;
   jurisdiction: string;
-  effective: {from: string; to?: string};
+  effective: { from: string; to?: string };
   citation: string;
   quote: string;
   digest: string;
-  target: 'case.sq.earned';
+  target: "case.sq.earned";
   acceptedDocumentTypes: string[];
   allowEmployerVerification: boolean;
   instructions: string;
@@ -28,25 +28,25 @@ export interface WageSuggestion {
   confidence: number;
 }
 export const wageFrequencies = [
-  'weekly',
-  'biweekly',
-  'semimonthly',
-  'monthly',
-  'irregular',
-  'unknown',
+  "weekly",
+  "biweekly",
+  "semimonthly",
+  "monthly",
+  "irregular",
+  "unknown",
 ] as const;
 export type WageFrequency = (typeof wageFrequencies)[number];
 
 export type WageObservation =
   | {
-      unit: 'cents/payment';
+      unit: "cents/payment";
       grossPayCents: number;
       paidOn: string;
       periodStart?: string;
       periodEnd?: string;
     }
   | {
-      unit: 'cents/month';
+      unit: "cents/month";
       amountCents: number;
       periodStart: string;
       periodEnd: string;
@@ -56,10 +56,10 @@ export type EvidenceSource = {
   employerName?: string;
   payFrequency?: WageFrequency;
   observation?: WageObservation;
-  carriedFrom?: {reviewId: string; sourceIndex: number};
+  carriedFrom?: { reviewId: string; sourceIndex: number };
 } & (
   | {
-      kind: 'document';
+      kind: "document";
       documentId: string;
       version: number;
       contentHash: string;
@@ -67,13 +67,13 @@ export type EvidenceSource = {
       page?: number;
       declaredPeriodStart: string | null;
       declaredPeriodEnd: string | null;
-      extraction?: {id: string; suggestion: WageSuggestion};
+      extraction?: { id: string; suggestion: WageSuggestion };
     }
-  | {kind: 'employer'; reference: string; observedOn: string}
+  | { kind: "employer"; reference: string; observedOn: string }
 );
 export interface WageFact {
   amountCents: number;
-  unit: 'cents/month';
+  unit: "cents/month";
   periodStart: string;
   periodEnd: string;
 }
@@ -83,7 +83,7 @@ export interface EvidenceReview {
   rule_id: string;
   rule_version: EvidenceRule;
   sources: EvidenceSource[];
-  outcome: 'confirmed' | 'insufficient' | 'contradictory';
+  outcome: "confirmed" | "insufficient" | "contradictory";
   fact: WageFact | null;
   reason: string;
   reviewed_by: string;
@@ -91,15 +91,15 @@ export interface EvidenceReview {
 }
 
 export type EvidenceRevisionSource =
-  | {status: 'unchanged' | 'check_contact' | 'unavailable' | 'review_again'}
-  | {status: 'replaced'; version: number};
+  | { status: "unchanged" | "check_contact" | "unavailable" | "review_again" }
+  | { status: "replaced"; version: number };
 
 export interface EvidenceCalculationView {
   previousCaseVersion: number;
-  result: {b: {L: Record<number, number>; allot: number}};
+  result: { b: { L: Record<number, number>; allot: number } };
   ruleVersions: Pick<
     EvidenceRule,
-    'id' | 'title' | 'jurisdiction' | 'effective' | 'citation' | 'digest'
+    "id" | "title" | "jurisdiction" | "effective" | "citation" | "digest"
   >[];
 }
 
@@ -121,7 +121,7 @@ export interface EvidenceApplication<T = EvidenceCalculationView> {
 }
 
 export interface EvidenceSheet<T = EvidenceCalculationView> {
-  scope: {rulesInForceOn: string; jurisdiction?: string};
+  scope: { rulesInForceOn: string; jurisdiction?: string };
   supported: boolean;
   periodEnd: string;
   caseVersion: number;

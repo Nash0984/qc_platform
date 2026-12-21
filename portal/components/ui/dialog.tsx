@@ -1,8 +1,8 @@
-import * as React from 'react';
-import * as DialogPrimitive from '@radix-ui/react-dialog';
-import {X} from 'lucide-react';
+import * as React from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
 
-import {cn} from '@/lib/utils';
+import { cn } from "@/lib/utils";
 
 const Dialog = DialogPrimitive.Root;
 
@@ -16,10 +16,10 @@ const DialogClose = DialogPrimitive.Close;
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({className, ...props}, ref) => (
+>(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn('usa-modal-overlay', className)}
+    className={cn("usa-modal-overlay", className)}
     {...props}
   />
 ));
@@ -35,18 +35,18 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     bodyClassName?: string;
   }
->(({className, bodyClassName, children, ...props}, ref) => (
+>(({ className, bodyClassName, children, ...props }, ref) => (
   <DialogPortal>
     <div className="usa-modal-wrapper is-visible">
       <DialogOverlay>
         <DialogPrimitive.Content
           ref={ref}
-          className={cn('usa-modal', className)}
+          className={cn("usa-modal", className)}
           {...props}
         >
           <div className="usa-modal__content">
             <div
-              className={cn('usa-modal__main grid w-full gap-4', bodyClassName)}
+              className={cn("usa-modal__main grid w-full gap-4", bodyClassName)}
             >
               {children}
             </div>
@@ -68,13 +68,13 @@ const DialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      'flex flex-col space-y-2 text-center sm:text-left',
+      "flex flex-col space-y-2 text-center sm:text-left",
       className,
     )}
     {...props}
   />
 );
-DialogHeader.displayName = 'DialogHeader';
+DialogHeader.displayName = "DialogHeader";
 
 const DialogFooter = ({
   className,
@@ -82,21 +82,21 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      'usa-modal__footer mt-0 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
+      "usa-modal__footer mt-0 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
       className,
     )}
     {...props}
   />
 );
-DialogFooter.displayName = 'DialogFooter';
+DialogFooter.displayName = "DialogFooter";
 
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({className, ...props}, ref) => (
+>(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('usa-modal__heading font-bold', className)}
+    className={cn("usa-modal__heading font-bold", className)}
     {...props}
   />
 ));
@@ -105,10 +105,10 @@ DialogTitle.displayName = DialogPrimitive.Title.displayName;
 const DialogDescription = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Description>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
->(({className, ...props}, ref) => (
+>(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('usa-hint', className)}
+    className={cn("usa-hint", className)}
     {...props}
   />
 ));

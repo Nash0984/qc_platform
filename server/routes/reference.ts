@@ -8,11 +8,11 @@
  * Data handled: Settings and code lists only; no case or personal data.
  * Access: a signed-in session; no extra permission.
  */
-import {z} from 'zod';
-import {currentPasswordMinimum} from '../auth/password_minimum.js';
-import {type Hub} from './hub.js';
-import {todayYmd} from '../domain/deadlines.js';
-import {CITES} from '../domain/citations.js';
+import { z } from "zod";
+import { currentPasswordMinimum } from "../auth/password_minimum.js";
+import { type Hub } from "./hub.js";
+import { todayYmd } from "../domain/deadlines.js";
+import { CITES } from "../domain/citations.js";
 import {
   CAUSE,
   DISC,
@@ -28,36 +28,36 @@ import {
   SCHEDULE_LIMITS,
   SCHEDULE_LISTS,
   SCHEDULE_VALUES,
-} from '../domain/codes.js';
+} from "../domain/codes.js";
 import {
   NOT_COMPLETE_REASONS,
   OTHER_REASON_CODES,
   SAVE_EXCLUSION_QUESTIONS,
-} from '../domain/negative_review.js';
+} from "../domain/negative_review.js";
 
 export function registerReferenceRoutes(h: Hub): void {
-  const {app, d, qc, need} = h;
+  const { app, d, qc, need } = h;
   // ---------- reference data ----------
   const question = z.object({
-    fact: z.string().describe('The fact of the rule record this answers.'),
-    label: z.string().describe('The question, in plain words.'),
+    fact: z.string().describe("The fact of the rule record this answers."),
+    label: z.string().describe("The question, in plain words."),
     kind: z
-      .enum(['yes_no', 'date', 'text'])
-      .describe('Yes or no, a date as year-month-day, or text.'),
+      .enum(["yes_no", "date", "text"])
+      .describe("Yes or no, a date as year-month-day, or text."),
     options: z
       .array(z.string())
       .optional()
       .describe(
-        'For the question that names a rule change: the changes the agency setting lists for an early start (7 CFR 275.12(d)(2)(vii)(A)).',
+        "For the question that names a rule change: the changes the agency setting lists for an early start (7 CFR 275.12(d)(2)(vii)(A)).",
       ),
   });
   app.get(
-    '/api/reference',
+    "/api/reference",
     {
       schema: {
-        operationId: 'reference.read',
+        operationId: "reference.read",
         summary:
-          'Read the code lists, the variance exclusions and the negative case questions the case pages use',
+          "Read the code lists, the variance exclusions and the negative case questions the case pages use",
         response: {
           // Only the parts below are described here; the code lists pass through as they are.
           200: z
@@ -67,50 +67,50 @@ export function registerReferenceRoutes(h: Hub): void {
                   z.object({
                     rule: z
                       .string()
-                      .describe('The rule record that holds the test.'),
+                      .describe("The rule record that holds the test."),
                     label: z
                       .string()
-                      .describe('The plain name of the exclusion.'),
+                      .describe("The plain name of the exclusion."),
                     title: z.string().describe("The rule record's title."),
                     citation: z
                       .string()
-                      .describe('Where the regulation says it.'),
+                      .describe("Where the regulation says it."),
                     questions: z.array(question),
                   }),
                 )
                 .describe(
-                  'The 7 CFR 275.12(d)(2) variance exclusions a finding may record. An exclusion whose rule record is not in force today is left out.',
+                  "The 7 CFR 275.12(d)(2) variance exclusions a finding may record. An exclusion whose rule record is not in force today is left out.",
                 ),
               SAVE_EXCLUSION: z
                 .record(z.string(), z.string())
                 .describe(
-                  'The 7 CFR 275.13(c)(2) SAVE questions for a negative case, by fact.',
+                  "The 7 CFR 275.13(c)(2) SAVE questions for a negative case, by fact.",
                 ),
               NOT_COMPLETE_REASONS: z
                 .record(z.string(), z.string())
                 .describe(
-                  'The two reasons 7 CFR 275.13(e)(1) allows for a negative review that is not complete, by code.',
+                  "The two reasons 7 CFR 275.13(e)(1) allows for a negative review that is not complete, by code.",
                 ),
               SCHEDULE: z
                 .object({
                   lists: z
                     .record(z.string(), z.record(z.string(), z.string()))
                     .describe(
-                      'The FNS-380-1 code lists of the household schedule (items 11 and 21 to 60), by list name, then code.',
+                      "The FNS-380-1 code lists of the household schedule (items 11 and 21 to 60), by list name, then code.",
                     ),
                   limits: z
                     .record(z.string(), z.number())
                     .describe(
-                      'The most household members section 4 takes, the most people section 5 takes, and the most income sources each has.',
+                      "The most household members section 4 takes, the most people section 5 takes, and the most income sources each has.",
                     ),
                   values: z
                     .record(z.string(), z.number())
                     .describe(
-                      'The form values the schedule uses: months for a household not certified, the oldest age, and the resource codes for an amount over $99,998 and an unknown amount.',
+                      "The form values the schedule uses: months for a household not certified, the oldest age, and the resource codes for an amount over $99,998 and an unknown amount.",
                     ),
                 })
                 .describe(
-                  'The FNS-380-1 household schedule: items 11 and 20 to 67.',
+                  "The FNS-380-1 household schedule: items 11 and 20 to 67.",
                 ),
             })
             .loose(),
@@ -129,7 +129,7 @@ export function registerReferenceRoutes(h: Hub): void {
       DISP,
       NEGATIVE_DISP,
       // Item M(b) takes "00" as well as the item K reason codes.
-      FNS245: {...FNS245, otherReason: OTHER_REASON_CODES},
+      FNS245: { ...FNS245, otherReason: OTHER_REASON_CODES },
       stages: d.cfg.workflow.stages,
       dispositionDays: qc.dispositionDays(
         todayYmd(d.cfg.accountManagement.workHours.timeZone).slice(0, 7),
@@ -156,7 +156,7 @@ export function registerReferenceRoutes(h: Hub): void {
     }),
   );
 
-  app.get('/api/how-it-works', async req => {
+  app.get("/api/how-it-works", async (req) => {
     need(req);
     return {
       vocabulary: d.cfg.vocabulary,
@@ -194,7 +194,7 @@ export function registerReferenceRoutes(h: Hub): void {
       ),
     };
   });
-  app.get('/api/gates', async () => ({
+  app.get("/api/gates", async () => ({
     gates: d.cfg.humanGates,
     sod: d.cfg.separationOfDuties,
   }));

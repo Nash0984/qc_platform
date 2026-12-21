@@ -9,15 +9,15 @@
  * Data handled: none - public policy documents and rule records only.
  * Access: none - reads local files.
  */
-import {referenceDataPath} from '../reference_data_storage/reference_data_location.js';
-import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-import type {RuleRecord} from './types.js';
+import { referenceDataPath } from "../reference_data_storage/reference_data_location.js";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { RuleRecord } from "./types.js";
 
 /** Who approved a rule, in the words its record holds, or null when no person is named. */
-export function approverOf(source: RuleRecord['source']): string | null {
-  const name = source.verifiedBy?.trim() ?? '';
+export function approverOf(source: RuleRecord["source"]): string | null {
+  const name = source.verifiedBy?.trim() ?? "";
   return name.length > 0 ? name : null;
 }
 
@@ -41,23 +41,23 @@ export interface SourceDocument {
 }
 
 /** The folder of stored source documents. Read at each call, so a start-up that moved the reference data to the cache folder is seen. */
-export const sourcesDir = () => referenceDataPath('settings/sources');
+export const sourcesDir = () => referenceDataPath("settings/sources");
 
 export function loadSourceManifest(dir = sourcesDir()): SourceDocument[] {
-  return JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
+  return JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"))
     .sources as SourceDocument[];
 }
 
 const digest = (b: Buffer) =>
-  'sha256:' + createHash('sha256').update(b).digest('hex');
+  "sha256:" + createHash("sha256").update(b).digest("hex");
 
 const ENTITIES: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
+  amp: "&",
+  lt: "<",
+  gt: ">",
   quot: '"',
   apos: "'",
-  nbsp: ' ',
+  nbsp: " ",
 };
 function decode(s: string): string {
   return s
@@ -71,11 +71,11 @@ function decode(s: string): string {
 /** Lower-case, one-space text with quotes and dashes made plain, so a quote still matches after layout and punctuation differences. */
 export function normalizeText(t: string): string {
   return t
-    .normalize('NFKC')
+    .normalize("NFKC")
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[–—]/g, '-')
-    .replace(/\s+/g, ' ')
+    .replace(/[–—]/g, "-")
+    .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
 }
@@ -83,9 +83,9 @@ export function normalizeText(t: string): string {
 /** The searchable text of a stored document. XML has its tags removed; text is used as it is. */
 export function documentText(doc: SourceDocument, dir = sourcesDir()): string {
   const file = doc.textFile ?? doc.file!;
-  const raw = readFileSync(join(dir, file), 'utf8');
+  const raw = readFileSync(join(dir, file), "utf8");
   return normalizeText(
-    file.endsWith('.xml') ? decode(raw.replace(/<[^<>]+>/g, ' ')) : raw,
+    file.endsWith(".xml") ? decode(raw.replace(/<[^<>]+>/g, " ")) : raw,
   );
 }
 
@@ -131,7 +131,7 @@ export function ruleSourceProblems(
   docs = loadSourceManifest(),
   dir = sourcesDir(),
 ): string[] {
-  const byDigest = new Map(docs.map(d => [d.sha256, d]));
+  const byDigest = new Map(docs.map((d) => [d.sha256, d]));
   const text = new Map<string, string>();
   const textOf = (d: SourceDocument) => {
     if (!text.has(d.id)) text.set(d.id, documentText(d, dir));
@@ -148,10 +148,10 @@ export function ruleSourceProblems(
     const found: SourceDocument[] = [];
     for (const g of gov) {
       if (g.readOnline === true) continue; // read at its address; no stored copy to match the quote against
-      const d = byDigest.get(g.sha256 ?? '');
+      const d = byDigest.get(g.sha256 ?? "");
       if (!d) {
         out.push(
-          `${r.id}: governing source "${g.identity}" is not a stored document (digest ${(g.sha256 ?? '').slice(0, 18)}…)`,
+          `${r.id}: governing source "${g.identity}" is not a stored document (digest ${(g.sha256 ?? "").slice(0, 18)}…)`,
         );
         continue;
       }
@@ -165,9 +165,9 @@ export function ruleSourceProblems(
         );
       found.push(d);
     }
-    const snip = normalizeText(r.source.snippet ?? '');
+    const snip = normalizeText(r.source.snippet ?? "");
     if (!snip) out.push(`${r.id}: no quoted passage`);
-    else if (found.length && !found.some(d => textOf(d).includes(snip)))
+    else if (found.length && !found.some((d) => textOf(d).includes(snip)))
       out.push(
         `${r.id}: quoted passage is not in any of its governing documents`,
       );

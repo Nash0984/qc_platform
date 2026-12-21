@@ -9,11 +9,11 @@
  * Data handled: none - agency and rule configuration only.
  * Access: Any signed-in user (open in the route table); the server enforces what its endpoints return.
  */
-import {useApi} from '@/lib/hooks';
-import {has} from '@/lib/api';
-import {DesignSystemPicker} from './configuration/design_system_picker';
-import {WhiteLabelSettings} from './configuration/white_label_settings';
-import {PasswordMinimumSetting} from './configuration/password_minimum_setting';
+import { useApi } from "@/lib/hooks";
+import { has } from "@/lib/api";
+import { DesignSystemPicker } from "./configuration/design_system_picker";
+import { WhiteLabelSettings } from "./configuration/white_label_settings";
+import { PasswordMinimumSetting } from "./configuration/password_minimum_setting";
 import {
   PageHead,
   Panel,
@@ -22,8 +22,8 @@ import {
   Chip,
   Empty,
   Banner,
-} from '@/components/app/bits';
-import {TIER} from './rules/rule_display';
+} from "@/components/app/bits";
+import { TIER } from "./rules/rule_display";
 import {
   Table,
   TableBody,
@@ -31,7 +31,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 
 interface Dep {
   agencyId: string;
@@ -70,52 +70,52 @@ interface Row {
 }
 const show = (v: unknown, unit: string) =>
   v === null || v === undefined
-    ? 'not set'
-    : unit === 'cents' && typeof v === 'number'
-      ? `$${(v / 100).toLocaleString('en-US', {minimumFractionDigits: 2})}`
-      : typeof v === 'object'
+    ? "not set"
+    : unit === "cents" && typeof v === "number"
+      ? `$${(v / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+      : typeof v === "object"
         ? JSON.stringify(v)
-        : `${v}${unit === 'percent' ? '%' : unit === 'days' || unit === 'months' ? ' ' + unit : ''}`;
+        : `${v}${unit === "percent" ? "%" : unit === "days" || unit === "months" ? " " + unit : ""}`;
 
 /** What this deployment is, what its jurisdiction still has to decide, and the jurisdiction's rules beside the Federal rules they stand in for. */
 export default function Configuration() {
-  const dep = useApi<Dep>('/api/config/deployment');
+  const dep = useApi<Dep>("/api/config/deployment");
   const code = dep.data?.brand.jurisdictionId;
-  const cmp = useApi<{rulesInForceOn: string; rules: Row[]}>(
+  const cmp = useApi<{ rulesInForceOn: string; rules: Row[] }>(
     code ? `/api/rules/jurisdiction-comparison?jurisdiction=${code}` : null,
     [code],
   );
   if (dep.loading) return <Loading />;
   if (dep.error) return <ErrorBox e={dep.error} />;
   const d = dep.data!;
-  const blockers = d.openDecisions.filter(x => x.blocksGoLive);
+  const blockers = d.openDecisions.filter((x) => x.blocksGoLive);
   return (
     <>
       <PageHead
         title="Jurisdiction configuration"
-        sub={`Decisions ${d.brand.jurisdictionName} must make before go-live, and how this system is set up for ${d.brand.agency}. ${d.brand.jurisdictionId ? `Jurisdiction: ${d.brand.jurisdictionName} (${d.brand.jurisdictionId}).` : d.brand.federalOnly ? 'Federal rules only (no jurisdiction code set).' : 'No jurisdiction code is set yet.'} ${d.roles.length} roles are set up.`}
+        sub={`Decisions ${d.brand.jurisdictionName} must make before go-live, and how this system is set up for ${d.brand.agency}. ${d.brand.jurisdictionId ? `Jurisdiction: ${d.brand.jurisdictionName} (${d.brand.jurisdictionId}).` : d.brand.federalOnly ? "Federal rules only (no jurisdiction code set)." : "No jurisdiction code is set yet."} ${d.roles.length} roles are set up.`}
       />
-      {has('config:admin') && <DesignSystemPicker />}
-      {has('config:admin') && <WhiteLabelSettings />}
-      {has('software:own') && <PasswordMinimumSetting />}
+      {has("config:admin") && <DesignSystemPicker />}
+      {has("config:admin") && <WhiteLabelSettings />}
+      {has("software:own") && <PasswordMinimumSetting />}
       <Panel
         title="Decisions still open"
-        hint={`${blockers.length === 0 ? 'Nothing blocks go-live.' : blockers.length === 1 ? '1 decision blocks go-live.' : `${blockers.length} decisions block go-live.`} Read from the settings themselves. A sample value counts as undecided.`}
+        hint={`${blockers.length === 0 ? "Nothing blocks go-live." : blockers.length === 1 ? "1 decision blocks go-live." : `${blockers.length} decisions block go-live.`} Read from the settings themselves. A sample value counts as undecided.`}
         className="mb-4"
       >
         {d.openDecisions.length === 0 ? (
           <Empty>Nothing is open. Every go-live decision has been made.</Empty>
         ) : (
           <ul className="usa-collection">
-            {d.openDecisions.map(o => (
+            {d.openDecisions.map((o) => (
               <li key={o.key} className="usa-collection__item">
                 <div className="usa-collection__body">
                   <h3 className="usa-collection__heading">{o.label}</h3>
                   <p className="usa-collection__description">{o.why}</p>
                   <ul className="usa-collection__meta" aria-label="Details">
                     <li className="usa-collection__meta-item">
-                      <Chip tone={o.blocksGoLive ? 'bad' : 'warn'}>
-                        {o.blocksGoLive ? 'Blocks go-live' : 'Before go-live'}
+                      <Chip tone={o.blocksGoLive ? "bad" : "warn"}>
+                        {o.blocksGoLive ? "Blocks go-live" : "Before go-live"}
                       </Chip>
                     </li>
                     {o.who && (
@@ -147,7 +147,7 @@ export default function Configuration() {
         className="mb-4"
       >
         <ol className="usa-list">
-          {d.stages.map(s => (
+          {d.stages.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ol>
@@ -156,8 +156,8 @@ export default function Configuration() {
         title="Jurisdiction rules beside Federal rules"
         hint={
           code
-            ? `${code} rules in force on ${cmp.data?.rulesInForceOn ?? 'today'}, each next to the Federal rule it stands in for.`
-            : 'This deployment has no jurisdiction code, so no jurisdiction rules apply.'
+            ? `${code} rules in force on ${cmp.data?.rulesInForceOn ?? "today"}, each next to the Federal rule it stands in for.`
+            : "This deployment has no jurisdiction code, so no jurisdiction rules apply."
         }
         className="overflow-x-auto p-0"
       >
@@ -179,7 +179,7 @@ export default function Configuration() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {cmp.data.rules.map(r => (
+              {cmp.data.rules.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>
                     <div className="font-medium">{r.title}</div>
@@ -195,7 +195,7 @@ export default function Configuration() {
                       <Chip>Not comparable</Chip>
                     ) : r.differs ? (
                       <Chip tone="warn">
-                        Differs{r.authority ? ` (${r.authority})` : ''}
+                        Differs{r.authority ? ` (${r.authority})` : ""}
                       </Chip>
                     ) : (
                       <Chip tone="ok">Same</Chip>
@@ -204,8 +204,8 @@ export default function Configuration() {
                   <TableCell className="text-sm">
                     {r.citation}
                     <div className="text-xs text-muted-foreground">
-                      Federal: {r.federalCitation ?? 'not set'} ·{' '}
-                      {TIER[r.tier]?.short ?? 'Not checked'}
+                      Federal: {r.federalCitation ?? "not set"} ·{" "}
+                      {TIER[r.tier]?.short ?? "Not checked"}
                     </div>
                   </TableCell>
                 </TableRow>

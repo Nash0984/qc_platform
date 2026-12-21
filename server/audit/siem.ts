@@ -9,8 +9,8 @@
  * Data handled: Sends actor, roles, action, resource type and id, outcome and time; never the detail field, which can hold case content. Protection: HTTPS only, optional bearer token.
  * Access: none - started by the server; no user calls it.
  */
-import type {Audit} from './chain.js';
-import {checkOutbound} from '../outbound.js';
+import type { Audit } from "./chain.js";
+import { checkOutbound } from "../outbound.js";
 
 /** Audit actions that are security events: sign-in, accounts, privileged role requests (role_grant.*), the break-glass account (breakglass.*), settings, the audit log, sessions, rules, consent and the call center. */
 /** The default time one send to the collector may take. */
@@ -32,7 +32,7 @@ export interface SecurityExportStats {
 
 /** A problem the export reports through `onProblem`, with the counters at that moment. */
 interface SecurityExportProblem {
-  kind: 'dropped' | 'flush_failed';
+  kind: "dropped" | "flush_failed";
   message: string;
   stats: SecurityExportStats;
 }
@@ -60,10 +60,10 @@ export function startSecurityExport(
     /** Called for a failed batch and for events dropped since the last report. The server logs it. A callback that throws does not stop the export. */
     onProblem?: (p: SecurityExportProblem) => void;
   },
-): (() => void) & {stats: () => SecurityExportStats} {
-  if (!opts.url.startsWith('https://'))
+): (() => void) & { stats: () => SecurityExportStats } {
+  if (!opts.url.startsWith("https://"))
     throw new Error(
-      'The security event collector address must start with https://',
+      "The security event collector address must start with https://",
     );
   checkOutbound(opts.url, opts.outboundHosts);
   const buf: object[] = [];
@@ -75,17 +75,17 @@ export function startSecurityExport(
     lastErrorAt: null,
   };
   let reportedDropped = 0;
-  const report = (kind: SecurityExportProblem['kind'], message: string) => {
+  const report = (kind: SecurityExportProblem["kind"], message: string) => {
     try {
-      opts.onProblem?.({kind, message, stats: {...counters}});
+      opts.onProblem?.({ kind, message, stats: { ...counters } });
     } catch {
       // A failing report must not stop the export; the counters still hold the facts.
     }
   };
-  audit.subscribe(r => {
+  audit.subscribe((r) => {
     if (!(
-      r.outcome === 'deny' ||
-      r.outcome === 'failure' ||
+      r.outcome === "deny" ||
+      r.outcome === "failure" ||
       SECURITY.test(r.action)
     ))
       return;
@@ -112,8 +112,8 @@ export function startSecurityExport(
       const n = counters.dropped - reportedDropped;
       reportedDropped = counters.dropped;
       report(
-        'dropped',
-        `${n} security event${n === 1 ? ' was' : 's were'} dropped because the buffer was full (${cap} events).`,
+        "dropped",
+        `${n} security event${n === 1 ? " was" : "s were"} dropped because the buffer was full (${cap} events).`,
       );
     }
     if (!buf.length) return;
@@ -122,12 +122,12 @@ export function startSecurityExport(
     try {
       checkOutbound(opts.url, opts.outboundHosts);
       const res = await f(opts.url, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'content-type': 'application/x-ndjson',
-          ...(opts.token ? {authorization: `Bearer ${opts.token}`} : {}),
+          "content-type": "application/x-ndjson",
+          ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
         },
-        body: batch.map(e => JSON.stringify(e)).join('\n'),
+        body: batch.map((e) => JSON.stringify(e)).join("\n"),
         signal: AbortSignal.timeout(opts.timeoutMs ?? SEND_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`collector answered ${res.status}`);
@@ -137,7 +137,7 @@ export function startSecurityExport(
       counters.failedFlushes++;
       counters.lastError = message;
       counters.lastErrorAt = new Date().toISOString();
-      report('flush_failed', message);
+      report("flush_failed", message);
     } finally {
       sending = false;
     }
@@ -156,12 +156,12 @@ export function startSecurityExport(
     }
     buf.push({
       ts: new Date().toISOString(),
-      actor: 'system',
-      roles: '',
-      action: 'audit.chain_checkpoint',
-      resourceType: 'audit_log',
+      actor: "system",
+      roles: "",
+      action: "audit.chain_checkpoint",
+      resourceType: "audit_log",
       resourceId: String(head.seq),
-      outcome: 'success',
+      outcome: "success",
       headHash: head.hash,
     });
   };
@@ -169,7 +169,7 @@ export function startSecurityExport(
     ? setInterval(() => {
         checkpoint().catch((e: unknown) =>
           report(
-            'flush_failed',
+            "flush_failed",
             `audit checkpoint failed: ${e instanceof Error ? e.message : String(e)}`,
           ),
         );
@@ -179,5 +179,5 @@ export function startSecurityExport(
     clearInterval(t);
     if (c) clearInterval(c);
   };
-  return Object.assign(stop, {stats: () => ({...counters})});
+  return Object.assign(stop, { stats: () => ({ ...counters }) });
 }

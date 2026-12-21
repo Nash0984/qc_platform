@@ -9,27 +9,27 @@
  * Data handled: household spoken and written language and interpreter needs, stored by case id as plain text; protection is case checks, the audit log and the database, not encryption here. Legal wording is State-entered text; nothing is shipped. An interpreter request sends only the language, type of help, place and date to the State's booking service (none by default), and the booking reference and result are kept with the request and on the case's contact log.
  * Access: `language:manage` to change languages, wording, the reading limit, the word list and the interpreter lists; `letter:send`, `call:handle` or `language:manage` to record language choices and request interpreters; `call:handle` or `language:manage` to book one or change a request's step; `letter:send`, `letter:edit`, `letter:approve`, `call:handle` or `language:manage` to open the languages, wording, word list, request list and report. A household's choice, and any request tied to a case, also need case read on that case (mustReadCase, Policy.canReadCase): with a grade read to view, without one to record or change. So `letter:edit` alone (policy staff) sees no case's choice and only the requests with no case. The request list leaves out cases the person cannot read before its row limit, and each refusal is logged against the case.
  */
-import {randomUUID} from 'node:crypto';
-import {RE2JS} from 're2js';
-import {z} from 'zod';
-import {one, q} from '../db/client.js';
+import { randomUUID } from "node:crypto";
+import { RE2JS } from "re2js";
+import { z } from "zod";
+import { one, q } from "../db/client.js";
 import {
   CaseAccessService,
   caseIdFor,
   mustReadCase,
   type Principal,
   readableCaseIds,
-} from '../policy/permissions.js';
-import {DomainError} from './errors.js';
-import {gradeLevel} from './reading_level.js';
-import {LANGUAGE_LIBRARY} from './language_library.js';
-import {bookInterpreter} from './interpreter_vendor.js';
+} from "../policy/permissions.js";
+import { DomainError } from "./errors.js";
+import { gradeLevel } from "./reading_level.js";
+import { LANGUAGE_LIBRARY } from "./language_library.js";
+import { bookInterpreter } from "./interpreter_vendor.js";
 
 const LangCode = z
   .string()
   .regex(
     /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/,
-    'Use a language code such as en, es or zh-Hans',
+    "Use a language code such as en, es or zh-Hans",
   );
 const LanguageInput = z
   .object({
@@ -47,7 +47,7 @@ const SectionInput = z
     source: z
       .string()
       .trim()
-      .min(3, 'Say where this wording came from')
+      .min(3, "Say where this wording came from")
       .max(300),
     sortOrder: z.number().int().min(0).max(999).default(0),
     enabled: z.boolean().default(true),
@@ -57,7 +57,7 @@ const SectionKey = z
   .string()
   .regex(
     /^[a-z][a-z0-9_]{1,40}$/,
-    'Use lowercase letters, numbers and underscores',
+    "Use lowercase letters, numbers and underscores",
   );
 const TermInput = z
   .object({
@@ -70,17 +70,17 @@ const PrefInput = z
     spokenLanguage: LangCode.nullable().optional(),
     writtenLanguage: LangCode.nullable().optional(),
     needsInterpreter: z.boolean().default(false),
-    source: z.enum(['self_reported', 'state_system', 'worker_entered']),
+    source: z.enum(["self_reported", "state_system", "worker_entered"]),
   })
   .strict();
 /** Choices the program itself relies on: a new request starts as "requested" and a hearing asks for the "hearing" context. They can be renamed but not turned off. */
-const LOCKED = new Set(['status:requested', 'context:hearing']);
-const OptionKind = z.enum(['service_type', 'context', 'status']);
+const LOCKED = new Set(["status:requested", "context:hearing"]);
+const OptionKind = z.enum(["service_type", "context", "status"]);
 const OptionCode = z
   .string()
   .regex(
     /^[a-z][a-z0-9_]{1,30}$/,
-    'Use lowercase letters, numbers and underscores',
+    "Use lowercase letters, numbers and underscores",
   );
 const OptionInput = z
   .object({
@@ -104,21 +104,21 @@ const RequestInput = z
   .strict();
 
 const NO_REQUEST =
-  'No interpreter request has that id. Refresh the list and try again.';
+  "No interpreter request has that id. Refresh the list and try again.";
 /** Passed by callers that only read, so a grade read (DQ-1) counts for them. */
-const REVIEW = {review: true} as const;
+const REVIEW = { review: true } as const;
 /** Who may open the language pages, lists, words and report. A household's own choices also need the case (mustReadCase). */
 const VIEW = [
-  'language:manage',
-  'letter:send',
-  'letter:edit',
-  'letter:approve',
-  'call:handle',
+  "language:manage",
+  "letter:send",
+  "letter:edit",
+  "letter:approve",
+  "call:handle",
 ];
 /** Who may record a household's language choice or ask for an interpreter. */
-const RECORD = ['letter:send', 'call:handle', 'language:manage'];
+const RECORD = ["letter:send", "call:handle", "language:manage"];
 /** Who may book an interpreter or move a request to another step. */
-const BOOK = ['call:handle', 'language:manage'];
+const BOOK = ["call:handle", "language:manage"];
 
 /** True when `term` appears in `text`, ignoring case, with a word boundary at both ends. RE2 (re2js) runs in linear time, and RE2JS.quote keeps a term from the list from being read as an expression. */
 const hasWord = (text: string, term: string): boolean =>
@@ -139,13 +139,13 @@ interface BookingRow {
 /** The contact log line for a booking attempt: booked with its date and reference, declined with the reason, or not booked yet. */
 function contactOutcome(
   r: BookingRow,
-  result: 'booked' | 'declined' | 'unavailable',
-  o: {when: string | null; ref: string | null; note: string | null},
+  result: "booked" | "declined" | "unavailable",
+  o: { when: string | null; ref: string | null; note: string | null },
 ): string {
-  const what = `${r.language}, ${r.service_type.replace(/_/g, ' ')}, ${r.context}`;
-  if (result === 'booked')
-    return `Interpreter booked: ${what}${o.when ? `, on ${o.when}` : ''}. Reference ${o.ref}.`;
-  if (result === 'declined')
+  const what = `${r.language}, ${r.service_type.replace(/_/g, " ")}, ${r.context}`;
+  if (result === "booked")
+    return `Interpreter booked: ${what}${o.when ? `, on ${o.when}` : ""}. Reference ${o.ref}.`;
+  if (result === "declined")
     return `Interpreter not booked: ${what}. ${o.note}. The request is still open.`;
   return `Interpreter not booked yet: ${what}. ${o.note}. The request is still open; try again or book by hand.`;
 }
@@ -160,12 +160,12 @@ export class LanguageAccessService extends CaseAccessService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'language_access',
+      resourceType: "language_access",
       resourceId: undefined,
-      outcome: 'deny',
-      detail: {reason: why},
+      outcome: "deny",
+      detail: { reason: why },
     });
-    throw new DomainError('forbidden', why, 403);
+    throw new DomainError("forbidden", why, 403);
   }
   private log(
     p: Principal,
@@ -177,30 +177,30 @@ export class LanguageAccessService extends CaseAccessService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'language_access',
+      resourceType: "language_access",
       resourceId: id,
-      outcome: 'success',
+      outcome: "success",
       detail,
     });
   }
   private canManage(p: Principal) {
-    return this.hasAny(p, ['language:manage']);
+    return this.hasAny(p, ["language:manage"]);
   }
   private canView(p: Principal) {
     return this.hasAny(p, VIEW);
   }
   /** A person (never a service key) who holds at least one of these permissions. */
   private hasAny(p: Principal, perms: readonly string[]) {
-    return p.kind === 'human' && this.policy.hasAny(p, perms);
+    return p.kind === "human" && this.policy.hasAny(p, perms);
   }
   /** An interpreter request tied to a case may be changed only by someone who may act on that case. */
   private async mustSeeRequestCase(p: Principal, id: string, action: string) {
-    const r = await one<{case_id: string | null}>(
+    const r = await one<{ case_id: string | null }>(
       this.db,
-      'SELECT case_id FROM interpreter_requests WHERE id=$1 AND agency_id=$2',
+      "SELECT case_id FROM interpreter_requests WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError('not_found', NO_REQUEST, 404);
+    if (!r) throw new DomainError("not_found", NO_REQUEST, 404);
     if (r.case_id) await mustReadCase(this.cases, p, r.case_id, action);
   }
 
@@ -223,12 +223,12 @@ export class LanguageAccessService extends CaseAccessService {
       updated_at: Date;
     }>(
       this.db,
-      'SELECT * FROM letter_languages WHERE agency_id=$1 AND language=$2 AND enabled',
+      "SELECT * FROM letter_languages WHERE agency_id=$1 AND language=$2 AND enabled",
       [this.cfg.agencyId, language],
     );
     if (!r)
       throw new DomainError(
-        'LANGUAGE_NOT_SET',
+        "LANGUAGE_NOT_SET",
         `"${language}" is not one of this State's languages. Add it under Language access first.`,
         409,
       );
@@ -236,7 +236,7 @@ export class LanguageAccessService extends CaseAccessService {
   }
   async list(p: Principal) {
     if (!this.canView(p))
-      return this.deny(p, 'language.list', 'no permission to view languages');
+      return this.deny(p, "language.list", "no permission to view languages");
     const langs = await q<{
       code: string;
       label: string;
@@ -250,14 +250,14 @@ export class LanguageAccessService extends CaseAccessService {
       'SELECT language AS code, label, tagline, source_note AS "sourceNote", enabled, rtl, updated_at AS "updatedAt" FROM letter_languages WHERE agency_id=$1 ORDER BY label',
       [this.cfg.agencyId],
     );
-    const secs = await q<{language: string; n: number}>(
+    const secs = await q<{ language: string; n: number }>(
       this.db,
-      'SELECT language, count(*)::int AS n FROM letter_legal_sections WHERE agency_id=$1 AND enabled GROUP BY language',
+      "SELECT language, count(*)::int AS n FROM letter_legal_sections WHERE agency_id=$1 AND enabled GROUP BY language",
       [this.cfg.agencyId],
     );
-    const n = new Map(secs.map(s => [s.language, s.n]));
+    const n = new Map(secs.map((s) => [s.language, s.n]));
     return {
-      languages: langs.map(r => ({
+      languages: langs.map((r) => ({
         ...r,
         sections: n.get(r.code) ?? 0,
         ready: !!(r.tagline.trim() && (n.get(r.code) ?? 0) > 0),
@@ -267,7 +267,7 @@ export class LanguageAccessService extends CaseAccessService {
   }
   async setLanguage(p: Principal, code: string, input: unknown): Promise<void> {
     if (!this.canManage(p))
-      return this.deny(p, 'language.set', 'no permission to change languages');
+      return this.deny(p, "language.set", "no permission to change languages");
     const c = LangCode.parse(code);
     const b = LanguageInput.parse(input);
     await this.db.query(
@@ -284,7 +284,7 @@ export class LanguageAccessService extends CaseAccessService {
         p.id,
       ],
     );
-    await this.log(p, 'language.set', c, {
+    await this.log(p, "language.set", c, {
       enabled: b.enabled,
       taglineSet: !!b.tagline,
     });
@@ -295,8 +295,8 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.canView(p))
       return this.deny(
         p,
-        'language.sections',
-        'no permission to view legal wording',
+        "language.sections",
+        "no permission to view legal wording",
       );
     return q<{
       key: string;
@@ -321,8 +321,8 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.canManage(p))
       return this.deny(
         p,
-        'language.section.set',
-        'no permission to change legal wording',
+        "language.section.set",
+        "no permission to change legal wording",
       );
     const l = LangCode.parse(language);
     const k = SectionKey.parse(key);
@@ -343,7 +343,7 @@ export class LanguageAccessService extends CaseAccessService {
         p.id,
       ],
     );
-    await this.log(p, 'language.section.set', `${l}/${k}`, {
+    await this.log(p, "language.section.set", `${l}/${k}`, {
       enabled: b.enabled,
     });
   }
@@ -353,21 +353,21 @@ export class LanguageAccessService extends CaseAccessService {
     const r = await this.row(language);
     const n = Number(
       (
-        await one<{n: number}>(
+        await one<{ n: number }>(
           this.db,
-          'SELECT count(*) AS n FROM letter_legal_sections WHERE agency_id=$1 AND language=$2 AND enabled',
+          "SELECT count(*) AS n FROM letter_legal_sections WHERE agency_id=$1 AND language=$2 AND enabled",
           [this.cfg.agencyId, language],
         )
       )?.n ?? 0,
     );
     const missing = [
-      !r.tagline.trim() && 'language-assistance tagline',
-      n === 0 && 'fair hearing wording',
+      !r.tagline.trim() && "language-assistance tagline",
+      n === 0 && "fair hearing wording",
     ].filter(Boolean);
     if (missing.length)
       throw new DomainError(
-        'LEGAL_TEXT_MISSING',
-        `Enter the ${missing.join(' and ')} for ${r.label} under Language access before using ${r.label} letters.`,
+        "LEGAL_TEXT_MISSING",
+        `Enter the ${missing.join(" and ")} for ${r.label} under Language access before using ${r.label} letters.`,
         409,
       );
     return r;
@@ -375,30 +375,30 @@ export class LanguageAccessService extends CaseAccessService {
   /** The closing block of every letter: the legal sections in the letter's language, then its own tagline, then the other languages' taglines. */
   async footer(language: string): Promise<string> {
     const own = await this.requireLegalText(language);
-    const secs = await q<{title: string; content: string}>(
+    const secs = await q<{ title: string; content: string }>(
       this.db,
-      'SELECT title, content FROM letter_legal_sections WHERE agency_id=$1 AND language=$2 AND enabled ORDER BY sort_order, title',
+      "SELECT title, content FROM letter_legal_sections WHERE agency_id=$1 AND language=$2 AND enabled ORDER BY sort_order, title",
       [this.cfg.agencyId, language],
     );
-    const others = await q<{tagline: string}>(
+    const others = await q<{ tagline: string }>(
       this.db,
       "SELECT tagline FROM letter_languages WHERE agency_id=$1 AND enabled AND tagline <> '' AND language <> $2 ORDER BY label",
       [this.cfg.agencyId, language],
     );
     return [
-      ...secs.map(s => `${s.title}\n${s.content}`),
+      ...secs.map((s) => `${s.title}\n${s.content}`),
       own.tagline,
-      ...others.map(r => r.tagline),
-    ].join('\n\n');
+      ...others.map((r) => r.tagline),
+    ].join("\n\n");
   }
 
   // ---- reading limit and word list ----
   async maxGrade(): Promise<number> {
     return Number(
       (
-        await one<{max_grade: number}>(
+        await one<{ max_grade: number }>(
           this.db,
-          'SELECT max_grade FROM letter_settings WHERE agency_id=$1',
+          "SELECT max_grade FROM letter_settings WHERE agency_id=$1",
           [this.cfg.agencyId],
         )
       )?.max_grade ?? 8,
@@ -408,26 +408,26 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.canManage(p))
       return this.deny(
         p,
-        'language.grade.set',
-        'no permission to change the reading limit',
+        "language.grade.set",
+        "no permission to change the reading limit",
       );
     const g = z.number().int().min(3).max(16).parse(grade);
     await this.db.query(
-      'INSERT INTO letter_settings (agency_id,max_grade,updated_by) VALUES ($1,$2,$3) ON CONFLICT (agency_id) DO UPDATE SET max_grade=$2, updated_by=$3, updated_at=now()',
+      "INSERT INTO letter_settings (agency_id,max_grade,updated_by) VALUES ($1,$2,$3) ON CONFLICT (agency_id) DO UPDATE SET max_grade=$2, updated_by=$3, updated_at=now()",
       [this.cfg.agencyId, g, p.id],
     );
-    await this.log(p, 'language.grade.set', undefined, {maxGrade: g});
+    await this.log(p, "language.grade.set", undefined, { maxGrade: g });
   }
   async terms(p: Principal) {
     if (!this.canView(p))
       return this.deny(
         p,
-        'language.terms',
-        'no permission to view the word list',
+        "language.terms",
+        "no permission to view the word list",
       );
-    return q<{term: string; plain: string; enabled: boolean}>(
+    return q<{ term: string; plain: string; enabled: boolean }>(
       this.db,
-      'SELECT term, plain, enabled FROM plain_language_terms WHERE agency_id=$1 ORDER BY term',
+      "SELECT term, plain, enabled FROM plain_language_terms WHERE agency_id=$1 ORDER BY term",
       [this.cfg.agencyId],
     );
   }
@@ -435,44 +435,44 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.canManage(p))
       return this.deny(
         p,
-        'language.term.set',
-        'no permission to change the word list',
+        "language.term.set",
+        "no permission to change the word list",
       );
     const t = z.string().trim().toLowerCase().min(2).max(60).parse(term);
     const b = TermInput.parse(input);
     await this.db.query(
-      'INSERT INTO plain_language_terms (agency_id,term,plain,enabled,updated_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (agency_id,term) DO UPDATE SET plain=$3, enabled=$4, updated_by=$5, updated_at=now()',
+      "INSERT INTO plain_language_terms (agency_id,term,plain,enabled,updated_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (agency_id,term) DO UPDATE SET plain=$3, enabled=$4, updated_by=$5, updated_at=now()",
       [this.cfg.agencyId, t, b.plain, b.enabled, p.id],
     );
-    await this.log(p, 'language.term.set', t, {enabled: b.enabled});
+    await this.log(p, "language.term.set", t, { enabled: b.enabled });
   }
   /** Languages the State marked as reading right to left. Print files for these set the page direction. */
   async rtlLanguages(): Promise<Set<string>> {
     return new Set(
       (
-        await q<{language: string}>(
+        await q<{ language: string }>(
           this.db,
-          'SELECT language FROM letter_languages WHERE agency_id=$1 AND rtl',
+          "SELECT language FROM letter_languages WHERE agency_id=$1 AND rtl",
           [this.cfg.agencyId],
         )
-      ).map(r => r.language),
+      ).map((r) => r.language),
     );
   }
   /** English words and phrases from the State's list that appear in the text. */
   async flaggedTerms(text: string): Promise<string[]> {
-    return (await this.plainLanguageSuggestions(text)).map(({term}) => term);
+    return (await this.plainLanguageSuggestions(text)).map(({ term }) => term);
   }
   async plainLanguageSuggestions(
     text: string,
-  ): Promise<{term: string; plain: string}[]> {
-    const rows = await q<{term: string; plain: string}>(
+  ): Promise<{ term: string; plain: string }[]> {
+    const rows = await q<{ term: string; plain: string }>(
       this.db,
-      'SELECT term, plain FROM plain_language_terms WHERE agency_id=$1 AND enabled',
+      "SELECT term, plain FROM plain_language_terms WHERE agency_id=$1 AND enabled",
       [this.cfg.agencyId],
     );
     return rows
-      .filter(r => hasWord(text, r.term))
-      .map(({term, plain}) => ({term, plain}))
+      .filter((r) => hasWord(text, r.term))
+      .map(({ term, plain }) => ({ term, plain }))
       .sort((a, b) => a.term.localeCompare(b.term));
   }
   /** English copy gets a reading check and concrete word choices; other languages require a separate human review. */
@@ -483,11 +483,11 @@ export class LanguageAccessService extends CaseAccessService {
     grade: number | null;
     maxGrade: number;
     flagged: string[];
-    suggestions: {term: string; plain: string}[];
+    suggestions: { term: string; plain: string }[];
     warnings: string[];
   }> {
     const maxGrade = await this.maxGrade();
-    if (language.split('-')[0] !== 'en')
+    if (language.split("-")[0] !== "en")
       return {
         grade: null,
         maxGrade,
@@ -497,17 +497,17 @@ export class LanguageAccessService extends CaseAccessService {
       };
     const grade = gradeLevel(text);
     const suggestions = await this.plainLanguageSuggestions(text);
-    const flagged = suggestions.map(({term}) => term);
+    const flagged = suggestions.map(({ term }) => term);
     const warnings: string[] = [];
     if (grade !== null && grade > maxGrade)
       warnings.push(
         `This letter reads at grade ${grade}. Your State's limit is grade ${maxGrade}. Use shorter sentences and plainer words.`,
       );
-    for (const {term, plain} of suggestions)
+    for (const { term, plain } of suggestions)
       warnings.push(
         `Replace “${term}” with “${plain}” where it keeps the same meaning.`,
       );
-    return {grade, maxGrade, flagged, suggestions, warnings};
+    return { grade, maxGrade, flagged, suggestions, warnings };
   }
 
   // ---- household language choices ----
@@ -515,15 +515,15 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.canView(p))
       return this.deny(
         p,
-        'language.pref.get',
-        'no permission to view language choices',
+        "language.pref.get",
+        "no permission to view language choices",
       );
-    await mustReadCase(this.cases, p, caseId, 'language.pref.get', REVIEW);
+    await mustReadCase(this.cases, p, caseId, "language.pref.get", REVIEW);
     const r = await one<{
       spokenLanguage: string | null;
       writtenLanguage: string | null;
       needsInterpreter: boolean;
-      source: 'self_reported' | 'state_system' | 'worker_entered';
+      source: "self_reported" | "state_system" | "worker_entered";
       updatedAt: Date;
     }>(
       this.db,
@@ -540,11 +540,11 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.hasAny(p, RECORD))
       return this.deny(
         p,
-        'language.pref.set',
-        'no permission to record language choices',
+        "language.pref.set",
+        "no permission to record language choices",
       );
     const b = PrefInput.parse(input);
-    await mustReadCase(this.cases, p, caseId, 'language.pref.set');
+    await mustReadCase(this.cases, p, caseId, "language.pref.set");
     await this.db.query(
       `INSERT INTO language_preferences (agency_id,case_id,spoken_language,written_language,needs_interpreter,source,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7)
       ON CONFLICT (agency_id,case_id) DO UPDATE SET spoken_language=$3, written_language=$4, needs_interpreter=$5, source=$6, updated_by=$7, updated_at=now()`,
@@ -558,7 +558,7 @@ export class LanguageAccessService extends CaseAccessService {
         p.id,
       ],
     );
-    await this.log(p, 'language.pref.set', caseId, {
+    await this.log(p, "language.pref.set", caseId, {
       source: b.source,
       needsInterpreter: b.needsInterpreter,
     });
@@ -566,30 +566,30 @@ export class LanguageAccessService extends CaseAccessService {
   /** The language to write to a household in: their written choice if the State has it turned on, else English. Returns why, so a worker is never surprised. */
   async languageFor(
     caseId: string,
-  ): Promise<{language: string; reason: string}> {
-    const pr = await one<{written_language: string | null}>(
+  ): Promise<{ language: string; reason: string }> {
+    const pr = await one<{ written_language: string | null }>(
       this.db,
-      'SELECT written_language FROM language_preferences WHERE agency_id=$1 AND case_id=$2',
+      "SELECT written_language FROM language_preferences WHERE agency_id=$1 AND case_id=$2",
       [this.cfg.agencyId, caseId],
     );
     const want = pr?.written_language as string | undefined;
     if (!want)
       return {
-        language: 'en',
-        reason: 'No written-language choice is recorded, so English is used.',
+        language: "en",
+        reason: "No written-language choice is recorded, so English is used.",
       };
-    const on = await one<{label: string}>(
+    const on = await one<{ label: string }>(
       this.db,
-      'SELECT label FROM letter_languages WHERE agency_id=$1 AND language=$2 AND enabled',
+      "SELECT label FROM letter_languages WHERE agency_id=$1 AND language=$2 AND enabled",
       [this.cfg.agencyId, want],
     );
     if (!on)
       throw new DomainError(
-        'LANGUAGE_NOT_SET',
+        "LANGUAGE_NOT_SET",
         `This household asked for ${want}, which is not turned on. Turn it on under Language access, or ask the household to choose another language.`,
         409,
       );
-    return {language: want, reason: `The household asked for ${on.label}.`};
+    return { language: want, reason: `The household asked for ${on.label}.` };
   }
 
   // ---- the State's interpreter lists ----
@@ -597,24 +597,24 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.canView(p))
       return this.deny(
         p,
-        'language.interpreter.options',
-        'no permission to view the interpreter lists',
+        "language.interpreter.options",
+        "no permission to view the interpreter lists",
       );
     const rows = await q<{
-      list_kind: 'service_type' | 'context' | 'status';
+      list_kind: "service_type" | "context" | "status";
       code: string;
       label: string;
       enabled: boolean;
       sort_order: number;
     }>(
       this.db,
-      'SELECT list_kind, code, label, enabled, sort_order FROM interpreter_options WHERE agency_id=$1 ORDER BY sort_order, label',
+      "SELECT list_kind, code, label, enabled, sort_order FROM interpreter_options WHERE agency_id=$1 ORDER BY sort_order, label",
       [this.cfg.agencyId],
     );
     const pick = (k: string) =>
       rows
-        .filter(r => r.list_kind === k)
-        .map(r => ({
+        .filter((r) => r.list_kind === k)
+        .map((r) => ({
           code: r.code,
           label: r.label,
           enabled: r.enabled,
@@ -622,9 +622,9 @@ export class LanguageAccessService extends CaseAccessService {
           locked: LOCKED.has(`${k}:${r.code}`),
         }));
     return {
-      serviceTypes: pick('service_type'),
-      contexts: pick('context'),
-      statuses: pick('status'),
+      serviceTypes: pick("service_type"),
+      contexts: pick("context"),
+      statuses: pick("status"),
     };
   }
   /** Add a choice or change its label, order or whether it can be picked. Codes are fixed once made, and nothing is deleted, so old requests always keep a readable label. */
@@ -637,16 +637,16 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.canManage(p))
       return this.deny(
         p,
-        'language.interpreter.option.set',
-        'no permission to change the interpreter lists',
+        "language.interpreter.option.set",
+        "no permission to change the interpreter lists",
       );
     const k = OptionKind.parse(kind);
     const c = OptionCode.parse(code);
     const b = OptionInput.parse(input);
     if (!b.enabled && LOCKED.has(`${k}:${c}`))
       throw new DomainError(
-        'locked',
-        'The program relies on this choice, so it can be renamed but not turned off.',
+        "locked",
+        "The program relies on this choice, so it can be renamed but not turned off.",
         409,
       );
     await this.db.query(
@@ -654,24 +654,24 @@ export class LanguageAccessService extends CaseAccessService {
       ON CONFLICT (agency_id,list_kind,code) DO UPDATE SET label=$4, enabled=$5, sort_order=$6, updated_by=$7, updated_at=now()`,
       [this.cfg.agencyId, k, c, b.label, b.enabled, b.sortOrder, p.id],
     );
-    await this.log(p, 'language.interpreter.option.set', `${k}/${c}`, {
+    await this.log(p, "language.interpreter.option.set", `${k}/${c}`, {
       enabled: b.enabled,
     });
   }
   private async mustBeOn(
-    kind: 'service_type' | 'context' | 'status',
+    kind: "service_type" | "context" | "status",
     code: string,
     what: string,
   ) {
     if (
-      !(await one<{x: number}>(
+      !(await one<{ x: number }>(
         this.db,
-        'SELECT 1 AS x FROM interpreter_options WHERE agency_id=$1 AND list_kind=$2 AND code=$3 AND enabled',
+        "SELECT 1 AS x FROM interpreter_options WHERE agency_id=$1 AND list_kind=$2 AND code=$3 AND enabled",
         [this.cfg.agencyId, kind, code],
       ))
     )
       throw new DomainError(
-        'not_offered',
+        "not_offered",
         `"${code}" is not one of this State's ${what}. Pick one from the list.`,
         422,
       );
@@ -681,12 +681,12 @@ export class LanguageAccessService extends CaseAccessService {
   async createRequest(
     p: Principal,
     input: unknown,
-  ): Promise<{id: string; booking: string; bookingReference: string | null}> {
+  ): Promise<{ id: string; booking: string; bookingReference: string | null }> {
     if (!this.hasAny(p, RECORD))
       return this.deny(
         p,
-        'language.interpreter.create',
-        'no permission to request an interpreter',
+        "language.interpreter.create",
+        "no permission to request an interpreter",
       );
     const b = RequestInput.parse(input);
     // Staff type the review number or case number; the request keeps the case id.
@@ -698,13 +698,13 @@ export class LanguageAccessService extends CaseAccessService {
         this.cases,
         p,
         b.caseId,
-        'language.interpreter.create',
+        "language.interpreter.create",
       );
-    await this.mustBeOn('service_type', b.serviceType, 'types of help');
-    await this.mustBeOn('context', b.context, 'places an interpreter is used');
+    await this.mustBeOn("service_type", b.serviceType, "types of help");
+    await this.mustBeOn("context", b.context, "places an interpreter is used");
     const id = randomUUID();
     await this.db.query(
-      'INSERT INTO interpreter_requests (id,agency_id,case_id,language,service_type,context,needed_on,note,requested_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      "INSERT INTO interpreter_requests (id,agency_id,case_id,language,service_type,context,needed_on,note,requested_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
       [
         id,
         this.cfg.agencyId,
@@ -717,35 +717,35 @@ export class LanguageAccessService extends CaseAccessService {
         p.id,
       ],
     );
-    await this.log(p, 'language.interpreter.create', id, {
+    await this.log(p, "language.interpreter.create", id, {
       language: b.language,
       context: b.context,
     });
     // The request is saved first, so a booking service that fails can never lose it.
     const r = await this.callBooking(p, id);
-    return {id, booking: r.booking, bookingReference: r.reference};
+    return { id, booking: r.booking, bookingReference: r.reference };
   }
   /** Calls the State's booking service for a saved request, keeps the answer, and writes a line on the case's contact log when the request has a case. A booking confirms the request; a refusal or an outage leaves it open for a person. */
   private async callBooking(
     p: Principal,
     id: string,
-  ): Promise<{booking: string; reference: string | null}> {
+  ): Promise<{ booking: string; reference: string | null }> {
     const r = await one<BookingRow>(
       this.db,
       "SELECT id, case_id, language, service_type, context, to_char(needed_on,'YYYY-MM-DD') AS needed_on, status FROM interpreter_requests WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError('not_found', NO_REQUEST, 404);
+    if (!r) throw new DomainError("not_found", NO_REQUEST, 404);
     const o = await this.askProvider(r);
-    if (o.result === 'not_booked')
-      return {booking: 'not_booked', reference: null};
-    const ref = o.result === 'booked' ? o.reference : null,
-      when = o.result === 'booked' ? o.scheduledFor : null;
+    if (o.result === "not_booked")
+      return { booking: "not_booked", reference: null };
+    const ref = o.result === "booked" ? o.reference : null,
+      when = o.result === "booked" ? o.scheduledFor : null;
     const note =
-      o.result === 'declined'
+      o.result === "declined"
         ? o.reason
-        : o.result === 'unavailable'
-          ? 'The booking service did not answer'
+        : o.result === "unavailable"
+          ? "The booking service did not answer"
           : null;
     await this.db.query(
       "UPDATE interpreter_requests SET booking=$3, booking_provider=$4, booking_reference=$5, booked_for=$6, booking_note=$7, booking_at=now(), status=CASE WHEN $3='booked' THEN 'confirmed' ELSE status END, updated_at=now() WHERE id=$1 AND agency_id=$2",
@@ -753,22 +753,22 @@ export class LanguageAccessService extends CaseAccessService {
     );
     if (r.case_id)
       await this.db.query(
-        'INSERT INTO contacts (id,agency_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)',
+        "INSERT INTO contacts (id,agency_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)",
         [
           randomUUID(),
           this.cfg.agencyId,
           r.case_id,
-          'Interpreter request',
-          contactOutcome(r, o.result, {when, ref, note}),
+          "Interpreter request",
+          contactOutcome(r, o.result, { when, ref, note }),
           p.id,
         ],
       );
-    await this.log(p, 'language.interpreter.book', id, {
+    await this.log(p, "language.interpreter.book", id, {
       result: o.result,
       provider: o.provider,
       language: r.language,
     });
-    return {booking: o.result, reference: ref};
+    return { booking: o.result, reference: ref };
   }
   /** Asks the agency's interpreter booking service (settings: interpreters) to book this request. */
   private askProvider(r: BookingRow) {
@@ -783,7 +783,7 @@ export class LanguageAccessService extends CaseAccessService {
       {
         provider: iv?.provider,
         timeoutMs: (iv?.timeoutSeconds ?? 10) * 1000,
-        production: this.cfg.environment === 'production',
+        production: this.cfg.environment === "production",
         outboundHosts: this.cfg.outboundHosts,
       },
     );
@@ -793,46 +793,46 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.hasAny(p, BOOK))
       return this.deny(
         p,
-        'language.interpreter.book',
-        'no permission to book an interpreter',
+        "language.interpreter.book",
+        "no permission to book an interpreter",
       );
-    await this.mustSeeRequestCase(p, id, 'language.interpreter.book');
+    await this.mustSeeRequestCase(p, id, "language.interpreter.book");
     const r = await one<{
       status: string;
-      booking: 'not_booked' | 'booked' | 'declined' | 'unavailable';
+      booking: "not_booked" | "booked" | "declined" | "unavailable";
     }>(
       this.db,
-      'SELECT status, booking FROM interpreter_requests WHERE id=$1 AND agency_id=$2',
+      "SELECT status, booking FROM interpreter_requests WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError('not_found', NO_REQUEST, 404);
-    if (r.booking === 'booked')
+    if (!r) throw new DomainError("not_found", NO_REQUEST, 404);
+    if (r.booking === "booked")
       throw new DomainError(
-        'wrong_state',
-        'This request is already booked',
+        "wrong_state",
+        "This request is already booked",
         409,
       );
-    if (r.status !== 'requested')
+    if (r.status !== "requested")
       throw new DomainError(
-        'wrong_state',
-        'Only an open request can be booked. Change its step back to Requested first.',
+        "wrong_state",
+        "Only an open request can be booked. Change its step back to Requested first.",
         409,
       );
     if (!this.cfg.interpreters?.provider)
       throw new DomainError(
-        'not_set_up',
-        'This State has not set up an interpreter booking service. Book the interpreter by hand and mark the request confirmed.',
+        "not_set_up",
+        "This State has not set up an interpreter booking service. Book the interpreter by hand and mark the request confirmed.",
         409,
       );
     const x = await this.callBooking(p, id);
-    return {booking: x.booking, bookingReference: x.reference};
+    return { booking: x.booking, bookingReference: x.reference };
   }
   async requests(p: Principal, status?: string) {
     if (!this.canView(p))
       return this.deny(
         p,
-        'language.interpreter.list',
-        'no permission to view interpreter requests',
+        "language.interpreter.list",
+        "no permission to view interpreter requests",
       );
     const s = status ? z.string().max(31).parse(status) : null;
     return q<{
@@ -844,7 +844,7 @@ export class LanguageAccessService extends CaseAccessService {
       neededOn: Date | null;
       status: string;
       note: string | null;
-      booking: 'not_booked' | 'booked' | 'declined' | 'unavailable';
+      booking: "not_booked" | "booked" | "declined" | "unavailable";
       bookingReference: string | null;
       bookedFor: Date | null;
       bookingNote: string | null;
@@ -866,19 +866,19 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.hasAny(p, BOOK))
       return this.deny(
         p,
-        'language.interpreter.status',
-        'no permission to update interpreter requests',
+        "language.interpreter.status",
+        "no permission to update interpreter requests",
       );
     const s = z.string().min(2).max(31).parse(status);
-    await this.mustSeeRequestCase(p, id, 'language.interpreter.status');
-    await this.mustBeOn('status', s, 'request steps');
-    const r = await one<{id: string}>(
+    await this.mustSeeRequestCase(p, id, "language.interpreter.status");
+    await this.mustBeOn("status", s, "request steps");
+    const r = await one<{ id: string }>(
       this.db,
-      'UPDATE interpreter_requests SET status=$3, updated_at=now() WHERE id=$1 AND agency_id=$2 RETURNING id',
+      "UPDATE interpreter_requests SET status=$3, updated_at=now() WHERE id=$1 AND agency_id=$2 RETURNING id",
       [id, this.cfg.agencyId, s],
     );
-    if (!r) throw new DomainError('not_found', NO_REQUEST, 404);
-    await this.log(p, 'language.interpreter.status', id, {status: s});
+    if (!r) throw new DomainError("not_found", NO_REQUEST, 404);
+    await this.log(p, "language.interpreter.status", id, { status: s });
   }
 
   // ---- report ----
@@ -886,24 +886,24 @@ export class LanguageAccessService extends CaseAccessService {
     if (!this.canView(p))
       return this.deny(
         p,
-        'language.report',
-        'no permission to view the language report',
+        "language.report",
+        "no permission to view the language report",
       );
-    const letters = await q<{language: string; letters: number}>(
+    const letters = await q<{ language: string; letters: number }>(
       this.db,
-      'SELECT language, count(*)::int AS letters FROM letters WHERE agency_id=$1 GROUP BY language ORDER BY language',
+      "SELECT language, count(*)::int AS letters FROM letters WHERE agency_id=$1 GROUP BY language ORDER BY language",
       [this.cfg.agencyId],
     );
-    const reqs = await q<{language: string; status: string; n: number}>(
+    const reqs = await q<{ language: string; status: string; n: number }>(
       this.db,
-      'SELECT language, status, count(*)::int AS n FROM interpreter_requests WHERE agency_id=$1 GROUP BY language, status ORDER BY language',
+      "SELECT language, status, count(*)::int AS n FROM interpreter_requests WHERE agency_id=$1 GROUP BY language, status ORDER BY language",
       [this.cfg.agencyId],
     );
-    const prefs = await q<{language: string; households: number}>(
+    const prefs = await q<{ language: string; households: number }>(
       this.db,
-      'SELECT written_language AS language, count(*)::int AS households FROM language_preferences WHERE agency_id=$1 AND written_language IS NOT NULL GROUP BY written_language ORDER BY written_language',
+      "SELECT written_language AS language, count(*)::int AS households FROM language_preferences WHERE agency_id=$1 AND written_language IS NOT NULL GROUP BY written_language ORDER BY written_language",
       [this.cfg.agencyId],
     );
-    return {letters, interpreterRequests: reqs, households: prefs};
+    return { letters, interpreterRequests: reqs, households: prefs };
   }
 }

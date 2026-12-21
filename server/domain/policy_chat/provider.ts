@@ -44,12 +44,12 @@ export interface ModelProvider {
 }
 
 export class PlaceholderProvider implements ModelProvider {
-  readonly id = 'placeholder';
+  readonly id = "placeholder";
   configured(): boolean {
     return false;
   }
   async compose(): Promise<ComposeOutput> {
-    throw new Error('No model provider has been chosen for this deployment');
+    throw new Error("No model provider has been chosen for this deployment");
   }
 }
 
@@ -61,14 +61,14 @@ export function providerFor(
   id: string,
   extra: Record<string, () => ModelProvider> = {},
 ): ModelProvider {
-  const all = new Map(Object.entries({...PROVIDERS, ...extra}));
+  const all = new Map(Object.entries({ ...PROVIDERS, ...extra }));
   const make = all.get(id);
   if (!make) throw new Error(`Unknown policy chat provider "${id}"`);
   return make();
 }
 
 const NUM = /\d[\d,]*(?:\.\d+)?/g;
-const norm = (s: string) => s.replace(/,/g, '').replace(/^0+(?=\d)/, '');
+const norm = (s: string) => s.replace(/,/g, "").replace(/^0+(?=\d)/, "");
 /**
  * What a model's answer must satisfy before it is shown: it cites only what it was given, cites at least one thing, and states no number
  * that is not in the material it was given. Anything else is thrown away and the sources are shown on their own, with the reason logged.
@@ -78,21 +78,23 @@ export function checkModelOutput(
   input: ComposeInput,
 ): string | null {
   const allowedIds = new Set([
-    ...input.passages.map(p => p.id),
-    ...input.computed.map(c => c.id),
+    ...input.passages.map((p) => p.id),
+    ...input.computed.map((c) => c.id),
   ]);
-  if (!out.text.trim()) return 'empty answer';
-  if (!out.cites.length) return 'no citations';
-  const bad = out.cites.find(c => !allowedIds.has(c));
+  if (!out.text.trim()) return "empty answer";
+  if (!out.cites.length) return "no citations";
+  const bad = out.cites.find((c) => !allowedIds.has(c));
   if (bad) return `cites "${bad}", which was not supplied`;
   const material = [
-    ...input.passages.map(p => p.text),
-    ...input.computed.map(c => `${c.label} ${c.value}`),
+    ...input.passages.map((p) => p.text),
+    ...input.computed.map((c) => `${c.label} ${c.value}`),
     input.question,
     input.rulesInForceOn,
-  ].join(' ');
+  ].join(" ");
   const known = new Set((material.match(NUM) ?? []).map(norm));
-  const stray = (out.text.match(NUM) ?? []).map(norm).find(n => !known.has(n));
+  const stray = (out.text.match(NUM) ?? [])
+    .map(norm)
+    .find((n) => !known.has(n));
   if (stray)
     return `states the number ${stray}, which is not in the supplied material`;
   return null;

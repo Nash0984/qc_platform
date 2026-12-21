@@ -7,13 +7,13 @@
  * @remarks Data handled: fabricated household amounts and facts only.
  * Access: test-only factory; does not read, store, or transmit records.
  */
-import {emptyCase, has, type CanonicalCase} from '../server/iee/canonical.js';
+import { emptyCase, has, type CanonicalCase } from "../server/iee/canonical.js";
 
 export function pendingCase(
   caseKey: string,
   workerRef: string | undefined,
   earnedCents: number,
-  program = 'SNAP',
+  program = "SNAP",
 ): CanonicalCase {
   const member = (seq: number) => ({
     seq,

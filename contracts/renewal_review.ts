@@ -8,26 +8,26 @@
  * Data handled: household and member review facts, including income, procedural dates, and agency actions.
  * Access: none here; the receiving API enforces the staff permission and agency scope.
  */
-import {z} from 'zod';
+import { z } from "zod";
 
 const date = z.iso.date();
 const observed = z.boolean().optional();
 const member = z
   .object({
-    program: z.enum(['medicaid', 'chip']),
+    program: z.enum(["medicaid", "chip"]),
     group: z
       .string()
       .max(48)
       .regex(/^[a-z][a-z0-9_]*$/),
-    medicaidBasis: z.enum(['magi', 'non_magi']).optional(),
+    medicaidBasis: z.enum(["magi", "non_magi"]).optional(),
     action: z.enum([
-      'pending',
-      'renewed_ex_parte',
-      'form_requested',
-      'coverage_ended',
+      "pending",
+      "renewed_ex_parte",
+      "form_requested",
+      "coverage_ended",
     ]),
     endReason: z
-      .enum(['missing_information', 'community_engagement', 'other'])
+      .enum(["missing_information", "community_engagement", "other"])
       .optional(),
     householdSize: z.number().int().min(1).max(100).optional(),
     monthlyIncomeDollars: z.number().int().min(0).max(100_000_000).optional(),
@@ -49,22 +49,22 @@ const member = z
     noticeAuthority: observed,
     noticeContinuation: observed,
     noticeException: observed,
-    reviewStatus: z.enum(['none', 'pending', 'decided']).optional(),
+    reviewStatus: z.enum(["none", "pending", "decided"]).optional(),
     reviewRequestedOn: date.optional(),
     coverageContinued: observed,
     continuationOffered: observed,
     continuationException: observed,
     medicaidDecisionMaker: z
-      .enum(['state_agency', 'delegated_agency'])
+      .enum(["state_agency", "delegated_agency"])
       .optional(),
     medicaidDelegationDocumented: observed,
     reviewDecisionOn: date.optional(),
     reviewerIndependent: observed,
     chipReviewPath: z
-      .enum(['program_specific', 'statewide_standard'])
+      .enum(["program_specific", "statewide_standard"])
       .optional(),
     chipReviewStage: z
-      .enum(['informal', 'administrative', 'formal'])
+      .enum(["informal", "administrative", "formal"])
       .optional(),
     priorDecisionOn: date.optional(),
     chipReviewRequestedInWriting: observed,
@@ -73,11 +73,11 @@ const member = z
   })
   .strict()
   .superRefine((value, ctx) => {
-    if (value.program === 'medicaid' && !value.medicaidBasis)
+    if (value.program === "medicaid" && !value.medicaidBasis)
       ctx.addIssue({
-        code: 'custom',
-        path: ['medicaidBasis'],
-        message: 'Choose the Medicaid income basis',
+        code: "custom",
+        path: ["medicaidBasis"],
+        message: "Choose the Medicaid income basis",
       });
   });
 
@@ -94,25 +94,25 @@ export const renewalReviewInput = z
   .strict();
 
 export type RenewalReviewInput = z.infer<typeof renewalReviewInput>;
-export type RenewalReviewMember = RenewalReviewInput['members'][number];
+export type RenewalReviewMember = RenewalReviewInput["members"][number];
 export type RenewalReviewCheck =
-  | 'income'
-  | 'ex_parte'
-  | 'renewal_form'
-  | 'notice'
-  | 'continuation'
-  | 'chip_review_path'
-  | 'chip_review_request'
-  | 'determination_authority'
-  | 'review_independence'
-  | 'appeal_referral'
-  | 'noncompliance_data_check'
-  | 'noncompliance_response_period'
-  | 'noncompliance_other_bases';
+  | "income"
+  | "ex_parte"
+  | "renewal_form"
+  | "notice"
+  | "continuation"
+  | "chip_review_path"
+  | "chip_review_request"
+  | "determination_authority"
+  | "review_independence"
+  | "appeal_referral"
+  | "noncompliance_data_check"
+  | "noncompliance_response_period"
+  | "noncompliance_other_bases";
 
 export interface RenewalCheckResult {
   check: RenewalReviewCheck;
-  status: 'consistent' | 'discrepancy' | 'not_verified' | 'not_applicable';
+  status: "consistent" | "discrepancy" | "not_verified" | "not_applicable";
   message: string;
   incomeCriterionMet?: boolean;
   rules?: {
@@ -133,7 +133,7 @@ export interface RenewalReviewResult {
   renewalOn: string;
   members: {
     member: number;
-    program: RenewalReviewMember['program'];
+    program: RenewalReviewMember["program"];
     checks: RenewalCheckResult[];
   }[];
 }
@@ -154,7 +154,7 @@ export interface RenewalPolicyLayer {
 export interface RenewalPolicyCoverage {
   jurisdiction: string;
   on: string;
-  chain: {id: string; name: string; type: string; parents: string[]}[];
+  chain: { id: string; name: string; type: string; parents: string[] }[];
   areas: {
     key: string;
     label: string;

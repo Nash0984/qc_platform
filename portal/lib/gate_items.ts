@@ -19,8 +19,8 @@ export interface GateItem {
 
 /** "Done: " or "To do: " for a task. A note is information, not a task, so it gets no label. */
 export function gateItemLabel(i: GateItem): string {
-  if (i.note) return '';
-  return i.ok ? 'Done: ' : 'To do: ';
+  if (i.note) return "";
+  return i.ok ? "Done: " : "To do: ";
 }
 
 /** True when a line is a task that is still open. A note is never open. */

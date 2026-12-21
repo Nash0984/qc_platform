@@ -8,8 +8,8 @@
  * Data handled: read-only rule, source, capture, and structural-extraction metadata.
  * Access: consumed by the sign-in-gated Rules coverage page; API access is enforced server-side.
  */
-import type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js';
-export type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js';
+import type { InventoryGlossaryEntry } from "./source_inventory_glossary_types.js";
+export type { InventoryGlossaryEntry } from "./source_inventory_glossary_types.js";
 
 export interface InventorySource {
   id: string;
@@ -21,11 +21,11 @@ export interface InventorySource {
   recordCount: number | null;
   countsAs: string;
   note: string;
-  extraction: 'parsed' | 'bytes_hashed' | 'not_read';
+  extraction: "parsed" | "bytes_hashed" | "not_read";
   bytes: number | null;
-  reviewFreshness: 'not_reviewed' | 'current' | 'changed_since_review';
+  reviewFreshness: "not_reviewed" | "current" | "changed_since_review";
   upstream: SourceCapture | null;
-  provenanceFreshness: 'not_recorded' | 'current' | 'changed_since_capture';
+  provenanceFreshness: "not_recorded" | "current" | "changed_since_capture";
 }
 
 export interface SourceCapture {
@@ -42,12 +42,12 @@ export interface CapturedRecord {
   id: string;
   program: string;
   canonicalProgram: string;
-  mappingStatus: 'mapped' | 'unresolved';
+  mappingStatus: "mapped" | "unresolved";
   mappingBasis: string;
   jurisdiction: string;
   kind: string;
   status: string;
-  effective: {from: string | null; to?: string};
+  effective: { from: string | null; to?: string };
   declaredTaxYear: string | number | null;
   sourceDeclaredProduct: string | null;
   representation: string;
@@ -107,7 +107,7 @@ export interface CapturedRuleTestRule {
   citation: string;
   sourceEffectiveFrom: string | null;
   sourceEffectiveTo: string | null;
-  inputTypes: Record<string, 'number' | 'boolean'>;
+  inputTypes: Record<string, "number" | "boolean">;
   sourceId: string;
   locator: string;
   jsonPointer: string;
@@ -124,7 +124,7 @@ export type CapturedRuleTestInfo =
             record: Record<string, unknown>;
             programMapping: {
               canonicalProgram: string;
-              mappingStatus: 'mapped' | 'unresolved';
+              mappingStatus: "mapped" | "unresolved";
               mappingBasis: string;
             };
           }
@@ -133,12 +133,12 @@ export type CapturedRuleTestInfo =
             reason: string;
             programMapping: {
               canonicalProgram: string;
-              mappingStatus: 'mapped' | 'unresolved';
+              mappingStatus: "mapped" | "unresolved";
               mappingBasis: string;
             };
           };
     }
-  | {testable: false; reason: string};
+  | { testable: false; reason: string };
 
 export interface CapturedRuleTestEvidence {
   sourceId: string;
@@ -153,9 +153,9 @@ export interface CapturedRuleTestResponse {
   testOnly: true;
   installed: false;
   testDate: string;
-  testDateBasis: 'source_effective_date' | 'user_selected_test_date';
+  testDateBasis: "source_effective_date" | "user_selected_test_date";
   result: unknown;
-  agreement: 'expression_evaluator_and_z3';
+  agreement: "expression_evaluator_and_z3";
   ruleId: string;
   program: string;
   jurisdiction: string;
@@ -176,7 +176,7 @@ export interface HistoricalDatabaseSchemaCapture {
   sourceSha256: string;
   registerDate: string | null;
   queryObservedAt: string | null;
-  inspection: 'metadata_read';
+  inspection: "metadata_read";
   tableCount: number;
   columnRows: number;
   distinctColumnIdentities: number;
@@ -218,7 +218,7 @@ export interface Inventory {
       database: string;
       capturedDefinitions: number;
       captureConsistency:
-        'single_statement_snapshot' | 'separate_statement_observations';
+        "single_statement_snapshot" | "separate_statement_observations";
       completeDatabaseInspection: false;
     }[];
     workbooks: {
@@ -255,7 +255,7 @@ export interface Inventory {
     records: CapturedRecord[];
     canonicalByProgram: {
       canonicalProgram: string;
-      mappingStatus: 'mapped' | 'unresolved';
+      mappingStatus: "mapped" | "unresolved";
       occurrences: number;
       distinctPayloads: number;
       rawAliases: string[];
@@ -268,9 +268,9 @@ export interface Inventory {
       installedRuleShapes: Record<string, number>;
       installedStatuses: Record<string, number>;
       exactInstalledPayloadMatches: number;
-      runtimeSupportStatus: 'not_assessed';
-      exercisedTestTraceStatus: 'not_linked';
-      substantiveBodyStatus: 'not_semantically_deduplicated';
+      runtimeSupportStatus: "not_assessed";
+      exercisedTestTraceStatus: "not_linked";
+      substantiveBodyStatus: "not_semantically_deduplicated";
     }[];
     byProgram: {
       program: string;
@@ -397,7 +397,11 @@ export interface Inventory {
       state: string;
       inspection: string;
       tableCount: number | null;
-      tables: {table_schema: string; table_name: string; table_type: string}[];
+      tables: {
+        table_schema: string;
+        table_name: string;
+        table_type: string;
+      }[];
       note: string;
     }[];
   };

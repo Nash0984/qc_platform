@@ -9,17 +9,17 @@
  * Data handled: synthetic test data only (demo users and fabricated households); audit rows hold user ids, roles, action, case id and the changed case field values.
  * Access: enforced by the services under test; the tests run as the assigned reviewer and a reviewer without the case.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {q} from '../server/db/client.js';
-import {apiEnv} from './support.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import type {Principal} from '../server/policy/permissions.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { q } from "../server/db/client.js";
+import { apiEnv } from "./support.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import type { Principal } from "../server/policy/permissions.js";
 
 async function world() {
   const env = await apiEnv();
   const scenario = await createCaseEligibilityScenario(env);
-  const {cfg, db, auth, svc, audit} = env;
+  const { cfg, db, auth, svc, audit } = env;
   const P = (person: keyof typeof scenario.ids): Promise<Principal> =>
     auth.principalOf(scenario.ids[person], 2, new Date());
   const rows = (action: string, outcome: string, rid?: string) =>
@@ -39,82 +39,82 @@ async function world() {
        WHERE action=$1 AND outcome=$2 AND ($3::text IS NULL OR resource_id=$3) ORDER BY seq`,
       [action, outcome, rid ?? null],
     );
-  return {cfg, db, svc, audit, P, rows};
+  return { cfg, db, svc, audit, P, rows };
 }
 
-test('S-6.1: reading, listing and changing a case each write one entry naming who, when and which case', async () => {
+test("S-6.1: reading, listing and changing a case each write one entry naming who, when and which case", async () => {
   const w = await world();
-  const rev = await w.P('reviewerOne');
+  const rev = await w.P("reviewerOne");
   const mine = (await w.svc.list(rev))[0];
   const before = Date.now();
   const got = await w.svc.get(rev, mine.id);
   await w.svc.update(
     rev,
     mine.id,
-    {narrE: 'Employer confirmed 38 hours a week'},
+    { narrE: "Employer confirmed 38 hours a week" },
     got.summary.version,
   );
 
-  const lists = await w.rows('case.list', 'success');
+  const lists = await w.rows("case.list", "success");
   assert.equal(lists.length, 1);
   assert.equal(lists[0].actor_id, rev.id);
 
-  const reads = await w.rows('case.read', 'success', mine.id);
+  const reads = await w.rows("case.read", "success", mine.id);
   assert.equal(reads.length, 1);
   assert.equal(reads[0].actor_id, rev.id);
-  assert.equal(reads[0].actor_roles, 'qc_reviewer');
-  assert.equal(reads[0].resource_type, 'case');
+  assert.equal(reads[0].actor_roles, "qc_reviewer");
+  assert.equal(reads[0].resource_type, "case");
   assert.ok(
     new Date(reads[0].ts).getTime() >= before - 1000,
-    'the entry carries the time of the read',
+    "the entry carries the time of the read",
   );
 
-  const changes = await w.rows('case.update', 'success', mine.id);
+  const changes = await w.rows("case.update", "success", mine.id);
   assert.equal(changes.length, 1);
   assert.equal(changes[0].actor_id, rev.id);
   // The entry carries the value before and after, so the change can be rebuilt from the audit chain alone.
   assert.deepEqual(JSON.parse(changes[0].detail), {
-    fields: ['narrE'],
+    fields: ["narrE"],
     changes: [
       {
-        field: 'narrE',
+        field: "narrE",
         from: got.data.narrE ?? null,
-        to: 'Employer confirmed 38 hours a week',
+        to: "Employer confirmed 38 hours a week",
       },
     ],
   });
   assert.equal((await w.audit.verify()).ok, true);
 });
 
-test('S-6.3: altering a logged case read, by who, case or time, is found by the chain check at that row', async () => {
+test("S-6.3: altering a logged case read, by who, case or time, is found by the chain check at that row", async () => {
   const w = await world();
-  const rev = await w.P('reviewerOne');
+  const rev = await w.P("reviewerOne");
   const mine = (await w.svc.list(rev))[0];
   for (let i = 0; i < 3; i++) await w.svc.get(rev, mine.id);
   assert.deepEqual(
-    {ok: (await w.audit.verify()).ok},
-    {ok: true},
-    'the untouched chain passes',
+    { ok: (await w.audit.verify()).ok },
+    { ok: true },
+    "the untouched chain passes",
   );
-  const reads = await w.rows('case.read', 'success', mine.id);
+  const reads = await w.rows("case.read", "success", mine.id);
   assert.equal(reads.length, 3);
   const target = Number(reads[1].seq);
   // The append-only trigger is the first defence. With it off, the chain must still catch each kind of edit.
-  await w.db.query('ALTER TABLE audit_log DISABLE TRIGGER USER');
+  await w.db.query("ALTER TABLE audit_log DISABLE TRIGGER USER");
   const original = {
     actor: reads[1].actor_id,
     rid: reads[1].resource_id,
     ts: reads[1].ts,
   };
   const edits: [string, string, unknown[]][] = [
-    ['who', 'UPDATE audit_log SET actor_id=NULL WHERE seq=$1', [target]],
+    ["who", "UPDATE audit_log SET actor_id=NULL WHERE seq=$1", [target]],
     [
-      'which case',
+      "which case",
       "UPDATE audit_log SET resource_id='other-case' WHERE seq=$1",
       [target],
     ],
     [
-      'when',
+      "when",
       "UPDATE audit_log SET ts=ts + interval '1 hour' WHERE seq=$1",
       [target],
     ],
@@ -129,7 +129,7 @@ test('S-6.3: altering a logged case read, by who, case or time, is found by the 
       `and named at the row (${what})`,
     );
     await w.db.query(
-      'UPDATE audit_log SET actor_id=$2, resource_id=$3, ts=$4 WHERE seq=$1',
+      "UPDATE audit_log SET actor_id=$2, resource_id=$3, ts=$4 WHERE seq=$1",
       [target, original.actor, original.rid, original.ts],
     );
     assert.equal(

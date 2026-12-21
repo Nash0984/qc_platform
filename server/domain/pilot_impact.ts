@@ -7,44 +7,44 @@
  * @remarks Data handled: study design, data-use references, digests, and aggregate outcomes. Opaque case rows exist only in memory during attestation and analysis.
  * Access: second_look:configure to prepare, attest, or analyze; second_look:read or second_look:configure to view; HG-10 with a separate human decision to authorize.
  */
-import {createHash, randomUUID} from 'node:crypto';
-import {z} from 'zod';
-import type {Audit} from '../audit/chain.js';
-import type {AgencyConfig} from '../config.js';
-import {one, q, type Db} from '../db/client.js';
-import {DomainError} from './errors.js';
+import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Audit } from "../audit/chain.js";
+import type { AgencyConfig } from "../config.js";
+import { one, q, type Db } from "../db/client.js";
+import { DomainError } from "./errors.js";
 import {
   type PilotImpactResult,
   type ImpactOutcomeRow,
-} from './pilot_impact_evaluation.js';
-import type {ModelMonitoringService} from './model_monitoring.js';
-import {Policy, type Principal} from '../policy/permissions.js';
+} from "./pilot_impact_evaluation.js";
+import type { ModelMonitoringService } from "./model_monitoring.js";
+import { Policy, type Principal } from "../policy/permissions.js";
 
-const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM months');
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM months");
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 const referenceCode = z
   .string()
   .trim()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{2,159}$/, 'Use a short reference code');
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{2,159}$/, "Use a short reference code");
 const studyProtocolSchema = z
   .object({
     title: z.string().trim().min(5).max(160),
     workflow: z.string().trim().min(10).max(1000),
     eligiblePopulation: z.string().trim().min(10).max(2000),
     originalInputSnapshotReference: referenceCode,
-    comparison: z.literal('advisory_available_vs_usual_practice'),
+    comparison: z.literal("advisory_available_vs_usual_practice"),
     analysisMethod: z.enum([
-      'fisher_exact_complete_case_randomization',
-      'cluster_permutation_complete_randomization',
+      "fisher_exact_complete_case_randomization",
+      "cluster_permutation_complete_randomization",
     ]),
-    assignmentUnit: z.enum(['case', 'worker_team', 'office']),
-    randomizationMethod: z.literal('randomized'),
+    assignmentUnit: z.enum(["case", "worker_team", "office"]),
+    randomizationMethod: z.literal("randomized"),
     spilloverPlan: z.string().trim().min(10).max(2000),
-    primaryOutcome: z.literal('independent_counted_qc_error'),
+    primaryOutcome: z.literal("independent_counted_qc_error"),
     outcomeDefinition: z.string().trim().min(10).max(1200),
     blindedQcAssessment: z.literal(true),
-    baseline: z.object({start: month, end: month}).strict(),
-    followup: z.object({start: month, end: month}).strict(),
+    baseline: z.object({ start: month, end: month }).strict(),
+    followup: z.object({ start: month, end: month }).strict(),
     power: z
       .object({
         baselineErrorRate: z.number().min(0.0001).max(0.9999),
@@ -75,7 +75,7 @@ const studyProtocolSchema = z
       .array(
         z
           .object({
-            dimension: z.enum(['household_size', 'geography']),
+            dimension: z.enum(["household_size", "geography"]),
             allowedValues: z
               .array(z.string().trim().min(1).max(80))
               .min(2)
@@ -93,63 +93,63 @@ const studyProtocolSchema = z
   .superRefine((v, ctx) => {
     if (v.baseline.start > v.baseline.end)
       ctx.addIssue({
-        code: 'custom',
-        path: ['baseline', 'end'],
-        message: 'Baseline end must not precede its start',
+        code: "custom",
+        path: ["baseline", "end"],
+        message: "Baseline end must not precede its start",
       });
     if (v.followup.start > v.followup.end)
       ctx.addIssue({
-        code: 'custom',
-        path: ['followup', 'end'],
-        message: 'Follow-up end must not precede its start',
+        code: "custom",
+        path: ["followup", "end"],
+        message: "Follow-up end must not precede its start",
       });
     if (v.baseline.end >= v.followup.start)
       ctx.addIssue({
-        code: 'custom',
-        path: ['followup', 'start'],
-        message: 'Follow-up must start after the baseline period',
+        code: "custom",
+        path: ["followup", "start"],
+        message: "Follow-up must start after the baseline period",
       });
     if (v.power.minimumDetectableReduction >= v.power.baselineErrorRate)
       ctx.addIssue({
-        code: 'custom',
-        path: ['power', 'minimumDetectableReduction'],
+        code: "custom",
+        path: ["power", "minimumDetectableReduction"],
         message:
-          'Minimum detectable reduction must be below the baseline error rate',
+          "Minimum detectable reduction must be below the baseline error rate",
       });
     if (
-      v.assignmentUnit === 'case' &&
-      v.analysisMethod !== 'fisher_exact_complete_case_randomization'
+      v.assignmentUnit === "case" &&
+      v.analysisMethod !== "fisher_exact_complete_case_randomization"
     )
       ctx.addIssue({
-        code: 'custom',
-        path: ['analysisMethod'],
+        code: "custom",
+        path: ["analysisMethod"],
         message:
-          'Case-level studies must use fisher_exact_complete_case_randomization',
+          "Case-level studies must use fisher_exact_complete_case_randomization",
       });
     if (
-      v.assignmentUnit !== 'case' &&
-      v.analysisMethod !== 'cluster_permutation_complete_randomization'
+      v.assignmentUnit !== "case" &&
+      v.analysisMethod !== "cluster_permutation_complete_randomization"
     )
       ctx.addIssue({
-        code: 'custom',
-        path: ['analysisMethod'],
+        code: "custom",
+        path: ["analysisMethod"],
         message:
-          'Cluster-level studies must use cluster_permutation_complete_randomization',
+          "Cluster-level studies must use cluster_permutation_complete_randomization",
       });
     const seenDimensions = new Set<string>();
     for (const [index, plan] of v.subgroupPlans.entries()) {
       if (seenDimensions.has(plan.dimension))
         ctx.addIssue({
-          code: 'custom',
-          path: ['subgroupPlans', index, 'dimension'],
-          message: 'A subgroup dimension can be planned only once',
+          code: "custom",
+          path: ["subgroupPlans", index, "dimension"],
+          message: "A subgroup dimension can be planned only once",
         });
       seenDimensions.add(plan.dimension);
       if (new Set(plan.allowedValues).size !== plan.allowedValues.length)
         ctx.addIssue({
-          code: 'custom',
-          path: ['subgroupPlans', index, 'allowedValues'],
-          message: 'Subgroup values must be distinct',
+          code: "custom",
+          path: ["subgroupPlans", index, "allowedValues"],
+          message: "Subgroup values must be distinct",
         });
     }
   });
@@ -158,11 +158,11 @@ const impactRowSchema = z
   .object({
     caseKey: digest,
     assignmentUnitKey: digest,
-    arm: z.enum(['baseline', 'advisory_available', 'usual_practice']),
-    period: z.enum(['baseline', 'followup']),
+    arm: z.enum(["baseline", "advisory_available", "usual_practice"]),
+    period: z.enum(["baseline", "followup"]),
     caseMonth: month,
     qcError: z.boolean().nullable(),
-    advisoryFlag: z.enum(['flagged', 'not_flagged', 'unavailable']),
+    advisoryFlag: z.enum(["flagged", "not_flagged", "unavailable"]),
     reviewMinutes: z.number().min(0).max(1_000_000).nullable(),
     processingDelayDays: z.number().min(0).max(100_000).nullable(),
     burdenValue: z.number().min(0).max(1_000_000).nullable(),
@@ -186,7 +186,7 @@ const allocationSchema = z
   .object({
     caseKey: digest,
     assignmentUnitKey: digest,
-    arm: z.enum(['advisory_available', 'usual_practice']),
+    arm: z.enum(["advisory_available", "usual_practice"]),
   })
   .strict();
 const allocationsSchema = z.array(allocationSchema).min(1).max(100_000);
@@ -197,7 +197,7 @@ interface StudyRow {
   agency_id: string;
   protocol: StudyProtocol | string;
   protocol_sha256: string;
-  status: 'draft' | 'submitted' | 'authorized' | 'rejected';
+  status: "draft" | "submitted" | "authorized" | "rejected";
   created_by: string;
   decided_by: string | null;
   authorization_reference: string | null;
@@ -230,13 +230,13 @@ interface AssignmentAttestationRow {
 }
 
 const parsedJson = <T>(value: T | string): T =>
-  typeof value === 'string' ? (JSON.parse(value) as T) : value;
+  typeof value === "string" ? (JSON.parse(value) as T) : value;
 
 function normalizedImpactRows(rows: readonly ImpactOutcomeRow[]): string {
   return JSON.stringify(
     [...rows]
       .sort((a, b) => a.caseKey.localeCompare(b.caseKey))
-      .map(r => ({
+      .map((r) => ({
         caseKey: r.caseKey,
         assignmentUnitKey: r.assignmentUnitKey,
         arm: r.arm,
@@ -258,7 +258,7 @@ function normalizedImpactRows(rows: readonly ImpactOutcomeRow[]): string {
 }
 
 export function impactRowsDigest(rows: readonly ImpactOutcomeRow[]): string {
-  return createHash('sha256').update(normalizedImpactRows(rows)).digest('hex');
+  return createHash("sha256").update(normalizedImpactRows(rows)).digest("hex");
 }
 
 function impactOutcomeDigest(
@@ -266,12 +266,12 @@ function impactOutcomeDigest(
 ): string {
   const normalized = [...rows]
     .sort((a, b) => a.caseKey.localeCompare(b.caseKey))
-    .map(r => ({
+    .map((r) => ({
       caseKey: r.caseKey,
       caseMonth: r.caseMonth,
       qcError: r.qcError,
     }));
-  return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+  return createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
 }
 
 function impactAllocationDigest(
@@ -279,17 +279,17 @@ function impactAllocationDigest(
 ): string {
   const normalized = [...rows]
     .sort((a, b) => a.caseKey.localeCompare(b.caseKey))
-    .map(r => ({
+    .map((r) => ({
       caseKey: r.caseKey,
       assignmentUnitKey: r.assignmentUnitKey,
       arm: r.arm,
     }));
-  return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+  return createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
 }
 
 export interface ImpactStudyView {
   id: string;
-  status: StudyRow['status'];
+  status: StudyRow["status"];
   protocol: StudyProtocol;
   protocolSha256: string;
   createdAt: string;
@@ -347,64 +347,64 @@ export class PilotImpactService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'pilot_impact_study',
+      resourceType: "pilot_impact_study",
       resourceId: id,
-      outcome: 'deny',
-      detail: {reason: why},
+      outcome: "deny",
+      detail: { reason: why },
     });
     throw new DomainError(
-      step ? 'step_up_required' : 'forbidden',
+      step ? "step_up_required" : "forbidden",
       why,
       step ? 401 : 403,
     );
   }
 
   private async mustConfigure(p: Principal, action: string): Promise<void> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:configure'))
+    if (p.kind !== "human" || !this.policy.has(p, "second_look:configure"))
       await this.deny(
         p,
         action,
         undefined,
-        'no permission to manage pilot impact studies',
+        "no permission to manage pilot impact studies",
       );
   }
 
   private async row(id: string): Promise<StudyRow> {
     const r = await one<StudyRow>(
       this.db,
-      'SELECT * FROM pilot_impact_studies WHERE id=$1 AND agency_id=$2',
+      "SELECT * FROM pilot_impact_studies WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError('not_found', 'Study not found', 404);
+    if (!r) throw new DomainError("not_found", "Study not found", 404);
     return r;
   }
 
   async list(p: Principal): Promise<ImpactStudyView[]> {
     if (
-      p.kind !== 'human' ||
-      !this.policy.hasAny(p, ['second_look:configure', 'second_look:read'])
+      p.kind !== "human" ||
+      !this.policy.hasAny(p, ["second_look:configure", "second_look:read"])
     )
       await this.deny(
         p,
-        'second_look.impact.read',
+        "second_look.impact.read",
         undefined,
-        'no permission to read pilot impact studies',
+        "no permission to read pilot impact studies",
       );
     const studies = await q<StudyRow>(
       this.db,
-      'SELECT * FROM pilot_impact_studies WHERE agency_id=$1 ORDER BY created_at DESC,id',
+      "SELECT * FROM pilot_impact_studies WHERE agency_id=$1 ORDER BY created_at DESC,id",
       [this.cfg.agencyId],
     );
     const views: ImpactStudyView[] = [];
     for (const s of studies) {
       const attestations = await q<AttestationRow>(
         this.db,
-        'SELECT * FROM pilot_impact_attestations WHERE study_id=$1 AND agency_id=$2 ORDER BY attested_at DESC,id',
+        "SELECT * FROM pilot_impact_attestations WHERE study_id=$1 AND agency_id=$2 ORDER BY attested_at DESC,id",
         [s.id, this.cfg.agencyId],
       );
       const allocationAttestations = await q<AssignmentAttestationRow>(
         this.db,
-        'SELECT * FROM pilot_impact_assignment_attestations WHERE study_id=$1 AND agency_id=$2 ORDER BY attested_at DESC,id',
+        "SELECT * FROM pilot_impact_assignment_attestations WHERE study_id=$1 AND agency_id=$2 ORDER BY attested_at DESC,id",
         [s.id, this.cfg.agencyId],
       );
       const run = await one<{
@@ -416,7 +416,7 @@ export class PilotImpactService {
         aggregate_result: PilotImpactResult | string;
       }>(
         this.db,
-        'SELECT id,source_sha256,attestation_id,allocation_attestation_id,analyzed_at,aggregate_result FROM pilot_impact_runs WHERE study_id=$1 AND agency_id=$2 ORDER BY analyzed_at DESC,id LIMIT 1',
+        "SELECT id,source_sha256,attestation_id,allocation_attestation_id,analyzed_at,aggregate_result FROM pilot_impact_runs WHERE study_id=$1 AND agency_id=$2 ORDER BY analyzed_at DESC,id LIMIT 1",
         [s.id, this.cfg.agencyId],
       );
       views.push({
@@ -429,7 +429,7 @@ export class PilotImpactService {
           ? new Date(s.submitted_at).toISOString()
           : null,
         authorization:
-          s.status === 'authorized' && s.decided_at
+          s.status === "authorized" && s.decided_at
             ? {
                 reference: s.authorization_reference!,
                 decidedAt: new Date(s.decided_at).toISOString(),
@@ -446,14 +446,14 @@ export class PilotImpactService {
               result: parsedJson(run.aggregate_result),
             }
           : null,
-        attestations: attestations.map(a => ({
+        attestations: attestations.map((a) => ({
           id: a.id,
           sourceSha256: a.source_sha256,
           sourceReference: a.source_reference,
           recordCount: a.record_count,
           attestedAt: new Date(a.attested_at).toISOString(),
         })),
-        allocationAttestations: allocationAttestations.map(a => ({
+        allocationAttestations: allocationAttestations.map((a) => ({
           id: a.id,
           sourceSha256: a.source_sha256,
           sourceReference: a.source_reference,
@@ -468,39 +468,39 @@ export class PilotImpactService {
   async create(
     p: Principal,
     input: unknown,
-  ): Promise<{id: string; protocolSha256: string}> {
-    await this.mustConfigure(p, 'second_look.impact.create');
+  ): Promise<{ id: string; protocolSha256: string }> {
+    await this.mustConfigure(p, "second_look.impact.create");
     const protocol = studyProtocolSchema.parse(input);
     const protocolText = JSON.stringify(protocol);
-    const protocolSha256 = createHash('sha256')
+    const protocolSha256 = createHash("sha256")
       .update(protocolText)
-      .digest('hex');
+      .digest("hex");
     const id = randomUUID();
     await this.db.query(
-      'INSERT INTO pilot_impact_studies (id,agency_id,protocol,protocol_sha256,created_by) VALUES ($1,$2,$3::jsonb,$4,$5)',
+      "INSERT INTO pilot_impact_studies (id,agency_id,protocol,protocol_sha256,created_by) VALUES ($1,$2,$3::jsonb,$4,$5)",
       [id, this.cfg.agencyId, protocolText, protocolSha256, p.id],
     );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'second_look.impact.create',
-      resourceType: 'pilot_impact_study',
+      action: "second_look.impact.create",
+      resourceType: "pilot_impact_study",
       resourceId: id,
-      outcome: 'success',
-      detail: {protocolSha256},
+      outcome: "success",
+      detail: { protocolSha256 },
     });
-    return {id, protocolSha256};
+    return { id, protocolSha256 };
   }
 
   async submit(p: Principal, id: string): Promise<void> {
-    await this.mustConfigure(p, 'second_look.impact.submit');
+    await this.mustConfigure(p, "second_look.impact.submit");
     const r = await this.row(id);
     if (r.created_by !== p.id)
       return this.deny(
         p,
-        'second_look.impact.submit',
+        "second_look.impact.submit",
         id,
-        'only the person who prepared the protocol can submit it',
+        "only the person who prepared the protocol can submit it",
       );
     const updated = await this.db.query(
       "UPDATE pilot_impact_studies SET status='submitted',submitted_at=now() WHERE id=$1 AND agency_id=$2 AND status='draft'",
@@ -508,18 +508,18 @@ export class PilotImpactService {
     );
     if (!updated.affectedRows)
       throw new DomainError(
-        'wrong_state',
-        'Only a draft protocol can be submitted',
+        "wrong_state",
+        "Only a draft protocol can be submitted",
         409,
       );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'second_look.impact.submit',
-      resourceType: 'pilot_impact_study',
+      action: "second_look.impact.submit",
+      resourceType: "pilot_impact_study",
       resourceId: id,
-      outcome: 'success',
-      detail: {protocolSha256: r.protocol_sha256},
+      outcome: "success",
+      detail: { protocolSha256: r.protocol_sha256 },
     });
   }
 
@@ -532,57 +532,57 @@ export class PilotImpactService {
       note: string;
     },
   ): Promise<void> {
-    const decision = this.policy.canDecide(p, 'HG-10');
+    const decision = this.policy.canDecide(p, "HG-10");
     if (!decision.allow)
       return this.deny(
         p,
-        'second_look.impact.decide',
+        "second_look.impact.decide",
         id,
         decision.reason,
         !!decision.needsStepUp,
       );
     const r = await this.row(id);
-    if (r.status !== 'submitted')
+    if (r.status !== "submitted")
       throw new DomainError(
-        'wrong_state',
-        'Only a submitted protocol can be decided',
+        "wrong_state",
+        "Only a submitted protocol can be decided",
         409,
       );
     if (r.created_by === p.id)
       return this.deny(
         p,
-        'second_look.impact.decide',
+        "second_look.impact.decide",
         id,
-        'the protocol preparer cannot authorize their own study',
+        "the protocol preparer cannot authorize their own study",
       );
     const note = input.note.trim();
     if (note.length < 10 || note.length > 4000)
       throw new DomainError(
-        'bad_decision',
-        'Add a decision note of 10 to 4,000 characters',
+        "bad_decision",
+        "Add a decision note of 10 to 4,000 characters",
         400,
       );
     const reference = input.approve
       ? referenceCode.parse(input.authorizationReference)
       : null;
-    const status = input.approve ? 'authorized' : 'rejected';
+    const status = input.approve ? "authorized" : "rejected";
     const updated = await this.db.query(
-      'UPDATE pilot_impact_studies SET status=$3,decided_by=$4,decided_at=now(),authorization_reference=$5,decision_note=$6 WHERE id=$1 AND agency_id=$2 AND status=$7',
-      [id, this.cfg.agencyId, status, p.id, reference, note, 'submitted'],
+      "UPDATE pilot_impact_studies SET status=$3,decided_by=$4,decided_at=now(),authorization_reference=$5,decision_note=$6 WHERE id=$1 AND agency_id=$2 AND status=$7",
+      [id, this.cfg.agencyId, status, p.id, reference, note, "submitted"],
     );
     if (!updated.affectedRows)
       throw new DomainError(
-        'wrong_state',
-        'This protocol was already decided',
+        "wrong_state",
+        "This protocol was already decided",
         409,
       );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'second_look.impact.decide',
-      resourceType: 'pilot_impact_study',
+      action: "second_look.impact.decide",
+      resourceType: "pilot_impact_study",
       resourceId: id,
-      outcome: 'success',
+      outcome: "success",
       detail: {
         status,
         protocolSha256: r.protocol_sha256,
@@ -599,27 +599,27 @@ export class PilotImpactService {
       blindedClosedQc: true;
       records: unknown;
     },
-  ): Promise<{id: string; sourceSha256: string; recordCount: number}> {
-    await this.mustConfigure(p, 'second_look.impact.attest');
+  ): Promise<{ id: string; sourceSha256: string; recordCount: number }> {
+    await this.mustConfigure(p, "second_look.impact.attest");
     const study = await this.row(id);
-    if (study.status !== 'authorized')
+    if (study.status !== "authorized")
       throw new DomainError(
-        'study_not_authorized',
-        'The study must be authorized before outcome data can be submitted',
+        "study_not_authorized",
+        "The study must be authorized before outcome data can be submitted",
         409,
       );
     if (p.id === study.created_by || p.id === study.decided_by)
       return this.deny(
         p,
-        'second_look.impact.attest',
+        "second_look.impact.attest",
         id,
-        'the protocol preparer and authorizer cannot attest the QC outcome file',
+        "the protocol preparer and authorizer cannot attest the QC outcome file",
       );
     const records = blindedOutcomesSchema.parse(input.records);
-    if (new Set(records.map(r => r.caseKey)).size !== records.length)
+    if (new Set(records.map((r) => r.caseKey)).size !== records.length)
       throw new DomainError(
-        'duplicate_case_key',
-        'Each opaque case key may appear only once in the blinded QC file',
+        "duplicate_case_key",
+        "Each opaque case key may appear only once in the blinded QC file",
         400,
       );
     const protocol = parsedJson(study.protocol);
@@ -635,8 +635,8 @@ export class PilotImpactService {
         )
       )
         throw new DomainError(
-          'period_outside_protocol',
-          'A closed-QC outcome falls outside the pre-registered periods',
+          "period_outside_protocol",
+          "A closed-QC outcome falls outside the pre-registered periods",
           400,
         );
     }
@@ -644,37 +644,37 @@ export class PilotImpactService {
     const sourceSha256 = impactOutcomeDigest(records);
     const attestationId = randomUUID();
     try {
-      await this.db.transaction(async tx => {
+      await this.db.transaction(async (tx) => {
         const current = await one<StudyRow>(
           tx,
-          'SELECT * FROM pilot_impact_studies WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+          "SELECT * FROM pilot_impact_studies WHERE id=$1 AND agency_id=$2 FOR UPDATE",
           [id, this.cfg.agencyId],
         );
-        if (current?.status !== 'authorized')
+        if (current?.status !== "authorized")
           throw new DomainError(
-            'study_not_authorized',
-            'The study must be authorized before outcome data can be submitted',
+            "study_not_authorized",
+            "The study must be authorized before outcome data can be submitted",
             409,
           );
         if (current.created_by === p.id || current.decided_by === p.id)
           throw new DomainError(
-            'forbidden',
-            'the protocol preparer and authorizer cannot attest the QC outcome file',
+            "forbidden",
+            "the protocol preparer and authorizer cannot attest the QC outcome file",
             403,
           );
-        const allocationAttester = await one<{attested_by: string}>(
+        const allocationAttester = await one<{ attested_by: string }>(
           tx,
-          'SELECT attested_by FROM pilot_impact_assignment_attestations WHERE study_id=$1 AND agency_id=$2 AND attested_by=$3 LIMIT 1',
+          "SELECT attested_by FROM pilot_impact_assignment_attestations WHERE study_id=$1 AND agency_id=$2 AND attested_by=$3 LIMIT 1",
           [id, this.cfg.agencyId, p.id],
         );
         if (allocationAttester)
           throw new DomainError(
-            'forbidden',
-            'the allocation reviewer cannot attest the QC outcome file',
+            "forbidden",
+            "the allocation reviewer cannot attest the QC outcome file",
             403,
           );
         await tx.query(
-          'INSERT INTO pilot_impact_attestations (id,agency_id,study_id,source_sha256,source_reference,record_count,blinded_closed_qc,attested_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+          "INSERT INTO pilot_impact_attestations (id,agency_id,study_id,source_sha256,source_reference,record_count,blinded_closed_qc,attested_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
           [
             attestationId,
             this.cfg.agencyId,
@@ -689,11 +689,11 @@ export class PilotImpactService {
       });
     } catch (e) {
       if (e instanceof DomainError && e.status === 403)
-        return this.deny(p, 'second_look.impact.attest', id, e.message);
-      if ((e as {code?: string}).code === '23505')
+        return this.deny(p, "second_look.impact.attest", id, e.message);
+      if ((e as { code?: string }).code === "23505")
         throw new DomainError(
-          'attestation_exists',
-          'This exact outcome dataset has already been attested',
+          "attestation_exists",
+          "This exact outcome dataset has already been attested",
           409,
         );
       throw e;
@@ -701,13 +701,13 @@ export class PilotImpactService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'second_look.impact.attest',
-      resourceType: 'pilot_impact_study',
+      action: "second_look.impact.attest",
+      resourceType: "pilot_impact_study",
       resourceId: id,
-      outcome: 'success',
-      detail: {sourceSha256, recordCount: records.length},
+      outcome: "success",
+      detail: { sourceSha256, recordCount: records.length },
     });
-    return {id: attestationId, sourceSha256, recordCount: records.length};
+    return { id: attestationId, sourceSha256, recordCount: records.length };
   }
 
   async attestAllocation(
@@ -718,27 +718,27 @@ export class PilotImpactService {
       randomizationVerified: true;
       records: unknown;
     },
-  ): Promise<{id: string; sourceSha256: string; recordCount: number}> {
-    await this.mustConfigure(p, 'second_look.impact.attest_allocation');
+  ): Promise<{ id: string; sourceSha256: string; recordCount: number }> {
+    await this.mustConfigure(p, "second_look.impact.attest_allocation");
     const study = await this.row(id);
-    if (study.status !== 'authorized')
+    if (study.status !== "authorized")
       throw new DomainError(
-        'study_not_authorized',
-        'The study must be authorized before assignment records can be submitted',
+        "study_not_authorized",
+        "The study must be authorized before assignment records can be submitted",
         409,
       );
     if (p.id === study.created_by || p.id === study.decided_by)
       return this.deny(
         p,
-        'second_look.impact.attest_allocation',
+        "second_look.impact.attest_allocation",
         id,
-        'the protocol preparer and authorizer cannot attest the assignment file',
+        "the protocol preparer and authorizer cannot attest the assignment file",
       );
     const assignments = allocationsSchema.parse(input.records);
-    if (new Set(assignments.map(r => r.caseKey)).size !== assignments.length)
+    if (new Set(assignments.map((r) => r.caseKey)).size !== assignments.length)
       throw new DomainError(
-        'duplicate_case_key',
-        'Each opaque case key may appear only once in the assignment file',
+        "duplicate_case_key",
+        "Each opaque case key may appear only once in the assignment file",
         400,
       );
     const protocol = parsedJson(study.protocol);
@@ -747,18 +747,18 @@ export class PilotImpactService {
       const priorArm = unitArms.get(row.assignmentUnitKey);
       if (priorArm && priorArm !== row.arm)
         throw new DomainError(
-          'unit_split',
-          'An assignment unit cannot appear in both study arms',
+          "unit_split",
+          "An assignment unit cannot appear in both study arms",
           400,
         );
       unitArms.set(row.assignmentUnitKey, row.arm);
       if (
-        protocol.assignmentUnit === 'case' &&
+        protocol.assignmentUnit === "case" &&
         row.assignmentUnitKey !== row.caseKey
       )
         throw new DomainError(
-          'case_assignment_key',
-          'Case-level assignment must use the same opaque case and unit key',
+          "case_assignment_key",
+          "Case-level assignment must use the same opaque case and unit key",
           400,
         );
     }
@@ -766,37 +766,37 @@ export class PilotImpactService {
     const sourceSha256 = impactAllocationDigest(assignments);
     const attestationId = randomUUID();
     try {
-      await this.db.transaction(async tx => {
+      await this.db.transaction(async (tx) => {
         const current = await one<StudyRow>(
           tx,
-          'SELECT * FROM pilot_impact_studies WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+          "SELECT * FROM pilot_impact_studies WHERE id=$1 AND agency_id=$2 FOR UPDATE",
           [id, this.cfg.agencyId],
         );
-        if (current?.status !== 'authorized')
+        if (current?.status !== "authorized")
           throw new DomainError(
-            'study_not_authorized',
-            'The study must be authorized before assignment records can be submitted',
+            "study_not_authorized",
+            "The study must be authorized before assignment records can be submitted",
             409,
           );
         if (current.created_by === p.id || current.decided_by === p.id)
           throw new DomainError(
-            'forbidden',
-            'the protocol preparer and authorizer cannot attest the assignment file',
+            "forbidden",
+            "the protocol preparer and authorizer cannot attest the assignment file",
             403,
           );
-        const priorQcAttestation = await one<{attested_by: string}>(
+        const priorQcAttestation = await one<{ attested_by: string }>(
           tx,
-          'SELECT attested_by FROM pilot_impact_attestations WHERE study_id=$1 AND agency_id=$2 AND attested_by=$3 LIMIT 1',
+          "SELECT attested_by FROM pilot_impact_attestations WHERE study_id=$1 AND agency_id=$2 AND attested_by=$3 LIMIT 1",
           [id, this.cfg.agencyId, p.id],
         );
         if (priorQcAttestation)
           throw new DomainError(
-            'forbidden',
-            'the QC outcome attester cannot verify the assignment file',
+            "forbidden",
+            "the QC outcome attester cannot verify the assignment file",
             403,
           );
         await tx.query(
-          'INSERT INTO pilot_impact_assignment_attestations (id,agency_id,study_id,source_sha256,source_reference,record_count,randomization_verified,attested_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+          "INSERT INTO pilot_impact_assignment_attestations (id,agency_id,study_id,source_sha256,source_reference,record_count,randomization_verified,attested_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
           [
             attestationId,
             this.cfg.agencyId,
@@ -813,14 +813,14 @@ export class PilotImpactService {
       if (e instanceof DomainError && e.status === 403)
         return this.deny(
           p,
-          'second_look.impact.attest_allocation',
+          "second_look.impact.attest_allocation",
           id,
           e.message,
         );
-      if ((e as {code?: string}).code === '23505')
+      if ((e as { code?: string }).code === "23505")
         throw new DomainError(
-          'allocation_attestation_exists',
-          'This exact assignment dataset has already been attested',
+          "allocation_attestation_exists",
+          "This exact assignment dataset has already been attested",
           409,
         );
       throw e;
@@ -828,13 +828,13 @@ export class PilotImpactService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'second_look.impact.attest_allocation',
-      resourceType: 'pilot_impact_study',
+      action: "second_look.impact.attest_allocation",
+      resourceType: "pilot_impact_study",
       resourceId: id,
-      outcome: 'success',
-      detail: {sourceSha256, recordCount: assignments.length},
+      outcome: "success",
+      detail: { sourceSha256, recordCount: assignments.length },
     });
-    return {id: attestationId, sourceSha256, recordCount: assignments.length};
+    return { id: attestationId, sourceSha256, recordCount: assignments.length };
   }
 
   async analyze(
@@ -845,43 +845,43 @@ export class PilotImpactService {
       allocationAttestationId: string;
       records: unknown;
     },
-  ): Promise<{id: string; result: PilotImpactResult}> {
-    await this.mustConfigure(p, 'second_look.impact.analyze');
+  ): Promise<{ id: string; result: PilotImpactResult }> {
+    await this.mustConfigure(p, "second_look.impact.analyze");
     const study = await this.row(id);
-    if (study.status !== 'authorized' || !study.authorization_reference?.trim())
+    if (study.status !== "authorized" || !study.authorization_reference?.trim())
       throw new DomainError(
-        'study_not_authorized',
-        'The study must be authorized with a documented lawful basis before outcome data can be analyzed',
+        "study_not_authorized",
+        "The study must be authorized with a documented lawful basis before outcome data can be analyzed",
         409,
       );
     const protocol = parsedJson(study.protocol);
     const currentMonth = this.now().toISOString().slice(0, 7);
     if (currentMonth <= protocol.followup.end)
       throw new DomainError(
-        'followup_not_closed',
+        "followup_not_closed",
         `Follow-up period ending ${protocol.followup.end} must close before running the registered impact analysis`,
         409,
       );
     const attestation = await one<AttestationRow>(
       this.db,
-      'SELECT * FROM pilot_impact_attestations WHERE id=$1 AND study_id=$2 AND agency_id=$3',
+      "SELECT * FROM pilot_impact_attestations WHERE id=$1 AND study_id=$2 AND agency_id=$3",
       [input.attestationId, id, this.cfg.agencyId],
     );
     if (!attestation)
       throw new DomainError(
-        'attestation_not_found',
-        'No matching blinded closed-QC attestation was found',
+        "attestation_not_found",
+        "No matching blinded closed-QC attestation was found",
         404,
       );
     const allocationAttestation = await one<AssignmentAttestationRow>(
       this.db,
-      'SELECT * FROM pilot_impact_assignment_attestations WHERE id=$1 AND study_id=$2 AND agency_id=$3',
+      "SELECT * FROM pilot_impact_assignment_attestations WHERE id=$1 AND study_id=$2 AND agency_id=$3",
       [input.allocationAttestationId, id, this.cfg.agencyId],
     );
     if (!allocationAttestation)
       throw new DomainError(
-        'allocation_attestation_not_found',
-        'No matching assignment verification was found',
+        "allocation_attestation_not_found",
+        "No matching assignment verification was found",
         404,
       );
     if (
@@ -892,15 +892,15 @@ export class PilotImpactService {
     )
       return this.deny(
         p,
-        'second_look.impact.analyze',
+        "second_look.impact.analyze",
         id,
-        'the protocol preparer, authorizer, QC attester, allocation verifier, and analyst must be separate',
+        "the protocol preparer, authorizer, QC attester, allocation verifier, and analyst must be separate",
       );
     const records = rowsSchema.parse(input.records) as ImpactOutcomeRow[];
     this.validateRows(protocol, records);
     const outcomeRecords = records
-      .filter(r => r.qcError !== null)
-      .map(r => ({
+      .filter((r) => r.qcError !== null)
+      .map((r) => ({
         caseKey: r.caseKey,
         caseMonth: r.caseMonth,
         qcError: r.qcError!,
@@ -911,16 +911,16 @@ export class PilotImpactService {
       outcomeRecords.length !== attestation.record_count
     )
       throw new DomainError(
-        'outcome_digest_mismatch',
-        'The records do not match the separately attested QC dataset',
+        "outcome_digest_mismatch",
+        "The records do not match the separately attested QC dataset",
         409,
       );
     const assignments = records
-      .filter(r => r.period === 'followup')
-      .map(r => ({
+      .filter((r) => r.period === "followup")
+      .map((r) => ({
         caseKey: r.caseKey,
         assignmentUnitKey: r.assignmentUnitKey,
-        arm: r.arm as 'advisory_available' | 'usual_practice',
+        arm: r.arm as "advisory_available" | "usual_practice",
       }));
     const allocationSha256 = impactAllocationDigest(assignments);
     if (
@@ -928,8 +928,8 @@ export class PilotImpactService {
       assignments.length !== allocationAttestation.record_count
     )
       throw new DomainError(
-        'allocation_digest_mismatch',
-        'The follow-up assignments do not match the separately verified randomization file',
+        "allocation_digest_mismatch",
+        "The follow-up assignments do not match the separately verified randomization file",
         409,
       );
     const sourceSha256 = impactRowsDigest(records);
@@ -940,7 +940,7 @@ export class PilotImpactService {
     });
     const runId = randomUUID();
     await this.db.query(
-      'INSERT INTO pilot_impact_runs (id,agency_id,study_id,attestation_id,allocation_attestation_id,source_sha256,aggregate_result,analyzed_by) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)',
+      "INSERT INTO pilot_impact_runs (id,agency_id,study_id,attestation_id,allocation_attestation_id,source_sha256,aggregate_result,analyzed_by) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)",
       [
         runId,
         this.cfg.agencyId,
@@ -955,10 +955,10 @@ export class PilotImpactService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'second_look.impact.analyze',
-      resourceType: 'pilot_impact_study',
+      action: "second_look.impact.analyze",
+      resourceType: "pilot_impact_study",
       resourceId: id,
-      outcome: 'success',
+      outcome: "success",
       detail: {
         sourceSha256,
         allocationSha256,
@@ -970,79 +970,79 @@ export class PilotImpactService {
           result.comparison.usualPractice.assigned,
       },
     });
-    return {id: runId, result};
+    return { id: runId, result };
   }
 
   private validateRows(
     protocol: StudyProtocol,
     rows: readonly ImpactOutcomeRow[],
   ): void {
-    if (new Set(rows.map(r => r.caseKey)).size !== rows.length)
+    if (new Set(rows.map((r) => r.caseKey)).size !== rows.length)
       throw new DomainError(
-        'duplicate_case_key',
-        'Each opaque case key may appear only once',
+        "duplicate_case_key",
+        "Each opaque case key may appear only once",
         400,
       );
     const units = new Map<string, string>();
     const subgroups = new Map<string, Set<string>>(
-      protocol.subgroupPlans.map(plan => [
+      protocol.subgroupPlans.map((plan) => [
         plan.dimension,
         new Set(plan.allowedValues),
       ]),
     );
     for (const r of rows) {
-      if (r.period === 'baseline' && r.arm !== 'baseline')
+      if (r.period === "baseline" && r.arm !== "baseline")
         throw new DomainError(
-          'baseline_assignment',
-          'Baseline records must be marked baseline, not assigned to an intervention arm',
+          "baseline_assignment",
+          "Baseline records must be marked baseline, not assigned to an intervention arm",
           400,
         );
-      if (r.period === 'followup' && r.arm === 'baseline')
+      if (r.period === "followup" && r.arm === "baseline")
         throw new DomainError(
-          'followup_assignment',
-          'Every follow-up record must belong to one randomized study arm',
+          "followup_assignment",
+          "Every follow-up record must belong to one randomized study arm",
           400,
         );
-      if (r.period === 'followup') {
+      if (r.period === "followup") {
         const prior = units.get(r.assignmentUnitKey);
         if (prior && prior !== r.arm)
           throw new DomainError(
-            'unit_split',
-            'An assignment unit cannot appear in both study arms',
+            "unit_split",
+            "An assignment unit cannot appear in both study arms",
             400,
           );
         units.set(r.assignmentUnitKey, r.arm);
       }
       if (
-        r.period === 'followup' &&
-        protocol.assignmentUnit === 'case' &&
+        r.period === "followup" &&
+        protocol.assignmentUnit === "case" &&
         r.assignmentUnitKey !== r.caseKey
       )
         throw new DomainError(
-          'case_assignment_key',
-          'Case-level assignment must use the same opaque case and unit key',
+          "case_assignment_key",
+          "Case-level assignment must use the same opaque case and unit key",
           400,
         );
       const period =
-        r.period === 'baseline' ? protocol.baseline : protocol.followup;
+        r.period === "baseline" ? protocol.baseline : protocol.followup;
       if (r.caseMonth < period.start || r.caseMonth > period.end)
         throw new DomainError(
-          'period_outside_protocol',
-          'A record falls outside its pre-registered period',
+          "period_outside_protocol",
+          "A record falls outside its pre-registered period",
           400,
         );
       const keys = Object.keys(r.subgroupValues);
-      if (keys.some(k => !subgroups.has(k)))
+      if (keys.some((k) => !subgroups.has(k)))
         throw new DomainError(
-          'subgroup_not_preregistered',
-          'A dataset contains a subgroup not listed in the approved protocol',
+          "subgroup_not_preregistered",
+          "A dataset contains a subgroup not listed in the approved protocol",
           400,
         );
       for (const [key, value] of Object.entries(r.subgroupValues)) {
         if (!subgroups.get(key)?.has(value))
           throw new DomainError(
-            'subgroup_value_not_preregistered',
-            'A dataset contains a subgroup value not listed in the approved protocol',
+            "subgroup_value_not_preregistered",
+            "A dataset contains a subgroup value not listed in the approved protocol",
             400,
           );
       }

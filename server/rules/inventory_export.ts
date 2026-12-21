@@ -8,41 +8,41 @@
  * Data handled: protected source-register data. No payload logging.
  * Access: caller must enforce config:read before constructing the stream.
  */
-import {Readable} from 'node:stream';
+import { Readable } from "node:stream";
 
 function* pieces(value: unknown): Generator<string> {
   if (Array.isArray(value)) {
-    yield '[';
+    yield "[";
     for (let index = 0; index < value.length; index++) {
-      if (index) yield ',';
+      if (index) yield ",";
       yield* pieces(value[index] ?? null);
     }
-    yield ']';
-  } else if (value !== null && typeof value === 'object') {
-    yield '{';
+    yield "]";
+  } else if (value !== null && typeof value === "object") {
+    yield "{";
     let first = true;
     for (const [key, item] of Object.entries(value)) {
       if (item === undefined) continue;
-      if (!first) yield ',';
+      if (!first) yield ",";
       first = false;
-      yield JSON.stringify(key) + ':';
+      yield JSON.stringify(key) + ":";
       yield* pieces(item);
     }
-    yield '}';
+    yield "}";
   } else {
-    yield JSON.stringify(value) ?? 'null';
+    yield JSON.stringify(value) ?? "null";
   }
 }
 
 /** Backpressure bounds pending output; the largest source scalar is the size floor. */
 export function inventoryExportStream(value: unknown): Readable {
   function* chunks() {
-    let chunk = '';
+    let chunk = "";
     for (const piece of pieces(value)) {
       chunk += piece;
       if (chunk.length >= 64 * 1024) {
         yield chunk;
-        chunk = '';
+        chunk = "";
       }
     }
     if (chunk) yield chunk;

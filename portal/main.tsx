@@ -9,27 +9,27 @@
  * Data handled: none
  * Access: none - bootstrap only.
  */
-import {lazy, StrictMode, Suspense} from 'react';
-import {createRoot} from 'react-dom/client';
-import {PUBLIC_POLICY_GLOSSARY_PATH} from '../shared/public_policy_glossary.js';
-import {ErrorBoundary} from './components/app/error_boundary';
-import './uswds.scss';
-import './index.css';
-import {loadDesignSystem} from './design-systems/apply';
+import { lazy, StrictMode, Suspense } from "react";
+import { createRoot } from "react-dom/client";
+import { PUBLIC_POLICY_GLOSSARY_PATH } from "../shared/public_policy_glossary.js";
+import { ErrorBoundary } from "./components/app/error_boundary";
+import "./uswds.scss";
+import "./index.css";
+import { loadDesignSystem } from "./design-systems/apply";
 
 const StaffApp = lazy(async () => {
-  const {default: App} = await import('./app.tsx');
-  return {default: App};
+  const { default: App } = await import("./app.tsx");
+  return { default: App };
 });
 const PublicPolicyGlossaryPage = lazy(
-  () => import('./pages/public_policy_glossary'),
+  () => import("./pages/public_policy_glossary"),
 );
 const isPublicGlossary =
   location.pathname === PUBLIC_POLICY_GLOSSARY_PATH ||
   location.pathname === `${PUBLIC_POLICY_GLOSSARY_PATH}/`;
 
 function renderApp() {
-  createRoot(document.getElementById('root')!).render(
+  createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <ErrorBoundary
         fallback={

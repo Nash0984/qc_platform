@@ -7,31 +7,36 @@
  * @remarks Data handled: staff-entered review events and legal rule citations.
  * Access: server authorizes and validates every screening action.
  */
-import {useState} from 'react';
-import {Button} from '@/components/ui/button';
-import {AreaField, CheckRow, PickField, TextField} from '@/components/app/form';
-import {Panel} from '@/components/app/bits';
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  AreaField,
+  CheckRow,
+  PickField,
+  TextField,
+} from "@/components/app/form";
+import { Panel } from "@/components/app/bits";
 import {
   dateTime,
   formText,
   toIso,
   type Screening,
   type Work,
-} from './mailroom_types';
+} from "./mailroom_types";
 
-export function SnapTimeline({screening}: {screening: Screening | null}) {
+export function SnapTimeline({ screening }: { screening: Screening | null }) {
   const t = screening?.timing;
   if (!screening) return null;
   return (
     <div className="space-y-2">
       {screening.firstScreen && (
         <p>
-          First recorded completed prescreen:{' '}
+          First recorded completed prescreen:{" "}
           {dateTime(screening.firstScreen.at)}.
         </p>
       )}
       <p>
-        Last review: {dateTime(screening.review.screenedAt)}.{' '}
+        Last review: {dateTime(screening.review.screenedAt)}.{" "}
         {screening.review.reason}
       </p>
       {t && (
@@ -47,7 +52,7 @@ export function SnapTimeline({screening}: {screening: Screening | null}) {
           )}
           {t.originalDeliveryDue && (
             <p>
-              Original expedited delivery date from filing:{' '}
+              Original expedited delivery date from filing:{" "}
               <strong>{t.originalDeliveryDue}</strong>
             </p>
           )}
@@ -60,7 +65,7 @@ export function SnapTimeline({screening}: {screening: Screening | null}) {
             </p>
           )}
           <ul className="list-disc pl-5">
-            {t.sources.map(s => (
+            {t.sources.map((s) => (
               <li key={s.id}>
                 <a
                   className="underline"
@@ -69,7 +74,7 @@ export function SnapTimeline({screening}: {screening: Screening | null}) {
                   rel="noreferrer"
                 >
                   {s.citation}
-                </a>{' '}
+                </a>{" "}
                 (in force from {s.effectiveFrom})
               </li>
             ))}
@@ -82,7 +87,7 @@ export function SnapTimeline({screening}: {screening: Screening | null}) {
 
 type Run = (action: string, draft: () => unknown) => Promise<void>;
 const inputTime = (iso?: string) => {
-  if (!iso) return '';
+  if (!iso) return "";
   const d = new Date(iso);
   const local = new Date(+d - d.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 19);
@@ -100,10 +105,10 @@ export function MailroomReview({
   const old = item.screening?.review;
   const [program, setProgram] = useState(old?.program ?? item.initialProgram);
   const [kind, setKind] = useState(old?.kind ?? item.initialKind);
-  const [outcome, setOutcome] = useState(old?.outcome ?? 'needs_screening');
+  const [outcome, setOutcome] = useState(old?.outcome ?? "needs_screening");
   const [confirm, setConfirm] = useState(!!item.screening?.timing);
   const [late, setLate] = useState(!!old?.lateDiscovery);
-  const snap = program === 'SNAP' && kind === 'application';
+  const snap = program === "SNAP" && kind === "application";
   return (
     <Panel title="Human urgency screening">
       <p className="mb-2">
@@ -113,7 +118,7 @@ export function MailroomReview({
       </p>
       {item.screeningSource && (
         <p className="mb-2">
-          Screening at filing:{' '}
+          Screening at filing:{" "}
           <a
             className="underline"
             href={item.screeningSource.url}
@@ -129,32 +134,32 @@ export function MailroomReview({
       {!item.resolvedAt && !item.correctionPending && (
         <form
           className="space-y-3"
-          onSubmit={e => {
+          onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             const get = (name: string) => formText(f, name);
-            void run('screen', () => ({
+            void run("screen", () => ({
               program,
               kind,
               outcome,
-              screenedAt: toIso(get('screenedAt')),
-              reason: get('reason'),
+              screenedAt: toIso(get("screenedAt")),
+              reason: get("reason"),
               ...(snap && confirm
                 ? {
                     filing: {
-                      date: get('filingDate'),
-                      mode: get('mode'),
-                      controllingEventAt: toIso(get('controllingAt')),
-                      minimumFilingRequirementsVerified: f.has('minimum'),
-                      basis: get('basis'),
+                      date: get("filingDate"),
+                      mode: get("mode"),
+                      controllingEventAt: toIso(get("controllingAt")),
+                      minimumFilingRequirementsVerified: f.has("minimum"),
+                      basis: get("basis"),
                     },
                   }
                 : {}),
-              ...(snap && confirm && late && outcome === 'urgent'
+              ...(snap && confirm && late && outcome === "urgent"
                 ? {
                     lateDiscovery: {
-                      discoveredAt: toIso(get('lateAt')),
-                      evidence: get('lateEvidence'),
+                      discoveredAt: toIso(get("lateAt")),
+                      evidence: get("lateEvidence"),
                     },
                   }
                 : {}),
@@ -165,29 +170,29 @@ export function MailroomReview({
             label="Confirmed program"
             placeholder={null}
             value={program}
-            onChange={v => {
+            onChange={(v) => {
               setProgram(v);
-              setOutcome('needs_screening');
+              setOutcome("needs_screening");
             }}
             options={[
-              {value: 'unknown', label: 'Unknown'},
-              {value: 'SNAP', label: 'SNAP'},
-              {value: 'Medicaid', label: 'Medicaid'},
-              {value: 'other', label: 'Other program'},
+              { value: "unknown", label: "Unknown" },
+              { value: "SNAP", label: "SNAP" },
+              { value: "Medicaid", label: "Medicaid" },
+              { value: "other", label: "Other program" },
             ]}
           />
           <PickField
             label="Confirmed document nature"
             placeholder={null}
             value={kind}
-            onChange={v => {
+            onChange={(v) => {
               setKind(v);
-              setOutcome('needs_screening');
+              setOutcome("needs_screening");
             }}
             options={[
-              {value: 'unknown', label: 'Unknown'},
-              {value: 'application', label: 'Application'},
-              {value: 'other', label: 'Not an application'},
+              { value: "unknown", label: "Unknown" },
+              { value: "application", label: "Application" },
+              { value: "other", label: "Not an application" },
             ]}
           />
           <PickField
@@ -196,23 +201,23 @@ export function MailroomReview({
             value={outcome}
             onChange={setOutcome}
             options={[
-              {value: 'needs_screening', label: 'Still needs screening'},
+              { value: "needs_screening", label: "Still needs screening" },
               {
-                value: 'urgent',
+                value: "urgent",
                 label: snap
-                  ? 'Agency identified expedited service'
-                  : 'Time-sensitive, route to program staff',
+                  ? "Agency identified expedited service"
+                  : "Time-sensitive, route to program staff",
               },
               snap
                 ? {
-                    value: 'not_identified',
+                    value: "not_identified",
                     label:
-                      'Completed prescreen did not identify expedited service',
+                      "Completed prescreen did not identify expedited service",
                   }
                 : {
-                    value: 'no_urgency_identified',
-                    label: 'Reviewed usable evidence; no urgency identified',
-                    disabled: program === 'unknown' || kind === 'unknown',
+                    value: "no_urgency_identified",
+                    label: "Reviewed usable evidence; no urgency identified",
+                    disabled: program === "unknown" || kind === "unknown",
                   },
             ]}
           />
@@ -245,19 +250,19 @@ export function MailroomReview({
                     label="Controlling event"
                     name="mode"
                     placeholder={null}
-                    defaultValue={old?.filing?.mode ?? 'designated_receipt'}
+                    defaultValue={old?.filing?.mode ?? "designated_receipt"}
                     options={[
                       {
-                        value: 'designated_receipt',
-                        label: 'Receipt at the designated SNAP office',
+                        value: "designated_receipt",
+                        label: "Receipt at the designated SNAP office",
                       },
                       {
-                        value: 'after_hours',
-                        label: 'Designated office received it after hours',
+                        value: "after_hours",
+                        label: "Designated office received it after hours",
                       },
                       {
-                        value: 'institutional_release',
-                        label: 'Qualifying institutional release',
+                        value: "institutional_release",
+                        label: "Qualifying institutional release",
                       },
                     ]}
                   />
@@ -268,7 +273,7 @@ export function MailroomReview({
                     step="1"
                     defaultValue={inputTime(
                       old?.filing?.controllingEventAt ??
-                        (item.receipt.kind === 'agency'
+                        (item.receipt.kind === "agency"
                           ? item.receipt.receivedAt
                           : undefined),
                     )}
@@ -293,7 +298,7 @@ export function MailroomReview({
                     required
                     minLength={5}
                   />
-                  {outcome === 'urgent' && (
+                  {outcome === "urgent" && (
                     <>
                       <CheckRow
                         checked={late}

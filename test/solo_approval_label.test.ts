@@ -9,22 +9,22 @@
  * Data handled: none - words and the checked-in demonstration settings only.
  * Access: none - pure computation.
  */
-import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {test} from 'node:test';
-import {soloApprovalLabel} from '../portal/lib/solo_approval.js';
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { soloApprovalLabel } from "../portal/lib/solo_approval.js";
 
 const demo = JSON.parse(
   readFileSync(
     new URL(
-      '../settings/agencies/hosted-demonstration/deployment.json',
+      "../settings/agencies/hosted-demonstration/deployment.json",
       import.meta.url,
     ),
-    'utf8',
+    "utf8",
   ),
-) as {environment: string; softwareOwnership: {soloApproval: boolean}};
+) as { environment: string; softwareOwnership: { soloApproval: boolean } };
 
-test('the hosted demonstration runs with solo approval on in the training environment, so the demonstration label applies to it', () => {
+test("the hosted demonstration runs with solo approval on in the training environment, so the demonstration label applies to it", () => {
   assert.equal(demo.softwareOwnership.soloApproval, true);
   const label = soloApprovalLabel(true, demo.environment);
   assert.match(label.heading, /^Demonstration setting/);
@@ -34,26 +34,26 @@ test('the hosted demonstration runs with solo approval on in the training enviro
   assert.match(label.body, /production agency turns this off/);
 });
 
-test('outside the demonstration the label keeps its earlier words, and an agency with solo approval off says independent approval is required', () => {
+test("outside the demonstration the label keeps its earlier words, and an agency with solo approval off says independent approval is required", () => {
   assert.equal(
-    soloApprovalLabel(true, 'production').heading,
-    'Explicitly authorized solo approval',
+    soloApprovalLabel(true, "production").heading,
+    "Explicitly authorized solo approval",
   );
   assert.equal(
     soloApprovalLabel(true, undefined).heading,
-    'Explicitly authorized solo approval',
+    "Explicitly authorized solo approval",
   );
-  for (const environment of ['training', 'production', undefined])
+  for (const environment of ["training", "production", undefined])
     assert.equal(
       soloApprovalLabel(false, environment).heading,
-      'Independent approval required',
+      "Independent approval required",
     );
 });
 
-test('the label words follow the copy rules: jurisdiction and agency, never tenant, and no state used as an example', () => {
-  for (const environment of ['training', 'production'])
+test("the label words follow the copy rules: jurisdiction and agency, never tenant, and no state used as an example", () => {
+  for (const environment of ["training", "production"])
     for (const solo of [true, false]) {
-      const {short, heading, body} = soloApprovalLabel(solo, environment);
+      const { short, heading, body } = soloApprovalLabel(solo, environment);
       assert.doesNotMatch(`${short} ${heading} ${body}`, /tenant|maryland/i);
     }
 });

@@ -14,11 +14,11 @@
  * Import globally; opt in with <html data-design-system="harbor">.
  */
 
-:root[data-design-system='harbor'] {
+:root[data-design-system="harbor"] {
   color-scheme: light;
   --design-font-body:
-    'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
-  --design-font-heading: Georgia, 'Times New Roman', serif;
+    "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
+  --design-font-heading: Georgia, "Times New Roman", serif;
 
   /* Warm paper, tidal green, and a restrained signal-orange for focus. */
   --uswds-white: #f7f5ef;
@@ -104,44 +104,44 @@
   --radius: 0.5rem;
 }
 
-:root[data-design-system='harbor'] :is(h1, h2, h3, h4, .serif) {
+:root[data-design-system="harbor"] :is(h1, h2, h3, h4, .serif) {
   font-family: var(--design-font-heading);
   letter-spacing: -0.025em;
 }
 
-:root[data-design-system='harbor'] :is(input, textarea, select) {
+:root[data-design-system="harbor"] :is(input, textarea, select) {
   border-radius: var(--radius);
 }
 
-:root[data-design-system='harbor'] :is(input, textarea, select):focus,
-:root[data-design-system='harbor']
+:root[data-design-system="harbor"] :is(input, textarea, select):focus,
+:root[data-design-system="harbor"]
   :is(button, [href], [tabindex]):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-:root[data-design-system='harbor']
+:root[data-design-system="harbor"]
   .workspace-rail
   :is(input, textarea, select):focus,
-:root[data-design-system='harbor']
+:root[data-design-system="harbor"]
   .workspace-rail
   :is(button, [href], [tabindex]):focus-visible {
   outline-color: var(--color-rail-focus);
 }
 
-:root[data-design-system='harbor']
+:root[data-design-system="harbor"]
   .workspace-rail
-  .workspace-nav-link[aria-current='page']:not(:hover):focus-visible {
+  .workspace-nav-link[aria-current="page"]:not(:hover):focus-visible {
   outline-color: var(--color-focus);
 }
 
-:root[data-design-system='harbor'] button[class*='bg-primary'] {
+:root[data-design-system="harbor"] button[class*="bg-primary"] {
   border-radius: var(--radius);
   font-weight: 700;
 }
 
 /* Staff workspace: a deep harbor rail against a pale chart-table canvas. */
-:root[data-design-system='harbor'] .workspace-shell {
+:root[data-design-system="harbor"] .workspace-shell {
   background:
     linear-gradient(
       90deg,
@@ -152,18 +152,18 @@
     var(--color-surface-subtle);
 }
 
-:root[data-design-system='harbor'] .workspace-rail {
+:root[data-design-system="harbor"] .workspace-rail {
   background-color: var(--color-nav-footer);
   color: var(--color-nav-footer-text);
 }
 
-:root[data-design-system='harbor']
+:root[data-design-system="harbor"]
   .workspace-rail
   :is(.workspace-nav-group, .workspace-nav-muted) {
   color: var(--color-nav-muted);
 }
 
-:root[data-design-system='harbor']
+:root[data-design-system="harbor"]
   .workspace-rail
   :is(
     .workspace-nav-link:hover,
@@ -174,29 +174,29 @@
   color: var(--color-nav-hover-text);
 }
 
-:root[data-design-system='harbor'] .workspace-nav-link[aria-current='page'] {
+:root[data-design-system="harbor"] .workspace-nav-link[aria-current="page"] {
   background: var(--color-nav-active);
   box-shadow: inset 4px 0 var(--color-focus);
   color: var(--color-nav-active-text);
 }
 
-:root[data-design-system='harbor']
+:root[data-design-system="harbor"]
   :is(.workspace-rail-search, .workspace-nav-foot) {
   border-color: var(--color-nav-border);
 }
 
-:root[data-design-system='harbor'] .workspace-nav-count {
+:root[data-design-system="harbor"] .workspace-nav-count {
   border-radius: var(--radius);
   background: var(--color-nav-count);
   color: var(--color-nav-count-text);
 }
 
-:root[data-design-system='harbor'] .workspace-topbar {
+:root[data-design-system="harbor"] .workspace-topbar {
   border-bottom: 1px solid var(--color-border);
   background: var(--color-header-surface);
 }
 
-:root[data-design-system='harbor'] .workspace-page-head {
+:root[data-design-system="harbor"] .workspace-page-head {
   border: 1px solid var(--color-border);
   border-inline-start: 0.3rem solid var(--color-action);
   border-radius: var(--radius);
@@ -204,35 +204,35 @@
   box-shadow: 0 5px 16px rgb(0 0 0 / 7%);
 }
 
-:root[data-design-system='harbor'] .workspace-page-head h1,
-:root[data-design-system='harbor'] .workspace-stat-value {
+:root[data-design-system="harbor"] .workspace-page-head h1,
+:root[data-design-system="harbor"] .workspace-stat-value {
   color: var(--color-header-text);
 }
 
-:root[data-design-system='harbor'] .workspace-page-head.is-featured {
+:root[data-design-system="harbor"] .workspace-page-head.is-featured {
   border-color: var(--color-featured-surface);
   background: var(--color-featured-surface);
   color: var(--color-featured-text);
 }
 
-:root[data-design-system='harbor'] .workspace-page-head.is-featured h1 {
+:root[data-design-system="harbor"] .workspace-page-head.is-featured h1 {
   color: inherit;
 }
 
-:root[data-design-system='harbor']
+:root[data-design-system="harbor"]
   .workspace-page-head.is-featured
   .workspace-page-subtitle {
   color: var(--color-nav-muted);
 }
 
-:root[data-design-system='harbor'] :is(.workspace-panel, .workspace-stat) {
+:root[data-design-system="harbor"] :is(.workspace-panel, .workspace-stat) {
   border-color: var(--color-border);
   border-radius: var(--radius);
   box-shadow: 0 3px 12px rgb(0 0 0 / 6%);
 }
 
 /* Public glossary: editorial paper cards, ink-dark masthead, and sea-glass accents. */
-:root[data-design-system='harbor'] .glossary-entry {
+:root[data-design-system="harbor"] .glossary-entry {
   background:
     radial-gradient(
       ellipse at 0% 0%,
@@ -242,12 +242,12 @@
     var(--color-surface-subtle);
 }
 
-:root[data-design-system='harbor'] .glossary-entry__topbar {
+:root[data-design-system="harbor"] .glossary-entry__topbar {
   background: var(--color-nav-footer);
   color: var(--color-nav-footer-text);
 }
 
-:root[data-design-system='harbor'] .glossary-entry__hero {
+:root[data-design-system="harbor"] .glossary-entry__hero {
   border-color: var(--color-border);
   border-radius: var(--radius);
   background: linear-gradient(
@@ -258,18 +258,18 @@
   box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 8%);
 }
 
-:root[data-design-system='harbor'] .glossary-entry__title {
+:root[data-design-system="harbor"] .glossary-entry__title {
   color: var(--color-text);
   letter-spacing: -0.04em;
 }
 
-:root[data-design-system='harbor'] .glossary-entry__search-panel {
+:root[data-design-system="harbor"] .glossary-entry__search-panel {
   border-color: var(--color-border);
   border-radius: var(--radius);
   background: var(--color-header-surface);
 }
 
-:root[data-design-system='harbor'] .glossary-entry__term {
+:root[data-design-system="harbor"] .glossary-entry__term {
   border-color: var(--color-border);
   border-inline-start: 0.25rem solid var(--color-action);
   border-radius: var(--radius);
@@ -277,12 +277,12 @@
   box-shadow: 0 0.25rem 0.85rem rgb(0 0 0 / 5%);
 }
 
-:root[data-design-system='harbor'] .glossary-entry__term dt {
+:root[data-design-system="harbor"] .glossary-entry__term dt {
   color: var(--color-text);
 }
 
 /* Sign-in: quiet, legible forms with a distinctive harbor-blue brand rail. */
-:root[data-design-system='harbor'] .auth-frame {
+:root[data-design-system="harbor"] .auth-frame {
   background:
     radial-gradient(
       ellipse at 88% 12%,
@@ -292,40 +292,40 @@
     var(--color-surface-subtle);
 }
 
-:root[data-design-system='harbor'] .auth-frame__rail {
+:root[data-design-system="harbor"] .auth-frame__rail {
   background: var(--color-nav-footer);
 }
 
-:root[data-design-system='harbor'] .auth-frame__content {
+:root[data-design-system="harbor"] .auth-frame__content {
   border-color: var(--color-border);
   border-radius: var(--radius);
   background: var(--color-header-surface);
   box-shadow: 0 1.25rem 3rem rgb(0 0 0 / 10%);
 }
 
-:root[data-design-system='harbor'] .auth-frame__mobile-brand {
+:root[data-design-system="harbor"] .auth-frame__mobile-brand {
   background: var(--color-nav-footer);
   color: var(--color-nav-footer-text);
 }
 
 /* The manual and chat keep their layouts while consuming the app theme tokens. */
-:root[data-design-system='harbor'] .pm-manual {
+:root[data-design-system="harbor"] .pm-manual {
   border-radius: var(--radius);
 }
 
-:root[data-design-system='harbor'] .pc-chat {
+:root[data-design-system="harbor"] .pc-chat {
   font-family: var(--design-font-body);
 }
 
-:root[data-design-system='harbor']
+:root[data-design-system="harbor"]
   :is(.workspace-panel, .pm-book-card, .pm-manual-subpage, .pc-assistant) {
   border-radius: var(--radius);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-design-system='harbor'] *,
-  :root[data-design-system='harbor'] *::before,
-  :root[data-design-system='harbor'] *::after {
+  :root[data-design-system="harbor"] *,
+  :root[data-design-system="harbor"] *::before,
+  :root[data-design-system="harbor"] *::after {
     scroll-behavior: auto;
     transition-duration: 0.01ms;
   }

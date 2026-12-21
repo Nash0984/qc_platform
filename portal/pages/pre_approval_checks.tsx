@@ -9,14 +9,14 @@
  * Data handled: keyed case digests (first 12 characters), worker references for supervisors, element names and the plain reasons for each check. A case number typed into the lookup is sent once and is not kept in the browser.
  * Access: preapproval:read to see, preapproval:record to record what was done; the server enforces both, the menu entry hides without the first.
  */
-import {safely} from '@/lib/safely';
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {S, api, agencyZone, has, errText} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Input} from '@/components/ui/input';
-import {Button} from '@/components/ui/button';
-import {RadioGroup} from '@/components/ui/radio_group';
+import { safely } from "@/lib/safely";
+import { useState } from "react";
+import { toast } from "sonner";
+import { S, api, agencyZone, has, errText } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { RadioGroup } from "@/components/ui/radio_group";
 import {
   Actions,
   AreaField,
@@ -25,7 +25,7 @@ import {
   Group,
   useCheck,
   RadioRow,
-} from '@/components/app/form';
+} from "@/components/app/form";
 import {
   Banner,
   Chip,
@@ -35,7 +35,7 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
+} from "@/components/app/bits";
 import {
   Table,
   TableBody,
@@ -43,7 +43,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 
 interface Response {
   outcome: string;
@@ -56,13 +56,13 @@ interface Model {
   version: string;
   listFile: string;
   sha256: string;
-  program: 'SNAP';
-  scope: 'element';
+  program: "SNAP";
+  scope: "element";
 }
 interface Flag {
   id: string;
   model: Model;
-  element: {code: string; name: string};
+  element: { code: string; name: string };
   why: string[];
   response: Response | null;
 }
@@ -76,44 +76,44 @@ interface View {
   practiceData: boolean;
   uncheckedCases: number;
   items: Item[];
-  summary?: {code: string; name: string; flagged: number; answered: number}[];
+  summary?: { code: string; name: string; flagged: number; answered: number }[];
 }
 
 const OUTCOMES: [string, string][] = [
-  ['checked_no_change', 'Checked, no change needed'],
-  ['checked_fixed', 'Checked and fixed'],
-  ['not_needed', 'Not needed'],
+  ["checked_no_change", "Checked, no change needed"],
+  ["checked_fixed", "Checked and fixed"],
+  ["not_needed", "Not needed"],
 ];
 const err = (e: unknown) => toast.error(errText(e));
 const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+  new Date(iso).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
     timeZone: agencyZone(),
   });
 
-function Answer({flag, onDone}: {flag: Flag; onDone: () => void}) {
-  const [outcome, setOutcome] = useState(flag.response?.outcome ?? '');
-  const [reason, setReason] = useState('');
+function Answer({ flag, onDone }: { flag: Flag; onDone: () => void }) {
+  const [outcome, setOutcome] = useState(flag.response?.outcome ?? "");
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const needReason = outcome === 'not_needed';
+  const needReason = outcome === "not_needed";
   const chk = useCheck([
-    ['outcome', !!outcome, 'Choose what you did'],
+    ["outcome", !!outcome, "Choose what you did"],
     [
-      'reason',
+      "reason",
       !needReason || reason.trim().length >= 10,
-      'Write at least 10 characters on why it is not needed',
+      "Write at least 10 characters on why it is not needed",
     ],
   ]);
   const save = chk.submit(async () => {
     setBusy(true);
     try {
-      await api('POST', '/api/pre-approval/respond', {
+      await api("POST", "/api/pre-approval/respond", {
         flagId: flag.id,
         outcome,
         reason: needReason ? reason.trim() : undefined,
       });
-      toast.success('Saved. The case itself did not change.');
+      toast.success("Saved. The case itself did not change.");
       onDone();
     } catch (e) {
       err(e);
@@ -124,8 +124,8 @@ function Answer({flag, onDone}: {flag: Flag; onDone: () => void}) {
   return (
     <Form onSubmit={save} className="mt-2" check={chk}>
       <Group
-        id={chk.id('outcome')}
-        error={chk.err('outcome')}
+        id={chk.id("outcome")}
+        error={chk.err("outcome")}
         legend={`What did you do about ${flag.element.name}?`}
       >
         <RadioGroup value={outcome} onValueChange={setOutcome}>
@@ -136,13 +136,13 @@ function Answer({flag, onDone}: {flag: Flag; onDone: () => void}) {
       </Group>
       {needReason && (
         <AreaField
-          id={chk.id('reason')}
-          error={chk.err('reason')}
+          id={chk.id("reason")}
+          error={chk.err("reason")}
           label="Why is it not needed?"
           hint={`Write at least 10 characters. Your supervisor can read this. ${reason.trim().length} typed.`}
           rows={3}
           value={reason}
-          onChange={e => setReason(e.target.value)}
+          onChange={(e) => setReason(e.target.value)}
         />
       )}
       <Actions>
@@ -180,12 +180,12 @@ function FlagRow({
       </div>
       {r && (
         <p className="mt-1 text-sm text-muted-foreground">
-          Recorded {when(r.at)}.{r.reason ? ` Reason: ${r.reason}` : ''}
+          Recorded {when(r.at)}.{r.reason ? ` Reason: ${r.reason}` : ""}
         </p>
       )}
       <Disclosure summary="Why this check is suggested" className="mt-2">
         <ul className="list-disc pl-5">
-          {flag.why.map(w => (
+          {flag.why.map((w) => (
             <li key={w}>{w}</li>
           ))}
         </ul>
@@ -251,7 +251,7 @@ function CaseCard({
       hint={item.workerRef ? `Worker ${item.workerRef}` : undefined}
     >
       <ul>
-        {item.flags.map(f => (
+        {item.flags.map((f) => (
           <FlagRow key={f.id} flag={f} canRecord={canRecord} onDone={onDone} />
         ))}
       </ul>
@@ -259,8 +259,14 @@ function CaseCard({
   );
 }
 
-function Lookup({canRecord, onDone}: {canRecord: boolean; onDone: () => void}) {
-  const [num, setNum] = useState('');
+function Lookup({
+  canRecord,
+  onDone,
+}: {
+  canRecord: boolean;
+  onDone: () => void;
+}) {
+  const [num, setNum] = useState("");
   const [found, setFound] = useState<View | null>(null);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -268,7 +274,7 @@ function Lookup({canRecord, onDone}: {canRecord: boolean; onDone: () => void}) {
     setBusy(true);
     try {
       setFound(
-        await api('POST', '/api/pre-approval/lookup', {
+        await api("POST", "/api/pre-approval/lookup", {
           caseNumber: num.trim(),
         }),
       );
@@ -286,7 +292,7 @@ function Lookup({canRecord, onDone}: {canRecord: boolean; onDone: () => void}) {
       <form
         role="search"
         noValidate
-        onSubmit={e => {
+        onSubmit={(e) => {
           e.preventDefault();
           if (!num.trim()) {
             setMissing(true);
@@ -300,19 +306,19 @@ function Lookup({canRecord, onDone}: {canRecord: boolean; onDone: () => void}) {
           id="lookup-case"
           label="Case number"
           hint="The number from the eligibility system. It is not saved."
-          error={missing ? 'Enter the case number' : undefined}
+          error={missing ? "Enter the case number" : undefined}
         >
-          {a => (
+          {(a) => (
             <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
               <Input
                 {...a}
-                className={`min-w-0 flex-1${missing ? ' usa-input--error' : ''}`}
+                className={`min-w-0 flex-1${missing ? " usa-input--error" : ""}`}
                 type="search"
                 name="case-number"
                 autoComplete="off"
                 spellCheck={false}
                 value={num}
-                onChange={e => {
+                onChange={(e) => {
                   setNum(e.target.value);
                   setFound(null);
                 }}
@@ -331,7 +337,7 @@ function Lookup({canRecord, onDone}: {canRecord: boolean; onDone: () => void}) {
       <div aria-live="polite" className="mt-3">
         {found &&
           (found.items.length ? (
-            found.items.map(i => (
+            found.items.map((i) => (
               <CaseCard
                 key={i.caseCode}
                 item={i}
@@ -354,13 +360,13 @@ function Lookup({canRecord, onDone}: {canRecord: boolean; onDone: () => void}) {
 }
 
 export default function PreApprovalChecks() {
-  const view = useApi<View>('/api/pre-approval');
-  const canRecord = has('preapproval:record');
+  const view = useApi<View>("/api/pre-approval");
+  const canRecord = has("preapproval:record");
   if (view.loading) return <Loading />;
   if (view.error) return <ErrorBox e={view.error} />;
   const v = view.data!;
   const open = v.items.reduce(
-    (n, i) => n + i.flags.filter(f => !f.response).length,
+    (n, i) => n + i.flags.filter((f) => !f.response).length,
     0,
   );
   return (
@@ -370,7 +376,7 @@ export default function PreApprovalChecks() {
         sub="Cases where one part, such as wages or shelter costs, may need checking before you approve. This is separate from SNAP QC review prioritization, which guides human follow-up on cases already selected in the random QC sample."
       />
       <Banner slim>
-        <b>Advice only.</b> A check never delays approval or the{' '}
+        <b>Advice only.</b> A check never delays approval or the{" "}
         {S.ref!.processingDays}-day clock.
       </Banner>
       {v.practiceData && (
@@ -381,8 +387,8 @@ export default function PreApprovalChecks() {
       {v.uncheckedCases > 0 && (
         <Banner>
           {v.uncheckedCases === 1
-            ? '1 case could not be checked in the last run.'
-            : `${v.uncheckedCases} cases could not be checked in the last run.`}{' '}
+            ? "1 case could not be checked in the last run."
+            : `${v.uncheckedCases} cases could not be checked in the last run.`}{" "}
           A case not listed here may still have errors.
         </Banner>
       )}
@@ -407,10 +413,10 @@ export default function PreApprovalChecks() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {v.summary.map(s => (
+                {v.summary.map((s) => (
                   <TableRow key={s.code}>
                     <TableCell>
-                      {s.name}{' '}
+                      {s.name}{" "}
                       <span className="text-sm text-muted-foreground">
                         ({s.code})
                       </span>
@@ -427,7 +433,7 @@ export default function PreApprovalChecks() {
 
       <section aria-label="Cases with extra checks" className="mt-6">
         <h2 className="mb-1 text-xl font-bold">
-          Cases with extra checks{open ? ` (${open} not answered)` : ''}
+          Cases with extra checks{open ? ` (${open} not answered)` : ""}
         </h2>
         {v.checkedAt && (
           <p className="mb-3 text-sm text-muted-foreground">
@@ -439,16 +445,16 @@ export default function PreApprovalChecks() {
             <Empty>
               {v.checkedAt
                 ? `No cases are listed. The last check ran ${when(v.checkedAt)}. Checks run on the schedule your agency sets.`
-                : 'No check has run yet. Checks run on the schedule your agency sets.'}{' '}
-              To check one case now, use{' '}
+                : "No check has run yet. Checks run on the schedule your agency sets."}{" "}
+              To check one case now, use{" "}
               <a className="usa-link" href="#lookup-case">
                 Look up a case
-              </a>{' '}
+              </a>{" "}
               above.
             </Empty>
           </Panel>
         ) : (
-          v.items.map(i => (
+          v.items.map((i) => (
             <CaseCard
               key={i.caseCode}
               item={i}

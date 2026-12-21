@@ -8,7 +8,7 @@
  * Data handled: shared term keys, source labels and plain-language definitions.
  * Access: invoked by the signed-in, config:read-protected inventory screen.
  */
-import type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js';
+import type { InventoryGlossaryEntry } from "./source_inventory_glossary_types.js";
 
 const csvCell = (value: string) => {
   // Apostrophe-prefix formula-like cells so spreadsheet apps treat source text as text.
@@ -22,17 +22,17 @@ export function inventoryGlossaryCsv(
 ): string {
   const rows = [
     [
-      'inventory_schema_version',
-      'generated_at',
-      'shared_term_key',
-      'domain',
-      'term',
-      'source_aliases',
-      'plain_language_definition',
-      'definition_basis',
+      "inventory_schema_version",
+      "generated_at",
+      "shared_term_key",
+      "domain",
+      "term",
+      "source_aliases",
+      "plain_language_definition",
+      "definition_basis",
     ],
-    ...entries.map(entry => [
-      '2',
+    ...entries.map((entry) => [
+      "2",
       generatedAt,
       entry.key,
       entry.domain,
@@ -42,5 +42,5 @@ export function inventoryGlossaryCsv(
       entry.definitionBasis,
     ]),
   ];
-  return `\uFEFF${rows.map(row => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
+  return `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }

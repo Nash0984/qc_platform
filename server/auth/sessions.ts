@@ -8,22 +8,22 @@
  * @remarks Data handled: agency accounts and authentication state; secrets remain server-side.
  * Access: internal authentication operations; QC permissions, role gates and audit checks remain enforced.
  */
-import type {Queryable} from '../db/client.js';
-import {one} from '../db/client.js';
-import {type Principal} from '../policy/permissions.js';
+import type { Queryable } from "../db/client.js";
+import { one } from "../db/client.js";
+import { type Principal } from "../policy/permissions.js";
 import {
   type AuthResources,
   Ctx,
   PASSWORD_FIRST,
   SessionInfo,
-} from './auth_context.js';
-import {sha256, token} from './crypto.js';
-import {principalOf} from './principals.js';
+} from "./auth_context.js";
+import { sha256, token } from "./crypto.js";
+import { principalOf } from "./principals.js";
 
 export async function newSession(
   resources: AuthResources,
   userId: string,
-  stage: 'pending' | 'enroll' | 'full',
+  stage: "pending" | "enroll" | "full",
   ctx: Ctx,
   aal = 1,
   idpProvider?: string,
@@ -38,7 +38,7 @@ export async function newSession(
     Date.now() + resources.cfg.auth.session.absoluteHours * 3600000,
   );
   await resources.db.query(
-    'INSERT INTO sessions (id_hash, user_id, absolute_expires, stage, aal, csrf, ip, ua, mfa_at, idp_provider, idp_checked_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+    "INSERT INTO sessions (id_hash, user_id, absolute_expires, stage, aal, csrf, ip, ua, mfa_at, idp_provider, idp_checked_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
     [
       sha256(tok),
       userId,
@@ -47,15 +47,15 @@ export async function newSession(
       aal,
       csrf,
       ctx.ip ?? null,
-      (ctx.ua ?? '').slice(0, 200),
-      stage === 'full' && secondFactorDone
+      (ctx.ua ?? "").slice(0, 200),
+      stage === "full" && secondFactorDone
         ? (factorVerifiedAt ?? new Date())
         : null,
       idpProvider ?? null,
       idpProvider ? new Date() : null,
     ],
   );
-  return {token: tok, csrf};
+  return { token: tok, csrf };
 }
 
 /**
@@ -92,7 +92,7 @@ export async function confirmFromProvider(
       resources.cfg.auth.session.idleMinutes,
     ],
   );
-  return r ? {token: tok, csrf: r.csrf} : null;
+  return r ? { token: tok, csrf: r.csrf } : null;
 }
 
 /** Rotates a same-provider session after the provider proves a fresh, trusted second-factor event. */
@@ -126,7 +126,7 @@ export async function confirmStepUpFromProvider(
       resources.cfg.auth.session.idleMinutes,
     ],
   );
-  return r ? {token: tok, csrf: r.csrf} : null;
+  return r ? { token: tok, csrf: r.csrf } : null;
 }
 
 /** Ends one session by its stored hash (used when a provider round trip for it fails or returns another person). */
@@ -138,7 +138,7 @@ export async function endSession(
     user_id: string;
   }>(
     resources.db,
-    'UPDATE sessions SET revoked_at=now() WHERE id_hash=$1 AND revoked_at IS NULL RETURNING user_id',
+    "UPDATE sessions SET revoked_at=now() WHERE id_hash=$1 AND revoked_at IS NULL RETURNING user_id",
     [idHash],
   );
   return r?.user_id;
@@ -150,12 +150,12 @@ export async function endSession(
  */
 async function noteContextChange(
   resources: AuthResources,
-  s: {id_hash: string; user_id: string},
-  seen: {ip?: string | null; ua?: string | null},
+  s: { id_hash: string; user_id: string },
+  seen: { ip?: string | null; ua?: string | null },
 ): Promise<void> {
   const ip = seen.ip ?? null;
-  const ua = (seen.ua ?? '').slice(0, 200);
-  const changed = await one<{old_ip: string | null; old_ua: string | null}>(
+  const ua = (seen.ua ?? "").slice(0, 200);
+  const changed = await one<{ old_ip: string | null; old_ua: string | null }>(
     resources.db,
     `WITH old AS (SELECT id_hash, ip, ua FROM sessions WHERE id_hash=$1 FOR UPDATE)
      UPDATE sessions SET ip=$2, ua=$3 FROM old
@@ -166,13 +166,13 @@ async function noteContextChange(
   if (!changed) return;
   await resources.audit.append({
     actorId: s.user_id,
-    action: 'session.context_changed',
-    outcome: 'success',
+    action: "session.context_changed",
+    outcome: "success",
     detail: {
       networkChanged: changed.old_ip !== ip,
-      browserChanged: (changed.old_ua ?? '') !== ua,
-      from: {ip: changed.old_ip, ua: changed.old_ua},
-      to: {ip, ua},
+      browserChanged: (changed.old_ua ?? "") !== ua,
+      from: { ip: changed.old_ip, ua: changed.old_ua },
+      to: { ip, ua },
     },
   });
 }
@@ -181,7 +181,7 @@ export async function getSession(
   resources: AuthResources,
   tok: string | undefined,
   /** The network address and browser of this request. When either differs from what the session last saw, one `session.context_changed` entry is written and the session records the new values. Nobody is signed out. */
-  seen?: {ip?: string | null; ua?: string | null},
+  seen?: { ip?: string | null; ua?: string | null },
 ): Promise<
   | (SessionInfo & {
       principal: Principal;
@@ -190,7 +190,7 @@ export async function getSession(
         email: string;
         display_name: string;
         office: string | null;
-        status: 'active' | 'disabled' | 'pending';
+        status: "active" | "disabled" | "pending";
         /** The person signed in with a password an administrator set and must choose their own before anything else. */
         must_change_password: boolean;
       };
@@ -204,7 +204,7 @@ export async function getSession(
     created_at: Date;
     last_seen: Date;
     absolute_expires: Date;
-    stage: 'pending' | 'enroll' | 'full';
+    stage: "pending" | "enroll" | "full";
     aal: number;
     mfa_at: Date | null;
     csrf: string;
@@ -215,7 +215,7 @@ export async function getSession(
     idp_checked_at: Date | null;
   }>(
     resources.db,
-    'SELECT * FROM sessions WHERE id_hash=$1 AND revoked_at IS NULL',
+    "SELECT * FROM sessions WHERE id_hash=$1 AND revoked_at IS NULL",
     [sha256(tok)],
   );
   if (!s) return null;
@@ -233,7 +233,7 @@ export async function getSession(
     new Date(s.last_seen).getTime() + idle < now
   ) {
     await resources.db.query(
-      'UPDATE sessions SET revoked_at=now() WHERE id_hash=$1',
+      "UPDATE sessions SET revoked_at=now() WHERE id_hash=$1",
       [s.id_hash],
     );
     return null;
@@ -243,21 +243,21 @@ export async function getSession(
     await endSession(resources, s.id_hash);
     await resources.audit.append({
       actorId: s.user_id,
-      action: 'auth.recheck',
-      outcome: 'failure',
-      detail: {provider: s.idp_provider, reason: 'provider_removed'},
+      action: "auth.recheck",
+      outcome: "failure",
+      detail: { provider: s.idp_provider, reason: "provider_removed" },
     });
     return null;
   }
-  if (s.stage === 'full' && seen) await noteContextChange(resources, s, seen);
+  if (s.stage === "full" && seen) await noteContextChange(resources, s, seen);
   // A session waiting for its provider is not in use, so a refused request does not reset the idle clock.
   if (!recheckDue) {
     await resources.db.query(
-      'UPDATE sessions SET last_seen=now() WHERE id_hash=$1',
+      "UPDATE sessions SET last_seen=now() WHERE id_hash=$1",
       [s.id_hash],
     );
     // Signed-in use keeps the account active (AC-2(3)(d)). Kept to the hour, so most requests write nothing.
-    if (s.stage === 'full') {
+    if (s.stage === "full") {
       const r = await resources.db.query(
         "UPDATE users SET last_active_at=now() WHERE id=$1 AND (last_active_at IS NULL OR last_active_at < now() - interval '1 hour')",
         [s.user_id],
@@ -275,19 +275,19 @@ export async function getSession(
     email: string;
     display_name: string;
     office: string | null;
-    status: 'active' | 'disabled' | 'pending';
+    status: "active" | "disabled" | "pending";
     must_change_password: boolean;
   }>(
     resources.db,
-    'SELECT id, email, display_name, office, status, must_change_password FROM users WHERE id=$1 AND agency_id=$2',
+    "SELECT id, email, display_name, office, status, must_change_password FROM users WHERE id=$1 AND agency_id=$2",
     [s.user_id, resources.cfg.agencyId],
   );
-  if (user?.status !== 'active') return null;
+  if (user?.status !== "active") return null;
   const mfaAt = s.mfa_at ? new Date(s.mfa_at) : null;
   const principal = await principalOf(
     resources,
     s.user_id,
-    s.stage === 'full' ? s.aal : 1,
+    s.stage === "full" ? s.aal : 1,
     mfaAt,
   );
   return {
@@ -337,8 +337,8 @@ function providerConfigured(
   id: string | null,
 ): boolean {
   return (
-    resources.cfg.auth.oidc.providers.some(p => p.id === id) ||
-    resources.cfg.auth.saml.providers.some(p => p.id === id)
+    resources.cfg.auth.oidc.providers.some((p) => p.id === id) ||
+    resources.cfg.auth.saml.providers.some((p) => p.id === id)
   );
 }
 
@@ -349,7 +349,7 @@ export async function revokeSessions(
   via: Queryable = resources.db,
 ) {
   await via.query(
-    'UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
+    "UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",
     [userId],
   );
 }
@@ -360,13 +360,13 @@ export async function logout(
   userId: string,
 ) {
   await resources.db.query(
-    'UPDATE sessions SET revoked_at=now() WHERE id_hash=$1',
+    "UPDATE sessions SET revoked_at=now() WHERE id_hash=$1",
     [idHash],
   );
   await resources.audit.append({
     actorId: userId,
-    action: 'auth.logout',
-    outcome: 'success',
+    action: "auth.logout",
+    outcome: "success",
   });
 }
 

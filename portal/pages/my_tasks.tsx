@@ -13,33 +13,33 @@
  * The reviewer's own task list: every open review task, missing document and waiting decision across their cases.
  * Tasks sit under one section per case, so the household and its due date show once.
  */
-import {useApi} from '@/lib/hooks';
-import {daysLeft, fmtD} from '@/lib/api';
-import {Chip, Empty, ErrorBox, PageHead, Panel} from '@/components/app/bits';
-import {daysText} from '@/lib/terms';
+import { useApi } from "@/lib/hooks";
+import { daysLeft, fmtD } from "@/lib/api";
+import { Chip, Empty, ErrorBox, PageHead, Panel } from "@/components/app/bits";
+import { daysText } from "@/lib/terms";
 import {
   groupReviewerTasks,
   reviewerTaskAction,
   type ReviewerTask,
-} from '@/lib/reviewer_tasks';
+} from "@/lib/reviewer_tasks";
 
 /** One short status per task: what kind of item it is and where it stands. */
 const STATUS = (
   t: ReviewerTask,
-): {text: string; tone: 'bad' | 'warn' | 'neutral' | 'info'} => {
-  if (t.kind === 'document')
-    return t.status === 'Missing'
-      ? {text: 'Document missing', tone: 'warn'}
-      : {text: 'Document asked for', tone: 'neutral'};
-  if (t.kind === 'decision') return {text: 'Decision waiting', tone: 'info'};
-  return t.status === 'Scheduled'
-    ? {text: 'Scheduled', tone: 'neutral'}
-    : {text: 'To do', tone: 'neutral'};
+): { text: string; tone: "bad" | "warn" | "neutral" | "info" } => {
+  if (t.kind === "document")
+    return t.status === "Missing"
+      ? { text: "Document missing", tone: "warn" }
+      : { text: "Document asked for", tone: "neutral" };
+  if (t.kind === "decision") return { text: "Decision waiting", tone: "info" };
+  return t.status === "Scheduled"
+    ? { text: "Scheduled", tone: "neutral" }
+    : { text: "To do", tone: "neutral" };
 };
 
 /** Keep the origin marker on both the native link and the app's hash navigation. */
 const fromMyTasks = (to: string) =>
-  `${to}${to.includes('?') ? '&' : '?'}from=my-tasks`;
+  `${to}${to.includes("?") ? "&" : "?"}from=my-tasks`;
 
 const follow = (
   event: React.MouseEvent<HTMLAnchorElement>,
@@ -51,9 +51,9 @@ const follow = (
   go(to);
 };
 
-export default function MyTasks({go}: {go: (t: string) => void}) {
-  const {data, error, loading, reload} =
-    useApi<ReviewerTask[]>('/api/my-tasks');
+export default function MyTasks({ go }: { go: (t: string) => void }) {
+  const { data, error, loading, reload } =
+    useApi<ReviewerTask[]>("/api/my-tasks");
   const cases = groupReviewerTasks(data ?? []);
   const taskCount = data?.length ?? 0;
   return (
@@ -68,7 +68,7 @@ export default function MyTasks({go}: {go: (t: string) => void}) {
           aria-busy="true"
           className="space-y-3"
         >
-          {[0, 1, 2].map(item => (
+          {[0, 1, 2].map((item) => (
             <div
               key={item}
               className="animate-pulse border border-border bg-card p-4 motion-reduce:animate-none"
@@ -104,11 +104,11 @@ export default function MyTasks({go}: {go: (t: string) => void}) {
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border pb-3">
             <h2 className="text-lg font-bold">Your work queue</h2>
             <p className="text-sm text-muted-foreground">
-              {cases.length} {cases.length === 1 ? 'case' : 'cases'} ·{' '}
-              {taskCount} open {taskCount === 1 ? 'task' : 'tasks'}
+              {cases.length} {cases.length === 1 ? "case" : "cases"} ·{" "}
+              {taskCount} open {taskCount === 1 ? "task" : "tasks"}
             </p>
           </div>
-          {cases.map(({ts, first, caseDue, nextDue}) => {
+          {cases.map(({ ts, first, caseDue, nextDue }) => {
             const d = daysLeft(nextDue);
             const dueText = d < 0 ? daysText(d) : `Due ${fmtD(nextDue)}`;
             const status = STATUS(first);
@@ -130,7 +130,7 @@ export default function MyTasks({go}: {go: (t: string) => void}) {
                       </span>
                     </h3>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {ts.length} open {ts.length === 1 ? 'task' : 'tasks'}
+                      {ts.length} open {ts.length === 1 ? "task" : "tasks"}
                       <span aria-hidden="true"> · </span>
                       Case due {fmtD(caseDue)}
                     </p>
@@ -141,15 +141,15 @@ export default function MyTasks({go}: {go: (t: string) => void}) {
                   <div
                     className={`border-l-4 p-4 ${
                       d < 0
-                        ? 'border-bad bg-bad-soft/50'
-                        : 'border-primary bg-accent/40'
+                        ? "border-bad bg-bad-soft/50"
+                        : "border-primary bg-accent/40"
                     }`}
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                         Next task
                       </span>
-                      <Chip tone={d < 0 ? 'bad' : 'neutral'}>{dueText}</Chip>
+                      <Chip tone={d < 0 ? "bad" : "neutral"}>{dueText}</Chip>
                     </div>
                     <p className="mt-2 break-words text-base font-bold">
                       {first.label}
@@ -157,14 +157,14 @@ export default function MyTasks({go}: {go: (t: string) => void}) {
                     <div className="mt-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex flex-wrap items-center gap-2">
                         <Chip tone={status.tone}>{status.text}</Chip>
-                        {(d < 0 || first.dueFrom === 'case') && (
+                        {(d < 0 || first.dueFrom === "case") && (
                           <span className="text-sm text-muted-foreground">
                             {d < 0
                               ? `Task due ${fmtD(first.due)}`
-                              : 'Uses the case deadline'}
+                              : "Uses the case deadline"}
                             {d < 0 &&
-                              first.dueFrom === 'case' &&
-                              ' (case deadline)'}
+                              first.dueFrom === "case" &&
+                              " (case deadline)"}
                           </span>
                         )}
                       </div>
@@ -173,7 +173,7 @@ export default function MyTasks({go}: {go: (t: string) => void}) {
                         <a
                           className="usa-link inline-flex min-h-11 items-center rounded-sm px-2 font-semibold underline-offset-4 transition-colors duration-150 hover:bg-accent/60 motion-reduce:transition-none"
                           href={`#${casePath}`}
-                          onClick={e => follow(e, go, casePath)}
+                          onClick={(e) => follow(e, go, casePath)}
                         >
                           Open the {first.head} case
                         </a>
@@ -190,7 +190,7 @@ export default function MyTasks({go}: {go: (t: string) => void}) {
                         Other open tasks
                       </h4>
                       <ul className="divide-y divide-border border-y border-border">
-                        {ts.slice(1).map(task => (
+                        {ts.slice(1).map((task) => (
                           <TaskRow key={task.key} task={task} go={go} />
                         ))}
                       </ul>
@@ -221,19 +221,25 @@ function TaskAction({
     <a
       className={
         prominent
-          ? 'inline-flex min-h-11 w-full items-center justify-center rounded-sm bg-primary px-4 py-2 text-center font-bold text-primary-foreground underline-offset-4 transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-offset-2 sm:w-auto motion-reduce:transition-none'
-          : 'usa-link inline-flex min-h-11 items-center rounded-sm px-2 py-2 font-semibold underline-offset-4 transition-colors duration-150 hover:bg-accent/60 motion-reduce:transition-none'
+          ? "inline-flex min-h-11 w-full items-center justify-center rounded-sm bg-primary px-4 py-2 text-center font-bold text-primary-foreground underline-offset-4 transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-offset-2 sm:w-auto motion-reduce:transition-none"
+          : "usa-link inline-flex min-h-11 items-center rounded-sm px-2 py-2 font-semibold underline-offset-4 transition-colors duration-150 hover:bg-accent/60 motion-reduce:transition-none"
       }
       href={`#${target}`}
       aria-label={`${action.label}: ${task.label}, review ${task.reviewNo}`}
-      onClick={e => follow(e, go, target)}
+      onClick={(e) => follow(e, go, target)}
     >
       {action.label}
     </a>
   );
 }
 
-function TaskRow({task, go}: {task: ReviewerTask; go: (t: string) => void}) {
+function TaskRow({
+  task,
+  go,
+}: {
+  task: ReviewerTask;
+  go: (t: string) => void;
+}) {
   const status = STATUS(task);
   const d = daysLeft(task.due);
   return (
@@ -243,9 +249,9 @@ function TaskRow({task, go}: {task: ReviewerTask; go: (t: string) => void}) {
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Chip tone={status.tone}>{status.text}</Chip>
           <span className="text-sm text-muted-foreground">
-            {d < 0 ? `${daysText(d)} · ` : ''}
+            {d < 0 ? `${daysText(d)} · ` : ""}
             Due {fmtD(task.due)}
-            {task.dueFrom === 'case' && ' (case deadline)'}
+            {task.dueFrom === "case" && " (case deadline)"}
           </span>
         </div>
       </div>

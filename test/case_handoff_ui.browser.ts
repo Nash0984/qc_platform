@@ -7,36 +7,36 @@
  * @remarks Data handled: isolated test case records, account sessions and audit results only.
  * Access: normal password/passkey fixture sign-in; different reviewer and supervisor identities, with real permission and workflow gates.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {cpSync, mkdirSync, writeFileSync} from 'node:fs';
-import {chromium} from 'playwright-core';
-import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
-import {attachApplication} from './browser_transport.js';
-import {workCase} from './case_work_fixture.js';
-import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import {installEligibilityExample} from './case_eligibility_fixture.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { chromium } from "playwright-core";
+import { apiEnv, BASE_URL, WEB_ROOT } from "./support.js";
+import { attachApplication } from "./browser_transport.js";
+import { workCase } from "./case_work_fixture.js";
+import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import { installEligibilityExample } from "./case_eligibility_fixture.js";
 
 test(
-  'reviewer saves and submits, supervisor returns, reviewer resubmits and supervisor freezes the result',
-  {timeout: 120_000},
+  "reviewer saves and submits, supervisor returns, reviewer resubmits and supervisor freezes the result",
+  { timeout: 120_000 },
   async () => {
     assert.ok(
       [
-        'DATABASE_URL',
-        'DATABASE_URL_DIRECT',
-        'TEST_DATABASE_URL',
-        'TEST_DATABASE_URL_DIRECT',
-      ].every(key => !process.env[key]),
+        "DATABASE_URL",
+        "DATABASE_URL_DIRECT",
+        "TEST_DATABASE_URL",
+        "TEST_DATABASE_URL_DIRECT",
+      ].every((key) => !process.env[key]),
     );
     const e = await apiEnv();
     const scenario = await createCaseEligibilityScenario(e, {
       includeStaffReferences: true,
     });
     const caseId = scenario.caseIds[0];
-    await installEligibilityExample(e.db, [{id: caseId}]);
-    cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
+    await installEligibilityExample(e.db, [{ id: caseId }]);
+    cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? "public", WEB_ROOT, {
       recursive: true,
     });
     const browser = await chromium.launch(pdfBrowserOptions());
@@ -59,20 +59,20 @@ test(
       );
       assert.notEqual(reviewer.id, supervisor.id);
       const fixture = (
-        await e.db.query<{id: string}>(
+        await e.db.query<{ id: string }>(
           "SELECT id FROM cases WHERE id=$1 AND reviewer_id=$2 AND case_type='Active' AND stage=0",
           [caseId, reviewer.id],
         )
       ).rows[0];
       assert.ok(fixture);
       // Field investigation and calculation gates are fixture setup, NOT claimed as browser-exercised actions.
-      await e.svc.setLocalAgencyCode(reviewer, fixture.id, '012');
+      await e.svc.setLocalAgencyCode(reviewer, fixture.id, "012");
       await workCase(e.svc, reviewer, fixture.id, false);
       const contexts = [];
       for (const jar of [reviewerJar, supervisorJar]) {
         const context = await browser.newContext();
         await attachApplication(context, e.app);
-        const cut = jar.cookie!.indexOf('=');
+        const cut = jar.cookie!.indexOf("=");
         await context.addCookies([
           {
             name: jar.cookie!.slice(0, cut),
@@ -83,27 +83,27 @@ test(
         contexts.push(context);
       }
       const [reviewerPage, supervisorPage] = await Promise.all(
-        contexts.map(c => c.newPage()),
+        contexts.map((c) => c.newPage()),
       );
       const errors: string[] = [];
       const recordPageError = (error: Error) => {
         errors.push(error.message);
       };
       for (const page of [reviewerPage, supervisorPage])
-        page.on('pageerror', recordPageError);
+        page.on("pageerror", recordPageError);
       await reviewerPage.goto(`${BASE_URL}/#/case/${fixture.id}?tab=narr`);
       const narrative =
-        'Synthetic browser verification: the reviewer examined all source evidence and independently verified household circumstances, documented the calculation and reconciled every discrepancy before submitting this case for supervisory review.';
+        "Synthetic browser verification: the reviewer examined all source evidence and independently verified household circumstances, documented the calculation and reconciled every discrepancy before submitting this case for supervisory review.";
       await reviewerPage
-        .getByRole('textbox', {name: 'Case narrative', exact: true})
+        .getByRole("textbox", { name: "Case narrative", exact: true })
         .fill(narrative);
       const saving = reviewerPage.waitForResponse(
-        r =>
-          r.request().method() === 'PATCH' &&
+        (r) =>
+          r.request().method() === "PATCH" &&
           new URL(r.url()).pathname === `/api/cases/${fixture.id}`,
       );
       await reviewerPage
-        .getByRole('textbox', {name: 'Worksheet narrative', exact: true})
+        .getByRole("textbox", { name: "Worksheet narrative", exact: true })
         .focus();
       assert.equal((await saving).status(), 200);
       assert.equal(
@@ -111,97 +111,100 @@ test(
         narrative,
       );
       steps.push(
-        'Browser narrative edit triggered PATCH and persisted the exact text.',
+        "Browser narrative edit triggered PATCH and persisted the exact text.",
       );
       await reviewerPage.reload();
       assert.equal(
         await reviewerPage
-          .getByRole('textbox', {name: 'Case narrative', exact: true})
+          .getByRole("textbox", { name: "Case narrative", exact: true })
           .inputValue(),
         narrative,
       );
       const submitting = reviewerPage.waitForResponse(
-        r =>
-          r.request().method() === 'POST' &&
+        (r) =>
+          r.request().method() === "POST" &&
           new URL(r.url()).pathname === `/api/cases/${fixture.id}/advance`,
       );
-      await reviewerPage.getByRole('button', {name: /^Send to /}).click();
+      await reviewerPage.getByRole("button", { name: /^Send to / }).click();
       assert.equal((await submitting).status(), 200);
       assert.equal(
         (await e.svc.get(reviewer, fixture.id)).summary.stageName,
-        'Supervisory review',
+        "Supervisory review",
       );
       steps.push(
-        'Reviewer submitted through browser; persisted stage became Supervisory review.',
+        "Reviewer submitted through browser; persisted stage became Supervisory review.",
       );
-      await supervisorPage.setViewportSize({width: 402, height: 874});
+      await supervisorPage.setViewportSize({ width: 402, height: 874 });
       await supervisorPage.goto(`${BASE_URL}/#/review`);
-      const reviewCase = supervisorPage.getByRole('button', {
-        name: 'Review case',
+      const reviewCase = supervisorPage.getByRole("button", {
+        name: "Review case",
         exact: true,
       });
       await reviewCase.click();
       await supervisorPage
-        .getByRole('button', {name: 'Back to supervisory review', exact: true})
+        .getByRole("button", {
+          name: "Back to supervisory review",
+          exact: true,
+        })
         .click();
       await reviewCase.click();
-      await supervisorPage.setViewportSize({width: 1100, height: 860});
+      await supervisorPage.setViewportSize({ width: 1100, height: 860 });
       const reason =
-        'Synthetic supervisor return: clarify the recorded evidence source.';
+        "Synthetic supervisor return: clarify the recorded evidence source.";
       await supervisorPage
-        .getByLabel('Comment (required if returning)', {exact: true})
+        .getByLabel("Comment (required if returning)", { exact: true })
         .fill(reason);
       const returning = supervisorPage.waitForResponse(
-        r =>
-          r.request().method() === 'POST' &&
+        (r) =>
+          r.request().method() === "POST" &&
           new URL(r.url()).pathname === `/api/cases/${fixture.id}/clearance`,
       );
       await supervisorPage
-        .getByRole('button', {name: 'Return to reviewer', exact: true})
+        .getByRole("button", { name: "Return to reviewer", exact: true })
         .click();
       assert.equal((await returning).status(), 200);
       const returned = await e.svc.get(reviewer, fixture.id);
-      assert.equal(returned.summary.stageName, 'Determination');
+      assert.equal(returned.summary.stageName, "Determination");
       assert.equal(returned.data.returnComment, reason);
       steps.push(
-        'Different supervisor returned the case; Determination stage and exact return comment persisted.',
+        "Different supervisor returned the case; Determination stage and exact return comment persisted.",
       );
       await reviewerPage.goto(`${BASE_URL}/?handoff=returned#/`);
       await reviewerPage
-        .getByText(`The supervisor wrote: "${reason}"`, {exact: false})
+        .getByText(`The supervisor wrote: "${reason}"`, { exact: false })
         .waitFor();
       await reviewerPage
-        .getByRole('button', {name: 'Open the case', exact: true})
+        .getByRole("button", { name: "Open the case", exact: true })
         .click();
       const determination = reviewerPage.waitForResponse(
-        r =>
-          r.request().method() === 'POST' &&
+        (r) =>
+          r.request().method() === "POST" &&
           new URL(r.url()).pathname === `/api/cases/${fixture.id}/advance`,
       );
       await reviewerPage
-        .getByRole('button', {name: 'Complete determination', exact: true})
+        .getByRole("button", { name: "Complete determination", exact: true })
         .click();
       assert.equal((await determination).status(), 200);
       const resubmit = reviewerPage.waitForResponse(
-        r =>
-          r.request().method() === 'POST' &&
+        (r) =>
+          r.request().method() === "POST" &&
           new URL(r.url()).pathname === `/api/cases/${fixture.id}/advance`,
       );
-      await reviewerPage.getByRole('button', {name: /^Send to /}).click();
+      await reviewerPage.getByRole("button", { name: /^Send to / }).click();
       assert.equal((await resubmit).status(), 200);
       steps.push(
-        'Reviewer completed determination and resubmitted through the browser.',
+        "Reviewer completed determination and resubmitted through the browser.",
       );
       await supervisorPage.goto(
         `${BASE_URL}/?handoff=resubmitted#/case/${fixture.id}`,
       );
       const clearance = supervisorPage.waitForResponse(
-        r =>
-          r.request().method() === 'POST' &&
+        (r) =>
+          r.request().method() === "POST" &&
           new URL(r.url()).pathname === `/api/cases/${fixture.id}/clearance`,
       );
       await supervisorPage
-        .getByRole('button', {name: 'Clear the case', exact: true})
+        .getByRole("button", { name: "Clear the case", exact: true })
         .click();
       assert.equal((await clearance).status(), 200);
       const frozen = (
@@ -210,7 +213,7 @@ test(
           input_hash: string;
           rule_set_hash: string;
         }>(
-          'SELECT frozen_by,input_hash,rule_set_hash FROM case_results WHERE case_id=$1',
+          "SELECT frozen_by,input_hash,rule_set_hash FROM case_results WHERE case_id=$1",
           [fixture.id],
         )
       ).rows;
@@ -218,23 +221,23 @@ test(
       assert.equal(frozen[0].frozen_by, supervisor.id);
       assert.ok(frozen[0].input_hash && frozen[0].rule_set_hash);
       steps.push(
-        'Supervisor cleared through browser; frozen result, source-input hash and rule-set hash persisted.',
+        "Supervisor cleared through browser; frozen result, source-input hash and rule-set hash persisted.",
       );
       const audit = (
-        await e.db.query<{n: number}>(
+        await e.db.query<{ n: number }>(
           "SELECT count(*)::int AS n FROM audit_log WHERE resource_id=$1 AND action='case.clearance'",
           [fixture.id],
         )
       ).rows[0].n;
       assert.ok(audit >= 2);
-      steps.push('Both supervisory decisions left audit records.');
+      steps.push("Both supervisory decisions left audit records.");
       const directorJar = await e.signin(
         scenario.emails.director,
         scenario.password,
       );
       const directorContext = await browser.newContext();
       await attachApplication(directorContext, e.app);
-      const cut = directorJar.cookie!.indexOf('=');
+      const cut = directorJar.cookie!.indexOf("=");
       await directorContext.addCookies([
         {
           name: directorJar.cookie!.slice(0, cut),
@@ -243,88 +246,90 @@ test(
         },
       ]);
       const directorPage = await directorContext.newPage();
-      directorPage.on('pageerror', recordPageError);
+      directorPage.on("pageerror", recordPageError);
       await directorPage.goto(`${BASE_URL}/#/transmittal`);
       await directorPage
-        .getByLabel('Fiscal year', {exact: true})
-        .selectOption('2027');
+        .getByLabel("Fiscal year", { exact: true })
+        .selectOption("2027");
       const drafting = directorPage.waitForResponse(
-        r =>
-          r.request().method() === 'POST' &&
-          new URL(r.url()).pathname === '/api/transmittals',
+        (r) =>
+          r.request().method() === "POST" &&
+          new URL(r.url()).pathname === "/api/transmittals",
       );
       await directorPage
-        .getByRole('button', {
-          name: 'Make an upload file from cleared cases',
+        .getByRole("button", {
+          name: "Make an upload file from cleared cases",
           exact: true,
         })
         .click();
       const drafted = await drafting;
       assert.equal(drafted.status(), 200, await drafted.text());
       await directorPage
-        .getByRole('button', {name: 'View file', exact: true})
+        .getByRole("button", { name: "View file", exact: true })
         .first()
         .click();
-      await directorPage.getByRole('dialog').waitFor();
+      await directorPage.getByRole("dialog").waitFor();
       assert.ok(
-        (await directorPage.getByRole('dialog').innerText()).length > 100,
+        (await directorPage.getByRole("dialog").innerText()).length > 100,
       );
-      await directorPage.keyboard.press('Escape');
+      await directorPage.keyboard.press("Escape");
       const approving = directorPage.waitForResponse(
-        r =>
-          r.request().method() === 'POST' &&
+        (r) =>
+          r.request().method() === "POST" &&
           /\/api\/transmittals\/[^/]+\/approve$/.test(
             new URL(r.url()).pathname,
           ),
       );
       await directorPage
-        .getByRole('button', {name: /Approve.*file/})
+        .getByRole("button", { name: /Approve.*file/ })
         .first()
         .click();
       assert.equal((await approving).status(), 200);
       const beforeRecording = (
-        await e.db.query<{transmitted_at: string | null}>(
-          'SELECT transmitted_at FROM cases WHERE id=$1',
+        await e.db.query<{ transmitted_at: string | null }>(
+          "SELECT transmitted_at FROM cases WHERE id=$1",
           [fixture.id],
         )
       ).rows[0];
       assert.equal(beforeRecording.transmitted_at, null);
       await directorPage
-        .getByRole('button', {name: 'Record as sent', exact: true})
+        .getByRole("button", { name: "Record as sent", exact: true })
         .click();
       const recording = directorPage.waitForResponse(
-        r =>
-          r.request().method() === 'POST' &&
+        (r) =>
+          r.request().method() === "POST" &&
           /\/api\/transmittals\/[^/]+\/record-sent$/.test(
             new URL(r.url()).pathname,
           ),
       );
       await directorPage
-        .getByRole('button', {name: 'Confirm it was sent', exact: true})
+        .getByRole("button", { name: "Confirm it was sent", exact: true })
         .click();
       assert.equal((await recording).status(), 200);
       const released = (
-        await e.db.query<{transmitted_at: string | null}>(
-          'SELECT transmitted_at FROM cases WHERE id=$1',
+        await e.db.query<{ transmitted_at: string | null }>(
+          "SELECT transmitted_at FROM cases WHERE id=$1",
           [fixture.id],
         )
       ).rows[0];
       assert.ok(released.transmitted_at);
       steps.push(
-        'Approval left the case cleared; recording a test staff confirmation separately set the transmission timestamp. No external upload was made.',
+        "Approval left the case cleared; recording a test staff confirmation separately set the transmission timestamp. No external upload was made.",
       );
       assert.deepEqual(errors, []);
       for (const context of contexts) await context.close();
       await directorContext.close();
       complete = true;
     } finally {
-      mkdirSync('generated-artifacts/reports/verification', {recursive: true});
+      mkdirSync("generated-artifacts/reports/verification", {
+        recursive: true,
+      });
       writeFileSync(
-        'generated-artifacts/reports/verification/case-handoff-browser.json',
+        "generated-artifacts/reports/verification/case-handoff-browser.json",
         JSON.stringify(
           {
             fixtureSetup:
-              'Field investigation and calculations prepared by existing service fixture, not through browser.',
+              "Field investigation and calculations prepared by existing service fixture, not through browser.",
             steps,
             complete,
           },

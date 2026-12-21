@@ -18,9 +18,9 @@ import {
   PickField,
   TextField,
   useCheck,
-} from '@/components/app/form';
-import {useState} from 'react';
-import {ReviewIntakeForecast} from '@/components/app/review_intake_forecast';
+} from "@/components/app/form";
+import { useState } from "react";
+import { ReviewIntakeForecast } from "@/components/app/review_intake_forecast";
 import {
   S,
   api,
@@ -33,8 +33,8 @@ import {
   type Analytics,
   type Case,
   todayYmd,
-} from '@/lib/api';
-import {useApi, useStepUp} from '@/lib/hooks';
+} from "@/lib/api";
+import { useApi, useStepUp } from "@/lib/hooks";
 import {
   PageHead,
   Panel,
@@ -46,7 +46,7 @@ import {
   Chip,
   Banner,
   Disclosure,
-} from '@/components/app/bits';
+} from "@/components/app/bits";
 import {
   Table,
   TableBody,
@@ -54,18 +54,18 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {Button} from '@/components/ui/button';
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 import {
   DialogDescription,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import {toast} from 'sonner';
-import {UPLOAD_STATUS} from '@/lib/status_labels';
-import {fiscalYearOn} from '@/lib/rates';
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { UPLOAD_STATUS } from "@/lib/status_labels";
+import { fiscalYearOn } from "@/lib/rates";
 
 export function Unit() {
   const co = useApi<
@@ -76,24 +76,24 @@ export function Unit() {
       submitted: number;
       returned: number;
     }[]
-  >('/api/coaching');
-  const cs = useApi<Case[]>('/api/cases');
+  >("/api/coaching");
+  const cs = useApi<Case[]>("/api/cases");
   if (co.loading || cs.loading) return <Loading />;
   if (co.error || cs.error) return <ErrorBox e={(co.error || cs.error)!} />;
   const cases = cs.data ?? [];
   const stages: string[] = S.ref!.stages;
   const used = stages.map((s, i) => ({
     s,
-    n: cases.filter(c => c.stage === i).length,
+    n: cases.filter((c) => c.stage === i).length,
   }));
-  const empty = used.filter(x => !x.n).map(x => x.s);
+  const empty = used.filter((x) => !x.n).map((x) => x.s);
   return (
     <>
       <PageHead
         title="Unit workload"
         sub="Shows workload only. Error counts are left out so no one is rewarded for finding fewer errors (QC Policy Memo 16-02)."
       />
-      {has('coaching:read:state') && has('coaching:read:unit') && (
+      {has("coaching:read:state") && has("coaching:read:unit") && (
         <ReviewIntakeForecast />
       )}
       <Panel className="mb-4 overflow-x-auto p-0">
@@ -107,7 +107,7 @@ export function Unit() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {(co.data ?? []).map(c => (
+            {(co.data ?? []).map((c) => (
               <TableRow key={c.id}>
                 <TableHead scope="row" className="font-normal">
                   {c.name}
@@ -121,7 +121,7 @@ export function Unit() {
         </Table>
       </Panel>
       <Panel title="Cases by stage">
-        {used.every(x => !x.n) ? (
+        {used.every((x) => !x.n) ? (
           <Empty>
             No cases yet. Cases appear here when they come in from the sample
             list.
@@ -130,8 +130,8 @@ export function Unit() {
           <>
             <ul className="space-y-1 text-base">
               {used
-                .filter(x => x.n)
-                .map(x => (
+                .filter((x) => x.n)
+                .map((x) => (
                   <li key={x.s}>
                     <b>{x.n}</b> at {x.s}
                   </li>
@@ -139,7 +139,7 @@ export function Unit() {
             </ul>
             {empty.length > 0 && (
               <p className="mt-2 text-sm text-muted-foreground">
-                No cases at {empty.join(', ')}.
+                No cases at {empty.join(", ")}.
               </p>
             )}
           </>
@@ -150,7 +150,7 @@ export function Unit() {
 }
 
 export function Transmit() {
-  const {data, error, loading, reload} = useApi<
+  const { data, error, loading, reload } = useApi<
     {
       id: string;
       review_count: number;
@@ -158,10 +158,10 @@ export function Transmit() {
       case_type: string;
       status: string;
     }[]
-  >('/api/transmittals');
+  >("/api/transmittals");
   const stepUp = useStepUp();
   const [fy, setFy] = useState(String(fiscalYearOn(todayYmd())));
-  const [caseType, setCaseType] = useState('Active');
+  const [caseType, setCaseType] = useState("Active");
   /** The file open in the View file dialog, with the name it saves under and whether it is approved. */
   const [file, setFile] = useState<{
     hash: string;
@@ -171,15 +171,15 @@ export function Transmit() {
   } | null>(null);
   const [confirmSent, setConfirmSent] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
-  const [fail, setFail] = useState('');
+  const [fail, setFail] = useState("");
   const [busy, setBusy] = useState(false);
-  const chk = useCheck([['fy', fy !== '', 'Choose a fiscal year']]);
+  const chk = useCheck([["fy", fy !== "", "Choose a fiscal year"]]);
   const draft = async () => {
     setBusy(true);
-    setFail('');
+    setFail("");
     try {
-      await api('POST', '/api/transmittals', {fiscalYear: +fy, caseType});
-      toast.success('Upload file made. Check it, then approve it.');
+      await api("POST", "/api/transmittals", { fiscalYear: +fy, caseType });
+      toast.success("Upload file made. Check it, then approve it.");
       void reload();
     } catch (e) {
       setFail((e as Error).message);
@@ -192,15 +192,15 @@ export function Transmit() {
     case_type: string;
   }) => {
     try {
-      const f = await api<{hash: string; file: string; status: string}>(
-        'GET',
+      const f = await api<{ hash: string; file: string; status: string }>(
+        "GET",
         `/api/transmittals/${t.id}`,
       );
       setFile({
         hash: f.hash,
         file: f.file,
         name: `snap-qcs-upload-fy${t.fiscal_year}-${t.case_type.toLowerCase()}.txt`,
-        approved: f.status === 'approved' || f.status === 'released',
+        approved: f.status === "approved" || f.status === "released",
       });
     } catch (e) {
       toast.error((e as Error).message);
@@ -208,8 +208,8 @@ export function Transmit() {
   };
   const approve = async (id: string) => {
     try {
-      await stepUp(() => api('POST', `/api/transmittals/${id}/approve`, {}));
-      toast.success('Upload file approved. Send it to SNAP-QCS yourself.');
+      await stepUp(() => api("POST", `/api/transmittals/${id}/approve`, {}));
+      toast.success("Upload file approved. Send it to SNAP-QCS yourself.");
       void reload();
     } catch (e) {
       toast.error((e as Error).message);
@@ -220,11 +220,11 @@ export function Transmit() {
     setRecording(true);
     try {
       await stepUp(() =>
-        api('POST', `/api/transmittals/${confirmSent}/record-sent`, {
+        api("POST", `/api/transmittals/${confirmSent}/record-sent`, {
           confirmed: true,
         }),
       );
-      toast.success('Staff confirmation recorded.');
+      toast.success("Staff confirmation recorded.");
       setConfirmSent(null);
     } catch (e) {
       toast.error((e as Error).message);
@@ -237,7 +237,7 @@ export function Transmit() {
   if (error) return <ErrorBox e={error} />;
   const stages: string[] = S.ref!.stages;
   const thisFy = fiscalYearOn(todayYmd());
-  const years = [thisFy, thisFy - 1, thisFy - 2].map(y => ({
+  const years = [thisFy, thisFy - 1, thisFy - 2].map((y) => ({
     value: String(y),
     label: `FY${y}`,
   }));
@@ -278,7 +278,7 @@ export function Transmit() {
           </li>
           <li>
             After the upload is sent, return here and select Record as sent. Its
-            cases move to {stages[marks().released] ?? 'the final stage'}.
+            cases move to {stages[marks().released] ?? "the final stage"}.
           </li>
         </ol>
       </Panel>
@@ -292,8 +292,8 @@ export function Transmit() {
           <div className="flex flex-wrap items-end gap-3">
             <PickField
               label="Fiscal year"
-              id={chk.id('fy')}
-              error={chk.err('fy')}
+              id={chk.id("fy")}
+              error={chk.err("fy")}
               className="w-40"
               value={fy}
               onChange={setFy}
@@ -306,8 +306,8 @@ export function Transmit() {
               value={caseType}
               onChange={setCaseType}
               options={[
-                {value: 'Active', label: 'Active reviews'},
-                {value: 'Negative', label: 'Negative reviews'},
+                { value: "Active", label: "Active reviews" },
+                { value: "Negative", label: "Negative reviews" },
               ]}
             />
             <Button type="submit" disabled={busy}>
@@ -317,14 +317,14 @@ export function Transmit() {
         </Form>
       </Panel>
       <div className="space-y-3">
-        {(data ?? []).map(t => (
+        {(data ?? []).map((t) => (
           <Panel key={t.id}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <b>
-                {t.review_count} {t.review_count === 1 ? 'review' : 'reviews'} ·
+                {t.review_count} {t.review_count === 1 ? "review" : "reviews"} ·
                 FY{t.fiscal_year} · {t.case_type}
               </b>
-              <Chip tone={t.status === 'released' ? 'ok' : 'warn'}>
+              <Chip tone={t.status === "released" ? "ok" : "warn"}>
                 {UPLOAD_STATUS[t.status] ?? t.status}
               </Chip>
             </div>
@@ -336,12 +336,12 @@ export function Transmit() {
               >
                 View file
               </Button>
-              {t.status === 'drafted' && (
+              {t.status === "drafted" && (
                 <Button size="sm" onClick={() => void approve(t.id)}>
                   Approve the upload file
                 </Button>
               )}
-              {t.status === 'approved' && (
+              {t.status === "approved" && (
                 <Button size="sm" onClick={() => setConfirmSent(t.id)}>
                   Record as sent
                 </Button>
@@ -358,7 +358,7 @@ export function Transmit() {
       </div>
       <Dialog
         open={confirmSent !== null}
-        onOpenChange={open => {
+        onOpenChange={(open) => {
           if (!open && !recording) setConfirmSent(null);
         }}
       >
@@ -385,14 +385,14 @@ export function Transmit() {
           </div>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!file} onOpenChange={o => !o && setFile(null)}>
+      <Dialog open={!!file} onOpenChange={(o) => !o && setFile(null)}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="serif">Federal upload file</DialogTitle>
             <DialogDescription>
               {file?.approved
-                ? 'This file is approved. Save it, then send it to SNAP-QCS.'
-                : 'Check the rows before you approve the file. You can save it after it is approved.'}
+                ? "This file is approved. Save it, then send it to SNAP-QCS."
+                : "Check the rows before you approve the file. You can save it after it is approved."}
             </DialogDescription>
           </DialogHeader>
           <div className="mono text-xs text-muted-foreground">
@@ -419,41 +419,41 @@ export function Transmit() {
   );
 }
 
-const num = (v: string) => Number(v.replace(/[,$%\s]/g, ''));
+const num = (v: string) => Number(v.replace(/[,$%\s]/g, ""));
 function CostShare() {
-  const [per, setPer] = useState('');
-  const [cost, setCost] = useState('');
-  const [fy, setFy] = useState('');
+  const [per, setPer] = useState("");
+  const [cost, setCost] = useState("");
+  const [fy, setFy] = useState("");
   const [r, setR] = useState<{
     per: number;
     tier: string;
     sharePct: number;
     stateCost: number;
   } | null>(null);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState("");
   const chk = useCheck([
     [
-      'per',
-      per.trim() !== '' && num(per) >= 0 && num(per) <= 100,
-      'Enter the payment error rate as a percent from 0 to 100',
+      "per",
+      per.trim() !== "" && num(per) >= 0 && num(per) <= 100,
+      "Enter the payment error rate as a percent from 0 to 100",
     ],
     [
-      'fy',
+      "fy",
       /^\d{4}$/.test(fy.trim()),
-      'Enter the fiscal year as 4 digits, for example 2028',
+      "Enter the fiscal year as 4 digits, for example 2028",
     ],
     [
-      'cost',
-      cost.trim() !== '' && num(cost) >= 0,
-      'Enter the annual benefit costs in dollars',
+      "cost",
+      cost.trim() !== "" && num(cost) >= 0,
+      "Enter the annual benefit costs in dollars",
     ],
   ]);
   const run = async () => {
     try {
-      setErr('');
+      setErr("");
       setR(
         await api<NonNullable<typeof r>>(
-          'GET',
+          "GET",
           `/api/cost-share?per=${encodeURIComponent(num(per))}&benefitCosts=${Math.round(num(cost) * 100)}&fiscalYear=${encodeURIComponent(fy.trim())}`,
         ),
       );
@@ -472,33 +472,33 @@ function CostShare() {
         <div className="flex flex-wrap items-start gap-3">
           <TextField
             label="Payment error rate (%)"
-            id={chk.id('per')}
-            error={chk.err('per')}
+            id={chk.id("per")}
+            error={chk.err("per")}
             hint="Enter your jurisdiction's official payment error rate. This page does not show the official rate."
             className="w-72"
             inputMode="decimal"
             value={per}
-            onChange={e => setPer(e.target.value)}
+            onChange={(e) => setPer(e.target.value)}
           />
           <TextField
             label="Fiscal year"
-            id={chk.id('fy')}
-            error={chk.err('fy')}
+            id={chk.id("fy")}
+            error={chk.err("fy")}
             hint="For example, 2028"
             className="w-36"
             inputMode="numeric"
             value={fy}
-            onChange={e => setFy(e.target.value)}
+            onChange={(e) => setFy(e.target.value)}
           />
           <TextField
             label="Annual benefit costs ($)"
-            id={chk.id('cost')}
-            error={chk.err('cost')}
+            id={chk.id("cost")}
+            error={chk.err("cost")}
             hint="For example, 150,000,000"
             className="w-56"
             inputMode="decimal"
             value={cost}
-            onChange={e => setCost(e.target.value)}
+            onChange={(e) => setCost(e.target.value)}
           />
         </div>
         <div>
@@ -515,8 +515,8 @@ function CostShare() {
           <div className="usa-summary-box mt-3">
             <div className="usa-summary-box__body">
               <p className="usa-summary-box__text m-0">
-                At {r.per}% (the {r.tier} band) the jurisdiction pays{' '}
-                <b>{r.sharePct}%</b> of benefit costs:{' '}
+                At {r.per}% (the {r.tier} band) the jurisdiction pays{" "}
+                <b>{r.sharePct}%</b> of benefit costs:{" "}
                 <b>{money(r.stateCost)}</b> a year.
               </p>
             </div>
@@ -537,14 +537,14 @@ function CostShare() {
 }
 
 const SCOPE: Record<string, string> = {
-  state: 'Statewide results',
-  office: 'Results for your office',
-  unit: 'Results for your unit',
-  self: 'Results for your own reviews',
+  state: "Statewide results",
+  office: "Results for your office",
+  unit: "Results for your unit",
+  self: "Results for your own reviews",
 };
 
 export function Insights() {
-  const {data, error, loading} = useApi<Analytics>('/api/analytics');
+  const { data, error, loading } = useApi<Analytics>("/api/analytics");
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const a = data!;
@@ -574,17 +574,17 @@ export function Insights() {
         title="Error results"
         sub={
           a.postTransmissionOnly
-            ? `Shows only reviews already sent to the Federal office (FNA). Results are not shared with the agency before then (${cite('post_transmission_results')}).`
-            : (SCOPE[a.scope] ?? 'Results you can see')
+            ? `Shows only reviews already sent to the Federal office (FNA). Results are not shared with the agency before then (${cite("post_transmission_results")}).`
+            : (SCOPE[a.scope] ?? "Results you can see")
         }
       />
       {a.unratedReviewsByMonth &&
         Object.keys(a.unratedReviewsByMonth).length > 0 && (
           <Banner tone="warn">
-            The error tolerance has not been published for{' '}
+            The error tolerance has not been published for{" "}
             {Object.entries<number>(a.unratedReviewsByMonth)
-              .map(([m, n]) => `${fmtM(m)} (${n} review${n === 1 ? '' : 's'})`)
-              .join(', ')}
+              .map(([m, n]) => `${fmtM(m)} (${n} review${n === 1 ? "" : "s"})`)
+              .join(", ")}
             . Those reviews are counted but not classed as error or no error.
           </Banner>
         )}
@@ -595,13 +595,13 @@ export function Insights() {
           label="Dollar error rate (sample)"
           value={
             a.dollarErrorRate === null || a.dollarErrorRate === undefined
-              ? 'None yet'
+              ? "None yet"
               : `${(a.dollarErrorRate * 100).toFixed(2)}%`
           }
           note={
             months.length
-              ? `From ${a.cases} cleared ${a.cases === 1 ? 'review' : 'reviews'} in sample months ${fmtM(months[0][0])} to ${fmtM(months[months.length - 1][0])}, not weighted. Not the official rate. The Payment error rate page weights each fiscal year by its universe counts.`
-              : `From ${a.cases} cleared ${a.cases === 1 ? 'review' : 'reviews'}, not weighted. Not the official rate.`
+              ? `From ${a.cases} cleared ${a.cases === 1 ? "review" : "reviews"} in sample months ${fmtM(months[0][0])} to ${fmtM(months[months.length - 1][0])}, not weighted. Not the official rate. The Payment error rate page weights each fiscal year by its universe counts.`
+              : `From ${a.cases} cleared ${a.cases === 1 ? "review" : "reviews"}, not weighted. Not the official rate.`
           }
         />
         <Stat
@@ -611,10 +611,10 @@ export function Insights() {
       </div>
       {!hasData && (
         <Banner>
-          Results appear here after the first review is cleared.{' '}
+          Results appear here after the first review is cleared.{" "}
           {a.cases
-            ? `${a.cases} ${a.cases === 1 ? 'review is' : 'reviews are'} counted so far, with no error dollars yet.`
-            : 'No review has been cleared yet.'}
+            ? `${a.cases} ${a.cases === 1 ? "review is" : "reviews are"} counted so far, with no error dollars yet.`
+            : "No review has been cleared yet."}
         </Banner>
       )}
       {hasData && (
@@ -634,7 +634,7 @@ export function Insights() {
                         <span className="text-xs text-muted-foreground">
                           {v.issued
                             ? ((100 * v.dollars) / v.issued).toFixed(2)
-                            : '0.00'}
+                            : "0.00"}
                           % · {v.err} of {v.n} reviews
                         </span>
                       </div>
@@ -658,7 +658,7 @@ export function Insights() {
                     <div key={c}>
                       <div className="mb-1 flex justify-between text-sm">
                         <span>
-                          {c} {S.ref!.CAUSE[c] || ''}
+                          {c} {S.ref!.CAUSE[c] || ""}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {v.party} · {v.n} · {money(v.dollars)}
@@ -707,7 +707,7 @@ export function Insights() {
                     <div key={e}>
                       <div className="mb-1 flex justify-between text-sm">
                         <span>
-                          {e} {S.ref!.ELNAME[e] || ''}
+                          {e} {S.ref!.ELNAME[e] || ""}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {v.n} · {money(v.dollars)}

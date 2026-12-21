@@ -8,10 +8,10 @@
  * Data handled: none
  * Access: none - presentation only.
  */
-import {Chip} from '@/components/app/bits';
-import {approval} from './rule_display';
+import { Chip } from "@/components/app/bits";
+import { approval } from "./rule_display";
 
-export const ApprovalChip = ({approver}: {approver?: string | null}) => {
+export const ApprovalChip = ({ approver }: { approver?: string | null }) => {
   const a = approval(approver);
   return (
     <Chip tone={a.tone}>

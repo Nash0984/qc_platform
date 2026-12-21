@@ -9,10 +9,10 @@
  * Data handled: plan details and, for SNAP payment corrections, agency evidence references and payment amounts.
  * Access: Viewing needs ca:read; adding and moving need ca:write. The server enforces both, including that a plan's writer cannot approve it.
  */
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api, dollarsToCents, has, fmtD, money, S} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, dollarsToCents, has, fmtD, money, S } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
 import {
   TextField,
   AreaField,
@@ -21,8 +21,8 @@ import {
   PickField,
   Actions as FormActions,
   useCheck,
-} from '@/components/app/form';
-import {Checkbox} from '@/components/ui/checkbox';
+} from "@/components/app/form";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   PageHead,
   Panel,
@@ -30,7 +30,7 @@ import {
   ErrorBox,
   Empty,
   Chip,
-} from '@/components/app/bits';
+} from "@/components/app/bits";
 import {
   Table,
   TableBody,
@@ -38,8 +38,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {Button} from '@/components/ui/button';
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -47,13 +47,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import {daysText} from '@/lib/terms';
-import {PLAN_STATUS} from '@/lib/status_labels';
+} from "@/components/ui/dialog";
+import { daysText } from "@/lib/terms";
+import { PLAN_STATUS } from "@/lib/status_labels";
 import type {
   SnapPaymentEvidence,
   SnapPaymentReview,
-} from '../../shared/snap_payment_evidence.js';
+} from "../../shared/snap_payment_evidence.js";
 
 interface Plan {
   id: string;
@@ -70,74 +70,74 @@ interface Plan {
   paymentEvidence: SnapPaymentEvidence | null;
   status: string;
   daysLeft: number | null;
-  flag: 'overdue' | 'due_soon' | null;
+  flag: "overdue" | "due_soon" | null;
   moves: string[];
 }
 const MOVE: Record<string, string> = {
-  submitted: 'Send for approval',
-  approved: 'Approve',
-  draft: 'Return to draft',
-  in_progress: 'Start work',
-  closed: 'Close',
-  withdrawn: 'Withdraw',
+  submitted: "Send for approval",
+  approved: "Approve",
+  draft: "Return to draft",
+  in_progress: "Start work",
+  closed: "Close",
+  withdrawn: "Withdraw",
 };
-const NEEDS_NOTE = ['draft', 'withdrawn'];
+const NEEDS_NOTE = ["draft", "withdrawn"];
 const RECOVERY_METHODS = [
-  {value: 'collection', label: 'Agency collection'},
-  {value: 'offset', label: 'Benefit offset'},
+  { value: "collection", label: "Agency collection" },
+  { value: "offset", label: "Benefit offset" },
 ];
 
 function paymentStatus(p: Plan) {
-  const recovery = p.paymentReview?.kind === 'overpayment';
-  if (p.status === 'closed' && p.paymentEvidence)
+  const recovery = p.paymentReview?.kind === "overpayment";
+  if (p.status === "closed" && p.paymentEvidence)
     return recovery
-      ? 'Agency recovery verified for sampled month'
-      : 'Payment correction confirmed';
-  return recovery ? 'SNAP overpayment recovery' : 'SNAP payment correction';
+      ? "Agency recovery verified for sampled month"
+      : "Payment correction confirmed";
+  return recovery ? "SNAP overpayment recovery" : "SNAP payment correction";
 }
 
 const EMPTY_PLAN = {
-  title: '',
-  office: '',
-  element: '',
-  owner: '',
-  due: '',
-  review: '',
-  description: '',
+  title: "",
+  office: "",
+  element: "",
+  owner: "",
+  due: "",
+  review: "",
+  description: "",
   trackSnapPayment: false,
 };
 
 /** Corrective action plans. */
 export default function CorrectiveActions() {
-  const {data, error, loading, reload} = useApi<Plan[]>(
-    '/api/corrective-actions',
+  const { data, error, loading, reload } = useApi<Plan[]>(
+    "/api/corrective-actions",
   );
   const [f, setF] = useState(EMPTY_PLAN);
   const [moving, setMoving] = useState<Plan | null>(null);
   const [seeing, setSeeing] = useState<Plan | null>(null);
   const chk = useCheck([
     [
-      'title',
+      "title",
       f.title.trim().length >= 3,
-      'Enter a title of at least 3 characters',
+      "Enter a title of at least 3 characters",
     ],
     [
-      'review',
+      "review",
       !f.trackSnapPayment || !!f.review.trim(),
-      'Enter the review number for this SNAP payment correction',
+      "Enter the review number for this SNAP payment correction",
     ],
   ]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setF({...f, [k]: e.target.value});
+    setF({ ...f, [k]: e.target.value });
   // Element codes come from FNS Handbook 310; each is listed with its plain name so nobody has to know the number.
-  const elOpts = (S.ref?.ELEMS ?? []).flatMap(g =>
-    g[1].map(e => ({value: String(e[0]), label: `${e[0]} ${e[1]}`})),
+  const elOpts = (S.ref?.ELEMS ?? []).flatMap((g) =>
+    g[1].map((e) => ({ value: String(e[0]), label: `${e[0]} ${e[1]}` })),
   );
   const elName = (code?: string | null) =>
-    code ? `${code} ${S.ref?.ELNAME?.[code] ?? ''}`.trim() : '';
-  const late = (data ?? []).filter(p => p.flag === 'overdue').length;
+    code ? `${code} ${S.ref?.ELNAME?.[code] ?? ""}`.trim() : "";
+  const late = (data ?? []).filter((p) => p.flag === "overdue").length;
   return (
     <>
       <PageHead
@@ -146,10 +146,10 @@ export default function CorrectiveActions() {
       />
       {late > 0 && (
         <p role="status" className="mb-4 border-2 border-bad p-3 font-bold">
-          {late} {late === 1 ? 'plan is' : 'plans are'} past the due date.
+          {late} {late === 1 ? "plan is" : "plans are"} past the due date.
         </p>
       )}
-      {has('ca:write') && (
+      {has("ca:write") && (
         <Panel title="New plan" className="mb-4">
           <Form
             check={chk}
@@ -159,13 +159,13 @@ export default function CorrectiveActions() {
                   title: f.title.trim(),
                 };
                 (
-                  ['office', 'element', 'owner', 'due', 'description'] as const
-                ).forEach(k => f[k] && (b[k] = f[k].trim()));
+                  ["office", "element", "owner", "due", "description"] as const
+                ).forEach((k) => f[k] && (b[k] = f[k].trim()));
                 if (f.review.trim()) b.reviewNo = f.review.trim();
                 if (f.trackSnapPayment) b.trackSnapPayment = true;
-                await api('POST', '/api/corrective-actions', b);
+                await api("POST", "/api/corrective-actions", b);
                 setF(EMPTY_PLAN);
-                toast.success('Plan added as a draft');
+                toast.success("Plan added as a draft");
                 void reload();
               } catch (e) {
                 toast.error((e as Error).message);
@@ -173,19 +173,19 @@ export default function CorrectiveActions() {
             })}
           >
             <TextField
-              id={chk.id('title')}
+              id={chk.id("title")}
               className="max-w-xl"
               label="Title"
               value={f.title}
-              onChange={set('title')}
-              error={chk.err('title')}
+              onChange={set("title")}
+              error={chk.err("title")}
             />
             <TextField
               className="max-w-md"
               label="Office"
               optional
               value={f.office}
-              onChange={set('office')}
+              onChange={set("office")}
             />
             <PickField
               className="max-w-xl"
@@ -193,26 +193,26 @@ export default function CorrectiveActions() {
               optional
               hint="The part of a case the plan fixes, such as wages or shelter costs (FNS Handbook 310 element)."
               value={f.element}
-              onChange={v => setF({...f, element: v})}
+              onChange={(v) => setF({ ...f, element: v })}
               placeholder="Choose an element"
               options={elOpts}
             />
             <TextField
-              id={chk.id('review')}
+              id={chk.id("review")}
               className="max-w-48"
               label="Review number"
               optional={!f.trackSnapPayment}
               hint="The review this plan answers, from the case sheet. The plan links to that case."
               value={f.review}
-              onChange={set('review')}
-              error={chk.err('review')}
+              onChange={set("review")}
+              error={chk.err("review")}
             />
             <div>
               <label className="flex items-center gap-2 text-sm font-medium">
                 <Checkbox
                   aria-describedby="snap-payment-plan-hint"
                   checked={f.trackSnapPayment}
-                  onCheckedChange={v => setF({...f, trackSnapPayment: v})}
+                  onCheckedChange={(v) => setF({ ...f, trackSnapPayment: v })}
                 />
                 Verify a SNAP payment correction or recovery
               </label>
@@ -231,7 +231,7 @@ export default function CorrectiveActions() {
               optional
               hint="You can add it later. A plan needs one before you submit it for approval."
               value={f.owner}
-              onChange={set('owner')}
+              onChange={set("owner")}
             />
             <TextField
               className="max-w-48"
@@ -240,7 +240,7 @@ export default function CorrectiveActions() {
               hint="You can add it later. A plan needs one before you submit it for approval."
               type="date"
               value={f.due}
-              onChange={set('due')}
+              onChange={set("due")}
             />
             <AreaField
               className="max-w-xl"
@@ -250,7 +250,7 @@ export default function CorrectiveActions() {
               rows={4}
               maxLength={2000}
               value={f.description}
-              onChange={e => setF({...f, description: e.target.value})}
+              onChange={(e) => setF({ ...f, description: e.target.value })}
             />
             <FormActions>
               <Button type="submit">Add plan</Button>
@@ -261,29 +261,29 @@ export default function CorrectiveActions() {
       <Panel title="Plans" className="overflow-x-auto">
         {!data?.length ? (
           <Empty>
-            {has('ca:write')
-              ? 'No plans yet. Add the first one with the form above.'
-              : 'No plans yet. A person who can write plans adds them here.'}
+            {has("ca:write")
+              ? "No plans yet. Add the first one with the form above."
+              : "No plans yet. A person who can write plans adds them here."}
           </Empty>
         ) : (
           <Table aria-label="Corrective action plans">
             <TableHeader>
               <TableRow>
                 {[
-                  'Plan',
-                  'Office',
-                  'Element',
-                  'Owner',
-                  'Due',
-                  'Status',
-                  'Actions',
-                ].map(h => (
+                  "Plan",
+                  "Office",
+                  "Element",
+                  "Owner",
+                  "Due",
+                  "Status",
+                  "Actions",
+                ].map((h) => (
                   <TableHead key={h}>{h}</TableHead>
                 ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(data ?? []).map(p => (
+              {(data ?? []).map((p) => (
                 <TableRow key={p.id}>
                   <TableCell>
                     <div>{p.title}</div>
@@ -305,13 +305,13 @@ export default function CorrectiveActions() {
                   </TableCell>
                   <TableCell>{p.office}</TableCell>
                   <TableCell>{elName(p.element)}</TableCell>
-                  <TableCell>{p.owner || 'No owner named'}</TableCell>
+                  <TableCell>{p.owner || "No owner named"}</TableCell>
                   <TableCell>
-                    {p.due ? fmtD(p.due) : ''}{' '}
-                    {p.flag === 'overdue' && (
+                    {p.due ? fmtD(p.due) : ""}{" "}
+                    {p.flag === "overdue" && (
                       <Chip tone="bad">{daysText(p.daysLeft ?? 0)}</Chip>
                     )}
-                    {p.flag === 'due_soon' && (
+                    {p.flag === "due_soon" && (
                       <Chip tone="warn">{daysText(p.daysLeft ?? 0)}</Chip>
                     )}
                   </TableCell>
@@ -320,17 +320,17 @@ export default function CorrectiveActions() {
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
-                      {p.moves.map(m => (
+                      {p.moves.map((m) => (
                         <Button
                           key={m}
                           size="sm"
                           variant="outline"
-                          onClick={() => setMoving({...p, moves: [m]})}
+                          onClick={() => setMoving({ ...p, moves: [m] })}
                         >
-                          {m === 'closed' && p.tracksSnapPayment
-                            ? p.paymentReview?.kind === 'overpayment'
-                              ? 'Verify recovery'
-                              : 'Verify payment'
+                          {m === "closed" && p.tracksSnapPayment
+                            ? p.paymentReview?.kind === "overpayment"
+                              ? "Verify recovery"
+                              : "Verify payment"
                             : MOVE[m]}
                           <span className="sr-only"> {p.title}</span>
                         </Button>
@@ -353,7 +353,7 @@ export default function CorrectiveActions() {
       {moving && (
         <MovePlan
           p={moving}
-          onClose={done => {
+          onClose={(done) => {
             setMoving(null);
             if (done) void reload();
           }}
@@ -364,79 +364,85 @@ export default function CorrectiveActions() {
   );
 }
 
-function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
+function MovePlan({
+  p,
+  onClose,
+}: {
+  p: Plan;
+  onClose: (done: boolean) => void;
+}) {
   const to = p.moves[0];
-  const [note, setNote] = useState('');
-  const [due, setDue] = useState(p.due ?? '');
+  const [note, setNote] = useState("");
+  const [due, setDue] = useState(p.due ?? "");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState("");
   const need = NEEDS_NOTE.includes(to);
-  const askDue = to === 'submitted';
+  const askDue = to === "submitted";
   // A plan needs an owner before it goes for approval (X-2.7).
   const askOwner = askDue && !p.owner;
-  const [owner, setOwner] = useState('');
-  const verifyPayment = to === 'closed' && p.tracksSnapPayment;
-  const recovery = verifyPayment && p.paymentReview?.kind === 'overpayment';
-  const [original, setOriginal] = useState('');
-  const [adjustment, setAdjustment] = useState('');
-  const [reference, setReference] = useState('');
-  const [method, setMethod] = useState('');
-  const [caseNumber, setCaseNumber] = useState('');
-  const [sampleMonth, setSampleMonth] = useState('');
-  const [claimReference, setClaimReference] = useState('');
+  const [owner, setOwner] = useState("");
+  const verifyPayment = to === "closed" && p.tracksSnapPayment;
+  const recovery = verifyPayment && p.paymentReview?.kind === "overpayment";
+  const [original, setOriginal] = useState("");
+  const [adjustment, setAdjustment] = useState("");
+  const [reference, setReference] = useState("");
+  const [method, setMethod] = useState("");
+  const [caseNumber, setCaseNumber] = useState("");
+  const [sampleMonth, setSampleMonth] = useState("");
+  const [claimReference, setClaimReference] = useState("");
   const [posted, setPosted] = useState(false);
   const originalCents = dollarsToCents(original);
   const adjustmentCents = dollarsToCents(adjustment);
   const action = recovery
-    ? 'Confirm recovery and close'
+    ? "Confirm recovery and close"
     : verifyPayment
-      ? 'Confirm payment and close'
+      ? "Confirm payment and close"
       : MOVE[to];
   const chk = useCheck([
-    ['note', !need || note.trim().length >= 5, 'Write at least 5 characters'],
-    ['due', !askDue || due !== '', 'Enter a due date'],
-    ['owner', !askOwner || owner.trim() !== '', 'Enter who owns the plan'],
+    ["note", !need || note.trim().length >= 5, "Write at least 5 characters"],
+    ["due", !askDue || due !== "", "Enter a due date"],
+    ["owner", !askOwner || owner.trim() !== "", "Enter who owns the plan"],
     [
-      'original',
+      "original",
       !verifyPayment || originalCents !== null,
-      'Enter the original payment in dollars and cents',
+      "Enter the original payment in dollars and cents",
     ],
     [
-      'adjustment',
+      "adjustment",
       !verifyPayment || (adjustmentCents !== null && adjustmentCents > 0),
       recovery
-        ? 'Enter a posted recovery greater than $0'
-        : 'Enter a supplemental payment greater than $0',
+        ? "Enter a posted recovery greater than $0"
+        : "Enter a supplemental payment greater than $0",
     ],
     [
-      'reference',
+      "reference",
       !verifyPayment || !!reference.trim(),
       recovery
-        ? 'Enter the posted recovery record reference'
-        : 'Enter the agency payment record reference',
+        ? "Enter the posted recovery record reference"
+        : "Enter the agency payment record reference",
     ],
-    ['method', !recovery || !!method, 'Choose how the agency recovered it'],
+    ["method", !recovery || !!method, "Choose how the agency recovered it"],
     [
-      'caseNumber',
+      "caseNumber",
       !recovery || !!caseNumber.trim(),
-      'Enter the case number on the agency record',
+      "Enter the case number on the agency record",
     ],
     [
-      'sampleMonth',
+      "sampleMonth",
       !recovery || !!sampleMonth,
-      'Enter the benefit month the recovery applies to',
+      "Enter the benefit month the recovery applies to",
     ],
     [
-      'claimReference',
+      "claimReference",
       !recovery || !!claimReference.trim(),
-      'Enter the agency claim reference',
+      "Enter the agency claim reference",
     ],
-    ['posted', !recovery || posted, 'Confirm that the recovery was posted'],
+    ["posted", !recovery || posted, "Confirm that the recovery was posted"],
   ]);
   const go = async () => {
     setBusy(true);
     try {
-      await api('POST', `/api/corrective-actions/${p.id}/move`, {
+      await api("POST", `/api/corrective-actions/${p.id}/move`, {
         to,
         note: note.trim() || undefined,
         due: askDue ? due : undefined,
@@ -445,7 +451,7 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
           ? recovery
             ? {
                 method,
-                postingStatus: posted ? 'posted' : undefined,
+                postingStatus: posted ? "posted" : undefined,
                 caseNumber: caseNumber.trim(),
                 sampleMonth,
                 claimReference: claimReference.trim(),
@@ -468,7 +474,7 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
     }
   };
   return (
-    <Dialog open onOpenChange={o => !o && onClose(false)}>
+    <Dialog open onOpenChange={(o) => !o && onClose(false)}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{action}</DialogTitle>
@@ -484,22 +490,22 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
         )}
         {askDue && (
           <TextField
-            id={chk.id('due')}
+            id={chk.id("due")}
             label="Due date"
             type="date"
             value={due}
-            onChange={e => setDue(e.target.value)}
-            error={chk.err('due')}
+            onChange={(e) => setDue(e.target.value)}
+            error={chk.err("due")}
           />
         )}
         {askOwner && (
           <TextField
-            id={chk.id('owner')}
+            id={chk.id("owner")}
             label="Owner"
             hint="The person who answers for this plan."
             value={owner}
-            onChange={e => setOwner(e.target.value)}
-            error={chk.err('owner')}
+            onChange={(e) => setOwner(e.target.value)}
+            error={chk.err("owner")}
           />
         )}
         {verifyPayment && (
@@ -513,117 +519,117 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
               </p>
             )}
             <TextField
-              id={chk.id('original')}
+              id={chk.id("original")}
               label="Original payment ($)"
               hint="Enter what the agency actually issued for the sampled month."
               inputMode="decimal"
               value={original}
-              onChange={e => setOriginal(e.target.value)}
-              error={chk.err('original')}
+              onChange={(e) => setOriginal(e.target.value)}
+              error={chk.err("original")}
             />
             <TextField
-              id={chk.id('adjustment')}
+              id={chk.id("adjustment")}
               label={
-                recovery ? 'Amount recovered ($)' : 'Supplemental payment ($)'
+                recovery ? "Amount recovered ($)" : "Supplemental payment ($)"
               }
               hint={
                 recovery
-                  ? 'Enter only the posted amount applied to this sampled month.'
+                  ? "Enter only the posted amount applied to this sampled month."
                   : undefined
               }
               inputMode="decimal"
               value={adjustment}
-              onChange={e => setAdjustment(e.target.value)}
-              error={chk.err('adjustment')}
+              onChange={(e) => setAdjustment(e.target.value)}
+              error={chk.err("adjustment")}
             />
             {recovery && (
               <>
                 <PickField
-                  id={chk.id('method')}
+                  id={chk.id("method")}
                   label="Recovery method"
                   value={method}
                   onChange={setMethod}
                   options={RECOVERY_METHODS}
                   placeholder="Choose a method"
-                  error={chk.err('method')}
+                  error={chk.err("method")}
                 />
                 <TextField
-                  id={chk.id('caseNumber')}
+                  id={chk.id("caseNumber")}
                   label="Case number on agency record"
                   maxLength={80}
                   value={caseNumber}
-                  onChange={e => setCaseNumber(e.target.value)}
-                  error={chk.err('caseNumber')}
+                  onChange={(e) => setCaseNumber(e.target.value)}
+                  error={chk.err("caseNumber")}
                 />
                 <TextField
-                  id={chk.id('sampleMonth')}
+                  id={chk.id("sampleMonth")}
                   label="Benefit month the recovery applies to"
                   type="month"
                   value={sampleMonth}
-                  onChange={e => setSampleMonth(e.target.value)}
-                  error={chk.err('sampleMonth')}
+                  onChange={(e) => setSampleMonth(e.target.value)}
+                  error={chk.err("sampleMonth")}
                 />
                 <TextField
-                  id={chk.id('claimReference')}
+                  id={chk.id("claimReference")}
                   label="Agency claim reference"
                   maxLength={120}
                   value={claimReference}
-                  onChange={e => setClaimReference(e.target.value)}
-                  error={chk.err('claimReference')}
+                  onChange={(e) => setClaimReference(e.target.value)}
+                  error={chk.err("claimReference")}
                 />
                 <div>
                   <label className="flex items-center gap-2 text-sm font-medium">
                     <Checkbox
-                      id={chk.id('posted')}
+                      id={chk.id("posted")}
                       checked={posted}
                       onCheckedChange={setPosted}
-                      aria-invalid={!!chk.err('posted')}
+                      aria-invalid={!!chk.err("posted")}
                       aria-describedby={
-                        chk.err('posted')
-                          ? `${chk.id('posted')}-error`
+                        chk.err("posted")
+                          ? `${chk.id("posted")}-error`
                           : undefined
                       }
                     />
                     I verified that the agency posted this recovery
                   </label>
-                  {chk.err('posted') && (
+                  {chk.err("posted") && (
                     <p
-                      id={`${chk.id('posted')}-error`}
+                      id={`${chk.id("posted")}-error`}
                       className="text-sm text-bad"
                     >
-                      {chk.err('posted')}
+                      {chk.err("posted")}
                     </p>
                   )}
                 </div>
               </>
             )}
             <TextField
-              id={chk.id('reference')}
+              id={chk.id("reference")}
               label={
                 recovery
-                  ? 'Posted recovery record reference'
-                  : 'Agency payment record reference'
+                  ? "Posted recovery record reference"
+                  : "Agency payment record reference"
               }
               hint={
                 recovery
-                  ? 'Use the agency posting reference, not personal information. This does not collect benefits or close the agency claim.'
-                  : 'Use a reference you checked, not a household name, card number, or other personal information. This does not issue a payment.'
+                  ? "Use the agency posting reference, not personal information. This does not collect benefits or close the agency claim."
+                  : "Use a reference you checked, not a household name, card number, or other personal information. This does not issue a payment."
               }
               maxLength={120}
               value={reference}
-              onChange={e => setReference(e.target.value)}
-              error={chk.err('reference')}
+              onChange={(e) => setReference(e.target.value)}
+              error={chk.err("reference")}
             />
           </>
         )}
         <AreaField
-          label={need ? 'Reason' : 'Note'}
+          label={need ? "Reason" : "Note"}
           optional={!need}
-          id={chk.id('note')}
-          error={chk.err('note')}
+          id={chk.id("note")}
+          error={chk.err("note")}
           rows={3}
           value={note}
-          onChange={e => setNote(e.target.value)}
+          onChange={(e) => setNote(e.target.value)}
         />
         <DialogFooter>
           <Button
@@ -644,14 +650,14 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
 function PaymentBaseline({
   review,
 }: {
-  review: NonNullable<Plan['paymentReview']>;
+  review: NonNullable<Plan["paymentReview"]>;
 }) {
   return (
     <div className="grid gap-1 text-sm">
       <div>
         Sample month {review.sampleMonth} · Frozen review round {review.round}
       </div>
-      {review.kind === 'overpayment' && (
+      {review.kind === "overpayment" && (
         <div>Case number: {review.caseNumber}</div>
       )}
       <div>Original agency authorization: {money(review.authorizedCents)}</div>
@@ -661,22 +667,22 @@ function PaymentBaseline({
   );
 }
 
-function PaymentRecord({evidence}: {evidence: SnapPaymentEvidence}) {
-  const recovery = 'method' in evidence;
+function PaymentRecord({ evidence }: { evidence: SnapPaymentEvidence }) {
+  const recovery = "method" in evidence;
   return (
     <div className="grid gap-1 text-sm">
       <b>
         {recovery
-          ? 'Agency recovery verified for sampled month'
-          : 'Payment correction confirmed'}
+          ? "Agency recovery verified for sampled month"
+          : "Payment correction confirmed"}
       </b>
       <div>Original payment: {money(evidence.originalIssuedCents)}</div>
       {recovery ? (
         <>
           <div>
-            {evidence.method === 'offset'
-              ? 'Posted benefit offset'
-              : 'Posted agency collection'}
+            {evidence.method === "offset"
+              ? "Posted benefit offset"
+              : "Posted agency collection"}
             : {money(evidence.recoveredCents)}
           </div>
           <div className="break-all">
@@ -689,7 +695,7 @@ function PaymentRecord({evidence}: {evidence: SnapPaymentEvidence}) {
             Supplemental payment: {money(evidence.supplementalIssuedCents)}
           </div>
           <div>
-            Confirmed total:{' '}
+            Confirmed total:{" "}
             {money(
               evidence.originalIssuedCents + evidence.supplementalIssuedCents,
             )}
@@ -697,15 +703,15 @@ function PaymentRecord({evidence}: {evidence: SnapPaymentEvidence}) {
         </>
       )}
       <div className="break-all">
-        {recovery ? 'Posted recovery record' : 'Agency payment record'}:{' '}
+        {recovery ? "Posted recovery record" : "Agency payment record"}:{" "}
         {evidence.reference}
       </div>
     </div>
   );
 }
 
-function History({p, onClose}: {p: Plan; onClose: () => void}) {
-  const {data, error, loading} = useApi<
+function History({ p, onClose }: { p: Plan; onClose: () => void }) {
+  const { data, error, loading } = useApi<
     {
       from: string | null;
       to: string;
@@ -715,14 +721,14 @@ function History({p, onClose}: {p: Plan; onClose: () => void}) {
     }[]
   >(`/api/corrective-actions/${p.id}/history`, [p.id]);
   return (
-    <Dialog open onOpenChange={o => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>History</DialogTitle>
           <DialogDescription>{p.title}</DialogDescription>
         </DialogHeader>
         {p.paymentReview && <PaymentBaseline review={p.paymentReview} />}
-        {p.status === 'closed' && p.paymentEvidence && (
+        {p.status === "closed" && p.paymentEvidence && (
           <PaymentRecord evidence={p.paymentEvidence} />
         )}
         {loading ? (
@@ -736,9 +742,9 @@ function History({p, onClose}: {p: Plan; onClose: () => void}) {
                 <b>{PLAN_STATUS[e.to] ?? e.to}</b>
                 {e.from
                   ? ` (from ${(PLAN_STATUS[e.from] ?? e.from).toLowerCase()})`
-                  : ''}
-                , {e.byName ?? 'someone'}, {fmtD(e.at)}
-                {e.note ? `. ${e.note}` : ''}
+                  : ""}
+                , {e.byName ?? "someone"}, {fmtD(e.at)}
+                {e.note ? `. ${e.note}` : ""}
               </li>
             ))}
           </ol>

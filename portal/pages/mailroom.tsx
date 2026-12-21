@@ -7,10 +7,10 @@
  * @remarks Data handled: staff worklist and queue settings; no data kept in browser storage.
  * Access: mailroom:work for intake and work, mailroom:configure for settings.
  */
-import {useState} from 'react';
-import {api, errText, has} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { useState } from "react";
+import { api, errText, has } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Banner,
   Empty,
@@ -18,60 +18,60 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
-import {PickField, TextField} from '@/components/app/form';
-import {MailroomIntake} from '@/components/app/mailroom/mailroom_intake';
+} from "@/components/app/bits";
+import { PickField, TextField } from "@/components/app/form";
+import { MailroomIntake } from "@/components/app/mailroom/mailroom_intake";
 import {
   MailFlags,
   MailroomWorkItem,
   WorkHistory,
-} from '@/components/app/mailroom/mailroom_work_item';
+} from "@/components/app/mailroom/mailroom_work_item";
 import {
   dateTime,
   type Queue,
   type QueueSettings,
   type Work,
   type WorkSummary,
-} from '@/components/app/mailroom/mailroom_types';
+} from "@/components/app/mailroom/mailroom_types";
 
 const fields = [
-  ['priority', 'Urgent screening destination'],
-  ['matching', 'Uncertain match destination'],
-  ['general', 'General review destination'],
-  ['escalation', 'Overdue escalation destination'],
-  ['priorityMinutes', 'Minutes to escalate urgent screening'],
-  ['matchingMinutes', 'Minutes to escalate unresolved matching'],
+  ["priority", "Urgent screening destination"],
+  ["matching", "Uncertain match destination"],
+  ["general", "General review destination"],
+  ["escalation", "Overdue escalation destination"],
+  ["priorityMinutes", "Minutes to escalate urgent screening"],
+  ["matchingMinutes", "Minutes to escalate unresolved matching"],
 ] as const;
 
 function QueueConfiguration() {
-  const a = useApi<{settings: QueueSettings; revision: number}>(
-    '/api/mailroom/settings',
+  const a = useApi<{ settings: QueueSettings; revision: number }>(
+    "/api/mailroom/settings",
   );
   const history = useApi<
-    (Work['history'][number] & {
+    (Work["history"][number] & {
       before: QueueSettings | null;
       after: QueueSettings;
     })[]
-  >('/api/mailroom/settings/history');
+  >("/api/mailroom/settings/history");
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState('');
-  const [error, setError] = useState('');
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
   const save = async (f: FormData, revision: number) => {
     setBusy(true);
-    setError('');
-    setStatus('');
+    setError("");
+    setStatus("");
     try {
-      await api('PUT', '/api/mailroom/settings', {
+      await api("PUT", "/api/mailroom/settings", {
         revision,
-        reason: f.get('reason'),
+        reason: f.get("reason"),
         settings: Object.fromEntries(
           fields.map(([k]) => [
             k,
-            k.endsWith('Minutes') ? Number(f.get(k)) : f.get(k),
+            k.endsWith("Minutes") ? Number(f.get(k)) : f.get(k),
           ]),
         ),
       });
-      setStatus('Operational queue settings saved.');
+      setStatus("Operational queue settings saved.");
       await Promise.all([a.reload(), history.reload()]);
     } catch (e) {
       setError(errText(e));
@@ -95,7 +95,7 @@ function QueueConfiguration() {
         <form
           className="space-y-3"
           key={a.data.revision}
-          onSubmit={e => {
+          onSubmit={(e) => {
             e.preventDefault();
             void save(new FormData(e.currentTarget), a.data!.revision);
           }}
@@ -107,9 +107,9 @@ function QueueConfiguration() {
               name={k}
               required
               defaultValue={a.data!.settings[k]}
-              type={k.endsWith('Minutes') ? 'number' : 'text'}
+              type={k.endsWith("Minutes") ? "number" : "text"}
               min={0}
-              max={k === 'priorityMinutes' ? 1440 : 10080}
+              max={k === "priorityMinutes" ? 1440 : 10080}
               maxLength={160}
             />
           ))}
@@ -140,7 +140,7 @@ function QueueConfiguration() {
         ) : !history.data.length ? (
           <p>No changes recorded.</p>
         ) : (
-          history.data.map(event => (
+          history.data.map((event) => (
             <div className="border-b py-2" key={`${event.time}-${event.actor}`}>
               <WorkHistory events={[event]} />
               <ul className="list-disc pl-8">
@@ -148,7 +148,7 @@ function QueueConfiguration() {
                   .filter(([k]) => event.before?.[k] !== event.after[k])
                   .map(([k, label]) => (
                     <li key={k}>
-                      {label}: {event.before ? event.before[k] : 'Not set'} →{' '}
+                      {label}: {event.before ? event.before[k] : "Not set"} →{" "}
                       {event.after[k]}
                     </li>
                   ))}
@@ -161,11 +161,11 @@ function QueueConfiguration() {
   );
 }
 
-function Worklist({go}: {go: (s: string) => void}) {
+function Worklist({ go }: { go: (s: string) => void }) {
   const [id, setId] = useState<string | null>(null);
-  const [mode, setMode] = useState('open');
-  const [filter, setFilter] = useState('all');
-  const [destination, setDestination] = useState('all');
+  const [mode, setMode] = useState("open");
+  const [filter, setFilter] = useState("all");
+  const [destination, setDestination] = useState("all");
   const [offset, setOffset] = useState(0);
   const [intake, setIntake] = useState(false);
   const w = useApi<{
@@ -194,7 +194,7 @@ function Worklist({go}: {go: (s: string) => void}) {
         variant="outline"
         onClick={() => setIntake(!intake)}
       >
-        {intake ? 'Hide scan intake' : 'Receive scanned mail'}
+        {intake ? "Hide scan intake" : "Receive scanned mail"}
       </Button>
       {intake && <MailroomIntake done={updated} open={setId} />}
       <Panel title="Staff worklist">
@@ -208,41 +208,41 @@ function Worklist({go}: {go: (s: string) => void}) {
             label="Work status"
             placeholder={null}
             value={mode}
-            onChange={v => {
+            onChange={(v) => {
               setMode(v);
               setOffset(0);
             }}
             options={[
-              {value: 'open', label: 'Open'},
-              {value: 'resolved', label: 'Resolved'},
+              { value: "open", label: "Open" },
+              { value: "resolved", label: "Resolved" },
             ]}
           />
           <PickField
             label="Review flag"
             placeholder={null}
             value={filter}
-            onChange={v => {
+            onChange={(v) => {
               setFilter(v);
               setOffset(0);
             }}
             options={[
-              {value: 'all', label: 'All'},
-              {value: 'urgent', label: 'Possible urgency'},
-              {value: 'uncertain', label: 'Uncertain match'},
+              { value: "all", label: "All" },
+              { value: "urgent", label: "Possible urgency" },
+              { value: "uncertain", label: "Uncertain match" },
             ]}
           />
           <PickField
             label="Destination queue"
             placeholder={null}
             value={destination}
-            onChange={v => {
+            onChange={(v) => {
               setDestination(v);
               setOffset(0);
             }}
             options={[
-              {value: 'all', label: 'All destinations'},
+              { value: "all", label: "All destinations" },
               ...Object.entries(w.data?.destinations ?? {}).map(
-                ([value, label]) => ({value, label}),
+                ([value, label]) => ({ value, label }),
               ),
             ]}
           />
@@ -258,7 +258,7 @@ function Worklist({go}: {go: (s: string) => void}) {
           <Empty>No mail items in this view.</Empty>
         ) : (
           <ul className="divide-y">
-            {w.data.items.map(item => (
+            {w.data.items.map((item) => (
               <li className="py-3" key={item.id}>
                 <Button
                   variant="link"
@@ -266,11 +266,11 @@ function Worklist({go}: {go: (s: string) => void}) {
                   onClick={() => setId(item.id)}
                 >
                   {item.title}
-                </Button>{' '}
+                </Button>{" "}
                 <MailFlags item={item} />
                 <p className="text-sm">
-                  {item.destination} · Review due {dateTime(item.dueAt)} ·{' '}
-                  {item.assignedTo ? 'Assigned' : 'Unassigned'}
+                  {item.destination} · Review due {dateTime(item.dueAt)} ·{" "}
+                  {item.assignedTo ? "Assigned" : "Unassigned"}
                 </p>
               </li>
             ))}
@@ -296,9 +296,9 @@ function Worklist({go}: {go: (s: string) => void}) {
   );
 }
 
-export default function Mailroom({go}: {go: (s: string) => void}) {
-  const work = has('mailroom:work');
-  const configure = has('mailroom:configure');
+export default function Mailroom({ go }: { go: (s: string) => void }) {
+  const work = has("mailroom:work");
+  const configure = has("mailroom:configure");
   const [settings, setSettings] = useState(!work);
   return (
     <>
@@ -310,14 +310,14 @@ export default function Mailroom({go}: {go: (s: string) => void}) {
         <div className="mb-4 flex gap-2">
           <Button
             aria-pressed={!settings}
-            variant={!settings ? 'default' : 'outline'}
+            variant={!settings ? "default" : "outline"}
             onClick={() => setSettings(false)}
           >
             Mail worklist
           </Button>
           <Button
             aria-pressed={settings}
-            variant={settings ? 'default' : 'outline'}
+            variant={settings ? "default" : "outline"}
             onClick={() => setSettings(true)}
           >
             Queue settings

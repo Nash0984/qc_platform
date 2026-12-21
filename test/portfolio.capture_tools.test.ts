@@ -8,19 +8,19 @@
  * Data handled: temporary synthetic source bytes only.
  * Access: no network, credentials or databases; GitHub metadata is stubbed.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 
 function python(body: string) {
-  const output = execFileSync('python3', ['-I', '-c', body], {
-    encoding: 'utf8',
+  const output = execFileSync("python3", ["-I", "-c", body], {
+    encoding: "utf8",
     timeout: 30_000,
   });
   assert.match(output, /guard-tests: ok/);
 }
 
-test('Git checks bind the commit and reject corruption without changing evidence', () => {
+test("Git checks bind the commit and reject corruption without changing evidence", () => {
   python(String.raw`
 import hashlib, importlib.util, json, tempfile
 from pathlib import Path
@@ -77,7 +77,7 @@ print("guard-tests: ok")
 `);
 });
 
-test('SQL proposal reuse binds unchanged logic to its source and retains review limits', () => {
+test("SQL proposal reuse binds unchanged logic to its source and retains review limits", () => {
   python(String.raw`
 import importlib.util, json, tempfile
 from pathlib import Path
@@ -176,7 +176,7 @@ print("guard-tests: ok")
 `);
 });
 
-test('SQL proposal gates reject omissions and never certify complete semantic inspection', () => {
+test("SQL proposal gates reject omissions and never certify complete semantic inspection", () => {
   python(String.raw`
 import importlib.util, json, tempfile
 from pathlib import Path

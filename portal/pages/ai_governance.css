@@ -29,7 +29,7 @@
   overflow: hidden;
 }
 .aig .aig-hero::after {
-  content: '';
+  content: "";
   position: absolute;
   width: 15rem;
   height: 15rem;
@@ -165,7 +165,7 @@
 .aig .aig-record:active {
   transform: translateY(1px);
 }
-.aig .aig-record[aria-current='true'] {
+.aig .aig-record[aria-current="true"] {
   border-color: var(--color-action);
   background: var(--color-action-soft);
   box-shadow: inset 3px 0 var(--color-action);
@@ -432,7 +432,7 @@
   padding: 0.1rem 0 0.85rem;
 }
 .aig .aig-timeline-item::before {
-  content: '';
+  content: "";
   position: absolute;
   left: -1.38rem;
   top: 0.4rem;

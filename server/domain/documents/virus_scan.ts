@@ -9,9 +9,9 @@
  * Data handled: the bytes of an uploaded case document (may hold names, SSN, income and addresses), sent only to the scanner the jurisdiction names, over TLS when the address starts with tls:. Nothing is stored here.
  * Access: none of its own; the document service runs it inside an upload the caller may already make.
  */
-import {connect as tcpConnect, isIP, type Socket} from 'node:net';
-import {connect as tlsConnect} from 'node:tls';
-import {checkOutbound} from '../../outbound.js';
+import { connect as tcpConnect, isIP, type Socket } from "node:net";
+import { connect as tlsConnect } from "node:tls";
+import { checkOutbound } from "../../outbound.js";
 
 /** The jurisdiction's `documents.virusScan` setting. */
 export interface VirusScanSetting {
@@ -20,10 +20,10 @@ export interface VirusScanSetting {
 }
 
 export type ScanResult =
-  | {outcome: 'clean'}
-  | {outcome: 'virus_found'; signatures: string[]}
-  | {outcome: 'pending'; reference: string}
-  | {outcome: 'unavailable'; reason: string};
+  | { outcome: "clean" }
+  | { outcome: "virus_found"; signatures: string[] }
+  | { outcome: "pending"; reference: string }
+  | { outcome: "unavailable"; reason: string };
 
 /** A provider-independent scanner port. Providers must return a durable reference before work is deferred. */
 export interface DocumentScanner {
@@ -33,7 +33,7 @@ export interface DocumentScanner {
 }
 
 /** clamd INSTREAM (clamd(8), "INSTREAM"): the command ends with a NUL byte, each chunk starts with its length as a 4-byte unsigned integer in network byte order, and a zero-length chunk ends the file. */
-const COMMAND = 'zINSTREAM\0';
+const COMMAND = "zINSTREAM\0";
 const LENGTH_BYTES = 4;
 /** 64 KiB per chunk. clamd's StreamMaxLength limits the whole file; documents.maxUploadBytes (at most 25,000,000) stays under clamd's 25M default. */
 const CHUNK_BYTES = 65_536;
@@ -47,7 +47,7 @@ const MAX_REPLY_BYTES = 4096;
 /** The file as INSTREAM chunks, then the zero-length end chunk. */
 function instream(bytes: Buffer): Buffer {
   const count = Math.ceil(bytes.length / CHUNK_BYTES);
-  const chunks = Array.from({length: count}, (_, i) => {
+  const chunks = Array.from({ length: count }, (_, i) => {
     const part = bytes.subarray(i * CHUNK_BYTES, (i + 1) * CHUNK_BYTES);
     const len = Buffer.alloc(LENGTH_BYTES);
     len.writeUInt32BE(part.length);
@@ -63,13 +63,13 @@ function instream(bytes: Buffer): Buffer {
 /** What one clamd reply means. Anything but a clear OK or FOUND counts as no answer. */
 export function readReply(reply: string): ScanResult {
   let raw = reply;
-  while (raw.endsWith('\0')) raw = raw.slice(0, -1);
+  while (raw.endsWith("\0")) raw = raw.slice(0, -1);
   const line = raw.trim();
-  if (CLEAN.test(line)) return {outcome: 'clean'};
+  if (CLEAN.test(line)) return { outcome: "clean" };
   const found = FOUND.exec(line);
   return found
-    ? {outcome: 'virus_found', signatures: [found[1]]}
-    : {outcome: 'unavailable', reason: `unclear reply: ${line.slice(0, 80)}`};
+    ? { outcome: "virus_found", signatures: [found[1]] }
+    : { outcome: "unavailable", reason: `unclear reply: ${line.slice(0, 80)}` };
 }
 
 /**
@@ -87,15 +87,17 @@ export async function scanForViruses(
   outboundHosts: readonly string[],
 ): Promise<ScanResult> {
   // Inbound uploads inside a practice sandbox must still pass the deployment's configured virus scanner.
-  checkOutbound(setting.url, outboundHosts, {allowInPractice: true});
+  checkOutbound(setting.url, outboundHosts, { allowInPractice: true });
   const u = new URL(setting.url);
-  const where = {host: u.hostname, port: Number(u.port)};
-  return new Promise(resolve => {
+  const where = { host: u.hostname, port: Number(u.port) };
+  return new Promise((resolve) => {
     // SNI takes a host name only; Node refuses an IP address there (ERR_INVALID_ARG_VALUE).
     const socket: Socket =
-      u.protocol === 'tls:'
+      u.protocol === "tls:"
         ? tlsConnect(
-            isIP(u.hostname) === 0 ? {...where, servername: u.hostname} : where,
+            isIP(u.hostname) === 0
+              ? { ...where, servername: u.hostname }
+              : where,
           )
         : tcpConnect(where);
     const parts: Buffer[] = [];
@@ -105,45 +107,45 @@ export async function scanForViruses(
       settled = true;
       clearTimeout(timer);
       socket.destroy();
-      if (r.outcome === 'unavailable')
+      if (r.outcome === "unavailable")
         console.warn(`virus scan at ${u.host} unavailable: ${r.reason}`);
       resolve(r);
     };
     const timer = setTimeout(
       () =>
         finish({
-          outcome: 'unavailable',
+          outcome: "unavailable",
           reason: `no answer in ${setting.timeoutMs} ms`,
         }),
       setting.timeoutMs,
     );
-    socket.once(u.protocol === 'tls:' ? 'secureConnect' : 'connect', () =>
+    socket.once(u.protocol === "tls:" ? "secureConnect" : "connect", () =>
       socket.write(instream(bytes)),
     );
     let replyBytes = 0;
-    socket.on('data', (d: Buffer) => {
+    socket.on("data", (d: Buffer) => {
       parts.push(d);
       replyBytes += d.length;
       if (d.includes(0)) finish(readReply(Buffer.concat(parts).toString()));
       else if (replyBytes > MAX_REPLY_BYTES)
-        finish({outcome: 'unavailable', reason: 'reply too long'});
+        finish({ outcome: "unavailable", reason: "reply too long" });
     });
     // A z command always gets a NUL-ended reply (clamd(8)), so a close before the NUL means the reply was cut off.
-    socket.once('end', () =>
+    socket.once("end", () =>
       finish({
-        outcome: 'unavailable',
-        reason: 'connection closed before the reply ended',
+        outcome: "unavailable",
+        reason: "connection closed before the reply ended",
       }),
     );
-    socket.on('error', (e: NodeJS.ErrnoException) =>
-      finish({outcome: 'unavailable', reason: e.code ?? e.message}),
+    socket.on("error", (e: NodeJS.ErrnoException) =>
+      finish({ outcome: "unavailable", reason: e.code ?? e.message }),
     );
   });
 }
 
 /** The currently installed synchronous adapter; other provider adapters implement the same scan/poll contract. */
 export class ClamAvDocumentScanner implements DocumentScanner {
-  readonly id = 'clamav';
+  readonly id = "clamav";
   constructor(
     private readonly setting: VirusScanSetting,
     private readonly outboundHosts: readonly string[],
@@ -153,8 +155,8 @@ export class ClamAvDocumentScanner implements DocumentScanner {
   }
   poll(_reference: string): Promise<ScanResult> {
     return Promise.resolve({
-      outcome: 'unavailable',
-      reason: 'The synchronous ClamAV provider has no deferred scan jobs',
+      outcome: "unavailable",
+      reason: "The synchronous ClamAV provider has no deferred scan jobs",
     });
   }
 }

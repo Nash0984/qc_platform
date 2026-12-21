@@ -9,15 +9,15 @@
  * Data handled: recipient address or number and message body pass through to the State's own mail server or text gateway; nothing is stored here. Server credentials are read from the environment (SMTP_URL, SMS_GATEWAY_URL, SMS_GATEWAY_TOKEN) and never logged; the sender address is the agency's brand.emailSender setting.
  * Access: enforced by caller; the provider is registered at start-up only when its settings are present.
  */
-import nodemailer, {type Transporter} from 'nodemailer';
-import {checkOutbound} from '../../outbound.js';
-import {DeliveryRejected} from './providers.js';
-import type {OutboundMessage, Provider, SendResult} from './providers.js';
+import nodemailer, { type Transporter } from "nodemailer";
+import { checkOutbound } from "../../outbound.js";
+import { DeliveryRejected } from "./providers.js";
+import type { OutboundMessage, Provider, SendResult } from "./providers.js";
 import {
   resendApiEndpoint,
   resolveResendEndpoint,
   sendResendEmail,
-} from './resend_email.js';
+} from "./resend_email.js";
 
 export interface OpenProviderSettings {
   smtpUrl?: string;
@@ -31,7 +31,7 @@ export interface OpenProviderSettings {
 }
 
 export class OpenSourceProvider implements Provider {
-  name = 'open-source';
+  name = "open-source";
   private mail?: Transporter;
   private resendEndpoint?: string;
   constructor(
@@ -55,11 +55,11 @@ export class OpenSourceProvider implements Provider {
   }
 
   async send(m: OutboundMessage): Promise<SendResult> {
-    if (m.channel === 'email') {
+    if (m.channel === "email") {
       if ((!this.s.resendApiKey && !this.mail) || !this.s.from)
         throw new DeliveryRejected(
-          'PROVIDER_NOT_CONFIGURED',
-          'Email is not set up for this agency. Set RESEND_API_KEY or SMTP_URL on the server and brand.emailSender in the agency settings.',
+          "PROVIDER_NOT_CONFIGURED",
+          "Email is not set up for this agency. Set RESEND_API_KEY or SMTP_URL on the server and brand.emailSender in the agency settings.",
           503,
         );
       if (this.s.resendApiKey) {
@@ -70,7 +70,7 @@ export class OpenSourceProvider implements Provider {
           from: this.s.from,
           fromName: m.fromName,
           to: m.to,
-          subject: m.subject ?? 'Message from your agency',
+          subject: m.subject ?? "Message from your agency",
           text: m.body,
           fetcher: this.fetcher,
         });
@@ -79,57 +79,57 @@ export class OpenSourceProvider implements Provider {
       try {
         const r = await this.mail!.sendMail({
           from: m.fromName
-            ? {name: m.fromName, address: this.s.from}
+            ? { name: m.fromName, address: this.s.from }
             : this.s.from,
           to: m.to,
-          subject: m.subject ?? 'Message from your agency',
+          subject: m.subject ?? "Message from your agency",
           text: m.body,
         });
-        return {providerRef: String(r.messageId)};
+        return { providerRef: String(r.messageId) };
       } catch (error) {
-        const code = (error as {responseCode?: unknown} | null)?.responseCode;
-        if (typeof code === 'number' && code >= 400 && code < 600)
+        const code = (error as { responseCode?: unknown } | null)?.responseCode;
+        if (typeof code === "number" && code >= 400 && code < 600)
           throw new DeliveryRejected(
-            'SEND_FAILED',
-            'The mail server refused the message.',
+            "SEND_FAILED",
+            "The mail server refused the message.",
             502,
           );
         throw error;
       }
     }
-    if (m.channel === 'sms') {
+    if (m.channel === "sms") {
       if (!this.s.smsUrl)
         throw new DeliveryRejected(
-          'PROVIDER_NOT_CONFIGURED',
-          'Text messages are not set up for this agency. Set SMS_GATEWAY_URL on the server.',
+          "PROVIDER_NOT_CONFIGURED",
+          "Text messages are not set up for this agency. Set SMS_GATEWAY_URL on the server.",
           503,
         );
       checkOutbound(this.s.smsUrl, this.s.outboundHosts);
       const res = await this.fetcher(this.s.smsUrl, {
-        method: 'POST',
-        redirect: 'error',
+        method: "POST",
+        redirect: "error",
         headers: {
-          'content-type': 'application/json',
+          "content-type": "application/json",
           ...(this.s.smsToken
-            ? {authorization: `Bearer ${this.s.smsToken}`}
+            ? { authorization: `Bearer ${this.s.smsToken}` }
             : {}),
         },
-        body: JSON.stringify({to: m.to, message: m.body}),
+        body: JSON.stringify({ to: m.to, message: m.body }),
       });
       if (!res.ok) {
         if ([400, 401, 403, 404, 405, 413, 415, 422, 429].includes(res.status))
           throw new DeliveryRejected(
-            'SEND_FAILED',
-            'The text gateway refused the message.',
+            "SEND_FAILED",
+            "The text gateway refused the message.",
             502,
           );
-        throw new Error('The text gateway did not confirm delivery.');
+        throw new Error("The text gateway did not confirm delivery.");
       }
-      const j = (await res.json().catch(() => ({}))) as {id?: string};
-      return {providerRef: String(j.id ?? `sms-${Date.now()}`)};
+      const j = (await res.json().catch(() => ({}))) as { id?: string };
+      return { providerRef: String(j.id ?? `sms-${Date.now()}`) };
     }
     throw new DeliveryRejected(
-      'CHANNEL_UNSUPPORTED',
+      "CHANNEL_UNSUPPORTED",
       `This provider does not send ${m.channel}.`,
       400,
     );

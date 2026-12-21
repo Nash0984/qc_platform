@@ -6,30 +6,30 @@
  * @remarks Data handled: invented accounts in a disposable database and in-memory mailbox.
  * Access: real password/passkey sessions; no authentication mocks or shared records.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
-import type {AddressInfo} from 'node:net';
-import {apiEnv} from './support.js';
-import {randomPassword, createTestActor} from './actor_fixture.js';
-import {sha256} from '../server/auth/crypto.js';
-import {loadStateConfig} from '../server/config.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import type {PracticeWorkspace, PracticeCase} from '../shared/practice.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { apiEnv } from "./support.js";
+import { randomPassword, createTestActor } from "./actor_fixture.js";
+import { sha256 } from "../server/auth/crypto.js";
+import { loadStateConfig } from "../server/config.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import type { PracticeWorkspace, PracticeCase } from "../shared/practice.js";
 interface VisitorMe {
   practice: boolean;
   authenticated: boolean;
   permissions: string[];
-  user: {id: string};
-  softwareOwner: {enabled: boolean};
+  user: { id: string };
+  softwareOwner: { enabled: boolean };
 }
 
-test('only the explicitly opted-in hosted profile enables visitor registration', () => {
+test("only the explicitly opted-in hosted profile enables visitor registration", () => {
   assert.equal(
-    loadStateConfig('hosted-demonstration').auth.practiceRegistration,
+    loadStateConfig("hosted-demonstration").auth.practiceRegistration,
     true,
   );
-  for (const profile of ['demo', 'training', 'de'])
+  for (const profile of ["demo", "training", "de"])
     assert.equal(
       loadStateConfig(profile).auth.practiceRegistration,
       false,
@@ -38,12 +38,12 @@ test('only the explicitly opted-in hosted profile enables visitor registration',
 });
 
 test(
-  'visitor ownership verification, private work, and deny-by-default agency boundary',
-  {timeout: 180_000},
+  "visitor ownership verification, private work, and deny-by-default agency boundary",
+  { timeout: 180_000 },
   async () => {
     const mailbox = new Map<string, string>();
     const e = await apiEnv(
-      c => {
+      (c) => {
         c.auth.practiceRegistration = true;
       },
       undefined,
@@ -56,26 +56,26 @@ test(
       },
     );
     try {
-      const agency = await createCaseEligibilityScenario(e, {caseCount: 1});
+      const agency = await createCaseEligibilityScenario(e, { caseCount: 1 });
       const before = (
-        await e.db.query('SELECT id,reviewer_id,data FROM cases ORDER BY id')
+        await e.db.query("SELECT id,reviewer_id,data FROM cases ORDER BY id")
       ).rows;
       const enroll = async (email: string) => {
         const password = randomPassword(email);
-        const request = await e.call({}, 'POST', '/api/auth/practice/request', {
+        const request = await e.call({}, "POST", "/api/auth/practice/request", {
           email,
         });
         assert.equal(request.status, 200);
         assert.equal(
-          (await e.db.query('SELECT id FROM users WHERE email=$1', [email]))
+          (await e.db.query("SELECT id FROM users WHERE email=$1", [email]))
             .rows.length,
           0,
         );
         const code = mailbox.get(email)!;
         assert.match(code, /^[A-Za-z0-9_-]{43}$/);
         const stored = (
-          await e.db.query<{token_hash: string}>(
-            'SELECT token_hash FROM practice_email_challenges WHERE email=$1',
+          await e.db.query<{ token_hash: string }>(
+            "SELECT token_hash FROM practice_email_challenges WHERE email=$1",
             [email],
           )
         ).rows[0];
@@ -83,27 +83,27 @@ test(
         assert.notEqual(stored.token_hash, code);
         assert.equal(
           (
-            await e.call({}, 'POST', '/api/auth/practice/verify', {
+            await e.call({}, "POST", "/api/auth/practice/verify", {
               token: code,
               password,
-              roles: ['software_owner'],
+              roles: ["software_owner"],
             })
           ).status,
           400,
         );
-        const verify = await e.call({}, 'POST', '/api/auth/practice/verify', {
+        const verify = await e.call({}, "POST", "/api/auth/practice/verify", {
           token: code,
           password,
         });
         assert.equal(verify.status, 200, JSON.stringify(verify.json));
         assert.equal(
-          ((await e.call({}, 'GET', '/api/auth/me')).json as VisitorMe)
+          ((await e.call({}, "GET", "/api/auth/me")).json as VisitorMe)
             .authenticated,
           false,
         );
         assert.equal(
           (
-            await e.call({}, 'POST', '/api/auth/practice/verify', {
+            await e.call({}, "POST", "/api/auth/practice/verify", {
               token: code,
               password,
             })
@@ -111,43 +111,43 @@ test(
           400,
         );
         const jar = await e.signin(email, password);
-        const me = (await e.call(jar, 'GET', '/api/auth/me')).json as VisitorMe;
+        const me = (await e.call(jar, "GET", "/api/auth/me")).json as VisitorMe;
         assert.equal(me.practice, true);
-        assert.ok(me.permissions.includes('practice:use'));
+        assert.ok(me.permissions.includes("practice:use"));
         assert.equal(me.softwareOwner.enabled, false);
-        return {jar, id: me.user.id};
+        return { jar, id: me.user.id };
       };
-      const a = await enroll('visitor-one@example.test');
-      const b = await enroll('visitor-two@example.test');
+      const a = await enroll("visitor-one@example.test");
+      const b = await enroll("visitor-two@example.test");
       assert.equal(
         (
-          (await e.call(a.jar, 'GET', '/api/practice'))
+          (await e.call(a.jar, "GET", "/api/practice"))
             .json as PracticeWorkspace
         ).cases.length,
         0,
       );
-      const started = (await e.call(a.jar, 'POST', '/api/practice/start', {}))
+      const started = (await e.call(a.jar, "POST", "/api/practice/start", {}))
         .json as PracticeWorkspace;
       assert.equal(started.cases.length, 3);
       assert.equal(
         (
-          (await e.call(a.jar, 'POST', '/api/practice/start', {}))
+          (await e.call(a.jar, "POST", "/api/practice/start", {}))
             .json as PracticeWorkspace
         ).cases.length,
         3,
       );
-      const bStarted = (await e.call(b.jar, 'POST', '/api/practice/start', {}))
+      const bStarted = (await e.call(b.jar, "POST", "/api/practice/start", {}))
         .json as PracticeWorkspace;
       assert.ok(
-        bStarted.cases.every(x => !started.cases.some(y => y.id === x.id)),
+        bStarted.cases.every((x) => !started.cases.some((y) => y.id === x.id)),
       );
-      const item = started.cases.find(x => x.templateId === 'initial-month')!;
+      const item = started.cases.find((x) => x.templateId === "initial-month")!;
       assert.equal(
         (
-          await e.call(b.jar, 'PATCH', `/api/practice/cases/${item.id}`, {
+          await e.call(b.jar, "PATCH", `/api/practice/cases/${item.id}`, {
             version: 1,
-            note: 'Intrusion',
-            nextAction: 'Intrusion',
+            note: "Intrusion",
+            nextAction: "Intrusion",
             evidenceReviewed: true,
           })
         ).status,
@@ -157,16 +157,16 @@ test(
         (
           await e.call(
             b.jar,
-            'POST',
+            "POST",
             `/api/practice/cases/${item.id}/calculate`,
-            {version: 1},
+            { version: 1 },
           )
         ).status,
         404,
       );
       assert.equal(
         (
-          await e.call(b.jar, 'POST', `/api/practice/cases/${item.id}/ready`, {
+          await e.call(b.jar, "POST", `/api/practice/cases/${item.id}/ready`, {
             version: 1,
           })
         ).status,
@@ -174,21 +174,23 @@ test(
       );
       const calculated = await e.call(
         a.jar,
-        'POST',
+        "POST",
         `/api/practice/cases/${item.id}/calculate`,
-        {version: 1},
+        { version: 1 },
       );
       assert.equal(calculated.status, 200, JSON.stringify(calculated.json));
       const calculation = (calculated.json as PracticeCase).calculation!;
       assert.ok(calculation.proofCount > 0);
       assert.ok(calculation.rules.length > 0);
-      assert.ok(calculation.rules.every((r: {citation: string}) => r.citation));
+      assert.ok(
+        calculation.rules.every((r: { citation: string }) => r.citation),
+      );
       assert.equal(
         (
-          await e.call(a.jar, 'PATCH', `/api/practice/cases/${item.id}`, {
+          await e.call(a.jar, "PATCH", `/api/practice/cases/${item.id}`, {
             version: 1,
-            note: '',
-            nextAction: '',
+            note: "",
+            nextAction: "",
             evidenceReviewed: false,
           })
         ).status,
@@ -196,7 +198,7 @@ test(
       );
       assert.equal(
         (
-          await e.call(a.jar, 'POST', `/api/practice/cases/${item.id}/ready`, {
+          await e.call(a.jar, "POST", `/api/practice/cases/${item.id}/ready`, {
             version: 2,
           })
         ).status,
@@ -204,40 +206,40 @@ test(
       );
       const saved = await e.call(
         a.jar,
-        'PATCH',
+        "PATCH",
         `/api/practice/cases/${item.id}`,
         {
           version: 2,
-          note: 'Reviewed budget only; eligibility remains separate.',
-          nextAction: 'Human review of other eligibility evidence.',
+          note: "Reviewed budget only; eligibility remains separate.",
+          nextAction: "Human review of other eligibility evidence.",
           evidenceReviewed: true,
         },
       );
       assert.equal(saved.status, 200);
       assert.equal(
         (
-          await e.call(a.jar, 'POST', `/api/practice/cases/${item.id}/ready`, {
+          await e.call(a.jar, "POST", `/api/practice/cases/${item.id}/ready`, {
             version: 3,
           })
         ).status,
         200,
       );
       const missing = started.cases.find(
-        x => x.templateId === 'missing-residency',
+        (x) => x.templateId === "missing-residency",
       )!;
       assert.equal(
         (
           await e.call(
             a.jar,
-            'POST',
+            "POST",
             `/api/practice/cases/${missing.id}/calculate`,
-            {version: 1},
+            { version: 1 },
           )
         ).status,
         422,
       );
-      for (const status of ['skipped', 'active', 'complete']) {
-        const tour = await e.call(a.jar, 'PUT', '/api/practice/tour', {
+      for (const status of ["skipped", "active", "complete"]) {
+        const tour = await e.call(a.jar, "PUT", "/api/practice/tour", {
           step: 4,
           status,
         });
@@ -246,9 +248,9 @@ test(
       }
       assert.equal(
         (
-          await e.call(a.jar, 'PUT', '/api/practice/tour', {
+          await e.call(a.jar, "PUT", "/api/practice/tour", {
             step: 5,
-            status: 'active',
+            status: "active",
           })
         ).status,
         400,
@@ -258,19 +260,19 @@ test(
         agency.password,
       );
       assert.equal(
-        (await e.call(agencyJar, 'GET', '/api/practice')).status,
+        (await e.call(agencyJar, "GET", "/api/practice")).status,
         403,
       );
       assert.equal(
         (
-          await e.call(agencyJar, 'PATCH', `/api/practice/cases/${item.id}`, {
+          await e.call(agencyJar, "PATCH", `/api/practice/cases/${item.id}`, {
             version: 4,
           })
         ).status,
         403,
       );
       assert.equal(
-        (await e.call(agencyJar, 'GET', `/api/cases/${agency.caseIds[0]}`))
+        (await e.call(agencyJar, "GET", `/api/cases/${agency.caseIds[0]}`))
           .status,
         200,
       );
@@ -279,36 +281,38 @@ test(
         "INSERT INTO user_roles (user_id,role_id) VALUES ($1,'software_owner')",
         [a.id],
       );
-      const escalated = (await e.call(a.jar, 'GET', '/api/auth/me'))
+      const escalated = (await e.call(a.jar, "GET", "/api/auth/me"))
         .json as VisitorMe;
-      assert.ok(escalated.permissions.includes('practice:use'));
+      assert.ok(escalated.permissions.includes("practice:use"));
       assert.equal(escalated.softwareOwner.enabled, false);
       // Practice visitors see only their own isolated sandbox cases, never real agency cases.
-      const sandboxCases = await e.call(a.jar, 'GET', '/api/cases');
+      const sandboxCases = await e.call(a.jar, "GET", "/api/cases");
       assert.equal(sandboxCases.status, 200);
-      const sandboxIds = (sandboxCases.json as {id: string}[]).map(c => c.id);
+      const sandboxIds = (sandboxCases.json as { id: string }[]).map(
+        (c) => c.id,
+      );
       assert.ok(sandboxIds.length >= 3);
       assert.equal(sandboxIds.includes(agency.caseIds[0]), false);
       assert.equal(
-        (await e.call(a.jar, 'GET', `/api/cases/${agency.caseIds[0]}`)).status,
+        (await e.call(a.jar, "GET", `/api/cases/${agency.caseIds[0]}`)).status,
         404,
       );
-      for (const path of ['/api/admin/users', '/api/ops/status'])
-        assert.equal((await e.call(a.jar, 'GET', path)).status, 403, path);
+      for (const path of ["/api/admin/users", "/api/ops/status"])
+        assert.equal((await e.call(a.jar, "GET", path)).status, 403, path);
       for (const path of [
-        '/api/admin/users',
-        '/api/transmittals/test-transmittal/approve',
-        '/api/letter-batches',
-        '/api/letters/test/certified-mail',
-        '/api/notifications',
-        '/api/break-glass/provision',
+        "/api/admin/users",
+        "/api/transmittals/test-transmittal/approve",
+        "/api/letter-batches",
+        "/api/letters/test/certified-mail",
+        "/api/notifications",
+        "/api/break-glass/provision",
       ])
-        assert.equal((await e.call(a.jar, 'POST', path, {})).status, 403, path);
+        assert.equal((await e.call(a.jar, "POST", path, {})).status, 403, path);
       assert.equal(
         (
           await e.call(
             a.jar,
-            'POST',
+            "POST",
             `/api/cases/${agency.caseIds[0]}/advance`,
             {
               version: 1,
@@ -318,28 +322,28 @@ test(
         404,
       );
       const csrf = await e.app.inject({
-        method: 'POST',
-        url: '/api/practice/start',
-        headers: {cookie: a.jar.cookie!},
+        method: "POST",
+        url: "/api/practice/start",
+        headers: { cookie: a.jar.cookie! },
         payload: {},
       });
       assert.equal(csrf.statusCode, 403);
       assert.deepEqual(
         (
           await e.db.query(
-            'SELECT id,reviewer_id,data FROM cases WHERE agency_id=$1 ORDER BY id',
+            "SELECT id,reviewer_id,data FROM cases WHERE agency_id=$1 ORDER BY id",
             [e.cfg.agencyId],
           )
         ).rows,
         before,
       );
-      const recorded = await e.db.query<{detail: string}>(
+      const recorded = await e.db.query<{ detail: string }>(
         "SELECT detail FROM audit_log WHERE action LIKE 'practice.%'",
       );
       assert.ok(recorded.rows.length > 0);
       assert.ok(
         recorded.rows.every(
-          r => !JSON.stringify(r.detail).includes('visitor-one@example.test'),
+          (r) => !JSON.stringify(r.detail).includes("visitor-one@example.test"),
         ),
       );
     } finally {
@@ -350,20 +354,20 @@ test(
 );
 
 test(
-  'closed registration, delivery failure, expiry, cooldown and existing-account preservation',
-  {timeout: 90_000},
+  "closed registration, delivery failure, expiry, cooldown and existing-account preservation",
+  { timeout: 90_000 },
   async () => {
     let failDelivery = false;
     const codes: string[] = [];
     const e = await apiEnv(
-      c => {
+      (c) => {
         c.auth.practiceRegistration = true;
       },
       undefined,
       undefined,
       {
         send: (_email, code) => {
-          if (failDelivery) throw new Error('mail rejected');
+          if (failDelivery) throw new Error("mail rejected");
           codes.push(code);
           return Promise.resolve();
         },
@@ -371,18 +375,18 @@ test(
     );
     try {
       const actor = await createTestActor(e, {
-        email: 'agency@example.test',
-        name: 'Agency account',
-        roles: ['trainer'],
+        email: "agency@example.test",
+        name: "Agency account",
+        roles: ["trainer"],
       });
       const request = (email: string) =>
-        e.call({}, 'POST', '/api/auth/practice/request', {email});
+        e.call({}, "POST", "/api/auth/practice/request", { email });
       const known = await request(actor.email);
       assert.equal(known.status, 200);
       assert.equal(codes.length, 1);
       assert.equal(
         (
-          await e.call({}, 'POST', '/api/auth/practice/verify', {
+          await e.call({}, "POST", "/api/auth/practice/verify", {
             token: codes[0],
             password: randomPassword(actor.email),
           })
@@ -390,50 +394,51 @@ test(
         400,
       );
       assert.equal(
-        ((await request('new@example.test')).json as {message: string}).message,
-        (known.json as {message: string}).message,
+        ((await request("new@example.test")).json as { message: string })
+          .message,
+        (known.json as { message: string }).message,
       );
       assert.equal(codes.length, 2);
-      await request('new@example.test');
+      await request("new@example.test");
       assert.equal(codes.length, 2);
       await e.db.query(
         "UPDATE practice_email_challenges SET expires_at=now()-interval '1 minute' WHERE email=$1",
-        ['new@example.test'],
+        ["new@example.test"],
       );
       assert.equal(
         (
-          await e.call({}, 'POST', '/api/auth/practice/verify', {
+          await e.call({}, "POST", "/api/auth/practice/verify", {
             token: codes[1],
-            password: randomPassword('new@example.test'),
+            password: randomPassword("new@example.test"),
           })
         ).status,
         400,
       );
       failDelivery = true;
       assert.equal(
-        (await request('delivery-failure@example.test')).status,
+        (await request("delivery-failure@example.test")).status,
         503,
       );
       assert.equal(
         (
-          await e.db.query('SELECT id FROM users WHERE email=$1', [
-            'delivery-failure@example.test',
+          await e.db.query("SELECT id FROM users WHERE email=$1", [
+            "delivery-failure@example.test",
           ])
         ).rows.length,
         0,
       );
       assert.equal(
-        (await e.db.query('SELECT id FROM users WHERE email=$1', [actor.email]))
+        (await e.db.query("SELECT id FROM users WHERE email=$1", [actor.email]))
           .rows[0].id,
         actor.id,
       );
       e.cfg.auth.practiceRegistration = false;
-      assert.equal((await request('closed@example.test')).status, 404);
+      assert.equal((await request("closed@example.test")).status, 404);
       assert.equal(
         (
-          await e.call({}, 'POST', '/api/auth/practice/verify', {
+          await e.call({}, "POST", "/api/auth/practice/verify", {
             token: codes[0],
-            password: 'unused',
+            password: "unused",
           })
         ).status,
         404,
@@ -446,60 +451,60 @@ test(
 );
 
 test(
-  'practice registration sends verification mail over the Resend HTTPS API and enforces outboundHosts',
-  {timeout: 90_000},
+  "practice registration sends verification mail over the Resend HTTPS API and enforces outboundHosts",
+  { timeout: 90_000 },
   async () => {
     const received: {
       auth?: string;
-      body: {from: string; to: string[]; subject: string; text: string};
+      body: { from: string; to: string[]; subject: string; text: string };
     }[] = [];
     const srv = createServer((req, res) => {
       const chunks: Buffer[] = [];
-      req.on('data', (c: Buffer) => chunks.push(c));
-      req.on('end', () => {
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
         received.push({
           auth: req.headers.authorization,
-          body: JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+          body: JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
             from: string;
             to: string[];
             subject: string;
             text: string;
           },
         });
-        res.writeHead(200, {'content-type': 'application/json'});
-        res.end(JSON.stringify({id: 're-test-email-1'}));
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ id: "re-test-email-1" }));
       });
     });
-    await new Promise<void>(resolve => srv.listen(0, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", resolve));
     const port = (srv.address() as AddressInfo).port;
     const prevKey = process.env.RESEND_API_KEY;
     const prevUrl = process.env.RESEND_API_URL;
-    process.env.RESEND_API_KEY = 're_test_signup_key';
+    process.env.RESEND_API_KEY = "re_test_signup_key";
     process.env.RESEND_API_URL = `http://127.0.0.1:${port}/emails`;
-    const e = await apiEnv(c => {
+    const e = await apiEnv((c) => {
       c.auth.practiceRegistration = true;
-      c.brand.emailSender = 'no-reply@mail.appliedpolicysystems.com';
+      c.brand.emailSender = "no-reply@mail.appliedpolicysystems.com";
       c.outboundHosts = [`127.0.0.1:${port}`];
     });
     try {
-      const cfg = await e.call({}, 'GET', '/api/auth/practice/config');
+      const cfg = await e.call({}, "GET", "/api/auth/practice/config");
       assert.equal(cfg.status, 200);
-      assert.equal((cfg.json as {available: boolean}).available, true);
+      assert.equal((cfg.json as { available: boolean }).available, true);
 
-      const reqRes = await e.call({}, 'POST', '/api/auth/practice/request', {
-        email: 'https-visitor@example.test',
+      const reqRes = await e.call({}, "POST", "/api/auth/practice/request", {
+        email: "https-visitor@example.test",
       });
       assert.equal(reqRes.status, 200, JSON.stringify(reqRes.json));
       assert.equal(received.length, 1);
-      assert.equal(received[0].auth, 'Bearer re_test_signup_key');
+      assert.equal(received[0].auth, "Bearer re_test_signup_key");
       assert.equal(
         received[0].body.from,
-        'no-reply@mail.appliedpolicysystems.com',
+        "no-reply@mail.appliedpolicysystems.com",
       );
-      assert.deepEqual(received[0].body.to, ['https-visitor@example.test']);
+      assert.deepEqual(received[0].body.to, ["https-visitor@example.test"]);
       assert.equal(
         received[0].body.subject,
-        'Verify your QC Platform practice account',
+        "Verify your QC Platform practice account",
       );
       const match = /\/#\/register\/verify\/([A-Za-z0-9_-]{43})/.exec(
         received[0].body.text,
@@ -508,8 +513,8 @@ test(
 
       // Removing the Resend host from outboundHosts blocks delivery and creates no account.
       e.cfg.outboundHosts = [];
-      const blocked = await e.call({}, 'POST', '/api/auth/practice/request', {
-        email: 'blocked-visitor@example.test',
+      const blocked = await e.call({}, "POST", "/api/auth/practice/request", {
+        email: "blocked-visitor@example.test",
       });
       assert.equal(blocked.status, 503);
       assert.equal(received.length, 1);
@@ -520,7 +525,7 @@ test(
       else process.env.RESEND_API_URL = prevUrl;
       await e.app.close();
       await e.db.close();
-      await new Promise<void>(resolve => srv.close(() => resolve()));
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
     }
   },
 );

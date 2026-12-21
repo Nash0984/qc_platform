@@ -8,10 +8,10 @@
  * Data handled: temporary test accounts only; no files or shared records.
  * Access: test code. Never called by application startup or shared environment setup.
  */
-import {randomBytes, randomUUID} from 'node:crypto';
-import {checkPasswordPolicy} from '../server/auth/crypto.js';
-import type {Principal} from '../server/policy/permissions.js';
-import type {apiEnv} from './support.js';
+import { randomBytes, randomUUID } from "node:crypto";
+import { checkPasswordPolicy } from "../server/auth/crypto.js";
+import type { Principal } from "../server/policy/permissions.js";
+import type { apiEnv } from "./support.js";
 
 /**
  * A random password that the password policy accepts. A plain random draw occasionally contains
@@ -19,17 +19,17 @@ import type {apiEnv} from './support.js';
  */
 export function randomPassword(email: string): string {
   for (;;) {
-    const candidate = `${randomBytes(24).toString('base64url')}Aa9!`;
+    const candidate = `${randomBytes(24).toString("base64url")}Aa9!`;
     if (checkPasswordPolicy(candidate, email, 1, true).length === 0)
       return candidate;
   }
 }
 
-type TestEnvironment = Pick<Awaited<ReturnType<typeof apiEnv>>, 'auth'> &
-  Partial<Pick<Awaited<ReturnType<typeof apiEnv>>, 'signin'>>;
-type AccountInput = Parameters<TestEnvironment['auth']['createUser']>[0];
-type TestJar = Awaited<ReturnType<NonNullable<TestEnvironment['signin']>>>;
-type TestActorInput = Omit<AccountInput, 'email' | 'password'> & {
+type TestEnvironment = Pick<Awaited<ReturnType<typeof apiEnv>>, "auth"> &
+  Partial<Pick<Awaited<ReturnType<typeof apiEnv>>, "signin">>;
+type AccountInput = Parameters<TestEnvironment["auth"]["createUser"]>[0];
+type TestJar = Awaited<ReturnType<NonNullable<TestEnvironment["signin"]>>>;
+type TestActorInput = Omit<AccountInput, "email" | "password"> & {
   email?: string;
   password?: string;
 };
@@ -58,10 +58,10 @@ export async function createTestActor(
     ...account
   } = input;
   const email = requestedEmail ?? `test-${randomUUID()}@example.test`;
-  const usesLocalPassword = account.kind !== 'service' && !account.viaIdp;
+  const usesLocalPassword = account.kind !== "service" && !account.viaIdp;
   if (!usesLocalPassword && requestedPassword) {
     throw new Error(
-      'Service and identity-provider test accounts cannot use local passwords.',
+      "Service and identity-provider test accounts cannot use local passwords.",
     );
   }
   const password = usesLocalPassword
@@ -70,12 +70,12 @@ export async function createTestActor(
   const id = await env.auth.createUser({
     ...account,
     email,
-    ...(password ? {password} : {}),
+    ...(password ? { password } : {}),
   });
   const principal = await env.auth.principalOf(
     id,
-    account.kind === 'service' ? 0 : 2,
-    account.kind === 'service' ? null : new Date(),
+    account.kind === "service" ? 0 : 2,
+    account.kind === "service" ? null : new Date(),
   );
 
   return {
@@ -86,11 +86,11 @@ export async function createTestActor(
     async signIn() {
       if (!password)
         throw new Error(
-          'This test account does not use local password sign-in.',
+          "This test account does not use local password sign-in.",
         );
       if (!env.signin)
         throw new Error(
-          'This test environment does not expose password sign-in.',
+          "This test environment does not expose password sign-in.",
         );
       return env.signin(email, password);
     },
@@ -100,12 +100,12 @@ export async function createTestActor(
 /** Create only the named identities in this test's explicit account list. */
 export async function createTestActors<
   const T extends Record<string, TestActorInput>,
->(env: TestEnvironment, accounts: T): Promise<{[K in keyof T]: TestActor}> {
+>(env: TestEnvironment, accounts: T): Promise<{ [K in keyof T]: TestActor }> {
   const entries = await Promise.all(
     Object.entries(accounts).map(async ([key, account]) => [
       key,
       await createTestActor(env, account),
     ]),
   );
-  return Object.fromEntries(entries) as {[K in keyof T]: TestActor};
+  return Object.fromEntries(entries) as { [K in keyof T]: TestActor };
 }

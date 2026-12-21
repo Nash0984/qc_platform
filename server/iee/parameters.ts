@@ -9,8 +9,8 @@
  * Data handled: household size and age and disability facts of members as already held in the canonical case; nothing is stored here.
  * Access: none - pure computation; reads rules supplied by the caller.
  */
-import {has, lack, type CanonicalCase} from './canonical.js';
-import {utilityStandard, type UtilityContext} from '../domain/utility.js';
+import { has, lack, type CanonicalCase } from "./canonical.js";
+import { utilityStandard, type UtilityContext } from "../domain/utility.js";
 
 /**
  * Fills the State's heating and cooling standard utility allowance for a case from the platform's own State rules (the governed rule store, as of the sample month),
@@ -23,16 +23,16 @@ export function withStateParameters(
 ): CanonicalCase {
   if (c.suaAnchorCents.ok) return c;
   if (!c.householdSize.ok)
-    return {...c, suaAnchorCents: lack('household_size_unavailable')};
+    return { ...c, suaAnchorCents: lack("household_size_unavailable") };
   if (
     !c.members.length ||
-    c.members.some(m => !m.ageYears.ok || !m.disabled.ok)
+    c.members.some((m) => !m.ageYears.ok || !m.disabled.ok)
   )
-    return {...c, suaAnchorCents: lack('elderly_disabled_unavailable')};
+    return { ...c, suaAnchorCents: lack("elderly_disabled_unavailable") };
   const ed = c.members.some(
-    m =>
-      (m.ageYears as {value: number}).value >= 60 ||
-      (m.disabled as {value: boolean}).value,
+    (m) =>
+      (m.ageYears as { value: number }).value >= 60 ||
+      (m.disabled as { value: boolean }).value,
   );
   const u = utilityStandard(
     {
@@ -49,8 +49,8 @@ export function withStateParameters(
   return {
     ...c,
     suaAnchorCents:
-      u.status === 'resolved' && u.amount !== null
+      u.status === "resolved" && u.amount !== null
         ? has(u.amount)
-        : lack(u.status === 'resolved' ? 'no_amount' : u.status),
+        : lack(u.status === "resolved" ? "no_amount" : u.status),
   };
 }

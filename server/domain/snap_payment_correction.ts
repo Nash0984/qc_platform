@@ -8,14 +8,14 @@
  * Data handled: frozen calculation, observed issuance amounts and an agency evidence reference.
  * Access: the corrective action service supplies the agency and checks permissions before use.
  */
-import {z} from 'zod';
+import { z } from "zod";
 import type {
   SnapPaymentEvidence,
   SnapPaymentReview,
-} from '../../shared/snap_payment_evidence.js';
-import {one, type Queryable} from '../db/client.js';
-import {DISP_COMPLETE} from './codes.js';
-import {DomainError} from './errors.js';
+} from "../../shared/snap_payment_evidence.js";
+import { one, type Queryable } from "../db/client.js";
+import { DISP_COMPLETE } from "./codes.js";
+import { DomainError } from "./errors.js";
 
 export function paymentReviewFromFrozen(row: {
   round: number;
@@ -36,16 +36,18 @@ export function paymentReviewFromFrozen(row: {
     return null;
   }
   const trace = z
-    .array(z.object({id: z.string(), value: z.unknown(), citation: z.string()}))
+    .array(
+      z.object({ id: z.string(), value: z.unknown(), citation: z.string() }),
+    )
     .safeParse(parsed);
   if (!trace.success) return null;
   const expected = z
     .number()
     .int()
     .nonnegative()
-    .safeParse(trace.data.find(r => r.id === 'qc.chosen_allot')?.value);
+    .safeParse(trace.data.find((r) => r.id === "qc.chosen_allot")?.value);
   if (!expected.success) return null;
-  const amount = trace.data.find(r => r.id === 'qc.amount');
+  const amount = trace.data.find((r) => r.id === "qc.amount");
   const authorizedCents = Number(row.allotment_cents);
   const caseNumber = row.case_number.trim();
   const difference = overpayment
@@ -63,8 +65,8 @@ export function paymentReviewFromFrozen(row: {
     return null;
   return {
     ...(overpayment
-      ? {kind: 'overpayment' as const, caseNumber}
-      : {kind: 'underpayment' as const}),
+      ? { kind: "overpayment" as const, caseNumber }
+      : { kind: "underpayment" as const }),
     round: row.round,
     sampleMonth: row.sample_month,
     authorizedCents,
@@ -97,11 +99,11 @@ export function reconcileSnapPayment(
   review: SnapPaymentReview,
   evidence: SnapPaymentEvidence,
 ) {
-  if (review.kind === 'overpayment') {
-    if (!('method' in evidence))
+  if (review.kind === "overpayment") {
+    if (!("method" in evidence))
       throw new DomainError(
-        'recovery_evidence_required',
-        'Enter a posted agency collection or offset, not a supplemental payment.',
+        "recovery_evidence_required",
+        "Enter a posted agency collection or offset, not a supplemental payment.",
         409,
       );
     if (
@@ -109,8 +111,8 @@ export function reconcileSnapPayment(
       evidence.sampleMonth !== review.sampleMonth
     )
       throw new DomainError(
-        'recovery_case_mismatch',
-        'The recovery record does not match the case number and sample month of the frozen QC review.',
+        "recovery_case_mismatch",
+        "The recovery record does not match the case number and sample month of the frozen QC review.",
         409,
       );
     verifyOriginalIssuance(review, evidence);
@@ -119,16 +121,16 @@ export function reconcileSnapPayment(
       evidence.originalIssuedCents - review.expectedCents
     )
       throw new DomainError(
-        'recovered_amount_mismatch',
-        'The amount recovered does not match the frozen QC overissuance for this month. Check the posted recovery record.',
+        "recovered_amount_mismatch",
+        "The amount recovered does not match the frozen QC overissuance for this month. Check the posted recovery record.",
         409,
       );
     return;
   }
-  if ('method' in evidence)
+  if ("method" in evidence)
     throw new DomainError(
-      'supplemental_evidence_required',
-      'Enter a supplemental payment, not a collection or offset, for this underpayment.',
+      "supplemental_evidence_required",
+      "Enter a supplemental payment, not a collection or offset, for this underpayment.",
       409,
     );
   verifyOriginalIssuance(review, evidence);
@@ -137,8 +139,8 @@ export function reconcileSnapPayment(
     review.expectedCents - evidence.originalIssuedCents
   )
     throw new DomainError(
-      'corrected_issuance_mismatch',
-      'The original and supplemental payments do not add up to the frozen QC amount. Verify the payment record before confirming.',
+      "corrected_issuance_mismatch",
+      "The original and supplemental payments do not add up to the frozen QC amount. Verify the payment record before confirming.",
       409,
     );
 }
@@ -149,8 +151,8 @@ function verifyOriginalIssuance(
 ) {
   if (evidence.originalIssuedCents !== review.authorizedCents)
     throw new DomainError(
-      'original_issuance_mismatch',
-      'The original payment does not match the agency authorization on the frozen review. Check the sampled month and payment record before confirming.',
+      "original_issuance_mismatch",
+      "The original payment does not match the agency authorization on the frozen review. Check the sampled month and payment record before confirming.",
       409,
     );
 }

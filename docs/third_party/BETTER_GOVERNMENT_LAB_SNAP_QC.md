@@ -1,5 +1,5 @@
 ---
-description: 'Pinned BGL methodology, Python implementation, dependency terms, public-reference provenance and validation limits.'
+description: "Pinned BGL methodology, Python implementation, dependency terms, public-reference provenance and validation limits."
 ---
 
 # BGL SNAP integration in qc_platform

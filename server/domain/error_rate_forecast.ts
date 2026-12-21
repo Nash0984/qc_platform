@@ -9,7 +9,7 @@
  * Data handled: monthly counts of finished reviews and reviews with an error, no household or worker detail.
  * Access: none - pure computation; the report route decides who may read it.
  */
-import {wilson, type Interval} from './second_look_backtest.js';
+import { wilson, type Interval } from "./second_look_backtest.js";
 
 export interface MonthCount {
   month: string;
@@ -17,19 +17,19 @@ export interface MonthCount {
   errors: number;
 }
 export type MethodId =
-  'last_month' | 'pooled_3' | 'pooled_6' | 'damped_trend' | 'seasonal_naive';
+  "last_month" | "pooled_3" | "pooled_6" | "damped_trend" | "seasonal_naive";
 export const METHODS: Record<MethodId, string> = {
-  last_month: 'Same as last month',
-  pooled_3: 'Average of the last 3 months (all cases pooled)',
-  pooled_6: 'Average of the last 6 months (all cases pooled)',
-  damped_trend: 'Damped linear trend (Holt, fitted on agency history)',
-  seasonal_naive: 'Same calendar month last year (seasonal naive)',
+  last_month: "Same as last month",
+  pooled_3: "Average of the last 3 months (all cases pooled)",
+  pooled_6: "Average of the last 6 months (all cases pooled)",
+  damped_trend: "Damped linear trend (Holt, fitted on agency history)",
+  seasonal_naive: "Same calendar month last year (seasonal naive)",
 };
 const CORE_METHODS: readonly MethodId[] = [
-  'last_month',
-  'pooled_3',
-  'pooled_6',
-  'damped_trend',
+  "last_month",
+  "pooled_3",
+  "pooled_6",
+  "damped_trend",
 ];
 const WINDOW: Record<MethodId, number> = {
   last_month: 1,
@@ -46,7 +46,9 @@ function predictDampedTrendRate(
   history: readonly MonthCount[],
   lead: number,
 ): number | null {
-  const rates = history.filter(m => m.cases > 0).map(m => m.errors / m.cases);
+  const rates = history
+    .filter((m) => m.cases > 0)
+    .map((m) => m.errors / m.cases);
   if (rates.length < 3) return null;
   const phi = 0.85;
   let bestSse = Infinity;
@@ -83,8 +85,8 @@ export function predict(
   history: readonly MonthCount[],
   lead = 1,
 ): number | null {
-  if (method === 'damped_trend') return predictDampedTrendRate(history, lead);
-  if (method === 'seasonal_naive') {
+  if (method === "damped_trend") return predictDampedTrendRate(history, lead);
+  if (method === "seasonal_naive") {
     const idx = history.length - (12 - (lead - 1));
     if (idx < 0 || idx >= history.length) return null;
     const sameLastYear = history[idx];
@@ -110,7 +112,7 @@ export interface PredictionInterval {
 export function empiricalPredictionInterval(
   estimate: number,
   absResiduals: readonly number[],
-  bounds: {min: number; max: number},
+  bounds: { min: number; max: number },
 ): PredictionInterval | null {
   const n = absResiduals.length;
   if (n < MIN_PREDICTION_INTERVAL_RESIDUALS) return null;
@@ -123,7 +125,7 @@ export function empiricalPredictionInterval(
     low: Math.max(bounds.min, estimate - radius),
     high: Math.min(bounds.max, estimate + radius),
     residuals: n,
-    note: `Empirical ${Math.round(level * 100)}% prediction interval from ${n} out-of-sample rolling-origin forecast errors (half-width ${(radius * (bounds.max <= 1 ? 100 : 1)).toFixed(1)}${bounds.max <= 1 ? ' percentage points' : ''}).`,
+    note: `Empirical ${Math.round(level * 100)}% prediction interval from ${n} out-of-sample rolling-origin forecast errors (half-width ${(radius * (bounds.max <= 1 ? 100 : 1)).toFixed(1)}${bounds.max <= 1 ? " percentage points" : ""}).`,
   };
 }
 
@@ -157,25 +159,25 @@ export function backtestMethod(
 ): MethodScore {
   const rows: BacktestRow[] = [];
   const startIdx =
-    (eligibleMethods.includes('seasonal_naive') ? 12 : 6) + lead - 1;
+    (eligibleMethods.includes("seasonal_naive") ? 12 : 6) + lead - 1;
   // Identical targets and full calendar windows for all competing methods.
   for (let i = startIdx; i < months.length; i++) {
     const m = months[i];
     if (m.cases < THIN_CASES) continue;
     const history = months.slice(0, i - lead + 1);
     const preds = new Map(
-      eligibleMethods.map(candidate => [
+      eligibleMethods.map((candidate) => [
         candidate,
         predict(candidate, history, lead),
       ]),
     );
-    if ([...preds.values()].some(p => p === null)) continue;
+    if ([...preds.values()].some((p) => p === null)) continue;
     const p = preds.get(method) ?? predict(method, history, lead);
     if (p === null) continue;
     const actual = m.errors / m.cases;
-    rows.push({month: m.month, actual, predicted: p, error: p - actual});
+    rows.push({ month: m.month, actual, predicted: p, error: p - actual });
   }
-  const usable = rows.filter(r => r.actual > 0);
+  const usable = rows.filter((r) => r.actual > 0);
   return {
     method,
     label: METHODS[method],
@@ -204,16 +206,16 @@ export interface Forecast {
   range: Interval | null;
   /** Empirical out-of-sample future prediction interval derived from the winning method's rolling-origin residuals, or null when fewer than 4 residuals exist. */
   predictionInterval: PredictionInterval | null;
-  observedMonthlyRange: {low: number; high: number; months: number} | null;
-  evidence: 'weak' | 'some' | 'none';
+  observedMonthlyRange: { low: number; high: number; months: number } | null;
+  evidence: "weak" | "some" | "none";
   evidenceNote: string;
   scores: MethodScore[];
   thinMonths: string[];
 }
 
 const nextMonth = (ym: string): string => {
-  const [y, m] = ym.split('-').map(Number) as [number, number];
-  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  const [y, m] = ym.split("-").map(Number) as [number, number];
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 };
 
 /** Ranks comparable rolling-origin forecasts by MAE, shorter-window ties first. A current month uses only full earlier months and forecasts next calendar month (two-step horizon). */
@@ -225,7 +227,7 @@ export function forecastErrorRate(
   if (
     (currentMonth && !validMonth(currentMonth)) ||
     history.some(
-      m =>
+      (m) =>
         !validMonth(m.month) ||
         !Number.isSafeInteger(m.cases) ||
         !Number.isSafeInteger(m.errors) ||
@@ -235,25 +237,27 @@ export function forecastErrorRate(
     )
   )
     throw new Error(
-      'Forecast history must contain valid calendar months and nonnegative integer counts, with errors no greater than cases.',
+      "Forecast history must contain valid calendar months and nonnegative integer counts, with errors no greater than cases.",
     );
-  if (new Set(history.map(m => m.month)).size !== history.length)
+  if (new Set(history.map((m) => m.month)).size !== history.length)
     throw new Error(
-      'Forecast history must contain one aggregate per calendar month.',
+      "Forecast history must contain one aggregate per calendar month.",
     );
   const recorded = [...history]
-    .filter(m => !currentMonth || m.month < currentMonth)
+    .filter((m) => !currentMonth || m.month < currentMonth)
     .sort((a, b) => a.month.localeCompare(b.month));
   const months: MonthCount[] = [];
-  const byMonth = new Map(recorded.map(m => [m.month, m]));
+  const byMonth = new Map(recorded.map((m) => [m.month, m]));
   if (recorded.length)
     for (
       let month = recorded[0].month;
       month <= recorded.at(-1)!.month;
       month = nextMonth(month)
     )
-      months.push(byMonth.get(month) ?? {month, cases: 0, errors: 0});
-  const thinMonths = months.filter(m => m.cases < THIN_CASES).map(m => m.month);
+      months.push(byMonth.get(month) ?? { month, cases: 0, errors: 0 });
+  const thinMonths = months
+    .filter((m) => m.cases < THIN_CASES)
+    .map((m) => m.month);
   const none = (note: string): Forecast => ({
     forMonth: currentMonth
       ? nextMonth(currentMonth)
@@ -266,30 +270,30 @@ export function forecastErrorRate(
     range: null,
     predictionInterval: null,
     observedMonthlyRange: null,
-    evidence: 'none',
+    evidence: "none",
     evidenceNote: note,
     scores: [],
     thinMonths,
   });
   if (months.length < 2)
     return none(
-      'At least 2 months of finished reviews are needed. No forecast is made.',
+      "At least 2 months of finished reviews are needed. No forecast is made.",
     );
   if (currentMonth && nextMonth(months.at(-1)!.month) !== currentMonth)
     return none(
-      'The latest completed review month is stale. No next-calendar-month estimate is made; check the reporting history.',
+      "The latest completed review month is stale. No next-calendar-month estimate is made; check the reporting history.",
     );
   const lead = currentMonth ? 2 : 1;
   const eligibleMethods: readonly MethodId[] =
     months.length >= 12 + lead + 2
-      ? [...CORE_METHODS, 'seasonal_naive']
+      ? [...CORE_METHODS, "seasonal_naive"]
       : CORE_METHODS;
-  const scores = eligibleMethods.map(m =>
+  const scores = eligibleMethods.map((m) =>
     backtestMethod(m, months, lead, eligibleMethods),
   );
   const ranked = scores
     .filter(
-      s =>
+      (s) =>
         s.meanAbsoluteError !== null &&
         predict(s.method, months, lead) !== null,
     )
@@ -301,14 +305,14 @@ export function forecastErrorRate(
   if (!ranked.length)
     return {
       ...none(
-        'Not enough comparable calendar months with at least 20 cases to check full six-month windows. Zero-error months count; missing months do not become observed rates. No forecast is made.',
+        "Not enough comparable calendar months with at least 20 cases to check full six-month windows. Zero-error months count; missing months do not become observed rates. No forecast is made.",
       ),
       scores,
     };
   const best = ranked[0];
   const predictedRate = predict(best.method, months, lead);
   const w =
-    best.method === 'seasonal_naive'
+    best.method === "seasonal_naive"
       ? [months[months.length - (12 - (lead - 1))]].filter(Boolean)
       : months.slice(-WINDOW[best.method]);
   const n = w.reduce((s, m) => s + m.cases, 0);
@@ -316,21 +320,21 @@ export function forecastErrorRate(
   if (n === 0 || predictedRate === null)
     return {
       ...none(
-        'No closed cases in the selected forecast window. No forecast is made.',
+        "No closed cases in the selected forecast window. No forecast is made.",
       ),
       scores,
     };
-  const rates = w.filter(m => m.cases > 0).map(m => m.errors / m.cases);
+  const rates = w.filter((m) => m.cases > 0).map((m) => m.errors / m.cases);
   const weak = best.periods <= WEAK_PERIODS;
   const predictionInterval = empiricalPredictionInterval(
     predictedRate,
-    best.rows.map(r => Math.abs(r.error)),
-    {min: 0, max: 1},
+    best.rows.map((r) => Math.abs(r.error)),
+    { min: 0, max: 1 },
   );
   const pooledRange = wilson(k, n);
   // Keep `range` consistent with `rate` when the winning method is a trend rather than a pooled average.
   const range: Interval =
-    best.method === 'damped_trend'
+    best.method === "damped_trend"
       ? predictionInterval
         ? {
             ...pooledRange,
@@ -362,7 +366,7 @@ export function forecastErrorRate(
             months: rates.length,
           }
         : null,
-    evidence: weak ? 'weak' : 'some',
+    evidence: weak ? "weak" : "some",
     evidenceNote: weak
       ? `Weak evidence: the method was checked on only ${best.periods} past month(s).`
       : `The method was checked on ${best.periods} past months.`,

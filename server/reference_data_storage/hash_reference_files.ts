@@ -8,11 +8,11 @@
  * Data handled: reads the reference files named in the manifest; keeps only paths, sizes and digests.
  * Access: none - callers choose the directory; the functions read files and write nothing.
  */
-import {createHash} from 'node:crypto';
-import {createReadStream} from 'node:fs';
-import {lstat, readdir, stat} from 'node:fs/promises';
-import {join} from 'node:path';
-import {comparePaths, REFERENCE_DATA_ROOTS} from './reference_manifest.js';
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { lstat, readdir, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { comparePaths, REFERENCE_DATA_ROOTS } from "./reference_manifest.js";
 
 /** How many files are hashed at the same time. */
 const HASH_PARALLEL_FILES = 16;
@@ -25,10 +25,10 @@ export interface ReferenceFileFacts {
 
 /** The SHA-256 of one file, read as a stream so a large file is never held whole in memory. */
 export async function sha256OfFile(file: string): Promise<string> {
-  const hash = createHash('sha256');
+  const hash = createHash("sha256");
   for await (const chunk of createReadStream(file) as AsyncIterable<Buffer>)
     hash.update(chunk);
-  return hash.digest('hex');
+  return hash.digest("hex");
 }
 
 export interface ReferenceEntries {
@@ -41,9 +41,9 @@ export interface ReferenceEntries {
 async function walk(dir: string, relative: string, out: ReferenceEntries) {
   let entries;
   try {
-    entries = await readdir(dir, {withFileTypes: true});
+    entries = await readdir(dir, { withFileTypes: true });
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return;
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
     throw e;
   }
   for (const entry of entries) {
@@ -60,9 +60,9 @@ async function checkRootFolder(
   folder: string,
   out: ReferenceEntries,
 ): Promise<boolean> {
-  const parts = folder.split('/');
+  const parts = folder.split("/");
   let current = root;
-  let rel = '';
+  let rel = "";
   for (const part of parts) {
     current = join(current, part);
     rel = rel ? `${rel}/${part}` : part;
@@ -70,7 +70,7 @@ async function checkRootFolder(
     try {
       info = await lstat(current);
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return false;
       throw e;
     }
     if (info.isSymbolicLink() || !info.isDirectory()) {
@@ -85,7 +85,7 @@ async function checkRootFolder(
 export async function listReferenceEntries(
   root: string,
 ): Promise<ReferenceEntries> {
-  const out: ReferenceEntries = {files: [], others: []};
+  const out: ReferenceEntries = { files: [], others: [] };
   for (const folder of REFERENCE_DATA_ROOTS) {
     if (await checkRootFolder(root, folder, out))
       await walk(join(root, folder), folder, out);
@@ -114,7 +114,7 @@ export async function mapInParallel<T, R>(
     }
   };
   await Promise.all(
-    Array.from({length: Math.min(HASH_PARALLEL_FILES, items.length)}, lane),
+    Array.from({ length: Math.min(HASH_PARALLEL_FILES, items.length) }, lane),
   );
   return results;
 }
@@ -124,7 +124,7 @@ export async function describeReferenceFiles(
   root: string,
 ): Promise<ReferenceFileFacts[]> {
   const paths = await listReferenceFiles(root);
-  return mapInParallel(paths, async path => ({
+  return mapInParallel(paths, async (path) => ({
     path,
     bytes: (await stat(join(root, path))).size,
     sha256: await sha256OfFile(join(root, path)),

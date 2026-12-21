@@ -8,16 +8,16 @@
  * Data handled: synthetic rules, workbook segments and temporary local files only.
  * Access: no networks, databases, credentials or policy execution.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 
-test('holistic overview separates whole-corpus measures from scoped coverage and escapes source labels', () => {
+test("holistic overview separates whole-corpus measures from scoped coverage and escapes source labels", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util
 from pathlib import Path
@@ -48,17 +48,17 @@ assert "string deduplication does not determine legal-rule identity" in text
 print("holistic-overview: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /holistic-overview: ok/);
 });
 
-test('portable graph retains unknown programs, all fields, overlap and separate jurisdiction layers', () => {
+test("portable graph retains unknown programs, all fields, overlap and separate jurisdiction layers", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util, json, tempfile
 from pathlib import Path
@@ -92,17 +92,17 @@ with tempfile.TemporaryDirectory() as tmp:
 print("portable-guards: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /portable-guards: ok/);
 });
 
-test('segmented source bodies are reconstructed exactly and incomplete sequences fail closed', () => {
+test("segmented source bodies are reconstructed exactly and incomplete sequences fail closed", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util, tempfile, json
 from pathlib import Path
@@ -134,17 +134,17 @@ with tempfile.TemporaryDirectory() as tmp:
 print("portable-segments: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /portable-segments: ok/);
 });
 
-test('repository bodies are content-inspected without filename filters and flagged credentials stay unexported', () => {
+test("repository bodies are content-inspected without filename filters and flagged credentials stay unexported", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util, tempfile, json, hashlib, gzip
 from pathlib import Path
@@ -188,17 +188,17 @@ with tempfile.TemporaryDirectory() as tmp:
 print("repository-bodies: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /repository-bodies: ok/);
 });
 
-test('refresh inherits prior evidence and native bodies without duplicating unchanged observations', () => {
+test("refresh inherits prior evidence and native bodies without duplicating unchanged observations", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util, tempfile, json, zipfile
 from pathlib import Path
@@ -228,17 +228,17 @@ with tempfile.TemporaryDirectory() as tmp:
 print("history-retention: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /history-retention: ok/);
 });
 
-test('compressed sources preserve complete payloads and reject secrets, corruption, expansion overflow and TAR containers', () => {
+test("compressed sources preserve complete payloads and reject secrets, corruption, expansion overflow and TAR containers", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util, gzip, io, tarfile
 from pathlib import Path
@@ -266,7 +266,7 @@ assert r.decode_saved_body(gzip.compress(stream.getvalue()),[])[1]["state"]=="ar
 print("compressed-guards: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /compressed-guards: ok/);
 });

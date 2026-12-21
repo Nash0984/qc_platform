@@ -8,29 +8,29 @@
  * Data handled: Aggregate closed-QC error-cluster counts and optional HMAC-SHA256 attestation; no per-person reviewer metrics.
  * Access: Requires analytics:read:state or second_look:configure and enforces post-transmission scope for post-transmission-only roles.
  */
-import {z} from 'zod';
-import {type Hub} from './hub.js';
-import {AuthError} from '../auth/service.js';
-import {generateAgencyQcCalibrationDigest} from '../domain/qc_calibration_digest.js';
+import { z } from "zod";
+import { type Hub } from "./hub.js";
+import { AuthError } from "../auth/service.js";
+import { generateAgencyQcCalibrationDigest } from "../domain/qc_calibration_digest.js";
 
 export function registerQcCalibrationDigestRoutes(h: Hub): void {
-  const {app, d, audit, auth, qc, principalOf} = h;
+  const { app, d, audit, auth, qc, principalOf } = h;
   // Aggregate FNS-380-1 closed-QC error-cluster digest (optional HMAC-SHA256 attestation for downstream intake calibration).
-  app.get('/api/reports/qc-calibration-digest', async req => {
+  app.get("/api/reports/qc-calibration-digest", async (req) => {
     const p = await principalOf(req);
     const allowed =
-      p.kind === 'human' &&
-      (auth.policy.has(p, 'analytics:read:state') ||
-        auth.policy.has(p, 'second_look:configure'));
+      p.kind === "human" &&
+      (auth.policy.has(p, "analytics:read:state") ||
+        auth.policy.has(p, "second_look:configure"));
     if (!allowed) {
       await audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: 'report.qc_calibration_digest',
-        resourceType: 'report',
-        outcome: 'deny',
+        action: "report.qc_calibration_digest",
+        resourceType: "report",
+        outcome: "deny",
       });
-      throw new AuthError('forbidden', 'Not permitted', 403);
+      throw new AuthError("forbidden", "Not permitted", 403);
     }
     const params = z
       .object({
@@ -52,9 +52,9 @@ export function registerQcCalibrationDigestRoutes(h: Hub): void {
     await audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'report.qc_calibration_digest',
-      resourceType: 'report',
-      outcome: 'success',
+      action: "report.qc_calibration_digest",
+      resourceType: "report",
+      outcome: "success",
       detail: {
         clusters: digest.clusters.length,
         totalClosedReviews: digest.totalClosedReviews,

@@ -8,12 +8,12 @@
  * Data handled: captured source fields rendered as escaped text, never executed.
  * Access: the asset API independently requires sign-in and config:read.
  */
-import {useState} from 'react';
-import {api, errText} from '@/lib/api';
-import type {InventoryGlossaryEntry} from './source_inventory_glossary_types';
+import { useState } from "react";
+import { api, errText } from "@/lib/api";
+import type { InventoryGlossaryEntry } from "./source_inventory_glossary_types";
 
 interface AssetDetail {
-  asset: {capturedValue: unknown};
+  asset: { capturedValue: unknown };
   sourceRecord: unknown;
   sourceDocumentMetadata: unknown;
   fieldDefinitions: InventoryGlossaryEntry[];
@@ -29,14 +29,14 @@ export function SourceInventoryAssetDetail({
 }) {
   const [data, setData] = useState<AssetDetail | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   async function load() {
     setLoading(true);
-    setError('');
+    setError("");
     try {
       setData(
         await api<AssetDetail>(
-          'GET',
+          "GET",
           `/api/rules/inventory/assets/${encodeURIComponent(occurrenceId)}`,
         ),
       );
@@ -49,7 +49,7 @@ export function SourceInventoryAssetDetail({
   return (
     <details
       className="mt-3 min-w-0"
-      onToggle={event => {
+      onToggle={(event) => {
         if (event.currentTarget.open && !data && !loading && !error)
           void load();
       }}
@@ -78,7 +78,7 @@ export function SourceInventoryAssetDetail({
               Shared field definitions
             </summary>
             <dl className="space-y-2 text-sm">
-              {data.fieldDefinitions.map(entry => (
+              {data.fieldDefinitions.map((entry) => (
                 <div key={entry.key} data-term-key={entry.key}>
                   <dt className="break-all font-mono font-semibold">
                     {entry.term}

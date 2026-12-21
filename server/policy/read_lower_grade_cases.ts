@@ -9,10 +9,10 @@
  * Data handled: user ids, grades and supervisor ids only; no client data.
  * Access: none - a pure check that `Policy.canReadCase` calls for `case:read:grade`.
  */
-import type {AgencyConfig} from '../config.js';
+import type { AgencyConfig } from "../config.js";
 
 /** The permission that turns grade reads on for a reviewer role. */
-export const GRADE_READ = 'case:read:grade';
+export const GRADE_READ = "case:read:grade";
 
 /** The reader's side of a grade read. */
 export interface GradeReader {
@@ -32,7 +32,7 @@ export interface GradeCase {
  * An unassigned case, the reader's own case, and a reader or reviewer with no grade or no supervisor never match.
  */
 export function readsByGrade(
-  cfg: Pick<AgencyConfig, 'gradeReads'>,
+  cfg: Pick<AgencyConfig, "gradeReads">,
   p: GradeReader,
   c: GradeCase,
 ): boolean {

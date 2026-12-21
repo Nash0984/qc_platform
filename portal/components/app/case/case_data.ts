@@ -8,10 +8,10 @@
  * Data handled: Household head name, address, household size, income and expense amounts and narratives, as shapes only; this file holds no values and shows nothing.
  * Access: none - type declarations and one pure helper; the server enforces who may read a case.
  */
-import type {Fns245Report} from '../../../../shared/fns245_fields.js';
-import {type CaseSuggestion} from '@/components/app/case_suggestions';
-import {type Case} from '@/lib/api';
-import {type GateItem} from '@/lib/gate_items';
+import type { Fns245Report } from "../../../../shared/fns245_fields.js";
+import { type CaseSuggestion } from "@/components/app/case_suggestions";
+import { type Case } from "@/lib/api";
+import { type GateItem } from "@/lib/gate_items";
 
 /** One input by name. Money and counts are numbers and the yes/no inputs are booleans; the table rows treat both by their `n` or `b` kind. */
 export const field = (o: Inputs, k: string): number =>
@@ -31,7 +31,7 @@ export interface Inputs {
   homeless: boolean;
   homelessActual?: boolean;
   initial?: boolean;
-  elig?: {members: {id: string}[]};
+  elig?: { members: { id: string }[] };
   uf?: {
     heatCool: boolean;
     energyAssistance: boolean;
@@ -56,12 +56,12 @@ export interface Variance {
   item8: 1 | 2 | 3 | 4;
   item71: 1 | 2 | 3 | 4 | 5 | null;
   comparisonII:
-    | 'not_applicable'
-    | 'not_needed'
-    | 'done'
-    | 'required'
-    | 'ineligible_unresolved'
-    | 'threshold_unpublished';
+    | "not_applicable"
+    | "not_needed"
+    | "done"
+    | "required"
+    | "ineligible_unresolved"
+    | "threshold_unpublished";
   authorizedCents: number | null;
 }
 export interface Finding {
@@ -75,7 +75,7 @@ export interface Finding {
   occurrence: number;
   note?: string;
   /** The 7 CFR 275.12(d)(2) exclusion that leaves this variance out of the error, and its facts. */
-  exclusion?: {rule: string; facts: Record<string, boolean | string>};
+  exclusion?: { rule: string; facts: Record<string, boolean | string> };
 }
 /** The FNS-245 findings of a negative review: the item codes, the 7 CFR 275.13(c)(2) SAVE facts and the 7 CFR 275.13(e)(1) reason a review is not complete. */
 export type NegReview = Record<string, unknown> & {
@@ -102,8 +102,8 @@ export interface CaseData {
     note?: string;
   };
   cmp2?: Inputs;
-  tasks: {k: string; label: string; st: string; due?: string; req: boolean}[];
-  docs: {elem: number; label: string; st: string}[];
+  tasks: { k: string; label: string; st: string; due?: string; req: boolean }[];
+  docs: { elem: number; label: string; st: string }[];
   findings: Finding[];
   narrE: string;
   narrF: string;
@@ -113,7 +113,7 @@ export interface CaseData {
   fns245?: Fns245Report;
   /** The FNS-380-1 household schedule an active case holds once the reviewer enters it. */
   schedule?: Record<string, unknown>;
-  history: {at: string; by: string; byName?: string | null; text: string}[];
+  history: { at: string; by: string; byName?: string | null; text: string }[];
   returnComment?: string;
 }
 /** One case in full, as /api/cases/:id sends it. */
@@ -129,7 +129,7 @@ export interface CaseRecord {
     disposition: string | null;
     version: number;
   };
-  flags: {code: string; text: string}[];
+  flags: { code: string; text: string }[];
   data: CaseData;
   variance: Variance | null;
   calculationBlocked?: string | null;
@@ -142,7 +142,7 @@ export interface CaseRecord {
     id: number;
     decision: string;
     comment: string | null;
-    amendments: {field: string; reason: string}[];
+    amendments: { field: string; reason: string }[];
     at: string;
   }[];
   contacts: {

@@ -1,5 +1,5 @@
 ---
-description: 'Lists each Delaware requirement row marked Built, the automated tests that check it, and the rows with no test or only part of one.'
+description: "Lists each Delaware requirement row marked Built, the automated tests that check it, and the rows with no test or only part of one."
 ---
 
 # Test map: Delaware rows marked Built to the tests that exercise them

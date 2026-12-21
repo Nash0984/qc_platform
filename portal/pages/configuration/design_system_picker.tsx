@@ -8,23 +8,23 @@
  * Data handled: none. It handles only the design choice.
  * Access: config:admin, checked by the server on save. The configuration page shows this section only to people who hold it.
  */
-import {useEffect, useState, type FormEvent} from 'react';
-import {Panel} from '@/components/app/bits';
+import { useEffect, useState, type FormEvent } from "react";
+import { Panel } from "@/components/app/bits";
 import {
   getDesignSystemPreview,
   prepareDesignSystem,
   previewDesignSystem,
   setSavedDesignSystem,
-} from '@/design-systems/apply';
-import {api, errText} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+} from "@/design-systems/apply";
+import { api, errText } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
 import {
   DESIGN_SYSTEMS,
   DESIGN_SYSTEMS_PATH,
   isDesignSystemId,
   type DesignSystemId,
   type DesignSystemSelection,
-} from '../../../shared/design_systems.js';
+} from "../../../shared/design_systems.js";
 
 export function DesignSystemPicker() {
   const selection = useApi<DesignSystemSelection>(DESIGN_SYSTEMS_PATH);
@@ -33,18 +33,20 @@ export function DesignSystemPicker() {
   );
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState<DesignSystemId | null>(null);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const current = selection.data;
   const active = current?.active;
   const chosen = preview ?? active;
   const previewing = !!chosen && chosen !== active;
-  const installed = current?.installed ?? ['qc-standard'];
-  const installedSystems = DESIGN_SYSTEMS.filter(system =>
+  const installed = current?.installed ?? ["qc-standard"];
+  const installedSystems = DESIGN_SYSTEMS.filter((system) =>
     installed.includes(system.id),
   );
-  const selectedSystem = installedSystems.find(system => system.id === chosen);
-  const savedSystem = DESIGN_SYSTEMS.find(system => system.id === active);
+  const selectedSystem = installedSystems.find(
+    (system) => system.id === chosen,
+  );
+  const savedSystem = DESIGN_SYSTEMS.find((system) => system.id === active);
 
   useEffect(() => {
     let current = true;
@@ -59,7 +61,7 @@ export function DesignSystemPicker() {
         .catch(() => {
           if (current)
             setError(
-              'The design could not be loaded. Choose another design or reload the page.',
+              "The design could not be loaded. Choose another design or reload the page.",
             );
         });
     }
@@ -72,18 +74,18 @@ export function DesignSystemPicker() {
     event.preventDefault();
     if (!chosen) return;
     setBusy(true);
-    setError('');
-    setMessage('');
+    setError("");
+    setMessage("");
     try {
       const savedSelection = await api<DesignSystemSelection>(
-        'PUT',
+        "PUT",
         DESIGN_SYSTEMS_PATH,
-        {id: chosen},
+        { id: chosen },
       );
       setSavedDesignSystem(savedSelection.active);
       selection.setData(savedSelection);
       setPreview(null);
-      setMessage('Design saved for this agency.');
+      setMessage("Design saved for this agency.");
     } catch (error) {
       setError(errText(error));
     } finally {
@@ -121,7 +123,7 @@ export function DesignSystemPicker() {
       {current && chosen && (
         <form
           className="grid max-w-prose gap-3"
-          onSubmit={event => void save(event)}
+          onSubmit={(event) => void save(event)}
         >
           {current.unavailable && (
             <p role="alert">
@@ -139,12 +141,12 @@ export function DesignSystemPicker() {
             <p className="font-semibold">
               {previewing
                 ? `Live preview: ${selectedSystem?.name}`
-                : `Saved for this agency: ${savedSystem?.name ?? 'QC Standard'}`}
+                : `Saved for this agency: ${savedSystem?.name ?? "QC Standard"}`}
             </p>
             <p className="mt-1 text-sm">
               {previewing
-                ? `Visit other staff pages in this tab to inspect the same design there. Public and sign-in pages keep the saved design. ${savedSystem?.name ?? 'QC Standard'} remains saved until you select Save for this agency.`
-                : 'Choose another package to preview the actual staff screens before saving.'}
+                ? `Visit other staff pages in this tab to inspect the same design there. Public and sign-in pages keep the saved design. ${savedSystem?.name ?? "QC Standard"} remains saved until you select Save for this agency.`
+                : "Choose another package to preview the actual staff screens before saving."}
             </p>
           </div>
           <label htmlFor="agency-design-system" className="font-semibold">
@@ -156,17 +158,17 @@ export function DesignSystemPicker() {
             className="usa-select mt-0"
             value={chosen}
             disabled={busy}
-            onChange={event => {
+            onChange={(event) => {
               const id = event.currentTarget.value;
               if (isDesignSystemId(id)) {
                 setPreview(id);
                 previewDesignSystem(id);
               }
-              setError('');
-              setMessage('');
+              setError("");
+              setMessage("");
             }}
           >
-            {installedSystems.map(system => (
+            {installedSystems.map((system) => (
               <option key={system.id} value={system.id}>
                 {system.name}
               </option>
@@ -179,7 +181,7 @@ export function DesignSystemPicker() {
             <div className="grid gap-1 text-sm text-muted-foreground">
               <p>License: {selectedSystem.licenseSummary}</p>
               <p>
-                Checked screens: {selectedSystem.verifiedSurfaces.join(', ')}.
+                Checked screens: {selectedSystem.verifiedSurfaces.join(", ")}.
               </p>
             </div>
           )}
@@ -220,7 +222,7 @@ export function DesignSystemPicker() {
               className="grid gap-2 sm:grid-cols-3"
               aria-label={`${selectedSystem.name} palette`}
             >
-              {selectedSystem.swatches.map(swatch => (
+              {selectedSystem.swatches.map((swatch) => (
                 <li
                   key={swatch.name}
                   className="flex items-center gap-2 text-sm"
@@ -228,7 +230,7 @@ export function DesignSystemPicker() {
                   <span
                     aria-hidden="true"
                     className="inline-block h-5 w-5 shrink-0 rounded-sm border border-border"
-                    style={{backgroundColor: swatch.color}}
+                    style={{ backgroundColor: swatch.color }}
                   />
                   <span>{swatch.name}</span>
                 </li>
@@ -237,7 +239,7 @@ export function DesignSystemPicker() {
           )}
           {selectedSystem && (
             <p className="text-sm text-muted-foreground">
-              Typography: {selectedSystem.bodyFont} body;{' '}
+              Typography: {selectedSystem.bodyFont} body;{" "}
               {selectedSystem.headingFont} headings.
             </p>
           )}
@@ -251,7 +253,7 @@ export function DesignSystemPicker() {
                 (!previewing && !current.unavailable)
               }
             >
-              {busy ? 'Saving…' : 'Save for this agency'}
+              {busy ? "Saving…" : "Save for this agency"}
             </button>
             {previewing && (
               <button
@@ -261,8 +263,8 @@ export function DesignSystemPicker() {
                 onClick={() => {
                   setPreview(null);
                   previewDesignSystem();
-                  setError('');
-                  setMessage('');
+                  setError("");
+                  setMessage("");
                 }}
               >
                 Cancel preview
@@ -273,9 +275,9 @@ export function DesignSystemPicker() {
             {message ||
               (previewing && !error
                 ? loaded === chosen
-                  ? 'Preview is ready. Continue navigating this staff application to inspect the selected design before saving.'
-                  : 'Loading the selected design package…'
-                : '')}
+                  ? "Preview is ready. Continue navigating this staff application to inspect the selected design before saving."
+                  : "Loading the selected design package…"
+                : "")}
           </p>
           {error && <p role="alert">{error}</p>}
         </form>

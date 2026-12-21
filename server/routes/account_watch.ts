@@ -9,10 +9,10 @@
  * Data handled: staff names, email addresses, roles, offices and dates of last use; notice text. No case data.
  * Access: access:notices to read (security manager, security auditor); access:review to acknowledge or decide (security manager). The service enforces both and refuses anything about the caller's own account.
  */
-import type {FastifyInstance, FastifyRequest} from 'fastify';
-import {z} from 'zod';
-import type {Principal} from '../policy/permissions.js';
-import type {AccountWatch} from '../domain/account_watch.js';
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { Principal } from "../policy/permissions.js";
+import type { AccountWatch } from "../domain/account_watch.js";
 
 export function registerAccountWatchRoutes(
   app: FastifyInstance,
@@ -21,38 +21,38 @@ export function registerAccountWatchRoutes(
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
-  const id = (req: FastifyRequest, k = 'id') =>
+  const id = (req: FastifyRequest, k = "id") =>
     (req.params as Record<string, string>)[k];
-  app.get('/api/security/notices', async req =>
+  app.get("/api/security/notices", async (req) =>
     d.watch.notices(
       await d.principalOf(req),
-      (req.query as {open?: string} | undefined)?.open === '1',
+      (req.query as { open?: string } | undefined)?.open === "1",
     ),
   );
-  app.post('/api/security/notices/:id/acknowledge', async req => {
+  app.post("/api/security/notices/:id/acknowledge", async (req) => {
     await d.watch.acknowledge(await d.principalOf(req), id(req));
-    return {ok: true};
+    return { ok: true };
   });
-  app.get('/api/access-reviews', async req =>
+  app.get("/api/access-reviews", async (req) =>
     d.watch.reviewList(await d.principalOf(req)),
   );
-  app.get('/api/access-reviews/:id', async req =>
+  app.get("/api/access-reviews/:id", async (req) =>
     d.watch.reviewItems(await d.principalOf(req), id(req)),
   );
-  app.post('/api/access-reviews/:id/accounts/:userId', async req => {
+  app.post("/api/access-reviews/:id/accounts/:userId", async (req) => {
     const b = z
       .object({
-        decision: z.enum(['keep', 'remove']),
+        decision: z.enum(["keep", "remove"]),
         note: z.string().trim().max(500).optional(),
       })
       .parse(req.body);
     await d.watch.decide(
       await d.principalOf(req),
       id(req),
-      id(req, 'userId'),
+      id(req, "userId"),
       b.decision,
       b.note || undefined,
     );
-    return {ok: true};
+    return { ok: true };
   });
 }

@@ -8,19 +8,19 @@
  * Data handled: none - passes queries through and stores nothing itself; connection strings come from the environment.
  * Access: the migration login makes qcp_owner and the group roles and holds qcp_owner only by SET ROLE (NIST AC-6); it refuses a role with extra rights. Otherwise the caller supplies the connection and it does not check roles.
  */
-import {PGlite} from '@electric-sql/pglite';
-import {vector} from '@electric-sql/pglite-pgvector';
-import pg from 'pg';
-import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
-import {activePracticeAgencyId} from '../practice/sandbox_context.js';
+import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
+import pg from "pg";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { activePracticeAgencyId } from "../practice/sandbox_context.js";
 
 /** What every query runner offers: the database itself and the transaction handed to a `transaction()` callback. */
 export interface Queryable {
   query<T = Record<string, unknown>>(
     sql: string,
     params?: unknown[],
-  ): Promise<{rows: T[]; affectedRows?: number}>;
+  ): Promise<{ rows: T[]; affectedRows?: number }>;
 }
 /** The one database surface the product codes against. PGlite (dev, tests) and node-postgres (Neon, RDS, Aurora) both provide it. */
 export interface Db extends Queryable {
@@ -34,61 +34,61 @@ export interface Db extends Queryable {
 
 /** The schema files, in order. Before launch the first file is the whole schema and is edited in place; every database is then rebuilt from it. After launch, changes go in new numbered files and an applied file is never edited. */
 const MIGRATIONS = [
-  'schema.sql',
-  '001_software_owner_review.sql',
-  '002_clerk_identity.sql',
-  '003_software_owner_role_grants.sql',
-  '004_second_look_training_runs.sql',
-  '005_second_look_training_fingerprints.sql',
-  '006_retire_unapproved_medicaid_example.sql',
-  '007_snap_payment_correction.sql',
-  '008_fns245_reporting.sql',
-  '009_benefits_mailroom.sql',
-  '009_case_evidence_review.sql',
-  '010_mailroom_neural_reading.sql',
-  '011_mailroom_filing_corrections.sql',
-  '012_case_eligibility_advice.sql',
-  '013_notification_delivery_audit.sql',
-  '014_agency_design_system.sql',
-  '015_shared_database_tenant_isolation.sql',
-  '016_white_label_agency_settings.sql',
-  '017_document_scan_lifecycle.sql',
-  '018_white_label_return_address.sql',
-  '019_public_glossary_versions.sql',
-  '020_remove_legacy_rule_import_metadata.sql',
-  '021_public_glossary_tenant_isolation.sql',
-  '022_transmittal_review_reservations.sql',
-  '023_regional_record_requests.sql',
-  '024_second_party_review.sql',
-  '025_sample_data_reset.sql',
-  '026_remove_sample_data_reset.sql',
-  '027_predictive_model_scopes.sql',
-  '028_predictive_publication_failures.sql',
-  '029_ai_governance_workspace.sql',
-  '030_ai_governance_alerts.sql',
-  '031_remove_clerk_identity.sql',
-  '032_visitor_practice.sql',
-  '033_pilot_impact_studies.sql',
-  '034_pilot_impact_assignment_attestations.sql',
-  '035_break_glass_one_open_request.sql',
-  '036_sign_in_failure_window.sql',
-  '037_benefit_amounts_in_cents.sql',
-  '038_background_job_leases.sql',
-  '039_audit_hash_algorithm.sql',
-  '040_practice_password_reset.sql',
-  '041_practice_sandbox.sql',
-  '042_practice_sandbox_epoch.sql',
-  '043_password_minimum_length.sql',
+  "schema.sql",
+  "001_software_owner_review.sql",
+  "002_clerk_identity.sql",
+  "003_software_owner_role_grants.sql",
+  "004_second_look_training_runs.sql",
+  "005_second_look_training_fingerprints.sql",
+  "006_retire_unapproved_medicaid_example.sql",
+  "007_snap_payment_correction.sql",
+  "008_fns245_reporting.sql",
+  "009_benefits_mailroom.sql",
+  "009_case_evidence_review.sql",
+  "010_mailroom_neural_reading.sql",
+  "011_mailroom_filing_corrections.sql",
+  "012_case_eligibility_advice.sql",
+  "013_notification_delivery_audit.sql",
+  "014_agency_design_system.sql",
+  "015_shared_database_tenant_isolation.sql",
+  "016_white_label_agency_settings.sql",
+  "017_document_scan_lifecycle.sql",
+  "018_white_label_return_address.sql",
+  "019_public_glossary_versions.sql",
+  "020_remove_legacy_rule_import_metadata.sql",
+  "021_public_glossary_tenant_isolation.sql",
+  "022_transmittal_review_reservations.sql",
+  "023_regional_record_requests.sql",
+  "024_second_party_review.sql",
+  "025_sample_data_reset.sql",
+  "026_remove_sample_data_reset.sql",
+  "027_predictive_model_scopes.sql",
+  "028_predictive_publication_failures.sql",
+  "029_ai_governance_workspace.sql",
+  "030_ai_governance_alerts.sql",
+  "031_remove_clerk_identity.sql",
+  "032_visitor_practice.sql",
+  "033_pilot_impact_studies.sql",
+  "034_pilot_impact_assignment_attestations.sql",
+  "035_break_glass_one_open_request.sql",
+  "036_sign_in_failure_window.sql",
+  "037_benefit_amounts_in_cents.sql",
+  "038_background_job_leases.sql",
+  "039_audit_hash_algorithm.sql",
+  "040_practice_password_reset.sql",
+  "041_practice_sandbox.sql",
+  "042_practice_sandbox_epoch.sql",
+  "043_password_minimum_length.sql",
 ];
 const migrationSql = (f: string) =>
-  readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
 /** SHA-256 of a migration file's text, recorded when the file runs. */
 export const migrationChecksum = (sql: string) =>
-  createHash('sha256').update(sql).digest('hex');
+  createHash("sha256").update(sql).digest("hex");
 /** A short fingerprint of every schema file. A test database copied from a template is reused only while this value is unchanged. */
 export const schemaChecksum = (): string =>
   migrationChecksum(
-    [ROLES, EXTENSIONS, ...MIGRATIONS.map(migrationSql)].join('\n'),
+    [ROLES, EXTENSIONS, ...MIGRATIONS.map(migrationSql)].join("\n"),
   );
 /**
  * Runs as the migration login before any schema file, because only a login with CREATEROLE may make a role.
@@ -149,9 +149,9 @@ BEGIN
 END $$;
 `;
 const TRACKING = [
-  'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())',
-  'ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT',
-].join(';\n');
+  "CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())",
+  "ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT",
+].join(";\n");
 
 /** Thrown when a migration file differs from the copy this database applied. The database and the code no longer describe the same schema. */
 export class MigrationChangedError extends Error {
@@ -159,9 +159,9 @@ export class MigrationChangedError extends Error {
     super(
       `The schema file ${file} has changed since this database ran it, so the database and the code no longer match. ` +
         'Before launch: rebuild this database from the current file (docs/DATABASE.md, "Rebuild a database"). ' +
-        'After launch: put the change back in the old file and add it as a new numbered file instead.',
+        "After launch: put the change back in the old file and add it as a new numbered file instead.",
     );
-    this.name = 'MigrationChangedError';
+    this.name = "MigrationChangedError";
   }
 }
 
@@ -170,7 +170,7 @@ interface MigrationRunner {
   query(
     sql: string,
     params?: unknown[],
-  ): Promise<{rows: Record<string, unknown>[]}>;
+  ): Promise<{ rows: Record<string, unknown>[] }>;
 }
 /**
  * Runs each schema file that has not run yet and records it with its checksum, so a file runs once.
@@ -180,11 +180,11 @@ interface MigrationRunner {
 async function migrate(c: MigrationRunner): Promise<void> {
   await c.exec(ROLES);
   await c.exec(EXTENSIONS);
-  await c.exec('SET ROLE qcp_owner');
+  await c.exec("SET ROLE qcp_owner");
   try {
     await runFiles(c);
   } finally {
-    await c.exec('RESET ROLE');
+    await c.exec("RESET ROLE");
   }
 }
 /**
@@ -194,7 +194,7 @@ async function migrate(c: MigrationRunner): Promise<void> {
  */
 export async function setOwnerRole(tx: Queryable): Promise<void> {
   const r = (
-    await tx.query<{login: string; can: boolean}>(
+    await tx.query<{ login: string; can: boolean }>(
       `SELECT current_user::text AS login,
               CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_owner')
                    THEN pg_has_role(current_user, 'qcp_owner', 'SET') ELSE false END AS can`,
@@ -202,16 +202,16 @@ export async function setOwnerRole(tx: Queryable): Promise<void> {
   ).rows[0];
   if (!r?.can)
     throw new Error(
-      `The login ${r?.login ?? 'in use'} may not take the qcp_owner role, so it cannot change agency settings. Run npm run db:migrate with this login first. If the roles already exist, ask the database administrator to run: GRANT qcp_owner TO ${r?.login ?? '<login>'} WITH INHERIT FALSE, SET TRUE;`,
+      `The login ${r?.login ?? "in use"} may not take the qcp_owner role, so it cannot change agency settings. Run npm run db:migrate with this login first. If the roles already exist, ask the database administrator to run: GRANT qcp_owner TO ${r?.login ?? "<login>"} WITH INHERIT FALSE, SET TRUE;`,
     );
-  await tx.query('SET LOCAL ROLE qcp_owner');
+  await tx.query("SET LOCAL ROLE qcp_owner");
 }
 /** Runs each schema file not run yet, as qcp_owner. */
 async function runFiles(c: MigrationRunner): Promise<void> {
   await c.exec(TRACKING);
   const done = new Map(
-    (await c.query('SELECT name, checksum FROM schema_migrations')).rows.map(
-      r => [r.name as string, r.checksum as string | null],
+    (await c.query("SELECT name, checksum FROM schema_migrations")).rows.map(
+      (r) => [r.name as string, r.checksum as string | null],
     ),
   );
   for (const f of MIGRATIONS) {
@@ -224,23 +224,23 @@ async function runFiles(c: MigrationRunner): Promise<void> {
           `database: ${f} was recorded before checksums existed; assuming it matches the current file.`,
         );
         await c.query(
-          'UPDATE schema_migrations SET checksum = $2 WHERE name = $1',
+          "UPDATE schema_migrations SET checksum = $2 WHERE name = $1",
           [f, sum],
         );
       } else if (recorded !== sum) throw new MigrationChangedError(f);
       continue;
     }
-    await c.exec('BEGIN');
+    await c.exec("BEGIN");
     try {
       await c.exec(sql);
       await c.query(
-        'INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)',
+        "INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)",
         [f, sum],
       );
-      await c.exec('COMMIT');
+      await c.exec("COMMIT");
     } catch (e) {
       // Closing is not needed here: `runMigrations` ends its pool after this throws, and `openLocalDb` closes the embedded database.
-      await rollbackAfter(e, () => c.exec('ROLLBACK'));
+      await rollbackAfter(e, () => c.exec("ROLLBACK"));
       throw e;
     }
   }
@@ -265,8 +265,8 @@ export async function rollbackAfter(
         if (report) report(failure);
         else
           console.error(
-            'database: ROLLBACK failed after another error:',
-            (failure as {code?: unknown} | null)?.code ??
+            "database: ROLLBACK failed after another error:",
+            (failure as { code?: unknown } | null)?.code ??
               (failure instanceof Error ? failure.name : typeof failure),
           );
       } catch {
@@ -281,7 +281,7 @@ function addCause(original: unknown, failure: unknown): boolean {
   if (!(original instanceof Error) || original.cause !== undefined)
     return false;
   try {
-    original.cause = new Error('The rollback after this error also failed.', {
+    original.cause = new Error("The rollback after this error also failed.", {
       cause: failure,
     });
     return true;
@@ -293,10 +293,10 @@ function addCause(original: unknown, failure: unknown): boolean {
 export class MigrationPendingError extends Error {
   constructor(readonly files: string[]) {
     super(
-      `The database schema is not up to date: ${files.join(', ')} has not run in this database. ` +
-        'Run npm run db:migrate with the migration login (DATABASE_URL_DIRECT), then start the server again.',
+      `The database schema is not up to date: ${files.join(", ")} has not run in this database. ` +
+        "Run npm run db:migrate with the migration login (DATABASE_URL_DIRECT), then start the server again.",
     );
-    this.name = 'MigrationPendingError';
+    this.name = "MigrationPendingError";
   }
 }
 
@@ -308,7 +308,7 @@ export async function checkMigrationsCurrent(c: {
   query(
     sql: string,
     params?: unknown[],
-  ): Promise<{rows: Record<string, unknown>[]}>;
+  ): Promise<{ rows: Record<string, unknown>[] }>;
 }): Promise<void> {
   const present = (
     await c.query(
@@ -318,7 +318,7 @@ export async function checkMigrationsCurrent(c: {
   const done = new Map<string, string | null>();
   if (present)
     for (const r of (
-      await c.query('SELECT name, checksum FROM schema_migrations')
+      await c.query("SELECT name, checksum FROM schema_migrations")
     ).rows)
       done.set(r.name as string, (r.checksum as string | null) ?? null);
   const pending: string[] = [];
@@ -341,7 +341,7 @@ const MIGRATION_LOCK = 7_261_026;
 export async function openLocalDb(dataDir?: string): Promise<PGlite> {
   // pgvector for the policy chat's meaning-based search (policy_chunks); a hosted Postgres needs the same extension installed.
   // Options go in one object: PGlite ignores a second argument when the first (dataDir) is undefined, so the extension would not load in memory.
-  const raw = new PGlite({dataDir, extensions: {vector}});
+  const raw = new PGlite({ dataDir, extensions: { vector } });
   try {
     await raw.waitReady;
     await migrate(raw);
@@ -364,18 +364,18 @@ function wrapLocalDb(raw: PGlite): PGlite {
     const practiceAgency = activePracticeAgencyId();
     if (!practiceAgency)
       return origQuery<T>(sql, params as never, options as never);
-    return origTransaction(async tx => {
+    return origTransaction(async (tx) => {
       await tx.query("SELECT set_config('qcp.practice_agency', $1, true)", [
         practiceAgency,
       ]);
       return tx.query<T>(sql, params as never, options as never);
     });
-  }) as PGlite['query'];
+  }) as PGlite["query"];
   raw.transaction = <T>(
-    fn: (tx: Parameters<Parameters<PGlite['transaction']>[0]>[0]) => Promise<T>,
+    fn: (tx: Parameters<Parameters<PGlite["transaction"]>[0]>[0]) => Promise<T>,
   ) => {
     const practiceAgency = activePracticeAgencyId();
-    return origTransaction(async tx => {
+    return origTransaction(async (tx) => {
       if (practiceAgency)
         await tx.query("SELECT set_config('qcp.practice_agency', $1, true)", [
           practiceAgency,
@@ -392,7 +392,7 @@ function wrapLocalDb(raw: PGlite): PGlite {
  * bigint (int8) as a number, and a date as UTC midnight rather than local midnight.
  */
 const types = {
-  getTypeParser(oid: number, format?: 'text' | 'binary') {
+  getTypeParser(oid: number, format?: "text" | "binary") {
     if (oid === 20) return (v: string) => Number(v);
     if (oid === 1082) return (v: string) => new Date(`${v}T00:00:00Z`);
     return pg.types.getTypeParser(oid, format);
@@ -410,9 +410,9 @@ export class PgDb implements Db {
     const practiceAgency = activePracticeAgencyId();
     if (!practiceAgency) {
       const r = await this.pool.query(sql, params);
-      return {rows: r.rows as T[], affectedRows: r.rowCount ?? 0};
+      return { rows: r.rows as T[], affectedRows: r.rowCount ?? 0 };
     }
-    return this.transaction(tx => tx.query<T>(sql, params));
+    return this.transaction((tx) => tx.query<T>(sql, params));
   }
   async exec(sql: string) {
     await this.pool.query(sql);
@@ -420,36 +420,36 @@ export class PgDb implements Db {
   async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
     const practiceAgency = activePracticeAgencyId();
     const c = await this.pool.connect();
-    c.on('error', ignoreClientError);
+    c.on("error", ignoreClientError);
     const tx: Queryable = {
       async query<R = Record<string, unknown>>(
         sql: string,
         params: unknown[] = [],
       ) {
         const r = await c.query(sql, params);
-        return {rows: r.rows as R[], affectedRows: r.rowCount ?? 0};
+        return { rows: r.rows as R[], affectedRows: r.rowCount ?? 0 };
       },
     };
     // A connection whose ROLLBACK failed may still hold the open transaction, so it is closed instead of going back to the pool (node-postgres: release(true) destroys the client).
     let discard = false;
     try {
-      await c.query('BEGIN');
+      await c.query("BEGIN");
       if (practiceAgency)
         await c.query("SELECT set_config('qcp.practice_agency', $1, true)", [
           practiceAgency,
         ]);
       const out = await fn(tx);
-      await c.query('COMMIT');
+      await c.query("COMMIT");
       return out;
     } catch (e) {
       discard = await rollbackAfter(
         e,
-        () => c.query('ROLLBACK'),
-        f => this.onRollbackFailure?.(f),
+        () => c.query("ROLLBACK"),
+        (f) => this.onRollbackFailure?.(f),
       );
       throw e;
     } finally {
-      c.off('error', ignoreClientError);
+      c.off("error", ignoreClientError);
       c.release(discard);
     }
   }
@@ -481,8 +481,8 @@ const newPool = (url: string, max: number): pg.Pool => {
     types,
   });
   // An idle connection dropped by the host must not crash the server; the pool replaces it.
-  pool.on('error', e =>
-    console.error('database pool: idle connection error:', e.message),
+  pool.on("error", (e) =>
+    console.error("database pool: idle connection error:", e.message),
   );
   return pool;
 };
@@ -497,19 +497,19 @@ function ignoreClientError(): void {}
 export async function runMigrations(migrationUrl: string): Promise<void> {
   const migrator = newPool(migrationUrl, 1);
   const c = await migrator.connect();
-  c.on('error', ignoreClientError);
+  c.on("error", ignoreClientError);
   try {
-    await c.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
+    await c.query("SELECT pg_advisory_lock($1)", [MIGRATION_LOCK]);
     try {
       await migrate({
-        exec: sql => c.query(sql),
+        exec: (sql) => c.query(sql),
         query: (sql, params) => c.query(sql, params),
       });
     } finally {
-      await c.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK]);
+      await c.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK]);
     }
   } finally {
-    c.off('error', ignoreClientError);
+    c.off("error", ignoreClientError);
     c.release();
     await migrator.end();
   }
@@ -541,16 +541,16 @@ export async function openPgDb(o: PgOptions): Promise<Db> {
  */
 export async function openDbFromEnv(
   env: NodeJS.ProcessEnv = process.env,
-  o: {production?: boolean} = {},
+  o: { production?: boolean } = {},
 ): Promise<Db> {
   if (env.DATABASE_URL)
     return openPgDb({
       url: env.DATABASE_URL,
       migrationUrl: env.DATABASE_URL_DIRECT,
       max: env.DATABASE_POOL_MAX ? Number(env.DATABASE_POOL_MAX) : undefined,
-      production: o.production ?? env.NODE_ENV === 'production',
+      production: o.production ?? env.NODE_ENV === "production",
     });
-  return openLocalDb(env.QCP_DB_DIR ?? 'data/pgdata');
+  return openLocalDb(env.QCP_DB_DIR ?? "data/pgdata");
 }
 
 export async function q<T = Record<string, unknown>>(

@@ -9,20 +9,20 @@
  * Data handled: the administrator's or security manager's name and email address; an initial password stored only as a hash. The CLI requires --password-from-env and never prints credentials.
  * Access: trusted operator only; creates the first role holding user:admin or the security manager for HG-14. Uses the server's database and data key; not exposed over the network.
  */
-import {randomBytes} from 'node:crypto';
+import { randomBytes } from "node:crypto";
 import {
   loadStateConfig,
   roleName,
   type AgencyConfig,
-} from '../server/config.js';
-import {openDbFromEnv, type Queryable} from '../server/db/client.js';
-import {bindAgency} from '../server/db/agency.js';
-import {loadDataKey} from '../server/auth/crypto.js';
-import {Audit} from '../server/audit/chain.js';
-import {AuthService} from '../server/auth/service.js';
-import {resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {z} from 'zod';
+} from "../server/config.js";
+import { openDbFromEnv, type Queryable } from "../server/db/client.js";
+import { bindAgency } from "../server/db/agency.js";
+import { loadDataKey } from "../server/auth/crypto.js";
+import { Audit } from "../server/audit/chain.js";
+import { AuthService } from "../server/auth/service.js";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
 
 /** Operator-supplied values are validated before any database work or account write. */
 const firstAccountInput = z.object({
@@ -37,8 +37,8 @@ export async function usersInAgency(
   agencyId: string,
 ): Promise<number> {
   const r = (
-    await db.query<{n: number}>(
-      'SELECT COUNT(*)::int AS n FROM users WHERE agency_id = $1',
+    await db.query<{ n: number }>(
+      "SELECT COUNT(*)::int AS n FROM users WHERE agency_id = $1",
       [agencyId],
     )
   ).rows[0];
@@ -52,7 +52,7 @@ export async function activeHoldersInAgency(
   roles: string[],
 ): Promise<number> {
   const r = (
-    await db.query<{n: number}>(
+    await db.query<{ n: number }>(
       "SELECT COUNT(DISTINCT u.id)::int AS n FROM users u JOIN user_roles ur ON ur.user_id = u.id WHERE u.agency_id = $1 AND u.status = 'active' AND ur.role_id = ANY($2)",
       [agencyId, roles],
     )
@@ -82,19 +82,19 @@ interface CreatedAccountWithSuppliedPassword {
 export function createFirstAccount(
   cfg: AgencyConfig,
   auth: AuthService,
-  a: {email: string; name: string; securityManager: boolean},
+  a: { email: string; name: string; securityManager: boolean },
   initialPassword: string,
 ): Promise<CreatedAccountWithSuppliedPassword | CreateAccountRefusal>;
 export function createFirstAccount(
   cfg: AgencyConfig,
   auth: AuthService,
-  a: {email: string; name: string; securityManager: boolean},
+  a: { email: string; name: string; securityManager: boolean },
   initialPassword?: undefined,
 ): Promise<CreatedAccountWithGeneratedPassword | CreateAccountRefusal>;
 export async function createFirstAccount(
   cfg: AgencyConfig,
   auth: AuthService,
-  a: {email: string; name: string; securityManager: boolean},
+  a: { email: string; name: string; securityManager: boolean },
   initialPassword?: string,
 ): Promise<
   | CreatedAccountWithGeneratedPassword
@@ -103,13 +103,13 @@ export async function createFirstAccount(
 > {
   a = firstAccountInput.parse(a);
   const adminRoles = Object.entries(cfg.roles)
-    .filter(([, def]) => def.permissions.includes('user:admin'))
+    .filter(([, def]) => def.permissions.includes("user:admin"))
     .map(([id]) => id);
   const role = a.securityManager
-    ? auth.policy.gate('HG-14').requiredRole
+    ? auth.policy.gate("HG-14").requiredRole
     : adminRoles[0];
   const guard = async (tx: Queryable) => {
-    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
       `create_admin:${cfg.agencyId}`,
     ]);
     // Each role is made only while nobody active holds it, so the script also recovers an agency whose holders were all turned off.
@@ -125,7 +125,7 @@ export async function createFirstAccount(
           : `Refusing: agency ${cfg.agencyId} already has ${n} active ${roleName(cfg, role)} accounts. Make more administrators on the Accounts page, where a second person approves the role.`,
       );
   };
-  const password = initialPassword ?? randomBytes(18).toString('base64url');
+  const password = initialPassword ?? randomBytes(18).toString("base64url");
   try {
     await auth.createUser({
       email: a.email,
@@ -134,38 +134,38 @@ export async function createFirstAccount(
       roles: [role],
       mustChange: true,
       guard,
-      auditVia: 'create_admin',
+      auditVia: "create_admin",
     });
   } catch (e) {
-    if (e instanceof Refused) return {refused: e.message};
+    if (e instanceof Refused) return { refused: e.message };
     throw e;
   }
   // A caller supplying a secret gets only the non-sensitive result. In
   // particular, the environment-backed CLI cannot accidentally log it.
-  return initialPassword !== undefined ? {role} : {password, role};
+  return initialPassword !== undefined ? { role } : { password, role };
 }
 
 // Run only when started as a script, not when a test imports it. fileURLToPath decodes spaces and other escaped characters in the path.
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
+if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? "")) {
   const arg = (name: string) => {
     const i = process.argv.indexOf(`--${name}`);
     return i > 0 ? process.argv[i + 1] : undefined;
   };
-  const email = arg('email'),
-    name = arg('name');
+  const email = arg("email"),
+    name = arg("name");
   if (!email || !name) {
     console.error(
       'usage: npm run admin:create -- --email <address> --name "<full name>" --password-from-env [--security-manager]',
     );
     process.exit(2);
   }
-  const fromEnv = process.argv.includes('--password-from-env');
+  const fromEnv = process.argv.includes("--password-from-env");
   const initialPassword = fromEnv
     ? process.env.QCP_OWNER_INITIAL_PASSWORD
     : undefined;
   if (!fromEnv || !initialPassword) {
     console.error(
-      'Use --password-from-env with the QCP_OWNER_INITIAL_PASSWORD secret. No account was created.',
+      "Use --password-from-env with the QCP_OWNER_INITIAL_PASSWORD secret. No account was created.",
     );
     process.exit(2);
   }
@@ -173,13 +173,13 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const input = firstAccountInput.parse({
     email,
     name,
-    securityManager: process.argv.includes('--security-manager'),
+    securityManager: process.argv.includes("--security-manager"),
   });
   const cfg = loadStateConfig();
   const db = await openDbFromEnv();
   try {
     // The first administrator may be made with the migration login on a new database; the server itself must use the app login afterwards.
-    await bindAgency(db, cfg.agencyId, {allowMigrationLogin: true});
+    await bindAgency(db, cfg.agencyId, { allowMigrationLogin: true });
     const auth = new AuthService(
       db,
       cfg,
@@ -187,7 +187,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       loadDataKey(cfg.environment),
     );
     const r = await createFirstAccount(cfg, auth, input, initialPassword);
-    if ('refused' in r) {
+    if ("refused" in r) {
       console.error(r.refused);
       process.exitCode = 1;
     } else

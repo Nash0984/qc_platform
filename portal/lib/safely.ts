@@ -7,10 +7,10 @@
  * @remarks Data handled: the text of an error the server or browser raised; no case data is added.
  * Access: browser code; the message is the one the API already returns to the signed-in person.
  */
-import {toast} from 'sonner';
+import { toast } from "sonner";
 
 /** What the person sees when a failure carries no message of its own. */
-const FALLBACK = 'Something went wrong. Try again.';
+const FALLBACK = "Something went wrong. Try again.";
 
 /** The text to show for a failure: its own message when it has one. */
 export const failureText = (e: unknown): string =>

@@ -8,20 +8,20 @@
  * Data handled: work contact names, phone numbers and email addresses the agency approved; no household data.
  * Access: any signed-in user; the server returns only the help for that user's own roles.
  */
-import {useEffect, useState} from 'react';
-import {LifeBuoy, Mail, MessageSquare, Phone} from 'lucide-react';
+import { useEffect, useState } from "react";
+import { LifeBuoy, Mail, MessageSquare, Phone } from "lucide-react";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from '@/components/ui/sheet';
-import {S} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+} from "@/components/ui/sheet";
+import { S } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
 
 interface Help {
-  source: 'approved' | 'default';
+  source: "approved" | "default";
   contacts: {
     name: string;
     phone?: string;
@@ -33,17 +33,17 @@ interface Help {
   policyChat: boolean;
 }
 
-const EVENT = 'qcp:help';
+const EVENT = "qcp:help";
 /** Opens the help panel from anywhere on the page. */
 export const openHelp = () => window.dispatchEvent(new Event(EVENT));
 
 /** A button that opens the help panel. */
-export function HelpButton({className}: {className?: string}) {
+export function HelpButton({ className }: { className?: string }) {
   return (
     <button
       type="button"
       onClick={openHelp}
-      className={className ?? 'usa-button usa-button--unstyled'}
+      className={className ?? "usa-button usa-button--unstyled"}
     >
       <LifeBuoy className="mr-1 inline h-4 w-4" aria-hidden="true" />
       Help and contacts
@@ -58,7 +58,7 @@ export function HelpDrawer() {
     window.addEventListener(EVENT, on);
     return () => window.removeEventListener(EVENT, on);
   }, []);
-  const {data, error} = useApi<Help>(open ? '/api/help/me' : null, [open]);
+  const { data, error } = useApi<Help>(open ? "/api/help/me" : null, [open]);
   const b = S.pub?.brand;
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -69,8 +69,8 @@ export function HelpDrawer() {
         </SheetHeader>
         {error && (
           <p className="mt-4 text-sm">
-            Help could not load. Try again, or call{' '}
-            {b?.helpPhone ?? 'your supervisor'}.
+            Help could not load. Try again, or call{" "}
+            {b?.helpPhone ?? "your supervisor"}.
           </p>
         )}
         {data && (
@@ -95,7 +95,7 @@ export function HelpDrawer() {
                 </p>
               )}
               <ul className="flex flex-col gap-3">
-                {data.contacts.map(c => (
+                {data.contacts.map((c) => (
                   <li key={c.name} className="rounded border p-3">
                     <p className="font-medium">{c.name}</p>
                     {c.phone && (
@@ -145,7 +145,7 @@ export function HelpDrawer() {
                   They can help with
                 </h3>
                 <ul className="list-disc pl-5">
-                  {data.topics.map(t => (
+                  {data.topics.map((t) => (
                     <li key={t}>{t}</li>
                   ))}
                 </ul>
@@ -173,7 +173,7 @@ export function HelpDrawer() {
                 </p>
               </section>
             )}
-            {data.source === 'default' && (
+            {data.source === "default" && (
               <p className="text-xs text-muted-foreground">
                 These are the standard contacts. Your agency has not added its
                 own yet.

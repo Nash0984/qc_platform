@@ -7,8 +7,8 @@
  * @remarks Data handled: aggregate counts and model references only.
  * Access: shown to authorized model trainers; settings routes enforce decisions.
  */
-import type {ElementTrainingResult} from '@/lib/predictive_contracts';
-import {Button} from '@/components/ui/button';
+import type { ElementTrainingResult } from "@/lib/predictive_contracts";
+import { Button } from "@/components/ui/button";
 
 export interface CandidateReview {
   id: string;
@@ -37,22 +37,22 @@ export function ElementTrainingResults({
         attributed from whole-case amounts.
       </p>
       <ul className="divide-y">
-        {results.map(r => (
+        {results.map((r) => (
           <li key={r.code} className="py-3 space-y-2 text-sm">
             <h3 className="font-semibold">
               {r.code} · {r.name}
             </h3>
             <p>
-              {r.status === 'no_result'
-                ? 'No candidate'
-                : r.status === 'evidence_failed'
-                  ? 'Candidate verification failed; not active'
-                  : 'Candidate; not active'}
+              {r.status === "no_result"
+                ? "No candidate"
+                : r.status === "evidence_failed"
+                  ? "Candidate verification failed; not active"
+                  : "Candidate; not active"}
               : {r.reason}
             </p>
             <p>
               Training errors: {r.nTrain}. Validation errors: {r.nValidation}.
-              Untouched evaluation: {r.nEvaluationErrors} errors /{' '}
+              Untouched evaluation: {r.nEvaluationErrors} errors /{" "}
               {r.nEvaluation} reviews.
             </p>
             <p>
@@ -61,9 +61,9 @@ export function ElementTrainingResults({
             </p>
             {r.evaluation && (
               <p>
-                Evaluation: {r.evaluation.confusion.truePositive} true flags,{' '}
-                {r.evaluation.confusion.falsePositive} false flags,{' '}
-                {r.evaluation.confusion.falseNegative} missed errors,{' '}
+                Evaluation: {r.evaluation.confusion.truePositive} true flags,{" "}
+                {r.evaluation.confusion.falsePositive} false flags,{" "}
+                {r.evaluation.confusion.falseNegative} missed errors,{" "}
                 {r.evaluation.nUnavailable} unscorable reviews.
               </p>
             )}

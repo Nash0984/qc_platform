@@ -9,13 +9,13 @@
  * Data handled: generated test households only; no real data.
  * Access: none - pure computation.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {calc, testParams, type Inputs} from './support.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { calc, testParams, type Inputs } from "./support.js";
 import {
   secondLookFeatures,
   FEATURE_NAMES,
-} from '../server/domain/second_look_features.js';
+} from "../server/domain/second_look_features.js";
 
 const P = testParams();
 /** Small seeded generator so a failure can be replayed. */
@@ -66,37 +66,37 @@ test(`stress: ${N} random households keep the computation's invariants`, () => {
     if (!c.elig) assert.equal(c.allot, 0, `ineligible pays nothing ${tag}`);
     for (const n of Object.keys(c.L))
       assert.ok(Number.isFinite(c.L[+n]), `line ${n} is finite ${tag}`);
-    const f = secondLookFeatures({ew: i, result: c, cert: {}});
+    const f = secondLookFeatures({ ew: i, result: c, cert: {} });
     for (const n of FEATURE_NAMES)
       if (f[n].ok) assert.ok(Number.isFinite(f[n].value), `${n} finite ${tag}`);
   }
 });
 
-test('stress: more earned income never raises the allotment, and more rent never lowers it (same household otherwise)', () => {
+test("stress: more earned income never raises the allotment, and more rent never lowers it (same household otherwise)", () => {
   const r = rng(7);
   for (let k = 0; k < 5000; k++) {
     const i = gen(r);
     const bump = 1 + Math.floor(r() * 50000);
     assert.ok(
-      calc({...i, earned: i.earned + bump}, P).allot <= calc(i, P).allot,
+      calc({ ...i, earned: i.earned + bump }, P).allot <= calc(i, P).allot,
       `earned monotone ${JSON.stringify(i)} +${bump}`,
     );
     assert.ok(
-      calc({...i, rent: i.rent + bump}, P).allot >= calc(i, P).allot,
+      calc({ ...i, rent: i.rent + bump }, P).allot >= calc(i, P).allot,
       `rent monotone ${JSON.stringify(i)} +${bump}`,
     );
   }
 });
 
-test('stress: hostile inputs fail closed: no benefit paid on bad figures, and the dependent features are unavailable', () => {
+test("stress: hostile inputs fail closed: no benefit paid on bad figures, and the dependent features are unavailable", () => {
   const bad: Partial<Inputs>[] = [
-    {hh: 0},
-    {hh: -3},
-    {hh: 1.5},
-    {earned: -1},
-    {rent: NaN},
-    {util: Infinity},
-    {earned: NaN},
+    { hh: 0 },
+    { hh: -3 },
+    { hh: 1.5 },
+    { earned: -1 },
+    { rent: NaN },
+    { util: Infinity },
+    { earned: NaN },
   ];
   for (const o of bad) {
     const i = {
@@ -135,17 +135,17 @@ test('stress: hostile inputs fail closed: no benefit paid on bad figures, and th
       );
       assert.ok(Number.isFinite(paid!), `finite for ${JSON.stringify(o)}`);
       assert.ok(
-        paid! <= Math.max(clean.allot, calc({...i, hh: 1}, P).allot, 0) + 0,
+        paid! <= Math.max(clean.allot, calc({ ...i, hh: 1 }, P).allot, 0) + 0,
         `no extra benefit from bad figure ${JSON.stringify(o)}`,
       );
-      const f = secondLookFeatures({ew: i, result, cert});
+      const f = secondLookFeatures({ ew: i, result, cert });
       const dependent =
         o.hh !== undefined
-          ? ['HH_size_n', 'earned_by_hh_size', 'percent_abawd']
+          ? ["HH_size_n", "earned_by_hh_size", "percent_abawd"]
           : o.earned !== undefined
-            ? ['earned_by_hh_size']
+            ? ["earned_by_hh_size"]
             : o.rent !== undefined || o.util !== undefined
-              ? ['shelter_expenses_by_hh_size']
+              ? ["shelter_expenses_by_hh_size"]
               : [];
       for (const n of dependent as (typeof FEATURE_NAMES)[number][])
         assert.equal(
@@ -157,7 +157,7 @@ test('stress: hostile inputs fail closed: no benefit paid on bad figures, and th
   }
 });
 
-test('stress: with a full certified record, every available feature is finite and the household size band is always defined', () => {
+test("stress: with a full certified record, every available feature is finite and the household size band is always defined", () => {
   const r = rng(99);
   for (let k = 0; k < 5000; k++) {
     const i = gen(r);
@@ -168,7 +168,7 @@ test('stress: with a full certified record, every available feature is finite an
       cert: {
         monthsSinceCert: Math.floor(r() * 36),
         expedited: r() < 0.2,
-        memberAbawd: Array.from({length: i.hh}, () => r() < 0.3),
+        memberAbawd: Array.from({ length: i.hh }, () => r() < 0.3),
         married: r() < 0.4,
         children: r() < 0.5,
         bbce: r() < 0.5,

@@ -35,22 +35,22 @@ export interface MenuBlock {
   group: string | null;
   items: MenuEntry[];
   /** Only "More": the registry groups, as sub-headings. */
-  subgroups?: {group: string; items: MenuEntry[]}[];
+  subgroups?: { group: string; items: MenuEntry[] }[];
 }
 
 /** Title of the block that holds every page that is not a main task. */
-export const MORE_GROUP = 'More';
+export const MORE_GROUP = "More";
 /** Title of the block for software-owner pages. */
-export const OWNER_GROUP = 'Owner workspace';
+export const OWNER_GROUP = "Owner workspace";
 
 const OWNER_PAGES = new Set([
-  'accounts',
-  'audit',
-  'access',
-  'security-notices',
-  'access-reviews',
-  'emergency',
-  'ops',
+  "accounts",
+  "audit",
+  "access",
+  "security-notices",
+  "access-reviews",
+  "emergency",
+  "ops",
 ]);
 
 /** Menu badge counts by page key. */
@@ -69,11 +69,11 @@ const badgeFor = (
 
 /** True when the route is the page `to`, or a page inside it. */
 export const isActivePath = (to: string, route: string): boolean =>
-  to === '/'
-    ? route === '/'
+  to === "/"
+    ? route === "/"
     : route === to ||
-      route.startsWith(to + '/') ||
-      (to === '/cases' && route.startsWith('/case/'));
+      route.startsWith(to + "/") ||
+      (to === "/cases" && route.startsWith("/case/"));
 
 /**
  * The menu: the pages the server says this user may open.
@@ -86,8 +86,8 @@ export function menuBlocks(input: {
   softwareOwner?: boolean;
   counts: Record<string, number>;
 }): MenuBlock[] {
-  const {pages, menu, counts} = input;
-  const entries: {entry: MenuEntry; owner: boolean}[] = [];
+  const { pages, menu, counts } = input;
+  const entries: { entry: MenuEntry; owner: boolean }[] = [];
   for (const p of pages) {
     if (!p.group) continue;
     const owner = input.softwareOwner === true && OWNER_PAGES.has(p.key);
@@ -95,8 +95,8 @@ export function menuBlocks(input: {
       owner,
       entry: {
         key: p.key,
-        to: '/' + p.key,
-        label: p.key === 'manual' ? 'Living policy manual' : p.label,
+        to: "/" + p.key,
+        label: p.key === "manual" ? "Living policy manual" : p.label,
         group: owner ? OWNER_GROUP : p.group,
         badge: badgeFor(p.key, counts),
       },
@@ -104,43 +104,43 @@ export function menuBlocks(input: {
   }
 
   const add = (blocks: MenuBlock[], entry: MenuEntry) => {
-    let b = blocks.find(x => x.group === entry.group);
-    if (!b) blocks.push((b = {group: entry.group, items: []}));
+    let b = blocks.find((x) => x.group === entry.group);
+    if (!b) blocks.push((b = { group: entry.group, items: [] }));
     b.items.push(entry);
   };
 
   if (!menu) {
     const out: MenuBlock[] = [];
-    for (const {entry} of entries) add(out, entry);
+    for (const { entry } of entries) add(out, entry);
     return out;
   }
 
   const taken = new Set<string>();
   const main: MenuEntry[] = [];
-  const home = entries.find(e => e.entry.key === '' && !e.owner);
+  const home = entries.find((e) => e.entry.key === "" && !e.owner);
   if (home) {
     main.push(home.entry);
-    taken.add('');
+    taken.add("");
   }
   for (const key of menu.main) {
-    const found = entries.find(e => e.entry.key === key && !e.owner);
+    const found = entries.find((e) => e.entry.key === key && !e.owner);
     if (!found || taken.has(key)) continue;
     taken.add(key);
     main.push(found.entry);
   }
 
   const owner: MenuBlock[] = [];
-  const more: MenuBlock = {group: MORE_GROUP, items: [], subgroups: []};
-  for (const {entry, owner: isOwnerPage} of entries) {
+  const more: MenuBlock = { group: MORE_GROUP, items: [], subgroups: [] };
+  for (const { entry, owner: isOwnerPage } of entries) {
     if (isOwnerPage) add(owner, entry);
     else if (!taken.has(entry.key)) {
-      let sub = more.subgroups!.find(s => s.group === entry.group);
-      if (!sub) more.subgroups!.push((sub = {group: entry.group, items: []}));
+      let sub = more.subgroups!.find((s) => s.group === entry.group);
+      if (!sub) more.subgroups!.push((sub = { group: entry.group, items: [] }));
       sub.items.push(entry);
     }
   }
   return [
-    ...(main.length ? [{group: null, items: main}] : []),
+    ...(main.length ? [{ group: null, items: main }] : []),
     ...owner,
     ...(more.subgroups!.length ? [more] : []),
   ];
@@ -149,17 +149,17 @@ export function menuBlocks(input: {
 /** Every entry of a block, in the order the menu shows them. */
 export const blockEntries = (block: MenuBlock): MenuEntry[] => [
   ...block.items,
-  ...(block.subgroups ?? []).flatMap(s => s.items),
+  ...(block.subgroups ?? []).flatMap((s) => s.items),
 ];
 
 /** The first menu entry that is, or contains, the route, and the block that holds it. */
 export function activeEntry(
   blocks: readonly MenuBlock[],
   route: string,
-): {block: MenuBlock; entry: MenuEntry} | undefined {
+): { block: MenuBlock; entry: MenuEntry } | undefined {
   for (const block of blocks) {
-    const entry = blockEntries(block).find(e => isActivePath(e.to, route));
-    if (entry) return {block, entry};
+    const entry = blockEntries(block).find((e) => isActivePath(e.to, route));
+    if (entry) return { block, entry };
   }
   return undefined;
 }

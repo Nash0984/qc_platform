@@ -8,4 +8,4 @@
  * Data handled: role identifiers only.
  * Access: ownership is granted only by the trusted operator bootstrap, never by signup, provider groups or an account-management API.
  */
-export const SOFTWARE_OWNER_ROLE = 'software_owner';
+export const SOFTWARE_OWNER_ROLE = "software_owner";

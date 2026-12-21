@@ -220,7 +220,7 @@
       "portal/pages/second_look_list.tsx:1001"
     ]
   },
-  "hexInTsx": {"count": 0},
-  "namedPaletteClass": {"count": 0},
-  "colorLiteralInCss": {"count": 0}
+  "hexInTsx": { "count": 0 },
+  "namedPaletteClass": { "count": 0 },
+  "colorLiteralInCss": { "count": 0 }
 }

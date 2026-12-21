@@ -9,46 +9,46 @@
  * Data handled: none - an empty embedded database in a temporary folder that the test deletes.
  * Access: none - pure computation on a throwaway database.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync, readFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {PGlite} from '@electric-sql/pglite';
-import {vector} from '@electric-sql/pglite-pgvector';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
 import {
   openLocalDb,
   migrationChecksum,
   checkMigrationsCurrent,
   MigrationChangedError,
   MigrationPendingError,
-} from '../server/db/client.js';
+} from "../server/db/client.js";
 
 const baseline = migrationChecksum(
-  readFileSync(new URL('../server/db/schema.sql', import.meta.url), 'utf8'),
+  readFileSync(new URL("../server/db/schema.sql", import.meta.url), "utf8"),
 );
 async function withDir(fn: (dir: string) => Promise<void>) {
-  const dir = mkdtempSync(join(tmpdir(), 'qcp-migrate-'));
+  const dir = mkdtempSync(join(tmpdir(), "qcp-migrate-"));
   try {
     await fn(dir);
   } finally {
-    rmSync(dir, {recursive: true, force: true});
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
-test('a new database records the baseline once, with its checksum, and a second start runs nothing', async () =>
-  withDir(async dir => {
+test("a new database records the baseline once, with its checksum, and a second start runs nothing", async () =>
+  withDir(async (dir) => {
     const db = await openLocalDb(dir);
-    const {rows} = await db.query<{name: string; checksum: string}>(
+    const { rows } = await db.query<{ name: string; checksum: string }>(
       "SELECT name, checksum FROM schema_migrations WHERE name = 'schema.sql'",
     );
-    assert.deepEqual(rows, [{name: 'schema.sql', checksum: baseline}]);
-    const files = (await db.query('SELECT 1 FROM schema_migrations')).rows
+    assert.deepEqual(rows, [{ name: "schema.sql", checksum: baseline }]);
+    const files = (await db.query("SELECT 1 FROM schema_migrations")).rows
       .length;
     await db.close();
     const again = await openLocalDb(dir); // a second start runs nothing and still matches
     assert.equal(
-      (await again.query('SELECT 1 FROM schema_migrations')).rows.length,
+      (await again.query("SELECT 1 FROM schema_migrations")).rows.length,
       files,
     );
     const retired = await again.query(
@@ -69,16 +69,16 @@ test('a new database records the baseline once, with its checksum, and a second 
     await again.close();
   }));
 
-test('when recording a migration fails, its schema and data changes roll back and the next start can retry', async () =>
-  withDir(async dir => {
-    const migration = '013_notification_delivery_audit.sql';
+test("when recording a migration fails, its schema and data changes roll back and the next start can retry", async () =>
+  withDir(async (dir) => {
+    const migration = "013_notification_delivery_audit.sql";
     const db = await openLocalDb(dir);
     try {
       // Recreate the preceding schema in this disposable database.
       await db.exec(
-        'ALTER TABLE notification_messages DROP COLUMN delivery_audit_pending',
+        "ALTER TABLE notification_messages DROP COLUMN delivery_audit_pending",
       );
-      await db.query('DELETE FROM schema_migrations WHERE name=$1', [
+      await db.query("DELETE FROM schema_migrations WHERE name=$1", [
         migration,
       ]);
       await db.exec(`
@@ -97,7 +97,7 @@ test('when recording a migration fails, its schema and data changes roll back an
     }
     await assert.rejects(openLocalDb(dir), /test migration ledger failure/);
 
-    const interrupted = new PGlite({dataDir: dir, extensions: {vector}});
+    const interrupted = new PGlite({ dataDir: dir, extensions: { vector } });
     try {
       assert.equal(
         (
@@ -109,21 +109,21 @@ test('when recording a migration fails, its schema and data changes roll back an
         0,
       );
       assert.deepEqual(
-        (await interrupted.query('SELECT status FROM notification_messages'))
+        (await interrupted.query("SELECT status FROM notification_messages"))
           .rows,
-        [{status: 'scheduled'}],
+        [{ status: "scheduled" }],
       );
       assert.equal(
         (
           await interrupted.query(
-            'SELECT 1 FROM schema_migrations WHERE name=$1',
+            "SELECT 1 FROM schema_migrations WHERE name=$1",
             [migration],
           )
         ).rows.length,
         0,
       );
       await interrupted.exec(
-        'DROP TRIGGER refuse_migration_entry ON schema_migrations',
+        "DROP TRIGGER refuse_migration_entry ON schema_migrations",
       );
     } finally {
       await interrupted.close();
@@ -134,13 +134,13 @@ test('when recording a migration fails, its schema and data changes roll back an
       assert.deepEqual(
         (
           await recovered.query(
-            'SELECT status, provider_ref, delivery_audit_pending FROM notification_messages',
+            "SELECT status, provider_ref, delivery_audit_pending FROM notification_messages",
           )
         ).rows,
         [
           {
-            status: 'sent',
-            provider_ref: 'confirmed-1',
+            status: "sent",
+            provider_ref: "confirmed-1",
             delivery_audit_pending: true,
           },
         ],
@@ -150,20 +150,20 @@ test('when recording a migration fails, its schema and data changes roll back an
     }
   }));
 
-test('retiring Clerk revokes only its sessions and preserves QC accounts, owner role and authenticators', async () =>
-  withDir(async dir => {
+test("retiring Clerk revokes only its sessions and preserves QC accounts, owner role and authenticators", async () =>
+  withDir(async (dir) => {
     const db = await openLocalDb(dir);
-    const retirement = '031_remove_clerk_identity.sql';
+    const retirement = "031_remove_clerk_identity.sql";
     try {
-      await db.exec('SET ROLE qcp_owner');
+      await db.exec("SET ROLE qcp_owner");
       await db.exec(
         readFileSync(
-          new URL('../server/db/002_clerk_identity.sql', import.meta.url),
-          'utf8',
+          new URL("../server/db/002_clerk_identity.sql", import.meta.url),
+          "utf8",
         ),
       );
-      await db.exec('RESET ROLE');
-      await db.query('DELETE FROM schema_migrations WHERE name=$1', [
+      await db.exec("RESET ROLE");
+      await db.query("DELETE FROM schema_migrations WHERE name=$1", [
         retirement,
       ]);
       await db.exec(`
@@ -189,12 +189,12 @@ test('retiring Clerk revokes only its sessions and preserves QC accounts, owner 
       assert.deepEqual(
         (
           await migrated.query(
-            'SELECT id_hash,revoked_at IS NOT NULL AS revoked FROM sessions ORDER BY id_hash',
+            "SELECT id_hash,revoked_at IS NOT NULL AS revoked FROM sessions ORDER BY id_hash",
           )
         ).rows,
         [
-          {id_hash: 'clerk-session', revoked: true},
-          {id_hash: 'native-session', revoked: false},
+          { id_hash: "clerk-session", revoked: true },
+          { id_hash: "native-session", revoked: false },
         ],
       );
       assert.deepEqual(
@@ -203,7 +203,7 @@ test('retiring Clerk revokes only its sessions and preserves QC accounts, owner 
             "SELECT password_hash FROM users WHERE id='owner-fixture'",
           )
         ).rows,
-        [{password_hash: 'retained-password-hash'}],
+        [{ password_hash: "retained-password-hash" }],
       );
       assert.deepEqual(
         (
@@ -211,7 +211,7 @@ test('retiring Clerk revokes only its sessions and preserves QC accounts, owner 
             "SELECT role_id FROM user_roles WHERE user_id='owner-fixture'",
           )
         ).rows,
-        [{role_id: 'software_owner'}],
+        [{ role_id: "software_owner" }],
       );
       assert.deepEqual(
         (
@@ -219,7 +219,7 @@ test('retiring Clerk revokes only its sessions and preserves QC accounts, owner 
             "SELECT public_key FROM webauthn_credentials WHERE user_id='owner-fixture'",
           )
         ).rows,
-        [{public_key: 'retained-public-key'}],
+        [{ public_key: "retained-public-key" }],
       );
       assert.deepEqual(
         (
@@ -227,7 +227,7 @@ test('retiring Clerk revokes only its sessions and preserves QC accounts, owner 
             "SELECT to_regclass('public.clerk_identities') AS table_name",
           )
         ).rows,
-        [{table_name: null}],
+        [{ table_name: null }],
       );
       assert.deepEqual(
         (
@@ -242,30 +242,30 @@ test('retiring Clerk revokes only its sessions and preserves QC accounts, owner 
     }
   }));
 
-test('the current schema removes obsolete rule import bookkeeping', async () =>
-  withDir(async dir => {
+test("the current schema removes obsolete rule import bookkeeping", async () =>
+  withDir(async (dir) => {
     const db = await openLocalDb(dir);
     try {
-      const columns = await db.query<{column_name: string}>(
+      const columns = await db.query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns
          WHERE table_name='rule_records' AND column_name='seeded_from'`,
       );
       assert.deepEqual(columns.rows, []);
-      const correctionHistory = await db.query<{present: boolean}>(
+      const correctionHistory = await db.query<{ present: boolean }>(
         "SELECT to_regclass('rule_start_corrections') IS NOT NULL AS present",
       );
-      assert.deepEqual(correctionHistory.rows, [{present: false}]);
-      const tables = await db.query<{present: boolean}>(
+      assert.deepEqual(correctionHistory.rows, [{ present: false }]);
+      const tables = await db.query<{ present: boolean }>(
         "SELECT to_regclass('rule_records') IS NOT NULL AS present",
       );
-      assert.deepEqual(tables.rows, [{present: true}]);
+      assert.deepEqual(tables.rows, [{ present: true }]);
     } finally {
       await db.close();
     }
   }));
 
-test('a database that ran an older copy of the baseline refuses to start and says what to do', async () =>
-  withDir(async dir => {
+test("a database that ran an older copy of the baseline refuses to start and says what to do", async () =>
+  withDir(async (dir) => {
     const db = await openLocalDb(dir);
     await db.query(
       "UPDATE schema_migrations SET checksum = 'older-copy' WHERE name = 'schema.sql'",
@@ -275,13 +275,13 @@ test('a database that ran an older copy of the baseline refuses to start and say
       openLocalDb(dir),
       (e: unknown) =>
         e instanceof MigrationChangedError &&
-        e.message.includes('rebuild this database') &&
-        e.message.includes('schema.sql'),
+        e.message.includes("rebuild this database") &&
+        e.message.includes("schema.sql"),
     );
   }));
 
-test('a row recorded before checksums existed gets the current checksum', async () =>
-  withDir(async dir => {
+test("a row recorded before checksums existed gets the current checksum", async () =>
+  withDir(async (dir) => {
     const db = await openLocalDb(dir);
     await db.query(
       "UPDATE schema_migrations SET checksum = NULL WHERE name = 'schema.sql'",
@@ -296,7 +296,7 @@ test('a row recorded before checksums existed gets the current checksum', async 
       const again = await openLocalDb(dir);
       assert.equal(
         (
-          await again.query<{checksum: string}>(
+          await again.query<{ checksum: string }>(
             "SELECT checksum FROM schema_migrations WHERE name = 'schema.sql'",
           )
         ).rows[0].checksum,
@@ -309,8 +309,8 @@ test('a row recorded before checksums existed gets the current checksum', async 
     assert.equal(said.length, 1);
   }));
 
-test('production start checks a migrated database and changes nothing', async () =>
-  withDir(async dir => {
+test("production start checks a migrated database and changes nothing", async () =>
+  withDir(async (dir) => {
     const db = await openLocalDb(dir);
     await checkMigrationsCurrent(db); // a current database passes
     await db.query(
@@ -320,36 +320,36 @@ test('production start checks a migrated database and changes nothing', async ()
       checkMigrationsCurrent(db),
       (e: unknown) =>
         e instanceof MigrationPendingError &&
-        e.message.includes('npm run db:migrate') &&
-        e.files.includes('schema.sql'),
+        e.message.includes("npm run db:migrate") &&
+        e.files.includes("schema.sql"),
     );
     assert.equal(
       (
-        await db.query<{checksum: string | null}>(
+        await db.query<{ checksum: string | null }>(
           "SELECT checksum FROM schema_migrations WHERE name = 'schema.sql'",
         )
       ).rows[0].checksum,
       null,
-      'the check must not write the checksum back',
+      "the check must not write the checksum back",
     );
     await db.close();
   }));
 
-test('production start refuses a database that never ran the schema files', async () => {
+test("production start refuses a database that never ran the schema files", async () => {
   const bare = new PGlite();
   await bare.waitReady;
   await assert.rejects(
     checkMigrationsCurrent(bare),
     (e: unknown) =>
       e instanceof MigrationPendingError &&
-      e.message.includes('npm run db:migrate') &&
-      e.message.includes('DATABASE_URL_DIRECT'),
+      e.message.includes("npm run db:migrate") &&
+      e.message.includes("DATABASE_URL_DIRECT"),
   );
   await bare.close();
 });
 
-test('production start refuses a schema file that changed after it ran', async () =>
-  withDir(async dir => {
+test("production start refuses a schema file that changed after it ran", async () =>
+  withDir(async (dir) => {
     const db = await openLocalDb(dir);
     await db.query(
       "UPDATE schema_migrations SET checksum = 'older-copy' WHERE name = 'schema.sql'",
@@ -357,18 +357,18 @@ test('production start refuses a schema file that changed after it ran', async (
     await assert.rejects(
       checkMigrationsCurrent(db),
       (e: unknown) =>
-        e instanceof MigrationChangedError && e.message.includes('schema.sql'),
+        e instanceof MigrationChangedError && e.message.includes("schema.sql"),
     );
     await db.close();
   }));
 
-test('storing benefits in cents converts each dollar amount, keeps empty amounts empty, and keeps the held-benefit rule', async () =>
-  withDir(async dir => {
-    const migration = '037_benefit_amounts_in_cents.sql';
+test("storing benefits in cents converts each dollar amount, keeps empty amounts empty, and keeps the held-benefit rule", async () =>
+  withDir(async (dir) => {
+    const migration = "037_benefit_amounts_in_cents.sql";
     const db = await openLocalDb(dir);
     try {
       // Put the two columns back to the dollar form the earlier schema had, with the rows a live database holds.
-      await db.exec('SET ROLE qcp_owner');
+      await db.exec("SET ROLE qcp_owner");
       await db.exec(`
         ALTER TABLE notice_anchors DROP CONSTRAINT notice_anchors_prior_benefit_cents_not_negative;
         ALTER TABLE hearings DROP CONSTRAINT hearings_frozen_benefit_cents_not_negative;
@@ -377,8 +377,8 @@ test('storing benefits in cents converts each dollar amount, keeps empty amounts
         ALTER TABLE hearings ALTER COLUMN frozen_benefit_cents TYPE numeric;
         ALTER TABLE hearings RENAME COLUMN frozen_benefit_cents TO frozen_benefit;
       `);
-      await db.exec('RESET ROLE');
-      await db.query('DELETE FROM schema_migrations WHERE name=$1', [
+      await db.exec("RESET ROLE");
+      await db.query("DELETE FROM schema_migrations WHERE name=$1", [
         migration,
       ]);
       await db.exec(`
@@ -401,25 +401,25 @@ test('storing benefits in cents converts each dollar amount, keeps empty amounts
       assert.deepEqual(
         (
           await migrated.query(
-            'SELECT kind, prior_benefit_cents AS cents FROM notice_anchors ORDER BY kind',
+            "SELECT kind, prior_benefit_cents AS cents FROM notice_anchors ORDER BY kind",
           )
         ).rows,
         [
-          {kind: 'a', cents: 29850},
-          {kind: 'b', cents: 0},
-          {kind: 'c', cents: null},
-          {kind: 'd', cents: 118300},
+          { kind: "a", cents: 29850 },
+          { kind: "b", cents: 0 },
+          { kind: "c", cents: null },
+          { kind: "d", cents: 118300 },
         ],
       );
       assert.deepEqual(
         (
           await migrated.query(
-            'SELECT aid_pending AS aid, frozen_benefit_cents AS cents FROM hearings ORDER BY aid_pending',
+            "SELECT aid_pending AS aid, frozen_benefit_cents AS cents FROM hearings ORDER BY aid_pending",
           )
         ).rows,
         [
-          {aid: 'active', cents: 29850},
-          {aid: 'none', cents: null},
+          { aid: "active", cents: 29850 },
+          { aid: "none", cents: null },
         ],
       );
       assert.deepEqual(
@@ -430,8 +430,8 @@ test('storing benefits in cents converts each dollar amount, keeps empty amounts
           )
         ).rows,
         [
-          {table_name: 'hearings', data_type: 'integer'},
-          {table_name: 'notice_anchors', data_type: 'integer'},
+          { table_name: "hearings", data_type: "integer" },
+          { table_name: "notice_anchors", data_type: "integer" },
         ],
       );
       // 7 CFR 273.15(k)(1): a held benefit always has its amount, and no amount is below zero.

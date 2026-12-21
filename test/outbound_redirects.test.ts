@@ -9,63 +9,63 @@
  * Data handled: none - a local test server on the loopback address that returns a redirect.
  * Access: none - the server listens on a random local port for the length of the test.
  */
-import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
-import type {AddressInfo} from 'node:net';
-import {test} from 'node:test';
-import {guardFetch} from '../server/outbound.js';
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { test } from "node:test";
+import { guardFetch } from "../server/outbound.js";
 
 async function withRedirectServer(
   run: (url: string, followed: () => number) => Promise<void>,
 ) {
   let followed = 0;
   const server = createServer((req, res) => {
-    if (req.url === '/target') {
+    if (req.url === "/target") {
       followed += 1;
-      res.writeHead(200).end('reached');
+      res.writeHead(200).end("reached");
     } else {
-      res.writeHead(302, {location: '/target'}).end();
+      res.writeHead(302, { location: "/target" }).end();
     }
   });
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
     await run(
       `http://127.0.0.1:${(server.address() as AddressInfo).port}/start`,
       () => followed,
     );
   } finally {
-    await new Promise(resolve => server.close(resolve));
+    await new Promise((resolve) => server.close(resolve));
   }
 }
 
-test('guardFetch refuses to follow a redirect by default', async () => {
+test("guardFetch refuses to follow a redirect by default", async () => {
   await withRedirectServer(async (url, followed) => {
     await assert.rejects(
-      guardFetch(['127.0.0.1'])(url, {headers: {'x-api-key': 'test-key'}}),
+      guardFetch(["127.0.0.1"])(url, { headers: { "x-api-key": "test-key" } }),
     );
     assert.equal(followed(), 0);
   });
 });
 
-test('guardFetch leaves a redirect setting the caller chose', async () => {
-  await withRedirectServer(async url => {
-    const response = await guardFetch(['127.0.0.1'])(url, {
-      redirect: 'manual',
+test("guardFetch leaves a redirect setting the caller chose", async () => {
+  await withRedirectServer(async (url) => {
+    const response = await guardFetch(["127.0.0.1"])(url, {
+      redirect: "manual",
     });
     assert.equal(response.status, 302);
   });
 });
 
-test('guardFetch passes redirect error to the underlying fetch when none is set', async () => {
+test("guardFetch passes redirect error to the underlying fetch when none is set", async () => {
   const seen: unknown[] = [];
   const guarded = guardFetch(
-    ['api.example.gov'],
+    ["api.example.gov"],
     (_input: unknown, init?: RequestInit) => {
       seen.push(init?.redirect);
-      return Promise.resolve(new Response('ok'));
+      return Promise.resolve(new Response("ok"));
     },
   );
-  await guarded('https://api.example.gov/x');
-  await guarded('https://api.example.gov/x', {redirect: 'manual'});
-  assert.deepEqual(seen, ['error', 'manual']);
+  await guarded("https://api.example.gov/x");
+  await guarded("https://api.example.gov/x", { redirect: "manual" });
+  assert.deepEqual(seen, ["error", "manual"]);
 });

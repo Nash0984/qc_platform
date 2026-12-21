@@ -8,17 +8,17 @@
  * @remarks Data handled: signed provider assertions, display name, browser-bound challenges and QC sessions; provider credentials stay server-side.
  * Access: internal federation operations; assertion validation and QC account authorization are preserved.
  */
-import {type CacheProvider} from '@node-saml/node-saml';
-import {createRemoteJWKSet} from 'jose';
-import {timingSafeEqual} from 'node:crypto';
-import * as client from 'openid-client';
-import type {Audit} from '../audit/chain.js';
-import type {AgencyConfig} from '../config.js';
-import type {Db} from '../db/client.js';
-import {one} from '../db/client.js';
-import {sha256} from './crypto.js';
-import {Provisioning} from './provisioning.js';
-import type {AuthService} from './service.js';
+import { type CacheProvider } from "@node-saml/node-saml";
+import { createRemoteJWKSet } from "jose";
+import { timingSafeEqual } from "node:crypto";
+import * as client from "openid-client";
+import type { Audit } from "../audit/chain.js";
+import type { AgencyConfig } from "../config.js";
+import type { Db } from "../db/client.js";
+import { one } from "../db/client.js";
+import { sha256 } from "./crypto.js";
+import { Provisioning } from "./provisioning.js";
+import type { AuthService } from "./service.js";
 
 export interface OidcProvider {
   id: string;
@@ -31,7 +31,7 @@ export interface OidcProvider {
   trustIdpMfa?: boolean;
   jitProvision?: boolean;
   /** See ProviderRef.accountResolution in auth/provisioning. */
-  accountResolution?: 'subject' | 'verified_email';
+  accountResolution?: "subject" | "verified_email";
   allowInsecureHttp?: boolean;
 }
 
@@ -47,7 +47,7 @@ export interface SamlProvider {
   groupAttribute?: string;
   trustIdpMfa?: boolean;
   jitProvision?: boolean;
-  accountResolution?: 'subject' | 'verified_email';
+  accountResolution?: "subject" | "verified_email";
 }
 
 /** What a sign-in round trip carries from its start to its finish. */
@@ -67,7 +67,7 @@ export function samlName(a: Record<string, unknown>): string | undefined {
   const one = (v: unknown): unknown =>
     Array.isArray(v) ? (v as unknown[])[0] : v;
   const str = (v: unknown) =>
-    typeof one(v) === 'string' && String(one(v)).trim()
+    typeof one(v) === "string" && String(one(v)).trim()
       ? String(one(v)).trim()
       : undefined;
   const full = [
@@ -75,7 +75,7 @@ export function samlName(a: Record<string, unknown>): string | undefined {
     str(a.sn ?? a.surname ?? a.lastName),
   ]
     .filter(Boolean)
-    .join(' ');
+    .join(" ");
   return str(a.displayName) ?? (full || undefined);
 }
 
@@ -84,7 +84,7 @@ export function sameBrowser(
   stored: unknown,
   presented: string | undefined,
 ): boolean {
-  if (typeof stored !== 'string' || !presented) return false;
+  if (typeof stored !== "string" || !presented) return false;
   const a = Buffer.from(stored),
     b = Buffer.from(sha256(presented));
   return a.length === b.length && timingSafeEqual(a, b);
@@ -92,10 +92,10 @@ export function sameBrowser(
 
 /** Return group claims only when the provider supplied strings. */
 export function stringValues(value: unknown): string[] | undefined {
-  if (typeof value === 'string') return [value];
+  if (typeof value === "string") return [value];
   if (!Array.isArray(value)) return undefined;
   const values: unknown[] = value;
-  if (!values.every((item): item is string => typeof item === 'string'))
+  if (!values.every((item): item is string => typeof item === "string"))
     return undefined;
   return values;
 }
@@ -103,12 +103,12 @@ export function stringValues(value: unknown): string[] | undefined {
 export const CHALLENGE_MS = 10 * 60_000;
 
 /** The acr values that say the provider used a phishing-resistant authenticator: "phr", and "phrh" when it is also hardware protected (OpenID Connect EAP ACR Values 1.0, sec. 2). */
-export const PHISHING_RESISTANT_ACR = ['phr', 'phrh'];
+export const PHISHING_RESISTANT_ACR = ["phr", "phrh"];
 
 /** A page path inside the web app, or undefined. The finish always redirects to "/#" plus this path, so it can never leave the platform's own address. */
 export function safeReturnTo(v: unknown): string | undefined {
   if (
-    typeof v !== 'string' ||
+    typeof v !== "string" ||
     v.length > 300 ||
     !/^\/(?!\/)[A-Za-z0-9._~/%?=&-]*$/.test(v)
   )
@@ -120,12 +120,12 @@ export function safeReturnTo(v: unknown): string | undefined {
   let decoded = v;
   for (let i = 0; i < 8; i++) {
     if (
-      !decoded.startsWith('/') ||
-      decoded.startsWith('//') ||
+      !decoded.startsWith("/") ||
+      decoded.startsWith("//") ||
       /[\\\p{Cc}]/u.test(decoded)
     )
       return undefined;
-    if (!decoded.includes('%')) return v;
+    if (!decoded.includes("%")) return v;
     if (/%(?![0-9a-f]{2})/i.test(decoded)) return undefined;
     try {
       decoded = decodeURIComponent(decoded);
@@ -146,24 +146,24 @@ export class SamlRequestIds implements CacheProvider {
   async saveAsync(key: string, value: string) {
     await this.db.query(
       "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml_req',$2,$3) ON CONFLICT (id) DO NOTHING",
-      ['samlreq:' + key, value, new Date(Date.now() + CHALLENGE_MS)],
+      ["samlreq:" + key, value, new Date(Date.now() + CHALLENGE_MS)],
     );
-    return {value, createdAt: Date.now()};
+    return { value, createdAt: Date.now() };
   }
   async getAsync(key: string) {
-    const r = await one<{value: string}>(
+    const r = await one<{ value: string }>(
       this.db,
       "SELECT value FROM challenges WHERE id=$1 AND kind='saml_req' AND expires_at > now()",
-      ['samlreq:' + key],
+      ["samlreq:" + key],
     );
     return r?.value ?? null;
   }
   async removeAsync(key: string | null) {
     if (!key) return null;
-    const r = await one<{value: string}>(
+    const r = await one<{ value: string }>(
       this.db,
       "DELETE FROM challenges WHERE id=$1 AND kind='saml_req' RETURNING value",
-      ['samlreq:' + key],
+      ["samlreq:" + key],
     );
     return r?.value ?? null;
   }
@@ -181,10 +181,10 @@ export class SamlRequestIds implements CacheProvider {
 export function claimAt(src: Record<string, unknown>, name: string): unknown {
   if (Object.hasOwn(src, name)) return src[name];
   return name
-    .split('.')
+    .split(".")
     .reduce<unknown>(
       (at, key) =>
-        typeof at === 'object' && at !== null && Object.hasOwn(at, key)
+        typeof at === "object" && at !== null && Object.hasOwn(at, key)
           ? (at as Record<string, unknown>)[key]
           : undefined,
       src,

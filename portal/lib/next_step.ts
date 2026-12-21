@@ -12,8 +12,8 @@ import {
   prioritizeReviewerTasks,
   reviewerTaskAction,
   type ReviewerTask,
-} from './reviewer_tasks.js';
-import {isReturned, myOpenCases} from './reviewer_start.js';
+} from "./reviewer_tasks.js";
+import { isReturned, myOpenCases } from "./reviewer_start.js";
 
 /** The case fields the next step reads. The portal's `Case` fits this. */
 export interface NextStepCase {
@@ -81,20 +81,20 @@ export interface Step {
 }
 
 export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
-  const {open, work, roleRequests: asks, isOwner, waiting, canRules} = d;
-  const {has, fmtD, daysLeft, plural} = env;
+  const { open, work, roleRequests: asks, isOwner, waiting, canRules } = d;
+  const { has, fmtD, daysLeft, plural } = env;
   const mine = myOpenCases(open, env.userId, env.clearedStage);
-  const late = open.filter(c => daysLeft(c.due) < 0).length;
-  const soon = open.filter(c => {
+  const late = open.filter((c) => daysLeft(c.due) < 0).length;
+  const soon = open.filter((c) => {
     const days = daysLeft(c.due);
     return days >= 0 && days <= env.dueSoonDays;
   }).length;
   const back = mine.find(isReturned);
-  if (has('case:work:assigned') && back)
+  if (has("case:work:assigned") && back)
     return {
       text: `A supervisor returned ${back.head} to you`,
       why: `${back.reviewNo}. The supervisor wrote: "${back.returnComment}" Make the changes, then send it to ${env.reviewStage} again.`,
-      label: 'Open the case',
+      label: "Open the case",
       to: `/case/${back.id}?from=workspace`,
     };
   const task = prioritizeReviewerTasks(work)[0];
@@ -103,17 +103,17 @@ export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
     const action = reviewerTaskAction(task);
     return {
       text: `${task.label} — ${task.head}`,
-      why: `${task.reviewNo}. ${task.status}. ${task.dueFrom === 'task' ? 'Task' : 'Case'} due ${fmtD(task.due)}. ${days < 0 ? `${plural(-days, 'day')} overdue.` : days === 0 ? 'Due today.' : `Due in ${plural(days, 'day')}.`}`,
+      why: `${task.reviewNo}. ${task.status}. ${task.dueFrom === "task" ? "Task" : "Case"} due ${fmtD(task.due)}. ${days < 0 ? `${plural(-days, "day")} overdue.` : days === 0 ? "Due today." : `Due in ${plural(days, "day")}.`}`,
       label: action.label,
       to: `${action.to}&from=workspace`,
     };
   }
-  if (has('case:work:assigned') && mine[0]) {
+  if (has("case:work:assigned") && mine[0]) {
     const days = daysLeft(mine[0].due);
     return {
       text: `Continue ${mine[0].head}`,
-      why: `${mine[0].reviewNo} is at ${mine[0].stageName}. ${days < 0 ? `It is ${plural(-days, 'day')} past the limit.` : days === 0 ? 'It is due today.' : `It is due in ${plural(days, 'day')}.`}`,
-      label: 'Open the case',
+      why: `${mine[0].reviewNo} is at ${mine[0].stageName}. ${days < 0 ? `It is ${plural(-days, "day")} past the limit.` : days === 0 ? "It is due today." : `It is due in ${plural(days, "day")}.`}`,
+      label: "Open the case",
       to: `/case/${mine[0].id}?from=workspace`,
     };
   }
@@ -121,70 +121,70 @@ export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
     return {
       text:
         isOwner && !env.soloApproval
-          ? `${asks} privileged role ${asks === 1 ? 'request awaits' : 'requests await'} independent approval`
-          : `${asks} privileged role ${asks === 1 ? 'request is' : 'requests are'} waiting for your decision`,
+          ? `${asks} privileged role ${asks === 1 ? "request awaits" : "requests await"} independent approval`
+          : `${asks} privileged role ${asks === 1 ? "request is" : "requests are"} waiting for your decision`,
       why:
         isOwner && !env.soloApproval
-          ? 'You can review request status. The required independent approver must decide; solo approval is not enabled.'
-          : 'An administrator asked for a privileged role, or to turn an account back on. Approve or refuse each one with a reason.',
-      label: 'Open security notices',
-      to: '/security-notices',
+          ? "You can review request status. The required independent approver must decide; solo approval is not enabled."
+          : "An administrator asked for a privileged role, or to turn an account back on. Approve or refuse each one with a reason.",
+      label: "Open security notices",
+      to: "/security-notices",
     };
-  if (has('transmit:approve') && d.uploadWaiting)
+  if (has("transmit:approve") && d.uploadWaiting)
     return {
-      text: `${d.uploadWaiting} ${env.uploadFile}${d.uploadWaiting === 1 ? ' is' : 's are'} waiting for approval`,
-      why: 'Check each file, then approve it. You cannot approve a file that holds a case you cleared yourself.',
+      text: `${d.uploadWaiting} ${env.uploadFile}${d.uploadWaiting === 1 ? " is" : "s are"} waiting for approval`,
+      why: "Check each file, then approve it. You cannot approve a file that holds a case you cleared yourself.",
       label: `Open ${env.uploadFile}`,
-      to: '/transmittal',
+      to: "/transmittal",
     };
-  if (has('case:clear') && waiting)
+  if (has("case:clear") && waiting)
     return {
-      text: `${waiting} ${waiting === 1 ? 'case is' : 'cases are'} waiting for ${env.reviewStage}`,
+      text: `${waiting} ${waiting === 1 ? "case is" : "cases are"} waiting for ${env.reviewStage}`,
       why: `A supervisor must clear each case before it goes in the ${env.uploadFile}.`,
       label: `Open ${env.reviewStage}`,
-      to: '/review',
+      to: "/review",
     };
-  if (has('case:assign') && d.unassigned)
+  if (has("case:assign") && d.unassigned)
     return {
-      text: `${d.unassigned} ${d.unassigned === 1 ? 'case has' : 'cases have'} no reviewer`,
-      why: 'Assign each case to a reviewer so the work can start. All supervisors share these cases.',
-      label: 'Assign cases',
-      to: '/cases',
+      text: `${d.unassigned} ${d.unassigned === 1 ? "case has" : "cases have"} no reviewer`,
+      why: "Assign each case to a reviewer so the work can start. All supervisors share these cases.",
+      label: "Assign cases",
+      to: "/cases",
     };
   if (late)
     return {
-      text: `${late} ${late === 1 ? 'case is' : 'cases are'} past the ${env.dispositionDays}-day limit`,
-      why: 'Late cases are counted against timeliness.',
-      label: 'See late cases',
-      to: '/timeliness',
+      text: `${late} ${late === 1 ? "case is" : "cases are"} past the ${env.dispositionDays}-day limit`,
+      why: "Late cases are counted against timeliness.",
+      label: "See late cases",
+      to: "/timeliness",
     };
   if (env.isQaLead)
     return {
-      text: 'Check the QA reviews',
-      why: 'QA reviews check cases that were not drawn for the QC sample.',
-      label: 'Open QA reviews',
-      to: '/qa-reviews',
+      text: "Check the QA reviews",
+      why: "QA reviews check cases that were not drawn for the QC sample.",
+      label: "Open QA reviews",
+      to: "/qa-reviews",
     };
   if (canRules && d.ruleChanges)
     return {
-      text: `${d.ruleChanges} rule ${d.ruleChanges === 1 ? 'change is' : 'changes are'} waiting for a decision`,
-      why: 'Each change needs a reason and a source before it takes effect.',
-      label: 'Open rule changes',
-      to: '/rules?tab=changes',
+      text: `${d.ruleChanges} rule ${d.ruleChanges === 1 ? "change is" : "changes are"} waiting for a decision`,
+      why: "Each change needs a reason and a source before it takes effect.",
+      label: "Open rule changes",
+      to: "/rules?tab=changes",
     };
-  if (has('param:propose') && d.rulesLapsed)
+  if (has("param:propose") && d.rulesLapsed)
     return {
-      text: `${plural(d.rulesLapsed, 'rule')} ended with no later version`,
-      why: 'Check the source of each one. If the rule still applies, propose a new version.',
-      label: 'Open rules and sources',
-      to: '/rules',
+      text: `${plural(d.rulesLapsed, "rule")} ended with no later version`,
+      why: "Check the source of each one. If the rule still applies, propose a new version.",
+      label: "Open rules and sources",
+      to: "/rules",
     };
   if (d.canCases && soon)
     return {
-      text: `${soon} ${soon === 1 ? 'case is' : 'cases are'} due within ${plural(env.dueSoonDays, 'day')}`,
-      why: 'Start with the earliest due date.',
-      label: 'See open cases',
-      to: '/cases',
+      text: `${soon} ${soon === 1 ? "case is" : "cases are"} due within ${plural(env.dueSoonDays, "day")}`,
+      why: "Start with the earliest due date.",
+      label: "See open cases",
+      to: "/cases",
     };
   return null;
 }

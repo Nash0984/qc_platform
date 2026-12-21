@@ -7,16 +7,16 @@
  * Data handled: saved source captures and synthetic review fixtures.
  * Access: developer test; no SQL execution, credentials or external provider calls.
  */
-import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import test from 'node:test';
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import test from "node:test";
 
-test('bounded SQL reads cannot drift onto changed bodies or become policy approval', () => {
+test("bounded SQL reads cannot drift onto changed bodies or become policy approval", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util,tempfile,json,hashlib
 from pathlib import Path
@@ -47,17 +47,17 @@ with tempfile.TemporaryDirectory() as directory:
 print("bounded source reads verified")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /bounded source reads verified/);
 });
 
-test('archive aliases require every member to match captured source bytes', () => {
+test("archive aliases require every member to match captured source bytes", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util,io,zipfile,hashlib
 from pathlib import Path
@@ -92,17 +92,17 @@ except ValueError:pass
 print("complete member equivalence verified")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /complete member equivalence verified/);
 });
 
-test('record review evidence and dependency reads retain unknowns without executing logic', () => {
+test("record review evidence and dependency reads retain unknowns without executing logic", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util
 from pathlib import Path
@@ -121,17 +121,17 @@ assert m.value_hash({"a":1,"b":2})==m.value_hash({"b":2,"a":1})
 print("source-relative record evidence verified")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /source-relative record evidence verified/);
 });
 
-test('container bytes cannot hide behind renamed files or nested archives', () => {
+test("container bytes cannot hide behind renamed files or nested archives", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util,io,zipfile,gzip,lzma
 from pathlib import Path
@@ -156,7 +156,7 @@ assert f.scan_container(b"7z\xbc\xaf\x27\x1c"+"opaque".encode(),d)["rawExportPer
 print("recursive signature gate verified")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /recursive signature gate verified/);
 });

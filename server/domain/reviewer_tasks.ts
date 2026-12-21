@@ -13,12 +13,12 @@
  * One task list for a reviewer, drawn from the cases assigned to them: review tasks not yet done, verification documents missing or
  * requested, and decisions waiting for them. Nothing is stored here; the list is read from the cases, so it cannot drift from them.
  */
-import type {Db} from '../db/client.js';
-import {q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
-import {DomainError} from './errors.js';
+import type { Db } from "../db/client.js";
+import { q } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import { DomainError } from "./errors.js";
 
 export interface ReviewerTask {
   /** Stable for one item, so the page can key rows. */
@@ -26,14 +26,14 @@ export interface ReviewerTask {
   caseId: string;
   reviewNo: string;
   head: string;
-  kind: 'review_task' | 'document' | 'decision';
+  kind: "review_task" | "document" | "decision";
   label: string;
   status: string;
   /** The task's own date when it has one, otherwise the case deadline. */
   due: string;
   /** The case deadline, kept distinct from an individual task's due date. */
   caseDue: string;
-  dueFrom: 'task' | 'case';
+  dueFrom: "task" | "case";
 }
 const ymd = (d: unknown) =>
   (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10);
@@ -49,18 +49,18 @@ export class ReviewerTaskService {
   }
 
   async mine(p: Principal): Promise<ReviewerTask[]> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'case:work:assigned')) {
+    if (p.kind !== "human" || !this.policy.has(p, "case:work:assigned")) {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: 'tasks.list',
-        resourceType: 'task_list',
-        outcome: 'deny',
-        detail: {reason: 'role cannot work cases'},
+        action: "tasks.list",
+        resourceType: "task_list",
+        outcome: "deny",
+        detail: { reason: "role cannot work cases" },
       });
       throw new DomainError(
-        'forbidden',
-        'Only a reviewer who works cases has a task list',
+        "forbidden",
+        "Only a reviewer who works cases has a task list",
         403,
       );
     }
@@ -71,40 +71,40 @@ export class ReviewerTaskService {
       data: string;
     }>(
       this.db,
-      'SELECT id, review_no, due_date, data FROM cases WHERE agency_id=$1 AND reviewer_id=$2 AND transmitted_at IS NULL',
+      "SELECT id, review_no, due_date, data FROM cases WHERE agency_id=$1 AND reviewer_id=$2 AND transmitted_at IS NULL",
       [this.cfg.agencyId, p.id],
     );
-    const byId = new Map(cases.map(c => [c.id, c]));
+    const byId = new Map(cases.map((c) => [c.id, c]));
     const out: ReviewerTask[] = [];
     for (const c of cases) {
-      const d = typeof c.data === 'string' ? JSON.parse(c.data) : c.data;
+      const d = typeof c.data === "string" ? JSON.parse(c.data) : c.data;
       const base = {
         caseId: c.id,
         reviewNo: c.review_no,
-        head: d.face?.head ?? '',
+        head: d.face?.head ?? "",
         caseDue: ymd(c.due_date),
       };
       for (const t of d.tasks ?? [])
-        if (t.st === 'Open' || t.st === 'Scheduled')
+        if (t.st === "Open" || t.st === "Scheduled")
           out.push({
             ...base,
             key: `${c.id}:task:${t.k}`,
-            kind: 'review_task',
+            kind: "review_task",
             label: t.label,
             status: t.st,
             due: t.due ? ymd(t.due) : ymd(c.due_date),
-            dueFrom: t.due ? 'task' : 'case',
+            dueFrom: t.due ? "task" : "case",
           });
       for (const x of d.docs ?? [])
-        if (x.st === 'Missing' || x.st === 'Requested')
+        if (x.st === "Missing" || x.st === "Requested")
           out.push({
             ...base,
             key: `${c.id}:doc:${x.elem}`,
-            kind: 'document',
+            kind: "document",
             label: x.label,
             status: x.st,
             due: ymd(c.due_date),
-            dueFrom: 'case',
+            dueFrom: "case",
           });
     }
     const waiting = await q<{
@@ -120,21 +120,21 @@ export class ReviewerTaskService {
     for (const w of waiting) {
       const c = byId.get(w.case_id);
       if (!c) continue;
-      const d = typeof c.data === 'string' ? JSON.parse(c.data) : c.data;
+      const d = typeof c.data === "string" ? JSON.parse(c.data) : c.data;
       out.push({
         caseId: c.id,
         reviewNo: c.review_no,
-        head: d.face?.head ?? '',
+        head: d.face?.head ?? "",
         caseDue: ymd(c.due_date),
         key: `${c.id}:hitl:${w.id}`,
-        kind: 'decision',
+        kind: "decision",
         label:
-          w.gate_id === 'HG-4'
-            ? 'Decide on the intake exception'
-            : 'Decide on the model suggestion',
-        status: 'Waiting',
+          w.gate_id === "HG-4"
+            ? "Decide on the intake exception"
+            : "Decide on the model suggestion",
+        status: "Waiting",
         due: ymd(c.due_date),
-        dueFrom: 'case',
+        dueFrom: "case",
       });
     }
     out.sort(
@@ -144,10 +144,10 @@ export class ReviewerTaskService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'tasks.list',
-      resourceType: 'task_list',
-      outcome: 'success',
-      detail: {count: out.length},
+      action: "tasks.list",
+      resourceType: "task_list",
+      outcome: "success",
+      detail: { count: out.length },
     });
     return out;
   }

@@ -7,20 +7,20 @@
  * @remarks Data handled: agency mail records and human review reasons.
  * Access: mailroom staff; the server also checks any matched case and every write.
  */
-import {useState, type FormEvent, type ReactNode} from 'react';
-import {api, errText} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
-import {Banner, Chip, ErrorBox, Loading, Panel} from '@/components/app/bits';
+import { useState, type FormEvent, type ReactNode } from "react";
+import { api, errText } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
+import { Banner, Chip, ErrorBox, Loading, Panel } from "@/components/app/bits";
 import {
   AreaField,
   CheckRow,
   FileField,
   PickField,
   TextField,
-} from '@/components/app/form';
-import {IntakeAcknowledgment} from './mailroom_intake';
-import {MailroomReview, SnapTimeline} from './mailroom_review';
+} from "@/components/app/form";
+import { IntakeAcknowledgment } from "./mailroom_intake";
+import { MailroomReview, SnapTimeline } from "./mailroom_review";
 import {
   dateTime,
   formText,
@@ -32,9 +32,9 @@ import {
   toIso,
   type Work,
   type WorkSummary,
-} from './mailroom_types';
+} from "./mailroom_types";
 
-export function MailFlags({item}: {item: WorkSummary}) {
+export function MailFlags({ item }: { item: WorkSummary }) {
   return (
     <span className="inline-flex flex-wrap gap-1">
       {item.urgent && <Chip tone="bad">Possible urgency</Chip>}
@@ -48,20 +48,20 @@ export function MailFlags({item}: {item: WorkSummary}) {
   );
 }
 const labels: Record<string, string> = {
-  'mailroom.pages.correct': 'Page grouping corrected',
-  'mailroom.read_scan': 'Selected pages read with local OCR',
-  'mailroom.screen': 'Urgency screened',
-  'mailroom.match': 'Case match reviewed',
-  'mailroom.route': 'Assignment or destination changed',
-  'mailroom.handoff': 'Handed off to case Evidence Review',
-  'mailroom.filing.withdraw': 'Withdrawn from the wrong case',
-  'mailroom.filing.reassign': 'Refiled to the verified case',
-  'mailroom.filing.scan.read': 'Withdrawn scan inspected',
-  'mailroom.filing.close': 'Closed without refiling disposed evidence',
-  'mailroom.resolve': 'Resolution recorded',
-  'mailroom.settings.change': 'Queue settings changed',
+  "mailroom.pages.correct": "Page grouping corrected",
+  "mailroom.read_scan": "Selected pages read with local OCR",
+  "mailroom.screen": "Urgency screened",
+  "mailroom.match": "Case match reviewed",
+  "mailroom.route": "Assignment or destination changed",
+  "mailroom.handoff": "Handed off to case Evidence Review",
+  "mailroom.filing.withdraw": "Withdrawn from the wrong case",
+  "mailroom.filing.reassign": "Refiled to the verified case",
+  "mailroom.filing.scan.read": "Withdrawn scan inspected",
+  "mailroom.filing.close": "Closed without refiling disposed evidence",
+  "mailroom.resolve": "Resolution recorded",
+  "mailroom.settings.change": "Queue settings changed",
 };
-export function WorkHistory({events}: {events: Work['history']}) {
+export function WorkHistory({ events }: { events: Work["history"] }) {
   return (
     <ul className="list-disc pl-5">
       {events.map((h, i) => (
@@ -134,13 +134,15 @@ function Item({
   open: (id: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const types = useApi<{value: string; label: string}[]>('/api/document-types');
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const types = useApi<{ value: string; label: string }[]>(
+    "/api/document-types",
+  );
   const request = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
-    setError('');
-    setMessage('');
+    setError("");
+    setMessage("");
     try {
       await fn();
       setMessage(ok);
@@ -154,54 +156,54 @@ function Item({
   const run = (action: string, draft: () => unknown) =>
     request(
       () =>
-        api('POST', `/api/mailroom/work/${item.id}/${action}`, {
+        api("POST", `/api/mailroom/work/${item.id}/${action}`, {
           ...(draft() as object),
           revision: item.revision,
         }),
-      'Work item updated.',
+      "Work item updated.",
     );
   const submit = (action: string, f: FormData) => {
     const get = (k: string) => formText(f, k);
-    const reason = get('reason');
-    if (action === 'scan') {
+    const reason = get("reason");
+    if (action === "scan") {
       void request(async () => {
-        const file = f.get('scan');
-        if (!(file instanceof File)) throw new Error('Choose a scan PDF.');
-        await api('PUT', scanPath(item.batchId, get('file')), {
+        const file = f.get("scan");
+        if (!(file instanceof File)) throw new Error("Choose a scan PDF.");
+        await api("PUT", scanPath(item.batchId, get("file")), {
           contentBase64: await readBase64(file),
-          scannedAt: toIso(get('scannedAt')),
+          scannedAt: toIso(get("scannedAt")),
           reason,
         });
-      }, 'Scan stored separately; original receipt evidence is unchanged.');
+      }, "Scan stored separately; original receipt evidence is unchanged.");
     } else {
       void run(action, () => {
-        if (action === 'pages')
+        if (action === "pages")
           return {
             reason,
             grouping: {
-              expectedPages: Number(get('expectedPages')),
-              pages: pageRefs(get('pages')),
-              envelopePages: pageRefs(get('envelope')),
+              expectedPages: Number(get("expectedPages")),
+              pages: pageRefs(get("pages")),
+              envelopePages: pageRefs(get("envelope")),
             },
           };
-        if (action === 'match')
-          return {reason, caseReference: get('case') || null};
-        if (action === 'route')
-          return {reason, queue: get('queue'), assignTo: get('assignee')};
-        if (action === 'handoff')
+        if (action === "match")
+          return { reason, caseReference: get("case") || null };
+        if (action === "route")
+          return { reason, queue: get("queue"), assignTo: get("assignee") };
+        if (action === "handoff")
           return {
             reason,
-            docType: get('docType'),
-            verifiedGroupingAndQuality: f.has('quality'),
+            docType: get("docType"),
+            verifiedGroupingAndQuality: f.has("quality"),
           };
-        if (action === 'filing-reassignment')
+        if (action === "filing-reassignment")
           return {
             reason,
-            caseReference: get('case'),
-            verifiedCaseAndPages: f.has('quality'),
+            caseReference: get("case"),
+            verifiedCaseAndPages: f.has("quality"),
           };
-        if (action === 'close-disposed-filing') return {reason};
-        return {reason, disposition: get('disposition')};
+        if (action === "close-disposed-filing") return { reason };
+        return { reason, disposition: get("disposition") };
       });
     }
   };
@@ -216,50 +218,50 @@ function Item({
           </dd>
           <dt className="font-semibold">Receipt event</dt>
           <dd>
-            {item.receipt.kind === 'agency'
-              ? 'Agency receipt'
-              : item.receipt.kind === 'carrier'
-                ? 'Carrier event only (not agency receipt)'
-                : 'Not established'}{' '}
+            {item.receipt.kind === "agency"
+              ? "Agency receipt"
+              : item.receipt.kind === "carrier"
+                ? "Carrier event only (not agency receipt)"
+                : "Not established"}{" "}
             {item.receipt.receivedAt &&
               `· ${dateTime(item.receipt.receivedAt)}`}
           </dd>
           <dt className="font-semibold">Receipt evidence</dt>
           <dd>{item.receipt.evidence}</dd>
           <dt className="font-semibold">Postmark</dt>
-          <dd>{item.receipt.postmark ?? 'Not provided'}</dd>
+          <dd>{item.receipt.postmark ?? "Not provided"}</dd>
           <dt className="font-semibold">Envelope policy</dt>
           <dd>
-            {item.receipt.envelopePolicy ?? 'No policy cited on the manifest'}
+            {item.receipt.envelopePolicy ?? "No policy cited on the manifest"}
           </dd>
           <dt className="font-semibold">Software intake</dt>
           <dd>{dateTime(item.intakeAt)}</dd>
           <dt className="font-semibold">Urgency signal on the manifest</dt>
           <dd>
-            {item.initialSignal === 'unreadable'
-              ? 'Missing or unreadable evidence'
-              : item.initialSignal === 'possible'
-                ? 'Possibly time-sensitive'
-                : 'None reported; not a finding'}
+            {item.initialSignal === "unreadable"
+              ? "Missing or unreadable evidence"
+              : item.initialSignal === "possible"
+                ? "Possibly time-sensitive"
+                : "None reported; not a finding"}
           </dd>
           <dt className="font-semibold">Case signal on the manifest</dt>
           <dd>
-            {item.caseReference ?? 'No suggested case'}. This is not a match
+            {item.caseReference ?? "No suggested case"}. This is not a match
             decision.
           </dd>
           <dt className="font-semibold">
             {item.correctionPending
-              ? 'Case the scan was withdrawn from'
-              : 'Staff-confirmed case'}
+              ? "Case the scan was withdrawn from"
+              : "Staff-confirmed case"}
           </dt>
-          <dd>{item.caseId ?? 'Not confirmed'}</dd>
+          <dd>{item.caseId ?? "Not confirmed"}</dd>
           <dt className="font-semibold">Operational queue and due time</dt>
           <dd>
             {item.destination} · {dateTime(item.dueAt)}. This is not a filing or
             delivery deadline.
           </dd>
           <dt className="font-semibold">Assignment</dt>
-          <dd>{item.assignedTo ?? 'Unassigned'}</dd>
+          <dd>{item.assignedTo ?? "Unassigned"}</dd>
           {item.triagedAt && (
             <>
               <dt className="font-semibold">Triage recorded</dt>
@@ -325,7 +327,7 @@ function Item({
                       downloadScan(
                         `/api/mailroom/work/${item.id}/withdrawn-scan`,
                       ),
-                    'Withdrawn page selection downloaded.',
+                    "Withdrawn page selection downloaded.",
                   )
                 }
               >
@@ -362,21 +364,21 @@ function Item({
         </p>
         <ul className="list-disc pl-5">
           {item.acknowledgment.files
-            .filter(f => f.original)
-            .map(f => (
+            .filter((f) => f.original)
+            .map((f) => (
               <li key={f.name}>
                 <Button
                   variant="link"
                   type="button"
                   onClick={() =>
-                    void downloadScan(scanPath(item.batchId, f.name)).catch(e =>
-                      setError(errText(e)),
+                    void downloadScan(scanPath(item.batchId, f.name)).catch(
+                      (e) => setError(errText(e)),
                     )
                   }
                 >
                   Download original {f.name}
-                </Button>{' '}
-                · scanned {dateTime(f.original!.scanned_at)} · uploaded{' '}
+                </Button>{" "}
+                · scanned {dateTime(f.original!.scanned_at)} · uploaded{" "}
                 {dateTime(f.original!.received_at)}
               </li>
             ))}
@@ -411,14 +413,14 @@ function Item({
               <AreaField
                 label="Ordered document page references"
                 name="pages"
-                defaultValue={item.grouping.pages.map(pageText).join('\n')}
+                defaultValue={item.grouping.pages.map(pageText).join("\n")}
               />
               <AreaField
                 label="Envelope or postmark page references"
                 name="envelope"
                 defaultValue={item.grouping.envelopePages
                   .map(pageText)
-                  .join('\n')}
+                  .join("\n")}
               />
             </WorkForm>
             <details className="mt-4">
@@ -470,13 +472,13 @@ function Item({
             <p>
               {item.reading.heading
                 ? `Possible SNAP application heading on ${pageText(item.reading.heading.page)}. Verify against the original.`
-                : item.reading.status === 'unavailable'
-                  ? 'The local reader could not finish. Inspect the original and screen it manually.'
-                  : 'No supported heading found on the pages read. This is not a finding that the mail is routine. Inspect the original and screen it manually.'}
+                : item.reading.status === "unavailable"
+                  ? "The local reader could not finish. Inspect the original and screen it manually."
+                  : "No supported heading found on the pages read. This is not a finding that the mail is routine. Inspect the original and screen it manually."}
             </p>
             {item.reading.source && (
               <p>
-                Expedited screening at filing:{' '}
+                Expedited screening at filing:{" "}
                 {item.reading.source.url ? (
                   <a
                     className="underline"
@@ -503,7 +505,7 @@ function Item({
             )}
             {item.reading.scannedPages.length > 0 && (
               <p>
-                Pages read: {item.reading.scannedPages.map(pageText).join(', ')}
+                Pages read: {item.reading.scannedPages.map(pageText).join(", ")}
                 .
               </p>
             )}
@@ -516,7 +518,7 @@ function Item({
             className="mt-2"
             disabled={busy || item.problems.length > 0}
             onClick={() => {
-              void run('read-scan', () => ({}));
+              void run("read-scan", () => ({}));
             }}
           >
             Read selected scan pages
@@ -548,7 +550,7 @@ function Item({
                 <TextField
                   label="Confirmed case or review number"
                   name="case"
-                  defaultValue={item.caseId ?? ''}
+                  defaultValue={item.caseId ?? ""}
                   optional
                 />
               </WorkForm>
@@ -569,8 +571,8 @@ function Item({
                 placeholder={null}
                 defaultValue={item.queue}
                 options={(
-                  ['priority', 'matching', 'general', 'escalation'] as const
-                ).map(q => ({value: q, label: item.settings[q]}))}
+                  ["priority", "matching", "general", "escalation"] as const
+                ).map((q) => ({ value: q, label: item.settings[q] }))}
               />
               <PickField
                 label="Assignment"
@@ -578,10 +580,10 @@ function Item({
                 placeholder={null}
                 defaultValue="self"
                 options={[
-                  {value: 'self', label: 'Assign to me'},
+                  { value: "self", label: "Assign to me" },
                   {
-                    value: 'unassigned',
-                    label: 'Leave unassigned in destination queue',
+                    value: "unassigned",
+                    label: "Leave unassigned in destination queue",
                   },
                 ]}
               />
@@ -628,18 +630,18 @@ function Item({
                   item.documentId
                     ? [
                         {
-                          value: 'handed_off',
-                          label: 'Handed off to case Evidence Review',
+                          value: "handed_off",
+                          label: "Handed off to case Evidence Review",
                         },
                       ]
                     : [
                         {
-                          value: 'no_case_link_needed',
-                          label: 'No case link needed after review',
+                          value: "no_case_link_needed",
+                          label: "No case link needed after review",
                         },
                         {
-                          value: 'program_team_received',
-                          label: 'Authorized program team confirmed receipt',
+                          value: "program_team_received",
+                          label: "Authorized program team confirmed receipt",
                         },
                       ]
                 }

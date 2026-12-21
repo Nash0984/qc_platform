@@ -8,49 +8,49 @@
  * stay compact; original source objects are served individually behind config:read.
  * Access: the route requires sign-in; no remote databases are connected here.
  */
-import {createHash} from 'node:crypto';
-import {readFile, readdir} from 'node:fs/promises';
-import {resolve, relative} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {z} from 'zod';
+import { createHash } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import { resolve, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import type {
   RuleRecord,
   RuleSourceCopy,
   RuleSourceOccurrence,
-} from './types.js';
+} from "./types.js";
 import {
   summarizePortfolioCapture,
   summarizeSqlReconciliation,
   withPortfolioCaptureEvidence,
-} from './inventory_portfolio.js';
+} from "./inventory_portfolio.js";
 import {
   captureSupplementalAssets,
   linkInventoryProvenance,
   summarizeWorkbookCapture,
   summarizeHistoricalSchema,
-} from './inventory_assets.js';
+} from "./inventory_assets.js";
 import {
   buildInventoryGlossary,
   inventoryTermKey,
   type InventoryTermDomain,
-} from './inventory_glossary.js';
-import {buildSqlDefinitionGroups} from './inventory_sql.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+} from "./inventory_glossary.js";
+import { buildSqlDefinitionGroups } from "./inventory_sql.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 export const INVENTORY_SCOPE =
-  'The entire U.S. social safety net and tax preparation and filing, across federal, state, DC, territorial, tribal, county, city and other local jurisdictions, including historical policy periods. Discovery is not limited to programs currently installed.';
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+  "The entire U.S. social safety net and tax preparation and filing, across federal, state, DC, territorial, tribal, county, city and other local jurisdictions, including historical policy periods. Discovery is not limited to programs currently installed.";
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const digest = (bytes: string | Uint8Array) =>
-  createHash('sha256').update(bytes).digest('hex');
+  createHash("sha256").update(bytes).digest("hex");
 /** Content hashes are independent of JSON object-key order, never of array order. */
 export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value !== null && typeof value === 'object')
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value !== null && typeof value === "object")
     return `{${Object.entries(value)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
-      .join(',')}}`;
-  return JSON.stringify(value) ?? 'null';
+      .join(",")}}`;
+  return JSON.stringify(value) ?? "null";
 }
 const ruleShape = z.object({
   id: z.string(),
@@ -58,7 +58,7 @@ const ruleShape = z.object({
   program: z.string(),
   kind: z.string(),
   status: z.string(),
-  effective: z.object({from: z.string(), to: z.string().optional()}),
+  effective: z.object({ from: z.string(), to: z.string().optional() }),
   taxYear: z.union([z.string(), z.number().int()]).optional(),
 });
 const priorRegisterSchema = z.object({
@@ -89,7 +89,7 @@ const nativeRuleShape = z.object({
 });
 const snapshotRuleShape = z.object({
   rule_key: z.string(),
-  record: ruleShape.extend({status: z.string().optional()}),
+  record: ruleShape.extend({ status: z.string().optional() }),
 });
 const ontologyRuleShape = z.object({
   ruleId: z.string(),
@@ -127,7 +127,7 @@ export interface ProjectedCapturedRule {
   program: string;
   kind: string;
   status: string;
-  effective: {from: string | null; to?: string};
+  effective: { from: string | null; to?: string };
   taxYear?: string | number;
   declaredTaxYear: string | number | null;
   sourceDeclaredProduct: string | null;
@@ -136,122 +136,122 @@ export interface ProjectedCapturedRule {
 
 export interface CanonicalProgramMapping {
   canonicalProgram: string;
-  mappingStatus: 'mapped' | 'unresolved';
+  mappingStatus: "mapped" | "unresolved";
   mappingBasis: string;
 }
 
 const PROGRAM_ALIASES: Record<string, string> = {
-  snap: 'SNAP',
-  sna: 'SNAP',
-  snap_qc: 'SNAP',
-  snap_quality_control: 'SNAP',
-  supplemental_nutrition_assistance_program: 'SNAP',
-  food_stamps: 'SNAP',
-  medicaid: 'Medicaid',
-  medical_assistance: 'Medicaid',
-  medassist: 'Medicaid',
-  chip: 'CHIP',
-  children_health_insurance_program: 'CHIP',
-  tanf: 'TANF',
-  temporary_assistance_for_needy_families: 'TANF',
-  ssi: 'SSI',
-  supplemental_security_income: 'SSI',
-  wic: 'WIC',
-  liheap: 'LIHEAP',
-  low_income_home_energy_assistance_program: 'LIHEAP',
-  ohep: 'LIHEAP',
-  ccdf: 'Child care assistance (CCDF)',
-  ccap: 'Child care assistance (CCDF)',
-  child_care: 'Child care assistance (CCDF)',
-  child_care_assistance: 'Child care assistance (CCDF)',
-  sebt: 'Summer EBT',
-  summer_ebt: 'Summer EBT',
-  nslp: 'National School Lunch Program',
-  school_meals: 'National School Lunch Program',
-  lifeline: 'Lifeline',
-  section8: 'Section 8 Housing Choice Voucher',
-  section_8: 'Section 8 Housing Choice Voucher',
-  eitc: 'Earned Income Tax Credit',
-  earned_income_tax_credit: 'Earned Income Tax Credit',
-  ctc: 'Child Tax Credit',
-  child_tax_credit: 'Child Tax Credit',
-  aotc: 'American Opportunity Tax Credit',
-  aoc: 'American Opportunity Tax Credit',
-  education_credit: 'Tax Credits',
-  tax_credits: 'Tax Credits',
-  llc: 'Lifetime Learning Credit',
-  lifetime_learning_credit: 'Lifetime Learning Credit',
-  cdcc: 'Child and Dependent Care Credit',
-  dependent_care: 'Child and Dependent Care Credit',
-  savers_credit: 'Saver’s Credit',
-  cross_enrollment: 'Cross-program enrollment',
-  cross_program_enrollment: 'Cross-program enrollment',
-  vita: 'Volunteer Income Tax Assistance',
+  snap: "SNAP",
+  sna: "SNAP",
+  snap_qc: "SNAP",
+  snap_quality_control: "SNAP",
+  supplemental_nutrition_assistance_program: "SNAP",
+  food_stamps: "SNAP",
+  medicaid: "Medicaid",
+  medical_assistance: "Medicaid",
+  medassist: "Medicaid",
+  chip: "CHIP",
+  children_health_insurance_program: "CHIP",
+  tanf: "TANF",
+  temporary_assistance_for_needy_families: "TANF",
+  ssi: "SSI",
+  supplemental_security_income: "SSI",
+  wic: "WIC",
+  liheap: "LIHEAP",
+  low_income_home_energy_assistance_program: "LIHEAP",
+  ohep: "LIHEAP",
+  ccdf: "Child care assistance (CCDF)",
+  ccap: "Child care assistance (CCDF)",
+  child_care: "Child care assistance (CCDF)",
+  child_care_assistance: "Child care assistance (CCDF)",
+  sebt: "Summer EBT",
+  summer_ebt: "Summer EBT",
+  nslp: "National School Lunch Program",
+  school_meals: "National School Lunch Program",
+  lifeline: "Lifeline",
+  section8: "Section 8 Housing Choice Voucher",
+  section_8: "Section 8 Housing Choice Voucher",
+  eitc: "Earned Income Tax Credit",
+  earned_income_tax_credit: "Earned Income Tax Credit",
+  ctc: "Child Tax Credit",
+  child_tax_credit: "Child Tax Credit",
+  aotc: "American Opportunity Tax Credit",
+  aoc: "American Opportunity Tax Credit",
+  education_credit: "Tax Credits",
+  tax_credits: "Tax Credits",
+  llc: "Lifetime Learning Credit",
+  lifetime_learning_credit: "Lifetime Learning Credit",
+  cdcc: "Child and Dependent Care Credit",
+  dependent_care: "Child and Dependent Care Credit",
+  savers_credit: "Saver’s Credit",
+  cross_enrollment: "Cross-program enrollment",
+  cross_program_enrollment: "Cross-program enrollment",
+  vita: "Volunteer Income Tax Assistance",
 };
 const JURISDICTION_PREFIXES = new Set([
-  'ak',
-  'al',
-  'ar',
-  'as',
-  'az',
-  'ca',
-  'co',
-  'ct',
-  'dc',
-  'de',
-  'fl',
-  'ga',
-  'gu',
-  'hi',
-  'ia',
-  'id',
-  'il',
-  'in',
-  'ks',
-  'ky',
-  'la',
-  'ma',
-  'md',
-  'me',
-  'mi',
-  'mn',
-  'mo',
-  'mp',
-  'ms',
-  'mt',
-  'nc',
-  'nd',
-  'ne',
-  'nh',
-  'nj',
-  'nm',
-  'nv',
-  'ny',
-  'nyc',
-  'oh',
-  'ok',
-  'or',
-  'pa',
-  'phl',
-  'pr',
-  'ri',
-  'sc',
-  'sd',
-  'tn',
-  'tx',
-  'ut',
-  'va',
-  'vi',
-  'vt',
-  'wa',
-  'wi',
-  'wv',
-  'wy',
-  'chi',
-  'cook',
+  "ak",
+  "al",
+  "ar",
+  "as",
+  "az",
+  "ca",
+  "co",
+  "ct",
+  "dc",
+  "de",
+  "fl",
+  "ga",
+  "gu",
+  "hi",
+  "ia",
+  "id",
+  "il",
+  "in",
+  "ks",
+  "ky",
+  "la",
+  "ma",
+  "md",
+  "me",
+  "mi",
+  "mn",
+  "mo",
+  "mp",
+  "ms",
+  "mt",
+  "nc",
+  "nd",
+  "ne",
+  "nh",
+  "nj",
+  "nm",
+  "nv",
+  "ny",
+  "nyc",
+  "oh",
+  "ok",
+  "or",
+  "pa",
+  "phl",
+  "pr",
+  "ri",
+  "sc",
+  "sd",
+  "tn",
+  "tx",
+  "ut",
+  "va",
+  "vi",
+  "vt",
+  "wa",
+  "wi",
+  "wv",
+  "wy",
+  "chi",
+  "cook",
 ]);
 const canonicalKey = (value: string) =>
-  value.trim().toLowerCase().replace(/[ -]+/g, '_').replace(/_+/g, '_');
+  value.trim().toLowerCase().replace(/[ -]+/g, "_").replace(/_+/g, "_");
 
 /**
  * Conservative family aliasing for source labels. The original label stays on
@@ -260,53 +260,53 @@ const canonicalKey = (value: string) =>
 export function canonicalProgramOf(raw: string): CanonicalProgramMapping {
   const key = canonicalKey(raw);
   const explicitLocal: Record<string, string> = {
-    cook_disability_exemption: 'Cook County disability exemption',
-    cook_homeowner_exemption: 'Cook County homeowner exemption',
-    cook_senior_exemption: 'Cook County senior exemption',
-    cook_senior_freeze: 'Cook County senior freeze',
-    chi_citykey: 'Chicago CityKey',
-    chi_emergency_aid: 'Chicago emergency aid',
-    chi_ubr: 'Chicago Utility Billing Relief',
-    phl_bsrp: 'Philadelphia Basic Systems Repair Program',
-    phl_city_id: 'Philadelphia City ID',
-    phl_homestead: 'Philadelphia Homestead Exemption',
-    phl_loop: 'Philadelphia Longtime Owner Occupants Program',
-    phl_splash: 'Philadelphia SPLASH utility assistance',
-    phl_tax_freeze: 'Philadelphia property tax freeze',
-    phl_uesf: 'Philadelphia Utility Emergency Services Fund',
-    phl_wage_tax_refund: 'Philadelphia wage tax refund',
+    cook_disability_exemption: "Cook County disability exemption",
+    cook_homeowner_exemption: "Cook County homeowner exemption",
+    cook_senior_exemption: "Cook County senior exemption",
+    cook_senior_freeze: "Cook County senior freeze",
+    chi_citykey: "Chicago CityKey",
+    chi_emergency_aid: "Chicago emergency aid",
+    chi_ubr: "Chicago Utility Billing Relief",
+    phl_bsrp: "Philadelphia Basic Systems Repair Program",
+    phl_city_id: "Philadelphia City ID",
+    phl_homestead: "Philadelphia Homestead Exemption",
+    phl_loop: "Philadelphia Longtime Owner Occupants Program",
+    phl_splash: "Philadelphia SPLASH utility assistance",
+    phl_tax_freeze: "Philadelphia property tax freeze",
+    phl_uesf: "Philadelphia Utility Emergency Services Fund",
+    phl_wage_tax_refund: "Philadelphia wage tax refund",
   };
   if (explicitLocal[key])
     return {
       canonicalProgram: explicitLocal[key],
-      mappingStatus: 'mapped',
-      mappingBasis: 'explicit local-program label',
+      mappingStatus: "mapped",
+      mappingBasis: "explicit local-program label",
     };
-  if (key === 'md_liheap')
+  if (key === "md_liheap")
     return {
-      canonicalProgram: 'LIHEAP',
-      mappingStatus: 'mapped',
-      mappingBasis: 'explicit Maryland energy-assistance alias',
+      canonicalProgram: "LIHEAP",
+      mappingStatus: "mapped",
+      mappingBasis: "explicit Maryland energy-assistance alias",
     };
-  if (key === 'md_ohep')
+  if (key === "md_ohep")
     return {
-      canonicalProgram: 'Maryland Office of Home Energy Programs',
-      mappingStatus: 'mapped',
-      mappingBasis: 'explicit Maryland program label',
+      canonicalProgram: "Maryland Office of Home Energy Programs",
+      mappingStatus: "mapped",
+      mappingBasis: "explicit Maryland program label",
     };
-  if (key.startsWith('cross_enrollment_'))
+  if (key.startsWith("cross_enrollment_"))
     return {
-      canonicalProgram: 'Cross-program enrollment',
-      mappingStatus: 'mapped',
-      mappingBasis: 'explicit cross-program alias',
+      canonicalProgram: "Cross-program enrollment",
+      mappingStatus: "mapped",
+      mappingBasis: "explicit cross-program alias",
     };
-  const taxPrefix = key.startsWith('tax_') ? key.slice(4) : key;
+  const taxPrefix = key.startsWith("tax_") ? key.slice(4) : key;
   const exact = PROGRAM_ALIASES[key] ?? PROGRAM_ALIASES[taxPrefix];
   if (exact)
     return {
       canonicalProgram: exact,
-      mappingStatus: 'mapped',
-      mappingBasis: PROGRAM_ALIASES[key] ? 'exact alias' : 'tax-code alias',
+      mappingStatus: "mapped",
+      mappingBasis: PROGRAM_ALIASES[key] ? "exact alias" : "tax-code alias",
     };
   const split = /^([a-z]{2,4})_(.+)$/.exec(key);
   if (split && JURISDICTION_PREFIXES.has(split[1])) {
@@ -314,7 +314,7 @@ export function canonicalProgramOf(raw: string): CanonicalProgramMapping {
     if (family)
       return {
         canonicalProgram: family,
-        mappingStatus: 'mapped',
+        mappingStatus: "mapped",
         mappingBasis: `jurisdiction-prefixed alias (${split[1]})`,
       };
   }
@@ -324,14 +324,14 @@ export function canonicalProgramOf(raw: string): CanonicalProgramMapping {
     if (family)
       return {
         canonicalProgram: family,
-        mappingStatus: 'mapped',
+        mappingStatus: "mapped",
         mappingBasis: `jurisdiction-suffixed alias (${suffix[2]})`,
       };
   }
   return {
     canonicalProgram: `Unresolved program label: ${raw}`,
-    mappingStatus: 'unresolved',
-    mappingBasis: 'no approved alias mapping',
+    mappingStatus: "unresolved",
+    mappingBasis: "no approved alias mapping",
   };
 }
 
@@ -345,7 +345,7 @@ export function projectCapturedRule(
       ...local.data,
       declaredTaxYear: local.data.taxYear ?? null,
       sourceDeclaredProduct: null,
-      representation: 'qc_rule_record',
+      representation: "qc_rule_record",
     };
   const native = nativeRuleShape.safeParse(candidate);
   if (!native.success) {
@@ -353,10 +353,10 @@ export function projectCapturedRule(
     if (snapshot.success)
       return {
         ...snapshot.data.record,
-        status: snapshot.data.record.status ?? 'not_recorded_in_source',
+        status: snapshot.data.record.status ?? "not_recorded_in_source",
         declaredTaxYear: snapshot.data.record.taxYear ?? null,
         sourceDeclaredProduct: null,
-        representation: 'qc_database_snapshot_record',
+        representation: "qc_database_snapshot_record",
       };
     const ontology = ontologyRuleShape.safeParse(candidate);
     if (!ontology.success) return null;
@@ -364,12 +364,12 @@ export function projectCapturedRule(
       id: ontology.data.ruleId,
       program: ontology.data.program,
       jurisdiction: ontology.data.jurisdiction,
-      kind: 'ontology_predicate',
-      effective: {from: null},
-      status: 'not_recorded_in_source',
+      kind: "ontology_predicate",
+      effective: { from: null },
+      status: "not_recorded_in_source",
       declaredTaxYear: ontology.data.taxYear ?? null,
       sourceDeclaredProduct: null,
-      representation: 'ontology_predicate',
+      representation: "ontology_predicate",
     };
   }
   const r = native.data;
@@ -378,23 +378,23 @@ export function projectCapturedRule(
     jurisdiction: r.jurisdictionCode,
     program: r.programCode,
     kind: r.ruleType,
-    status: 'not_recorded_in_source',
+    status: "not_recorded_in_source",
     effective: {
       from: r.effectiveDate,
-      ...(r.expirationDate ? {to: r.expirationDate} : {}),
+      ...(r.expirationDate ? { to: r.expirationDate } : {}),
     },
     sourceDeclaredProduct: r.ownerProduct ?? null,
     declaredTaxYear: r.taxYear ?? null,
-    representation: r.representation ?? 'source_native_rule',
+    representation: r.representation ?? "source_native_rule",
   };
 }
 const inspectionSchema = z.enum([
-  'discovered_unread',
-  'content_read_partial',
-  'content_read_complete',
-  'content_reviewed',
-  'classified_after_review',
-  'unreadable',
+  "discovered_unread",
+  "content_read_partial",
+  "content_read_complete",
+  "content_reviewed",
+  "classified_after_review",
+  "unreadable",
 ]);
 const reviewSchema = z.object({
   schemaVersion: z.literal(1),
@@ -427,7 +427,7 @@ const catalogSchema = z.object({
       branchName: z.string(),
       database: z.string(),
       state: z.string(),
-      inspection: z.literal('metadata_read'),
+      inspection: z.literal("metadata_read"),
       tableCount: z.number().int().nonnegative().nullable(),
       tables: z.array(tableSchema),
       note: z.string(),
@@ -445,23 +445,23 @@ export interface InventorySource {
   recordCount: number | null;
   countsAs: string;
   note: string;
-  extraction: 'parsed' | 'bytes_hashed' | 'not_read';
+  extraction: "parsed" | "bytes_hashed" | "not_read";
   bytes: number | null;
-  reviewFreshness: 'not_reviewed' | 'current' | 'changed_since_review';
+  reviewFreshness: "not_reviewed" | "current" | "changed_since_review";
 }
 
 /** Extract counts only from an actual structured array; never guess from file names. */
 export function countStructuredRecords(value: unknown): number | null {
   if (Array.isArray(value)) return value.length;
-  if (typeof value !== 'object' || value === null) return null;
+  if (typeof value !== "object" || value === null) return null;
   const obj = value as Record<string, unknown>;
   for (const key of [
-    'rules',
-    'records',
-    'objects',
-    'entries',
-    'sources',
-    'files',
+    "rules",
+    "records",
+    "objects",
+    "entries",
+    "sources",
+    "files",
   ]) {
     if (Array.isArray(obj[key])) return obj[key].length;
   }
@@ -479,46 +479,46 @@ export async function collectInventorySources(
   const sources: InventorySource[] = [];
   // These are existing registers/staging roots, not a policy-scope exclusion
   // list. The rest of the portfolio remains an explicit outstanding census.
-  const roots = ['settings', 'research', 'analysis'];
-  let reviews: z.infer<typeof reviewSchema>['reviews'] = [];
+  const roots = ["settings", "research", "analysis"];
+  let reviews: z.infer<typeof reviewSchema>["reviews"] = [];
   try {
     reviews = reviewSchema.parse(
       JSON.parse(
         await readFile(
-          resolve(root, 'research/rules-inventory/reviews.json'),
-          'utf8',
+          resolve(root, "research/rules-inventory/reviews.json"),
+          "utf8",
         ),
       ),
     ).reviews;
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
-  const reviewByPath = new Map(reviews.map(r => [r.locator, r]));
+  const reviewByPath = new Map(reviews.map((r) => [r.locator, r]));
   const seen = new Set<string>();
   async function visit(path: string, origin: string): Promise<void> {
     const full = resolve(root, path);
     let entries;
     try {
-      entries = await readdir(full, {withFileTypes: true});
+      entries = await readdir(full, { withFileTypes: true });
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") {
         sources.push({
           id: digest(path),
           locator: path,
           origin,
           sha256: null,
-          inspection: 'unreadable',
-          classification: 'unclassified',
+          inspection: "unreadable",
+          classification: "unclassified",
           recordCount: null,
-          countsAs: 'Unavailable source',
-          note: 'Known locator is absent in this checkout; not evidence of missing policy.',
-          extraction: 'not_read',
+          countsAs: "Unavailable source",
+          note: "Known locator is absent in this checkout; not evidence of missing policy.",
+          extraction: "not_read",
           bytes: null,
-          reviewFreshness: 'not_reviewed',
+          reviewFreshness: "not_reviewed",
         });
         return;
       }
-      if ((e as NodeJS.ErrnoException).code !== 'ENOTDIR') throw e;
+      if ((e as NodeJS.ErrnoException).code !== "ENOTDIR") throw e;
       entries = null;
     }
     if (entries) {
@@ -531,12 +531,12 @@ export async function collectInventorySources(
       }
       return;
     }
-    const locator = relative(root, full).replaceAll('\\', '/');
+    const locator = relative(root, full).replaceAll("\\", "/");
     // These generated views point back to these sources; never ingest them
     // into themselves. The index is exposed separately as portableCorpus.
     if (
-      locator === 'research/rules-inventory/portable-corpus-index.json' ||
-      locator === 'research/rules-inventory/README.md'
+      locator === "research/rules-inventory/portable-corpus-index.json" ||
+      locator === "research/rules-inventory/README.md"
     )
       return;
     if (seen.has(locator)) return;
@@ -544,14 +544,14 @@ export async function collectInventorySources(
     const bytes = await readFile(full);
     const hash = digest(bytes);
     let recordCount: number | null = null;
-    let extraction: InventorySource['extraction'] = 'bytes_hashed';
+    let extraction: InventorySource["extraction"] = "bytes_hashed";
     // Parse by content, not extension. Non-JSON formats remain unreviewed;
     // CSV footers/sentinels are deliberately not counted as capability records.
     try {
-      const parsed: unknown = JSON.parse(bytes.toString('utf8'));
+      const parsed: unknown = JSON.parse(bytes.toString("utf8"));
       recordCount = countStructuredRecords(parsed);
       parsedSnapshots?.set(locator, parsed);
-      extraction = 'parsed';
+      extraction = "parsed";
     } catch {
       // This is a legitimate non-JSON source, not an extraction certification.
     }
@@ -562,25 +562,25 @@ export async function collectInventorySources(
       locator,
       origin,
       sha256: hash,
-      inspection: fresh ? review.inspection : 'discovered_unread',
-      classification: fresh ? review.classification : 'unclassified',
+      inspection: fresh ? review.inspection : "discovered_unread",
+      classification: fresh ? review.classification : "unclassified",
       recordCount,
       countsAs:
         recordCount === null
-          ? 'Source file; no reliable structured-record count extracted'
-          : 'Array entries only; may include versions, tests, duplicates or source locators',
+          ? "Source file; no reliable structured-record count extracted"
+          : "Array entries only; may include versions, tests, duplicates or source locators",
       note: fresh
         ? review.note
         : review
-          ? 'Content changed since the recorded review; review must be repeated.'
-          : 'Mechanically captured only. Full-content reading, semantic review, authority verification and installation are not established.',
+          ? "Content changed since the recorded review; review must be repeated."
+          : "Mechanically captured only. Full-content reading, semantic review, authority verification and installation are not established.",
       extraction,
       bytes: bytes.length,
       reviewFreshness: review
         ? fresh
-          ? 'current'
-          : 'changed_since_review'
-        : 'not_reviewed',
+          ? "current"
+          : "changed_since_review"
+        : "not_reviewed",
     });
   }
   for (const path of roots) await visit(path, path);
@@ -614,20 +614,20 @@ export function summarizeInstalledRecords(records: RuleRecord[]) {
   }
   const byProgram = [...programs.values()]
     .sort((a, b) => a.program.localeCompare(b.program))
-    .map(group => ({
+    .map((group) => ({
       ...group,
       termKeys: {
-        program: inventoryTermKey('program', group.program),
+        program: inventoryTermKey("program", group.program),
         kinds: Object.fromEntries(
-          Object.keys(group.kinds).map(kind => [
+          Object.keys(group.kinds).map((kind) => [
             kind,
-            inventoryTermKey('kind', kind),
+            inventoryTermKey("kind", kind),
           ]),
         ),
         statuses: Object.fromEntries(
-          Object.keys(group.statuses).map(status => [
+          Object.keys(group.statuses).map((status) => [
             status,
-            inventoryTermKey('status', status),
+            inventoryTermKey("status", status),
           ]),
         ),
       },
@@ -643,7 +643,7 @@ export function inventoryRuleIdentity(record: {
   id: string;
   program: string;
   jurisdiction: string;
-  effective: {from: string | null; to?: string};
+  effective: { from: string | null; to?: string };
   declaredTaxYear?: string | number | null;
 }) {
   return canonicalJson([
@@ -692,7 +692,7 @@ const sourceFields = (
   keyPattern: RegExp,
 ): CapturedRuleSourceField[] => {
   const matches: CapturedRuleSourceField[] = [];
-  const stack: {value: unknown; path: string}[] = [{value, path: ''}];
+  const stack: { value: unknown; path: string }[] = [{ value, path: "" }];
   while (stack.length) {
     const current = stack.pop()!;
     if (Array.isArray(current.value)) {
@@ -701,21 +701,21 @@ const sourceFields = (
           value: current.value[index],
           path: `${current.path}/${index}`,
         });
-    } else if (current.value !== null && typeof current.value === 'object') {
+    } else if (current.value !== null && typeof current.value === "object") {
       const entries = Object.entries(current.value as Record<string, unknown>);
       for (let index = entries.length - 1; index >= 0; index--) {
         const entry = entries[index];
         if (!entry) continue;
         const [key, child] = entry;
-        const path = `${current.path}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
+        const path = `${current.path}/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
         if (keyPattern.test(key))
           matches.push({
             path,
             key,
-            termKey: inventoryTermKey('field', key),
+            termKey: inventoryTermKey("field", key),
             value: child,
           });
-        stack.push({value: child, path});
+        stack.push({ value: child, path });
       }
     }
   }
@@ -727,7 +727,7 @@ let capturedSourceDetailsReady = false;
 
 function rememberCapturedSourceDetails(details: CapturedRuleSourceDetail[]) {
   capturedSourceDetails = new Map(
-    details.map(detail => [detail.occurrenceId, detail]),
+    details.map((detail) => [detail.occurrenceId, detail]),
   );
   capturedSourceDetailsReady = true;
 }
@@ -746,7 +746,9 @@ export function captureLocalRuleMetadata(
   installed: RuleRecord[],
   parsedSnapshots: ReadonlyMap<string, unknown>,
 ) {
-  const installedHashes = new Set(installed.map(r => digest(canonicalJson(r))));
+  const installedHashes = new Set(
+    installed.map((r) => digest(canonicalJson(r))),
+  );
   const records: (NonNullable<ReturnType<typeof projectCapturedRule>> &
     CanonicalProgramMapping & {
       termKeys: {
@@ -766,20 +768,20 @@ export function captureLocalRuleMetadata(
       locator: string;
       jsonPointer: string;
       matchesInstalledPayload: boolean;
-      inspection: InventorySource['inspection'];
+      inspection: InventorySource["inspection"];
       authorityVerified: false;
       interpretation: string;
     })[] = [];
   const sourceDetails: CapturedRuleSourceDetail[] = [];
   const extractionCoverage = [];
-  for (const source of sources.filter(s => s.extraction === 'parsed')) {
+  for (const source of sources.filter((s) => s.extraction === "parsed")) {
     // Reuse the exact bytes hashed during collection, never a later file version.
     const value = parsedSnapshots.get(source.locator);
     const envelope =
-      value !== null && typeof value === 'object' && !Array.isArray(value)
+      value !== null && typeof value === "object" && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : null;
-    const arrayKey = ['rules', 'records'].find(key =>
+    const arrayKey = ["rules", "records"].find((key) =>
       Array.isArray(envelope?.[key]),
     );
     const candidates: unknown[] = Array.isArray(value)
@@ -791,7 +793,7 @@ export function captureLocalRuleMetadata(
     for (const [index, candidate] of candidates.entries()) {
       const wrapper =
         candidate !== null &&
-        typeof candidate === 'object' &&
+        typeof candidate === "object" &&
         !Array.isArray(candidate)
           ? (candidate as Record<string, unknown>)
           : null;
@@ -801,7 +803,7 @@ export function captureLocalRuleMetadata(
       const hasPayload =
         envelopeRule === null &&
         wrapper !== null &&
-        Object.hasOwn(wrapper, 'payload');
+        Object.hasOwn(wrapper, "payload");
       const payload = hasPayload ? wrapper.payload : candidate;
       const rule = envelopeRule ?? projectCapturedRule(payload);
       if (!rule) continue;
@@ -815,30 +817,30 @@ export function captureLocalRuleMetadata(
         : payload;
       const contentSha256 = digest(canonicalJson(policyPayload));
       const capturedValueSha256 = digest(canonicalJson(payload));
-      const capturedValueJsonPointer = `${Array.isArray(value) ? '' : `/${arrayKey}`}/${index}${hasPayload ? '/payload' : ''}`;
-      const jsonPointer = `${capturedValueJsonPointer}${databaseRow ? '/record' : ''}`;
+      const capturedValueJsonPointer = `${Array.isArray(value) ? "" : `/${arrayKey}`}/${index}${hasPayload ? "/payload" : ""}`;
+      const jsonPointer = `${capturedValueJsonPointer}${databaseRow ? "/record" : ""}`;
       const occurrenceId = digest(
         canonicalJson([source.id, source.sha256, jsonPointer, contentSha256]),
       );
       const sourceDeclaredProduct =
         rule.sourceDeclaredProduct ??
-        (typeof envelope?.sourcePlatform === 'string'
+        (typeof envelope?.sourcePlatform === "string"
           ? envelope.sourcePlatform
           : null);
       records.push({
         ...rule,
         ...canonicalProgramOf(rule.program),
         termKeys: {
-          program: inventoryTermKey('program', rule.program),
-          jurisdiction: inventoryTermKey('jurisdiction', rule.jurisdiction),
-          kind: inventoryTermKey('kind', rule.kind),
-          status: inventoryTermKey('status', rule.status),
+          program: inventoryTermKey("program", rule.program),
+          jurisdiction: inventoryTermKey("jurisdiction", rule.jurisdiction),
+          kind: inventoryTermKey("kind", rule.kind),
+          status: inventoryTermKey("status", rule.status),
           representation: inventoryTermKey(
-            'representation',
+            "representation",
             rule.representation,
           ),
           product: sourceDeclaredProduct
-            ? inventoryTermKey('product', sourceDeclaredProduct)
+            ? inventoryTermKey("product", sourceDeclaredProduct)
             : null,
         },
         sourceDeclaredProduct,
@@ -854,7 +856,7 @@ export function captureLocalRuleMetadata(
         inspection: source.inspection,
         authorityVerified: false,
         interpretation:
-          'Mechanically extracted rule-shaped record. No legal approval or policy completeness implied.',
+          "Mechanically extracted rule-shaped record. No legal approval or policy completeness implied.",
       });
       sourceDetails.push({
         occurrenceId,
@@ -893,7 +895,7 @@ export function captureLocalRuleMetadata(
         structuredItems: candidates.length,
         projectedItems,
         unmappedItems: candidates.length - projectedItems,
-        note: 'Items not projected as rule records remain in their source and may appear as supplemental assets. No scope exclusion is implied.',
+        note: "Items not projected as rule records remain in their source and may appear as supplemental assets. No scope exclusion is implied.",
       });
   }
   const byIdentity = new Map<string, Set<string>>();
@@ -902,24 +904,24 @@ export function captureLocalRuleMetadata(
       byIdentity.set(record.identity, new Set());
     byIdentity.get(record.identity)!.add(record.contentSha256);
   }
-  const programs = [...new Set(records.map(r => r.program))]
+  const programs = [...new Set(records.map((r) => r.program))]
     .sort(comparePaths)
-    .map(program => {
-      const group = records.filter(r => r.program === program);
+    .map((program) => {
+      const group = records.filter((r) => r.program === program);
       return {
         program,
-        termKey: inventoryTermKey('program', program),
+        termKey: inventoryTermKey("program", program),
         occurrences: group.length,
-        distinctPayloads: new Set(group.map(r => r.contentSha256)).size,
-        jurisdictions: new Set(group.map(r => r.jurisdiction)).size,
-        undated: group.filter(r => r.effective.from === null).length,
+        distinctPayloads: new Set(group.map((r) => r.contentSha256)).size,
+        jurisdictions: new Set(group.map((r) => r.jurisdiction)).size,
+        undated: group.filter((r) => r.effective.from === null).length,
       };
     });
   const canonicalPrograms = new Map<
     string,
     {
       canonicalProgram: string;
-      mappingStatus: 'mapped' | 'unresolved';
+      mappingStatus: "mapped" | "unresolved";
       occurrences: number;
       distinctPayloads: Set<string>;
       rawAliases: Set<string>;
@@ -961,8 +963,8 @@ export function captureLocalRuleMetadata(
     group.jurisdictions.add(record.jurisdiction);
     group.effectivePeriods.add(
       record.effective.from || record.effective.to
-        ? `${record.effective.from ?? 'unknown'}..${record.effective.to ?? 'open'}`
-        : 'undated',
+        ? `${record.effective.from ?? "unknown"}..${record.effective.to ?? "open"}`
+        : "undated",
     );
     if (record.declaredTaxYear !== null)
       group.taxYears.add(String(record.declaredTaxYear));
@@ -998,8 +1000,8 @@ export function captureLocalRuleMetadata(
     group.jurisdictions.add(record.jurisdiction);
     group.effectivePeriods.add(
       record.effective.from || record.effective.to
-        ? `${record.effective.from ?? 'unknown'}..${record.effective.to ?? 'open'}`
-        : 'undated',
+        ? `${record.effective.from ?? "unknown"}..${record.effective.to ?? "open"}`
+        : "undated",
     );
     group.installedRecords++;
     group.installedRuleIds.add(record.id);
@@ -1014,7 +1016,7 @@ export function captureLocalRuleMetadata(
   }
   const canonicalByProgram = [...canonicalPrograms.values()]
     .sort((a, b) => a.canonicalProgram.localeCompare(b.canonicalProgram))
-    .map(group => ({
+    .map((group) => ({
       canonicalProgram: group.canonicalProgram,
       mappingStatus: group.mappingStatus,
       occurrences: group.occurrences,
@@ -1039,36 +1041,36 @@ export function captureLocalRuleMetadata(
         ),
       ),
       exactInstalledPayloadMatches: group.exactInstalledPayloadMatches,
-      runtimeSupportStatus: 'not_assessed' as const,
-      exercisedTestTraceStatus: 'not_linked' as const,
-      substantiveBodyStatus: 'not_semantically_deduplicated' as const,
+      runtimeSupportStatus: "not_assessed" as const,
+      exercisedTestTraceStatus: "not_linked" as const,
+      substantiveBodyStatus: "not_semantically_deduplicated" as const,
     }));
-  const glossaryTerms: {domain: InventoryTermDomain; term: string}[] = [];
+  const glossaryTerms: { domain: InventoryTermDomain; term: string }[] = [];
   for (const record of records) {
     glossaryTerms.push(
-      {domain: 'program', term: record.program},
-      {domain: 'jurisdiction', term: record.jurisdiction},
-      {domain: 'kind', term: record.kind},
-      {domain: 'status', term: record.status},
-      {domain: 'representation', term: record.representation},
+      { domain: "program", term: record.program },
+      { domain: "jurisdiction", term: record.jurisdiction },
+      { domain: "kind", term: record.kind },
+      { domain: "status", term: record.status },
+      { domain: "representation", term: record.representation },
     );
     if (record.sourceDeclaredProduct)
       glossaryTerms.push({
-        domain: 'product',
+        domain: "product",
         term: record.sourceDeclaredProduct,
       });
   }
   for (const source of sources) {
     glossaryTerms.push(
-      {domain: 'inspection', term: source.inspection},
-      {domain: 'classification', term: source.classification},
-      {domain: 'extraction', term: source.extraction},
-      {domain: 'freshness', term: source.reviewFreshness},
+      { domain: "inspection", term: source.inspection },
+      { domain: "classification", term: source.classification },
+      { domain: "extraction", term: source.extraction },
+      { domain: "freshness", term: source.reviewFreshness },
     );
   }
   for (const detail of sourceDetails) {
     for (const field of sourceFields(detail.sourceRecord, /.+/))
-      glossaryTerms.push({domain: 'field', term: field.key});
+      glossaryTerms.push({ domain: "field", term: field.key });
   }
   return {
     records,
@@ -1078,12 +1080,12 @@ export function captureLocalRuleMetadata(
     canonicalByProgram,
     extractionCoverage,
     totalOccurrences: records.length,
-    distinctPayloads: new Set(records.map(r => r.contentSha256)).size,
+    distinctPayloads: new Set(records.map((r) => r.contentSha256)).size,
     identitiesWithDifferentPayloads: [...byIdentity.entries()]
       .filter(([, hashes]) => hashes.size > 1)
       .map(([identity]) => identity),
     limitation:
-      'Different payloads under one identity are review candidates, not automatically legal conflicts. Nonmatching formats remain unreviewed; they are not out of scope.',
+      "Different payloads under one identity are review candidates, not automatically legal conflicts. Nonmatching formats remain unreviewed; they are not out of scope.",
   };
 }
 
@@ -1098,35 +1100,35 @@ export async function buildRulesInventory(
 ) {
   const parsedSnapshots = new Map<string, unknown>();
   const collected = await collectInventorySources(root, parsedSnapshots);
-  const {sources, captures} = linkInventoryProvenance(
+  const { sources, captures } = linkInventoryProvenance(
     collected,
     parsedSnapshots.get(
-      'research/rules-mining/recovered-jawnarch/provenance.json',
+      "research/rules-mining/recovered-jawnarch/provenance.json",
     ),
   );
   const externalCatalog = catalogSchema.parse(
-    parsedSnapshots.get('research/rules-mining/neon-catalog.json'),
+    parsedSnapshots.get("research/rules-mining/neon-catalog.json"),
   );
   const priorRegister = priorRegisterSchema.parse(
     parsedSnapshots.get(
-      'research/rules-mining/recovered-jawnarch/findings.json',
+      "research/rules-mining/recovered-jawnarch/findings.json",
     ),
   );
   const discovery = {
     github: repositoryCensusSchema.parse(
-      parsedSnapshots.get('research/rules-mining/github-census-summary.json'),
+      parsedSnapshots.get("research/rules-mining/github-census-summary.json"),
     ),
     drive: driveCensusSchema.parse(
-      parsedSnapshots.get('research/rules-mining/drive-census-summary.json'),
+      parsedSnapshots.get("research/rules-mining/drive-census-summary.json"),
     ),
   };
   const reviewed = sources.filter(
-    s =>
-      s.inspection === 'content_reviewed' ||
-      s.inspection === 'classified_after_review',
+    (s) =>
+      s.inspection === "content_reviewed" ||
+      s.inspection === "classified_after_review",
   );
   let portfolioCapture = summarizePortfolioCapture(
-    parsedSnapshots.get('research/rules-mining/portfolio-capture-summary.json'),
+    parsedSnapshots.get("research/rules-mining/portfolio-capture-summary.json"),
     sources,
   );
   if (options.inspectRuntimeEvidence) {
@@ -1145,60 +1147,63 @@ export async function buildRulesInventory(
   const supplemental = captureSupplementalAssets(
     sources,
     parsedSnapshots,
-    value => digest(canonicalJson(value)),
+    (value) => digest(canonicalJson(value)),
     options.includeSourceDetails,
   );
   const sharedGlossary = buildInventoryGlossary([
-    ...glossary.flatMap(entry =>
-      entry.aliases.map(term => ({domain: entry.domain, term})),
+    ...glossary.flatMap((entry) =>
+      entry.aliases.map((term) => ({ domain: entry.domain, term })),
     ),
-    ...records.flatMap(record => [
-      {domain: 'program' as const, term: record.program},
-      {domain: 'jurisdiction' as const, term: record.jurisdiction},
-      {domain: 'kind' as const, term: record.kind},
-      {domain: 'status' as const, term: record.status},
+    ...records.flatMap((record) => [
+      { domain: "program" as const, term: record.program },
+      { domain: "jurisdiction" as const, term: record.jurisdiction },
+      { domain: "kind" as const, term: record.kind },
+      { domain: "status" as const, term: record.status },
     ]),
-    ...supplemental.fieldNames.map(term => ({domain: 'field' as const, term})),
-    ...supplemental.records.flatMap(record => [
-      {domain: 'asset_kind' as const, term: record.kind},
-      {domain: 'representation' as const, term: record.representation},
+    ...supplemental.fieldNames.map((term) => ({
+      domain: "field" as const,
+      term,
+    })),
+    ...supplemental.records.flatMap((record) => [
+      { domain: "asset_kind" as const, term: record.kind },
+      { domain: "representation" as const, term: record.representation },
       ...(record.programNamespace
-        ? [{domain: 'program' as const, term: record.programNamespace}]
+        ? [{ domain: "program" as const, term: record.programNamespace }]
         : []),
       ...(record.jurisdiction
-        ? [{domain: 'jurisdiction' as const, term: record.jurisdiction}]
+        ? [{ domain: "jurisdiction" as const, term: record.jurisdiction }]
         : []),
       ...(record.sourceStatus
-        ? [{domain: 'status' as const, term: record.sourceStatus}]
+        ? [{ domain: "status" as const, term: record.sourceStatus }]
         : []),
-      {domain: 'inspection' as const, term: record.inspection},
+      { domain: "inspection" as const, term: record.inspection },
     ]),
   ]);
   const supplementalWithTermKeys = {
     ...supplemental,
-    records: supplemental.records.map(record => ({
+    records: supplemental.records.map((record) => ({
       ...record,
       termKeys: {
-        kind: inventoryTermKey('asset_kind', record.kind),
+        kind: inventoryTermKey("asset_kind", record.kind),
         representation: inventoryTermKey(
-          'representation',
+          "representation",
           record.representation,
         ),
         program: record.programNamespace
-          ? inventoryTermKey('program', record.programNamespace)
+          ? inventoryTermKey("program", record.programNamespace)
           : null,
         jurisdiction: record.jurisdiction
-          ? inventoryTermKey('jurisdiction', record.jurisdiction)
+          ? inventoryTermKey("jurisdiction", record.jurisdiction)
           : null,
         status: record.sourceStatus
-          ? inventoryTermKey('status', record.sourceStatus)
+          ? inventoryTermKey("status", record.sourceStatus)
           : null,
-        inspection: inventoryTermKey('inspection', record.inspection),
+        inspection: inventoryTermKey("inspection", record.inspection),
       },
     })),
   };
   const sqlReconciliation = summarizeSqlReconciliation(
-    parsedSnapshots.get('research/rules-inventory/sql-reconciliation.json'),
+    parsedSnapshots.get("research/rules-inventory/sql-reconciliation.json"),
     sources,
   );
   const sqlDefinitionGroups = options.includeSourceDetails
@@ -1208,8 +1213,8 @@ export async function buildRulesInventory(
   try {
     const index: unknown = JSON.parse(
       await readFile(
-        resolve(root, 'research/rules-inventory/portable-corpus-index.json'),
-        'utf8',
+        resolve(root, "research/rules-inventory/portable-corpus-index.json"),
+        "utf8",
       ),
     );
     portableCorpus = z
@@ -1230,7 +1235,7 @@ export async function buildRulesInventory(
             reconstructedBodies: z.number().int().nonnegative(),
           }),
         ),
-        ruleCompleteness: z.literal('not_established'),
+        ruleCompleteness: z.literal("not_established"),
         uniqueLegalRuleCount: z.null(),
         schemaContract: z.record(z.string(), z.string()),
         singleWriter: z.string().optional(),
@@ -1238,34 +1243,34 @@ export async function buildRulesInventory(
       })
       .parse(index);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   return {
     schemaVersion: 2 as const,
     authoritativeEntryPoint:
-      'research/rules-inventory/portable-corpus-index.json',
+      "research/rules-inventory/portable-corpus-index.json",
     scope: INVENTORY_SCOPE,
     portableCorpus,
     generatedAt: new Date().toISOString(),
     limitations: [
-      'Counts describe records or source objects, never unique verified rules or complete U.S. policy coverage.',
-      'Local register discovery and external catalogs are not full-content inspection of the portfolio. Unclassified material remains in scope pending review.',
-      'Database observations are dated, separate read-only queries, not a synchronized export. Names and visible column catalogs do not establish row contents or completeness.',
-      'The attached Replit development database, this application runtime, and sibling Neon databases are distinct sources. Stored environment labels do not determine scope.',
-      'No sibling rules are activated by this inventory. Authority, effective periods, conflicts, tests and owner approval remain separate lifecycle steps.',
-      'Connector discovery and access observations are recorded separately. Repository tree listings and current revisions do not imply full-content review.',
+      "Counts describe records or source objects, never unique verified rules or complete U.S. policy coverage.",
+      "Local register discovery and external catalogs are not full-content inspection of the portfolio. Unclassified material remains in scope pending review.",
+      "Database observations are dated, separate read-only queries, not a synchronized export. Names and visible column catalogs do not establish row contents or completeness.",
+      "The attached Replit development database, this application runtime, and sibling Neon databases are distinct sources. Stored environment labels do not determine scope.",
+      "No sibling rules are activated by this inventory. Authority, effective periods, conflicts, tests and owner approval remain separate lifecycle steps.",
+      "Connector discovery and access observations are recorded separately. Repository tree listings and current revisions do not imply full-content review.",
     ],
     installed: summarizeInstalledRecords(records),
     glossary: sharedGlossary,
     priorRegisters: {
-      locator: 'research/rules-mining/recovered-jawnarch/findings.json',
+      locator: "research/rules-mining/recovered-jawnarch/findings.json",
       sourceDate: priorRegister.date,
       completion: priorRegister.completion,
-      sourceFamilies: priorRegister.sourceFamilies.map(family => ({
+      sourceFamilies: priorRegister.sourceFamilies.map((family) => ({
         ...family,
-        inspectionOfReferencedSource: 'discovered_unread',
+        inspectionOfReferencedSource: "discovered_unread",
         authority:
-          'Historical register claim; verify against exact source content before reuse.',
+          "Historical register claim; verify against exact source content before reuse.",
       })),
       reportedFindings: priorRegister.findings.length,
       reportedDecisionEvidenceEntries: priorRegister.decisionEvidence.length,
@@ -1273,18 +1278,18 @@ export async function buildRulesInventory(
     },
     captured: capturedInventory,
     ...(options.includeSourceDetails
-      ? {sourceRecords: captured.sourceDetails}
+      ? { sourceRecords: captured.sourceDetails }
       : {}),
     supplemental: supplementalWithTermKeys,
     sourceCaptures: captures,
     workbookCapture: summarizeWorkbookCapture(
       parsedSnapshots.get(
-        'research/rules-mining/recovered-jawnarch/workbook-capture.json',
+        "research/rules-mining/recovered-jawnarch/workbook-capture.json",
       ),
     ),
     databaseSchemaCapture: summarizeHistoricalSchema(
       parsedSnapshots.get(
-        'research/rules-mining/recovered-jawnarch/database-schema-capture.json',
+        "research/rules-mining/recovered-jawnarch/database-schema-capture.json",
       ),
       sources,
     ),
@@ -1293,19 +1298,19 @@ export async function buildRulesInventory(
     externalCatalog,
     portfolioCapture,
     sqlReconciliation,
-    ...(options.includeSourceDetails ? {sqlDefinitionGroups} : {}),
+    ...(options.includeSourceDetails ? { sqlDefinitionGroups } : {}),
     summary: {
       sources: sources.length,
       contentReviewed: reviewed.length,
-      contentReadComplete: sources.filter(s =>
+      contentReadComplete: sources.filter((s) =>
         [
-          'content_read_complete',
-          'content_reviewed',
-          'classified_after_review',
+          "content_read_complete",
+          "content_reviewed",
+          "classified_after_review",
         ].includes(s.inspection),
       ).length,
       discoveredUnread: sources.filter(
-        s => s.inspection === 'discovered_unread',
+        (s) => s.inspection === "discovered_unread",
       ).length,
     },
   };

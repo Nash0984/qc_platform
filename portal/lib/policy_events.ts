@@ -16,17 +16,17 @@ export interface PolicyPassage {
   url?: string;
   authority?:
     | {
-        kind: 'rule';
+        kind: "rule";
         jurisdiction: string;
         effectiveFrom: string;
         effectiveTo?: string;
       }
-    | {kind: 'manual'; edition: string; effectiveFrom?: string};
+    | { kind: "manual"; edition: string; effectiveFrom?: string };
 }
 
 export interface PolicyStreamData {
   passages?: PolicyPassage[];
-  computed?: {id: string; label: string; value: string}[];
+  computed?: { id: string; label: string; value: string }[];
   threadId?: string;
   id?: string;
   answer?: string | null;
@@ -42,78 +42,78 @@ export interface PolicyStreamData {
 }
 
 function checkedData(event: string, value: unknown): PolicyStreamData {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('The policy chat returned an invalid event.');
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("The policy chat returned an invalid event.");
   const data = value as Record<string, unknown>;
   const isRecord = (item: unknown): item is Record<string, unknown> =>
-    item !== null && typeof item === 'object' && !Array.isArray(item);
+    item !== null && typeof item === "object" && !Array.isArray(item);
   const optionalText = (item: unknown) =>
-    item === undefined || typeof item === 'string';
+    item === undefined || typeof item === "string";
   const date = (item: unknown) =>
-    typeof item === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item);
+    typeof item === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item);
   const optionalDate = (item: unknown) => item === undefined || date(item);
   const validAuthority = (item: unknown) =>
     item === undefined ||
     (isRecord(item) &&
-      ((item.kind === 'manual' &&
-        typeof item.edition === 'string' &&
+      ((item.kind === "manual" &&
+        typeof item.edition === "string" &&
         optionalDate(item.effectiveFrom)) ||
-        (item.kind === 'rule' &&
-          typeof item.jurisdiction === 'string' &&
+        (item.kind === "rule" &&
+          typeof item.jurisdiction === "string" &&
           date(item.effectiveFrom) &&
           optionalDate(item.effectiveTo))));
   if (
     ![
-      'threadId',
-      'id',
-      'mode',
-      'provider',
-      'modelRejected',
-      'auditHead',
-      'message',
-      'text',
-    ].every(key => optionalText(data[key])) ||
+      "threadId",
+      "id",
+      "mode",
+      "provider",
+      "modelRejected",
+      "auditHead",
+      "message",
+      "text",
+    ].every((key) => optionalText(data[key])) ||
     (data.answer !== undefined &&
       data.answer !== null &&
-      typeof data.answer !== 'string') ||
+      typeof data.answer !== "string") ||
     !optionalDate(data.rulesInForceOn) ||
     (data.passages !== undefined &&
       (!Array.isArray(data.passages) ||
         !data.passages.every(
-          passage =>
+          (passage) =>
             isRecord(passage) &&
-            typeof passage.id === 'string' &&
-            typeof passage.label === 'string' &&
+            typeof passage.id === "string" &&
+            typeof passage.label === "string" &&
             optionalText(passage.text) &&
             optionalText(passage.citation) &&
             validAuthority(passage.authority),
         ))) ||
     (data.notCoveredBySources !== undefined &&
       (!Array.isArray(data.notCoveredBySources) ||
-        !data.notCoveredBySources.every(part => typeof part === 'string'))) ||
+        !data.notCoveredBySources.every((part) => typeof part === "string"))) ||
     (data.computed !== undefined &&
       (!Array.isArray(data.computed) ||
         !data.computed.every(
-          fact =>
+          (fact) =>
             isRecord(fact) &&
-            typeof fact.id === 'string' &&
-            typeof fact.label === 'string' &&
-            typeof fact.value === 'string',
+            typeof fact.id === "string" &&
+            typeof fact.label === "string" &&
+            typeof fact.value === "string",
         ))) ||
-    (data.status !== undefined && typeof data.status !== 'number') ||
-    (event === 'sources' && !Array.isArray(data.passages)) ||
-    (event === 'answer' &&
-      (typeof data.id !== 'string' ||
-        typeof data.threadId !== 'string' ||
-        !['model', 'retrieval_only', 'no_answer'].includes(String(data.mode)) ||
+    (data.status !== undefined && typeof data.status !== "number") ||
+    (event === "sources" && !Array.isArray(data.passages)) ||
+    (event === "answer" &&
+      (typeof data.id !== "string" ||
+        typeof data.threadId !== "string" ||
+        !["model", "retrieval_only", "no_answer"].includes(String(data.mode)) ||
         !Array.isArray(data.passages))) ||
-    (event === 'answer_delta' &&
-      (typeof data.text !== 'string' ||
+    (event === "answer_delta" &&
+      (typeof data.text !== "string" ||
         data.text.length < 1 ||
         data.text.length > 512)) ||
-    (event === 'problem' && typeof data.message !== 'string')
+    (event === "problem" && typeof data.message !== "string")
   )
-    throw new Error('The policy chat returned an invalid event.');
+    throw new Error("The policy chat returned an invalid event.");
   return data;
 }
 
@@ -124,46 +124,48 @@ export async function readPolicyEvents(
 ): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
-  let buffer = '';
+  let buffer = "";
   let sawSources = false;
   let terminal = false;
   try {
     for (;;) {
-      const {done, value} = await reader.read();
-      buffer += done ? decoder.decode() : decoder.decode(value, {stream: true});
+      const { done, value } = await reader.read();
+      buffer += done
+        ? decoder.decode()
+        : decoder.decode(value, { stream: true });
       if (buffer.length > 2_000_000)
-        throw new Error('The policy chat response was too large.');
+        throw new Error("The policy chat response was too large.");
       let boundary: RegExpExecArray | null;
       while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
         const block = buffer.slice(0, boundary.index);
         buffer = buffer.slice(boundary.index + boundary[0].length);
         const lines = block.split(/\r?\n/);
         const event = lines
-          .find(line => line.startsWith('event:'))
+          .find((line) => line.startsWith("event:"))
           ?.slice(6)
           .trim();
         const json = lines
-          .filter(line => line.startsWith('data:'))
-          .map(line => line.slice(5).replace(/^ /, ''))
-          .join('\n');
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.slice(5).replace(/^ /, ""))
+          .join("\n");
         if (event && json) {
           if (
-            !['sources', 'answer_delta', 'answer', 'problem'].includes(event) ||
+            !["sources", "answer_delta", "answer", "problem"].includes(event) ||
             terminal ||
-            (event === 'sources' && sawSources) ||
-            (event === 'answer_delta' && !sawSources) ||
-            (event === 'answer' && !sawSources)
+            (event === "sources" && sawSources) ||
+            (event === "answer_delta" && !sawSources) ||
+            (event === "answer" && !sawSources)
           )
-            throw new Error('The policy chat returned events out of order.');
+            throw new Error("The policy chat returned events out of order.");
           let parsed: unknown;
           try {
             parsed = JSON.parse(json);
           } catch {
-            throw new Error('The policy chat returned unreadable data.');
+            throw new Error("The policy chat returned unreadable data.");
           }
           const checked = checkedData(event, parsed);
-          if (event === 'sources') sawSources = true;
-          if (event === 'answer' || event === 'problem') terminal = true;
+          if (event === "sources") sawSources = true;
+          if (event === "answer" || event === "problem") terminal = true;
           on(event, checked);
         }
       }
@@ -171,7 +173,7 @@ export async function readPolicyEvents(
     }
     if (buffer.trim())
       throw new Error(
-        'The answer stream ended before its last event finished.',
+        "The answer stream ended before its last event finished.",
       );
   } finally {
     await reader.cancel().catch(() => undefined);

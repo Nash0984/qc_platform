@@ -8,18 +8,18 @@
  * Data handled: selected rule records and their required jurisdiction chain.
  * Access: test code only; never called by application startup or deployment.
  */
-import {isDeepStrictEqual} from 'node:util';
-import type {apiEnv} from './support.js';
-import {assertSnippetsIntact} from '../server/rules/integrity.js';
-import {loadJurisdictionTree, ruleKey} from '../server/rules/store.js';
+import { isDeepStrictEqual } from "node:util";
+import type { apiEnv } from "./support.js";
+import { assertSnippetsIntact } from "../server/rules/integrity.js";
+import { loadJurisdictionTree, ruleKey } from "../server/rules/store.js";
 import {
   readJurisdictionFile,
   useJurisdictions,
   type Jurisdiction,
-} from '../server/rules/jurisdictions.js';
-import type {RuleRecord} from '../server/rules/types.js';
+} from "../server/rules/jurisdictions.js";
+import type { RuleRecord } from "../server/rules/types.js";
 
-type TestEnvironment = Pick<Awaited<ReturnType<typeof apiEnv>>, 'db' | 'qc'>;
+type TestEnvironment = Pick<Awaited<ReturnType<typeof apiEnv>>, "db" | "qc">;
 
 /** Install only rules selected by the calling test, plus their jurisdiction ancestry. */
 export async function installRuleFixture(
@@ -28,7 +28,7 @@ export async function installRuleFixture(
   additionalJurisdictionIds: readonly string[] = [],
 ): Promise<void> {
   if (!rules.length)
-    throw new Error('A rule fixture must name its rule records.');
+    throw new Error("A rule fixture must name its rule records.");
   assertSnippetsIntact([...rules]);
   const uniqueRules = new Map<string, RuleRecord>();
   for (const rule of rules) {
@@ -40,7 +40,7 @@ export async function installRuleFixture(
   }
 
   const jurisdictions = new Map(
-    readJurisdictionFile().map(item => [item.id, item]),
+    readJurisdictionFile().map((item) => [item.id, item]),
   );
   const required = new Map<string, Jurisdiction>();
   const include = (id: string): void => {
@@ -52,12 +52,12 @@ export async function installRuleFixture(
     for (const parent of jurisdiction.parents) include(parent);
   };
   for (const id of [
-    ...[...uniqueRules.values()].map(rule => rule.jurisdiction),
+    ...[...uniqueRules.values()].map((rule) => rule.jurisdiction),
     ...additionalJurisdictionIds,
   ])
     include(id);
 
-  await env.db.transaction(async tx => {
+  await env.db.transaction(async (tx) => {
     await tx.query(
       `INSERT INTO jurisdictions (id,name,type,parents)
        SELECT id,name,type,parents
@@ -76,7 +76,7 @@ export async function installRuleFixture(
        )`,
       [
         JSON.stringify(
-          [...uniqueRules.values()].map(rule => ({
+          [...uniqueRules.values()].map((rule) => ({
             rule_key: ruleKey(rule),
             id: rule.id,
             jurisdiction: rule.jurisdiction,

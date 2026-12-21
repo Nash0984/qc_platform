@@ -68,7 +68,7 @@
   box-shadow:
     0 0 0 1.5rem color-mix(in srgb, var(--color-action) 4%, transparent),
     0 0 0 3rem color-mix(in srgb, var(--color-action) 3%, transparent);
-  content: '';
+  content: "";
   pointer-events: none;
 }
 

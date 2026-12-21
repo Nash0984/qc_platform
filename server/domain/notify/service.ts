@@ -9,27 +9,27 @@
  * Data handled: client phone number or email address is stored in plain text in contact_preferences, with a keyed hash used for matching; messages carry only the case reference, action and contact number; inbound webhooks are signature-checked by the provider.
  * Access: `notify:manage` to record consent and schedule; reminders are queued by the system on a timer; `notify:manage` or `notify:read` to list; sending and inbound STOP handling run as the system.
  */
-import {randomUUID} from 'node:crypto';
-import {z} from 'zod';
-import type {Db} from '../../db/client.js';
-import {one, q} from '../../db/client.js';
-import type {AgencyConfig} from '../../config.js';
-import type {Audit} from '../../audit/chain.js';
-import {Policy, type Principal} from '../../policy/permissions.js';
-import {DomainError} from '../errors.js';
-import {buildMessage} from './content.js';
-import {nextAllowed} from './quiet.js';
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Db } from "../../db/client.js";
+import { one, q } from "../../db/client.js";
+import type { AgencyConfig } from "../../config.js";
+import type { Audit } from "../../audit/chain.js";
+import { Policy, type Principal } from "../../policy/permissions.js";
+import { DomainError } from "../errors.js";
+import { buildMessage } from "./content.js";
+import { nextAllowed } from "./quiet.js";
 import {
   DeliveryRejected,
   resolveProvider,
   type SendResult,
-} from './providers.js';
-import {callerHash} from '../call_hash.js';
-import {todayYmd} from '../deadlines.js';
+} from "./providers.js";
+import { callerHash } from "../call_hash.js";
+import { todayYmd } from "../deadlines.js";
 
-const Channel = z.enum(['sms', 'email', 'voice', 'mail']);
+const Channel = z.enum(["sms", "email", "voice", "mail"]);
 const UNCONFIRMED_DELIVERY =
-  'Delivery unconfirmed. Check with the message provider before sending again.';
+  "Delivery unconfirmed. Check with the message provider before sending again.";
 export const ConsentSchema = z
   .object({
     caseRef: z.string().trim().min(1).max(60),
@@ -80,19 +80,19 @@ export class NotificationService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: 'notification',
+      resourceType: "notification",
       resourceId: undefined,
-      outcome: 'deny',
-      detail: {reason: why},
+      outcome: "deny",
+      detail: { reason: why },
     });
-    throw new DomainError('forbidden', why, 403);
+    throw new DomainError("forbidden", why, 403);
   }
   private settings() {
     const n = this.cfg.notifications;
     if (!n)
       throw new DomainError(
-        'NOTIFICATIONS_NOT_CONFIGURED',
-        'This agency has not set up household notifications. Add a notifications block to the agency settings.',
+        "NOTIFICATIONS_NOT_CONFIGURED",
+        "This agency has not set up household notifications. Add a notifications block to the agency settings.",
         503,
       );
     return n;
@@ -107,11 +107,11 @@ export class NotificationService {
   }
 
   async grantConsent(p: Principal, input: unknown): Promise<void> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'notify:manage'))
+    if (p.kind !== "human" || !this.policy.has(p, "notify:manage"))
       return this.deny(
         p,
-        'notify.consent.grant',
-        this.askFor('record contact permission', 'notify:manage'),
+        "notify.consent.grant",
+        this.askFor("record contact permission", "notify:manage"),
       );
     const b = ConsentSchema.parse(input);
     await this.db.query(
@@ -132,13 +132,13 @@ export class NotificationService {
       ],
     );
     await this.db.query(
-      'INSERT INTO consent_events (id,agency_id,case_ref,channel,event,source,actor_id) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      "INSERT INTO consent_events (id,agency_id,case_ref,channel,event,source,actor_id) VALUES ($1,$2,$3,$4,$5,$6,$7)",
       [
         randomUUID(),
         this.cfg.agencyId,
         b.caseRef,
         b.channel,
-        'granted',
+        "granted",
         b.source,
         p.id,
       ],
@@ -146,33 +146,33 @@ export class NotificationService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'notify.consent.grant',
-      resourceType: 'notification',
+      action: "notify.consent.grant",
+      resourceType: "notification",
       resourceId: b.caseRef,
-      outcome: 'success',
-      detail: {channel: b.channel, source: b.source},
+      outcome: "success",
+      detail: { channel: b.channel, source: b.source },
     });
   }
 
   /** Honoured at once: marks consent revoked and cancels everything still waiting on that channel. */
   async revokeConsent(
-    actor: {id: string; roles: string[]},
+    actor: { id: string; roles: string[] },
     caseRef: string,
     channel: z.infer<typeof Channel>,
     source: string,
-  ): Promise<{cancelled: number}> {
+  ): Promise<{ cancelled: number }> {
     await this.db.query(
       "UPDATE contact_preferences SET consent='revoked', revoked_at=now(), updated_at=now() WHERE agency_id=$1 AND case_ref=$2 AND channel=$3",
       [this.cfg.agencyId, caseRef, channel],
     );
     await this.db.query(
-      'INSERT INTO consent_events (id,agency_id,case_ref,channel,event,source,actor_id) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      "INSERT INTO consent_events (id,agency_id,case_ref,channel,event,source,actor_id) VALUES ($1,$2,$3,$4,$5,$6,$7)",
       [
         randomUUID(),
         this.cfg.agencyId,
         caseRef,
         channel,
-        'revoked',
+        "revoked",
         source,
         actor.id,
       ],
@@ -184,34 +184,34 @@ export class NotificationService {
     await this.audit.append({
       actorId: actor.id,
       actorRoles: actor.roles,
-      action: 'notify.consent.revoke',
-      resourceType: 'notification',
+      action: "notify.consent.revoke",
+      resourceType: "notification",
       resourceId: caseRef,
-      outcome: 'success',
-      detail: {channel, source, cancelled: r.rows.length},
+      outcome: "success",
+      detail: { channel, source, cancelled: r.rows.length },
     });
-    return {cancelled: r.rows.length};
+    return { cancelled: r.rows.length };
   }
 
   /** Queue a message. Refused unless consent is granted for that channel; held outside the client's quiet hours. */
   async schedule(
     p: Principal,
     input: unknown,
-  ): Promise<{id: string; sendAfter: string}> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'notify:manage'))
+  ): Promise<{ id: string; sendAfter: string }> {
+    if (p.kind !== "human" || !this.policy.has(p, "notify:manage"))
       return this.deny(
         p,
-        'notify.schedule',
-        this.askFor('schedule messages', 'notify:manage'),
+        "notify.schedule",
+        this.askFor("schedule messages", "notify:manage"),
       );
     const n = this.settings();
     const b = ScheduleSchema.parse(input);
     const pref = await one<{
       agency_id: string;
       case_ref: string;
-      channel: 'sms' | 'email' | 'voice' | 'mail';
+      channel: "sms" | "email" | "voice" | "mail";
       address: string;
-      consent: 'granted' | 'revoked' | 'none';
+      consent: "granted" | "revoked" | "none";
       consented_at: Date | null;
       revoked_at: Date | null;
       source: string;
@@ -223,13 +223,13 @@ export class NotificationService {
       updated_at: Date;
     }>(
       this.db,
-      'SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel=$3',
+      "SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel=$3",
       [this.cfg.agencyId, b.caseRef, b.channel],
     );
-    if (!pref || pref.consent !== 'granted')
+    if (!pref || pref.consent !== "granted")
       throw new DomainError(
-        'NO_CONSENT',
-        'The household has not agreed to messages on this channel. Record their agreement on the Contact permission tab in Letters first, or use another channel.',
+        "NO_CONSENT",
+        "The household has not agreed to messages on this channel. Record their agreement on the Contact permission tab in Letters first, or use another channel.",
         409,
       );
     const built = buildMessage(
@@ -247,10 +247,10 @@ export class NotificationService {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: 'notify.language_fallback',
-        resourceType: 'notification',
+        action: "notify.language_fallback",
+        resourceType: "notification",
         resourceId: undefined,
-        outcome: 'success',
+        outcome: "success",
         detail: {
           caseRef: b.caseRef,
           channel: b.channel,
@@ -261,7 +261,7 @@ export class NotificationService {
     const qs = pref.quiet_start ?? n.quietHours.start,
       qe = pref.quiet_end ?? n.quietHours.end;
     const at =
-      b.channel === 'mail' ? want : nextAllowed(want, pref.timezone, qs, qe);
+      b.channel === "mail" ? want : nextAllowed(want, pref.timezone, qs, qe);
     const id = randomUUID();
     try {
       await this.db.query(
@@ -280,38 +280,38 @@ export class NotificationService {
       );
     } catch {
       throw new DomainError(
-        'duplicate',
-        'This notice was already scheduled for this milestone.',
+        "duplicate",
+        "This notice was already scheduled for this milestone.",
         409,
       );
     }
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'notify.schedule',
-      resourceType: 'notification',
+      action: "notify.schedule",
+      resourceType: "notification",
       resourceId: id,
-      outcome: 'success',
+      outcome: "success",
       detail: {
         caseRef: b.caseRef,
         channel: b.channel,
         milestone: b.milestone,
       },
     });
-    return {id, sendAfter: at.toISOString()};
+    return { id, sendAfter: at.toISOString() };
   }
 
   /**
    * DE-5.1 / X-13.4: queues the reminders the State configured, counted back from each open letter's response due date.
    * Runs as the system. A client without consent on a channel gets nothing on it. Each point is queued once (the milestone is unique).
    */
-  async scheduleReminders(now = new Date()): Promise<{queued: number}> {
+  async scheduleReminders(now = new Date()): Promise<{ queued: number }> {
     const n = this.cfg.notifications;
-    if (!n || n.reminders.length === 0) return {queued: 0};
+    if (!n || n.reminders.length === 0) return { queued: 0 };
     const today = todayYmd(this.cfg.accountManagement.workHours.timeZone, now);
     let queued = 0;
     for (const r of n.reminders) {
-      const letters = await q<{id: string; due: string; case_number: string}>(
+      const letters = await q<{ id: string; due: string; case_number: string }>(
         this.db,
         `SELECT l.id, l.response_due::text AS due, c.case_number FROM letters l JOIN cases c ON c.id=l.case_id
         WHERE l.agency_id=$1 AND l.kind = ANY($2) AND l.status='batched' AND l.response_due >= $3::date`,
@@ -321,9 +321,9 @@ export class NotificationService {
         const prefs = await q<{
           agency_id: string;
           case_ref: string;
-          channel: 'sms' | 'email' | 'voice' | 'mail';
+          channel: "sms" | "email" | "voice" | "mail";
           address: string;
-          consent: 'granted' | 'revoked' | 'none';
+          consent: "granted" | "revoked" | "none";
           consented_at: Date | null;
           revoked_at: Date | null;
           source: string;
@@ -356,12 +356,12 @@ export class NotificationService {
             const body = built.body;
             if (built.fallback)
               await this.audit.append({
-                actorId: 'system',
-                actorRoles: ['service'],
-                action: 'notify.language_fallback',
-                resourceType: 'notification',
+                actorId: "system",
+                actorRoles: ["service"],
+                action: "notify.language_fallback",
+                resourceType: "notification",
                 resourceId: undefined,
-                outcome: 'success',
+                outcome: "success",
                 detail: {
                   caseRef: l.case_number,
                   channel: pref.channel,
@@ -369,7 +369,7 @@ export class NotificationService {
                 },
               });
             const sendAt =
-              pref.channel === 'mail'
+              pref.channel === "mail"
                 ? at
                 : nextAllowed(
                     at,
@@ -401,20 +401,20 @@ export class NotificationService {
     }
     if (queued)
       await this.audit.append({
-        actorId: 'system',
-        actorRoles: ['service'],
-        action: 'notify.reminders',
-        resourceType: 'notification',
+        actorId: "system",
+        actorRoles: ["service"],
+        action: "notify.reminders",
+        resourceType: "notification",
         resourceId: undefined,
-        outcome: 'success',
-        detail: {queued},
+        outcome: "success",
+        detail: { queued },
       });
-    return {queued};
+    return { queued };
   }
 
   /** Links each accepted notice to exactly one audit entry, even after a restart or competing worker. */
   private async recordAcceptedDeliveries() {
-    const notifications = await this.db.transaction(async tx => {
+    const notifications = await this.db.transaction(async (tx) => {
       const accepted = await q<{
         id: string;
         channel: string;
@@ -431,12 +431,12 @@ export class NotificationService {
       for (const m of accepted) {
         notify.push(
           await this.audit.appendIn(tx, {
-            actorId: 'system',
-            actorRoles: ['service'],
-            action: 'notify.send',
-            resourceType: 'notification',
+            actorId: "system",
+            actorRoles: ["service"],
+            action: "notify.send",
+            resourceType: "notification",
             resourceId: m.id,
-            outcome: 'success',
+            outcome: "success",
             detail: {
               channel: m.channel,
               caseRef: m.case_ref,
@@ -445,7 +445,7 @@ export class NotificationService {
           }),
         );
         await tx.query(
-          'UPDATE notification_messages SET delivery_audit_pending=false WHERE id=$1',
+          "UPDATE notification_messages SET delivery_audit_pending=false WHERE id=$1",
           [m.id],
         );
       }
@@ -462,7 +462,7 @@ export class NotificationService {
     deferred: number;
   }> {
     const n = this.settings();
-    const out = {sent: 0, failed: 0, blocked: 0, deferred: 0};
+    const out = { sent: 0, failed: 0, blocked: 0, deferred: 0 };
     const startedAt = Date.now();
     const currentTime = () =>
       now.getTime() + Math.max(0, Date.now() - startedAt);
@@ -472,7 +472,7 @@ export class NotificationService {
     const due = await q<{
       id: string;
       case_ref: string;
-      channel: 'sms' | 'email' | 'voice' | 'mail';
+      channel: "sms" | "email" | "voice" | "mail";
       body: string;
       language: string;
       attempts: number;
@@ -494,9 +494,9 @@ export class NotificationService {
       const pref = await one<{
         agency_id: string;
         case_ref: string;
-        channel: 'sms' | 'email' | 'voice' | 'mail';
+        channel: "sms" | "email" | "voice" | "mail";
         address: string;
-        consent: 'granted' | 'revoked' | 'none';
+        consent: "granted" | "revoked" | "none";
         consented_at: Date | null;
         revoked_at: Date | null;
         source: string;
@@ -508,10 +508,10 @@ export class NotificationService {
         updated_at: Date;
       }>(
         this.db,
-        'SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel=$3',
+        "SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel=$3",
         [this.cfg.agencyId, m.case_ref, m.channel],
       );
-      if (!pref || pref.consent !== 'granted') {
+      if (!pref || pref.consent !== "granted") {
         const blocked = await this.db.query(
           "UPDATE notification_messages SET status='blocked', block_reason='no consent at send time' WHERE id=$1 AND status='scheduled' AND next_attempt_at=$2",
           [m.id, m.next_attempt_at],
@@ -519,7 +519,7 @@ export class NotificationService {
         out.blocked += blocked.affectedRows ?? 0;
         continue;
       }
-      if (m.channel !== 'mail') {
+      if (m.channel !== "mail") {
         const sendTime = new Date(currentTime());
         const later = nextAllowed(
           sendTime,
@@ -560,27 +560,27 @@ export class NotificationService {
           const wait =
             n.retryMinutes[Math.min(attempts - 1, n.retryMinutes.length - 1)];
           await this.db.query(
-            'UPDATE notification_messages SET last_error=$2, status=$3, next_attempt_at=$4, block_reason=NULL WHERE id=$1',
+            "UPDATE notification_messages SET last_error=$2, status=$3, next_attempt_at=$4, block_reason=NULL WHERE id=$1",
             [
               m.id,
-              'The message provider refused the notice.',
-              final ? 'failed' : 'scheduled',
+              "The message provider refused the notice.",
+              final ? "failed" : "scheduled",
               new Date(currentTime() + wait * 60_000).toISOString(),
             ],
           );
           out.failed++;
         } else out.blocked++;
         await this.audit.append({
-          actorId: 'system',
-          actorRoles: ['service'],
-          action: 'notify.send',
-          resourceType: 'notification',
+          actorId: "system",
+          actorRoles: ["service"],
+          action: "notify.send",
+          resourceType: "notification",
           resourceId: m.id,
-          outcome: 'failure',
+          outcome: "failure",
           detail: {
             attempts,
             final,
-            reason: rejected ? 'provider_rejected' : 'delivery_unconfirmed',
+            reason: rejected ? "provider_rejected" : "delivery_unconfirmed",
           },
         });
         if (++this.consecutiveFailures >= n.breakerFailures) {
@@ -603,15 +603,15 @@ export class NotificationService {
 
   async list(p: Principal, caseRef?: string) {
     if (
-      p.kind !== 'human' ||
+      p.kind !== "human" ||
       !(
-        this.policy.has(p, 'notify:manage') || this.policy.has(p, 'notify:read')
+        this.policy.has(p, "notify:manage") || this.policy.has(p, "notify:read")
       )
     )
       return this.deny(
         p,
-        'notify.list',
-        this.askFor('view messages', 'notify:read'),
+        "notify.list",
+        this.askFor("view messages", "notify:read"),
       );
     return q(
       this.db,
@@ -625,30 +625,30 @@ export class NotificationService {
     headers: Record<string, string | string[] | undefined>,
     body: unknown,
     url: string,
-  ): Promise<{revoked: number}> {
+  ): Promise<{ revoked: number }> {
     this.settings();
     const provider = resolveProvider(this.cfg.messageProvider);
     if (!provider.parseInbound)
       throw new DomainError(
-        'INBOUND_UNSUPPORTED',
-        'This provider does not support inbound messages.',
+        "INBOUND_UNSUPPORTED",
+        "This provider does not support inbound messages.",
         501,
       );
     const m = provider.parseInbound(headers, body, url);
     if (!/^\s*(stop|stopall|unsubscribe|cancel|end|quit)\s*$/i.test(m.text))
-      return {revoked: 0};
-    const rows = await q<{case_ref: string}>(
+      return { revoked: 0 };
+    const rows = await q<{ case_ref: string }>(
       this.db,
       "SELECT case_ref FROM contact_preferences WHERE agency_id=$1 AND channel='sms' AND address=$2 AND consent='granted'",
       [this.cfg.agencyId, m.from],
     );
     for (const r of rows)
       await this.revokeConsent(
-        {id: 'system', roles: ['service']},
+        { id: "system", roles: ["service"] },
         r.case_ref,
-        'sms',
-        'client replied STOP',
+        "sms",
+        "client replied STOP",
       );
-    return {revoked: rows.length};
+    return { revoked: rows.length };
   }
 }

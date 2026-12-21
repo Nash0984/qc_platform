@@ -11,4 +11,4 @@
 
 /** "PCS II" becomes "Program Compliance Specialist (PCS) II". Other grades are shown as the State wrote them. */
 export const gradeWords = (g: string) =>
-  g.replace(/^PCS\b/, 'Program Compliance Specialist (PCS)');
+  g.replace(/^PCS\b/, "Program Compliance Specialist (PCS)");

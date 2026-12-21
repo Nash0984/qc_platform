@@ -9,8 +9,8 @@
  * Data handled: reads and writes the baseline file the caller names; it holds file names and counts, never personal data.
  * Access: run through a guard script from the repository root; needs read access and, with --write-baseline, write access to the baseline file. No credentials.
  */
-import {existsSync, readFileSync, writeFileSync} from 'node:fs';
-import {join, relative, resolve, sep} from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 
 /** The value of a command-line option such as `--root DIR`, or undefined. */
 export function option(args: string[], name: string): string | undefined {
@@ -29,7 +29,7 @@ export interface Guard<Counts, Baseline> {
   compare: (
     current: Counts,
     baseline: Baseline,
-  ) => {failures: string[]; reminder: string};
+  ) => { failures: string[]; reminder: string };
   baselineText: (counts: Counts) => Promise<string>;
   /** The closing line of a passing run. */
   summary: (counts: Counts) => string;
@@ -40,15 +40,15 @@ export async function runGuard<Counts, Baseline>(
   guard: Guard<Counts, Baseline>,
   args: string[],
 ) {
-  const root = resolve(option(args, '--root') ?? '.');
+  const root = resolve(option(args, "--root") ?? ".");
   const baselineFile = resolve(
-    option(args, '--baseline') ?? join(root, guard.baselineFile),
+    option(args, "--baseline") ?? join(root, guard.baselineFile),
   );
   const counts = guard.scan(root);
-  if (args.includes('--write-baseline')) {
+  if (args.includes("--write-baseline")) {
     writeFileSync(baselineFile, await guard.baselineText(counts));
     console.log(
-      `${guard.name}: wrote ${relative(process.cwd(), baselineFile).split(sep).join('/')}`,
+      `${guard.name}: wrote ${relative(process.cwd(), baselineFile).split(sep).join("/")}`,
     );
     return;
   }
@@ -58,12 +58,12 @@ export async function runGuard<Counts, Baseline>(
     );
     process.exit(1);
   }
-  const baseline = JSON.parse(readFileSync(baselineFile, 'utf8')) as Baseline;
-  const {failures, reminder} = guard.compare(counts, baseline);
+  const baseline = JSON.parse(readFileSync(baselineFile, "utf8")) as Baseline;
+  const { failures, reminder } = guard.compare(counts, baseline);
   if (failures.length) {
     for (const f of failures) console.error(f);
     console.error(
-      `${guard.name}: ${failures.length} ${guard.unit} above the baseline. Fix ${guard.unit === 'place(s)' ? 'them' : 'the text'}, or ask the owner before raising the baseline.`,
+      `${guard.name}: ${failures.length} ${guard.unit} above the baseline. Fix ${guard.unit === "place(s)" ? "them" : "the text"}, or ask the owner before raising the baseline.`,
     );
     process.exit(1);
   }

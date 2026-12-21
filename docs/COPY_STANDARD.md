@@ -1,5 +1,5 @@
 ---
-description: 'The plain-language rules for every word a person reads in qc-platform, with the sources behind each rule, a glossary for staff pages and the names the owner decided.'
+description: "The plain-language rules for every word a person reads in qc-platform, with the sources behind each rule, a glossary for staff pages and the names the owner decided."
 ---
 
 # Copy standard

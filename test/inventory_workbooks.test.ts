@@ -7,28 +7,28 @@
  * Data handled: generated synthetic workbook only.
  * Access: local temporary fixture; no remote sources or databases.
  */
-import {test} from 'node:test';
-import {execFileSync} from 'node:child_process';
-import assert from 'node:assert/strict';
+import { test } from "node:test";
+import { execFileSync } from "node:child_process";
+import assert from "node:assert/strict";
 
-test('workbook extraction preserves hidden sheets, formulas and segments without execution', () => {
+test("workbook extraction preserves hidden sheets, formulas and segments without execution", () => {
   const output = execFileSync(
-    'python3',
-    ['-I', 'tools/dev/extract_inventory_workbooks.py', '--self-test'],
+    "python3",
+    ["-I", "tools/dev/extract_inventory_workbooks.py", "--self-test"],
     {
-      encoding: 'utf8',
+      encoding: "utf8",
       timeout: 10_000,
     },
   );
   assert.match(output, /segmented-payload and XML safety checks passed/);
 });
 
-test('source recovery binds the saved recursive tree to the intended commit', () => {
+test("source recovery binds the saved recursive tree to the intended commit", () => {
   const output = execFileSync(
-    'python3',
-    ['-I', 'tools/dev/recover_prior_inventory.py', '--self-test'],
+    "python3",
+    ["-I", "tools/dev/recover_prior_inventory.py", "--self-test"],
     {
-      encoding: 'utf8',
+      encoding: "utf8",
       timeout: 10_000,
     },
   );

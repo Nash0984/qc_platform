@@ -8,34 +8,36 @@
  * Data handled: file paths, sizes and SHA-256 digests of the reference files; no personal data.
  * Access: none - pure definition; callers decide who may start a download.
  */
-import {z} from 'zod';
-import {DomainError} from '../domain/errors.js';
+import { z } from "zod";
+import { DomainError } from "../domain/errors.js";
 
 /** The folders that hold reference data, from the repository root. The manifest lists the files under these folders and no others. */
 export const REFERENCE_DATA_ROOTS = [
-  'analysis',
-  'research',
-  'settings/screening',
-  'settings/sources',
+  "analysis",
+  "research",
+  "settings/screening",
+  "settings/sources",
 ] as const;
 
 const Sha256 = z
   .string()
-  .regex(/^[0-9a-f]{64}$/, 'Write 64 lower case hex characters');
+  .regex(/^[0-9a-f]{64}$/, "Write 64 lower case hex characters");
 
 const ReferencePath = z
   .string()
   .min(1)
   .refine(
-    p =>
-      !p.includes('\\') &&
-      !p.startsWith('/') &&
-      p.split('/').every(part => part !== '' && part !== '.' && part !== '..'),
-    'Write a path from the repository root, with no .. and no leading slash',
+    (p) =>
+      !p.includes("\\") &&
+      !p.startsWith("/") &&
+      p
+        .split("/")
+        .every((part) => part !== "" && part !== "." && part !== ".."),
+    "Write a path from the repository root, with no .. and no leading slash",
   )
   .refine(
-    p => REFERENCE_DATA_ROOTS.some(root => p.startsWith(`${root}/`)),
-    'The path is outside the reference data folders',
+    (p) => REFERENCE_DATA_ROOTS.some((root) => p.startsWith(`${root}/`)),
+    "The path is outside the reference data folders",
   );
 
 /** Orders paths the same way everywhere (UTF-16 code units), so the manifest file stays stable and a diff of it is short. */
@@ -63,13 +65,13 @@ export const ReferenceManifestSchema = z
       .min(1),
   })
   .superRefine((manifest, ctx) => {
-    const paths = manifest.files.map(f => f.path);
+    const paths = manifest.files.map((f) => f.path);
     for (let i = 1; i < paths.length; i++) {
       const order = comparePaths(paths[i - 1], paths[i]);
       if (order >= 0) {
         ctx.addIssue({
-          code: 'custom',
-          path: ['files', i, 'path'],
+          code: "custom",
+          path: ["files", i, "path"],
           message:
             order === 0
               ? `${paths[i]} is listed twice`
@@ -89,8 +91,8 @@ export function parseReferenceManifest(text: string): ReferenceManifest {
     raw = JSON.parse(text);
   } catch {
     throw new DomainError(
-      'reference_manifest_invalid',
-      'The reference data manifest is not valid JSON. Rebuild it with npm run reference:manifest.',
+      "reference_manifest_invalid",
+      "The reference data manifest is not valid JSON. Rebuild it with npm run reference:manifest.",
       500,
     );
   }
@@ -98,8 +100,8 @@ export function parseReferenceManifest(text: string): ReferenceManifest {
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     throw new DomainError(
-      'reference_manifest_invalid',
-      `The reference data manifest is not valid: ${issue?.path.join('.') ?? ''} ${issue?.message ?? ''}. Rebuild it with npm run reference:manifest.`,
+      "reference_manifest_invalid",
+      `The reference data manifest is not valid: ${issue?.path.join(".") ?? ""} ${issue?.message ?? ""}. Rebuild it with npm run reference:manifest.`,
       500,
     );
   }

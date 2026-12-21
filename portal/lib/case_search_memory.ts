@@ -11,7 +11,7 @@
 const queriesByUser = new Map<string, string>();
 
 export function caseSearchFor(userId: string | undefined): string {
-  return userId ? (queriesByUser.get(userId) ?? '') : '';
+  return userId ? (queriesByUser.get(userId) ?? "") : "";
 }
 
 export function rememberCaseSearch(

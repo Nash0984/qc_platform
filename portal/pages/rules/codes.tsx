@@ -9,30 +9,30 @@
  * Data handled: none - reference code lists.
  * Access: none - open to any signed-in user.
  */
-import {useMemo, useState} from 'react';
-import {S} from '@/lib/api';
-import {Empty, Panel} from '@/components/app/bits';
-import {Input} from '@/components/ui/input';
+import { useMemo, useState } from "react";
+import { S } from "@/lib/api";
+import { Empty, Panel } from "@/components/app/bits";
+import { Input } from "@/components/ui/input";
 
 /** The code lists a reviewer picks from (elements, nature, cause). */
-export function Codes({kind}: {kind: 'el' | 'na' | 'ca'}) {
-  const [q, setQ] = useState('');
+export function Codes({ kind }: { kind: "el" | "na" | "ca" }) {
+  const [q, setQ] = useState("");
   const R = S.ref!;
   const rows = useMemo<string[][]>(() => {
     const m = (t: unknown) => String(t).toLowerCase().includes(q.toLowerCase());
-    if (kind === 'el')
-      return R.ELEMS.flatMap(g =>
-        g[1].map(e => [String(e[0]), e[1], g[0]]),
+    if (kind === "el")
+      return R.ELEMS.flatMap((g) =>
+        g[1].map((e) => [String(e[0]), e[1], g[0]]),
       ).filter(([c, t, g]: string[]) => m(c) || m(t) || m(g));
-    return Object.entries<string>(kind === 'na' ? R.NAT : R.CAUSE)
+    return Object.entries<string>(kind === "na" ? R.NAT : R.CAUSE)
       .filter(([c, t]) => m(c) || m(t))
-      .map(([c, t]) => [c, t, '']);
+      .map(([c, t]) => [c, t, ""]);
   }, [kind, q, R]);
   return (
     <Panel>
       <Input
         value={q}
-        onChange={e => setQ(e.target.value)}
+        onChange={(e) => setQ(e.target.value)}
         placeholder="Search codes"
         aria-label="Search codes"
         className="mb-3 max-w-md"

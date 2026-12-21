@@ -9,8 +9,8 @@
  * Data handled: counts and names handed in by the page; no household or worker detail. Nothing is stored.
  * Access: none - it shows what the caller already read.
  */
-import {cv} from '@/components/app/charts/chart_colors';
-import type {BarRow} from '@/lib/director_start';
+import { cv } from "@/components/app/charts/chart_colors";
+import type { BarRow } from "@/lib/director_start";
 
 /**
  * The bars. The graphic is one image for a screen reader, which reads the table instead; the values are also written beside each bar, so no value depends on bar length or color.
@@ -28,16 +28,16 @@ export function BarChartGraphic({
     <div role="img" aria-label={label}>
       <ul
         className="m-0 list-none p-0"
-        style={{borderLeft: `1px solid ${cv('axis')}`}}
+        style={{ borderLeft: `1px solid ${cv("axis")}` }}
       >
-        {rows.map(r => (
+        {rows.map((r) => (
           <li key={r.key} className="mb-3 pl-2 last:mb-0" data-bar={r.key}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="min-w-0 wrap-break-word">{r.label}</span>
               <span
                 className="shrink-0 font-bold"
                 data-value={r.value}
-                style={{color: cv('text')}}
+                style={{ color: cv("text") }}
               >
                 {r.valueText}
               </span>
@@ -47,8 +47,8 @@ export function BarChartGraphic({
               style={{
                 width: `${(r.value / max) * 100}%`,
                 minWidth: r.value > 0 ? 4 : 0,
-                background: cv('series'),
-                borderRadius: '0 4px 4px 0',
+                background: cv("series"),
+                borderRadius: "0 4px 4px 0",
               }}
             />
           </li>

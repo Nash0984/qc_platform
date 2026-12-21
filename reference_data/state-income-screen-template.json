@@ -7,13 +7,13 @@
     "args": [
       {
         "op": "ne",
-        "args": [{"fact": "verifiedCoverageGroupCode"}, "{{GROUP_CODE}}"]
+        "args": [{ "fact": "verifiedCoverageGroupCode" }, "{{GROUP_CODE}}"]
       },
       {
         "op": "le",
         "args": [
-          {"fact": "countableIncomePercentOfFPL"},
-          {"ref": "{{LIMIT_RULE_ID}}"}
+          { "fact": "countableIncomePercentOfFPL" },
+          { "ref": "{{LIMIT_RULE_ID}}" }
         ]
       }
     ]

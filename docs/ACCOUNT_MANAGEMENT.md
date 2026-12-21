@@ -1,5 +1,5 @@
 ---
-description: 'How the platform turns off unused accounts, warns the security manager about account changes and unusual use, and runs access reviews.'
+description: "How the platform turns off unused accounts, warns the security manager about account changes and unusual use, and runs access reviews."
 ---
 
 # Account management (NIST 800-53 AC-2)

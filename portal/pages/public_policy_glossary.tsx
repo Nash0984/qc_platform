@@ -8,29 +8,29 @@
  * Data handled: the public glossary response only. Search stays in the browser.
  * Access: public; does not start the staff session or query the source inventory.
  */
-import {ArrowUpRight, BookOpen} from 'lucide-react';
-import {useEffect, useState} from 'react';
-import './public_policy_glossary.css';
+import { ArrowUpRight, BookOpen } from "lucide-react";
+import { useEffect, useState } from "react";
+import "./public_policy_glossary.css";
 import {
   PUBLIC_POLICY_GLOSSARY_API,
   type PublicPolicyGlossary,
-} from '../../shared/public_policy_glossary.js';
-import {applyAgencyAccent} from '@/design-systems/apply';
+} from "../../shared/public_policy_glossary.js";
+import { applyAgencyAccent } from "@/design-systems/apply";
 
-type GlossaryState = PublicPolicyGlossary | 'loading' | 'error';
+type GlossaryState = PublicPolicyGlossary | "loading" | "error";
 const REQUEST_TIMEOUT_MS = 10_000;
 
 export default function PublicPolicyGlossaryPage() {
-  const [glossary, setGlossary] = useState<GlossaryState>('loading');
-  const [search, setSearch] = useState('');
+  const [glossary, setGlossary] = useState<GlossaryState>("loading");
+  const [search, setSearch] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const brand = typeof glossary === 'object' ? glossary.brand : null;
-  const productName = brand?.product ?? '';
+  const brand = typeof glossary === "object" ? glossary.brand : null;
+  const productName = brand?.product ?? "";
 
   useEffect(() => {
     document.title = productName
       ? `Public benefits glossary · ${productName}`
-      : 'Public benefits glossary';
+      : "Public benefits glossary";
   }, [productName]);
   useEffect(() => {
     applyAgencyAccent(brand?.accent);
@@ -40,22 +40,22 @@ export default function PublicPolicyGlossaryPage() {
     const request = new AbortController();
     const timeout = window.setTimeout(() => {
       request.abort();
-      setGlossary('error');
+      setGlossary("error");
     }, REQUEST_TIMEOUT_MS);
     void fetch(PUBLIC_POLICY_GLOSSARY_API, {
-      credentials: 'omit',
+      credentials: "omit",
       signal: request.signal,
     })
-      .then(async response => {
-        if (!response.ok) throw new Error('Glossary request failed');
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Glossary request failed");
         return (await response.json()) as PublicPolicyGlossary;
       })
       .then(
-        data => {
+        (data) => {
           if (!request.signal.aborted) setGlossary(data);
         },
         () => {
-          if (!request.signal.aborted) setGlossary('error');
+          if (!request.signal.aborted) setGlossary("error");
         },
       )
       .finally(() => window.clearTimeout(timeout));
@@ -65,20 +65,20 @@ export default function PublicPolicyGlossaryPage() {
     };
   }, [attempt]);
 
-  const needle = search.trim().toLocaleLowerCase('en-US');
+  const needle = search.trim().toLocaleLowerCase("en-US");
   const visible =
-    typeof glossary === 'object'
+    typeof glossary === "object"
       ? glossary.terms.filter(
-          ({term, definition, sources, jurisdiction, program}) =>
+          ({ term, definition, sources, jurisdiction, program }) =>
             [
               term,
               definition,
-              jurisdiction ?? '',
-              program ?? '',
-              ...sources.map(source => source.label),
+              jurisdiction ?? "",
+              program ?? "",
+              ...sources.map((source) => source.label),
             ]
-              .join(' ')
-              .toLocaleLowerCase('en-US')
+              .join(" ")
+              .toLocaleLowerCase("en-US")
               .includes(needle),
         )
       : [];
@@ -101,12 +101,12 @@ export default function PublicPolicyGlossaryPage() {
             )}
             <div className="min-w-0">
               <p className="glossary-entry__brandline truncate">
-                {productName || 'QC Platform'}
+                {productName || "QC Platform"}
               </p>
               <p className="truncate text-xs opacity-75">
                 {brand?.agency?.length
                   ? brand.agency
-                  : 'Public policy reference'}
+                  : "Public policy reference"}
               </p>
             </div>
           </div>
@@ -147,7 +147,7 @@ export default function PublicPolicyGlossaryPage() {
         </section>
 
         <section aria-label="Search and glossary terms">
-          {glossary === 'loading' && (
+          {glossary === "loading" && (
             <div
               className="mt-8 space-y-3"
               role="status"
@@ -160,7 +160,7 @@ export default function PublicPolicyGlossaryPage() {
             </div>
           )}
 
-          {glossary === 'error' && (
+          {glossary === "error" && (
             <div
               className="mt-8 rounded-sm border-l-4 border-destructive bg-background p-5 sm:p-6"
               role="alert"
@@ -175,8 +175,8 @@ export default function PublicPolicyGlossaryPage() {
                 className="usa-button usa-button--outline mt-4"
                 type="button"
                 onClick={() => {
-                  setGlossary('loading');
-                  setAttempt(n => n + 1);
+                  setGlossary("loading");
+                  setAttempt((n) => n + 1);
                 }}
               >
                 Try again
@@ -184,7 +184,7 @@ export default function PublicPolicyGlossaryPage() {
             </div>
           )}
 
-          {typeof glossary === 'object' && (
+          {typeof glossary === "object" && (
             <>
               <div className="glossary-entry__search-panel p-4 sm:p-6">
                 <label
@@ -199,7 +199,7 @@ export default function PublicPolicyGlossaryPage() {
                   type="search"
                   placeholder="Try “renewal” or “proof”"
                   value={search}
-                  onChange={event => setSearch(event.currentTarget.value)}
+                  onChange={(event) => setSearch(event.currentTarget.value)}
                 />
                 <p
                   className="glossary-entry__count mt-3 text-sm"
@@ -209,8 +209,8 @@ export default function PublicPolicyGlossaryPage() {
                   {visible.length
                     ? `Showing ${visible.length} of ${glossary.terms.length} terms.`
                     : needle
-                      ? 'No terms match your search.'
-                      : 'No terms are available right now.'}
+                      ? "No terms match your search."
+                      : "No terms are available right now."}
                 </p>
               </div>
 
@@ -218,7 +218,7 @@ export default function PublicPolicyGlossaryPage() {
                 <dl className="mt-7 grid gap-4 sm:gap-5">
                   {visible.map(
                     (
-                      {key, term, definition, sources, jurisdiction, program},
+                      { key, term, definition, sources, jurisdiction, program },
                       index,
                     ) => (
                       <div
@@ -230,7 +230,7 @@ export default function PublicPolicyGlossaryPage() {
                             aria-hidden="true"
                             className="mt-1 font-mono text-xs font-semibold tracking-wide text-muted-foreground"
                           >
-                            {String(index + 1).padStart(2, '0')}
+                            {String(index + 1).padStart(2, "0")}
                           </span>
                           <span>{term}</span>
                         </dt>
@@ -249,7 +249,7 @@ export default function PublicPolicyGlossaryPage() {
                           <span className="font-semibold text-muted-foreground">
                             Official source
                           </span>
-                          {sources.map(({label, url}) => (
+                          {sources.map(({ label, url }) => (
                             <a
                               className="usa-link inline-flex min-h-11 items-center gap-1 font-semibold"
                               key={url}
@@ -290,7 +290,7 @@ export default function PublicPolicyGlossaryPage() {
           {(!!brand?.helpPhone || !!brand?.helpEmail) && (
             <p className="mt-2">
               {brand.helpPhone && `Help: ${brand.helpPhone}`}
-              {brand.helpPhone && brand.helpEmail && ' · '}
+              {brand.helpPhone && brand.helpEmail && " · "}
               {brand.helpEmail && (
                 <a className="underline" href={`mailto:${brand.helpEmail}`}>
                   {brand.helpEmail}

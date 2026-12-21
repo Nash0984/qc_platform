@@ -9,18 +9,18 @@
  * Data handled: isolated test accounts and case records only.
  * Access: enforced by the services under test; arbitration request and closing need the director with a fresh multi-factor check.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {q} from '../server/db/client.js';
-import {apiEnv, agencyDay} from './support.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import type {Principal} from '../server/policy/permissions.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { q } from "../server/db/client.js";
+import { apiEnv, agencyDay } from "./support.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import type { Principal } from "../server/policy/permissions.js";
 
 async function world() {
   const e = await apiEnv();
   const scenario = await createCaseEligibilityScenario(e);
   const P = async (
-    role: 'supervisor' | 'director' | 'reviewerOne',
+    role: "supervisor" | "director" | "reviewerOne",
     fresh = true,
   ): Promise<Principal> =>
     e.auth.principalOf(
@@ -34,318 +34,318 @@ async function world() {
     "UPDATE cases SET stage=6, sample_month='2025-04', cleared_at='2025-08-01T12:00:00Z' WHERE id=$1",
     [caseId],
   );
-  return {db: e.db, ds: e.disputes, P, caseId};
+  return { db: e.db, ds: e.disputes, P, caseId };
 }
 const past = (n: number) => agencyDay(-n);
 
-test('opening a dispute computes the 20-day window from the day after receipt', async () => {
+test("opening a dispute computes the 20-day window from the day after receipt", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
+  const sup = await w.P("supervisor");
   const id = await w.ds.open(sup, w.caseId, {
-    letterReceived: '2025-10-06',
-    finding: 'Region disagrees on wages (element 311)',
+    letterReceived: "2025-10-06",
+    finding: "Region disagrees on wages (element 311)",
   });
-  const d = await w.ds.get(sup, id, '2025-10-10');
+  const d = await w.ds.get(sup, id, "2025-10-10");
   assert.equal(d.daysLateDisposition, 0);
   assert.equal(
     d.lastDay,
-    '2025-10-27',
-    'Oct 26, 2025 is a Sunday, so it runs to Monday',
+    "2025-10-27",
+    "Oct 26, 2025 is a Sunday, so it runs to Monday",
   );
-  assert.equal(d.extendedFrom, '2025-10-26');
+  assert.equal(d.extendedFrom, "2025-10-26");
   assert.equal(d.daysRemaining, 17);
   assert.equal(d.overdue, false);
-  assert.equal((await w.ds.get(sup, id, '2025-10-28')).overdue, true);
+  assert.equal((await w.ds.get(sup, id, "2025-10-28")).overdue, true);
 });
 
-test('late disposition removes days from the arbitration window', async () => {
+test("late disposition removes days from the arbitration window", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
+  const sup = await w.P("supervisor");
   const id = await w.ds.open(sup, w.caseId, {
-    letterReceived: '2025-10-06',
-    finding: 'Region disagrees on shelter',
-    disposedOn: '2025-08-25',
+    letterReceived: "2025-10-06",
+    finding: "Region disagrees on shelter",
+    disposedOn: "2025-08-25",
   });
-  const d = await w.ds.get(sup, id, '2025-10-10');
+  const d = await w.ds.get(sup, id, "2025-10-10");
   assert.equal(d.daysLateDisposition, 2);
-  assert.equal(d.lastDay, '2025-10-24');
+  assert.equal(d.lastDay, "2025-10-24");
 });
 
-test('informal resolution does not stop the clock; a revised letter starts a new period', async () => {
+test("informal resolution does not stop the clock; a revised letter starts a new period", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
+  const sup = await w.P("supervisor");
   const id = await w.ds.open(sup, w.caseId, {
-    letterReceived: '2025-10-06',
-    finding: 'Region disagrees on wages',
+    letterReceived: "2025-10-06",
+    finding: "Region disagrees on wages",
   });
-  assert.equal((await w.ds.get(sup, id, '2025-10-26')).canStillRequest, true);
+  assert.equal((await w.ds.get(sup, id, "2025-10-26")).canStillRequest, true);
   assert.equal(
-    (await w.ds.get(sup, id, '2025-10-28')).canStillRequest,
+    (await w.ds.get(sup, id, "2025-10-28")).canStillRequest,
     false,
-    'talking to the region did not extend the period',
+    "talking to the region did not extend the period",
   );
   await assert.rejects(
     () =>
       w.ds.reviseLetter(sup, id, {
-        letterReceived: '2025-10-01',
-        finding: 'Older than the one on file',
+        letterReceived: "2025-10-01",
+        finding: "Older than the one on file",
       }),
-    (e: {code?: string}) => e.code === 'not_newer',
+    (e: { code?: string }) => e.code === "not_newer",
   );
   await w.ds.reviseLetter(sup, id, {
-    letterReceived: '2025-10-20',
-    finding: 'Region revised the amount',
+    letterReceived: "2025-10-20",
+    finding: "Region revised the amount",
   });
-  const d = await w.ds.get(sup, id, '2025-10-28');
-  assert.equal(d.lastDay, '2025-11-10', 'Nov 9, 2025 is a Sunday');
+  const d = await w.ds.get(sup, id, "2025-10-28");
+  assert.equal(d.lastDay, "2025-11-10", "Nov 9, 2025 is a Sunday");
   assert.equal(d.canStillRequest, true);
   assert.equal(d.letters.length, 2);
 });
 
-test('only an open case that was cleared can be disputed; one open dispute per case; no future letter dates', async () => {
+test("only an open case that was cleared can be disputed; one open dispute per case; no future letter dates", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
-  const [other] = await q<{id: string}>(
+  const sup = await w.P("supervisor");
+  const [other] = await q<{ id: string }>(
     w.db,
-    'SELECT id FROM cases WHERE stage<5 LIMIT 1',
+    "SELECT id FROM cases WHERE stage<5 LIMIT 1",
   );
   await assert.rejects(
     () =>
       w.ds.open(sup, other.id, {
-        letterReceived: '2025-10-06',
-        finding: 'Region disagrees',
+        letterReceived: "2025-10-06",
+        finding: "Region disagrees",
       }),
-    (e: {code?: string}) => e.code === 'not_disposed',
+    (e: { code?: string }) => e.code === "not_disposed",
   );
   await w.ds.open(sup, w.caseId, {
-    letterReceived: '2025-10-06',
-    finding: 'Region disagrees',
+    letterReceived: "2025-10-06",
+    finding: "Region disagrees",
   });
   await assert.rejects(
     () =>
       w.ds.open(sup, w.caseId, {
-        letterReceived: '2025-10-07',
-        finding: 'Again',
+        letterReceived: "2025-10-07",
+        finding: "Again",
       }),
-    (e: {code?: string}) => e.code === 'already_open',
+    (e: { code?: string }) => e.code === "already_open",
   );
   const w2 = await world();
-  const sup2 = await w2.P('supervisor');
+  const sup2 = await w2.P("supervisor");
   await assert.rejects(
     () =>
       w2.ds.open(sup2, w2.caseId, {
-        letterReceived: '2099-01-01',
-        finding: 'Future',
+        letterReceived: "2099-01-01",
+        finding: "Future",
       }),
-    (e: {code?: string}) => e.code === 'future_date',
+    (e: { code?: string }) => e.code === "future_date",
   );
 });
 
-test('requesting arbitration needs the director, a fresh multi-factor check, a reason, and a timely date', async () => {
+test("requesting arbitration needs the director, a fresh multi-factor check, a reason, and a timely date", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
-  const dir = await w.P('director');
-  const stale = await w.P('director', false);
+  const sup = await w.P("supervisor");
+  const dir = await w.P("director");
+  const stale = await w.P("director", false);
   const received = past(5);
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: received,
-    finding: 'Region disagrees on wages',
-    disposedOn: '2025-08-01',
+    finding: "Region disagrees on wages",
+    disposedOn: "2025-08-01",
   });
   const body = {
     requestDate: past(1),
-    basis: 'email received' as const,
+    basis: "email received" as const,
     regionCopiedOn: past(1),
-    reason: 'Policy was applied correctly',
+    reason: "Policy was applied correctly",
   };
   await assert.rejects(
     () => w.ds.requestArbitration(sup, id, body),
-    (e: {status?: number}) => e.status === 403,
-    'supervisor cannot request',
+    (e: { status?: number }) => e.status === 403,
+    "supervisor cannot request",
   );
   await assert.rejects(
     () => w.ds.requestArbitration(stale, id, body),
-    (e: {code?: string}) => e.code === 'step_up_required',
+    (e: { code?: string }) => e.code === "step_up_required",
   );
   await assert.rejects(
-    () => w.ds.requestArbitration(dir, id, {...body, reason: ''}),
-    (e: {code?: string}) => e.code === 'text_required',
+    () => w.ds.requestArbitration(dir, id, { ...body, reason: "" }),
+    (e: { code?: string }) => e.code === "text_required",
   );
   await assert.rejects(
-    () => w.ds.requestArbitration(dir, id, {...body, requestDate: received}),
-    (e: {code?: string}) => e.code === 'late_request',
-    'the day of receipt is not in the period',
+    () => w.ds.requestArbitration(dir, id, { ...body, requestDate: received }),
+    (e: { code?: string }) => e.code === "late_request",
+    "the day of receipt is not in the period",
   );
   await w.ds.requestArbitration(dir, id, body);
-  assert.equal((await w.ds.get(dir, id)).status, 'Arbitration requested');
+  assert.equal((await w.ds.get(dir, id)).status, "Arbitration requested");
   await assert.rejects(
     () => w.ds.requestArbitration(dir, id, body),
-    (e: {code?: string}) => e.code === 'wrong_state',
-    'only once',
+    (e: { code?: string }) => e.code === "wrong_state",
+    "only once",
   );
 });
 
-test('a request after the last day is refused', async () => {
+test("a request after the last day is refused", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
-  const dir = await w.P('director');
+  const sup = await w.P("supervisor");
+  const dir = await w.P("director");
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: past(30),
-    finding: 'Region disagrees on wages',
-    disposedOn: '2025-08-01',
+    finding: "Region disagrees on wages",
+    disposedOn: "2025-08-01",
   });
   await assert.rejects(
     () =>
       w.ds.requestArbitration(dir, id, {
         requestDate: past(1),
-        basis: 'postmark',
+        basis: "postmark",
         regionCopiedOn: past(1),
-        reason: 'Disagree with finding',
+        reason: "Disagree with finding",
       }),
-    (e: {code?: string}) => e.code === 'late_request',
+    (e: { code?: string }) => e.code === "late_request",
   );
 });
 
-test('the arbitrator decision is recorded once, after the request, and the dispute then closes out', async () => {
+test("the arbitrator decision is recorded once, after the request, and the dispute then closes out", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
-  const dir = await w.P('director');
+  const sup = await w.P("supervisor");
+  const dir = await w.P("director");
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: past(5),
-    finding: 'Region disagrees',
-    disposedOn: '2025-08-01',
+    finding: "Region disagrees",
+    disposedOn: "2025-08-01",
   });
   await assert.rejects(
     () =>
       w.ds.recordDecision(dir, id, {
-        decision: 'State finding upheld',
+        decision: "State finding upheld",
         decisionDate: past(0),
-        note: 'Too early',
+        note: "Too early",
       }),
-    (e: {code?: string}) => e.code === 'wrong_state',
+    (e: { code?: string }) => e.code === "wrong_state",
   );
   await w.ds.requestArbitration(dir, id, {
     requestDate: past(2),
-    basis: 'postmark',
+    basis: "postmark",
     regionCopiedOn: past(2),
-    reason: 'Disagree with finding',
+    reason: "Disagree with finding",
   });
   await assert.rejects(
     () =>
       w.ds.recordDecision(dir, id, {
-        decision: 'State finding upheld',
+        decision: "State finding upheld",
         decisionDate: past(3),
-        note: 'Before the request',
+        note: "Before the request",
       }),
-    (e: {code?: string}) => e.code === 'bad_date',
+    (e: { code?: string }) => e.code === "bad_date",
   );
   await assert.rejects(
     () =>
       w.ds.recordDecision(dir, id, {
-        decision: 'Coin flip',
+        decision: "Coin flip",
         decisionDate: past(0),
-        note: 'Not a decision',
+        note: "Not a decision",
       }),
-    (e: {code?: string}) => e.code === 'bad_decision',
+    (e: { code?: string }) => e.code === "bad_decision",
   );
   await w.ds.recordDecision(dir, id, {
-    decision: 'Regional finding upheld',
+    decision: "Regional finding upheld",
     decisionDate: past(0),
-    note: 'Arbitrator agreed with the region on wages',
+    note: "Arbitrator agreed with the region on wages",
   });
   const d = await w.ds.get(dir, id);
-  assert.equal(d.status, 'Decided');
-  assert.equal(d.decision, 'Regional finding upheld');
+  assert.equal(d.status, "Decided");
+  assert.equal(d.decision, "Regional finding upheld");
   await assert.rejects(
     () =>
       w.ds.recordDecision(dir, id, {
-        decision: 'State finding upheld',
+        decision: "State finding upheld",
         decisionDate: past(0),
-        note: 'Change of mind',
+        note: "Change of mind",
       }),
-    (e: {code?: string}) => e.code === 'wrong_state',
-    'the decision is final',
+    (e: { code?: string }) => e.code === "wrong_state",
+    "the decision is final",
   );
 });
 
-test('closing without arbitration needs the director and a reason; reviewers cannot see disputes', async () => {
+test("closing without arbitration needs the director and a reason; reviewers cannot see disputes", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
-  const dir = await w.P('director');
-  const rev = await w.P('reviewerOne');
+  const sup = await w.P("supervisor");
+  const dir = await w.P("director");
+  const rev = await w.P("reviewerOne");
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: past(5),
-    finding: 'Region disagrees',
+    finding: "Region disagrees",
   });
   await assert.rejects(
-    () => w.ds.close(sup, id, 'State accepts the finding'),
-    (e: {status?: number}) => e.status === 403,
+    () => w.ds.close(sup, id, "State accepts the finding"),
+    (e: { status?: number }) => e.status === 403,
   );
   await assert.rejects(
     () => w.ds.list(rev),
-    (e: {status?: number}) => e.status === 403,
+    (e: { status?: number }) => e.status === 403,
   );
-  await w.ds.close(dir, id, 'State accepts the regional finding');
-  assert.equal((await w.ds.get(dir, id)).status, 'Closed');
+  await w.ds.close(dir, id, "State accepts the regional finding");
+  assert.equal((await w.ds.get(dir, id)).status, "Closed");
   // a closed dispute allows a new one (a later letter)
   await w.ds.open(sup, w.caseId, {
     letterReceived: past(1),
-    finding: 'Region issued a new letter',
+    finding: "Region issued a new letter",
   });
 });
 
-test('the packet checklist follows Handbook s.1421', async () => {
+test("the packet checklist follows Handbook s.1421", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
+  const sup = await w.P("supervisor");
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: past(5),
-    finding: 'Region disagrees',
+    finding: "Region disagrees",
   });
   await w.ds.setPacket(sup, id, {
-    '0': true,
-    '1': true,
-    '8': true,
-    '99': true,
+    "0": true,
+    "1": true,
+    "8": true,
+    "99": true,
   });
   const d = await w.ds.get(sup, id);
   assert.equal(d.packetItems.length, 9);
   assert.equal(
     Object.values(d.packet).filter(Boolean).length,
     3,
-    'unknown items are ignored',
+    "unknown items are ignored",
   );
 });
 
-test('a decision with no choice is refused with the choices, and the supervisor is told which role requests arbitration', async () => {
+test("a decision with no choice is refused with the choices, and the supervisor is told which role requests arbitration", async () => {
   const w = await world();
-  const sup = await w.P('supervisor');
-  const dir = await w.P('director');
+  const sup = await w.P("supervisor");
+  const dir = await w.P("director");
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: past(5),
-    finding: 'Region disagrees',
-    disposedOn: '2025-08-01',
+    finding: "Region disagrees",
+    disposedOn: "2025-08-01",
   });
   const seen = await w.ds.get(sup, id);
   assert.equal(
     seen.whoRequests,
-    w.ds.policy.roleNamesHolding('arbitration:request'),
+    w.ds.policy.roleNamesHolding("arbitration:request"),
   );
-  assert.ok(seen.whoRequests, 'a demo role holds arbitration:request');
+  assert.ok(seen.whoRequests, "a demo role holds arbitration:request");
   await w.ds.requestArbitration(dir, id, {
     requestDate: past(2),
-    basis: 'postmark',
+    basis: "postmark",
     regionCopiedOn: past(2),
-    reason: 'Disagree with finding',
+    reason: "Disagree with finding",
   });
   await assert.rejects(
     () =>
       w.ds.recordDecision(dir, id, {
-        decision: '',
+        decision: "",
         decisionDate: past(0),
-        note: 'No choice made',
+        note: "No choice made",
       }),
-    (e: {code?: string; message: string}) =>
-      e.code === 'bad_decision' &&
+    (e: { code?: string; message: string }) =>
+      e.code === "bad_decision" &&
       e.message.startsWith("Choose the arbitrator's decision"),
   );
 });

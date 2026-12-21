@@ -20,10 +20,10 @@ import {
   supervisoryReviewQueue,
   type Case,
   type HitlTask,
-} from '@/lib/api';
-import {supervisoryReviewStage, inSentence, plural} from '@/lib/terms';
-import {Button} from '@/components/ui/button';
-import {useApi} from '@/lib/hooks';
+} from "@/lib/api";
+import { supervisoryReviewStage, inSentence, plural } from "@/lib/terms";
+import { Button } from "@/components/ui/button";
+import { useApi } from "@/lib/hooks";
 import {
   PageHead,
   Panel,
@@ -33,23 +33,23 @@ import {
   DueChip,
   Empty,
   CaseRow,
-} from '@/components/app/bits';
-import {canCases} from '@/components/app/shell';
-import {OwnerWorkspace} from '@/components/app/owner_workspace';
-import {RoleWorkAreas} from '@/components/app/role_work_areas';
-import {RoleResponsibilities} from '@/components/app/role_responsibilities';
-import {useEffect, useState} from 'react';
-import {deadlineNotes, type Note} from '@/pages/notifications';
-import type {ReviewerTask} from '@/lib/reviewer_tasks';
-import {NextStepCard, nextStepEnv} from '@/components/app/start/next_step';
-import {nextStep} from '@/lib/next_step';
-import {ReviewerStart} from '@/components/app/start/reviewer_start';
-import {ManagerStart} from '@/components/app/start/manager_start';
-import {DirectorStart} from '@/components/app/start/director_start';
-import {PolicyStart} from '@/components/app/start/policy_start';
+} from "@/components/app/bits";
+import { canCases } from "@/components/app/shell";
+import { OwnerWorkspace } from "@/components/app/owner_workspace";
+import { RoleWorkAreas } from "@/components/app/role_work_areas";
+import { RoleResponsibilities } from "@/components/app/role_responsibilities";
+import { useEffect, useState } from "react";
+import { deadlineNotes, type Note } from "@/pages/notifications";
+import type { ReviewerTask } from "@/lib/reviewer_tasks";
+import { NextStepCard, nextStepEnv } from "@/components/app/start/next_step";
+import { nextStep } from "@/lib/next_step";
+import { ReviewerStart } from "@/components/app/start/reviewer_start";
+import { ManagerStart } from "@/components/app/start/manager_start";
+import { DirectorStart } from "@/components/app/start/director_start";
+import { PolicyStart } from "@/components/app/start/policy_start";
 
 interface OwnerAccessSummary {
-  changes: {status: string}[];
+  changes: { status: string }[];
 }
 
 interface OwnerRoleGrant {
@@ -57,38 +57,38 @@ interface OwnerRoleGrant {
 }
 
 /** The four start page kinds the settings allow each have their own page. A role with no menu keeps the Home below. */
-export default function Home({go}: {go: (t: string) => void}) {
+export default function Home({ go }: { go: (t: string) => void }) {
   switch (S.me?.menu?.start) {
-    case 'reviewer':
+    case "reviewer":
       return <ReviewerStart go={go} />;
-    case 'manager':
+    case "manager":
       return <ManagerStart go={go} />;
-    case 'director':
+    case "director":
       return <DirectorStart go={go} />;
-    case 'policy':
+    case "policy":
       return <PolicyStart go={go} />;
     default:
       return <TodayHome go={go} />;
   }
 }
 
-function TodayHome({go}: {go: (t: string) => void}) {
-  const {data, error, loading} = useApi<Case[]>(
-    canCases() ? '/api/cases' : null,
+function TodayHome({ go }: { go: (t: string) => void }) {
+  const { data, error, loading } = useApi<Case[]>(
+    canCases() ? "/api/cases" : null,
   );
-  const tasks = useApi<HitlTask[]>(has('case:clear') ? '/api/hitl' : null);
+  const tasks = useApi<HitlTask[]>(has("case:clear") ? "/api/hitl" : null);
   const work = useApi<ReviewerTask[]>(
-    has('case:work:assigned') ? '/api/my-tasks' : null,
+    has("case:work:assigned") ? "/api/my-tasks" : null,
   );
-  const canRules = hasAny('config:read', 'param:propose');
+  const canRules = hasAny("config:read", "param:propose");
   const changes = useApi<unknown[]>(
-    canRules ? '/api/rule-changes?status=proposed' : null,
+    canRules ? "/api/rule-changes?status=proposed" : null,
   );
   const seesDeadlines = hasAny(
-    'hearing:manage',
-    'hearing:decide',
-    'dispute:decide',
-    'dispute:respond',
+    "hearing:manage",
+    "hearing:decide",
+    "dispute:decide",
+    "dispute:respond",
   );
   const [deadlines, setDeadlines] = useState<Note[]>([]);
   // A failed load must not read as "nothing is due", so the panel keeps the error and offers a retry.
@@ -97,7 +97,7 @@ function TodayHome({go}: {go: (t: string) => void}) {
   useEffect(() => {
     if (!seesDeadlines) return;
     deadlineNotes()
-      .then(rows => {
+      .then((rows) => {
         setDeadlines(rows);
         setDeadlineError(null);
       })
@@ -112,28 +112,28 @@ function TodayHome({go}: {go: (t: string) => void}) {
       {
         kind: string;
         label: string;
-        duties: {text: string; source: string}[];
+        duties: { text: string; source: string }[];
       }
     >;
-    gates: {id: string; requiredRole: string}[];
-  }>('/api/how-it-works');
-  const decider = how.data?.gates.find(g => g.id === 'HG-14')?.requiredRole;
+    gates: { id: string; requiredRole: string }[];
+  }>("/api/how-it-works");
+  const decider = how.data?.gates.find((g) => g.id === "HG-14")?.requiredRole;
   const grants = useApi<OwnerRoleGrant[]>(
     decider &&
       (S.me?.softwareOwner?.enabled || S.me?.user?.roles.includes(decider))
-      ? '/api/admin/role-grants'
+      ? "/api/admin/role-grants"
       : null,
   );
   const isOwner = S.me?.softwareOwner?.enabled === true;
   const ownerAccess = useApi<OwnerAccessSummary>(
-    isOwner ? '/api/access' : null,
+    isOwner ? "/api/access" : null,
   );
-  const ownerStatus: 'loading' | 'ready' | 'error' =
+  const ownerStatus: "loading" | "ready" | "error" =
     how.error || ownerAccess.error || grants.error || (how.data && !decider)
-      ? 'error'
+      ? "error"
       : !how.data || !decider || ownerAccess.loading || grants.loading
-        ? 'loading'
-        : 'ready';
+        ? "loading"
+        : "ready";
   if (loading || work.loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   if (work.error) return <ErrorBox e={work.error} />;
@@ -160,7 +160,7 @@ function TodayHome({go}: {go: (t: string) => void}) {
       <PageHead
         featured
         title="Home"
-        sub={`Welcome, ${S.me!.user!.name.split(' ')[0]}`}
+        sub={`Welcome, ${S.me!.user!.name.split(" ")[0]}`}
       />
       {isOwner && (
         <OwnerWorkspace
@@ -169,8 +169,8 @@ function TodayHome({go}: {go: (t: string) => void}) {
           status={ownerStatus}
           pendingRoleRequests={grants.data?.length}
           pendingAccessChanges={
-            ownerAccess.data?.changes.filter(change =>
-              ['proposed', 'approved'].includes(change.status),
+            ownerAccess.data?.changes.filter((change) =>
+              ["proposed", "approved"].includes(change.status),
             ).length
           }
           onNavigate={go}
@@ -186,16 +186,16 @@ function TodayHome({go}: {go: (t: string) => void}) {
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />
           <Stat
-            label={`Due within ${plural(dueSoonDays(), 'day')}`}
+            label={`Due within ${plural(dueSoonDays(), "day")}`}
             value={soon}
-            tone={soon ? 'warn' : undefined}
+            tone={soon ? "warn" : undefined}
           />
           <Stat
             label={`Past the ${S.ref!.dispositionDays}-day limit`}
             value={late}
-            tone={late ? 'bad' : undefined}
+            tone={late ? "bad" : undefined}
           />
-          {has('case:clear') && (
+          {has("case:clear") && (
             <Stat
               label={`Waiting for ${inSentence(supervisoryReviewStage())}`}
               value={waiting}
@@ -212,24 +212,24 @@ function TodayHome({go}: {go: (t: string) => void}) {
         {seesDeadlines && (
           <Panel
             title="Hearing and arbitration deadlines"
-            hint={`Late ones and ones due within ${plural(dueSoonDays(), 'day')}.`}
+            hint={`Late ones and ones due within ${plural(dueSoonDays(), "day")}.`}
           >
             {deadlineError ? (
               <ErrorBox
                 e={deadlineError}
                 what="section"
-                retry={() => setDeadlineTry(n => n + 1)}
+                retry={() => setDeadlineTry((n) => n + 1)}
               />
             ) : deadlines.length === 0 ? (
               <Empty>
                 No hearing decision, hearing order or arbitration request is due
-                within {plural(dueSoonDays(), 'day')}.
+                within {plural(dueSoonDays(), "day")}.
               </Empty>
             ) : (
               <ul className="divide-y">
                 {[...deadlines]
                   .sort((a, b) => a.when.localeCompare(b.when))
-                  .map(n => (
+                  .map((n) => (
                     <li
                       key={n.id}
                       className="flex flex-wrap items-center justify-between gap-2 py-2"
@@ -245,9 +245,9 @@ function TodayHome({go}: {go: (t: string) => void}) {
                         size="sm"
                         onClick={() => go(n.to)}
                       >
-                        {n.to === '/hearings'
-                          ? 'Open fair hearings'
-                          : 'Open disputes'}
+                        {n.to === "/hearings"
+                          ? "Open fair hearings"
+                          : "Open disputes"}
                       </Button>
                     </li>
                   ))}
@@ -267,13 +267,13 @@ function TodayHome({go}: {go: (t: string) => void}) {
               </Empty>
             ) : (
               <ul className="divide-y">
-                {next.map(c => (
+                {next.map((c) => (
                   <li key={c.id}>
                     <CaseRow onOpen={() => go(`/case/${c.id}?from=workspace`)}>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium">{c.head}</div>
                         <div className="mono text-xs text-muted-foreground">
-                          {c.reviewNo} · {c.office} · {c.stageName} ·{' '}
+                          {c.reviewNo} · {c.office} · {c.stageName} ·{" "}
                           <span className="whitespace-nowrap">
                             due {fmtD(c.due)}
                           </span>

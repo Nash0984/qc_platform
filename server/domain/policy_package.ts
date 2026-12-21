@@ -7,21 +7,21 @@
  * @remarks Data handled: public policy records, jurisdiction metadata and an import audit entry.
  * Access: callers enforce software ownership or trusted deployment access; no startup caller.
  */
-import {createHash} from 'node:crypto';
-import {isDeepStrictEqual} from 'node:util';
-import type {Queryable} from '../db/client.js';
-import type {Audit, AuditEntry} from '../audit/chain.js';
-import {loadRuleFiles} from '../rules/load.js';
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import type { Queryable } from "../db/client.js";
+import type { Audit, AuditEntry } from "../audit/chain.js";
+import { loadRuleFiles } from "../rules/load.js";
 import {
   readJurisdictionFile,
   JurisdictionTree,
-} from '../rules/jurisdictions.js';
-import {RuleSet} from '../rules/ruleset.js';
-import {lintRule, overlaps} from '../rules/lint.js';
-import {ruleKey} from '../rules/store.js';
-import type {RuleRecord} from '../rules/types.js';
-import type {Jurisdiction} from '../rules/jurisdictions.js';
-import {DomainError} from './errors.js';
+} from "../rules/jurisdictions.js";
+import { RuleSet } from "../rules/ruleset.js";
+import { lintRule, overlaps } from "../rules/lint.js";
+import { ruleKey } from "../rules/store.js";
+import type { RuleRecord } from "../rules/types.js";
+import type { Jurisdiction } from "../rules/jurisdictions.js";
+import { DomainError } from "./errors.js";
 
 /** The installed release is identified by its content, not a manually maintained version number. */
 export function deliveredPolicyPackage() {
@@ -36,23 +36,23 @@ export function validatedPolicyPackage(
   jurisdictions: Jurisdiction[],
 ) {
   const set = new RuleSet(rules, new JurisdictionTree(jurisdictions));
-  const problems = rules.flatMap(rule =>
-    lintRule(rule, set).map(problem => `${ruleKey(rule)}: ${problem}`),
+  const problems = rules.flatMap((rule) =>
+    lintRule(rule, set).map((problem) => `${ruleKey(rule)}: ${problem}`),
   );
   if (new Set(rules.map(ruleKey)).size !== rules.length)
-    problems.push('Duplicate rule identities');
-  problems.push(...overlaps(set).map(overlap => JSON.stringify(overlap)));
+    problems.push("Duplicate rule identities");
+  problems.push(...overlaps(set).map((overlap) => JSON.stringify(overlap)));
   if (!rules.length || problems.length)
     throw new DomainError(
-      'invalid_policy_package',
-      'The delivered policy package failed validation.',
+      "invalid_policy_package",
+      "The delivered policy package failed validation.",
       422,
-      {problems},
+      { problems },
     );
-  const digest = createHash('sha256')
-    .update(JSON.stringify({jurisdictions, rules}))
-    .digest('hex');
-  return {digest, rules, jurisdictions};
+  const digest = createHash("sha256")
+    .update(JSON.stringify({ jurisdictions, rules }))
+    .digest("hex");
+  return { digest, rules, jurisdictions };
 }
 
 export async function policyPackagePreview(
@@ -60,13 +60,13 @@ export async function policyPackagePreview(
   pkg = deliveredPolicyPackage(),
 ) {
   const existing = (
-    await db.query<{rule_key: string; record: RuleRecord}>(
-      'SELECT rule_key,record FROM rule_records',
+    await db.query<{ rule_key: string; record: RuleRecord }>(
+      "SELECT rule_key,record FROM rule_records",
     )
   ).rows;
-  const byKey = new Map(existing.map(row => [row.rule_key, row.record]));
+  const byKey = new Map(existing.map((row) => [row.rule_key, row.record]));
   const conflicts = pkg.rules
-    .filter(rule => {
+    .filter((rule) => {
       const stored = byKey.get(ruleKey(rule));
       return stored && !isDeepStrictEqual(stored, rule);
     })
@@ -74,7 +74,7 @@ export async function policyPackagePreview(
   return {
     digest: pkg.digest,
     total: pkg.rules.length,
-    missing: pkg.rules.filter(rule => !byKey.has(ruleKey(rule))).length,
+    missing: pkg.rules.filter((rule) => !byKey.has(ruleKey(rule))).length,
     conflicts,
   };
 }
@@ -83,72 +83,75 @@ export async function policyPackagePreview(
 export async function installPolicyPackage(
   tx: Queryable,
   audit: Audit,
-  actor: Pick<AuditEntry, 'actorId' | 'actorRoles'>,
+  actor: Pick<AuditEntry, "actorId" | "actorRoles">,
   digest: string,
-  path: 'deployment' | 'owner',
+  path: "deployment" | "owner",
   pkg = deliveredPolicyPackage(),
-  source: 'delivered' | 'captured_corpus' = 'delivered',
-): Promise<{inserted: number; digest: string; notify: () => void}> {
+  source: "delivered" | "captured_corpus" = "delivered",
+): Promise<{ inserted: number; digest: string; notify: () => void }> {
   // Revalidate an internal supplied package too; a digest is not validation.
   const checked = validatedPolicyPackage(pkg.rules, pkg.jurisdictions);
   if (checked.digest !== pkg.digest)
     throw new DomainError(
-      'invalid_policy_package',
-      'The package fingerprint does not match its records.',
+      "invalid_policy_package",
+      "The package fingerprint does not match its records.",
       422,
     );
   if (digest !== pkg.digest)
     throw new DomainError(
-      'stale_policy_package',
-      'The package changed. Review it again before importing.',
+      "stale_policy_package",
+      "The package changed. Review it again before importing.",
       409,
     );
   await tx.query(
-    'LOCK TABLE rule_records, jurisdictions IN SHARE ROW EXCLUSIVE MODE',
+    "LOCK TABLE rule_records, jurisdictions IN SHARE ROW EXCLUSIVE MODE",
   );
   const preview = await policyPackagePreview(tx, pkg);
   if (preview.conflicts.length)
     throw new DomainError(
-      'policy_package_conflict',
-      'Existing agency rules differ. Use the rule-change review instead; nothing was overwritten.',
+      "policy_package_conflict",
+      "Existing agency rules differ. Use the rule-change review instead; nothing was overwritten.",
       409,
-      {conflicts: preview.conflicts},
+      { conflicts: preview.conflicts },
     );
   const current = (
-    await tx.query<{id: string; name: string; type: string; parents: string[]}>(
-      'SELECT id,name,type,parents FROM jurisdictions',
-    )
+    await tx.query<{
+      id: string;
+      name: string;
+      type: string;
+      parents: string[];
+    }>("SELECT id,name,type,parents FROM jurisdictions")
   ).rows;
-  const byId = new Map(current.map(row => [row.id, row]));
+  const byId = new Map(current.map((row) => [row.id, row]));
   for (const jurisdiction of pkg.jurisdictions) {
     const stored = byId.get(jurisdiction.id);
     if (stored && !isDeepStrictEqual(stored, jurisdiction))
       throw new DomainError(
-        'policy_package_conflict',
+        "policy_package_conflict",
         `Jurisdiction ${jurisdiction.id} differs from the package. Nothing was imported.`,
         409,
       );
   }
   const existing = (
-    await tx.query<{record: RuleRecord}>('SELECT record FROM rule_records')
-  ).rows.map(row => row.record);
-  const merged = new Map(existing.map(rule => [ruleKey(rule), rule]));
+    await tx.query<{ record: RuleRecord }>("SELECT record FROM rule_records")
+  ).rows.map((row) => row.record);
+  const merged = new Map(existing.map((rule) => [ruleKey(rule), rule]));
   for (const rule of pkg.rules) merged.set(ruleKey(rule), rule);
   const tree = new JurisdictionTree([
     ...current,
-    ...pkg.jurisdictions.filter(item => !byId.has(item.id)),
+    ...pkg.jurisdictions.filter((item) => !byId.has(item.id)),
   ]);
   const set = new RuleSet([...merged.values()], tree);
   const problems = [
-    ...pkg.rules.flatMap(rule => lintRule(rule, set)),
-    ...overlaps(set).map(overlap => JSON.stringify(overlap)),
+    ...pkg.rules.flatMap((rule) => lintRule(rule, set)),
+    ...overlaps(set).map((overlap) => JSON.stringify(overlap)),
   ];
   if (problems.length)
     throw new DomainError(
-      'policy_package_conflict',
-      'The package conflicts with agency rule dates or dependencies. Nothing was imported.',
+      "policy_package_conflict",
+      "The package conflicts with agency rule dates or dependencies. Nothing was imported.",
       409,
-      {problems},
+      { problems },
     );
   await tx.query(
     `INSERT INTO jurisdictions (id,name,type,parents)
@@ -168,7 +171,7 @@ export async function installPolicyPackage(
      ON CONFLICT (rule_key) DO NOTHING RETURNING rule_key`,
     [
       JSON.stringify(
-        pkg.rules.map(rule => ({
+        pkg.rules.map((rule) => ({
           rule_key: ruleKey(rule),
           id: rule.id,
           jurisdiction: rule.jurisdiction,
@@ -185,10 +188,10 @@ export async function installPolicyPackage(
   );
   const entry = await audit.appendInWithHash(tx, {
     ...actor,
-    action: 'policy.package.import',
-    resourceType: 'policy_package',
+    action: "policy.package.import",
+    resourceType: "policy_package",
     resourceId: pkg.digest,
-    outcome: 'success',
+    outcome: "success",
     detail: {
       path,
       source,

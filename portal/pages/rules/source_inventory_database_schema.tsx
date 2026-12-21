@@ -8,12 +8,12 @@
  * Data handled: captured schema/table/column metadata and source hashes only; no database contents are shown.
  * Access: receives the capture through the protected Rules inventory response.
  */
-import {Empty, Stat} from '@/components/app/bits';
-import type {Inventory} from './source_inventory_types';
+import { Empty, Stat } from "@/components/app/bits";
+import type { Inventory } from "./source_inventory_types";
 
 const format = (value: number) => value.toLocaleString();
 const text = (value: string | null) =>
-  value === null || value.trim() === '' ? 'Unknown' : value;
+  value === null || value.trim() === "" ? "Unknown" : value;
 
 export function HistoricalDatabaseSchema({
   data,
@@ -45,21 +45,21 @@ export function HistoricalDatabaseSchema({
   const searchable = [
     capture.sourceLocator,
     capture.sourceSha256,
-    capture.registerDate ?? '',
-    capture.queryObservedAt ?? '',
+    capture.registerDate ?? "",
+    capture.queryObservedAt ?? "",
     capture.inspection,
     capture.limitation,
     capture.tableCount,
     capture.columnRows,
     capture.distinctColumnIdentities,
     capture.duplicateColumnOccurrences,
-    ...capture.schemas.flatMap(schema => [
+    ...capture.schemas.flatMap((schema) => [
       schema.schema,
       schema.tableCount,
       schema.columnRows,
     ]),
   ]
-    .join(' ')
+    .join(" ")
     .toLowerCase();
 
   return (
@@ -186,13 +186,13 @@ export function HistoricalDatabaseSchema({
                     <p className="text-sm">
                       <span className="font-semibold">
                         {format(schema.tableCount)}
-                      </span>{' '}
+                      </span>{" "}
                       captured tables
                     </p>
                     <p className="text-sm">
                       <span className="font-semibold">
                         {format(schema.columnRows)}
-                      </span>{' '}
+                      </span>{" "}
                       captured column rows
                     </p>
                   </li>

@@ -9,9 +9,9 @@
  * Data handled: Household head names and case numbers; mailing addresses shown when the mail check flags a move or a bad address; the PDF viewer fetches a letter's PDF (name, address, text) and holds it in memory only while open; the Mailed letters tab shows each mailed letter's review number and certified mail tracking number; the Contact permission tab collects a phone number, email or mailing address and quiet hours. All go to the server; nothing is kept in the browser.
  * Access: letter:send, letter:edit or letter:approve to open the page; the PDF buttons, the Mailed letters tab and its two actions need letter:send; writing templates needs letter:edit; approving them and reviewing translations needs letter:approve; the Contact permission tab shows only with notify:manage. Languages, legal wording and the reading limit are on the Language access page. Enforced by App and the server.
  */
-import {safely} from '@/lib/safely';
-import {lazy, Suspense, useState} from 'react';
-import {toast} from 'sonner';
+import { safely } from "@/lib/safely";
+import { lazy, Suspense, useState } from "react";
+import { toast } from "sonner";
 import {
   api,
   dollarsToCents,
@@ -20,11 +20,11 @@ import {
   type Case,
   type Languages,
   todayYmd,
-} from '@/lib/api';
-import {useApi, useUrlTab} from '@/lib/hooks';
-import {permissionLabel} from '@/lib/permission_labels';
-import {Button} from '@/components/ui/button';
-import {Checkbox} from '@/components/ui/checkbox';
+} from "@/lib/api";
+import { useApi, useUrlTab } from "@/lib/hooks";
+import { permissionLabel } from "@/lib/permission_labels";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Actions,
   AreaField,
@@ -32,7 +32,7 @@ import {
   PickField,
   TextField,
   useCheck,
-} from '@/components/app/form';
+} from "@/components/app/form";
 import {
   Table,
   TableBody,
@@ -40,7 +40,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   Banner,
   Chip,
@@ -49,8 +49,8 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+} from "@/components/app/bits";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -58,9 +58,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 
-const PdfViewer = lazy(() => import('@/components/pdf_viewer'));
+const PdfViewer = lazy(() => import("@/components/pdf_viewer"));
 /** A PDF open in the viewer dialog. */
 interface ViewedPdf {
   url: string;
@@ -70,16 +70,16 @@ interface ViewedPdf {
 interface Held {
   letterId: string;
   caseId: string;
-  check: 'moved' | 'undeliverable';
+  check: "moved" | "undeliverable";
   address: string;
   suggestedAddress: string | null;
 }
 interface Prepared {
   letterIds: string[];
-  skipped: {caseId: string; reason: string}[];
+  skipped: { caseId: string; reason: string }[];
   held: Held[];
   batch?: string;
-  files?: {printHtml: string; mailHouseCsv: string};
+  files?: { printHtml: string; mailHouseCsv: string };
 }
 interface Preview {
   text: string;
@@ -89,7 +89,7 @@ interface MailedRow {
   id: string;
   kind: string;
   sentOn: string;
-  status: 'generated' | 'batched' | 'returned';
+  status: "generated" | "batched" | "returned";
   returnedOn: string | null;
   returnReason: string | null;
   certifiedTrackingNumber: string | null;
@@ -107,37 +107,37 @@ interface Template {
 }
 
 const KIND: Record<string, string> = {
-  interview_request: 'Interview request',
-  verification_request: 'Request for documents',
-  reminder: 'Reminder',
-  adverse_action: 'Notice of change to benefits',
+  interview_request: "Interview request",
+  verification_request: "Request for documents",
+  reminder: "Reminder",
+  adverse_action: "Notice of change to benefits",
 };
 /** The case details a letter can fill in: the name typed in double braces, and its plain meaning shown beside it. */
 const FIELDS: [string, string][] = [
-  ['review_no', 'review number'],
-  ['case_number', 'case number'],
-  ['household_head', 'head of household'],
-  ['sample_month', 'sample month'],
-  ['sent_on', 'date sent'],
-  ['response_due', 'date the answer is due'],
-  ['effective_date', 'date the change takes effect'],
-  ['appeal_deadline', 'last day to ask for a fair hearing'],
-  ['contact_number', 'phone number to call'],
-  ['return_address', 'return address'],
+  ["review_no", "review number"],
+  ["case_number", "case number"],
+  ["household_head", "head of household"],
+  ["sample_month", "sample month"],
+  ["sent_on", "date sent"],
+  ["response_due", "date the answer is due"],
+  ["effective_date", "date the change takes effect"],
+  ["appeal_deadline", "last day to ask for a fair hearing"],
+  ["contact_number", "phone number to call"],
+  ["return_address", "return address"],
 ];
 const err = (e: unknown) => toast.error((e as Error).message);
 /** Today on the agency's calendar as YYYY-MM-DD, the value a date field takes. */
 const today = () => todayYmd();
 
-export default function Letters({go}: {go?: (to: string) => void}) {
-  const sendLetters = has('letter:send');
+export default function Letters({ go }: { go?: (to: string) => void }) {
+  const sendLetters = has("letter:send");
   // Only a role that records contact permission sees that tab; the server refuses everyone else.
-  const consent = has('notify:manage');
-  const [tab, setTab] = useUrlTab('send', [
-    'send',
-    ...(sendLetters ? ['mailed'] : []),
-    'templates',
-    ...(consent ? ['consent'] : []),
+  const consent = has("notify:manage");
+  const [tab, setTab] = useUrlTab("send", [
+    "send",
+    ...(sendLetters ? ["mailed"] : []),
+    "templates",
+    ...(consent ? ["consent"] : []),
   ]);
   return (
     <>
@@ -177,38 +177,38 @@ export default function Letters({go}: {go?: (to: string) => void}) {
   );
 }
 
-function Send({go}: {go?: (to: string) => void}) {
-  const cases = useApi<Case[]>('/api/cases');
-  const [find, setFind] = useState('');
+function Send({ go }: { go?: (to: string) => void }) {
+  const cases = useApi<Case[]>("/api/cases");
+  const [find, setFind] = useState("");
   const [sel, setSel] = useState<string[]>([]);
-  const [kind, setKind] = useState('interview_request');
-  const [lang, setLang] = useState('');
-  const [why, setWhy] = useState('');
-  const templates = useApi<Template[]>('/api/letter-templates');
-  const [eff, setEff] = useState('');
-  const [prior, setPrior] = useState('');
-  const langs = useApi<Languages>('/api/language-access/languages');
+  const [kind, setKind] = useState("interview_request");
+  const [lang, setLang] = useState("");
+  const [why, setWhy] = useState("");
+  const templates = useApi<Template[]>("/api/letter-templates");
+  const [eff, setEff] = useState("");
+  const [prior, setPrior] = useState("");
+  const langs = useApi<Languages>("/api/language-access/languages");
   const [out, setOut] = useState<Prepared | null>(null);
   const [prev, setPrev] = useState<Preview | null>(null);
   const [pdf, setPdf] = useState<ViewedPdf | null>(null);
   const [done, setDone] = useState<Record<string, string>>({});
   const one = useCheck([
-    ['one', sel.length === 1, 'Choose exactly one case to preview'],
+    ["one", sel.length === 1, "Choose exactly one case to preview"],
   ]);
   const many = useCheck([
-    ['cases', sel.length > 0, 'Choose at least one case'],
+    ["cases", sel.length > 0, "Choose at least one case"],
     [
-      'eff',
-      kind !== 'adverse_action' || !!eff,
-      'Enter the date the change takes effect',
+      "eff",
+      kind !== "adverse_action" || !!eff,
+      "Enter the date the change takes effect",
     ],
     [
-      'prior',
-      kind !== 'adverse_action' || dollarsToCents(prior) !== null,
-      'Enter the monthly benefit in dollars, such as 298 or 298.50',
+      "prior",
+      kind !== "adverse_action" || dollarsToCents(prior) !== null,
+      "Enter the monthly benefit in dollars, such as 298 or 298.50",
     ],
     [
-      'why',
+      "why",
       !lang || why.trim().length >= 5,
       "Say why these letters are not in the household's language",
     ],
@@ -218,27 +218,27 @@ function Send({go}: {go?: (to: string) => void}) {
   const all = cases.data ?? [];
   const q = find.trim().toLowerCase();
   const list = q
-    ? all.filter(c => `${c.reviewNo} ${c.head}`.toLowerCase().includes(q))
+    ? all.filter((c) => `${c.reviewNo} ${c.head}`.toLowerCase().includes(q))
     : all;
-  const allShown = list.length > 0 && list.every(c => sel.includes(c.id));
+  const allShown = list.length > 0 && list.every((c) => sel.includes(c.id));
   const toggleShown = (on: boolean) =>
     setSel(
       on
-        ? [...new Set([...sel, ...list.map(c => c.id)])]
-        : sel.filter(x => !list.some(c => c.id === x)),
+        ? [...new Set([...sel, ...list.map((c) => c.id)])]
+        : sel.filter((x) => !list.some((c) => c.id === x)),
     );
-  const enabled = (langs.data?.languages ?? []).filter(l => l.enabled);
-  const notReady = enabled.filter(l => !l.ready).map(l => l.label);
+  const enabled = (langs.data?.languages ?? []).filter((l) => l.enabled);
+  const notReady = enabled.filter((l) => !l.ready).map((l) => l.label);
   const names = (xs: string[]) =>
     xs.length < 2
-      ? xs.join('')
-      : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
-  const pending = (out?.held ?? []).filter(h => !done[h.letterId]);
-  const adverse = kind === 'adverse_action';
-  const items = sel.map(caseId => ({
+      ? xs.join("")
+      : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+  const pending = (out?.held ?? []).filter((h) => !done[h.letterId]);
+  const adverse = kind === "adverse_action";
+  const items = sel.map((caseId) => ({
     caseId,
     kind,
-    ...(lang ? {language: lang, languageReason: why.trim()} : {}),
+    ...(lang ? { language: lang, languageReason: why.trim() } : {}),
     ...(adverse
       ? {
           effectiveDate: eff,
@@ -247,19 +247,19 @@ function Send({go}: {go?: (to: string) => void}) {
       : {}),
   }));
   const langOptions = (langs.data?.languages ?? [])
-    .filter(l => l.enabled)
-    .map(l => ({
+    .filter((l) => l.enabled)
+    .map((l) => ({
       value: l.code,
       label: l.ready ? l.label : `${l.label} (legal text missing)`,
     }));
   const preview = async () => {
     try {
       setPrev(
-        await api<Preview>('POST', '/api/letters/preview', {
+        await api<Preview>("POST", "/api/letters/preview", {
           caseId: sel[0],
           kind,
-          ...(lang ? {language: lang} : {}),
-          ...(adverse ? {effectiveDate: eff} : {}),
+          ...(lang ? { language: lang } : {}),
+          ...(adverse ? { effectiveDate: eff } : {}),
         }),
       );
     } catch (e) {
@@ -268,13 +268,13 @@ function Send({go}: {go?: (to: string) => void}) {
   };
   const make = async () => {
     try {
-      const r = await api<Prepared>('POST', '/api/letters/generate', {items});
+      const r = await api<Prepared>("POST", "/api/letters/generate", { items });
       setOut(r);
       // The message gives the same counts as the panel, and why any case was skipped.
       const made = r.letterIds.length,
         skipped = r.skipped.length;
-      const reasons = [...new Set(r.skipped.map(s => s.reason))].join(' ');
-      const madeText = `${made} letter${made === 1 ? '' : 's'} prepared.`;
+      const reasons = [...new Set(r.skipped.map((s) => s.reason))].join(" ");
+      const madeText = `${made} letter${made === 1 ? "" : "s"} prepared.`;
       if (!skipped) toast.success(madeText);
       else if (!made)
         toast.error(`No letters prepared. ${skipped} skipped: ${reasons}`);
@@ -286,33 +286,34 @@ function Send({go}: {go?: (to: string) => void}) {
   const batch = async () => {
     try {
       if (!out) return;
-      const b = await api<{batchId: string}>('POST', '/api/letter-batches', {
+      const b = await api<{ batchId: string }>("POST", "/api/letter-batches", {
         letterIds: out.letterIds,
       });
       const bid = b.batchId;
-      const files = await api<NonNullable<Prepared['files']>>(
-        'GET',
+      const files = await api<NonNullable<Prepared["files"]>>(
+        "GET",
         `/api/letter-batches/${bid}/files`,
       );
-      setOut({...out, batch: bid, files});
+      setOut({ ...out, batch: bid, files });
     } catch (e) {
       err(e);
     }
   };
-  const target = lang || 'en';
+  const target = lang || "en";
   const noTemplate =
     !!templates.data &&
     !templates.data.some(
-      t => t.kind === kind && t.language === target && t.status === 'approved',
+      (t) =>
+        t.kind === kind && t.language === target && t.status === "approved",
     );
   return (
     <>
       {noTemplate && (
         <Banner tone="warn" heading="No approved template for this letter">
           {KIND[kind] ?? kind} letters can't be prepared until a template is
-          approved. A person whose role can “{permissionLabel('letter:edit')}”
+          approved. A person whose role can “{permissionLabel("letter:edit")}”
           writes it on the Templates tab. Then a different person whose role can
-          “{permissionLabel('letter:approve')}” approves it.
+          “{permissionLabel("letter:approve")}” approves it.
         </Banner>
       )}
       {langs.data && notReady.length > 0 && (
@@ -327,11 +328,11 @@ function Send({go}: {go?: (to: string) => void}) {
           Add the required wording for {names(notReady)} on Language access.
           {go && (
             <>
-              {' '}
+              {" "}
               <Button
                 variant="link"
                 className="h-auto p-0"
-                onClick={() => go('/language-access')}
+                onClick={() => go("/language-access")}
               >
                 Go to Language access
               </Button>
@@ -340,12 +341,12 @@ function Send({go}: {go?: (to: string) => void}) {
         </Banner>
       )}
       <Panel title="Choose cases and a letter">
-        <Form check={{errors: [...one.errors, ...many.errors]}}>
+        <Form check={{ errors: [...one.errors, ...many.errors] }}>
           <PickField
             className="max-w-sm"
             label="Letter"
             value={kind}
-            onChange={v => setKind(v || 'interview_request')}
+            onChange={(v) => setKind(v || "interview_request")}
             placeholder="Choose a letter"
             options={Object.entries(KIND).map(([value, label]) => ({
               value,
@@ -357,66 +358,66 @@ function Send({go}: {go?: (to: string) => void}) {
             label="Language"
             hint="Keep “Household's choice” to use the language each household asked for. English is used when none is recorded."
             value={lang}
-            onChange={v => setLang(v || '')}
+            onChange={(v) => setLang(v || "")}
             placeholder="Household's choice"
             options={langOptions}
           />
           {lang && (
             <TextField
-              id={many.id('why')}
-              error={many.err('why')}
+              id={many.id("why")}
+              error={many.err("why")}
               className="max-w-sm"
               label="Why not the household's language"
               hint="For example: the household asked by phone for this language."
               value={why}
-              onChange={e => setWhy(e.target.value)}
+              onChange={(e) => setWhy(e.target.value)}
             />
           )}
           {adverse && (
             <>
               <TextField
-                id={many.id('eff')}
-                error={many.err('eff')}
+                id={many.id("eff")}
+                error={many.err("eff")}
                 className="max-w-48"
                 label="Change takes effect on"
                 type="date"
                 value={eff}
-                onChange={e => setEff(e.target.value)}
+                onChange={(e) => setEff(e.target.value)}
               />
               <TextField
-                id={many.id('prior')}
-                error={many.err('prior')}
+                id={many.id("prior")}
+                error={many.err("prior")}
                 className="max-w-48"
                 label="Monthly benefit before the change"
                 type="number"
                 min={0}
                 step="0.01"
                 value={prior}
-                onChange={e => setPrior(e.target.value)}
+                onChange={(e) => setPrior(e.target.value)}
                 hint="Used to hold the benefit if the household asks for a hearing in time."
               />
             </>
           )}
           <fieldset
-            id={many.id('cases')}
+            id={many.id("cases")}
             tabIndex={-1}
-            className={`usa-fieldset${many.err('cases') || one.err('one') ? ' border-l-4 border-bad pl-3' : ''}`}
+            className={`usa-fieldset${many.err("cases") || one.err("one") ? " border-l-4 border-bad pl-3" : ""}`}
           >
             <legend className="usa-legend margin-top-0">
               Cases ({sel.length} chosen)
             </legend>
-            {many.err('cases') && (
+            {many.err("cases") && (
               <span className="usa-error-message">
-                Error: {many.err('cases')}
+                Error: {many.err("cases")}
               </span>
             )}
-            {one.err('one') && (
+            {one.err("one") && (
               <span
-                id={one.id('one')}
+                id={one.id("one")}
                 tabIndex={-1}
                 className="usa-error-message"
               >
-                Error: {one.err('one')}
+                Error: {one.err("one")}
               </span>
             )}
             <TextField
@@ -425,7 +426,7 @@ function Send({go}: {go?: (to: string) => void}) {
               hint="Type a review number or a name."
               type="search"
               value={find}
-              onChange={e => setFind(e.target.value)}
+              onChange={(e) => setFind(e.target.value)}
             />
             {!list.length ? (
               <Empty>No case matches “{find}”.</Empty>
@@ -437,7 +438,7 @@ function Send({go}: {go?: (to: string) => void}) {
                       <Checkbox
                         aria-label="Select all cases shown"
                         checked={allShown}
-                        onCheckedChange={v => toggleShown(v === true)}
+                        onCheckedChange={(v) => toggleShown(v === true)}
                       />
                     </TableHead>
                     <TableHead>Review</TableHead>
@@ -445,15 +446,17 @@ function Send({go}: {go?: (to: string) => void}) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {list.map(c => (
+                  {list.map((c) => (
                     <TableRow key={c.id}>
                       <TableCell>
                         <Checkbox
                           aria-label={`Choose ${c.reviewNo} ${c.head}`}
                           checked={sel.includes(c.id)}
-                          onCheckedChange={v =>
+                          onCheckedChange={(v) =>
                             setSel(
-                              v ? [...sel, c.id] : sel.filter(x => x !== c.id),
+                              v
+                                ? [...sel, c.id]
+                                : sel.filter((x) => x !== c.id),
                             )
                           }
                         />
@@ -476,8 +479,8 @@ function Send({go}: {go?: (to: string) => void}) {
             </Button>
             <Button type="button" onClick={many.submit(make)}>
               {sel.length
-                ? `Prepare ${sel.length} letter${sel.length === 1 ? '' : 's'}`
-                : 'Prepare the letters'}
+                ? `Prepare ${sel.length} letter${sel.length === 1 ? "" : "s"}`
+                : "Prepare the letters"}
             </Button>
           </Actions>
           {prev && (
@@ -493,12 +496,12 @@ function Send({go}: {go?: (to: string) => void}) {
           {out && (
             <div role="status" className="rounded border p-4">
               <p>
-                {out.letterIds?.length ?? 0} prepared.{' '}
-                {out.skipped?.length ? `${out.skipped.length} skipped.` : ''}
+                {out.letterIds?.length ?? 0} prepared.{" "}
+                {out.skipped?.length ? `${out.skipped.length} skipped.` : ""}
               </p>
-              {out.skipped?.map(s => (
+              {out.skipped?.map((s) => (
                 <p key={s.caseId} className="text-muted-foreground">
-                  Skipped {all.find(c => c.id === s.caseId)?.reviewNo ?? ''}:{' '}
+                  Skipped {all.find((c) => c.id === s.caseId)?.reviewNo ?? ""}:{" "}
                   {s.reason}
                 </p>
               ))}
@@ -528,15 +531,15 @@ function Send({go}: {go?: (to: string) => void}) {
                 <div className="mt-3 grid gap-3">
                   <p className="font-medium">
                     {pending.length
-                      ? `${pending.length} letter${pending.length === 1 ? ' needs' : 's need'} an address decision before printing.`
-                      : 'Every address decision is made.'}
+                      ? `${pending.length} letter${pending.length === 1 ? " needs" : "s need"} an address decision before printing.`
+                      : "Every address decision is made."}
                   </p>
-                  {out.held.map(h => (
+                  {out.held.map((h) => (
                     <AddressDecision
                       key={h.letterId}
                       h={h}
                       done={done[h.letterId]}
-                      onDone={d => setDone({...done, [h.letterId]: d})}
+                      onDone={(d) => setDone({ ...done, [h.letterId]: d })}
                     />
                   ))}
                 </div>
@@ -572,8 +575,8 @@ function Send({go}: {go?: (to: string) => void}) {
                     onClick={() =>
                       setPdf({
                         url: `/api/letter-batches/${out.batch}/letters.pdf`,
-                        title: 'All letters in this batch',
-                        filename: 'letters.pdf',
+                        title: "All letters in this batch",
+                        filename: "letters.pdf",
                       })
                     }
                   >
@@ -610,39 +613,39 @@ function AddressDecision({
   done?: string;
   onDone: (d: string) => void;
 }) {
-  const moved = h.check === 'moved';
-  const [mode, setMode] = useState<'' | 'keep' | 'replace'>('');
-  const [text, setText] = useState('');
+  const moved = h.check === "moved";
+  const [mode, setMode] = useState<"" | "keep" | "replace">("");
+  const [text, setText] = useState("");
   const chk = useCheck([
     [
-      'text',
-      mode === 'keep'
+      "text",
+      mode === "keep"
         ? text.trim().length >= 5
-        : mode === 'replace'
+        : mode === "replace"
           ? text.trim().length >= 10
           : true,
-      mode === 'keep'
-        ? 'Write a short reason, at least 5 characters'
-        : 'Type the full new address',
+      mode === "keep"
+        ? "Write a short reason, at least 5 characters"
+        : "Type the full new address",
     ],
   ]);
   const send = async (decision: string) => {
     try {
-      await api('POST', `/api/letters/${h.letterId}/address-review`, {
+      await api("POST", `/api/letters/${h.letterId}/address-review`, {
         decision,
-        ...(decision === 'keep' ? {note: text.trim()} : {}),
-        ...(decision === 'replace' ? {address: text.trim()} : {}),
+        ...(decision === "keep" ? { note: text.trim() } : {}),
+        ...(decision === "replace" ? { address: text.trim() } : {}),
       });
       onDone(decision);
-      toast.success('Address decision saved');
+      toast.success("Address decision saved");
     } catch (e) {
       err(e);
     }
   };
   const label = {
-    use_corrected: 'Used the corrected address',
-    keep: 'Kept the old address',
-    replace: 'Used the new address',
+    use_corrected: "Used the corrected address",
+    keep: "Kept the old address",
+    replace: "Used the new address",
   } as Record<string, string>;
   return (
     <div
@@ -651,10 +654,10 @@ function AddressDecision({
       aria-label={`Address for ${h.address}`}
     >
       <p>
-        <Chip tone="warn">{moved ? 'Moved' : 'Cannot be delivered'}</Chip>{' '}
+        <Chip tone="warn">{moved ? "Moved" : "Cannot be delivered"}</Chip>{" "}
         {moved
-          ? 'The mail check says this household moved.'
-          : 'The mail check says mail cannot be delivered to this address.'}
+          ? "The mail check says this household moved."
+          : "The mail check says mail cannot be delivered to this address."}
       </p>
       <p className="text-sm">On the case: {h.address}</p>
       {moved && h.suggestedAddress && (
@@ -675,7 +678,7 @@ function AddressDecision({
               <Button
                 type="button"
                 size="sm"
-                onClick={safely(() => send('use_corrected'))}
+                onClick={safely(() => send("use_corrected"))}
               >
                 Use the corrected address
               </Button>
@@ -685,8 +688,8 @@ function AddressDecision({
               size="sm"
               variant="outline"
               onClick={() => {
-                setMode('keep');
-                setText('');
+                setMode("keep");
+                setText("");
               }}
             >
               Keep this address
@@ -696,8 +699,8 @@ function AddressDecision({
               size="sm"
               variant="outline"
               onClick={() => {
-                setMode('replace');
-                setText('');
+                setMode("replace");
+                setText("");
               }}
             >
               Type a new address
@@ -707,12 +710,12 @@ function AddressDecision({
             <>
               <TextField
                 label={
-                  mode === 'keep' ? 'Why keep this address?' : 'New address'
+                  mode === "keep" ? "Why keep this address?" : "New address"
                 }
-                id={chk.id('text')}
-                error={chk.err('text')}
+                id={chk.id("text")}
+                error={chk.err("text")}
                 value={text}
-                onChange={e => setText(e.target.value)}
+                onChange={(e) => setText(e.target.value)}
               />
               <Actions>
                 <Button type="submit" size="sm">
@@ -729,62 +732,62 @@ function AddressDecision({
 
 /** Letters that have gone out. Each row can record the certified mail proof or mark the letter as returned. */
 function Mailed() {
-  const {data, error, loading, reload} = useApi<MailedRow[]>(
-    '/api/letters/mailed',
+  const { data, error, loading, reload } = useApi<MailedRow[]>(
+    "/api/letters/mailed",
   );
   const [pdf, setPdf] = useState<ViewedPdf | null>(null);
   const [act, setAct] = useState<{
-    kind: 'certified' | 'returned';
+    kind: "certified" | "returned";
     row: MailedRow;
   } | null>(null);
-  const [tracking, setTracking] = useState('');
-  const [receipt, setReceipt] = useState('');
-  const [cameBack, setCameBack] = useState('');
-  const [reason, setReason] = useState('');
+  const [tracking, setTracking] = useState("");
+  const [receipt, setReceipt] = useState("");
+  const [cameBack, setCameBack] = useState("");
+  const [reason, setReason] = useState("");
   const row = act?.row;
   const certified = useCheck([
     [
-      'any',
+      "any",
       tracking.trim() || receipt,
-      'Enter the tracking number, the receipt date, or both',
+      "Enter the tracking number, the receipt date, or both",
     ],
     [
-      'tracking',
+      "tracking",
       !tracking.trim() || /^[A-Za-z0-9 -]{8,40}$/.test(tracking.trim()),
-      'Enter the tracking number from the mail receipt, 8 to 40 letters, numbers, spaces or dashes',
+      "Enter the tracking number from the mail receipt, 8 to 40 letters, numbers, spaces or dashes",
     ],
     [
-      'receipt',
+      "receipt",
       !receipt || tracking.trim(),
-      'Enter the tracking number first. A receipt date needs it',
+      "Enter the tracking number first. A receipt date needs it",
     ],
     [
-      'before',
+      "before",
       !receipt || !row || receipt >= row.sentOn,
-      'The receipt date cannot be before the day the letter was mailed',
+      "The receipt date cannot be before the day the letter was mailed",
     ],
   ]);
   const returned = useCheck([
-    ['on', cameBack, 'Enter the date the letter came back'],
+    ["on", cameBack, "Enter the date the letter came back"],
     [
-      'reason',
+      "reason",
       reason.trim().length >= 3,
-      'Write why it came back, at least 3 characters',
+      "Write why it came back, at least 3 characters",
     ],
   ]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const rows = data ?? [];
-  const open = (kind: 'certified' | 'returned', r: MailedRow) => {
-    setTracking(r.certifiedTrackingNumber ?? '');
-    setReceipt(r.returnReceiptOn ?? '');
+  const open = (kind: "certified" | "returned", r: MailedRow) => {
+    setTracking(r.certifiedTrackingNumber ?? "");
+    setReceipt(r.returnReceiptOn ?? "");
     setCameBack(today());
-    setReason('');
-    setAct({kind, row: r});
+    setReason("");
+    setAct({ kind, row: r });
   };
   const save = async (path: string, body: object, done: string) => {
     try {
-      await api('POST', `/api/letters/${row!.id}/${path}`, body);
+      await api("POST", `/api/letters/${row!.id}/${path}`, body);
       toast.success(done);
       setAct(null);
       await reload();
@@ -817,7 +820,7 @@ function Mailed() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map(r => (
+            {rows.map((r) => (
               <TableRow key={r.id}>
                 <TableCell>
                   <span className="whitespace-nowrap font-bold">
@@ -836,14 +839,14 @@ function Mailed() {
                       <br />
                       {r.returnReceiptOn
                         ? `Receipt ${fmtD(r.returnReceiptOn)}`
-                        : 'No receipt yet'}
+                        : "No receipt yet"}
                     </>
                   ) : (
-                    'Not recorded'
+                    "Not recorded"
                   )}
                 </TableCell>
                 <TableCell>
-                  {r.status === 'returned' ? (
+                  {r.status === "returned" ? (
                     <>
                       <Chip tone="warn">Came back</Chip>
                       <br />
@@ -869,12 +872,12 @@ function Mailed() {
                     >
                       View letter (PDF)
                     </Button>
-                    {r.status === 'batched' && (
+                    {r.status === "batched" && (
                       <>
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => open('certified', r)}
+                          onClick={() => open("certified", r)}
                           aria-label={`Record certified mail for case ${r.reviewNo}`}
                         >
                           Record certified mail
@@ -882,7 +885,7 @@ function Mailed() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => open('returned', r)}
+                          onClick={() => open("returned", r)}
                           aria-label={`Mark the ${KIND[r.kind] ?? r.kind} for case ${r.reviewNo} as returned`}
                         >
                           Mark as returned
@@ -907,9 +910,9 @@ function Mailed() {
           />
         </Suspense>
       )}
-      <Dialog open={!!act} onOpenChange={o => !o && setAct(null)}>
+      <Dialog open={!!act} onOpenChange={(o) => !o && setAct(null)}>
         <DialogContent>
-          {act?.kind === 'certified' ? (
+          {act?.kind === "certified" ? (
             <>
               <DialogHeader>
                 <DialogTitle>
@@ -924,33 +927,33 @@ function Mailed() {
                 check={certified}
                 onSubmit={certified.submit(() =>
                   save(
-                    'certified-mail',
+                    "certified-mail",
                     {
                       ...(tracking.trim()
-                        ? {trackingNumber: tracking.trim()}
+                        ? { trackingNumber: tracking.trim() }
                         : {}),
-                      ...(receipt ? {returnReceiptOn: receipt} : {}),
+                      ...(receipt ? { returnReceiptOn: receipt } : {}),
                     },
-                    'Certified mail saved',
+                    "Certified mail saved",
                   ),
                 )}
               >
                 <TextField
                   label="Tracking number"
                   optional
-                  id={certified.id('tracking')}
-                  error={certified.err('tracking')}
+                  id={certified.id("tracking")}
+                  error={certified.err("tracking")}
                   value={tracking}
-                  onChange={e => setTracking(e.target.value)}
+                  onChange={(e) => setTracking(e.target.value)}
                 />
                 <TextField
                   label="Date the return receipt came back"
                   optional
                   type="date"
-                  id={certified.id('receipt')}
-                  error={certified.err('receipt') ?? certified.err('before')}
+                  id={certified.id("receipt")}
+                  error={certified.err("receipt") ?? certified.err("before")}
                   value={receipt}
-                  onChange={e => setReceipt(e.target.value)}
+                  onChange={(e) => setReceipt(e.target.value)}
                 />
                 <DialogFooter>
                   <Button
@@ -979,26 +982,26 @@ function Mailed() {
                 check={returned}
                 onSubmit={returned.submit(() =>
                   save(
-                    'returned',
-                    {returnedOn: cameBack, reason: reason.trim()},
-                    'Letter marked as returned',
+                    "returned",
+                    { returnedOn: cameBack, reason: reason.trim() },
+                    "Letter marked as returned",
                   ),
                 )}
               >
                 <TextField
                   label="Date it came back"
                   type="date"
-                  id={returned.id('on')}
-                  error={returned.err('on')}
+                  id={returned.id("on")}
+                  error={returned.err("on")}
                   value={cameBack}
-                  onChange={e => setCameBack(e.target.value)}
+                  onChange={(e) => setCameBack(e.target.value)}
                 />
                 <TextField
                   label="Reason it came back"
-                  id={returned.id('reason')}
-                  error={returned.err('reason')}
+                  id={returned.id("reason")}
+                  error={returned.err("reason")}
                   value={reason}
-                  onChange={e => setReason(e.target.value)}
+                  onChange={(e) => setReason(e.target.value)}
                 />
                 <DialogFooter>
                   <Button
@@ -1020,50 +1023,49 @@ function Mailed() {
 }
 
 function Templates() {
-  const {data, error, loading, reload} = useApi<Template[]>(
-    '/api/letter-templates',
+  const { data, error, loading, reload } = useApi<Template[]>(
+    "/api/letter-templates",
   );
   const [f, setF] = useState({
-    kind: 'interview_request',
-    language: 'en',
-    title: '',
-    summary: '',
-    body: '',
+    kind: "interview_request",
+    language: "en",
+    title: "",
+    summary: "",
+    body: "",
   });
-  const langs = useApi<Languages>('/api/language-access/languages');
+  const langs = useApi<Languages>("/api/language-access/languages");
   const chk = useCheck([
     [
-      'title',
+      "title",
       f.title.trim().length >= 3,
-      'Enter a title of at least 3 characters',
+      "Enter a title of at least 3 characters",
     ],
     [
-      'summary',
+      "summary",
       f.summary.trim().length >= 10,
-      'Write a summary of at least 10 characters',
+      "Write a summary of at least 10 characters",
     ],
     [
-      'body',
+      "body",
       f.body.trim().length >= 20,
-      'Write the letter text, at least 20 characters',
+      "Write the letter text, at least 20 characters",
     ],
   ]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const add = async () => {
     try {
-      const r = await api<{readingGrade?: number | null; warnings?: string[]}>(
-        'POST',
-        '/api/letter-templates',
-        f,
-      );
+      const r = await api<{
+        readingGrade?: number | null;
+        warnings?: string[];
+      }>("POST", "/api/letter-templates", f);
       toast.success(
         r.readingGrade
           ? `Saved as a draft. Reads at grade ${r.readingGrade}.`
-          : 'Saved as a draft.',
+          : "Saved as a draft.",
       );
       (r.warnings ?? []).forEach((w: string) => toast.warning(w));
-      setF({...f, title: '', summary: '', body: ''});
+      setF({ ...f, title: "", summary: "", body: "" });
       void reload();
     } catch (e) {
       err(e);
@@ -1071,7 +1073,7 @@ function Templates() {
   };
   const approve = async (id: string) => {
     try {
-      await api('POST', `/api/letter-templates/${id}/approve`, {});
+      await api("POST", `/api/letter-templates/${id}/approve`, {});
       void reload();
     } catch (e) {
       err(e);
@@ -1079,8 +1081,8 @@ function Templates() {
   };
   const review = async (id: string) => {
     try {
-      await api('POST', `/api/letter-templates/${id}/review`, {});
-      toast.success('Translation reviewed');
+      await api("POST", `/api/letter-templates/${id}/review`, {});
+      toast.success("Translation reviewed");
       void reload();
     } catch (e) {
       err(e);
@@ -1091,34 +1093,34 @@ function Templates() {
       <Panel title="Templates" className="mb-4">
         {!data?.length ? (
           <Empty>
-            {has('letter:edit')
-              ? 'No letter templates yet. Write one below. A supervisor approves it before it can be used.'
-              : has('letter:approve')
-                ? 'No letter templates yet. Policy staff write them here, and you approve them.'
-                : 'No letter templates yet. Ask policy staff to write one and a supervisor to approve it.'}
+            {has("letter:edit")
+              ? "No letter templates yet. Write one below. A supervisor approves it before it can be used."
+              : has("letter:approve")
+                ? "No letter templates yet. Policy staff write them here, and you approve them."
+                : "No letter templates yet. Ask policy staff to write one and a supervisor to approve it."}
           </Empty>
         ) : (
           <ul className="divide-y text-sm">
-            {data.map(t => (
+            {data.map((t) => (
               <li
                 key={t.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2"
               >
                 <span>
-                  <b>{t.title}</b> · {KIND[t.kind] ?? t.kind} ·{' '}
+                  <b>{t.title}</b> · {KIND[t.kind] ?? t.kind} ·{" "}
                   {(langs.data?.languages ?? []).find(
-                    l => l.code === t.language,
+                    (l) => l.code === t.language,
                   )?.label ?? t.language}
-                  {t.readingGrade ? ` · grade ${t.readingGrade}` : ''}
+                  {t.readingGrade ? ` · grade ${t.readingGrade}` : ""}
                 </span>
                 <span>
-                  {t.status === 'approved' ? (
+                  {t.status === "approved" ? (
                     <Chip tone="ok">Approved</Chip>
                   ) : (
                     <>
-                      <Chip tone="warn">Draft</Chip>{' '}
-                      {has('letter:approve') &&
-                        t.language.split('-')[0] !== 'en' &&
+                      <Chip tone="warn">Draft</Chip>{" "}
+                      {has("letter:approve") &&
+                        t.language.split("-")[0] !== "en" &&
                         !t.translationReviewedBy && (
                           <Button
                             className="ml-2"
@@ -1128,8 +1130,8 @@ function Templates() {
                           >
                             Mark translation reviewed
                           </Button>
-                        )}{' '}
-                      {has('letter:approve') && (
+                        )}{" "}
+                      {has("letter:approve") && (
                         <Button
                           className="ml-2"
                           variant="outline"
@@ -1147,14 +1149,14 @@ function Templates() {
           </ul>
         )}
       </Panel>
-      {has('letter:edit') && (
+      {has("letter:edit") && (
         <Panel title="Write a template">
           <Form check={chk} onSubmit={chk.submit(add)}>
             <PickField
               className="max-w-sm"
               label="Letter"
               value={f.kind}
-              onChange={v => setF({...f, kind: v || 'interview_request'})}
+              onChange={(v) => setF({ ...f, kind: v || "interview_request" })}
               placeholder="Choose a letter"
               options={Object.entries(KIND).map(([value, label]) => ({
                 value,
@@ -1165,43 +1167,43 @@ function Templates() {
               className="max-w-sm"
               label="Language"
               value={f.language}
-              onChange={v => setF({...f, language: v || 'en'})}
+              onChange={(v) => setF({ ...f, language: v || "en" })}
               placeholder="Choose a language"
               options={(langs.data?.languages ?? [])
-                .filter(l => l.enabled)
-                .map(l => ({value: l.code, label: l.label}))}
+                .filter((l) => l.enabled)
+                .map((l) => ({ value: l.code, label: l.label }))}
             />
             <TextField
-              id={chk.id('title')}
-              error={chk.err('title')}
+              id={chk.id("title")}
+              error={chk.err("title")}
               label="Title"
               value={f.title}
-              onChange={e => setF({...f, title: e.target.value})}
+              onChange={(e) => setF({ ...f, title: e.target.value })}
             />
             <AreaField
-              id={chk.id('summary')}
-              error={chk.err('summary')}
+              id={chk.id("summary")}
+              error={chk.err("summary")}
               label="Summary"
               rows={3}
               hint="Two or three plain sentences at the top: what this letter is and what the household must do."
               value={f.summary}
-              onChange={e => setF({...f, summary: e.target.value})}
+              onChange={(e) => setF({ ...f, summary: e.target.value })}
             />
             <AreaField
-              id={chk.id('body')}
-              error={chk.err('body')}
+              id={chk.id("body")}
+              error={chk.err("body")}
               label="Text of the letter"
               rows={8}
               hint={
                 <>
                   To put in case details, write a name in double braces, for
-                  example {'{{household_head}}'} for the head of household. You
-                  can use:{' '}
-                  {FIELDS.map(([k, v]) => `{{${k}}} (${v})`).join(', ')}.
+                  example {"{{household_head}}"} for the head of household. You
+                  can use:{" "}
+                  {FIELDS.map(([k, v]) => `{{${k}}} (${v})`).join(", ")}.
                 </>
               }
               value={f.body}
-              onChange={e => setF({...f, body: e.target.value})}
+              onChange={(e) => setF({ ...f, body: e.target.value })}
             />
             <Actions>
               <Button type="submit">Save as draft</Button>
@@ -1214,31 +1216,31 @@ function Templates() {
 }
 
 function Consent() {
-  const langs = useApi<Languages>('/api/language-access/languages');
+  const langs = useApi<Languages>("/api/language-access/languages");
   const [f, setF] = useState({
-    caseRef: '',
-    channel: 'sms',
-    address: '',
-    source: '',
-    language: 'en',
-    timezone: 'America/New_York',
-    quietStart: '',
-    quietEnd: '',
+    caseRef: "",
+    channel: "sms",
+    address: "",
+    source: "",
+    language: "en",
+    timezone: "America/New_York",
+    quietStart: "",
+    quietEnd: "",
   });
   const chk = useCheck([
-    ['case', !!f.caseRef, 'Enter the case number'],
-    ['addr', f.address.trim().length >= 3, 'Enter how to reach them'],
-    ['src', f.source.trim().length >= 2, 'Say where they agreed'],
+    ["case", !!f.caseRef, "Enter the case number"],
+    ["addr", f.address.trim().length >= 3, "Enter how to reach them"],
+    ["src", f.source.trim().length >= 2, "Say where they agreed"],
   ]);
   const save = async () => {
     try {
-      const {quietStart, quietEnd, ...rest} = f;
-      await api('POST', '/api/notifications/consent', {
+      const { quietStart, quietEnd, ...rest } = f;
+      await api("POST", "/api/notifications/consent", {
         ...rest,
-        ...(quietStart && quietEnd ? {quietStart, quietEnd} : {}),
+        ...(quietStart && quietEnd ? { quietStart, quietEnd } : {}),
       });
-      toast.success('Permission recorded');
-      setF({...f, caseRef: '', address: '', source: ''});
+      toast.success("Permission recorded");
+      setF({ ...f, caseRef: "", address: "", source: "" });
     } catch (e) {
       err(e);
     }
@@ -1252,49 +1254,49 @@ function Consent() {
         <TextField
           className="max-w-sm"
           label="Case number"
-          id={chk.id('case')}
-          error={chk.err('case')}
+          id={chk.id("case")}
+          error={chk.err("case")}
           value={f.caseRef}
-          onChange={e => setF({...f, caseRef: e.target.value})}
+          onChange={(e) => setF({ ...f, caseRef: e.target.value })}
         />
         <PickField
           className="max-w-sm"
           label="How to reach them"
           value={f.channel}
-          onChange={v => setF({...f, channel: v || 'sms'})}
+          onChange={(v) => setF({ ...f, channel: v || "sms" })}
           options={[
-            {value: 'sms', label: 'Text message'},
-            {value: 'email', label: 'Email'},
-            {value: 'voice', label: 'Phone call'},
-            {value: 'mail', label: 'Mail'},
+            { value: "sms", label: "Text message" },
+            { value: "email", label: "Email" },
+            { value: "voice", label: "Phone call" },
+            { value: "mail", label: "Mail" },
           ]}
         />
         <TextField
           className="max-w-sm"
           label="Phone number, email or address"
-          id={chk.id('addr')}
-          error={chk.err('addr')}
+          id={chk.id("addr")}
+          error={chk.err("addr")}
           value={f.address}
-          onChange={e => setF({...f, address: e.target.value})}
+          onChange={(e) => setF({ ...f, address: e.target.value })}
         />
         <TextField
           className="max-w-sm"
           label="Where did they agree?"
-          id={chk.id('src')}
-          error={chk.err('src')}
+          id={chk.id("src")}
+          error={chk.err("src")}
           hint="For example: interview on the phone."
           value={f.source}
-          onChange={e => setF({...f, source: e.target.value})}
+          onChange={(e) => setF({ ...f, source: e.target.value })}
         />
         <PickField
           className="max-w-sm"
           label="Language"
           value={f.language}
-          onChange={v => setF({...f, language: v || 'en'})}
+          onChange={(v) => setF({ ...f, language: v || "en" })}
           placeholder="Choose a language"
           options={(langs.data?.languages ?? [])
-            .filter(l => l.enabled)
-            .map(l => ({value: l.code, label: l.label}))}
+            .filter((l) => l.enabled)
+            .map((l) => ({ value: l.code, label: l.label }))}
         />
         <div className="flex flex-wrap gap-4">
           <TextField
@@ -1302,14 +1304,14 @@ function Consent() {
             label="Do not contact before"
             type="time"
             value={f.quietStart}
-            onChange={e => setF({...f, quietStart: e.target.value})}
+            onChange={(e) => setF({ ...f, quietStart: e.target.value })}
           />
           <TextField
             optional
             label="Do not contact after"
             type="time"
             value={f.quietEnd}
-            onChange={e => setF({...f, quietEnd: e.target.value})}
+            onChange={(e) => setF({ ...f, quietEnd: e.target.value })}
           />
         </div>
         <Actions>

@@ -8,21 +8,21 @@
  * Data handled: public rule data and exact capture lineage; no case facts.
  * Access: preparation only; installation uses the existing governed rule path.
  */
-import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {z} from 'zod';
-import {prepareCapturedZ3RuleProposal} from './captured_z3.js';
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { z } from "zod";
+import { prepareCapturedZ3RuleProposal } from "./captured_z3.js";
 import {
   capturedPayloadHash,
   capturedRuleVersionHash,
   type JawnarchCapturedRule,
-} from './jawnarch_capture.js';
-import {canonicalJson} from './inventory.js';
-import type {CapturedRuleSourceDetail} from './inventory.js';
-import type {Expr} from './types.js';
-import {reads} from './expr.js';
-import {governingProblems, GOVERNING_ROLES} from './governing.js';
-import {currentJurisdictions} from './jurisdictions.js';
+} from "./jawnarch_capture.js";
+import { canonicalJson } from "./inventory.js";
+import type { CapturedRuleSourceDetail } from "./inventory.js";
+import type { Expr } from "./types.js";
+import { reads } from "./expr.js";
+import { governingProblems, GOVERNING_ROLES } from "./governing.js";
+import { currentJurisdictions } from "./jurisdictions.js";
 
 const resolutionSchema = z
   .object({
@@ -50,7 +50,7 @@ const resolutionSchema = z
             })
             .strict()
             .optional(),
-          kind: z.enum(['test', 'computation', 'validation']),
+          kind: z.enum(["test", "computation", "validation"]),
           documentType: z.string().min(1).max(40),
           governingRole: z.enum(GOVERNING_ROLES),
           supportingSources: z
@@ -60,7 +60,7 @@ const resolutionSchema = z
                   id: z.string().min(1).max(200),
                   documentType: z.string().min(1).max(40),
                   citation: z.string().min(1).max(500),
-                  url: z.url().startsWith('https://'),
+                  url: z.url().startsWith("https://"),
                   role: z.enum(GOVERNING_ROLES),
                   roleExplanation: z.string().min(1).max(1000),
                 })
@@ -75,7 +75,7 @@ const resolutionSchema = z
           source: z
             .object({
               citation: z.string().min(1).max(500),
-              url: z.url().startsWith('https://'),
+              url: z.url().startsWith("https://"),
               snippet: z.string().min(1).max(10000),
               tier: z.literal(0),
             })
@@ -83,8 +83,8 @@ const resolutionSchema = z
         })
         .strict()
         .refine(
-          item => Boolean(item.payload) !== Boolean(item.effectiveDate),
-          'Each policy resolution must provide either a replacement payload or a source-verified effectiveDate.',
+          (item) => Boolean(item.payload) !== Boolean(item.effectiveDate),
+          "Each policy resolution must provide either a replacement payload or a source-verified effectiveDate.",
         ),
     ),
   })
@@ -98,14 +98,14 @@ export function resolveCapturedRules(
     JSON.parse(
       readFileSync(
         new URL(
-          '../../settings/captured-rule-resolutions.json',
+          "../../settings/captured-rule-resolutions.json",
           import.meta.url,
         ),
-        'utf8',
+        "utf8",
       ),
     ),
   );
-  const byVersion = new Map(rules.map(rule => [rule.versionSha256, rule]));
+  const byVersion = new Map(rules.map((rule) => [rule.versionSha256, rule]));
   const resolved = new Map<string, JawnarchCapturedRule>();
   for (const resolution of data.resolutions) {
     const original = byVersion.get(resolution.sourceVersionSha256);
@@ -117,31 +117,31 @@ export function resolveCapturedRules(
       original.sourceRecordJson,
     ) as Record<string, unknown>;
     const textField = (value: unknown): string =>
-      typeof value === 'string' ? value : '';
+      typeof value === "string" ? value : "";
     const payload: Record<string, unknown> = resolution.payload ?? {
       ...originalCapturedPayload,
       effectiveDate: resolution.effectiveDate,
       ...(resolution.expirationDate !== undefined
-        ? {expirationDate: resolution.expirationDate}
+        ? { expirationDate: resolution.expirationDate }
         : {}),
     };
     const expectedRuleId = resolution.replacesRuleId ?? textField(payload.id);
     const expectedJurisdiction = (
       textField(payload.jurisdictionCode) ||
-      (original.jurisdiction ?? '')
+      (original.jurisdiction ?? "")
     ).toUpperCase();
     const expectedProgram = (
       textField(payload.programCode) ||
-      (original.program ?? '')
+      (original.program ?? "")
     ).toLowerCase();
     const versions = [
       resolution.sourceVersionSha256,
       ...resolution.relatedSourceVersions,
     ];
-    const originals = versions.map(version => {
+    const originals = versions.map((version) => {
       if (resolved.has(version))
         throw new Error(
-          'A captured source version has more than one policy resolution.',
+          "A captured source version has more than one policy resolution.",
         );
       const source = byVersion.get(version);
       if (!source?.sourceRecordJson || !source.sourcePayloadSha256)
@@ -174,7 +174,7 @@ export function resolveCapturedRules(
           (sourceProgram === null || sourceProgram === undefined))
       )
         throw new Error(
-          'A policy resolution cannot silently change its source rule, program or jurisdiction.',
+          "A policy resolution cannot silently change its source rule, program or jurisdiction.",
         );
       if (!resolution.payload && isRelatedCopy) {
         const primaryLogic = (
@@ -210,19 +210,19 @@ export function resolveCapturedRules(
     const occurrences = [
       ...new Map(
         originals
-          .flatMap(source => source.sourceOccurrences ?? [])
-          .map(occurrence => [canonicalJson(occurrence), occurrence]),
+          .flatMap((source) => source.sourceOccurrences ?? [])
+          .map((occurrence) => [canonicalJson(occurrence), occurrence]),
       ).values(),
     ];
     const copies = [
-      ...originals.flatMap(source => source.sourceRecordCopies ?? []),
+      ...originals.flatMap((source) => source.sourceRecordCopies ?? []),
       ...originals
-        .filter(source => source !== original)
-        .map(source => ({
+        .filter((source) => source !== original)
+        .map((source) => ({
           family:
-            source.sourceFamily === 'workbook_z3'
-              ? ('workbook_z3' as const)
-              : ('registry_z3' as const),
+            source.sourceFamily === "workbook_z3"
+              ? ("workbook_z3" as const)
+              : ("registry_z3" as const),
           sourceKey: source.sourceKey,
           sourceId: source.sourceOccurrences?.[0]?.sourceId ?? source.sourceKey,
           sourcePath:
@@ -238,17 +238,17 @@ export function resolveCapturedRules(
       locator:
         original.sourceOccurrences?.[0]?.sourcePath ?? original.sourceKey,
       sourceSha256: original.sourceOccurrences?.[0]?.sourceBodySha256 ?? null,
-      jsonPointer: '/payload',
-      capturedValueJsonPointer: '',
+      jsonPointer: "/payload",
+      capturedValueJsonPointer: "",
       contentSha256: original.contentSha256,
-      policyVersionSha256: createHash('sha256')
+      policyVersionSha256: createHash("sha256")
         .update(canonicalJson(resolution))
-        .digest('hex'),
+        .digest("hex"),
       capturedValueSha256: original.contentSha256,
       capturedValueIsSourceRecord: false,
       policyPayloadIsCapturedValue: true,
       sourceDocumentMetadata: {},
-      sourceRecord: {representation: 'z3'},
+      sourceRecord: { representation: "z3" },
       capturedValue: payload,
       policyPayload: payload,
       citationFields: [],
@@ -263,11 +263,11 @@ export function resolveCapturedRules(
       throw new Error(`Invalid policy resolution: ${prepared.reason}`);
     const references = resolution.references ?? {};
     const replaceReferences = (value: Expr): Expr => {
-      if (typeof value !== 'object' || value === null) return value;
-      if ('fact' in value && Object.hasOwn(references, value.fact))
-        return {ref: references[value.fact]};
-      if ('op' in value && 'args' in value)
-        return {...value, args: value.args.map(replaceReferences)} as Expr;
+      if (typeof value !== "object" || value === null) return value;
+      if ("fact" in value && Object.hasOwn(references, value.fact))
+        return { ref: references[value.fact] };
+      if ("op" in value && "args" in value)
+        return { ...value, args: value.args.map(replaceReferences) } as Expr;
       return value;
     };
     const expr = replaceReferences(prepared.record.expr!);
@@ -287,7 +287,7 @@ export function resolveCapturedRules(
         role: resolution.governingRole,
         roleExplanation: resolution.reason,
       },
-      ...resolution.supportingSources.map(source => ({
+      ...resolution.supportingSources.map((source) => ({
         identity: source.id,
         citation: source.citation,
         documentType: source.documentType,
@@ -301,20 +301,20 @@ export function resolveCapturedRules(
     ];
     const problems = governingProblems(governing);
     if (problems.length)
-      throw new Error(`Invalid policy source review: ${problems.join('; ')}`);
+      throw new Error(`Invalid policy source review: ${problems.join("; ")}`);
     const record = {
       ...prepared.record,
       kind: resolution.kind,
       expr,
       inputs: [
         ...dependencies.refs,
-        ...[...dependencies.facts].map(name => `fact:${name}`),
+        ...[...dependencies.facts].map((name) => `fact:${name}`),
       ],
       source: {
         ...resolution.source,
-        snippetHash: createHash('sha256')
+        snippetHash: createHash("sha256")
           .update(resolution.source.snippet)
-          .digest('hex'),
+          .digest("hex"),
         verifiedAt: sourceReview.checkedAt,
         verifiedBy: sourceReview.checkedBy,
         governing,
@@ -323,7 +323,7 @@ export function resolveCapturedRules(
         ...prepared.record.origin!,
         ...(original.proposal.available &&
         original.proposal.record.origin?.sourceTaxYear
-          ? {sourceTaxYear: original.proposal.record.origin.sourceTaxYear}
+          ? { sourceTaxYear: original.proposal.record.origin.sourceTaxYear }
           : {}),
         sourceRecordJson: original.sourceRecordJson,
       },
@@ -332,8 +332,8 @@ export function resolveCapturedRules(
     for (const source of originals)
       resolved.set(source.versionSha256, {
         ...source,
-        proposal: {available: true, record},
+        proposal: { available: true, record },
       });
   }
-  return rules.map(rule => resolved.get(rule.versionSha256) ?? rule);
+  return rules.map((rule) => resolved.get(rule.versionSha256) ?? rule);
 }

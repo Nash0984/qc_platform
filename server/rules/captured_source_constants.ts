@@ -10,13 +10,13 @@
  * Constants with conflicting values across captured revisions are never guessed;
  * they are recorded separately so callers can report the exact conflict.
  */
-import {existsSync, readFileSync} from 'node:fs';
-import {gunzipSync} from 'node:zlib';
+import { existsSync, readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import {
   referenceDataPath,
   referenceDataRoot,
-} from '../reference_data_storage/reference_data_location.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+} from "../reference_data_storage/reference_data_location.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 export interface CapturedConstant<T> {
   value: T;
@@ -71,8 +71,8 @@ function readBodyText(entry: SourceBodyEntry): string | null {
   );
   if (!existsSync(filePath)) return null;
   const raw = readFileSync(filePath);
-  const decoded = entry.storageEncoding === 'gzip' ? gunzipSync(raw) : raw;
-  return decoded.toString('utf8');
+  const decoded = entry.storageEncoding === "gzip" ? gunzipSync(raw) : raw;
+  return decoded.toString("utf8");
 }
 
 function loadConstants(): CapturedSourceConstants {
@@ -80,21 +80,21 @@ function loadConstants(): CapturedSourceConstants {
   if (cachedConstants && cachedRoot === root) return cachedConstants;
 
   const indexPath = referenceDataPath(
-    'research/rules-mining/jawnarch-axioms/source-occurrences.json',
+    "research/rules-mining/jawnarch-axioms/source-occurrences.json",
   );
   const dateValues = new Map<string, Map<string, Set<string>>>();
   const intValues = new Map<string, Map<number, Set<string>>>();
 
   if (existsSync(indexPath)) {
     const index = JSON.parse(
-      readFileSync(indexPath, 'utf8'),
+      readFileSync(indexPath, "utf8"),
     ) as SourceOccurrencesIndex;
     for (const entry of index.bodies ?? []) {
       const text = readBodyText(entry);
       if (!text) continue;
 
       for (const rawLine of text.split(/\r?\n/)) {
-        const line = rawLine.trim().replace(/\s+/g, ' ');
+        const line = rawLine.trim().replace(/\s+/g, " ");
         const dateMatch = DATE_CONST_RE.exec(line);
         if (dateMatch) {
           const [, name, isoDate] = dateMatch;
@@ -116,7 +116,7 @@ function loadConstants(): CapturedSourceConstants {
         const intMatch = INT_CONST_RE.exec(line);
         if (intMatch) {
           const [, name, rawInt] = intMatch;
-          const parsed = Number(rawInt.replaceAll('_', ''));
+          const parsed = Number(rawInt.replaceAll("_", ""));
           if (!Number.isSafeInteger(parsed)) continue;
           let byValue = intValues.get(name);
           if (!byValue) {
@@ -182,30 +182,30 @@ export function capturedSourceConstants(): CapturedSourceConstants {
 
 export type RecoveredSnippetDate =
   | {
-      status: 'resolved';
+      status: "resolved";
       constantName: string;
       date: string;
       sourceBodySha256s: string[];
     }
   | {
-      status: 'conflicting';
+      status: "conflicting";
       constantName: string;
       values: string[];
     }
-  | {status: 'none'};
+  | { status: "none" };
 
 /** Resolves an `effectiveDate: CONSTANT` reference in a captured source snippet without eval. */
 export function recoverSnippetEffectiveDate(
   snippet: string,
 ): RecoveredSnippetDate {
   const match = SNIPPET_EFFECTIVE_DATE_CONST_RE.exec(snippet);
-  if (!match) return {status: 'none'};
+  if (!match) return { status: "none" };
   const constantName = match[1];
   const constants = loadConstants();
   const unanimous = constants.unanimousDates.get(constantName);
   if (unanimous) {
     return {
-      status: 'resolved',
+      status: "resolved",
       constantName,
       date: unanimous.value,
       sourceBodySha256s: unanimous.sourceBodySha256s,
@@ -213,37 +213,37 @@ export function recoverSnippetEffectiveDate(
   }
   const conflicting = constants.conflictingDates.get(constantName);
   if (conflicting) {
-    return {status: 'conflicting', constantName, values: conflicting};
+    return { status: "conflicting", constantName, values: conflicting };
   }
-  return {status: 'none'};
+  return { status: "none" };
 }
 
 export type RecoveredSnippetTaxYear =
   | {
-      status: 'resolved';
+      status: "resolved";
       constantName: string;
       year: number;
       sourceBodySha256s: string[];
     }
   | {
-      status: 'conflicting';
+      status: "conflicting";
       constantName: string;
       values: number[];
     }
-  | {status: 'none'};
+  | { status: "none" };
 
 /** Resolves a `taxYear: CONSTANT` reference in a captured source snippet without eval. */
 export function recoverSnippetTaxYear(
   snippet: string,
 ): RecoveredSnippetTaxYear {
   const match = SNIPPET_TAX_YEAR_CONST_RE.exec(snippet);
-  if (!match) return {status: 'none'};
+  if (!match) return { status: "none" };
   const constantName = match[1];
   const constants = loadConstants();
   const unanimous = constants.unanimousIntegers.get(constantName);
   if (unanimous && unanimous.value >= 1900 && unanimous.value <= 2100) {
     return {
-      status: 'resolved',
+      status: "resolved",
       constantName,
       year: unanimous.value,
       sourceBodySha256s: unanimous.sourceBodySha256s,
@@ -251,9 +251,9 @@ export function recoverSnippetTaxYear(
   }
   const conflicting = constants.conflictingIntegers.get(constantName);
   if (conflicting) {
-    return {status: 'conflicting', constantName, values: conflicting};
+    return { status: "conflicting", constantName, values: conflicting };
   }
-  return {status: 'none'};
+  return { status: "none" };
 }
 
 export interface ResolvedLogicTemplate {
@@ -263,22 +263,22 @@ export interface ResolvedLogicTemplate {
     value: number;
     sourceBodySha256s: string[];
   }[];
-  conflictingConstant: {name: string; values: number[]} | null;
+  conflictingConstant: { name: string; values: number[] } | null;
 }
 
 /** Substitutes unanimous captured integer constants for `${CONST}` tokens in Z3 logic as data. */
 export function resolveLogicTemplateTokens(
   source: string,
 ): ResolvedLogicTemplate {
-  if (!source.includes('${')) {
-    return {logic: source, resolvedConstants: [], conflictingConstant: null};
+  if (!source.includes("${")) {
+    return { logic: source, resolvedConstants: [], conflictingConstant: null };
   }
   const constants = loadConstants();
   const resolved = new Map<
     string,
-    {name: string; value: number; sourceBodySha256s: string[]}
+    { name: string; value: number; sourceBodySha256s: string[] }
   >();
-  let conflictingConstant: {name: string; values: number[]} | null = null;
+  let conflictingConstant: { name: string; values: number[] } | null = null;
   const logic = source.replace(
     LOGIC_TEMPLATE_TOKEN_RE,
     (full, name: string) => {
@@ -293,7 +293,7 @@ export function resolveLogicTemplateTokens(
       }
       const conflicting = constants.conflictingIntegers.get(name);
       if (conflicting && !conflictingConstant) {
-        conflictingConstant = {name, values: conflicting};
+        conflictingConstant = { name, values: conflicting };
       }
       return full;
     },

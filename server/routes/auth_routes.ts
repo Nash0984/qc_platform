@@ -8,23 +8,23 @@
  * Data handled: Passwords and one-time codes arrive in request bodies and go straight to the sign-in service; nothing is stored here. Session cookies are set HttpOnly and SameSite strict.
  * Access: public for the settings and sign-in start routes; the rest need a signed-in session at the stage shown (sign-in, authenticator set-up, or full). The services check the rest. /api/auth/me sends the pages and agency-assigned job functions for the signed-in person and, from the first role that sets one, the start kind and main menu keys (cut down to those pages, so it never widens access). A start route records the caller's own session only when it came from that same provider and is fully signed in, so the hourly check (DE-7.4) can keep it.
  */
-import {pagesFor} from '../domain/page_registry.js';
-import {PRACTICE_SANDBOX_ROLES} from '../../shared/practice.js';
-import {ensurePracticeSandboxSeeded} from '../practice/sandbox_seed.js';
-import type {Hub} from './hub.js';
-import type {FastifyReply, FastifyRequest} from 'fastify';
+import { pagesFor } from "../domain/page_registry.js";
+import { PRACTICE_SANDBOX_ROLES } from "../../shared/practice.js";
+import { ensurePracticeSandboxSeeded } from "../practice/sandbox_seed.js";
+import type { Hub } from "./hub.js";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import type {
   AuthenticationResponseJSON,
   RegistrationResponseJSON,
-} from '@simplewebauthn/server';
-import {token} from '../auth/crypto.js';
-import type {RoundTrip} from '../auth/federation.js';
-import {z} from 'zod';
-import {AuthError} from '../auth/service.js';
-import {currentPasswordMinimum} from '../auth/password_minimum.js';
-import {stageMarks} from '../domain/stages.js';
-import {openDecisions} from '../domain/deployment.js';
-import {WhiteLabelService} from '../domain/white_label.js';
+} from "@simplewebauthn/server";
+import { token } from "../auth/crypto.js";
+import type { RoundTrip } from "../auth/federation.js";
+import { z } from "zod";
+import { AuthError } from "../auth/service.js";
+import { currentPasswordMinimum } from "../auth/password_minimum.js";
+import { stageMarks } from "../domain/stages.js";
+import { openDecisions } from "../domain/deployment.js";
+import { WhiteLabelService } from "../domain/white_label.js";
 
 export function registerAuthRoutes(h: Hub): void {
   const {
@@ -51,10 +51,10 @@ export function registerAuthRoutes(h: Hub): void {
     recheckDue: boolean;
   }) => {
     if (!s.idpProvider || !s.recheckDueAt) return null;
-    const o = d.cfg.auth.oidc.providers.find(x => x.id === s.idpProvider);
+    const o = d.cfg.auth.oidc.providers.find((x) => x.id === s.idpProvider);
     const m = o
       ? null
-      : d.cfg.auth.saml.providers.find(x => x.id === s.idpProvider);
+      : d.cfg.auth.saml.providers.find((x) => x.id === s.idpProvider);
     if (!o && !m) return null;
     const period = d.cfg.auth.session.idpRecheckMinutes * 60_000;
     const lead = Math.min(10 * 60_000, period / 4);
@@ -70,11 +70,11 @@ export function registerAuthRoutes(h: Hub): void {
     };
   };
   // ---------- public ----------
-  app.get('/api/health', {config: {public: true}}, async () => ({
+  app.get("/api/health", { config: { public: true } }, async () => ({
     ok: true,
   }));
   // What this deployment is and what its State has yet to decide. Needs a full session; holds no secrets.
-  app.get('/api/config/deployment', async req => {
+  app.get("/api/config/deployment", async (req) => {
     await principalOf(req);
     return {
       agencyId: d.cfg.agencyId,
@@ -84,7 +84,7 @@ export function registerAuthRoutes(h: Hub): void {
         ? {
             id: d.cfg.deploymentProfile.id,
             dataBoundary: d.cfg.deploymentProfile.dataBoundary,
-            status: 'declared_not_independently_verified',
+            status: "declared_not_independently_verified",
           }
         : null,
       roles: Object.keys(d.cfg.roles),
@@ -92,8 +92,8 @@ export function registerAuthRoutes(h: Hub): void {
       openDecisions: openDecisions(d.cfg),
     };
   });
-  app.get('/api/config/public', {config: {public: true}}, async () => ({
-    brand: (({emailSender: _e, ...b}) => b)(d.cfg.brand),
+  app.get("/api/config/public", { config: { public: true } }, async () => ({
+    brand: (({ emailSender: _e, ...b }) => b)(d.cfg.brand),
     vocabulary: d.cfg.vocabulary,
     stageMarks: stageMarks(d.cfg),
     environment: d.cfg.environment,
@@ -107,15 +107,15 @@ export function registerAuthRoutes(h: Hub): void {
     // The agency's own time zone, so screens count today, days left and the fiscal year as the server does.
     agencyTimeZone: d.cfg.accountManagement.workHours.timeZone,
   }));
-  app.get('/api/auth/providers', {config: {public: true}}, async () =>
+  app.get("/api/auth/providers", { config: { public: true } }, async () =>
     fed.list(),
   );
 
   // ---------- authentication ----------
   app.post(
-    '/api/auth/login',
+    "/api/auth/login",
     {
-      config: {public: true, rateLimit: {max: 20, timeWindow: '1 minute'}},
+      config: { public: true, rateLimit: { max: 20, timeWindow: "1 minute" } },
     },
     async (req, reply) => {
       const b = z
@@ -135,7 +135,9 @@ export function registerAuthRoutes(h: Hub): void {
         keyOnly: s.keyOnly,
         // The person must set their own password before the second sign-in step (an administrator set this one).
         mustChangePassword: s.mustChangePassword,
-        ...(s.mustChangePassword ? {passwordRules: await passwordRules()} : {}),
+        ...(s.mustChangePassword
+          ? { passwordRules: await passwordRules() }
+          : {}),
       };
     },
   );
@@ -149,13 +151,13 @@ export function registerAuthRoutes(h: Hub): void {
     denyCommon: d.cfg.auth.password.denyCommon,
   });
   app.post(
-    '/api/auth/password',
+    "/api/auth/password",
     {
-      config: {rateLimit: {max: 10, timeWindow: '1 minute'}},
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
       schema: {
-        operationId: 'auth.changePassword',
+        operationId: "auth.changePassword",
         summary:
-          'Set your own password: needed first after signing in with a password an administrator set',
+          "Set your own password: needed first after signing in with a password an administrator set",
         // Optional here so a caller who is not signed in hears "sign in" first; the handler requires both after the session check.
         body: z
           .object({
@@ -166,24 +168,24 @@ export function registerAuthRoutes(h: Hub): void {
         response: {
           200: z.object({
             ok: z.literal(true),
-            stage: z.enum(['pending', 'enroll', 'full']),
+            stage: z.enum(["pending", "enroll", "full"]),
           }),
         },
       },
     },
-    async req => {
+    async (req) => {
       const s = req.sess;
-      if (!s) throw new AuthError('unauthenticated', 'Sign in first', 401);
+      if (!s) throw new AuthError("unauthenticated", "Sign in first", 401);
       const b = z
         .object({
           currentPassword: z
-            .string({error: 'Enter the password you signed in with.'})
-            .min(1, 'Enter the password you signed in with.')
+            .string({ error: "Enter the password you signed in with." })
+            .min(1, "Enter the password you signed in with.")
             .max(256),
           newPassword: z
-            .string({error: 'Enter a new password.'})
-            .min(1, 'Enter a new password.')
-            .max(256, 'Use a password of 256 characters or fewer.'),
+            .string({ error: "Enter a new password." })
+            .min(1, "Enter a new password.")
+            .max(256, "Use a password of 256 characters or fewer."),
         })
         .parse(req.body ?? {});
       const done = await auth.changePassword(
@@ -191,12 +193,12 @@ export function registerAuthRoutes(h: Hub): void {
         b.currentPassword,
         b.newPassword,
       );
-      return {ok: true as const, ...done};
+      return { ok: true as const, ...done };
     },
   );
-  app.get('/api/auth/me', {config: {public: true}}, async req => {
+  app.get("/api/auth/me", { config: { public: true } }, async (req) => {
     const s = req.sess;
-    if (!s) return {authenticated: false};
+    if (!s) return { authenticated: false };
     // Until the person sets their own password, the web app learns only that, and the agency's password rules.
     if (s.user.must_change_password)
       return {
@@ -219,30 +221,30 @@ export function registerAuthRoutes(h: Hub): void {
     const effectiveRoles = auth.policy.effectiveRoles(p);
     const modules = await new WhiteLabelService(d.db, d.cfg, audit).modules();
     const PRACTICE_HIDDEN_PAGES = new Set([
-      'accounts',
-      'access',
-      'security-notices',
-      'access-reviews',
-      'emergency',
-      'ops',
-      'eligibility-system',
-      'second-look',
+      "accounts",
+      "access",
+      "security-notices",
+      "access-reviews",
+      "emergency",
+      "ops",
+      "eligibility-system",
+      "second-look",
     ]);
     const basePages = pagesFor(perms, {
       callCenter: !!modules.find(
-        module => module.id === 'call-center' && module.enabled,
+        (module) => module.id === "call-center" && module.enabled,
       ),
     });
     const pages = p.practice
-      ? basePages.filter(page => !PRACTICE_HIDDEN_PAGES.has(page.key))
+      ? basePages.filter((page) => !PRACTICE_HIDDEN_PAGES.has(page.key))
       : basePages;
     // The first of the person's effective roles that sets a menu decides. Keys the person cannot open are dropped, so the menu never widens access.
-    const menuRole = effectiveRoles.find(r => d.cfg.roles[r]?.menu);
+    const menuRole = effectiveRoles.find((r) => d.cfg.roles[r]?.menu);
     const menu = menuRole ? d.cfg.roles[menuRole].menu! : null;
-    const open = new Set(pages.map(page => page.key));
+    const open = new Set(pages.map((page) => page.key));
     const jobFunctions = Object.entries(d.cfg.roleFunctions)
       .filter(([, roleIds]) =>
-        effectiveRoles.some(role => roleIds.includes(role)),
+        effectiveRoles.some((role) => roleIds.includes(role)),
       )
       .map(([name]) => name);
     const practiceSandboxSeeded = p.practice
@@ -251,7 +253,7 @@ export function registerAuthRoutes(h: Hub): void {
           d.cfg,
           audit,
           s.userId,
-          p.practiceRole ?? 'qc_reviewer',
+          p.practiceRole ?? "qc_reviewer",
           p.practiceEpoch ?? 1,
         )
       : false;
@@ -260,7 +262,7 @@ export function registerAuthRoutes(h: Hub): void {
       practice: !!p.practice,
       ...(p.practice
         ? {
-            practiceRole: p.practiceRole ?? 'qc_reviewer',
+            practiceRole: p.practiceRole ?? "qc_reviewer",
             practiceRoles: [...PRACTICE_SANDBOX_ROLES],
             practiceSandboxSeeded,
           }
@@ -279,7 +281,7 @@ export function registerAuthRoutes(h: Hub): void {
       // DE-7.4: when this session must next go back to the State's sign-in, and the address that starts the trip.
       recheck: recheckOf(s),
       keyOnly: await auth.keyOnly(s.userId),
-      notices: s.stage === 'full' ? await auth.accountNotices(s.userId) : [],
+      notices: s.stage === "full" ? await auth.accountNotices(s.userId) : [],
       permissions: perms,
       jobFunctions,
       softwareOwner: {
@@ -288,7 +290,7 @@ export function registerAuthRoutes(h: Hub): void {
       },
       pages,
       menu: menu
-        ? {start: menu.start, main: menu.main.filter(key => open.has(key))}
+        ? { start: menu.start, main: menu.main.filter((key) => open.has(key)) }
         : null,
       stepUpValid: !!(
         p.mfaAt &&
@@ -296,7 +298,7 @@ export function registerAuthRoutes(h: Hub): void {
       ),
       stepUpProvider: (() => {
         const provider = d.cfg.auth.oidc.providers.find(
-          x => x.id === s.idpProvider && x.trustIdpMfa,
+          (x) => x.id === s.idpProvider && x.trustIdpMfa,
         );
         return provider
           ? {
@@ -307,64 +309,67 @@ export function registerAuthRoutes(h: Hub): void {
       })(),
     };
   });
-  app.post('/api/auth/notices/:id/read', async req => {
+  app.post("/api/auth/notices/:id/read", async (req) => {
     const s = req.sess;
-    if (!s || s.stage !== 'full')
-      throw new AuthError('unauthenticated', 'Sign in first', 401);
-    await auth.markNoticeRead(s.userId, (req.params as {id: string}).id);
-    return {ok: true};
+    if (!s || s.stage !== "full")
+      throw new AuthError("unauthenticated", "Sign in first", 401);
+    await auth.markNoticeRead(s.userId, (req.params as { id: string }).id);
+    return { ok: true };
   });
-  app.post('/api/auth/logout', async req => {
+  app.post("/api/auth/logout", async (req) => {
     if (req.sess) await auth.logout(req.sess.idHash, req.sess.userId);
-    return {ok: true};
+    return { ok: true };
   });
-  app.post('/api/auth/mfa/totp/enroll/start', async req => {
+  app.post("/api/auth/mfa/totp/enroll/start", async (req) => {
     const s = req.sess!;
     return auth.startTotpEnroll(s, s.user.email);
   });
-  app.post('/api/auth/mfa/totp/enroll/confirm', async req => {
-    const b = z.object({code: z.string()}).parse(req.body);
+  app.post("/api/auth/mfa/totp/enroll/confirm", async (req) => {
+    const b = z.object({ code: z.string() }).parse(req.body);
     return auth.confirmTotpEnroll(req.sess!, b.code, ctxOf(req));
   });
   app.post(
-    '/api/auth/mfa/verify',
-    {config: {rateLimit: {max: 15, timeWindow: '1 minute'}}},
-    async req => {
-      const b = z.object({code: z.string().optional()}).parse(req.body);
+    "/api/auth/mfa/verify",
+    { config: { rateLimit: { max: 15, timeWindow: "1 minute" } } },
+    async (req) => {
+      const b = z.object({ code: z.string().optional() }).parse(req.body);
       const s = req.sess;
-      if (!s) throw new AuthError('unauthenticated', 'Sign in first', 401);
-      if (s.stage === 'enroll')
+      if (!s) throw new AuthError("unauthenticated", "Sign in first", 401);
+      if (s.stage === "enroll")
         throw new AuthError(
-          'enroll_first',
-          'Register a passkey or security key first',
+          "enroll_first",
+          "Register a passkey or security key first",
           403,
         );
-      await auth.verifyTotp(s, b.code ?? '', 'login');
-      return {ok: true};
+      await auth.verifyTotp(s, b.code ?? "", "login");
+      return { ok: true };
     },
   );
   app.post(
-    '/api/auth/stepup',
-    {config: {rateLimit: {max: 15, timeWindow: '1 minute'}}},
-    async req => {
+    "/api/auth/stepup",
+    { config: { rateLimit: { max: 15, timeWindow: "1 minute" } } },
+    async (req) => {
       const s = need(req);
-      const b = z.object({code: z.string()}).parse(req.body);
-      await auth.verifyTotp(s, b.code, 'stepup');
-      return {ok: true};
+      const b = z.object({ code: z.string() }).parse(req.body);
+      await auth.verifyTotp(s, b.code, "stepup");
+      return { ok: true };
     },
   );
-  app.post('/api/auth/webauthn/register/options', async req =>
+  app.post("/api/auth/webauthn/register/options", async (req) =>
     wa.registerOptions(req.sess!, req.sess!.user.email),
   );
-  app.post('/api/auth/webauthn/register/verify', async req => {
-    const b = req.body as {response: RegistrationResponseJSON; label?: string};
+  app.post("/api/auth/webauthn/register/verify", async (req) => {
+    const b = req.body as {
+      response: RegistrationResponseJSON;
+      label?: string;
+    };
     await wa.registerVerify(req.sess!, b.response, b.label);
-    return {ok: true};
+    return { ok: true };
   });
-  app.post('/api/auth/webauthn/auth/options', async req =>
+  app.post("/api/auth/webauthn/auth/options", async (req) =>
     wa.authOptions(req.sess!),
   );
-  app.post('/api/auth/webauthn/auth/verify', async req => {
+  app.post("/api/auth/webauthn/auth/verify", async (req) => {
     const b = req.body as {
       response: AuthenticationResponseJSON;
       purpose?: string;
@@ -372,9 +377,9 @@ export function registerAuthRoutes(h: Hub): void {
     await wa.authVerify(
       req.sess!,
       b.response,
-      b.purpose === 'stepup' ? 'stepup' : 'login',
+      b.purpose === "stepup" ? "stepup" : "login",
     );
-    return {ok: true};
+    return { ok: true };
   });
 
   /** What a sign-in round trip carries: the page to come back to, and, for a signed-in person going back for the hourly check, which session (DE-7.4). */
@@ -382,14 +387,14 @@ export function registerAuthRoutes(h: Hub): void {
   // SameSite=None over https because a SAML provider returns with a cross-site POST; HttpOnly, Secure, 10 minutes.
   // Over https the name takes the __Host- prefix (Secure, path /, no Domain), so a sibling site cannot plant a known value.
   const tripSecure =
-    d.secureCookies ?? new URL(d.baseUrl).protocol === 'https:';
-  const tripCookie = `${tripSecure ? '__Host-' : ''}${cookieName}_trip`;
-  const tripSameSite: 'none' | 'lax' = tripSecure ? 'none' : 'lax';
+    d.secureCookies ?? new URL(d.baseUrl).protocol === "https:";
+  const tripCookie = `${tripSecure ? "__Host-" : ""}${cookieName}_trip`;
+  const tripSameSite: "none" | "lax" = tripSecure ? "none" : "lax";
   const tripCookieOpts = {
     httpOnly: true,
     secure: tripSecure,
     sameSite: tripSameSite,
-    path: '/',
+    path: "/",
     maxAge: 600,
   };
   const browserOf = (req: FastifyRequest, reply: FastifyReply): string => {
@@ -400,29 +405,29 @@ export function registerAuthRoutes(h: Hub): void {
   };
   const tripOf = (req: FastifyRequest, reply: FastifyReply): RoundTrip => ({
     browser: browserOf(req, reply),
-    returnTo: (req.query as {return?: unknown} | undefined)?.return as
+    returnTo: (req.query as { return?: unknown } | undefined)?.return as
       string | undefined,
     sessionHash:
       req.sess &&
-      req.sess.idpProvider === (req.params as {id: string}).id &&
-      req.sess.stage === 'full'
+      req.sess.idpProvider === (req.params as { id: string }).id &&
+      req.sess.stage === "full"
         ? req.sess.idHash
         : undefined,
   });
-  const backTo = (s: {returnTo?: string}) =>
-    s.returnTo ? `/#${s.returnTo}` : '/';
+  const backTo = (s: { returnTo?: string }) =>
+    s.returnTo ? `/#${s.returnTo}` : "/";
   /** A failed provider return lands on the sign-in screen with a short code the screen turns into a plain message. Only known codes pass; nothing from the request is echoed. */
   const SIGNIN_CODES = new Set([
-    'idp_refused',
-    'bad_state',
-    'saml_invalid',
-    'disabled',
-    'no_role',
-    'no_account',
-    'identity_in_use',
-    'step_up_identity_changed',
-    'step_up_assurance_required',
-    'step_up_session_changed',
+    "idp_refused",
+    "bad_state",
+    "saml_invalid",
+    "disabled",
+    "no_role",
+    "no_account",
+    "identity_in_use",
+    "step_up_identity_changed",
+    "step_up_assurance_required",
+    "step_up_session_changed",
   ]);
   const failedSignIn = async (
     req: FastifyRequest,
@@ -430,45 +435,45 @@ export function registerAuthRoutes(h: Hub): void {
     e: unknown,
   ) => {
     if (!(e instanceof AuthError)) throw e;
-    if (e.code.startsWith('step_up_'))
+    if (e.code.startsWith("step_up_"))
       await h.audit.append({
         actorId: req.sess?.userId,
-        action: 'auth.mfa.stepup',
-        outcome: 'deny',
-        detail: {provider: (req.params as {id: string}).id, reason: e.code},
+        action: "auth.mfa.stepup",
+        outcome: "deny",
+        detail: { provider: (req.params as { id: string }).id, reason: e.code },
       });
     // Refusals the account model has not already logged (a return from another browser, a reused or unrequested answer, the provider saying no).
-    if (['bad_state', 'saml_invalid', 'idp_refused'].includes(e.code))
+    if (["bad_state", "saml_invalid", "idp_refused"].includes(e.code))
       await h.audit.append({
-        action: 'auth.federated',
-        outcome: 'failure',
-        detail: {provider: (req.params as {id: string}).id, reason: e.code},
+        action: "auth.federated",
+        outcome: "failure",
+        detail: { provider: (req.params as { id: string }).id, reason: e.code },
       });
     return reply.redirect(
-      `/?signin=${SIGNIN_CODES.has(e.code) ? e.code : 'failed'}`,
+      `/?signin=${SIGNIN_CODES.has(e.code) ? e.code : "failed"}`,
     );
   };
   app.get(
-    '/api/auth/oidc/:id/start',
-    {config: {public: true}},
+    "/api/auth/oidc/:id/start",
+    { config: { public: true } },
     async (req, reply) =>
       reply.redirect(
         await fed.oidcStart(
-          (req.params as {id: string}).id,
+          (req.params as { id: string }).id,
           tripOf(req, reply),
         ),
       ),
   );
-  app.get('/api/auth/oidc/:id/step-up', async (req, reply) => {
+  app.get("/api/auth/oidc/:id/step-up", async (req, reply) => {
     const session = need(req);
-    const id = (req.params as {id: string}).id;
+    const id = (req.params as { id: string }).id;
     const provider = d.cfg.auth.oidc.providers.find(
-      item => item.id === id && item.trustIdpMfa,
+      (item) => item.id === id && item.trustIdpMfa,
     );
-    if (!provider || session.stage !== 'full' || session.idpProvider !== id)
+    if (!provider || session.stage !== "full" || session.idpProvider !== id)
       throw new AuthError(
-        'step_up_provider_unavailable',
-        'This sign-in provider cannot confirm a fresh sign-in step for this account.',
+        "step_up_provider_unavailable",
+        "This sign-in provider cannot confirm a fresh sign-in step for this account.",
         403,
       );
     return reply.redirect(
@@ -479,14 +484,14 @@ export function registerAuthRoutes(h: Hub): void {
     );
   });
   app.get(
-    '/api/auth/oidc/:id/callback',
-    {config: {public: true}},
+    "/api/auth/oidc/:id/callback",
+    { config: { public: true } },
     async (req, reply) => {
       const u = new URL(req.url, d.baseUrl);
       let s;
       try {
         s = await fed.oidcCallback(
-          (req.params as {id: string}).id,
+          (req.params as { id: string }).id,
           u,
           ctxOf(req),
           req.cookies[tripCookie],
@@ -500,38 +505,38 @@ export function registerAuthRoutes(h: Hub): void {
   );
   // OpenID Connect Back-Channel Logout 1.0: the provider posts a form with a signed logout_token. No cookie and no CSRF token: the signature is the credential.
   app.post(
-    '/api/auth/oidc/:id/backchannel-logout',
-    {config: {public: true}},
+    "/api/auth/oidc/:id/backchannel-logout",
+    { config: { public: true } },
     async (req, reply) => {
-      const t = (req.body as {logout_token?: unknown} | undefined)
+      const t = (req.body as { logout_token?: unknown } | undefined)
         ?.logout_token;
-      reply.header('Cache-Control', 'no-store');
-      if (typeof t !== 'string' || t.length > 16_000)
-        return reply.status(400).send({error: 'invalid_request'});
-      await fed.oidcBackchannelLogout((req.params as {id: string}).id, t);
+      reply.header("Cache-Control", "no-store");
+      if (typeof t !== "string" || t.length > 16_000)
+        return reply.status(400).send({ error: "invalid_request" });
+      await fed.oidcBackchannelLogout((req.params as { id: string }).id, t);
       return reply.status(200).send();
     },
   );
   app.get(
-    '/api/auth/saml/:id/login',
-    {config: {public: true}},
+    "/api/auth/saml/:id/login",
+    { config: { public: true } },
     async (req, reply) =>
       reply.redirect(
         await fed.samlStart(
-          (req.params as {id: string}).id,
+          (req.params as { id: string }).id,
           tripOf(req, reply),
         ),
       ),
   );
   app.post(
-    '/api/auth/saml/:id/acs',
-    {config: {public: true}},
+    "/api/auth/saml/:id/acs",
+    { config: { public: true } },
     async (req, reply) => {
       let s;
       try {
         s = await fed.samlAcs(
-          (req.params as {id: string}).id,
-          req.body as {SAMLResponse: string},
+          (req.params as { id: string }).id,
+          req.body as { SAMLResponse: string },
           ctxOf(req),
           req.cookies[tripCookie],
         );

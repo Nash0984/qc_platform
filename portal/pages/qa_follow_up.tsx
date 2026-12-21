@@ -9,20 +9,20 @@
  * Data handled: staff references, finding elements and amounts, correction text; nothing is kept in the browser.
  * Access: sample:manage for the full page and its link to Post-QA audits; finding:read:own or finding:read:team for the worker's own list. The server enforces both.
  */
-import {safely} from '@/lib/safely';
-import {useState} from 'react';
-import {toast} from 'sonner';
-import {api, has, fmtD, fmtM, errText, money, todayYmd} from '@/lib/api';
-import {useApi, useUrlTab} from '@/lib/hooks';
-import {Button} from '@/components/ui/button';
+import { safely } from "@/lib/safely";
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, has, fmtD, fmtM, errText, money, todayYmd } from "@/lib/api";
+import { useApi, useUrlTab } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
 import {
   Actions,
   AreaField,
   Form,
   TextField,
   useCheck,
-} from '@/components/app/form';
-import {MonthField} from '@/components/app/month_field';
+} from "@/components/app/form";
+import { MonthField } from "@/components/app/month_field";
 import {
   Chip,
   Empty,
@@ -30,8 +30,8 @@ import {
   Loading,
   PageHead,
   Panel,
-} from '@/components/app/bits';
-import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+} from "@/components/app/bits";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -39,12 +39,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 
 const err = (e: unknown) => toast.error(errText(e));
 const pct = (r: number | null) =>
   r === null || r === undefined
-    ? 'No finished reviews'
+    ? "No finished reviews"
     : `${(r * 100).toFixed(1)}%`;
 const today = () => todayYmd();
 
@@ -70,7 +70,7 @@ interface QaReport {
   byOffice: RateRow[];
   byUnit: RateRow[];
   byWorker: RateRow[];
-  byCause: {cause: string; n: number}[];
+  byCause: { cause: string; n: number }[];
 }
 interface Accountable {
   corrections: {
@@ -95,25 +95,25 @@ interface QaCause {
   active: boolean;
 }
 
-function Corrections({url, empty}: {url: string; empty: React.ReactNode}) {
+function Corrections({ url, empty }: { url: string; empty: React.ReactNode }) {
   const rows = useApi<QaError[]>(url);
   const [open, setOpen] = useState<string | null>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState("");
   const chk = useCheck([
     [
-      'text',
+      "text",
       text.trim().length >= 5,
-      'Write what was done, in at least 5 characters',
+      "Write what was done, in at least 5 characters",
     ],
   ]);
   if (rows.loading) return <Loading />;
   if (rows.error) return <ErrorBox e={rows.error} />;
   const save = async (id: string) => {
     try {
-      await api('POST', `/api/qa/errors/${id}/correction`, {text});
-      toast.success('Correction logged');
+      await api("POST", `/api/qa/errors/${id}/correction`, { text });
+      toast.success("Correction logged");
       setOpen(null);
-      setText('');
+      setText("");
       void rows.reload();
     } catch (e) {
       err(e);
@@ -138,11 +138,11 @@ function Corrections({url, empty}: {url: string; empty: React.ReactNode}) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.data.map(e => (
+          {rows.data.map((e) => (
             <TableRow key={e.id}>
               <TableCell>
-                {fmtD(e.due)}{' '}
-                {e.status === 'open' && e.due < today() && (
+                {fmtD(e.due)}{" "}
+                {e.status === "open" && e.due < today() && (
                   <Chip tone="bad">Late</Chip>
                 )}
               </TableCell>
@@ -152,18 +152,18 @@ function Corrections({url, empty}: {url: string; empty: React.ReactNode}) {
               <TableCell>{money(e.amountCents)}</TableCell>
               <TableCell>{e.cause}</TableCell>
               <TableCell>
-                {e.status === 'open' ? 'Open' : `Corrected: ${e.correction}`}
+                {e.status === "open" ? "Open" : `Corrected: ${e.correction}`}
               </TableCell>
               <TableCell>
-                {e.status === 'open' &&
+                {e.status === "open" &&
                   (open === e.id ? (
                     <Form check={chk} onSubmit={chk.submit(() => save(e.id))}>
                       <AreaField
-                        id={chk.id('text')}
-                        error={chk.err('text')}
+                        id={chk.id("text")}
+                        error={chk.err("text")}
                         label="What was done to correct it"
                         value={text}
-                        onChange={x => setText(x.target.value)}
+                        onChange={(x) => setText(x.target.value)}
                       />
                       <Actions>
                         <Button type="submit">Log the correction</Button>
@@ -217,7 +217,7 @@ function RateTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map(r => (
+            {rows.map((r) => (
               <TableRow key={r.key}>
                 <TableCell>{fmtM(r.key)}</TableCell>
                 <TableCell>{r.reviews}</TableCell>
@@ -233,10 +233,10 @@ function RateTable({
 }
 
 function Rates() {
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const r = useApi<QaReport>(
-    `/api/qa/report?${from ? `from=${from}&` : ''}${to ? `to=${to}` : ''}`,
+    `/api/qa/report?${from ? `from=${from}&` : ""}${to ? `to=${to}` : ""}`,
     [from, to],
   );
   if (r.loading) return <Loading />;
@@ -270,7 +270,7 @@ function Rates() {
         <Empty>No errors recorded.</Empty>
       ) : (
         <ul className="list-disc pl-5">
-          {r.data!.byCause.map(c => (
+          {r.data!.byCause.map((c) => (
             <li key={c.cause}>
               {c.cause}: {c.n}
             </li>
@@ -282,7 +282,7 @@ function Rates() {
 }
 
 function Accountability() {
-  const a = useApi<Accountable>('/api/qa/accountability');
+  const a = useApi<Accountable>("/api/qa/accountability");
   if (a.loading) return <Loading />;
   if (a.error) return <ErrorBox e={a.error} />;
   return (
@@ -302,7 +302,7 @@ function Accountability() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {a.data!.corrections.map(c => (
+              {a.data!.corrections.map((c) => (
                 <TableRow key={c.owner}>
                   <TableCell>{c.owner}</TableCell>
                   <TableCell>{c.open}</TableCell>
@@ -332,13 +332,13 @@ function Accountability() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {a.data!.plans.map(x => (
+              {a.data!.plans.map((x) => (
                 <TableRow key={x.id}>
                   <TableCell>{x.title}</TableCell>
-                  <TableCell>{x.owner ?? 'No owner named'}</TableCell>
+                  <TableCell>{x.owner ?? "No owner named"}</TableCell>
                   <TableCell>{x.status}</TableCell>
                   <TableCell>
-                    {x.due ? fmtD(x.due) : 'None'}{' '}
+                    {x.due ? fmtD(x.due) : "None"}{" "}
                     {x.late && <Chip tone="bad">Late</Chip>}
                   </TableCell>
                   <TableCell>{x.ageDays}</TableCell>
@@ -353,17 +353,17 @@ function Accountability() {
 }
 
 function Causes() {
-  const c = useApi<QaCause[]>('/api/qa/causes?all=1');
-  const [name, setName] = useState('');
+  const c = useApi<QaCause[]>("/api/qa/causes?all=1");
+  const [name, setName] = useState("");
   const chk = useCheck([
-    ['name', name.trim().length >= 2, 'Enter a cause of at least 2 characters'],
+    ["name", name.trim().length >= 2, "Enter a cause of at least 2 characters"],
   ]);
   if (c.loading) return <Loading />;
   if (c.error) return <ErrorBox e={c.error} />;
   const add = async () => {
     try {
-      await api('POST', '/api/qa/causes', {name});
-      setName('');
+      await api("POST", "/api/qa/causes", { name });
+      setName("");
       void c.reload();
     } catch (e) {
       err(e);
@@ -371,7 +371,7 @@ function Causes() {
   };
   const flip = async (x: QaCause) => {
     try {
-      await api('PUT', `/api/qa/causes/${x.id}`, {active: !x.active});
+      await api("PUT", `/api/qa/causes/${x.id}`, { active: !x.active });
       void c.reload();
     } catch (e) {
       err(e);
@@ -384,26 +384,26 @@ function Causes() {
         is retired, not deleted, so past reports still group by it.
       </p>
       <ul className="mb-3">
-        {c.data?.map(x => (
+        {c.data?.map((x) => (
           <li key={x.id} className="flex items-center gap-3 py-1">
             <span>
               {x.name}
-              {!x.active && ' (retired)'}
+              {!x.active && " (retired)"}
             </span>
             <Button variant="link" size="sm" onClick={safely(() => flip(x))}>
-              {x.active ? 'Retire' : 'Use again'}
+              {x.active ? "Retire" : "Use again"}
             </Button>
           </li>
         ))}
       </ul>
       <Form check={chk} onSubmit={chk.submit(add)}>
         <TextField
-          id={chk.id('name')}
-          error={chk.err('name')}
+          id={chk.id("name")}
+          error={chk.err("name")}
           className="max-w-md"
           label="New cause"
           value={name}
-          onChange={e => setName(e.target.value)}
+          onChange={(e) => setName(e.target.value)}
         />
         <Actions>
           <Button type="submit">Add the cause</Button>
@@ -413,14 +413,14 @@ function Causes() {
   );
 }
 
-export default function QaFollowUp({go}: {go?: (to: string) => void}) {
-  const manage = has('sample:manage');
+export default function QaFollowUp({ go }: { go?: (to: string) => void }) {
+  const manage = has("sample:manage");
   // While no QA error exists, the rate and accountability tabs would only repeat "nothing yet", so they stay hidden.
-  const any = useApi<QaError[]>(manage ? '/api/qa/errors' : null);
+  const any = useApi<QaError[]>(manage ? "/api/qa/errors" : null);
   const none = manage && !any.loading && !any.error && !any.data?.length;
   const [tab, setTab] = useUrlTab(
-    'errors',
-    none ? ['errors', 'causes'] : ['errors', 'rates', 'who', 'causes'],
+    "errors",
+    none ? ["errors", "causes"] : ["errors", "rates", "who", "causes"],
   );
   const empty = (
     <div className="px-2 py-6 text-center">
@@ -431,7 +431,7 @@ export default function QaFollowUp({go}: {go?: (to: string) => void}) {
         <Button
           className="mt-3"
           variant="outline"
-          onClick={() => go('/qa-audits')}
+          onClick={() => go("/qa-audits")}
         >
           Go to Post-QA audits
         </Button>
@@ -444,7 +444,7 @@ export default function QaFollowUp({go}: {go?: (to: string) => void}) {
         title="QA follow-up"
         sub="Errors that quality assurance (QA) found, who must fix them, and how often they happen."
       />
-      <Panel title={!manage ? 'Corrections you owe' : undefined}>
+      <Panel title={!manage ? "Corrections you owe" : undefined}>
         {!manage ? (
           <Corrections
             url="/api/qa/errors/mine"

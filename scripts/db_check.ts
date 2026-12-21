@@ -13,10 +13,10 @@ import {
   openLocalDb,
   openDbFromEnv,
   type Queryable,
-} from '../server/db/client.js';
-import {resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {comparePaths} from '../server/reference_data_storage/reference_manifest.js';
+} from "../server/db/client.js";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { comparePaths } from "../server/reference_data_storage/reference_manifest.js";
 
 /** One hash and count per kind of schema object in the public schema. NOT NULL rows of pg_constraint are left out because Postgres versions record them differently; the column list already carries nullability. Functions an extension installs (pgvector's) are left out: they belong to the extension's version, and pg_get_functiondef cannot print its aggregates. Policies, the row-security flags and the group-role grants are what keep agencies apart (docs/DATABASE.md), so a change to any of them shows as a difference. */
 export const FINGERPRINT = `
@@ -36,19 +36,19 @@ SELECT kind, md5(string_agg(item, E'\\n' ORDER BY item)) AS hash, count(*)::int 
 
 export async function fingerprint(
   db: Queryable,
-): Promise<Record<string, {hash: string; n: number}>> {
-  const {rows} = await db.query<{kind: string; hash: string; n: number}>(
+): Promise<Record<string, { hash: string; n: number }>> {
+  const { rows } = await db.query<{ kind: string; hash: string; n: number }>(
     FINGERPRINT,
   );
   return Object.fromEntries(
-    rows.map(r => [r.kind, {hash: r.hash, n: Number(r.n)}]),
+    rows.map((r) => [r.kind, { hash: r.hash, n: Number(r.n) }]),
   );
 }
 
 // Run only when started as a script, not when a test imports it. fileURLToPath decodes spaces and other escaped characters in the path.
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
+if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? "")) {
   if (!process.env.DATABASE_URL) {
-    console.error('Set DATABASE_URL to the database to check.');
+    console.error("Set DATABASE_URL to the database to check.");
     process.exit(2);
   }
   const fresh = await openLocalDb();
@@ -60,10 +60,10 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const kinds = [...new Set([...Object.keys(want), ...Object.keys(have)])].sort(
     comparePaths,
   );
-  const diffs = kinds.filter(k => want[k]?.hash !== have[k]?.hash);
+  const diffs = kinds.filter((k) => want[k]?.hash !== have[k]?.hash);
   for (const k of kinds)
     console.log(
-      `${diffs.includes(k) ? 'DIFFERS' : 'same   '} ${k}: expected ${want[k]?.n ?? 0}, found ${have[k]?.n ?? 0}`,
+      `${diffs.includes(k) ? "DIFFERS" : "same   "} ${k}: expected ${want[k]?.n ?? 0}, found ${have[k]?.n ?? 0}`,
     );
   if (diffs.length) {
     console.log(
@@ -71,5 +71,5 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
     );
     process.exit(1);
   }
-  console.log('The database matches the schema files.');
+  console.log("The database matches the schema files.");
 }

@@ -9,28 +9,28 @@
  * Data handled: none - policy text and rules only; the question text is supplied by the caller.
  * Access: none - pure computation; caller enforces access.
  */
-import {currentJurisdictions} from '../../rules/jurisdictions.js';
-import {RuleSet} from '../../rules/ruleset.js';
-import {RuleError, type RuleRecord} from '../../rules/types.js';
+import { currentJurisdictions } from "../../rules/jurisdictions.js";
+import { RuleSet } from "../../rules/ruleset.js";
+import { RuleError, type RuleRecord } from "../../rules/types.js";
 import {
   loadSourceManifest,
   documentText,
   type SourceDocument,
-} from '../../rules/sources.js';
-import type {Passage} from './provider.js';
+} from "../../rules/sources.js";
+import type { Passage } from "./provider.js";
 
 const STOP = new Set(
-  'a an and are as at be by can do does for from has have how i if in is it its may of on or our shall should that the their there this to was what when where which who will with you your must not'.split(
-    ' ',
+  "a an and are as at be by can do does for from has have how i if in is it its may of on or our shall should that the their there this to was what when where which who will with you your must not".split(
+    " ",
   ),
 );
 /** The ordinary words of a text: lower case, no stop words, a trailing plural "s" removed. */
 const words = (s: string): string[] =>
   s
     .split(/[^a-z0-9]+/)
-    .filter(t => t.length > 1 && !STOP.has(t))
-    .map(t =>
-      t.length > 3 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t,
+    .filter((t) => t.length > 1 && !STOP.has(t))
+    .map((t) =>
+      t.length > 3 && t.endsWith("s") && !t.endsWith("ss") ? t.slice(0, -1) : t,
     );
 
 /** A section reference: a number with a dot, then any parenthesized parts, as in 273.9(d)(6)(iii). */
@@ -38,13 +38,13 @@ const SECTION_REFERENCE = /\b\d+\.\d+(?:\([a-z0-9]+\))*/g;
 
 /** Each section reference in a text, whole and cut back one part at a time, so a question about 273.9(d)(6) finds a passage that cites 273.9(d)(6)(iii), and the reverse. */
 const referenceTokens = (s: string): string[] =>
-  (s.match(SECTION_REFERENCE) ?? []).flatMap(ref => {
-    const parts = ref.split('(');
-    return parts.map((_, i) => parts.slice(0, i + 1).join('('));
+  (s.match(SECTION_REFERENCE) ?? []).flatMap((ref) => {
+    const parts = ref.split("(");
+    return parts.map((_, i) => parts.slice(0, i + 1).join("("));
   });
 
 export const tokens = (s: string): string[] => {
-  const text = s.toLowerCase().normalize('NFKC');
+  const text = s.toLowerCase().normalize("NFKC");
   return [...words(text), ...referenceTokens(text)];
 };
 
@@ -52,11 +52,11 @@ export interface Chunk {
   id: string;
   label: string;
   text: string;
-  kind: 'rule' | 'source';
+  kind: "rule" | "source";
   citation: string;
   url?: string;
   jurisdiction?: string;
-  authority?: CitedPassage['authority'];
+  authority?: CitedPassage["authority"];
 }
 
 export interface CitedPassage extends Passage {
@@ -64,12 +64,12 @@ export interface CitedPassage extends Passage {
   url?: string;
   authority?:
     | {
-        kind: 'rule';
+        kind: "rule";
         jurisdiction: string;
         effectiveFrom: string;
         effectiveTo?: string;
       }
-    | {kind: 'manual'; edition: string; effectiveFrom?: string};
+    | { kind: "manual"; edition: string; effectiveFrom?: string };
 }
 
 export const quoteChunk = (chunk: Chunk): CitedPassage => ({
@@ -77,8 +77,8 @@ export const quoteChunk = (chunk: Chunk): CitedPassage => ({
   label: `${chunk.label} - ${chunk.citation}`,
   text: chunk.text.slice(0, CHUNK_LIMIT),
   citation: chunk.citation,
-  ...(chunk.url ? {url: chunk.url} : {}),
-  ...(chunk.authority ? {authority: chunk.authority} : {}),
+  ...(chunk.url ? { url: chunk.url } : {}),
+  ...(chunk.authority ? { authority: chunk.authority } : {}),
 });
 
 export class Bm25 {
@@ -88,7 +88,7 @@ export class Bm25 {
   private avg = 0;
   constructor(readonly chunks: Chunk[]) {
     for (const c of chunks) {
-      const t = tokens(c.label + ' ' + c.text);
+      const t = tokens(c.label + " " + c.text);
       const m = new Map<string, number>();
       for (const w of t) m.set(w, (m.get(w) ?? 0) + 1);
       this.tf.push(m);
@@ -98,10 +98,10 @@ export class Bm25 {
     this.avg =
       this.len.reduce((a, b) => a + b, 0) / Math.max(1, this.len.length);
   }
-  search(query: string, k: number): {chunk: Chunk; score: number}[] {
+  search(query: string, k: number): { chunk: Chunk; score: number }[] {
     const qs = [...new Set(tokens(query))];
     const N = this.chunks.length;
-    const out: {chunk: Chunk; score: number}[] = [];
+    const out: { chunk: Chunk; score: number }[] = [];
     for (let i = 0; i < N; i++) {
       let s = 0;
       for (const w of qs) {
@@ -114,7 +114,7 @@ export class Bm25 {
           (idf * (f * 2.5)) /
           (f + 1.5 * (0.25 + (0.75 * this.len[i]) / this.avg));
       }
-      if (s > 0) out.push({chunk: this.chunks[i], score: s});
+      if (s > 0) out.push({ chunk: this.chunks[i], score: s });
     }
     return out
       .sort((a, b) => b.score - a.score || a.chunk.id.localeCompare(b.chunk.id))
@@ -135,7 +135,7 @@ export function ruleIndex(
 ): Bm25 {
   let byKey = ruleIndexes.get(rules);
   if (!byKey) ruleIndexes.set(rules, (byKey = new Map()));
-  const key = `${rulesInForceOn}|${state ?? ''}`;
+  const key = `${rulesInForceOn}|${state ?? ""}`;
   let idx = byKey.get(key);
   if (!idx) {
     if (byKey.size >= 24) byKey.clear();
@@ -151,12 +151,12 @@ export function ruleChunks(
 ): Chunk[] {
   const tree = currentJurisdictions();
   const ruleSet = new RuleSet(rules, tree);
-  return ruleSet.ids().flatMap(id => {
+  return ruleSet.ids().flatMap((id) => {
     let r: RuleRecord;
     try {
-      r = ruleSet.resolve(id, {rulesInForceOn, jurisdiction}).rule;
+      r = ruleSet.resolve(id, { rulesInForceOn, jurisdiction }).rule;
     } catch (e) {
-      if (e instanceof RuleError && ['no_rule', 'ambiguous'].includes(e.code))
+      if (e instanceof RuleError && ["no_rule", "ambiguous"].includes(e.code))
         return [];
       throw e;
     }
@@ -167,22 +167,22 @@ export function ruleChunks(
 export function ruleChunk(r: RuleRecord, jurisdiction: string): Chunk {
   return {
     id: `rule:${r.id}`,
-    kind: 'rule',
+    kind: "rule",
     label: `${r.title} (${jurisdiction} rule, tier ${r.source.tier})`,
     text: [
       r.title,
-      r.source.snippet ?? '',
-      r.kind === 'parameter' ? `value ${JSON.stringify(r.value)}` : '',
+      r.source.snippet ?? "",
+      r.kind === "parameter" ? `value ${JSON.stringify(r.value)}` : "",
     ]
       .filter(Boolean)
-      .join('. '),
+      .join(". "),
     citation: r.source.citation,
     url: r.source.url,
     authority: {
-      kind: 'rule',
+      kind: "rule",
       jurisdiction,
       effectiveFrom: r.effective.from,
-      ...(r.effective.to ? {effectiveTo: r.effective.to} : {}),
+      ...(r.effective.to ? { effectiveTo: r.effective.to } : {}),
     },
   };
 }
@@ -214,7 +214,7 @@ const withinLimit = (piece: string): string[] => {
   const out: string[] = [];
   let rest = piece;
   while (rest.length > CHUNK_LIMIT) {
-    const space = rest.lastIndexOf(' ', CHUNK_LIMIT);
+    const space = rest.lastIndexOf(" ", CHUNK_LIMIT);
     const at = space > 0 ? space : CHUNK_LIMIT;
     out.push(rest.slice(0, at).trim());
     rest = rest.slice(at).trim();
@@ -239,11 +239,11 @@ export function sourceChunks(
     let fresh = 0; // sentences added since the last passage was cut; the carried sentence does not count
     let n = 0;
     const flush = () => {
-      const passage = sentences.join(' ').trim();
+      const passage = sentences.join(" ").trim();
       if (fresh > 0 && passage.length > 0)
         out.push({
           id: `src:${d.id}#${n++}`,
-          kind: 'source',
+          kind: "source",
           label: `${d.title}`,
           text: passage,
           citation: d.citation,
@@ -262,11 +262,11 @@ export function sourceChunks(
     ).flatMap(withinLimit)) {
       if (
         sentences.length &&
-        sentences.join(' ').length + piece.length + 1 > CHUNK_LIMIT
+        sentences.join(" ").length + piece.length + 1 > CHUNK_LIMIT
       ) {
         if (fresh > 0) flush();
         // A carried sentence that would push the passage over the limit is dropped.
-        if (sentences.join(' ').length + piece.length + 1 > CHUNK_LIMIT)
+        if (sentences.join(" ").length + piece.length + 1 > CHUNK_LIMIT)
           sentences = [];
       }
       sentences.push(piece);
@@ -288,10 +288,10 @@ export function sources(): Bm25 {
 export interface VectorIndex {
   id: string;
   configured(): boolean;
-  search(question: string, max: number): {id: string; score: number}[];
+  search(question: string, max: number): { id: string; score: number }[];
 }
 export const PlaceholderVectorIndex: VectorIndex = {
-  id: 'placeholder',
+  id: "placeholder",
   configured: () => false,
   search: () => [],
 };
@@ -303,17 +303,17 @@ export function setVectorIndex(v: VectorIndex): void {
 
 /** Extract a short term from an explicit definition question, not from earlier turns. */
 function definitionTerm(question: string): string | undefined {
-  const normalized = question.toLowerCase().normalize('NFKC').trim();
+  const normalized = question.toLowerCase().normalize("NFKC").trim();
   // The manual supplies its reading context before the question. Titles may contain colons.
-  const q = normalized.startsWith('about section ')
-    ? normalized.replace(/^about section .+?:\s+(?=(?:what |define ))/, '')
+  const q = normalized.startsWith("about section ")
+    ? normalized.replace(/^about section .+?:\s+(?=(?:what |define ))/, "")
     : normalized;
   const term =
     /^what does (?:the term )?(.+?) mean\b/.exec(q)?.[1] ??
     /^(?:define |what (?:is|are|counts as) )([^?.!,;]+?)(?=\s+(?:in|under|for|when)\b|[?.!,;]|$)/.exec(
       q,
     )?.[1];
-  const subject = term?.replace(/^(?:a|an|the)\s+/, '').trim();
+  const subject = term?.replace(/^(?:a|an|the)\s+/, "").trim();
   return subject &&
     /^[a-z][a-z0-9-]*(?: +[a-z0-9][a-z0-9-]*){0,5}$/.test(subject)
     ? subject
@@ -325,18 +325,18 @@ function directDefinitions(question: string, jurisdiction?: string): Chunk[] {
   const subject = definitionTerm(question);
   if (!subject) return [];
   const clause = new RegExp(
-    `(?:^|[.;:]\\s+)(?:the term\\s+)?${subject.replace(/ +/g, '\\s+')}\\s+(?:means|is defined as)\\b`,
+    `(?:^|[.;:]\\s+)(?:the term\\s+)?${subject.replace(/ +/g, "\\s+")}\\s+(?:means|is defined as)\\b`,
   );
   const chunks = sources().chunks.filter(
-    c => visibleTo(c, jurisdiction) && clause.test(c.text),
+    (c) => visibleTo(c, jurisdiction) && clause.test(c.text),
   );
   if (chunks.length === 0) return [];
   const seen = new Set<string>();
   return new Bm25(chunks)
     .search(question, chunks.length)
-    .map(hit => hit.chunk)
-    .filter(c => {
-      const sourceId = c.id.split('#')[0];
+    .map((hit) => hit.chunk)
+    .filter((c) => {
+      const sourceId = c.id.split("#")[0];
       if (seen.has(sourceId)) return false;
       seen.add(sourceId);
       return true;
@@ -351,7 +351,7 @@ export function retrieve(
   rulesInForceOn: string,
   state: string | undefined,
   max: number,
-  extraTerms = '',
+  extraTerms = "",
 ): CitedPassage[] {
   const q = `${question} ${extraTerms}`;
   const r = ruleIndex(rules, rulesInForceOn, state).search(
@@ -360,32 +360,32 @@ export function retrieve(
   );
   const s = sources()
     .search(q, max * 8)
-    .filter(x => visibleTo(x.chunk, state))
+    .filter((x) => visibleTo(x.chunk, state))
     .slice(0, max);
-  const picked = [...r, ...s.filter(x => x.score > 0)].sort(
+  const picked = [...r, ...s.filter((x) => x.score > 0)].sort(
     (a, b) => b.score - a.score,
   );
   if (vectorIndex.configured()) {
     const known = new Map(
       [
         ...ruleIndex(rules, rulesInForceOn, state).chunks,
-        ...sources().chunks.filter(c => visibleTo(c, state)),
-      ].map(c => [c.id, c]),
+        ...sources().chunks.filter((c) => visibleTo(c, state)),
+      ].map((c) => [c.id, c]),
     );
-    const seen = new Set(picked.map(p => p.chunk.id));
+    const seen = new Set(picked.map((p) => p.chunk.id));
     for (const v of vectorIndex.search(q, max)) {
       const c = known.get(v.id);
       if (c && !seen.has(v.id)) {
-        picked.push({chunk: c, score: v.score});
+        picked.push({ chunk: c, score: v.score });
         seen.add(v.id);
       }
     }
   }
   const definitions = directDefinitions(question, state);
-  const exactIds = new Set(definitions.map(c => c.id));
+  const exactIds = new Set(definitions.map((c) => c.id));
   return [
     ...definitions,
-    ...picked.map(hit => hit.chunk).filter(c => !exactIds.has(c.id)),
+    ...picked.map((hit) => hit.chunk).filter((c) => !exactIds.has(c.id)),
   ]
     .slice(0, max)
     .map(quoteChunk);
@@ -393,11 +393,11 @@ export function retrieve(
 export function citationFor(
   id: string,
   rules: RuleRecord[],
-): {id: string; citation: string; url?: string} {
-  if (id.startsWith('rule:')) {
-    const r = rules.find(x => x.id === id.slice(5));
-    return {id, citation: r?.source.citation ?? id, url: r?.source.url};
+): { id: string; citation: string; url?: string } {
+  if (id.startsWith("rule:")) {
+    const r = rules.find((x) => x.id === id.slice(5));
+    return { id, citation: r?.source.citation ?? id, url: r?.source.url };
   }
-  const c = sources().chunks.find(x => x.id === id);
-  return {id, citation: c?.citation ?? id, url: c?.url};
+  const c = sources().chunks.find((x) => x.id === id);
+  return { id, citation: c?.citation ?? id, url: c?.url };
 }

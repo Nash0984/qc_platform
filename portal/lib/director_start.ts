@@ -9,14 +9,14 @@
  * Data handled: counts, rates and dollar totals by month, element and status, as already sent to the signed-in director. No household or worker detail. Nothing is stored.
  * Access: none - pure computation. The server limits each list (analytics:read:state, ca:read, transmit:create); this code only groups, counts and words them.
  */
-import {wilson} from '../../shared/wilson.js';
-import {formatRate} from './rates.js';
+import { wilson } from "../../shared/wilson.js";
+import { formatRate } from "./rates.js";
 import {
   OPEN_PLAN_STATUSES,
   PLAN_STATUS,
   PLAN_STATUS_ORDER,
   UPLOAD_STATUS,
-} from './status_labels.js';
+} from "./status_labels.js";
 
 /** Words the caller supplies so this file needs no browser code: the count with its plural, and a month such as "2026-10" in words. */
 export interface TextEnv {
@@ -27,10 +27,10 @@ export interface TextEnv {
 /** A month such as "2026-10" as "Oct 2026", for an axis. Anything else is returned as it came. */
 export const shortMonth = (ym: string): string =>
   /^\d{4}-\d{2}$/.test(ym)
-    ? new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-US', {
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC',
+    ? new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-US", {
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
       })
     : ym;
 
@@ -38,7 +38,7 @@ export const shortMonth = (ym: string): string =>
 export const RATE_MONTHS = 12;
 /** What the element chart does not show: a share is of every element found, and each share is rounded on its own. */
 export const SHARE_NOTE =
-  'Each share is of all elements found and is rounded, so the shares may not add up to 100%.';
+  "Each share is of all elements found and is rounded, so the shares may not add up to 100%.";
 /** Error elements shown before the "more not shown" line. */
 export const ELEMENT_LIMIT = 8;
 
@@ -66,12 +66,12 @@ export interface MonthPoint {
 }
 
 /** Why a month has no rate. */
-export const NO_REVIEWS = 'No finished reviews that month';
-export const BAD_COUNTS = 'More errors than reviews, so no rate';
+export const NO_REVIEWS = "No finished reviews that month";
+export const BAD_COUNTS = "More errors than reviews, so no rate";
 
 const nextMonth = (ym: string): string => {
-  const [y, m] = ym.split('-').map(Number);
-  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  const [y, m] = ym.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 };
 
 /**
@@ -80,9 +80,9 @@ const nextMonth = (ym: string): string => {
  * and says why. A month whose counts cannot be right (more errors than cases) has no rate, no range and says why, never a made-up one.
  */
 export function monthlyRates(rows: readonly ResultRow[]): MonthPoint[] {
-  const sums = new Map<string, {cases: number; errors: number}>();
+  const sums = new Map<string, { cases: number; errors: number }>();
   for (const r of rows) {
-    const m = sums.get(r.month) ?? {cases: 0, errors: 0};
+    const m = sums.get(r.month) ?? { cases: 0, errors: 0 };
     m.cases += r.cases;
     m.errors += r.errorCases;
     sums.set(r.month, m);
@@ -122,7 +122,7 @@ export function monthlyRates(rows: readonly ResultRow[]): MonthPoint[] {
       low: w?.low ?? null,
       high: w?.high ?? null,
       why:
-        typeof w?.estimate === 'number'
+        typeof w?.estimate === "number"
           ? null
           : m.cases === 0
             ? NO_REVIEWS
@@ -136,10 +136,10 @@ export function monthlyRates(rows: readonly ResultRow[]): MonthPoint[] {
 export interface ForecastIn {
   forMonth: string | null;
   rate: number | null;
-  range: {low: number | null; high: number | null} | null;
-  predictionInterval?: {low: number; high: number} | null;
+  range: { low: number | null; high: number | null } | null;
+  predictionInterval?: { low: number; high: number } | null;
   methodLabel: string | null;
-  evidence: 'weak' | 'some' | 'none';
+  evidence: "weak" | "some" | "none";
   evidenceNote: string;
   thinMonths: string[];
 }
@@ -150,7 +150,7 @@ export interface ForecastPoint {
   low: number;
   high: number;
   methodLabel: string;
-  evidence: 'weak' | 'some';
+  evidence: "weak" | "some";
   evidenceNote: string;
   thinMonths: number;
 }
@@ -158,16 +158,16 @@ export interface ForecastPoint {
 /** The forecast point to draw: prefers the future prediction interval around the forecast rate, falling back to the historical pooled range only when no prediction interval is present. Null when the server made no forecast. */
 export function forecastPoint(f: ForecastIn | null): ForecastPoint | null {
   if (!f) return null;
-  const {forMonth, rate, methodLabel, evidence} = f;
+  const { forMonth, rate, methodLabel, evidence } = f;
   const low = f.predictionInterval?.low ?? f.range?.low;
   const high = f.predictionInterval?.high ?? f.range?.high;
   if (
     forMonth === null ||
     rate === null ||
-    typeof low !== 'number' ||
-    typeof high !== 'number' ||
+    typeof low !== "number" ||
+    typeof high !== "number" ||
     methodLabel === null ||
-    evidence === 'none'
+    evidence === "none"
   )
     return null;
   return {
@@ -207,7 +207,7 @@ const STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5];
 /** A y-axis from 0 to a clean top that holds `top` with a little room, with at most 5 intervals. */
 export function rateAxis(top: number): RateAxis {
   const want = Math.min(1, Math.max(top, 0) * 1.05);
-  const step = STEPS.find(s => Math.ceil(want / s) <= 5) ?? 1;
+  const step = STEPS.find((s) => Math.ceil(want / s) <= 5) ?? 1;
   const round = (v: number) => Math.round(v * 1e6) / 1e6;
   const max = Math.min(
     1,
@@ -215,7 +215,7 @@ export function rateAxis(top: number): RateAxis {
   );
   const ticks: number[] = [];
   for (let i = 0; i * step <= max + 1e-9; i++) ticks.push(round(i * step));
-  return {max, ticks};
+  return { max, ticks };
 }
 
 export interface RateChart {
@@ -230,11 +230,11 @@ export interface RateChart {
   forecast: ForecastPoint | null;
   /** One sentence for what the chart shows. */
   summary: string;
-  table: {head: string[]; rows: string[][]};
+  table: { head: string[]; rows: string[][] };
 }
 
 /** What the table says in the count cells of the forecast row: a forecast has no reviews of its own. */
-export const NO_COUNT_FORECAST = 'None, this is a forecast';
+export const NO_COUNT_FORECAST = "None, this is a forecast";
 
 /**
  * The last RATE_MONTHS months (months with no rate stay in as gaps), the forecast, and the words and table for them.
@@ -245,7 +245,7 @@ export function rateChart(
   forecast: ForecastPoint | null,
   env: TextEnv,
 ): RateChart {
-  const marks: RateMark[] = points.slice(-RATE_MONTHS).map(p => ({
+  const marks: RateMark[] = points.slice(-RATE_MONTHS).map((p) => ({
     month: p.month,
     rate: p.rate,
     low: p.low,
@@ -255,7 +255,7 @@ export function rateChart(
     forecast: false,
     why: p.why,
   }));
-  const observed = marks.filter(m => m.rate !== null).length;
+  const observed = marks.filter((m) => m.rate !== null).length;
   const gaps = marks.length - observed;
   if (forecast)
     marks.push({
@@ -269,14 +269,14 @@ export function rateChart(
       why: null,
     });
   const cases = marks.reduce((t, m) => t + (m.cases ?? 0), 0);
-  const last = marks.filter(m => !m.forecast && m.rate !== null).at(-1);
+  const last = marks.filter((m) => !m.forecast && m.rate !== null).at(-1);
   const summary = !observed
-    ? 'No month has a rate yet.'
-    : `${env.plural(observed, 'month')} with a rate, ${env.plural(cases, 'finished review')} in all. ${env.month(last!.month)}: the rate of finished reviews with an error was ${formatRate(last!.rate)} (${last!.errors} of ${last!.cases}).${gaps ? ` ${env.plural(gaps, 'month')} in the chart ${gaps === 1 ? 'has' : 'have'} no rate.` : ''}${forecast ? ` ${env.month(forecast.month)} is a forecast of ${formatRate(forecast.rate)}, probably between ${formatRate(forecast.low)} and ${formatRate(forecast.high)}.` : ''}`;
-  const withRate = marks.filter(m => m.high !== null);
+    ? "No month has a rate yet."
+    : `${env.plural(observed, "month")} with a rate, ${env.plural(cases, "finished review")} in all. ${env.month(last!.month)}: the rate of finished reviews with an error was ${formatRate(last!.rate)} (${last!.errors} of ${last!.cases}).${gaps ? ` ${env.plural(gaps, "month")} in the chart ${gaps === 1 ? "has" : "have"} no rate.` : ""}${forecast ? ` ${env.month(forecast.month)} is a forecast of ${formatRate(forecast.rate)}, probably between ${formatRate(forecast.low)} and ${formatRate(forecast.high)}.` : ""}`;
+  const withRate = marks.filter((m) => m.high !== null);
   return {
     marks,
-    axis: rateAxis(Math.max(0, ...withRate.map(m => m.high!))),
+    axis: rateAxis(Math.max(0, ...withRate.map((m) => m.high!))),
     observed,
     gaps,
     cases,
@@ -284,19 +284,19 @@ export function rateChart(
     summary,
     table: {
       head: [
-        'Month',
-        'Finished reviews',
-        'With an error',
-        'Rate',
-        'Probably between',
+        "Month",
+        "Finished reviews",
+        "With an error",
+        "Rate",
+        "Probably between",
       ],
-      rows: marks.map(m => [
+      rows: marks.map((m) => [
         m.forecast ? `${env.month(m.month)} (forecast)` : env.month(m.month),
         m.cases === null ? NO_COUNT_FORECAST : String(m.cases),
         m.errors === null ? NO_COUNT_FORECAST : String(m.errors),
-        m.rate === null ? 'No rate' : formatRate(m.rate),
+        m.rate === null ? "No rate" : formatRate(m.rate),
         m.rate === null
-          ? (m.why ?? '')
+          ? (m.why ?? "")
           : `${formatRate(m.low)} to ${formatRate(m.high)}`,
       ]),
     },
@@ -314,8 +314,8 @@ export interface PaymentRateIn {
     missingFrames?: string[];
   };
   published: {
-    state?: {pct: number} | null;
-    national?: {pct: number} | null;
+    state?: { pct: number } | null;
+    national?: { pct: number } | null;
   };
 }
 
@@ -333,14 +333,14 @@ export function latestPublished(rates: readonly PaymentRateIn[]): {
   national: PublishedRate | null;
 } {
   const newest = [...rates].sort((a, b) => b.fiscalYear - a.fiscalYear);
-  const pick = (kind: 'state' | 'national'): PublishedRate | null => {
+  const pick = (kind: "state" | "national"): PublishedRate | null => {
     for (const r of newest) {
       const p = r.published[kind];
-      if (p) return {pct: p.pct, fiscalYear: r.fiscalYear};
+      if (p) return { pct: p.pct, fiscalYear: r.fiscalYear };
     }
     return null;
   };
-  return {state: pick('state'), national: pick('national')};
+  return { state: pick("state"), national: pick("national") };
 }
 
 /** True while an earlier year could still hold a published rate that the years read so far lack. */
@@ -376,24 +376,24 @@ export function paymentRateView(
   const c = r.computed;
   const missing = c.missingFrames ?? [];
   const reason = missing.length
-    ? `The count of active cases is missing for ${missing.map(env.month).join(', ')}. Ask an agency administrator to load it with the sample frame.`
-    : 'No finished reviews with benefits issued are on file for this fiscal year.';
+    ? `The count of active cases is missing for ${missing.map(env.month).join(", ")}. Ask an agency administrator to load it with the sample frame.`
+    : "No finished reviews with benefits issued are on file for this fiscal year.";
   const pub = latestPublished([r, ...earlier]);
   const nationalNote = pub.national
-    ? `National ${pub.national.pct}%${pub.national.fiscalYear === pub.state?.fiscalYear ? '' : ` (fiscal year ${pub.national.fiscalYear})`}`
-    : 'National not published';
+    ? `National ${pub.national.pct}%${pub.national.fiscalYear === pub.state?.fiscalYear ? "" : ` (fiscal year ${pub.national.fiscalYear})`}`
+    : "National not published";
   return {
-    value: c.rate === null ? 'No rate yet' : formatRate(c.rate, 2),
+    value: c.rate === null ? "No rate yet" : formatRate(c.rate, 2),
     note:
       c.rate === null
         ? reason
-        : `${env.plural(c.completed, 'finished review')}. Not the official rate.`,
+        : `${env.plural(c.completed, "finished review")}. Not the official rate.`,
     hasRate: c.rate !== null,
-    reason: c.rate === null ? reason : '',
+    reason: c.rate === null ? reason : "",
     publishedLabel: pub.state
       ? `Published jurisdiction rate, fiscal year ${pub.state.fiscalYear}`
-      : 'Published jurisdiction rate',
-    published: pub.state ? `${pub.state.pct}%` : 'Not published',
+      : "Published jurisdiction rate",
+    published: pub.state ? `${pub.state.pct}%` : "Not published",
     publishedNote: pub.state
       ? nationalNote
       : `None for fiscal year ${r.fiscalYear} or the ${EARLIER_YEARS} years before it. ${nationalNote}`,
@@ -415,7 +415,7 @@ export interface BarChart {
   /** Largest value, the full length of a bar. Never below 1. */
   max: number;
   summary: string;
-  table: {head: string[]; rows: string[][]};
+  table: { head: string[]; rows: string[][] };
   /** Rows left out of the chart and the table. */
   more: number;
   /** What the chart does not show, in plain words. */
@@ -423,7 +423,7 @@ export interface BarChart {
 }
 
 /** What /api/analytics sends for error elements. */
-export type ByElement = Record<string, {n: number; dollars: number}>;
+export type ByElement = Record<string, { n: number; dollars: number }>;
 
 /**
  * Error elements ranked by how often they were found, then by error dollars, then by code. Shows the first ELEMENT_LIMIT.
@@ -432,7 +432,7 @@ export type ByElement = Record<string, {n: number; dollars: number}>;
 export function elementChart(
   byElem: ByElement,
   names: ReadonlyMap<string, string>,
-  counts: {errorCases: number; cases: number},
+  counts: { errorCases: number; cases: number },
   money: (cents: number) => string,
   env: TextEnv,
 ): BarChart {
@@ -445,7 +445,7 @@ export function elementChart(
   const total = all.reduce((t, [, v]) => t + v.n, 0);
   const shown = all.slice(0, ELEMENT_LIMIT);
   const share = (n: number) => `${Math.round((n / total) * 100)}%`;
-  const label = (code: string) => `${code} ${names.get(code) ?? ''}`.trim();
+  const label = (code: string) => `${code} ${names.get(code) ?? ""}`.trim();
   return {
     bars: shown.map(([code, v]) => ({
       key: code,
@@ -455,14 +455,14 @@ export function elementChart(
     })),
     max: Math.max(1, ...shown.map(([, v]) => v.n)),
     summary: total
-      ? `${label(shown[0][0])} was found most often: ${env.plural(shown[0][1].n, 'time')}, ${share(shown[0][1].n)} of ${env.plural(total, 'element')} found, in ${counts.errorCases} of ${env.plural(counts.cases, 'finished review')} with an error.`
-      : 'No error elements are on file yet.',
+      ? `${label(shown[0][0])} was found most often: ${env.plural(shown[0][1].n, "time")}, ${share(shown[0][1].n)} of ${env.plural(total, "element")} found, in ${counts.errorCases} of ${env.plural(counts.cases, "finished review")} with an error.`
+      : "No error elements are on file yet.",
     table: {
       head: [
-        'Element',
-        'Times found',
-        'Share of elements found',
-        'Error dollars',
+        "Element",
+        "Times found",
+        "Share of elements found",
+        "Error dollars",
       ],
       rows: shown.map(([code, v]) => [
         label(code),
@@ -481,7 +481,7 @@ export function elementChart(
 /** What /api/corrective-actions sends that the start page reads. */
 export interface PlanIn {
   status: string;
-  flag: 'overdue' | 'due_soon' | null;
+  flag: "overdue" | "due_soon" | null;
 }
 
 export interface PlanChart extends BarChart {
@@ -497,28 +497,30 @@ export function planChart(plans: readonly PlanIn[], env: TextEnv): PlanChart {
   const keys = [
     ...PLAN_STATUS_ORDER,
     ...[...count.keys()].filter(
-      k => !(PLAN_STATUS_ORDER as readonly string[]).includes(k),
+      (k) => !(PLAN_STATUS_ORDER as readonly string[]).includes(k),
     ),
   ];
-  const bars = keys.map(k => ({
+  const bars = keys.map((k) => ({
     key: k,
     label: PLAN_STATUS[k] ?? k,
     value: count.get(k) ?? 0,
     valueText: String(count.get(k) ?? 0),
   }));
-  const open = plans.filter(p => OPEN_PLAN_STATUSES.includes(p.status)).length;
+  const open = plans.filter((p) =>
+    OPEN_PLAN_STATUSES.includes(p.status),
+  ).length;
   const overdue = plans.filter(
-    p => OPEN_PLAN_STATUSES.includes(p.status) && p.flag === 'overdue',
+    (p) => OPEN_PLAN_STATUSES.includes(p.status) && p.flag === "overdue",
   ).length;
   return {
     bars,
-    max: Math.max(1, ...bars.map(b => b.value)),
+    max: Math.max(1, ...bars.map((b) => b.value)),
     summary: plans.length
-      ? `${env.plural(plans.length, 'plan')} in all. ${open} ${open === 1 ? 'is' : 'are'} open and ${overdue} ${overdue === 1 ? 'is' : 'are'} past the due date.`
-      : 'No corrective action plan is on file yet.',
+      ? `${env.plural(plans.length, "plan")} in all. ${open} ${open === 1 ? "is" : "are"} open and ${overdue} ${overdue === 1 ? "is" : "are"} past the due date.`
+      : "No corrective action plan is on file yet.",
     table: {
-      head: ['Status', 'Plans'],
-      rows: bars.map(b => [b.label, b.valueText]),
+      head: ["Status", "Plans"],
+      rows: bars.map((b) => [b.label, b.valueText]),
     },
     more: 0,
     total: plans.length,
@@ -552,8 +554,8 @@ export interface UploadView {
 }
 
 const UPLOAD_TYPES: [string, string][] = [
-  ['Active', 'Active reviews'],
-  ['Negative', 'Negative reviews'],
+  ["Active", "Active reviews"],
+  ["Negative", "Negative reviews"],
 ];
 
 /**
@@ -563,26 +565,26 @@ const UPLOAD_TYPES: [string, string][] = [
 export function uploadView(
   files: readonly UploadIn[],
   fiscalYear: number,
-  env: Pick<TextEnv, 'plural'>,
+  env: Pick<TextEnv, "plural">,
 ): UploadView {
   return {
-    waiting: files.filter(f => f.status === 'drafted').length,
+    waiting: files.filter((f) => f.status === "drafted").length,
     lines: UPLOAD_TYPES.map(([type, label]) => {
       const mine = files.filter(
-        f => f.fiscal_year === fiscalYear && f.case_type === type,
+        (f) => f.fiscal_year === fiscalYear && f.case_type === type,
       );
-      const f = mine.find(x => x.status !== 'withdrawn') ?? mine[0];
+      const f = mine.find((x) => x.status !== "withdrawn") ?? mine[0];
       return f
         ? {
             caseType: type,
             label,
             status: f.status,
-            text: `${UPLOAD_STATUS[f.status] ?? f.status}. ${env.plural(f.review_count, 'review')} in the file.`,
+            text: `${UPLOAD_STATUS[f.status] ?? f.status}. ${env.plural(f.review_count, "review")} in the file.`,
           }
         : {
             caseType: type,
             label,
-            status: 'none',
+            status: "none",
             text: `No upload file is made for fiscal year ${fiscalYear}.`,
           };
     }),

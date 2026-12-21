@@ -8,17 +8,17 @@
  * Data handled: isolated test records only.
  * Access: normal test sign-in as a QC supervisor; never bypasses application authentication.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {cpSync, mkdirSync} from 'node:fs';
-import {randomUUID} from 'node:crypto';
-import {chromium, type Locator} from 'playwright-core';
-import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
-import {attachApplication} from './browser_transport.js';
-import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
-import {stageMarks} from '../server/domain/stages.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import type {CaseData} from '../server/domain/cases.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { chromium, type Locator } from "playwright-core";
+import { apiEnv, BASE_URL, WEB_ROOT } from "./support.js";
+import { attachApplication } from "./browser_transport.js";
+import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
+import { stageMarks } from "../server/domain/stages.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import type { CaseData } from "../server/domain/cases.js";
 
 interface ListedCase {
   id: string;
@@ -26,22 +26,22 @@ interface ListedCase {
   reviewNo: string;
 }
 
-const FAR = '2999-01-01';
-const PAST = '2000-01-01';
+const FAR = "2999-01-01";
+const PAST = "2000-01-01";
 const EXTRA_UNASSIGNED = 6;
 
-test('the manager start page lists the unit work by group, the cases waiting for review and keeps every page reachable', async () => {
+test("the manager start page lists the unit work by group, the cases waiting for review and keeps every page reachable", async () => {
   assert.ok(
     [
-      'DATABASE_URL',
-      'DATABASE_URL_DIRECT',
-      'TEST_DATABASE_URL',
-      'TEST_DATABASE_URL_DIRECT',
-    ].every(key => !process.env[key]),
-    'Browser checks require isolated test storage.',
+      "DATABASE_URL",
+      "DATABASE_URL_DIRECT",
+      "TEST_DATABASE_URL",
+      "TEST_DATABASE_URL_DIRECT",
+    ].every((key) => !process.env[key]),
+    "Browser checks require isolated test storage.",
   );
   const e = await apiEnv();
-  const scenario = await createCaseEligibilityScenario(e, {caseCount: 4});
+  const scenario = await createCaseEligibilityScenario(e, { caseCount: 4 });
   const adapter = await e.auth.principalOf(scenario.adapterId);
   const marks = stageMarks(e.cfg);
   let serial = 0;
@@ -51,14 +51,14 @@ test('the manager start page lists the unit work by group, the cases waiting for
     const id = await e.svc.intake(adapter, {
       reviewNo: String(990100 + serial),
       caseNumber: `TST-MGR-${serial}`,
-      type: 'Active',
-      sampleMonth: '2026-10',
-      office: 'Test County',
+      type: "Active",
+      sampleMonth: "2026-10",
+      office: "Test County",
       face: {
         head: `Manager test household ${serial}`,
-        program: 'SNAP',
+        program: "SNAP",
         hh: 1,
-        participation: 'Participating',
+        participation: "Participating",
         address: `${200 + serial} Test Avenue, Test City`,
       },
       ew: {
@@ -74,17 +74,17 @@ test('the manager start page lists the unit work by group, the cases waiting for
         util: 0,
         homeless: false,
       },
-      authorized: {cents: 0},
+      authorized: { cents: 0 },
     });
-    await e.db.query('UPDATE cases SET due_date=$2 WHERE id=$1', [id, due]);
+    await e.db.query("UPDATE cases SET due_date=$2 WHERE id=$1", [id, due]);
     return id;
   };
   const setDue = (id: string, due: string) =>
-    e.db.query('UPDATE cases SET due_date=$2 WHERE id=$1', [id, due]);
+    e.db.query("UPDATE cases SET due_date=$2 WHERE id=$1", [id, due]);
   const reviewNoOf = async (id: string) =>
     (
-      await e.db.query<{review_no: string}>(
-        'SELECT review_no FROM cases WHERE id=$1',
+      await e.db.query<{ review_no: string }>(
+        "SELECT review_no FROM cases WHERE id=$1",
         [id],
       )
     ).rows[0].review_no;
@@ -93,21 +93,21 @@ test('the manager start page lists the unit work by group, the cases waiting for
   const [returnedId, waitingId, assignedSoonId, assignedLateId] =
     scenario.caseIds;
   const returnedRow = (
-    await e.db.query<{data: string}>('SELECT data FROM cases WHERE id=$1', [
+    await e.db.query<{ data: string }>("SELECT data FROM cases WHERE id=$1", [
       returnedId,
     ])
   ).rows[0];
-  const comment = 'Add the missing wage stub.';
+  const comment = "Add the missing wage stub.";
   const returnedData = JSON.parse(returnedRow.data) as CaseData;
   returnedData.returnComment = comment;
-  await e.db.query('UPDATE cases SET data=$2 WHERE id=$1', [
+  await e.db.query("UPDATE cases SET data=$2 WHERE id=$1", [
     returnedId,
     JSON.stringify(returnedData),
   ]);
-  await setDue(returnedId, '2999-02-01');
-  await setDue(assignedSoonId, '2999-01-15');
+  await setDue(returnedId, "2999-02-01");
+  await setDue(assignedSoonId, "2999-01-15");
   await setDue(assignedLateId, PAST);
-  await e.db.query('UPDATE cases SET stage=$2, due_date=$3 WHERE id=$1', [
+  await e.db.query("UPDATE cases SET stage=$2, due_date=$3 WHERE id=$1", [
     waitingId,
     marks.supervisory_review,
     FAR,
@@ -119,7 +119,7 @@ test('the manager start page lists the unit work by group, the cases waiting for
         randomUUID(),
         e.cfg.agencyId,
         caseId,
-        JSON.stringify({item8: 1, amount: 0}),
+        JSON.stringify({ item8: 1, amount: 0 }),
       ],
     );
   await reviewTask(waitingId);
@@ -130,26 +130,26 @@ test('the manager start page lists the unit work by group, the cases waiting for
 
   // A second supervisor with their own reviewer, one working case and one case waiting for review.
   const otherBoss = await e.auth.createUser({
-    email: 'other.supervisor@example.test',
-    name: 'Other Supervisor',
+    email: "other.supervisor@example.test",
+    name: "Other Supervisor",
     password: scenario.password,
-    roles: ['qc_supervisor'],
-    office: 'Other QC Unit',
+    roles: ["qc_supervisor"],
+    office: "Other QC Unit",
   });
   const otherReviewer = await e.auth.createUser({
-    email: 'other.reviewer@example.test',
-    name: 'Other Reviewer',
+    email: "other.reviewer@example.test",
+    name: "Other Reviewer",
     password: scenario.password,
-    roles: ['qc_reviewer'],
-    office: 'Test County',
+    roles: ["qc_reviewer"],
+    office: "Test County",
     supervisorId: otherBoss,
   });
   const otherBossPrincipal = await e.auth.principalOf(otherBoss, 2, new Date());
-  const otherWorking = await intake('2999-04-01');
-  const otherWaiting = await intake('2999-04-02');
+  const otherWorking = await intake("2999-04-01");
+  const otherWaiting = await intake("2999-04-02");
   await e.svc.assign(otherBossPrincipal, otherWorking, otherReviewer);
   await e.svc.assign(otherBossPrincipal, otherWaiting, otherReviewer);
-  await e.db.query('UPDATE cases SET stage=$2 WHERE id=$1', [
+  await e.db.query("UPDATE cases SET stage=$2 WHERE id=$1", [
     otherWaiting,
     marks.supervisory_review,
   ]);
@@ -159,7 +159,7 @@ test('the manager start page lists the unit work by group, the cases waiting for
     await reviewNoOf(otherWaiting),
   ];
 
-  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
+  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? "public", WEB_ROOT, {
     recursive: true,
   });
   const browser = await chromium.launch(pdfBrowserOptions());
@@ -167,52 +167,52 @@ test('the manager start page lists the unit work by group, the cases waiting for
     const jar = await e.signin(scenario.emails.supervisor, scenario.password);
     const visible = (
       await e.app.inject({
-        method: 'GET',
-        url: '/api/cases',
-        headers: {cookie: jar.cookie!},
+        method: "GET",
+        url: "/api/cases",
+        headers: { cookie: jar.cookie! },
       })
     ).json<ListedCase[]>();
     // The fixture is only a test of the filter if the server really leaves the other unit out.
     assert.equal(visible.length, 4 + unassigned.length);
     for (const n of otherNumbers)
-      assert.ok(!visible.some(c => c.reviewNo === n));
+      assert.ok(!visible.some((c) => c.reviewNo === n));
 
     const context = await browser.newContext();
     await attachApplication(context, e.app);
-    const cut = jar.cookie!.indexOf('=');
+    const cut = jar.cookie!.indexOf("=");
     await context.addCookies([
       {
         name: jar.cookie!.slice(0, cut),
         value: jar.cookie!.slice(cut + 1),
         url: BASE_URL,
         httpOnly: true,
-        sameSite: 'Lax',
+        sameSite: "Lax",
       },
     ]);
     const page = await context.newPage();
     const errors: string[] = [];
-    page.on('pageerror', err => errors.push(err.message));
-    const screenshots = 'generated-artifacts/reports/verification';
-    mkdirSync(screenshots, {recursive: true});
+    page.on("pageerror", (err) => errors.push(err.message));
+    const screenshots = "generated-artifacts/reports/verification";
+    mkdirSync(screenshots, { recursive: true });
 
     const me = (
       await e.app.inject({
-        method: 'GET',
-        url: '/api/auth/me',
-        headers: {cookie: jar.cookie!},
+        method: "GET",
+        url: "/api/auth/me",
+        headers: { cookie: jar.cookie! },
       })
-    ).json<{menu: {start: string} | null}>();
-    assert.equal(me.menu?.start, 'manager');
+    ).json<{ menu: { start: string } | null }>();
+    assert.equal(me.menu?.start, "manager");
 
     const numbers = async (region: Locator) =>
-      (await region.locator('ul button').allInnerTexts()).map(
-        t => /\d{6}/.exec(t)?.[0],
+      (await region.locator("ul button").allInnerTexts()).map(
+        (t) => /\d{6}/.exec(t)?.[0],
       );
     const unassignedNumbers = await Promise.all(unassigned.map(reviewNoOf));
     const review = e.cfg.workflow.stages[marks.supervisory_review];
     const reviewLower = review[0].toLowerCase() + review.slice(1);
 
-    for (const design of ['qc-standard', 'harbor']) {
+    for (const design of ["qc-standard", "harbor"]) {
       await e.db.query(
         `INSERT INTO agency_design_system (agency_id, design_system_id) VALUES ($1, $2)
          ON CONFLICT (agency_id) DO UPDATE SET design_system_id = EXCLUDED.design_system_id`,
@@ -222,42 +222,44 @@ test('the manager start page lists the unit work by group, the cases waiting for
         [1280, 900],
         [390, 844],
       ]) {
-        await page.setViewportSize({width, height});
+        await page.setViewportSize({ width, height });
         await page.goto(`${BASE_URL}/#/`);
         await page.reload();
         await page.locator(`html[data-design-system="${design}"]`).waitFor();
         await page
-          .getByRole('heading', {name: 'More pages', exact: true})
+          .getByRole("heading", { name: "More pages", exact: true })
           .waitFor();
         // The headings come in the owner's order.
         const headings = await page
-          .getByRole('heading', {level: 2})
+          .getByRole("heading", { level: 2 })
           .allInnerTexts();
         const order = [
-          'Your next step',
-          'Unit work',
+          "Your next step",
+          "Unit work",
           `Waiting for ${reviewLower}`,
-          'More pages',
-        ].map(h => headings.indexOf(h));
+          "More pages",
+        ].map((h) => headings.indexOf(h));
         assert.ok(
           order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])),
-          `sections in order, found: ${headings.join(' | ')}`,
+          `sections in order, found: ${headings.join(" | ")}`,
         );
         await page
-          .getByText(`1 case is waiting for ${reviewLower}`, {exact: true})
+          .getByText(`1 case is waiting for ${reviewLower}`, { exact: true })
           .first()
           .waitFor();
 
-        const work = page.locator('section.workspace-panel', {
-          has: page.getByRole('heading', {name: 'Unit work', exact: true}),
+        const work = page.locator("section.workspace-panel", {
+          has: page.getByRole("heading", { name: "Unit work", exact: true }),
         });
         await work.waitFor();
-        await work.getByText('Open cases', {exact: true}).first().waitFor();
+        await work.getByText("Open cases", { exact: true }).first().waitFor();
         const open = 4 + unassigned.length;
         const tile = async (label: RegExp) =>
           (
-            await work.locator('.workspace-stat', {hasText: label}).innerText()
-          ).replace(/\s+/g, ' ');
+            await work
+              .locator(".workspace-stat", { hasText: label })
+              .innerText()
+          ).replace(/\s+/g, " ");
         // The open count adds up: the cases listed below plus the cases at review.
         assert.equal(
           await tile(/^Open cases/),
@@ -272,16 +274,18 @@ test('the manager start page lists the unit work by group, the cases waiting for
           new RegExp(`limit 1 of ${open} open cases$`),
         );
 
-        const free = work.getByRole('region', {
+        const free = work.getByRole("region", {
           name: `Unassigned (${unassigned.length} cases)`,
         });
-        const assigned = work.getByRole('region', {name: 'Assigned (2 cases)'});
-        const back = work.getByRole('region', {name: 'Returned (1 case)'});
+        const assigned = work.getByRole("region", {
+          name: "Assigned (2 cases)",
+        });
+        const back = work.getByRole("region", { name: "Returned (1 case)" });
         // The first five by due date, then the count of the rest.
         assert.deepEqual(
           await numbers(free),
           [...unassignedNumbers].reverse().slice(0, 5),
-          'unassigned cases: earliest due date first, five shown',
+          "unassigned cases: earliest due date first, five shown",
         );
         await free
           .getByText(`${unassigned.length - 5} more cases not shown.`, {
@@ -289,9 +293,9 @@ test('the manager start page lists the unit work by group, the cases waiting for
           })
           .waitFor();
         // A case no one holds shows no stage name; a case a reviewer holds does.
-        assert.equal(await free.locator('ul').getByText('Assigned').count(), 0);
+        assert.equal(await free.locator("ul").getByText("Assigned").count(), 0);
         assert.equal(
-          await assigned.locator('ul').getByText('Assigned').count(),
+          await assigned.locator("ul").getByText("Assigned").count(),
           2,
         );
         assert.deepEqual(await numbers(assigned), [
@@ -300,39 +304,39 @@ test('the manager start page lists the unit work by group, the cases waiting for
         ]);
         assert.deepEqual(await numbers(back), [await reviewNoOf(returnedId)]);
         await back
-          .getByText(`Supervisor comment: ${comment}`, {exact: true})
+          .getByText(`Supervisor comment: ${comment}`, { exact: true })
           .waitFor();
         assert.equal(
-          await work.getByText('Returned', {exact: true}).count(),
+          await work.getByText("Returned", { exact: true }).count(),
           1,
         );
         for (const n of otherNumbers)
           assert.equal(
             await page.getByText(n).count(),
             0,
-            'a case from another unit is not listed',
+            "a case from another unit is not listed",
           );
 
-        const waiting = page.locator('section.workspace-panel', {
-          has: page.getByRole('heading', {
+        const waiting = page.locator("section.workspace-panel", {
+          has: page.getByRole("heading", {
             name: `Waiting for ${reviewLower}`,
             exact: true,
           }),
         });
-        await waiting.getByText('1 case waiting', {exact: true}).waitFor();
+        await waiting.getByText("1 case waiting", { exact: true }).waitFor();
         assert.deepEqual(await numbers(waiting), [await reviewNoOf(waitingId)]);
         await waiting
-          .getByRole('button', {name: `Open ${reviewLower}`, exact: true})
+          .getByRole("button", { name: `Open ${reviewLower}`, exact: true })
           .waitFor();
         await page
-          .getByRole('button', {name: 'See all cases', exact: true})
+          .getByRole("button", { name: "See all cases", exact: true })
           .waitFor();
-        const more = page.getByRole('region', {name: 'More pages'});
-        await more.getByRole('link', {name: 'Unit workload'}).waitFor();
-        await more.getByRole('link', {name: 'Case board'}).waitFor();
+        const more = page.getByRole("region", { name: "More pages" });
+        await more.getByRole("link", { name: "Unit workload" }).waitFor();
+        await more.getByRole("link", { name: "Case board" }).waitFor();
         assert.equal(
           await page.evaluate(
-            'document.documentElement.scrollWidth <= innerWidth + 1',
+            "document.documentElement.scrollWidth <= innerWidth + 1",
           ),
           true,
           `no horizontal overflow at ${width}px in ${design}`,
@@ -349,23 +353,23 @@ test('the manager start page lists the unit work by group, the cases waiting for
       "UPDATE hitl_tasks SET status='decided' WHERE case_id=$1 AND gate_id='HG-3'",
       [waitingId],
     );
-    await page.setViewportSize({width: 1280, height: 900});
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.reload();
     await page
-      .getByText(`${unassigned.length} cases have no reviewer`, {exact: true})
+      .getByText(`${unassigned.length} cases have no reviewer`, { exact: true })
       .waitFor();
-    const nextStep = page.getByRole('region', {name: 'Your next step'});
+    const nextStep = page.getByRole("region", { name: "Your next step" });
     await nextStep
-      .getByRole('button', {name: 'Assign cases', exact: true})
+      .getByRole("button", { name: "Assign cases", exact: true })
       .waitFor();
     await page
-      .getByText('Nothing is waiting for you.', {exact: false})
+      .getByText("Nothing is waiting for you.", { exact: false })
       .waitFor();
 
     await page
-      .getByRole('button', {name: 'See all cases', exact: true})
+      .getByRole("button", { name: "See all cases", exact: true })
       .click();
-    await page.getByRole('heading', {name: 'Cases', exact: true}).waitFor();
+    await page.getByRole("heading", { name: "Cases", exact: true }).waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

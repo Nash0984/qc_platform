@@ -8,12 +8,12 @@
  * Data handled: the reason or note a staff member types for a settings or field mapping decision; it is returned, not stored here.
  * Access: none - pure function; the callers check permissions.
  */
-import {DomainError} from './errors.js';
+import { DomainError } from "./errors.js";
 
 export const validateText = (s: unknown, min: number, msg: string) => {
-  const t = String(s ?? '')
+  const t = String(s ?? "")
     .trim()
     .slice(0, 2000);
-  if (t.length < min) throw new DomainError('reason_required', msg, 400);
+  if (t.length < min) throw new DomainError("reason_required", msg, 400);
   return t;
 };

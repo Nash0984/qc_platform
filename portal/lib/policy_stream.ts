@@ -8,9 +8,9 @@
  * Data handled: questions, cited policy passages, and validated answers. No content logging or browser persistence.
  * Access: existing session cookie, CSRF and server authorization.
  */
-import {announceSignIn, ApiError, S} from './api';
-import {readPolicyEvents, type PolicyStreamData} from './policy_events';
-export type {PolicyStreamData} from './policy_events';
+import { announceSignIn, ApiError, S } from "./api";
+import { readPolicyEvents, type PolicyStreamData } from "./policy_events";
+export type { PolicyStreamData } from "./policy_events";
 
 /** Sources arrive first; checked answer text arrives progressively before its audit-linked final record. */
 export async function askPolicyStream(
@@ -18,14 +18,14 @@ export async function askPolicyStream(
   on: (event: string, data: PolicyStreamData) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const url = '/api/policy-chat/ask-stream';
+  const url = "/api/policy-chat/ask-stream";
   const response = await fetch(url, {
-    method: 'POST',
-    credentials: 'same-origin',
+    method: "POST",
+    credentials: "same-origin",
     signal,
     headers: {
-      'content-type': 'application/json',
-      ...(S.csrf ? {'x-csrf-token': S.csrf} : {}),
+      "content-type": "application/json",
+      ...(S.csrf ? { "x-csrf-token": S.csrf } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -38,13 +38,13 @@ export async function askPolicyStream(
     throw new ApiError(
       problem?.message?.trim()
         ? problem.message
-        : 'The policy chat did not answer. Try again.',
+        : "The policy chat did not answer. Try again.",
       response.status,
       problem?.error,
     );
   }
   await readPolicyEvents(response.body, (event, data) => {
-    if (event === 'problem' && data.status)
+    if (event === "problem" && data.status)
       announceSignIn(data.status, undefined, url);
     on(event, data);
   });

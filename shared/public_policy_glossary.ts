@@ -8,8 +8,8 @@
  * Data handled: the public product name, term keys, display terms, definitions, and official links.
  * Access: public. This contract does not accept source inventory records.
  */
-export const PUBLIC_POLICY_GLOSSARY_PATH = '/benefits-glossary';
-export const PUBLIC_POLICY_GLOSSARY_API = '/api/rules/public-glossary';
+export const PUBLIC_POLICY_GLOSSARY_PATH = "/benefits-glossary";
+export const PUBLIC_POLICY_GLOSSARY_API = "/api/rules/public-glossary";
 
 export interface PublicPolicyGlossary {
   brand: {
@@ -29,7 +29,7 @@ export interface PublicPolicyGlossary {
     key: string;
     term: string;
     definition: string;
-    sources: {label: string; url: string}[];
+    sources: { label: string; url: string }[];
     jurisdiction?: string;
     program?: string;
   }[];

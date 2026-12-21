@@ -8,14 +8,14 @@
  * Data handled: published tax-table values and cited source excerpts; no personal data.
  * Access: explicit rules-data generation run by a developer; never writes to an application database.
  */
-import {createHash} from 'node:crypto';
-import {readFileSync, writeFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 interface SourceYear {
   taxYear: number;
   investmentIncomeLimitDollars: number;
-  agiLimitDollars: {nonjoint: number[]; joint: number[]};
+  agiLimitDollars: { nonjoint: number[]; joint: number[] };
   maximumCreditDollars: number[];
   /** Where this year's values come from when it is not the tables page named in the batch source (a year published first in a Revenue Procedure). A year with its own source and no `approvedBy` is written as tier 2 with no sign-off, until a person checks it and adds `approvedBy`. */
   source?: {
@@ -38,7 +38,7 @@ interface SourceBatch {
       id: string;
       title: string;
       description: string;
-      unit: 'bool';
+      unit: "bool";
       expr: unknown;
       inputs: string[];
       notes: string;
@@ -49,18 +49,18 @@ interface SourceBatch {
 
 /** Sign-off text for the IRS table records: the owner approved them on this date (audit finding M2). */
 const APPROVAL = "Graham O'Neill, approved 2026-12-05";
-const root = resolve(import.meta.dirname, '..');
-const sourcePath = resolve(root, 'reference_data/federal-eitc-tables.json');
-const outputPath = resolve(root, 'settings/rules/federal-eitc.json');
-const source = JSON.parse(readFileSync(sourcePath, 'utf8')) as SourceBatch;
-const {source: citation} = source;
+const root = resolve(import.meta.dirname, "..");
+const sourcePath = resolve(root, "reference_data/federal-eitc-tables.json");
+const outputPath = resolve(root, "settings/rules/federal-eitc.json");
+const source = JSON.parse(readFileSync(sourcePath, "utf8")) as SourceBatch;
+const { source: citation } = source;
 
 if (
   !citation.years.length ||
-  new Set(citation.years.map(year => year.taxYear)).size !==
+  new Set(citation.years.map((year) => year.taxYear)).size !==
     citation.years.length
 )
-  throw new Error('EITC source years must be present and unique.');
+  throw new Error("EITC source years must be present and unique.");
 
 const cents = (dollars: number) => {
   const value = dollars * 100;
@@ -69,8 +69,8 @@ const cents = (dollars: number) => {
   return value;
 };
 
-const rules = citation.years.flatMap(year => {
-  const {taxYear} = year;
+const rules = citation.years.flatMap((year) => {
+  const { taxYear } = year;
   if (
     year.agiLimitDollars.nonjoint.length !== 4 ||
     year.agiLimitDollars.joint.length !== 4 ||
@@ -78,20 +78,20 @@ const rules = citation.years.flatMap(year => {
   )
     throw new Error(`Tax year ${taxYear} must cover 0, 1, 2 and 3+ children.`);
   const labels = [
-    'no qualifying children',
-    'one qualifying child',
-    'two qualifying children',
-    'three or more qualifying children',
+    "no qualifying children",
+    "one qualifying child",
+    "two qualifying children",
+    "three or more qualifying children",
   ];
   const agiExcerpt = labels
     .map(
       (label, index) =>
-        `${label}: $${year.agiLimitDollars.nonjoint[index].toLocaleString('en-US')} nonjoint ($${year.agiLimitDollars.joint[index].toLocaleString('en-US')} married filing jointly)`,
+        `${label}: $${year.agiLimitDollars.nonjoint[index].toLocaleString("en-US")} nonjoint ($${year.agiLimitDollars.joint[index].toLocaleString("en-US")} married filing jointly)`,
     )
-    .join('; ');
+    .join("; ");
   const creditExcerpt = year.maximumCreditDollars
-    .map(value => `$${value.toLocaleString('en-US')}`)
-    .join(', ');
+    .map((value) => `$${value.toLocaleString("en-US")}`)
+    .join(", ");
   const own = year.source;
   const unsigned = !!own && !own.approvedBy;
   const signer = own?.approvedBy ?? APPROVAL;
@@ -105,23 +105,23 @@ const rules = citation.years.flatMap(year => {
     citation: yearCitation,
     url: yearUrl,
     tier: unsigned ? (2 as const) : (0 as const),
-    ...(unsigned ? {} : {verifiedBy: signer}),
+    ...(unsigned ? {} : { verifiedBy: signer }),
     verifiedAt: yearRetrieved,
-    snippet: `Tax year ${taxYear} EITC table: maximum AGI—${agiExcerpt}; maximum investment income—$${year.investmentIncomeLimitDollars.toLocaleString('en-US')}; maximum credit by child count—${creditExcerpt}.`,
+    snippet: `Tax year ${taxYear} EITC table: maximum AGI—${agiExcerpt}; maximum investment income—$${year.investmentIncomeLimitDollars.toLocaleString("en-US")}; maximum credit by child count—${creditExcerpt}.`,
     governing: unsigned
       ? []
       : [
           {
             identity: `irs-eitc-table-ty${taxYear}`,
             citation: yearCitation,
-            documentType: 'table',
+            documentType: "table",
             url: yearUrl,
             readOnline: true,
             retrievedAt: yearRetrieved,
             reviewedBy: signer,
-            role: 'establishes_requirement' as const,
+            role: "establishes_requirement" as const,
             roleExplanation:
-              'The IRS table publishes the annual federal EITC income and investment limits.',
+              "The IRS table publishes the annual federal EITC income and investment limits.",
           },
         ],
   };
@@ -129,7 +129,7 @@ const rules = citation.years.flatMap(year => {
     from: `${taxYear}-01-01`,
     to: `${taxYear}-12-31`,
   };
-  const version = createHash('sha256')
+  const version = createHash("sha256")
     .update(
       JSON.stringify({
         citation: sourceId,
@@ -139,14 +139,14 @@ const rules = citation.years.flatMap(year => {
         maximumCreditDollars: year.maximumCreditDollars,
       }),
     )
-    .digest('hex');
+    .digest("hex");
   const origin = {
     repository: citation.repository,
     sourceId,
     locator: yearUrl,
     versionSha256: version,
     sourceTaxYear: taxYear,
-    effectiveDateBasis: 'source_tax_year' as const,
+    effectiveDateBasis: "source_tax_year" as const,
   };
   const table = (values: number[]) =>
     Object.fromEntries(values.map((value, index) => [index, cents(value)]));
@@ -154,13 +154,13 @@ const rules = citation.years.flatMap(year => {
     id: string,
     title: string,
     value: unknown,
-    unit: 'cents' | 'json',
+    unit: "cents" | "json",
     description: string,
   ) => ({
     id,
-    jurisdiction: 'US',
-    program: 'EITC',
-    kind: 'parameter',
+    jurisdiction: "US",
+    program: "EITC",
+    kind: "parameter",
     title,
     description,
     effective,
@@ -171,52 +171,52 @@ const rules = citation.years.flatMap(year => {
       snippet: `Tax year ${taxYear} EITC table values. All dollar thresholds are converted to whole cents; child-count tables use 0, 1, 2, and 3+ qualifying children.`,
     },
     origin,
-    status: 'active',
+    status: "active",
     notes: `Applies only to tax year ${taxYear}. This source version is kept separate from any dataset compilation or rule year.`,
   });
 
   return [
     parameter(
-      'federal.eitc.agi_limit.nonjoint',
+      "federal.eitc.agi_limit.nonjoint",
       `EITC maximum AGI for nonjoint filers, tax year ${taxYear}`,
       table(year.agiLimitDollars.nonjoint),
-      'json',
-      'Maximum annual adjusted gross income by qualifying-child count, in cents.',
+      "json",
+      "Maximum annual adjusted gross income by qualifying-child count, in cents.",
     ),
     parameter(
-      'federal.eitc.agi_limit.joint',
+      "federal.eitc.agi_limit.joint",
       `EITC maximum AGI for joint filers, tax year ${taxYear}`,
       table(year.agiLimitDollars.joint),
-      'json',
-      'Maximum annual adjusted gross income by qualifying-child count for married filing jointly, in cents.',
+      "json",
+      "Maximum annual adjusted gross income by qualifying-child count for married filing jointly, in cents.",
     ),
     parameter(
-      'federal.eitc.investment_income_limit',
+      "federal.eitc.investment_income_limit",
       `EITC investment income limit, tax year ${taxYear}`,
       cents(year.investmentIncomeLimitDollars),
-      'cents',
-      'Maximum investment income for the federal EITC, in cents.',
+      "cents",
+      "Maximum investment income for the federal EITC, in cents.",
     ),
     parameter(
-      'federal.eitc.maximum_credit',
+      "federal.eitc.maximum_credit",
       `EITC maximum credit by child count, tax year ${taxYear}`,
       table(year.maximumCreditDollars),
-      'json',
-      'Maximum federal EITC by qualifying-child count, in cents.',
+      "json",
+      "Maximum federal EITC by qualifying-child count, in cents.",
     ),
     {
       ...citation.incomeInvestmentScreen,
       title: `${citation.incomeInvestmentScreen.title}, tax year ${taxYear}`,
-      jurisdiction: 'US',
-      program: 'EITC',
-      kind: 'test',
+      jurisdiction: "US",
+      program: "EITC",
+      kind: "test",
       effective,
       source: {
         ...sourceCheck,
         snippet: `Tax year ${taxYear} EITC table values. This check covers only adjusted gross income and investment income limits.`,
       },
       origin,
-      status: 'active',
+      status: "active",
     },
   ];
 });
@@ -229,10 +229,10 @@ for (const rule of rules) {
     snippetHash?: string;
   };
   if (source.tier <= 1 && source.snippet && !source.snippetHash)
-    source.snippetHash = createHash('sha256')
-      .update(source.snippet, 'utf8')
-      .digest('hex');
+    source.snippetHash = createHash("sha256")
+      .update(source.snippet, "utf8")
+      .digest("hex");
 }
 
-writeFileSync(outputPath, `${JSON.stringify({rules}, null, 2)}\n`);
+writeFileSync(outputPath, `${JSON.stringify({ rules }, null, 2)}\n`);
 console.log(`Wrote ${rules.length} versioned EITC rules to ${outputPath}`);

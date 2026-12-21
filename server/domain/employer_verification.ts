@@ -9,41 +9,41 @@
  * Data handled: the consenting person's name, the kind of consent (use or disclose), its purpose and recipient, how and when it was given and runs out, the consent wording agreed to, the employer's name, the request wording, and the amount the employer gave. Kept by case id as plain text; protection is case checks, the audit log and the database.
  * Access: case visibility to read; `doc:verify` as a person to record anything. Works only while the agency has turned on consent-based verification. A consent with no end date given ends one year after the date given. A request to an employer needs an active consent to disclose that has not run out and that names that employer. Denials are audited.
  */
-import {createHash, randomUUID} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-import {z} from 'zod';
-import type {Db} from '../db/client.js';
-import {one, q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
-import type {Principal} from '../policy/permissions.js';
-import {DomainError} from './errors.js';
-import type {DocumentService} from './documents/service.js';
-import {sourcesDir, loadSourceManifest} from '../rules/sources.js';
+import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod";
+import type { Db } from "../db/client.js";
+import { one, q } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import type { Principal } from "../policy/permissions.js";
+import { DomainError } from "./errors.js";
+import type { DocumentService } from "./documents/service.js";
+import { sourcesDir, loadSourceManifest } from "../rules/sources.js";
 
-export type ConsentKind = 'use' | 'disclose';
+export type ConsentKind = "use" | "disclose";
 /** Manifest id of the stored Rev. Proc. 2013-14. */
-const REV_PROC = 'irs-rev-proc-2013-14';
+const REV_PROC = "irs-rev-proc-2013-14";
 let irsWording: Record<ConsentKind, string> | undefined;
 /** The IRS mandatory statements of Rev. Proc. 2013-14 section 5.04(1), word for word from the stored copy in settings/sources: (a), both paragraphs, for a consent to disclose and (c) for a consent to use. The copy's digest is checked against the manifest first. Read once. */
 export function irsConsentWording(): Record<ConsentKind, string> {
   if (irsWording) return irsWording;
-  const doc = loadSourceManifest().find(d => d.id === REV_PROC);
+  const doc = loadSourceManifest().find((d) => d.id === REV_PROC);
   if (!doc?.file)
     throw new Error(
       `${REV_PROC} is missing from settings/sources/manifest.json`,
     );
   const raw = readFileSync(join(sourcesDir(), doc.file));
-  if ('sha256:' + createHash('sha256').update(raw).digest('hex') !== doc.sha256)
+  if ("sha256:" + createHash("sha256").update(raw).digest("hex") !== doc.sha256)
     throw new Error(`settings/sources/${doc.file} does not match its digest`);
   const paras = raw
-    .toString('utf8')
+    .toString("utf8")
     .split(/\r?\n\s*\r?\n/)
-    .map(x => x.trim())
+    .map((x) => x.trim())
     .filter(Boolean);
-  const from = paras.findIndex(x =>
-    x.startsWith('.04 Requirements for every consent'),
+  const from = paras.findIndex((x) =>
+    x.startsWith(".04 Requirements for every consent"),
   );
   const file = doc.file;
   // The statements are the paragraphs between one lettered heading of 5.04(1) and the next.
@@ -52,9 +52,9 @@ export function irsConsentWording(): Record<ConsentKind, string> {
     const j = paras.findIndex((x, k) => k > i && x.startsWith(next));
     if (from < 0 || i < 0 || j < 0 || j - i < 2)
       throw new Error(`${file}: section 5.04(1)${head} was not found`);
-    return paras.slice(i + 1, j).join('\n\n');
+    return paras.slice(i + 1, j).join("\n\n");
   };
-  irsWording = {disclose: between('(a)', '(b)'), use: between('(c)', '(d)')};
+  irsWording = { disclose: between("(a)", "(b)"), use: between("(c)", "(d)") };
   return irsWording;
 }
 interface ConsentRow {
@@ -66,10 +66,10 @@ interface ConsentRow {
   purpose: string;
   recipient: string | null;
   wording: string;
-  method: 'written' | 'verbal' | 'electronic';
+  method: "written" | "verbal" | "electronic";
   given_on: Date;
   expires_on: Date;
-  status: 'active' | 'withdrawn';
+  status: "active" | "withdrawn";
   note: string | null;
   recorded_by: string;
   withdrawn_on: Date | null;
@@ -78,7 +78,7 @@ interface ConsentRow {
 }
 /** Names compared ignoring case and extra spaces. */
 const sameName = (a: string, b: string) => {
-  const n = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+  const n = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
   return n(a) === n(b);
 };
 
@@ -86,16 +86,16 @@ const Ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Consent = z
   .object({
     personName: z.string().trim().min(2).max(120),
-    kind: z.enum(['use', 'disclose']),
+    kind: z.enum(["use", "disclose"]),
     purpose: z.string().trim().min(3).max(500),
     recipient: z.string().trim().min(2).max(200).optional(),
-    method: z.enum(['written', 'verbal', 'electronic']),
+    method: z.enum(["written", "verbal", "electronic"]),
     givenOn: Ymd,
     expiresOn: Ymd.optional(),
     note: z.string().trim().max(500).optional(),
   })
   .strict();
-const Withdraw = z.object({note: z.string().trim().min(3).max(500)}).strict();
+const Withdraw = z.object({ note: z.string().trim().min(3).max(500) }).strict();
 const Draft = z
   .object({
     incomeId: z.string().min(1),
@@ -108,7 +108,7 @@ const Request = z
     incomeId: z.string().min(1),
     consentId: z.string().min(1),
     employerName: z.string().trim().min(2).max(120),
-    channel: z.enum(['mail', 'email', 'portal', 'phone']),
+    channel: z.enum(["mail", "email", "portal", "phone"]),
     sentOn: Ymd,
     letterBody: z.string().max(8000).optional(),
   })
@@ -122,8 +122,8 @@ const Response = z
   })
   .strict()
   .refine(
-    b => !b.noAnswer || b.amountCents === null || b.amountCents === undefined,
-    'A request with no answer cannot have an amount',
+    (b) => !b.noAnswer || b.amountCents === null || b.amountCents === undefined,
+    "A request with no answer cannot have an amount",
   );
 const ymd = (v: unknown) =>
   (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
@@ -147,19 +147,19 @@ export class EmployerVerificationService {
   ) {
     if (
       write &&
-      !(p.kind === 'human' && this.docs.policy.has(p, 'doc:verify'))
+      !(p.kind === "human" && this.docs.policy.has(p, "doc:verify"))
     ) {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
         action,
-        resourceType: 'employer_verification',
-        outcome: 'deny',
-        detail: {reason: 'requires doc:verify as a person'},
+        resourceType: "employer_verification",
+        outcome: "deny",
+        detail: { reason: "requires doc:verify as a person" },
       });
       throw new DomainError(
-        'forbidden',
-        'You do not have permission to do this (doc:verify)',
+        "forbidden",
+        "You do not have permission to do this (doc:verify)",
         403,
       );
     }
@@ -173,13 +173,13 @@ export class EmployerVerificationService {
       disclose_wording: string;
     }>(
       this.db,
-      'SELECT consent_verification_offered AS offered, consent_letter_wording AS wording, consent_use_wording AS use_wording, consent_disclose_wording AS disclose_wording FROM income_settings WHERE agency_id=$1',
+      "SELECT consent_verification_offered AS offered, consent_letter_wording AS wording, consent_use_wording AS use_wording, consent_disclose_wording AS disclose_wording FROM income_settings WHERE agency_id=$1",
       [this.t],
     );
   }
   /** The consent wording for each kind: the agency's own text, or the IRS mandatory statements when the agency has set none. */
   private consentWording(
-    s: {use_wording: string; disclose_wording: string} | null | undefined,
+    s: { use_wording: string; disclose_wording: string } | null | undefined,
   ): Record<ConsentKind, string> {
     const irs = irsConsentWording();
     return {
@@ -190,8 +190,8 @@ export class EmployerVerificationService {
   private async offered() {
     if (!(await this.settings())?.offered)
       throw new DomainError(
-        'not_offered',
-        'Your agency has not turned on consent-based employer verification. An agency administrator turns it on under Document checks.',
+        "not_offered",
+        "Your agency has not turned on consent-based employer verification. An agency administrator turns it on under Document checks.",
         409,
       );
   }
@@ -203,43 +203,43 @@ export class EmployerVerificationService {
   ) {
     const c = await one<ConsentRow>(
       this.db,
-      'SELECT * FROM income_consents WHERE id=$1 AND agency_id=$2 AND case_id=$3',
+      "SELECT * FROM income_consents WHERE id=$1 AND agency_id=$2 AND case_id=$3",
       [consentId, this.t, caseId],
     );
     if (!c)
-      throw new DomainError('not_found', 'Consent not found on this case', 404);
-    if (c.status !== 'active')
+      throw new DomainError("not_found", "Consent not found on this case", 404);
+    if (c.status !== "active")
       throw new DomainError(
-        'no_consent',
-        'That consent was withdrawn. Record a new consent before asking the employer.',
+        "no_consent",
+        "That consent was withdrawn. Record a new consent before asking the employer.",
         409,
       );
     if (ymd(c.expires_on) < this.today())
       throw new DomainError(
-        'no_consent',
-        'That consent has run out. Record a new consent before asking the employer.',
+        "no_consent",
+        "That consent has run out. Record a new consent before asking the employer.",
         409,
       );
-    if (c.kind !== 'disclose')
+    if (c.kind !== "disclose")
       throw new DomainError(
-        'no_consent',
-        'That consent only lets the agency use the information. Asking an employer gives information out, so record a consent to disclose that names the employer, then choose it here.',
+        "no_consent",
+        "That consent only lets the agency use the information. Asking an employer gives information out, so record a consent to disclose that names the employer, then choose it here.",
         409,
       );
-    if (!sameName(c.recipient ?? '', employerName))
+    if (!sameName(c.recipient ?? "", employerName))
       throw new DomainError(
-        'no_consent',
-        `That consent lets the agency give information to ${c.recipient ?? ''}, not to ${employerName.trim()}. Record a consent to disclose that names ${employerName.trim()}, then choose it here.`,
+        "no_consent",
+        `That consent lets the agency give information to ${c.recipient ?? ""}, not to ${employerName.trim()}. Record a consent to disclose that names ${employerName.trim()}, then choose it here.`,
         409,
       );
     return c;
   }
 
   async forCase(p: Principal, caseId: string) {
-    await this.need(p, caseId, 'employer.read', false);
+    await this.need(p, caseId, "employer.read", false);
     const consents = await q<ConsentRow>(
       this.db,
-      'SELECT * FROM income_consents WHERE agency_id=$1 AND case_id=$2 ORDER BY created_at',
+      "SELECT * FROM income_consents WHERE agency_id=$1 AND case_id=$2 ORDER BY created_at",
       [this.t, caseId],
     );
     const reqs = await q<{
@@ -249,10 +249,10 @@ export class EmployerVerificationService {
       income_id: string;
       consent_id: string;
       employer_name: string;
-      channel: 'mail' | 'email' | 'portal' | 'phone';
+      channel: "mail" | "email" | "portal" | "phone";
       letter_body: string | null;
       sent_on: Date;
-      status: 'sent' | 'answered' | 'no_answer';
+      status: "sent" | "answered" | "no_answer";
       answered_on: Date | null;
       response_amount_cents: number | null;
       response_note: string | null;
@@ -262,7 +262,7 @@ export class EmployerVerificationService {
       income_label: string;
     }>(
       this.db,
-      'SELECT r.*, s.label AS income_label FROM employer_requests r JOIN income_sources s ON s.id=r.income_id WHERE r.agency_id=$1 AND r.case_id=$2 ORDER BY r.created_at',
+      "SELECT r.*, s.label AS income_label FROM employer_requests r JOIN income_sources s ON s.id=r.income_id WHERE r.agency_id=$1 AND r.case_id=$2 ORDER BY r.created_at",
       [this.t, caseId],
     );
     const s = await this.settings();
@@ -270,7 +270,7 @@ export class EmployerVerificationService {
       offered: !!s?.offered,
       wordingSet: !!s?.wording?.trim(),
       consentWording: this.consentWording(s),
-      consents: consents.map(c => ({
+      consents: consents.map((c) => ({
         id: c.id,
         personName: c.person_name,
         kind: c.kind,
@@ -285,7 +285,7 @@ export class EmployerVerificationService {
         note: c.note,
         withdrawnOn: c.withdrawn_on ? ymd(c.withdrawn_on) : null,
       })),
-      requests: reqs.map(r => ({
+      requests: reqs.map((r) => ({
         id: r.id,
         incomeId: r.income_id,
         incomeLabel: r.income_label,
@@ -305,31 +305,31 @@ export class EmployerVerificationService {
     };
   }
   async recordConsent(p: Principal, caseId: string, input: unknown) {
-    await this.need(p, caseId, 'employer.consent', true);
+    await this.need(p, caseId, "employer.consent", true);
     await this.offered();
     const b = Consent.parse(input);
     if (b.givenOn > this.today())
       throw new DomainError(
-        'invalid',
-        'The date consent was given cannot be in the future',
+        "invalid",
+        "The date consent was given cannot be in the future",
         422,
       );
     if (b.expiresOn && b.expiresOn <= b.givenOn)
       throw new DomainError(
-        'invalid',
-        'The date consent runs out must be after the date it was given. Enter a later date, or leave it empty.',
+        "invalid",
+        "The date consent runs out must be after the date it was given. Enter a later date, or leave it empty.",
         422,
       );
-    if (b.kind === 'disclose' && !b.recipient)
+    if (b.kind === "disclose" && !b.recipient)
       throw new DomainError(
-        'invalid',
-        'Write who will get the information. A consent to disclose must name the recipient.',
+        "invalid",
+        "Write who will get the information. A consent to disclose must name the recipient.",
         422,
       );
-    if (b.kind === 'use' && b.recipient)
+    if (b.kind === "use" && b.recipient)
       throw new DomainError(
-        'invalid',
-        'A consent to use has no recipient. Leave the recipient empty, or choose a consent to disclose if the information goes to someone else.',
+        "invalid",
+        "A consent to use has no recipient. Leave the recipient empty, or choose a consent to disclose if the information goes to someone else.",
         422,
       );
     // The wording the person agreed to is copied onto the record, so a later change to the setting does not change it.
@@ -357,13 +357,13 @@ export class EmployerVerificationService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'employer.consent',
-      resourceType: 'income_consent',
+      action: "employer.consent",
+      resourceType: "income_consent",
       resourceId: id,
-      outcome: 'success',
-      detail: {caseId, kind: b.kind, method: b.method, givenOn: b.givenOn},
+      outcome: "success",
+      detail: { caseId, kind: b.kind, method: b.method, givenOn: b.givenOn },
     });
-    return {id};
+    return { id };
   }
   async withdrawConsent(
     p: Principal,
@@ -371,51 +371,51 @@ export class EmployerVerificationService {
     consentId: string,
     input: unknown,
   ) {
-    await this.need(p, caseId, 'employer.consent.withdraw', true);
+    await this.need(p, caseId, "employer.consent.withdraw", true);
     const b = Withdraw.parse(input);
-    const r = await one<{id: string}>(
+    const r = await one<{ id: string }>(
       this.db,
       "UPDATE income_consents SET status='withdrawn', withdrawn_on=$4, withdrawn_by=$5, note=COALESCE(note || ' | ', '') || $6 WHERE id=$1 AND agency_id=$2 AND case_id=$3 AND status='active' RETURNING id",
-      [consentId, this.t, caseId, this.today(), p.id, 'Withdrawn: ' + b.note],
+      [consentId, this.t, caseId, this.today(), p.id, "Withdrawn: " + b.note],
     );
     if (!r)
       throw new DomainError(
-        'not_found',
-        'No active consent with that id on this case',
+        "not_found",
+        "No active consent with that id on this case",
         404,
       );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'employer.consent.withdraw',
-      resourceType: 'income_consent',
+      action: "employer.consent.withdraw",
+      resourceType: "income_consent",
       resourceId: consentId,
-      outcome: 'success',
-      detail: {caseId},
+      outcome: "success",
+      detail: { caseId },
     });
   }
   /** The agency's request wording with the names filled in. The wording is the agency's; if it is empty there is nothing to draft from. Nothing is sent. */
   async draftLetter(p: Principal, caseId: string, input: unknown) {
-    await this.need(p, caseId, 'employer.draft', true);
+    await this.need(p, caseId, "employer.draft", true);
     await this.offered();
     const b = Draft.parse(input);
-    const wording: string = (await this.settings())?.wording ?? '';
+    const wording: string = (await this.settings())?.wording ?? "";
     if (!wording.trim())
       throw new DomainError(
-        'wording_missing',
-        'Enter the employer request wording under Document checks first. No wording is built in.',
+        "wording_missing",
+        "Enter the employer request wording under Document checks first. No wording is built in.",
         409,
       );
     const c = await this.activeConsent(caseId, b.consentId, b.employerName);
-    const line = await one<{label: string}>(
+    const line = await one<{ label: string }>(
       this.db,
-      'SELECT label FROM income_sources WHERE id=$1 AND agency_id=$2 AND case_id=$3',
+      "SELECT label FROM income_sources WHERE id=$1 AND agency_id=$2 AND case_id=$3",
       [b.incomeId, this.t, caseId],
     );
     if (!line)
       throw new DomainError(
-        'not_found',
-        'Income line not found on this case',
+        "not_found",
+        "Income line not found on this case",
         404,
       );
     const fill: Record<string, string> = {
@@ -433,31 +433,31 @@ export class EmployerVerificationService {
     };
   }
   async logRequest(p: Principal, caseId: string, input: unknown) {
-    await this.need(p, caseId, 'employer.request', true);
+    await this.need(p, caseId, "employer.request", true);
     await this.offered();
     const b = Request.parse(input);
     await this.activeConsent(caseId, b.consentId, b.employerName);
     if (
-      !(await one<{x: number}>(
+      !(await one<{ x: number }>(
         this.db,
-        'SELECT 1 AS x FROM income_sources WHERE id=$1 AND agency_id=$2 AND case_id=$3',
+        "SELECT 1 AS x FROM income_sources WHERE id=$1 AND agency_id=$2 AND case_id=$3",
         [b.incomeId, this.t, caseId],
       ))
     )
       throw new DomainError(
-        'not_found',
-        'Income line not found on this case',
+        "not_found",
+        "Income line not found on this case",
         404,
       );
     if (b.sentOn > this.today())
       throw new DomainError(
-        'invalid',
-        'The date sent cannot be in the future',
+        "invalid",
+        "The date sent cannot be in the future",
         422,
       );
     const id = randomUUID();
     await this.db.query(
-      'INSERT INTO employer_requests (id,agency_id,case_id,income_id,consent_id,employer_name,channel,letter_body,sent_on,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      "INSERT INTO employer_requests (id,agency_id,case_id,income_id,consent_id,employer_name,channel,letter_body,sent_on,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
       [
         id,
         this.t,
@@ -474,13 +474,13 @@ export class EmployerVerificationService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'employer.request',
-      resourceType: 'employer_request',
+      action: "employer.request",
+      resourceType: "employer_request",
       resourceId: id,
-      outcome: 'success',
-      detail: {caseId, channel: b.channel, sentOn: b.sentOn},
+      outcome: "success",
+      detail: { caseId, channel: b.channel, sentOn: b.sentOn },
     });
-    return {id};
+    return { id };
   }
   /** Log the employer's answer. An answer with an amount is also kept as an employer-or-payroll verification, so it feeds the income flags. */
   async recordResponse(
@@ -489,12 +489,12 @@ export class EmployerVerificationService {
     requestId: string,
     input: unknown,
   ) {
-    await this.need(p, caseId, 'employer.response', true);
+    await this.need(p, caseId, "employer.response", true);
     const b = Response.parse(input);
     if (b.answeredOn > this.today())
       throw new DomainError(
-        'invalid',
-        'The date of the answer cannot be in the future',
+        "invalid",
+        "The date of the answer cannot be in the future",
         422,
       );
     const r = await one<{
@@ -504,10 +504,10 @@ export class EmployerVerificationService {
       income_id: string;
       consent_id: string;
       employer_name: string;
-      channel: 'mail' | 'email' | 'portal' | 'phone';
+      channel: "mail" | "email" | "portal" | "phone";
       letter_body: string | null;
       sent_on: Date;
-      status: 'sent' | 'answered' | 'no_answer';
+      status: "sent" | "answered" | "no_answer";
       answered_on: Date | null;
       response_amount_cents: number | null;
       response_note: string | null;
@@ -516,15 +516,15 @@ export class EmployerVerificationService {
       created_at: Date;
     }>(
       this.db,
-      'SELECT * FROM employer_requests WHERE id=$1 AND agency_id=$2 AND case_id=$3',
+      "SELECT * FROM employer_requests WHERE id=$1 AND agency_id=$2 AND case_id=$3",
       [requestId, this.t, caseId],
     );
     if (!r)
-      throw new DomainError('not_found', 'Request not found on this case', 404);
-    if (r.status !== 'sent')
+      throw new DomainError("not_found", "Request not found on this case", 404);
+    if (r.status !== "sent")
       throw new DomainError(
-        'already_answered',
-        'This request already has an answer logged',
+        "already_answered",
+        "This request already has an answer logged",
         409,
       );
     if (
@@ -533,16 +533,16 @@ export class EmployerVerificationService {
       !b.note
     )
       throw new DomainError(
-        'invalid',
-        'Enter the amount the employer gave, a note, or mark that there was no answer',
+        "invalid",
+        "Enter the amount the employer gave, a note, or mark that there was no answer",
         422,
       );
-    await this.db.transaction(async tx => {
+    await this.db.transaction(async (tx) => {
       await tx.query(
-        'UPDATE employer_requests SET status=$2, answered_on=$3, response_amount_cents=$4, response_note=$5, answered_by=$6 WHERE id=$1',
+        "UPDATE employer_requests SET status=$2, answered_on=$3, response_amount_cents=$4, response_note=$5, answered_by=$6 WHERE id=$1",
         [
           requestId,
-          b.noAnswer ? 'no_answer' : 'answered',
+          b.noAnswer ? "no_answer" : "answered",
           b.answeredOn,
           b.amountCents ?? null,
           b.note ?? null,
@@ -558,7 +558,7 @@ export class EmployerVerificationService {
             r.income_id,
             b.answeredOn,
             b.amountCents,
-            'From the employer request to ' + r.employer_name,
+            "From the employer request to " + r.employer_name,
             p.id,
           ],
         );
@@ -566,10 +566,10 @@ export class EmployerVerificationService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: 'employer.response',
-      resourceType: 'employer_request',
+      action: "employer.response",
+      resourceType: "employer_request",
       resourceId: requestId,
-      outcome: 'success',
+      outcome: "success",
       detail: {
         caseId,
         noAnswer: b.noAnswer,

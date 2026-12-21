@@ -15,7 +15,7 @@ export interface FlagInput {
   frozenNote?: string;
 }
 export interface WorkerFlag {
-  code: 'dormant_ebt' | 'frozen_decision';
+  code: "dormant_ebt" | "frozen_decision";
   text: string;
 }
 
@@ -40,16 +40,16 @@ export function workerFlags(
     const idle = days(face.ebtLastUsed, today);
     if (idle > dormantEbtDays)
       out.push({
-        code: 'dormant_ebt',
+        code: "dormant_ebt",
         text: `The EBT account has not been used for ${idle} days (the State's limit is ${dormantEbtDays}).`,
       });
   }
   if (face.decisionFrozen)
     out.push({
-      code: 'frozen_decision',
+      code: "frozen_decision",
       text: face.frozenNote
         ? `The decision on this case is frozen: ${face.frozenNote}`
-        : 'The decision on this case is frozen.',
+        : "The decision on this case is frozen.",
     });
   return out;
 }

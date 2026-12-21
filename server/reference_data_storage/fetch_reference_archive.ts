@@ -9,14 +9,14 @@
  * Data handled: reads the archive object (public policy sources and research files); the bucket credentials come from the environment and are never logged or returned.
  * Access: none - the server calls it at start-up. It only reads from the bucket (one GET); it never writes, lists or deletes.
  */
-import {createHash} from 'node:crypto';
-import {createWriteStream} from 'node:fs';
-import {rm} from 'node:fs/promises';
-import {Readable, Transform} from 'node:stream';
-import {pipeline} from 'node:stream/promises';
-import {AwsClient} from 'aws4fetch';
-import {DomainError} from '../domain/errors.js';
-import {guardFetch} from '../outbound.js';
+import { createHash } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { rm } from "node:fs/promises";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { AwsClient } from "aws4fetch";
+import { DomainError } from "../domain/errors.js";
+import { guardFetch } from "../outbound.js";
 
 /** What the server needs to read one bucket. The names of the environment values are the ones the AWS SDKs read, which Neon sets for a branch. */
 export interface BucketAccess {
@@ -28,10 +28,10 @@ export interface BucketAccess {
 }
 
 const ENV_NAMES = [
-  'AWS_ENDPOINT_URL_S3',
-  'AWS_REGION',
-  'AWS_ACCESS_KEY_ID',
-  'AWS_SECRET_ACCESS_KEY',
+  "AWS_ENDPOINT_URL_S3",
+  "AWS_REGION",
+  "AWS_ACCESS_KEY_ID",
+  "AWS_SECRET_ACCESS_KEY",
 ] as const;
 
 /** Reads the bucket credentials from the environment. Names every missing value at once and never prints a value. */
@@ -39,11 +39,11 @@ export function bucketAccessFromEnv(
   env: NodeJS.ProcessEnv,
   bucket: string,
 ): BucketAccess {
-  const missing = ENV_NAMES.filter(name => !env[name]);
+  const missing = ENV_NAMES.filter((name) => !env[name]);
   if (missing.length)
     throw new DomainError(
-      'reference_bucket_credentials_missing',
-      `Set ${missing.join(', ')} to read the reference data bucket.`,
+      "reference_bucket_credentials_missing",
+      `Set ${missing.join(", ")} to read the reference data bucket.`,
       500,
     );
   return {
@@ -57,9 +57,9 @@ export function bucketAccessFromEnv(
 
 /** The object address in path style, which Neon object storage requires: endpoint, bucket, then the key with each part escaped. */
 export function objectUrl(access: BucketAccess, objectKey: string): string {
-  const key = objectKey.split('/').map(encodeURIComponent).join('/');
+  const key = objectKey.split("/").map(encodeURIComponent).join("/");
   let endpoint = access.endpoint;
-  while (endpoint.endsWith('/')) endpoint = endpoint.slice(0, -1);
+  while (endpoint.endsWith("/")) endpoint = endpoint.slice(0, -1);
   return `${endpoint}/${encodeURIComponent(access.bucket)}/${key}`;
 }
 
@@ -67,7 +67,7 @@ export interface FetchArchiveOptions {
   access: BucketAccess;
   objectKey: string;
   /** The size and SHA-256 the archive must have, from the manifest. */
-  expected: {bytes: number; sha256: string};
+  expected: { bytes: number; sha256: string };
   /** Where to write the archive. A file that fails the check is deleted. */
   destFile: string;
   /** The deployment's `outboundHosts` list (X-21.1). The bucket host must be on it. */
@@ -82,29 +82,29 @@ export interface FetchArchiveOptions {
 export async function fetchReferenceArchive(
   options: FetchArchiveOptions,
 ): Promise<void> {
-  const {access, objectKey, expected, destFile, outboundHosts, timeoutMs} =
+  const { access, objectKey, expected, destFile, outboundHosts, timeoutMs } =
     options;
   const client = new AwsClient({
     accessKeyId: access.accessKeyId,
     secretAccessKey: access.secretAccessKey,
     region: access.region,
-    service: 's3',
+    service: "s3",
   });
   const guarded = guardFetch(outboundHosts, options.fetchImpl ?? fetch);
   const signed = await client.sign(objectUrl(access, objectKey), {
-    method: 'GET',
+    method: "GET",
     signal: AbortSignal.timeout(timeoutMs),
   });
   const response = await guarded(signed);
   if (!response.ok || !response.body) {
     throw new DomainError(
-      'reference_archive_unavailable',
+      "reference_archive_unavailable",
       `The bucket answered ${response.status} for ${objectKey}. Check the bucket name, the object key and the credentials.`,
       502,
     );
   }
 
-  const hash = createHash('sha256');
+  const hash = createHash("sha256");
   let bytes = 0;
   const count = new Transform({
     transform(chunk: Buffer, _encoding, done) {
@@ -113,7 +113,7 @@ export async function fetchReferenceArchive(
       if (bytes > expected.bytes)
         return done(
           new DomainError(
-            'reference_archive_mismatch',
+            "reference_archive_mismatch",
             `The archive ${objectKey} is larger than the manifest says (${expected.bytes} bytes). The download was stopped and the file deleted.`,
             502,
           ),
@@ -129,13 +129,13 @@ export async function fetchReferenceArchive(
       createWriteStream(destFile),
     );
   } catch (e) {
-    await rm(destFile, {force: true});
+    await rm(destFile, { force: true });
     throw e;
   }
-  if (bytes !== expected.bytes || hash.digest('hex') !== expected.sha256) {
-    await rm(destFile, {force: true});
+  if (bytes !== expected.bytes || hash.digest("hex") !== expected.sha256) {
+    await rm(destFile, { force: true });
     throw new DomainError(
-      'reference_archive_mismatch',
+      "reference_archive_mismatch",
       `The archive ${objectKey} does not match the manifest (size or SHA-256). It was deleted. Rebuild the manifest or upload the archive again.`,
       502,
     );

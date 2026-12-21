@@ -20,8 +20,8 @@ export interface Interval {
 /** Wilson score interval for k of n (z = 1.96, 95 percent). With n = 0 every figure is null: no data is never a zero. */
 export function wilson(k: number, n: number, z = 1.96): Interval {
   if (!Number.isInteger(k) || !Number.isInteger(n) || n < 0 || k < 0 || k > n)
-    throw new RangeError('wilson needs 0 <= k <= n, both whole numbers');
-  if (n === 0) return {estimate: null, low: null, high: null, n: 0};
+    throw new RangeError("wilson needs 0 <= k <= n, both whole numbers");
+  if (n === 0) return { estimate: null, low: null, high: null, n: 0 };
   const p = k / n;
   const z2 = z * z;
   const centre = (p + z2 / (2 * n)) / (1 + z2 / n);

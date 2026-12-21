@@ -9,8 +9,8 @@
  * Data handled: counts and rates handed in by the page; no household or worker detail. Nothing is stored.
  * Access: none - it shows what the caller already read.
  */
-import {useId, type ReactNode} from 'react';
-import {Disclosure} from '@/components/app/bits';
+import { useId, type ReactNode } from "react";
+import { Disclosure } from "@/components/app/bits";
 import {
   Table,
   TableBody,
@@ -18,7 +18,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 
 /** The rows of a chart's table: the header cells, then one array of cells for each row. */
 export interface ChartTable {
@@ -68,13 +68,13 @@ export function ChartFigure({
         <Table aria-label={`${title}, as a table`}>
           <TableHeader>
             <TableRow>
-              {table.head.map(h => (
+              {table.head.map((h) => (
                 <TableHead key={h}>{h}</TableHead>
               ))}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {table.rows.map(cells => (
+            {table.rows.map((cells) => (
               <TableRow key={cells[0]}>
                 {cells.map((c, i) => (
                   <TableCell key={table.head[i]}>{c}</TableCell>

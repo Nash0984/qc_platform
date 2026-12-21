@@ -9,11 +9,11 @@
  * Data handled: isolated test cases and accounts only; nothing leaves the process.
  * Access: each reviewer signs in with an individual generated password and passkey; the supervisor spreads the cases.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {apiEnv, BASE_URL, enrollPasskey} from './support.js';
-import {createTestActor} from './actor_fixture.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { apiEnv, BASE_URL, enrollPasskey } from "./support.js";
+import { createTestActor } from "./actor_fixture.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 
 // Spec figures (DB-1, DQ-6), stated here as the fixed inputs of the test.
 const ACTIVE_PER_YEAR = 1140,
@@ -29,14 +29,14 @@ interface Jar {
   ip: string;
 }
 
-test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every call in a paced window succeeds and each reviewer sees exactly their own cases', async t => {
-  assert.equal(MONTHLY, 160, '95 active and 65 negative reviews a month');
+test("DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every call in a paced window succeeds and each reviewer sees exactly their own cases", async (t) => {
+  assert.equal(MONTHLY, 160, "95 active and 65 negative reviews a month");
   const CASES = MONTHLY * 2,
     USERS = SPEC_USERS * 2;
   assert.equal(CASES, 320);
   assert.equal(USERS, 80);
   const w = await apiEnv();
-  const scenario = await createCaseEligibilityScenario(w, {caseCount: CASES});
+  const scenario = await createCaseEligibilityScenario(w, { caseCount: CASES });
   const supervisorId = scenario.ids.supervisor;
   const sup = await w.auth.principalOf(supervisorId, 2, new Date());
   assert.equal(
@@ -52,24 +52,24 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
     body?: unknown,
   ) => {
     const r = await w.app.inject({
-      method: method as 'GET',
+      method: method as "GET",
       url,
       remoteAddress: jar.ip,
       payload: body as object,
       headers: {
-        ...(jar.cookie ? {cookie: jar.cookie} : {}),
-        ...(jar.csrf && method !== 'GET' ? {'x-csrf-token': jar.csrf} : {}),
+        ...(jar.cookie ? { cookie: jar.cookie } : {}),
+        ...(jar.csrf && method !== "GET" ? { "x-csrf-token": jar.csrf } : {}),
       },
     });
-    const sc = r.headers['set-cookie'];
-    if (sc) jar.cookie = String(Array.isArray(sc) ? sc[0] : sc).split(';')[0];
+    const sc = r.headers["set-cookie"];
+    if (sc) jar.cookie = String(Array.isArray(sc) ? sc[0] : sc).split(";")[0];
     let json = null;
     try {
       json = r.json();
     } catch {
       /* not json */
     }
-    return {status: r.statusCode, json};
+    return { status: r.statusCode, json };
   };
   const jars: Jar[] = [];
   const userIds: string[] = [];
@@ -78,13 +78,13 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
     const actor = await createTestActor(w, {
       email,
       name: `Load User ${i}`,
-      roles: ['qc_reviewer'],
-      office: 'Load',
+      roles: ["qc_reviewer"],
+      office: "Load",
       supervisorId,
     });
     userIds.push(actor.id);
-    const jar: Jar = {ip: `10.1.${Math.floor(i / 250)}.${(i % 250) + 1}`};
-    const l = await call(jar, 'POST', '/api/auth/login', {
+    const jar: Jar = { ip: `10.1.${Math.floor(i / 250)}.${(i % 250) + 1}` };
+    const l = await call(jar, "POST", "/api/auth/login", {
       email: actor.email,
       password: actor.password,
     });
@@ -94,7 +94,7 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
     jars.push(jar);
   }
   // The supervisor gives each reviewer a share of the cases.
-  const caseIds = (await w.svc.list(sup)).map(c => c.id);
+  const caseIds = (await w.svc.list(sup)).map((c) => c.id);
   const mine: string[][] = userIds.map(() => []);
   for (let i = 0; i < caseIds.length; i++) {
     const u = i % USERS;
@@ -102,17 +102,17 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
       sup,
       caseIds[i],
       userIds[u],
-      'Load test: spread the cases',
+      "Load test: spread the cases",
     );
     mine[u].push(caseIds[i]);
   }
-  assert.ok(mine.every(m => m.length === CASES / USERS));
+  assert.ok(mine.every((m) => m.length === CASES / USERS));
 
   // Paced work, as in scripts/load_test.ts but for a shorter window: each reviewer lists, opens a case, waits, and repeats.
   // Start times and waits are fixed so the run repeats: reviewer u starts u x 25 ms in and waits 500 to 1,700 ms between actions.
-  const ms: Record<string, number[]> = {list: [], open: []};
+  const ms: Record<string, number[]> = { list: [], open: [] };
   const failed: string[] = [];
-  const sleep = (n: number) => new Promise(r => setTimeout(r, n));
+  const sleep = (n: number) => new Promise((r) => setTimeout(r, n));
   const end = performance.now() + WINDOW_MS;
   await Promise.all(
     jars.map(async (jar, u) => {
@@ -120,11 +120,11 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
       let k = 0;
       do {
         let started = performance.now();
-        const l = await call(jar, 'GET', '/api/cases');
+        const l = await call(jar, "GET", "/api/cases");
         ms.list.push(performance.now() - started);
         const seen =
           l.status === 200
-            ? (l.json as {id: string}[]).map(c => c.id).sort()
+            ? (l.json as { id: string }[]).map((c) => c.id).sort()
             : [];
         if (l.status !== 200 || seen.join() !== [...mine[u]].sort().join())
           failed.push(
@@ -132,7 +132,7 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
           );
         const id = mine[u][k++ % mine[u].length];
         started = performance.now();
-        const o = await call(jar, 'GET', `/api/cases/${id}`);
+        const o = await call(jar, "GET", `/api/cases/${id}`);
         ms.open.push(performance.now() - started);
         if (o.status !== 200 || o.json.summary.id !== id)
           failed.push(`open ${id}: ${o.status}`);
@@ -143,11 +143,11 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
   assert.deepEqual(
     failed,
     [],
-    'no call failed and each reviewer saw exactly their own cases',
+    "no call failed and each reviewer saw exactly their own cases",
   );
   assert.ok(
     ms.list.length >= USERS,
-    'every reviewer got through at least once',
+    "every reviewer got through at least once",
   );
   assert.equal(ms.open.length, ms.list.length);
   const p95 = (a: number[]) =>

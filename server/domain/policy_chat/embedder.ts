@@ -9,9 +9,9 @@
  * Data handled: policy text and staff questions are sent to the server at policyChat.search.baseUrl; its host must be on outboundHosts, this machine (localhost) included, and every call goes through the outbound guard (X-21.1). The key comes from POLICY_SEARCH_API_KEY.
  * Access: none - the caller decides what is sent.
  */
-import {z} from 'zod';
-import {guardFetch} from '../../outbound.js';
-import {DomainError} from '../errors.js';
+import { z } from "zod";
+import { guardFetch } from "../../outbound.js";
+import { DomainError } from "../errors.js";
 
 /** Makes one embedding per text, each with exactly `dimensions` numbers. */
 export interface Embedder {
@@ -25,19 +25,19 @@ export interface Embedder {
 export class EmbeddingError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
-    this.name = 'EmbeddingError';
+    this.name = "EmbeddingError";
   }
 }
 
 /** The environment variable that holds the embedding server's key; a local server may need none. */
-export const POLICY_SEARCH_KEY_NAME = 'POLICY_SEARCH_API_KEY';
+export const POLICY_SEARCH_KEY_NAME = "POLICY_SEARCH_API_KEY";
 
 /** Texts sent in one request. The API allows up to 2,048 inputs and 300,000 tokens per request; 32 sections of at most 1,500 tokens stay far below both. */
 const BATCH = 32;
 
 const reply = z.object({
   data: z.array(
-    z.object({index: z.number().int(), embedding: z.array(z.number())}),
+    z.object({ index: z.number().int(), embedding: z.array(z.number()) }),
   ),
 });
 
@@ -53,22 +53,22 @@ export function httpEmbedder(o: {
   const send = guardFetch(o.outboundHosts, o.fetchImpl ?? fetch);
   // A base ending in "/v1" or "/v1/" both give ".../v1/embeddings".
   const url = new URL(
-    'embeddings',
-    o.baseUrl.endsWith('/') ? o.baseUrl : `${o.baseUrl}/`,
+    "embeddings",
+    o.baseUrl.endsWith("/") ? o.baseUrl : `${o.baseUrl}/`,
   ).toString();
   const one = async (batch: readonly string[]): Promise<number[][]> => {
     let res: Response;
     try {
       res = await send(url, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'content-type': 'application/json',
-          ...(o.apiKey ? {authorization: `Bearer ${o.apiKey}`} : {}),
+          "content-type": "application/json",
+          ...(o.apiKey ? { authorization: `Bearer ${o.apiKey}` } : {}),
         },
         body: JSON.stringify({
           model: o.model,
           input: batch,
-          encoding_format: 'float',
+          encoding_format: "float",
         }),
       });
     } catch (e) {
@@ -76,7 +76,7 @@ export function httpEmbedder(o: {
       if (e instanceof DomainError) throw e;
       throw new EmbeddingError(
         `The embedding server at ${new URL(url).host} could not be reached.`,
-        {cause: e},
+        { cause: e },
       );
     }
     if (!res.ok)
@@ -98,19 +98,19 @@ export function httpEmbedder(o: {
     const ordered = [...parsed.data.data].sort((a, b) => a.index - b.index);
     // Each text must get exactly one answer: indexes 0 to n-1, none missing or repeated.
     if (ordered.some((d, i) => d.index !== i)) throw unknownShape;
-    const wrong = ordered.find(d => d.embedding.length !== o.dimensions);
+    const wrong = ordered.find((d) => d.embedding.length !== o.dimensions);
     if (wrong)
       throw new EmbeddingError(
         `Model ${o.model} made embeddings of ${wrong.embedding.length} numbers; the policy_chunks.embedding column holds ${o.dimensions}. Pick a model that makes ${o.dimensions}.`,
       );
-    return ordered.map(d => d.embedding);
+    return ordered.map((d) => d.embedding);
   };
   return {
     id: o.model,
     dimensions: o.dimensions,
-    embed: async texts => {
+    embed: async (texts) => {
       const batches = Array.from(
-        {length: Math.ceil(texts.length / BATCH)},
+        { length: Math.ceil(texts.length / BATCH) },
         (_, i) => texts.slice(i * BATCH, (i + 1) * BATCH),
       );
       const out: number[][] = [];

@@ -1,5 +1,5 @@
 ---
-description: 'How qc-platform runs on Railway: the Docker image, railway.json config-as-code, environment variables, observability, and custom domain cutover for qc.appliedpolicysystems.com.'
+description: "How qc-platform runs on Railway: the Docker image, railway.json config-as-code, environment variables, observability, and custom domain cutover for qc.appliedpolicysystems.com."
 ---
 
 # Running on Railway

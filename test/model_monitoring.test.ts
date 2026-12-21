@@ -9,62 +9,62 @@
  * Data handled: demo-agency cases and test users; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
-import {setTimeout} from 'node:timers/promises';
-import {apiEnv} from './support.js';
-import {createTestActor} from './actor_fixture.js';
-import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
-import {AlertService} from '../server/domain/alerts.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { setTimeout } from "node:timers/promises";
+import { apiEnv } from "./support.js";
+import { createTestActor } from "./actor_fixture.js";
+import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import { SecondLookSettingsService } from "../server/domain/second_look_settings.js";
+import { AlertService } from "../server/domain/alerts.js";
 import {
   ModelMonitoringService,
   classifyMonth,
-} from '../server/domain/model_monitoring.js';
-import {insertEvidence} from './second_look_evidence_fixture.js';
+} from "../server/domain/model_monitoring.js";
+import { insertEvidence } from "./second_look_evidence_fixture.js";
 
-const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
+const FILE = "blended_delivery_Delaware_2022_2024_budget05.csv";
 
-test('classifyMonth: thin, ok, warning and alert', () => {
-  assert.equal(classifyMonth(5, 10, 0.5).level, 'thin');
-  assert.equal(classifyMonth(20, 40, 0.5).level, 'ok');
-  assert.equal(classifyMonth(14, 40, 0.5).level, 'warning');
-  assert.equal(classifyMonth(4, 40, 0.5).level, 'alert');
+test("classifyMonth: thin, ok, warning and alert", () => {
+  assert.equal(classifyMonth(5, 10, 0.5).level, "thin");
+  assert.equal(classifyMonth(20, 40, 0.5).level, "ok");
+  assert.equal(classifyMonth(14, 40, 0.5).level, "warning");
+  assert.equal(classifyMonth(4, 40, 0.5).level, "alert");
 });
 
-test('a bad month raises one alert for QA leads; a thin month is never judged; no permission is refused', async () => {
+test("a bad month raises one alert for QA leads; a thin month is never judged; no permission is refused", async () => {
   const e = await apiEnv();
-  const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
+  const scenario = await createCaseEligibilityScenario(e, { caseCount: 1 });
   const agency = e.cfg.agencyId;
   const caseId = scenario.caseIds[0];
-  const mk = (role: 'system_admin' | 'qc_director') =>
-    createTestActor(e, {name: `Test ${role}`, roles: [role]}).then(
-      actor => actor.principal,
+  const mk = (role: "system_admin" | "qc_director") =>
+    createTestActor(e, { name: `Test ${role}`, roles: [role] }).then(
+      (actor) => actor.principal,
     );
-  const admin = await mk('system_admin'),
-    director = await mk('qc_director');
+  const admin = await mk("system_admin"),
+    director = await mk("qc_director");
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
-  const {id} = await settings.propose(admin, {
+  const { id } = await settings.propose(admin, {
     enabled: true,
     listFile: FILE,
-    roles: 'core',
-    reason: 'Turn the screen on for the pilot',
-    evidenceId: await insertEvidence(e.db, agency, FILE, 'core', admin.id),
+    roles: "core",
+    reason: "Turn the screen on for the pilot",
+    evidenceId: await insertEvidence(e.db, agency, FILE, "core", admin.id),
   });
   await settings.decide(director, id, {
     approve: true,
-    note: 'Approved for the pilot',
+    note: "Approved for the pilot",
   });
 
   const sha = (
-    await e.db.query<{rules_sha256: string}>(
-      'SELECT rules_sha256 FROM second_look_evidence LIMIT 1',
+    await e.db.query<{ rules_sha256: string }>(
+      "SELECT rules_sha256 FROM second_look_evidence LIMIT 1",
     )
   ).rows[0].rules_sha256;
   const t = (
-    await e.db.query<{office: string; data: string; due_date: unknown}>(
-      'SELECT office, data, due_date FROM cases WHERE id=$1',
+    await e.db.query<{ office: string; data: string; due_date: unknown }>(
+      "SELECT office, data, due_date FROM cases WHERE id=$1",
       [caseId],
     )
   ).rows[0];
@@ -77,18 +77,18 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
   ) => {
     const run = randomUUID();
     await e.db.query(
-      'INSERT INTO second_look_runs (id,agency_id,sample_month,model_id,model_version,list_file,list_sha256,budget,roles,comparison_seed,n_cases,n_flagged,n_not_flagged,n_unavailable,n_comparison,run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,0,0,0,$13)',
+      "INSERT INTO second_look_runs (id,agency_id,sample_month,model_id,model_version,list_file,list_sha256,budget,roles,comparison_seed,n_cases,n_flagged,n_not_flagged,n_unavailable,n_comparison,run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,0,0,0,$13)",
       [
         run,
         agency,
         month,
-        'm',
-        '1',
+        "m",
+        "1",
         FILE,
         list,
-        '05',
-        'core',
-        's',
+        "05",
+        "core",
+        "s",
         judged,
         judged,
         admin.id,
@@ -124,7 +124,7 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
           agency,
           i < errors ? 4 : 1,
           i < errors ? 30000 : 0,
-          'a'.repeat(64),
+          "a".repeat(64),
         ],
       );
       await e.db.query(
@@ -139,56 +139,56 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
     }
   };
   // Cases scored by another file under the same name do not count.
-  await seed('2026-07', 30, 30, 'b'.repeat(64));
-  await seed('2026-08', 40, 6);
-  await seed('2026-09', 5, 0);
+  await seed("2026-07", 30, 30, "b".repeat(64));
+  await seed("2026-08", 40, 6);
+  await seed("2026-09", 5, 0);
 
   const alerts = new AlertService(e.db, e.cfg, e.audit);
   await alerts.createRule(admin, {
-    name: 'Model accuracy monitoring',
-    trigger: 'model_accuracy',
+    name: "Model accuracy monitoring",
+    trigger: "model_accuracy",
     threshold: null,
-    recipients: ['manager'],
-    channels: ['in_app'],
+    recipients: ["manager"],
+    channels: ["in_app"],
   });
   const mon = new ModelMonitoringService(e.db, e.cfg, e.audit, alerts);
   await assert.rejects(
-    () => mon.check({...director, roles: ['reviewer']}),
-    (x: {status?: number; code?: string; message?: string}) =>
-      x.status === 403 || x.code === 'forbidden',
+    () => mon.check({ ...director, roles: ["reviewer"] }),
+    (x: { status?: number; code?: string; message?: string }) =>
+      x.status === 403 || x.code === "forbidden",
   );
   const r1 = await mon.check(admin);
   assert.equal(
-    r1.months.find(m => m.month === '2026-07'),
+    r1.months.find((m) => m.month === "2026-07"),
     undefined,
-    'another digest is not this list',
+    "another digest is not this list",
   );
   assert.deepEqual(
     [r1.latest?.reviewed, r1.latest?.corrected],
     [40, 6],
-    'six of forty flagged cases had a QC error',
+    "six of forty flagged cases had a QC error",
   );
-  assert.equal(r1.months.find(m => m.month === '2026-09')!.level, 'thin');
-  assert.equal(r1.latest!.month, '2026-08');
-  assert.equal(r1.latest!.level, 'alert');
+  assert.equal(r1.months.find((m) => m.month === "2026-09")!.level, "thin");
+  assert.equal(r1.latest!.month, "2026-08");
+  assert.equal(r1.latest!.level, "alert");
   assert.ok(r1.alertsRaised >= 1);
   const r2 = await mon.check(admin);
-  assert.equal(r2.alertsRaised, 0, 'a second run must not repeat the alert');
+  assert.equal(r2.alertsRaised, 0, "a second run must not repeat the alert");
   const scheduled = await mon.runScheduled();
   assert.equal(
     scheduled.alertsRaised,
     0,
-    'the scheduled run reads the same alerts and repeats none',
+    "the scheduled run reads the same alerts and repeats none",
   );
-  assert.equal(scheduled.latest!.level, 'alert');
+  assert.equal(scheduled.latest!.level, "alert");
   const systemRuns = (
-    await e.db.query<{n: number}>(
+    await e.db.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM audit_log WHERE action='second_look.monitoring.check' AND actor_id='system'",
     )
   ).rows[0].n;
-  assert.equal(systemRuns, 1, 'the scheduled run is audited as the system');
+  assert.equal(systemRuns, 1, "the scheduled run is audited as the system");
   const n = (
-    await e.db.query<{n: number}>(
+    await e.db.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM alerts WHERE subject_kind='model'",
     )
   ).rows[0].n;

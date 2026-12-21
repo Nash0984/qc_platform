@@ -1,5 +1,5 @@
 ---
-description: 'A plan for running qc-platform on Google Cloud Run: what it costs, the scheduler problem, the settings to add, the order of steps, and the two steps only the owner can take. Nothing in this plan has been done.'
+description: "A plan for running qc-platform on Google Cloud Run: what it costs, the scheduler problem, the settings to add, the order of steps, and the two steps only the owner can take. Nothing in this plan has been done."
 ---
 
 # Running on Cloud Run

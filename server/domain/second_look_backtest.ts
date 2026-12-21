@@ -9,10 +9,10 @@
  * Data handled: certified-record features and the final QC outcome per case, keyed by an opaque case key; results are aggregate counts and rates with no case keys.
  * Access: none - pure computation; the caller decides who may run or read it.
  */
-import type {FeatureSet} from './second_look_features.js';
-import {secondLookIndexed, type RuleIndex} from './second_look_rules.js';
-import {wilson, type Interval} from '../../shared/wilson.js';
-import {comparePaths} from '../reference_data_storage/reference_manifest.js';
+import type { FeatureSet } from "./second_look_features.js";
+import { secondLookIndexed, type RuleIndex } from "./second_look_rules.js";
+import { wilson, type Interval } from "../../shared/wilson.js";
+import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 /** A sampled case as it stood at certification, with its final QC result. Only random-sample cases may be used as labels (cases sent for extra review by the screen never are). */
 export interface LabelledCase {
@@ -29,10 +29,10 @@ export interface LabelledCase {
   /** FNS 380-1 element codes of the error found. Present only on error cases, and only when the source reports them. */
   elements?: string[];
   /** FNS 380-1 error direction, when the source has a usable Item 8 result. */
-  errorDirection?: 'over' | 'under' | 'ineligible';
+  errorDirection?: "over" | "under" | "ineligible";
 }
 
-export {wilson, type Interval};
+export { wilson, type Interval };
 
 export interface BacktestResult {
   nCases: number;
@@ -70,7 +70,7 @@ export interface BacktestResult {
   dollarsPerFlag: number | null;
   /** Directional error counts and supported dollar totals; unknown remains explicit. */
   errorDirections: Record<
-    'over' | 'under' | 'ineligible' | 'unknown',
+    "over" | "under" | "ineligible" | "unknown",
     {
       errors: number;
       flaggedErrors: number;
@@ -95,12 +95,12 @@ export function backtest(
   let dollarsAll = 0;
   let dollarsFlagged = 0;
   const directionCounts = Object.fromEntries(
-    (['over', 'under', 'ineligible', 'unknown'] as const).map(direction => [
+    (["over", "under", "ineligible", "unknown"] as const).map((direction) => [
       direction,
-      {errors: 0, flaggedErrors: 0, errorDollars: 0, flaggedErrorDollars: 0},
+      { errors: 0, flaggedErrors: 0, errorDollars: 0, flaggedErrorDollars: 0 },
     ]),
   ) as Record<
-    'over' | 'under' | 'ineligible' | 'unknown',
+    "over" | "under" | "ineligible" | "unknown",
     {
       errors: number;
       flaggedErrors: number;
@@ -110,9 +110,9 @@ export function backtest(
   >;
   for (const c of cases) {
     if (!Number.isFinite(c.errorDollars) || c.errorDollars < 0)
-      throw new RangeError('errorDollars must be a number of at least 0');
+      throw new RangeError("errorDollars must be a number of at least 0");
     const s = secondLookIndexed(idx, c.features);
-    if (s.status === 'unavailable') {
+    if (s.status === "unavailable") {
       unavailable += 1;
       if (c.error) unavailableErrors += 1;
       continue;
@@ -121,16 +121,16 @@ export function backtest(
     if (c.error) {
       errors += 1;
       dollarsAll += c.errorDollars;
-      const direction = c.errorDirection ?? 'unknown';
+      const direction = c.errorDirection ?? "unknown";
       const counts = directionCounts[direction];
       counts.errors += 1;
       counts.errorDollars += c.errorDollars;
-      if (s.status === 'flagged') {
+      if (s.status === "flagged") {
         counts.flaggedErrors += 1;
         counts.flaggedErrorDollars += c.errorDollars;
       }
     }
-    if (s.status === 'flagged') {
+    if (s.status === "flagged") {
       flagged += 1;
       if (c.error) {
         flaggedErrors += 1;
@@ -160,7 +160,7 @@ export function backtest(
             : null,
       },
     ]),
-  ) as BacktestResult['errorDirections'];
+  ) as BacktestResult["errorDirections"];
   return {
     nCases: cases.length,
     nScored: scored,
@@ -190,15 +190,15 @@ export function backtest(
 /** Splits off the latest calendar year of sample months as the hold-out. Null when the cases cover one year or fewer, because nothing can then be held out. */
 export function holdOutLatestYear(
   cases: readonly LabelledCase[],
-): {train: LabelledCase[]; holdout: LabelledCase[]; year: string} | null {
-  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort(
+): { train: LabelledCase[]; holdout: LabelledCase[]; year: string } | null {
+  const years = [...new Set(cases.map((c) => c.month.slice(0, 4)))].sort(
     comparePaths,
   );
   if (years.length < 2) return null;
   const year = years[years.length - 1];
   return {
-    train: cases.filter(c => c.month.slice(0, 4) !== year),
-    holdout: cases.filter(c => c.month.slice(0, 4) === year),
+    train: cases.filter((c) => c.month.slice(0, 4) !== year),
+    holdout: cases.filter((c) => c.month.slice(0, 4) === year),
     year,
   };
 }

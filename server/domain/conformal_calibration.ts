@@ -11,8 +11,8 @@
  * Data handled: aggregate counts and probability summaries only; no case identifiers or household data leave this module.
  * Access: none - pure computation; callers enforce agency-scoped model training and monitoring permissions.
  */
-import type {LabelledCase} from './second_look_backtest.js';
-import {secondLookIndexed, type RuleIndex} from './second_look_rules.js';
+import type { LabelledCase } from "./second_look_backtest.js";
+import { secondLookIndexed, type RuleIndex } from "./second_look_rules.js";
 
 export const CONFORMAL_ALPHA_DEFAULT = 0.1;
 export const CONFORMAL_ALPHA_MIN = 0.01;
@@ -22,14 +22,14 @@ export const CONFORMAL_MIN_CALIBRATION = 20;
 const PRIOR_STRENGTH = 5;
 
 export interface CalibratedScore {
-  status: 'scored' | 'unavailable';
+  status: "scored" | "unavailable";
   /** Calibrated probability of a QC payment error in [0, 1], or null if unavailable. */
   pError: number | null;
   /** Conformal prediction set guaranteeing coverage >= 1 - alpha under exchangeability. */
-  predictionSet: ('error' | 'no_error')[];
+  predictionSet: ("error" | "no_error")[];
   /** Plain-language uncertainty tier: confident_error, confident_clean, uncertain, or unavailable. */
   uncertainty:
-    'confident_error' | 'confident_clean' | 'uncertain' | 'unavailable';
+    "confident_error" | "confident_clean" | "uncertain" | "unavailable";
 }
 
 export interface Calibrator {
@@ -65,15 +65,15 @@ export interface CalibrationEvaluation {
 
 function stratumOf(c: LabelledCase): string {
   const hh = c.features.HH_size_n;
-  if (!hh?.ok) return 'unknown';
-  return hh.value <= 1 ? '1' : hh.value <= 3 ? '2-3' : '4+';
+  if (!hh?.ok) return "unknown";
+  return hh.value <= 1 ? "1" : hh.value <= 3 ? "2-3" : "4+";
 }
 
 function bucketKeyOf(c: LabelledCase, idx: RuleIndex): string | null {
   const scored = secondLookIndexed(idx, c.features);
-  if (scored.status === 'unavailable') return null;
+  if (scored.status === "unavailable") return null;
   const st = stratumOf(c);
-  if (scored.status === 'flagged') return `${st}:r${scored.topRank}`;
+  if (scored.status === "flagged") return `${st}:r${scored.topRank}`;
   return `${st}:unflagged`;
 }
 
@@ -91,38 +91,38 @@ export function fitConformalCalibrator(
       `alpha must be within [${CONFORMAL_ALPHA_MIN}, ${CONFORMAL_ALPHA_MAX}]`,
     );
 
-  const scored: {c: LabelledCase; stratum: string; bucket: string}[] = [];
+  const scored: { c: LabelledCase; stratum: string; bucket: string }[] = [];
   for (const c of calibrationCases) {
     const bucket = bucketKeyOf(c, idx);
     if (!bucket) continue;
-    scored.push({c, stratum: stratumOf(c), bucket});
+    scored.push({ c, stratum: stratumOf(c), bucket });
   }
 
-  const totalErrors = scored.filter(x => x.c.error).length;
+  const totalErrors = scored.filter((x) => x.c.error).length;
   const globalBaseRate = scored.length > 0 ? totalErrors / scored.length : 0.5;
 
-  const stratumCounts = new Map<string, {n: number; err: number}>();
-  const bucketCounts = new Map<string, {n: number; err: number}>();
-  for (const {c, stratum, bucket} of scored) {
-    const st = stratumCounts.get(stratum) ?? {n: 0, err: 0};
+  const stratumCounts = new Map<string, { n: number; err: number }>();
+  const bucketCounts = new Map<string, { n: number; err: number }>();
+  for (const { c, stratum, bucket } of scored) {
+    const st = stratumCounts.get(stratum) ?? { n: 0, err: 0 };
     st.n++;
     if (c.error) st.err++;
     stratumCounts.set(stratum, st);
 
-    const bk = bucketCounts.get(bucket) ?? {n: 0, err: 0};
+    const bk = bucketCounts.get(bucket) ?? { n: 0, err: 0 };
     bk.n++;
     if (c.error) bk.err++;
     bucketCounts.set(bucket, bk);
   }
 
   const stratumBaseRates = Object.create(null) as Record<string, number>;
-  for (const [st, {n, err}] of stratumCounts) {
+  for (const [st, { n, err }] of stratumCounts) {
     stratumBaseRates[st] = (err + 5 * globalBaseRate) / (n + 5);
   }
 
   const bucketProbabilities = Object.create(null) as Record<string, number>;
-  for (const [bucket, {n, err}] of bucketCounts) {
-    const st = bucket.split(':')[0];
+  for (const [bucket, { n, err }] of bucketCounts) {
+    const st = bucket.split(":")[0];
     const prior = stratumBaseRates[st] ?? globalBaseRate;
     bucketProbabilities[bucket] =
       (err + PRIOR_STRENGTH * prior) / (n + PRIOR_STRENGTH);
@@ -132,7 +132,7 @@ export function fitConformalCalibrator(
   let quantile: number | null = null;
   if (scored.length >= CONFORMAL_MIN_CALIBRATION) {
     const nonconformity: number[] = [];
-    for (const {c, stratum, bucket} of scored) {
+    for (const { c, stratum, bucket } of scored) {
       const bk = bucketCounts.get(bucket)!;
       const prior = stratumBaseRates[stratum] ?? globalBaseRate;
       const nLoo = Math.max(0, bk.n - 1);
@@ -167,10 +167,10 @@ export function scoreCalibratedCase(
   const bucket = bucketKeyOf(c, idx);
   if (!bucket) {
     return {
-      status: 'unavailable',
+      status: "unavailable",
       pError: null,
       predictionSet: [],
-      uncertainty: 'unavailable',
+      uncertainty: "unavailable",
     };
   }
   const st = stratumOf(c);
@@ -181,24 +181,24 @@ export function scoreCalibratedCase(
 
   if (calibrator.quantile === null) {
     return {
-      status: 'scored',
+      status: "scored",
       pError,
-      predictionSet: ['error', 'no_error'],
-      uncertainty: 'uncertain',
+      predictionSet: ["error", "no_error"],
+      uncertainty: "uncertain",
     };
   }
-  const set: ('error' | 'no_error')[] = [];
-  if (1 - pError <= calibrator.quantile) set.push('error');
-  if (pError <= calibrator.quantile) set.push('no_error');
-  if (set.length === 0) set.push('error', 'no_error');
+  const set: ("error" | "no_error")[] = [];
+  if (1 - pError <= calibrator.quantile) set.push("error");
+  if (pError <= calibrator.quantile) set.push("no_error");
+  if (set.length === 0) set.push("error", "no_error");
 
   const uncertainty =
     set.length === 2
-      ? 'uncertain'
-      : set[0] === 'error'
-        ? 'confident_error'
-        : 'confident_clean';
-  return {status: 'scored', pError, predictionSet: set, uncertainty};
+      ? "uncertain"
+      : set[0] === "error"
+        ? "confident_error"
+        : "confident_clean";
+  return { status: "scored", pError, predictionSet: set, uncertainty };
 }
 
 /** Evaluates calibration quality (Brier, ECE) and conformal empirical coverage on an untouched evaluation cohort. */
@@ -216,10 +216,10 @@ export function evaluateConformalCalibration(
   let singletons = 0;
   let uncertain = 0;
 
-  const bins = Array.from({length: 5}, () => ({n: 0, pSum: 0, ySum: 0}));
+  const bins = Array.from({ length: 5 }, () => ({ n: 0, pSum: 0, ySum: 0 }));
   for (const c of evaluationCases) {
     const out = scoreCalibratedCase(cal, idx, c);
-    if (out.status === 'unavailable' || out.pError === null) {
+    if (out.status === "unavailable" || out.pError === null) {
       nUnavailable++;
       continue;
     }
@@ -231,7 +231,7 @@ export function evaluateConformalCalibration(
     bins[binIdx].pSum += out.pError;
     bins[binIdx].ySum += y;
 
-    const trueLabel = c.error ? 'error' : 'no_error';
+    const trueLabel = c.error ? "error" : "no_error";
     if (out.predictionSet.includes(trueLabel)) covered++;
     if (out.predictionSet.length === 1) singletons++;
     else uncertain++;
@@ -257,7 +257,7 @@ export function evaluateConformalCalibration(
     cal.quantile === null
       ? `Fewer than ${CONFORMAL_MIN_CALIBRATION} calibration cases (${cal.nCalibration}); conformal sets default to uncertain.`
       : nScored === 0
-        ? 'No scoreable untouched evaluation cases available for calibration assessment.'
+        ? "No scoreable untouched evaluation cases available for calibration assessment."
         : `Calibrated on ${cal.nCalibration} validation cases and tested on ${nScored} untouched evaluation cases: empirical coverage ${((empiricalCoverage ?? 0) * 100).toFixed(1)}% (target ${(targetCoverage * 100).toFixed(0)}%), Brier ${(brierScore ?? 0).toFixed(3)}, ECE ${(ece ?? 0).toFixed(3)}.`;
 
   return {

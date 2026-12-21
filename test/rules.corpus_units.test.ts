@@ -7,18 +7,18 @@
  * Data handled: synthetic code/parameters and isolated temporary files only.
  * Access: local parsers and fixtures; no source execution or remote services.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import {
   extractTypeScript,
   extractYaml,
   extractSql,
   extractBody,
-} from '../tools/dev/extract_corpus_units.mjs';
+} from "../tools/dev/extract_corpus_units.mjs";
 
-test('extracts every supported TS/JS syntax family without executing source or filtering program names', () => {
+test("extracts every supported TS/JS syntax family without executing source or filtering program names", () => {
   const text = `
 import {x} from 'unavailable-provider';
 interface Filing { unknown: boolean }
@@ -32,106 +32,106 @@ export function determine(): boolean { return false; }
 class Service { constructor() {} check() { return rule; } get value() {return 1;} set value(v) {} }
 `;
   const result = extractTypeScript(text);
-  assert.equal(result.state, 'complete_syntax_traversal_not_semantic_review');
+  assert.equal(result.state, "complete_syntax_traversal_not_semantic_review");
   for (const syntax of [
-    'module_dependency',
-    'interface',
-    'type_alias',
-    'enum',
-    'variable',
-    'object_literal',
-    'arrow_function',
-    'function',
-    'class',
-    'constructor',
-    'method',
-    'getter',
-    'setter',
+    "module_dependency",
+    "interface",
+    "type_alias",
+    "enum",
+    "variable",
+    "object_literal",
+    "arrow_function",
+    "function",
+    "class",
+    "constructor",
+    "method",
+    "getter",
+    "setter",
   ]) {
     assert.ok(
-      result.units.some(unit => unit.syntax === syntax),
+      result.units.some((unit) => unit.syntax === syntax),
       syntax,
     );
   }
-  const object = result.units.find(unit => unit.syntax === 'object_literal')!;
-  assert.equal(object.literalProperties?.programCode, 'UNFAMILIAR_TAX');
+  const object = result.units.find((unit) => unit.syntax === "object_literal")!;
+  assert.equal(object.literalProperties?.programCode, "UNFAMILIAR_TAX");
   assert.equal(
-    Reflect.get(object.literalProperties, '__proto__'),
-    'preserve as data',
+    Reflect.get(object.literalProperties, "__proto__"),
+    "preserve as data",
   );
   for (const unit of result.units) {
     const bytes = Buffer.from(text).subarray(unit.startByte, unit.endByte);
     assert.equal(bytes.toString(), unit.sourceText);
     assert.equal(
-      createHash('sha256').update(bytes).digest('hex'),
+      createHash("sha256").update(bytes).digest("hex"),
       unit.sourceTextSha256,
     );
   }
 });
 
-test('malformed source stays unresolved rather than silently accepting parser recovery', () => {
-  const result = extractTypeScript('export const broken = { ;');
-  assert.equal(result.state, 'syntax_unresolved');
+test("malformed source stays unresolved rather than silently accepting parser recovery", () => {
+  const result = extractTypeScript("export const broken = { ;");
+  assert.equal(result.state, "syntax_unresolved");
   assert.equal(result.units.length, 0);
   assert.ok(result.diagnostics?.length);
 });
 
-test('preserves complete YAML mapping/sequence bodies and refuses duplicate keys', () => {
+test("preserves complete YAML mapping/sequence bodies and refuses duplicate keys", () => {
   const text =
     'description: "préfixe"\nvalues:\n  2026-01-01: 123\nunknown:\n  - a\n  - b\n';
   const result = extractYaml(text);
-  assert.equal(result.state, 'complete_syntax_traversal_not_semantic_review');
+  assert.equal(result.state, "complete_syntax_traversal_not_semantic_review");
   assert.ok(
-    result.units.some(unit => unit.sourceText?.includes('2026-01-01: 123')),
+    result.units.some((unit) => unit.sourceText?.includes("2026-01-01: 123")),
   );
-  assert.ok(result.units.some(unit => unit.syntax === 'yaml_sequence'));
+  assert.ok(result.units.some((unit) => unit.syntax === "yaml_sequence"));
   for (const unit of result.units)
     assert.equal(
       Buffer.from(text).subarray(unit.startByte, unit.endByte).toString(),
       unit.sourceText,
     );
-  assert.equal(extractYaml('a: 1\na: 2\n').state, 'syntax_unresolved');
+  assert.equal(extractYaml("a: 1\na: 2\n").state, "syntax_unresolved");
 });
 
-test('SQL segmentation respects nested comments, quoted identifiers and dollar bodies', () => {
+test("SQL segmentation respects nested comments, quoted identifiers and dollar bodies", () => {
   const text = `/* ; /* ; */ */ CREATE FUNCTION x() RETURNS text AS $f$ SELECT ';'; $f$ LANGUAGE SQL;
 SELECT 'it''s; data', "semi;colon";`;
   const result = extractSql(text);
   assert.equal(
     result.state,
-    'complete_lexical_segmentation_not_semantic_review',
+    "complete_lexical_segmentation_not_semantic_review",
   );
   assert.equal(result.units.length, 2);
-  assert.equal(result.units.map(unit => unit.sourceText).join(''), text);
-  assert.equal(extractSql("SELECT 'missing").state, 'unterminated_sql_pending');
-  assert.equal(extractSql("SELECT 'a\\b';").state, 'escape_mode_sql_pending');
+  assert.equal(result.units.map((unit) => unit.sourceText).join(""), text);
+  assert.equal(extractSql("SELECT 'missing").state, "unterminated_sql_pending");
+  assert.equal(extractSql("SELECT 'a\\b';").state, "escape_mode_sql_pending");
   assert.equal(
-    extractSql('COPY x FROM stdin;\na;b\n\\.').state,
-    'copy_stream_sql_pending',
+    extractSql("COPY x FROM stdin;\na;b\n\\.").state,
+    "copy_stream_sql_pending",
   );
 });
 
-test('unknown formats remain pending and JSON retains every field without a program allowlist', () => {
+test("unknown formats remain pending and JSON retains every field without a program allowlist", () => {
   const result = extractBody(
     '{"unfamiliar":{"nullable":null,"values":[1,2]}}',
-    '.unknown',
+    ".unknown",
   );
-  assert.equal(result.state, 'complete_json_parse_not_semantic_review');
+  assert.equal(result.state, "complete_json_parse_not_semantic_review");
   assert.deepEqual(result.units[0].value, {
-    unfamiliar: {nullable: null, values: [1, 2]},
+    unfamiliar: { nullable: null, values: [1, 2] },
   });
   assert.equal(
-    extractBody('arbitrary unrecognized syntax', '.unknown').state,
-    'preserved_format_pending_structural_extraction',
+    extractBody("arbitrary unrecognized syntax", ".unknown").state,
+    "preserved_format_pending_structural_extraction",
   );
 });
 
-test('whole-body indexing links exact parents, reuses extraction caches and preserves Python byte anchors', () => {
+test("whole-body indexing links exact parents, reuses extraction caches and preserves Python byte anchors", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util,json,tempfile
 from pathlib import Path
@@ -176,17 +176,17 @@ for unit in result["units"]:
 print("whole-body-units: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /whole-body-units: ok/);
 });
 
-test('nested archive reading retains full member bodies without following paths or symlinks', () => {
+test("nested archive reading retains full member bodies without following paths or symlinks", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util,io,tarfile,zipfile,gzip
 from pathlib import Path
@@ -211,17 +211,17 @@ m.MEMBER_LIMIT=old
 print("archive-safety: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /archive-safety: ok/);
 });
 
-test('a credential-like archive entry does not suppress unrelated source bodies', () => {
+test("a credential-like archive entry does not suppress unrelated source bodies", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util,io,tarfile,gzip,tempfile
 from pathlib import Path
@@ -255,17 +255,17 @@ with tempfile.TemporaryDirectory() as tmp:
 print("archive-localized-redaction: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /archive-localized-redaction: ok/);
 });
 
-test('PDF page text stays source-bound, non-executable and separate from visual inspection', () => {
+test("PDF page text stays source-bound, non-executable and separate from visual inspection", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util,json,tempfile
 from pathlib import Path
@@ -319,17 +319,17 @@ with tempfile.TemporaryDirectory() as tmp:
 print("pdf-source-text: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /pdf-source-text: ok/);
 });
 
-test('complete native readers retain unknown text, binary bytes, tables, markup, TOML and active SMT forms', () => {
+test("complete native readers retain unknown text, binary bytes, tables, markup, TOML and active SMT forms", () => {
   const output = execFileSync(
-    'python3',
+    "python3",
     [
-      '-I',
-      '-c',
+      "-I",
+      "-c",
       String.raw`
 import importlib.util,hashlib,base64
 from pathlib import Path
@@ -376,7 +376,7 @@ assert b"A"*64 not in clean and clean.endswith(b"rule=7")
 print("complete-native-readers: ok")
 `,
     ],
-    {encoding: 'utf8', timeout: 30_000},
+    { encoding: "utf8", timeout: 30_000 },
   );
   assert.match(output, /complete-native-readers: ok/);
 });

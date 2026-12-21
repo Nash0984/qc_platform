@@ -10,15 +10,15 @@
  * Data handled: none - writes the login-to-agency map (a role name and an agency id) and a login password verifier; the plain password is read from the environment, never printed, and sent only with --plaintext-password; no household data.
  * Access: the migration login only (it takes qcp_owner for the map write, as migrations do); the app, reporting and audit-read logins cannot change the map.
  */
-import {createHash, createHmac, pbkdf2Sync, randomBytes} from 'node:crypto';
-import {openDbFromEnv, setOwnerRole, type Db} from '../server/db/client.js';
-import {resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
+import { openDbFromEnv, setOwnerRole, type Db } from "../server/db/client.js";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const GROUP = {
-  app: 'qcp_app',
-  reporting: 'qcp_reporting',
-  audit_read: 'qcp_audit_read',
+  app: "qcp_app",
+  reporting: "qcp_reporting",
+  audit_read: "qcp_audit_read",
 } as const;
 export type Purpose = keyof typeof GROUP;
 
@@ -37,16 +37,16 @@ export function scramVerifier(
 ): string {
   if (!/^[\x20-\x7e]+$/.test(password))
     throw new Error(
-      'DB_LOGIN_PASSWORD must use printable ASCII characters only.',
+      "DB_LOGIN_PASSWORD must use printable ASCII characters only.",
     );
-  const salted = pbkdf2Sync(password, salt, iterations, 32, 'sha256');
+  const salted = pbkdf2Sync(password, salt, iterations, 32, "sha256");
   const hmac = (key: Buffer, text: string) =>
-    createHmac('sha256', key).update(text).digest();
-  const storedKey = createHash('sha256')
-    .update(hmac(salted, 'Client Key'))
+    createHmac("sha256", key).update(text).digest();
+  const storedKey = createHash("sha256")
+    .update(hmac(salted, "Client Key"))
     .digest();
-  const serverKey = hmac(salted, 'Server Key');
-  return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
+  const serverKey = hmac(salted, "Server Key");
+  return `SCRAM-SHA-256$${iterations}:${salt.toString("base64")}$${storedKey.toString("base64")}:${serverKey.toString("base64")}`;
 }
 
 /**
@@ -65,15 +65,15 @@ export async function makeLogin(
     password?: string;
     plaintextPassword?: boolean;
   },
-): Promise<'created' | 'updated'> {
+): Promise<"created" | "updated"> {
   if (!/^[a-z_][a-z0-9_]*$/.test(a.login))
-    throw new Error('The login name must be lower case letters, digits and _.');
+    throw new Error("The login name must be lower case letters, digits and _.");
   if (!Object.hasOwn(GROUP, a.purpose))
-    throw new Error('The purpose must be app, reporting or audit_read.');
-  return db.transaction(async tx => {
+    throw new Error("The purpose must be app, reporting or audit_read.");
+  return db.transaction(async (tx) => {
     const found = (
-      await tx.query<{superuser: boolean}>(
-        'SELECT rolsuper AS superuser FROM pg_roles WHERE rolname = $1',
+      await tx.query<{ superuser: boolean }>(
+        "SELECT rolsuper AS superuser FROM pg_roles WHERE rolname = $1",
         [a.login],
       )
     ).rows[0];
@@ -84,14 +84,14 @@ export async function makeLogin(
     if (!found) {
       if (!a.password || a.password.length < 24)
         throw new Error(
-          'Set DB_LOGIN_PASSWORD (at least 24 characters) for the new login.',
+          "Set DB_LOGIN_PASSWORD (at least 24 characters) for the new login.",
         );
       // CREATE ROLE takes no bound parameters, so the secret is quoted into the statement.
       // A verifier is base64 and $ only. A plaintext password is quoted by the database (quote_literal), which knows its own string rules.
       const secret = a.plaintextPassword
         ? (
-            await tx.query<{lit: string}>(
-              'SELECT quote_literal($1::text) AS lit',
+            await tx.query<{ lit: string }>(
+              "SELECT quote_literal($1::text) AS lit",
               [a.password],
             )
           ).rows[0].lit
@@ -105,22 +105,22 @@ export async function makeLogin(
                     ON CONFLICT (role_name) DO UPDATE SET agency_id = EXCLUDED.agency_id, purpose = EXCLUDED.purpose`,
       [a.login, a.agency, a.purpose],
     );
-    return found ? 'updated' : 'created';
+    return found ? "updated" : "created";
   });
 }
 
 // Run only when started as a script, not when a test imports it. fileURLToPath decodes spaces and other escaped characters in the path.
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
+if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? "")) {
   const arg = (name: string) => {
     const i = process.argv.indexOf(`--${name}`);
     return i > 0 ? process.argv[i + 1] : undefined;
   };
-  const login = arg('login'),
-    agency = arg('agency'),
-    purpose = arg('purpose');
+  const login = arg("login"),
+    agency = arg("agency"),
+    purpose = arg("purpose");
   if (!login || !agency || !purpose) {
     console.error(
-      'usage: npm run db:login -- --login <role name, lower case> --agency <agency id> --purpose app|reporting|audit_read [--plaintext-password]  (the password comes from DB_LOGIN_PASSWORD)',
+      "usage: npm run db:login -- --login <role name, lower case> --agency <agency id> --purpose app|reporting|audit_read [--plaintext-password]  (the password comes from DB_LOGIN_PASSWORD)",
     );
     process.exit(2);
   }
@@ -131,7 +131,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       agency,
       purpose: purpose as Purpose,
       password: process.env.DB_LOGIN_PASSWORD,
-      plaintextPassword: process.argv.includes('--plaintext-password'),
+      plaintextPassword: process.argv.includes("--plaintext-password"),
     });
     console.log(`${login} is now agency ${agency}'s ${purpose} login.`);
   } catch (e) {

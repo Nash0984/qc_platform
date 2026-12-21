@@ -8,23 +8,23 @@
  * Data handled: Sends notifications and alerts that other services have queued; carries no data of its own beyond job lease rows.
  * Access: none - runs as the system.
  */
-import type {FastifyInstance} from 'fastify';
-import type {AgencyConfig} from './config.js';
-import type {Audit} from './audit/chain.js';
-import type {BreakGlassService} from './auth/break_glass.js';
-import type {AccessSettingsService} from './domain/access_settings.js';
-import type {NotificationService} from './domain/notify/service.js';
-import type {AlertService} from './domain/alerts.js';
-import type {QaFlagService} from './domain/qa_flags.js';
-import type {TrainingService} from './domain/training.js';
-import type {PreApprovalService} from './domain/pre_approval.js';
-import type {AccountWatch} from './domain/account_watch.js';
-import type {AiGovernanceService} from './domain/ai_governance.js';
-import type {ModelMonitoringService} from './domain/model_monitoring.js';
-import type {Queryable} from './db/client.js';
-import {leasedTicks} from './jobs/lease.js';
-import {startSecurityExport} from './audit/siem.js';
-import {todayYmd} from './domain/deadlines.js';
+import type { FastifyInstance } from "fastify";
+import type { AgencyConfig } from "./config.js";
+import type { Audit } from "./audit/chain.js";
+import type { BreakGlassService } from "./auth/break_glass.js";
+import type { AccessSettingsService } from "./domain/access_settings.js";
+import type { NotificationService } from "./domain/notify/service.js";
+import type { AlertService } from "./domain/alerts.js";
+import type { QaFlagService } from "./domain/qa_flags.js";
+import type { TrainingService } from "./domain/training.js";
+import type { PreApprovalService } from "./domain/pre_approval.js";
+import type { AccountWatch } from "./domain/account_watch.js";
+import type { AiGovernanceService } from "./domain/ai_governance.js";
+import type { ModelMonitoringService } from "./domain/model_monitoring.js";
+import type { Queryable } from "./db/client.js";
+import { leasedTicks } from "./jobs/lease.js";
+import { startSecurityExport } from "./audit/siem.js";
+import { todayYmd } from "./domain/deadlines.js";
 
 export function startBackground(
   app: FastifyInstance,
@@ -67,17 +67,17 @@ export function startBackground(
       token: process.env.SIEM_TOKEN,
       outboundHosts: cfg.outboundHosts,
       checkpointMs: cfg.background.intervalSeconds.auditCheckpoint * 1000,
-      onProblem: p => app.log.error(p, 'security event export problem'),
+      onProblem: (p) => app.log.error(p, "security event export problem"),
     });
-    app.addHook('onClose', async () => {
+    app.addHook("onClose", async () => {
       stop();
     });
   }
-  if (process.env.QCP_SCHEDULER !== '1') return; // never in tests unless asked
+  if (process.env.QCP_SCHEDULER !== "1") return; // never in tests unless asked
   // Each timer skips its tick while its last run is still going, and while another server holds the job (a short lease in the database), so a job never overlaps itself on one server or on several.
-  const {intervalSeconds: every, leaseSeconds} = cfg.background;
+  const { intervalSeconds: every, leaseSeconds } = cfg.background;
   const lease = leasedTicks(db, cfg.agencyId, leaseSeconds, (message, err) =>
-    app.log.error({err}, message),
+    app.log.error({ err }, message),
   );
   const safe = (job: string, run: () => Promise<unknown>) => {
     const tick = lease(job, run);
@@ -88,43 +88,43 @@ export function startBackground(
   // and the account watch (AC-2(3), AC-2(h), AC-2(j), AC-2(12)). Each is safe to run on several servers at once.
   const security = [
     setInterval(
-      safe('break-glass expiry', () => bg.sweep()),
+      safe("break-glass expiry", () => bg.sweep()),
       ms(every.breakGlassExpiry),
     ),
     setInterval(
-      safe('access changes', () => access.sweep()),
+      safe("access changes", () => access.sweep()),
       ms(every.accessChanges),
     ),
     setInterval(
-      safe('document scan recovery', async () => {
+      safe("document scan recovery", async () => {
         await documentScans?.();
       }),
       ms(every.documentScanRecovery),
     ),
     setInterval(
-      safe('account watch', async () => {
+      safe("account watch", async () => {
         await watch?.run();
       }),
       ms(every.accountWatch),
     ),
   ];
-  app.addHook('onClose', async () => {
+  app.addHook("onClose", async () => {
     for (const timer of security) clearInterval(timer);
   });
   // Staff work runs whether or not the agency has set up household notifications.
   const staff = [
     setInterval(
-      safe('alerts', () => alertSvc.evaluate()),
+      safe("alerts", () => alertSvc.evaluate()),
       ms(every.alerts),
     ),
     setInterval(
-      safe('flagged-case list', () =>
+      safe("flagged-case list", () =>
         qaFlags.generate(todayYmd(cfg.accountManagement.workHours.timeZone)),
       ),
       ms(every.flaggedCases),
     ),
     setInterval(
-      safe('AI governance due reviews', async () => {
+      safe("AI governance due reviews", async () => {
         await aiGovernance?.sweepDue(
           todayYmd(cfg.accountManagement.workHours.timeZone),
         );
@@ -132,46 +132,46 @@ export function startBackground(
       ms(every.aiGovernanceReviews),
     ),
     setInterval(
-      safe('model monitoring', async () => {
+      safe("model monitoring", async () => {
         await modelMonitoring?.runScheduled();
       }),
       ms(every.modelMonitoring),
     ),
     setInterval(
-      safe('extra checks before approval', async () => {
-        await preApproval?.generate('system');
+      safe("extra checks before approval", async () => {
+        await preApproval?.generate("system");
       }),
       ms(every.extraChecks),
     ),
     setInterval(
-      safe('training refreshers', async () => {
+      safe("training refreshers", async () => {
         await trainingSvc?.refresherSweep();
       }),
       ms(every.trainingRefreshers),
     ),
     setInterval(
-      safe('daily alert summary', () =>
+      safe("daily alert summary", () =>
         alertSvc.sendSummariesIfDue(new Date(), SUMMARY_CHECK_MINUTES),
       ),
       SUMMARY_CHECK_MINUTES * 60_000,
     ),
   ];
-  app.addHook('onClose', async () => {
+  app.addHook("onClose", async () => {
     for (const timer of staff) clearInterval(timer);
   });
   // Household notifications run only when the agency has set them up (consent, quiet hours, STOP).
   if (cfg.notifications) {
     const household = [
       setInterval(
-        safe('household notifications', () => notifySvc.dispatchDue()),
+        safe("household notifications", () => notifySvc.dispatchDue()),
         ms(every.householdNotifications),
       ),
       setInterval(
-        safe('household reminders', () => notifySvc.scheduleReminders()),
+        safe("household reminders", () => notifySvc.scheduleReminders()),
         ms(every.householdReminders),
       ),
     ];
-    app.addHook('onClose', async () => {
+    app.addHook("onClose", async () => {
       for (const timer of household) clearInterval(timer);
     });
   }

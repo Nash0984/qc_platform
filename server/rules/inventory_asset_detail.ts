@@ -8,13 +8,13 @@
  * Data handled: hash-bound policy parameters, SQL definitions, graph rows and source metadata.
  * Access: called by the config:read-protected inventory detail route.
  */
-import {createHash} from 'node:crypto';
-import {canonicalJson, collectInventorySources} from './inventory.js';
+import { createHash } from "node:crypto";
+import { canonicalJson, collectInventorySources } from "./inventory.js";
 import {
   captureSupplementalAssets,
   sourceAssetFieldNames,
-} from './inventory_assets.js';
-import {buildInventoryGlossary} from './inventory_glossary.js';
+} from "./inventory_assets.js";
+import { buildInventoryGlossary } from "./inventory_glossary.js";
 
 export async function getCapturedInventoryAssetDetail(
   occurrenceId: string,
@@ -26,25 +26,25 @@ export async function getCapturedInventoryAssetDetail(
   const captured = captureSupplementalAssets(
     sources,
     snapshots,
-    value => createHash('sha256').update(canonicalJson(value)).digest('hex'),
+    (value) => createHash("sha256").update(canonicalJson(value)).digest("hex"),
     true,
   );
   const asset = captured.records.find(
-    item => item.occurrenceId === occurrenceId,
+    (item) => item.occurrenceId === occurrenceId,
   );
   if (!asset) return null;
   const sourceRecord =
     captured.sourceRecords?.find(
-      item =>
+      (item) =>
         item.sourceId === asset.sourceId &&
         asset.jsonPointer.startsWith(`${item.jsonPointer}/`),
     ) ?? null;
   const snapshot = snapshots.get(asset.locator);
   const metadata =
-    snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot)
+    snapshot && typeof snapshot === "object" && !Array.isArray(snapshot)
       ? Object.fromEntries(
           Object.entries(snapshot).filter(
-            ([key]) => !['records', 'objects', 'tables'].includes(key),
+            ([key]) => !["records", "objects", "tables"].includes(key),
           ),
         )
       : {};
@@ -54,11 +54,11 @@ export async function getCapturedInventoryAssetDetail(
     ...sourceAssetFieldNames(metadata),
   ]);
   const fieldDefinitions = buildInventoryGlossary(
-    [...fieldNames].map(term => ({domain: 'field' as const, term})),
+    [...fieldNames].map((term) => ({ domain: "field" as const, term })),
   ).filter(
-    entry =>
-      entry.domain === 'field' &&
-      entry.aliases.some(alias => fieldNames.has(alias)),
+    (entry) =>
+      entry.domain === "field" &&
+      entry.aliases.some((alias) => fieldNames.has(alias)),
   );
   return {
     asset,
@@ -66,6 +66,6 @@ export async function getCapturedInventoryAssetDetail(
     sourceDocumentMetadata: metadata,
     fieldDefinitions,
     limitation:
-      'Original captured source content, not an evaluated result, legal validation, current-policy certification or runtime approval.',
+      "Original captured source content, not an evaluated result, legal validation, current-policy certification or runtime approval.",
   };
 }

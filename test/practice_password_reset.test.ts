@@ -6,15 +6,15 @@
  * @remarks Data handled: invented accounts and credentials in a disposable database and in-memory mailbox.
  * Access: public recovery endpoints; no authentication bypass or live email.
  */
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {apiEnv} from './support.js';
-import {createTestActor, randomPassword} from './actor_fixture.js';
-import {sha256} from '../server/auth/crypto.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { apiEnv } from "./support.js";
+import { createTestActor, randomPassword } from "./actor_fixture.js";
+import { sha256 } from "../server/auth/crypto.js";
 
 test(
-  'practice password recovery is generic, one-use, and preserves the second factor',
-  {timeout: 120_000},
+  "practice password recovery is generic, one-use, and preserves the second factor",
+  { timeout: 120_000 },
   async () => {
     const messages: {
       email: string;
@@ -23,7 +23,7 @@ test(
       text: string;
     }[] = [];
     const e = await apiEnv(
-      c => {
+      (c) => {
         c.auth.practiceRegistration = true;
       },
       undefined,
@@ -33,28 +33,28 @@ test(
           messages.push({
             email,
             code,
-            subject: message?.subject ?? '',
-            text: message?.text ?? '',
+            subject: message?.subject ?? "",
+            text: message?.text ?? "",
           });
           return Promise.resolve();
         },
       },
     );
     try {
-      const email = 'recovery@example.test';
+      const email = "recovery@example.test";
       const oldPassword = randomPassword(email);
       const newPassword = randomPassword(`${email}-new`);
       const registered = await e.call(
         {},
-        'POST',
-        '/api/auth/practice/request',
-        {email},
+        "POST",
+        "/api/auth/practice/request",
+        { email },
       );
       assert.equal(registered.status, 200);
       const verificationCode = messages[0].code;
       assert.equal(
         (
-          await e.call({}, 'POST', '/api/auth/practice/verify', {
+          await e.call({}, "POST", "/api/auth/practice/verify", {
             token: verificationCode,
             password: oldPassword,
           })
@@ -62,37 +62,37 @@ test(
         200,
       );
       const session = await e.signin(email, oldPassword);
-      const before = (await e.call(session, 'GET', '/api/auth/me')).json as {
+      const before = (await e.call(session, "GET", "/api/auth/me")).json as {
         authenticated: boolean;
         practice: boolean;
-        user: {id: string};
+        user: { id: string };
       };
       assert.equal(before.authenticated, true);
       assert.equal(before.practice, true);
       const staff = await createTestActor(e, {
-        email: 'staff-password-reset@example.test',
-        name: 'Staff account',
-        roles: ['trainer'],
+        email: "staff-password-reset@example.test",
+        name: "Staff account",
+        roles: ["trainer"],
       });
       await e.db.query(
         `INSERT INTO users (id, agency_id, email, display_name, kind, status, provisioned_by, password_hash)
          VALUES ($1,$2,'federated-staff@example.test','Federated Staff','human','active','sign_in',NULL)`,
-        ['00000000-0000-4000-8000-00000000fed1', e.cfg.agencyId],
+        ["00000000-0000-4000-8000-00000000fed1", e.cfg.agencyId],
       );
 
       const request = (address: string) =>
-        e.call({}, 'POST', '/api/auth/password-reset/request', {
+        e.call({}, "POST", "/api/auth/password-reset/request", {
           email: address,
         });
       const known = await request(email);
-      const unknown = await request('no-account@example.test');
-      const federatedRequest = await request('federated-staff@example.test');
+      const unknown = await request("no-account@example.test");
+      const federatedRequest = await request("federated-staff@example.test");
       const staffRequest = await request(staff.email);
       assert.equal(known.status, 200);
       assert.deepEqual(known.json, unknown.json);
       assert.deepEqual(known.json, federatedRequest.json);
       assert.deepEqual(known.json, staffRequest.json);
-      assert.equal(messages[1].subject, 'Reset your QC Platform password');
+      assert.equal(messages[1].subject, "Reset your QC Platform password");
       assert.match(
         messages[1].text,
         new RegExp(`/#/password-reset/${messages[1].code}`),
@@ -100,41 +100,41 @@ test(
       assert.match(messages[1].text, /expires in 30 minutes and works once/);
       assert.equal(messages[1].email, email);
       const knownChallenge = (
-        await e.db.query<{token_hash: string; user_id: string | null}>(
-          'SELECT token_hash,user_id FROM practice_password_reset_challenges WHERE user_id=$1',
+        await e.db.query<{ token_hash: string; user_id: string | null }>(
+          "SELECT token_hash,user_id FROM practice_password_reset_challenges WHERE user_id=$1",
           [before.user.id],
         )
       ).rows[0];
       assert.equal(knownChallenge.token_hash, sha256(messages[1].code));
       const unknownChallenge = (
-        await e.db.query<{user_id: string | null}>(
-          'SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1',
+        await e.db.query<{ user_id: string | null }>(
+          "SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1",
           [sha256(messages[2].code)],
         )
       ).rows[0];
       assert.equal(unknownChallenge.user_id, null);
       // Agency-managed federated accounts (OIDC/SAML/SCIM) are never eligible for local password recovery.
       const federatedChallenge = (
-        await e.db.query<{user_id: string | null}>(
-          'SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1',
+        await e.db.query<{ user_id: string | null }>(
+          "SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1",
           [sha256(messages[3].code)],
         )
       ).rows[0];
       assert.equal(federatedChallenge.user_id, null);
       // Local password-backed staff accounts ARE eligible for standard local password recovery.
       const staffChallenge = (
-        await e.db.query<{user_id: string | null}>(
-          'SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1',
+        await e.db.query<{ user_id: string | null }>(
+          "SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1",
           [sha256(messages[4].code)],
         )
       ).rows[0];
       assert.equal(staffChallenge.user_id, staff.id);
-      const columns = await e.db.query<{column_name: string}>(
+      const columns = await e.db.query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns
          WHERE table_name='practice_password_reset_challenges'`,
       );
       assert.equal(
-        columns.rows.some(row => row.column_name === 'email'),
+        columns.rows.some((row) => row.column_name === "email"),
         false,
       );
 
@@ -145,21 +145,21 @@ test(
 
       const completed = await e.call(
         {},
-        'POST',
-        '/api/auth/password-reset/complete',
-        {token: messages[1].code, password: newPassword},
+        "POST",
+        "/api/auth/password-reset/complete",
+        { token: messages[1].code, password: newPassword },
       );
-      assert.deepEqual(completed.json, {ok: true, notificationSent: true});
+      assert.deepEqual(completed.json, { ok: true, notificationSent: true });
       assert.equal(
         messages.at(-1)?.subject,
-        'Your QC Platform password was changed',
+        "Your QC Platform password was changed",
       );
-      const oldSession = (await e.call(session, 'GET', '/api/auth/me'))
-        .json as {authenticated: boolean};
+      const oldSession = (await e.call(session, "GET", "/api/auth/me"))
+        .json as { authenticated: boolean };
       assert.equal(oldSession.authenticated, false);
       assert.equal(
         (
-          await e.call({}, 'POST', '/api/auth/password-reset/complete', {
+          await e.call({}, "POST", "/api/auth/password-reset/complete", {
             token: messages[1].code,
             password: newPassword,
           })
@@ -168,7 +168,7 @@ test(
       );
       assert.equal(
         (
-          await e.call({}, 'POST', '/api/auth/password-reset/complete', {
+          await e.call({}, "POST", "/api/auth/password-reset/complete", {
             token: messages[2].code,
             password: newPassword,
           })
@@ -177,7 +177,7 @@ test(
       );
       assert.equal(
         (
-          await e.call({}, 'POST', '/api/auth/password-reset/complete', {
+          await e.call({}, "POST", "/api/auth/password-reset/complete", {
             token: messages[3].code,
             password: randomPassword(`${staff.email}-reset`),
           })
@@ -185,19 +185,19 @@ test(
         400,
       );
       const renewed = await e.signin(email, newPassword);
-      const after = (await e.call(renewed, 'GET', '/api/auth/me')).json as {
+      const after = (await e.call(renewed, "GET", "/api/auth/me")).json as {
         authenticated: boolean;
         practice: boolean;
       };
       assert.equal(after.authenticated, true);
       assert.equal(after.practice, true);
       assert.ok(await staff.signIn());
-      const resetAudit = await e.db.query<{outcome: string}>(
+      const resetAudit = await e.db.query<{ outcome: string }>(
         `SELECT outcome FROM audit_log
          WHERE action='practice.password_reset' AND resource_id=$1`,
         [before.user.id],
       );
-      assert.deepEqual(resetAudit.rows, [{outcome: 'success'}]);
+      assert.deepEqual(resetAudit.rows, [{ outcome: "success" }]);
     } finally {
       await e.app.close();
       await e.db.close();
@@ -206,13 +206,13 @@ test(
 );
 
 test(
-  'practice password recovery rejects expired links and reports delivery failure',
-  {timeout: 90_000},
+  "practice password recovery rejects expired links and reports delivery failure",
+  { timeout: 90_000 },
   async () => {
     let failDelivery = false;
     const codes: string[] = [];
     const e = await apiEnv(
-      c => {
+      (c) => {
         c.auth.practiceRegistration = true;
       },
       undefined,
@@ -220,23 +220,23 @@ test(
       {
         send: (_email, code) => {
           codes.push(code);
-          if (failDelivery) throw new Error('mail rejected');
+          if (failDelivery) throw new Error("mail rejected");
           return Promise.resolve();
         },
       },
     );
     try {
-      const email = 'expired@example.test';
+      const email = "expired@example.test";
       const signupRequest = await e.call(
         {},
-        'POST',
-        '/api/auth/practice/request',
-        {email},
+        "POST",
+        "/api/auth/practice/request",
+        { email },
       );
       assert.equal(signupRequest.status, 200);
       assert.equal(
         (
-          await e.call({}, 'POST', '/api/auth/practice/verify', {
+          await e.call({}, "POST", "/api/auth/practice/verify", {
             token: codes[0],
             password: randomPassword(email),
           })
@@ -244,16 +244,16 @@ test(
         200,
       );
       const owner = await createTestActor(e, {
-        email: 'owner-password-reset@example.test',
-        name: 'Software owner account',
-        roles: ['trainer'],
+        email: "owner-password-reset@example.test",
+        name: "Software owner account",
+        roles: ["trainer"],
       });
       await e.db.query(
         "INSERT INTO user_roles (user_id, role_id) VALUES ($1, 'software_owner')",
         [owner.id],
       );
       const request = (address: string) =>
-        e.call({}, 'POST', '/api/auth/password-reset/request', {
+        e.call({}, "POST", "/api/auth/password-reset/request", {
           email: address,
         });
       const expired = await request(email);
@@ -263,8 +263,8 @@ test(
       assert.deepEqual(ownerRequest.json, expired.json);
       // Software owner accounts are excluded from unauthenticated email password recovery.
       const ownerChallenge = (
-        await e.db.query<{user_id: string | null}>(
-          'SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1',
+        await e.db.query<{ user_id: string | null }>(
+          "SELECT user_id FROM practice_password_reset_challenges WHERE token_hash=$1",
           [sha256(codes[2])],
         )
       ).rows[0];
@@ -278,19 +278,19 @@ test(
       );
       assert.equal(
         (
-          await e.call({}, 'POST', '/api/auth/password-reset/complete', {
+          await e.call({}, "POST", "/api/auth/password-reset/complete", {
             token: code,
-            password: randomPassword('expired-reset'),
+            password: randomPassword("expired-reset"),
           })
         ).status,
         400,
       );
       failDelivery = true;
       assert.equal(
-        (await request('delivery-failure@example.test')).status,
+        (await request("delivery-failure@example.test")).status,
         503,
       );
-      const failed = await e.db.query<{consumed_at: Date | null}>(
+      const failed = await e.db.query<{ consumed_at: Date | null }>(
         `SELECT consumed_at FROM practice_password_reset_challenges
          WHERE token_hash=$1`,
         [sha256(codes.at(-1)!)],

@@ -1,5 +1,5 @@
 ---
-description: 'The code rules for qc-platform: file headers, scripts, formatting, names, the API contract, jurisdiction settings, outbound calls, dependencies and tests, and the check that enforces each.'
+description: "The code rules for qc-platform: file headers, scripts, formatting, names, the API contract, jurisdiction settings, outbound calls, dependencies and tests, and the check that enforces each."
 ---
 
 # Conventions

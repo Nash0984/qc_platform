@@ -7,20 +7,20 @@
  * @remarks Data handled: synthetic test requests, cookies and response bodies in memory only.
  * Access: test-only transport; all application authentication and authorization hooks still execute.
  */
-import type {FastifyInstance} from 'fastify';
-import type {BrowserContext} from 'playwright-core';
-import {BASE_URL} from './support.js';
+import type { FastifyInstance } from "fastify";
+import type { BrowserContext } from "playwright-core";
+import { BASE_URL } from "./support.js";
 
 /** The answer for a page load that the server redirected: a page that opens the next address, so the next request goes through the routes again. Cookies in the headers still apply. */
 const redirectPage = (location: string) => ({
   status: 200,
-  contentType: 'text/html',
+  contentType: "text/html",
   body: `<!doctype html><script>location.replace(${JSON.stringify(location)})</script>`,
 });
 
 /** True for a redirect of a page load (a fetch call follows its own redirects through the routes). */
 const isPageRedirect = (
-  request: {isNavigationRequest(): boolean},
+  request: { isNavigationRequest(): boolean },
   status: number,
   location: string | undefined,
 ) =>
@@ -31,19 +31,19 @@ export async function routeExternalServer(
   context: BrowserContext,
   origin: string,
 ) {
-  await context.route(`${origin}/**`, async route => {
-    const answer = await route.fetch({maxRedirects: 0});
+  await context.route(`${origin}/**`, async (route) => {
+    const answer = await route.fetch({ maxRedirects: 0 });
     const location = answer.headers().location;
     if (isPageRedirect(route.request(), answer.status(), location))
       await route.fulfill({
         ...redirectPage(location),
         headers: {
-          ...(answer.headers()['set-cookie']
-            ? {'set-cookie': answer.headers()['set-cookie']}
+          ...(answer.headers()["set-cookie"]
+            ? { "set-cookie": answer.headers()["set-cookie"] }
             : {}),
         },
       });
-    else await route.fulfill({response: answer});
+    else await route.fulfill({ response: answer });
   });
 }
 
@@ -52,17 +52,17 @@ export async function attachApplication(
   app: FastifyInstance,
   remoteAddress?: string,
 ) {
-  await context.route('**/*', async route => {
+  await context.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin !== BASE_URL) {
-      await route.abort('blockedbyclient');
+      await route.abort("blockedbyclient");
       return;
     }
     const headers = await request.allHeaders();
-    delete headers['content-length'];
+    delete headers["content-length"];
     const response = await app.inject({
-      method: request.method() as 'GET',
+      method: request.method() as "GET",
       url: `${url.pathname}${url.search}`,
       headers,
       remoteAddress,
@@ -73,16 +73,16 @@ export async function attachApplication(
       isPageRedirect(
         request,
         response.statusCode,
-        typeof location === 'string' ? location : undefined,
+        typeof location === "string" ? location : undefined,
       )
     ) {
-      const setCookie = response.headers['set-cookie'];
+      const setCookie = response.headers["set-cookie"];
       await route.fulfill({
         ...redirectPage(String(location)),
         headers: setCookie
           ? {
-              'set-cookie': Array.isArray(setCookie)
-                ? setCookie.join('\n')
+              "set-cookie": Array.isArray(setCookie)
+                ? setCookie.join("\n")
                 : String(setCookie),
             }
           : {},
@@ -96,12 +96,12 @@ export async function attachApplication(
           .filter(
             ([name, value]) =>
               value !== undefined &&
-              name !== 'content-length' &&
-              name !== 'transfer-encoding',
+              name !== "content-length" &&
+              name !== "transfer-encoding",
           )
           .map(([name, value]) => [
             name,
-            Array.isArray(value) ? value.join('\n') : String(value),
+            Array.isArray(value) ? value.join("\n") : String(value),
           ]),
       ),
       body: response.rawPayload,

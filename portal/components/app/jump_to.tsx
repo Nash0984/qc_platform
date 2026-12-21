@@ -8,7 +8,7 @@
  * Data handled: Review numbers, household head names and offices from the case list the user may already read. Nothing is stored in the browser.
  * Access: Pages come from navBlocks(), which hides entries the user lacks permission for. Cases come from /api/cases and are restricted to the user's authorized read scope.
  */
-import {useCallback, useEffect, useState} from 'react';
+import { useCallback, useEffect, useState } from "react";
 import {
   Command,
   CommandEmpty,
@@ -16,22 +16,22 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/components/ui/command';
+} from "@/components/ui/command";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from '@/components/ui/dialog';
-import {api, canOpen, has, type Case} from '@/lib/api';
-import {canCases, navBlocks, navIcon} from '@/components/app/shell';
-import {MORE_GROUP, type MenuEntry} from '@/lib/menu_groups';
+} from "@/components/ui/dialog";
+import { api, canOpen, has, type Case } from "@/lib/api";
+import { canCases, navBlocks, navIcon } from "@/components/app/shell";
+import { MORE_GROUP, type MenuEntry } from "@/lib/menu_groups";
 import {
   destinationHref,
   nestedDestinations,
-} from '@/lib/authorized_nested_destinations';
-import type {NestedDestination} from '@/lib/nested_destinations';
-import {PUBLIC_POLICY_GLOSSARY_PATH} from '../../../shared/public_policy_glossary.js';
+} from "@/lib/authorized_nested_destinations";
+import type { NestedDestination } from "@/lib/nested_destinations";
+import { PUBLIC_POLICY_GLOSSARY_PATH } from "../../../shared/public_policy_glossary.js";
 
 interface JumpGroup {
   key: string;
@@ -43,7 +43,7 @@ interface JumpGroup {
 function jumpGroups(): JumpGroup[] {
   const groups = navBlocks({}).flatMap((block): JumpGroup[] =>
     block.subgroups
-      ? block.subgroups.map(sub => ({
+      ? block.subgroups.map((sub) => ({
           key: `${block.group}-${sub.group}`,
           heading: `${block.group}: ${sub.group}`,
           more: true,
@@ -51,24 +51,24 @@ function jumpGroups(): JumpGroup[] {
         }))
       : [
           {
-            key: block.group ?? 'main-tasks',
+            key: block.group ?? "main-tasks",
             heading: block.group ?? undefined,
             more: false,
             items: block.items,
           },
         ],
   );
-  if (canOpen('account'))
+  if (canOpen("account"))
     groups.push({
-      key: 'account-utility',
-      heading: 'Account',
+      key: "account-utility",
+      heading: "Account",
       more: false,
       items: [
         {
-          key: 'account',
-          to: '/account',
-          label: 'My account',
-          group: 'Account',
+          key: "account",
+          to: "/account",
+          label: "My account",
+          group: "Account",
         },
       ],
     });
@@ -85,25 +85,25 @@ export function JumpTo({
   onOpenChange: (o: boolean) => void;
 }) {
   const [cases, setCases] = useState<Case[] | null>(null);
-  const [casesError, setCasesError] = useState('');
+  const [casesError, setCasesError] = useState("");
   const [casePickerTab, setCasePickerTab] = useState<string | null>(null);
   const [manualSections, setManualSections] = useState<
-    {id: string; section: string; title: string}[]
+    { id: string; section: string; title: string }[]
   >([]);
-  const [manualBookId, setManualBookId] = useState('');
+  const [manualBookId, setManualBookId] = useState("");
   const [manualLoaded, setManualLoaded] = useState(false);
-  const [manualError, setManualError] = useState('');
+  const [manualError, setManualError] = useState("");
   const [qaHasErrors, setQaHasErrors] = useState<boolean | null>(null);
   const changeOpen = useCallback(
     (nextOpen: boolean) => {
       if (!nextOpen) {
         setCasePickerTab(null);
         setCases(null);
-        setCasesError('');
+        setCasesError("");
         setManualSections([]);
-        setManualBookId('');
+        setManualBookId("");
         setManualLoaded(false);
-        setManualError('');
+        setManualError("");
         setQaHasErrors(null);
       }
       onOpenChange(nextOpen);
@@ -111,10 +111,10 @@ export function JumpTo({
     [onOpenChange],
   );
   useEffect(() => {
-    if (!open || !has('sample:manage')) return;
+    if (!open || !has("sample:manage")) return;
     let on = true;
-    api<unknown[]>('GET', '/api/qa/errors').then(
-      rows => on && setQaHasErrors(rows.length > 0),
+    api<unknown[]>("GET", "/api/qa/errors").then(
+      (rows) => on && setQaHasErrors(rows.length > 0),
       () => on && setQaHasErrors(true),
     );
     return () => {
@@ -123,26 +123,26 @@ export function JumpTo({
   }, [open]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         changeOpen(!open);
       }
     };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
   }, [open, changeOpen]);
   useEffect(() => {
     if (!open || !canCases()) return;
     let on = true;
-    api<Case[]>('GET', '/api/cases')
-      .then(c => on && setCases(c))
+    api<Case[]>("GET", "/api/cases")
+      .then((c) => on && setCases(c))
       .catch((e: unknown) => {
         if (on) {
           setCases(null);
           setCasesError(
             e instanceof Error
               ? e.message
-              : 'Authorized cases could not be searched.',
+              : "Authorized cases could not be searched.",
           );
         }
       });
@@ -151,24 +151,24 @@ export function JumpTo({
     };
   }, [open]);
   useEffect(() => {
-    if (!open || !canOpen('manual')) return;
+    if (!open || !canOpen("manual")) return;
     let on = true;
-    api<{id: string; status: string}[]>('GET', '/api/manual/books')
-      .then(books => {
+    api<{ id: string; status: string }[]>("GET", "/api/manual/books")
+      .then((books) => {
         const selected =
-          books.find(book => book.status === 'current') ?? books[0];
+          books.find((book) => book.status === "current") ?? books[0];
         if (!selected) {
           if (on) {
             setManualSections([]);
-            setManualBookId('');
+            setManualBookId("");
             setManualLoaded(true);
           }
           return null;
         }
         return api<{
-          pages: {id: string; section: string; title: string}[];
-        }>('GET', `/api/manual/books/${encodeURIComponent(selected.id)}`).then(
-          book => {
+          pages: { id: string; section: string; title: string }[];
+        }>("GET", `/api/manual/books/${encodeURIComponent(selected.id)}`).then(
+          (book) => {
             if (on) {
               setManualSections(book.pages);
               setManualBookId(selected.id);
@@ -181,11 +181,11 @@ export function JumpTo({
       .catch((e: unknown) => {
         if (on) {
           setManualSections([]);
-          setManualBookId('');
+          setManualBookId("");
           setManualError(
             e instanceof Error
               ? e.message
-              : 'Policy manual sections could not be searched.',
+              : "Policy manual sections could not be searched.",
           );
         }
       });
@@ -199,10 +199,10 @@ export function JumpTo({
   };
   const casesLoading = open && canCases() && cases === null && !casesError;
   const manualLoading =
-    open && canOpen('manual') && !manualLoaded && !manualError;
+    open && canOpen("manual") && !manualLoaded && !manualError;
   const nested = nestedDestinations().filter(
-    destination =>
-      !['qa-error-rates', 'qa-corrections-due'].includes(destination.key) ||
+    (destination) =>
+      !["qa-error-rates", "qa-corrections-due"].includes(destination.key) ||
       qaHasErrors !== false,
   );
   const chooseDestination = (destination: NestedDestination) => {
@@ -213,8 +213,8 @@ export function JumpTo({
     pick(destinationHref(destination));
   };
   const manualBookHref = (section: string) => {
-    const params = new URLSearchParams({tab: 'read', section});
-    if (manualBookId) params.set('book', manualBookId);
+    const params = new URLSearchParams({ tab: "read", section });
+    if (manualBookId) params.set("book", manualBookId);
     return `/manual?${params}`;
   };
   return (
@@ -227,34 +227,34 @@ export function JumpTo({
           Type a page or workspace section, a manual section, a review number,
           household head or office, then press Enter.
         </DialogDescription>
-        <Command key={casePickerTab ?? 'destinations'}>
+        <Command key={casePickerTab ?? "destinations"}>
           <CommandInput
             aria-label="Find a page, section or case"
             placeholder={
               casePickerTab
-                ? 'Find a case by number or household'
-                : 'Find a page, section or case'
+                ? "Find a case by number or household"
+                : "Find a page, section or case"
             }
           />
           <CommandList>
             <CommandEmpty>
               {casePickerTab
                 ? casesLoading
-                  ? 'Loading all authorized cases…'
+                  ? "Loading all authorized cases…"
                   : casesError
-                    ? 'The case list could not be searched. Use Cases below to browse authorized records.'
+                    ? "The case list could not be searched. Use Cases below to browse authorized records."
                     : cases === null
-                      ? 'Open Cases to browse your authorized case list.'
-                      : 'No authorized case matches this search.'
+                      ? "Open Cases to browse your authorized case list."
+                      : "No authorized case matches this search."
                 : casesError
-                  ? 'No page matched. The case list could not be searched; use Cases below to search authorized records.'
-                  : 'Nothing matches. Try a page name, a section, a review number or a household head.'}
+                  ? "No page matched. The case list could not be searched; use Cases below to search authorized records."
+                  : "Nothing matches. Try a page name, a section, a review number or a household head."}
             </CommandEmpty>
             {casePickerTab ? (
               <>
                 {(cases ?? []).length > 0 && (
                   <CommandGroup heading="Choose a case">
-                    {(cases ?? []).map(c => (
+                    {(cases ?? []).map((c) => (
                       <CommandItem
                         key={c.id}
                         value={`case ${c.reviewNo} ${c.head} ${c.office} ${c.stageName} ${c.due}`}
@@ -284,12 +284,12 @@ export function JumpTo({
               </>
             ) : (
               <>
-                {jumpGroups().map(g => (
+                {jumpGroups().map((g) => (
                   <CommandGroup key={g.key} heading={g.heading}>
-                    {g.items.map(x => (
+                    {g.items.map((x) => (
                       <CommandItem
                         key={x.to}
-                        value={`${g.more ? MORE_GROUP + ' ' : ''}${x.group} ${x.label}`}
+                        value={`${g.more ? MORE_GROUP + " " : ""}${x.group} ${x.label}`}
                         onSelect={() => pick(x.to)}
                       >
                         {navIcon(x.key)}
@@ -300,10 +300,10 @@ export function JumpTo({
                 ))}
                 {nested.length > 0 && (
                   <CommandGroup heading="Workspace sections">
-                    {nested.map(destination => (
+                    {nested.map((destination) => (
                       <CommandItem
                         key={destination.key}
-                        value={`${destination.label} ${destination.terms ?? ''} ${destination.page}`}
+                        value={`${destination.label} ${destination.terms ?? ""} ${destination.page}`}
                         onSelect={() => chooseDestination(destination)}
                       >
                         <span className="min-w-0 flex-1">
@@ -318,7 +318,7 @@ export function JumpTo({
                 )}
                 {manualSections.length > 0 && (
                   <CommandGroup heading="Current manual sections">
-                    {manualSections.map(section => (
+                    {manualSections.map((section) => (
                       <CommandItem
                         key={section.id}
                         value={`policy manual section ${section.section} ${section.title}`}
@@ -347,11 +347,11 @@ export function JumpTo({
                 </CommandGroup>
               </>
             )}
-            {canCases() && canOpen('case') && (
+            {canCases() && canOpen("case") && (
               <CommandGroup heading="Casework">
                 <CommandItem
                   value="browse all cases casework"
-                  onSelect={() => pick('/cases')}
+                  onSelect={() => pick("/cases")}
                 >
                   <span>Browse all cases</span>
                 </CommandItem>
@@ -359,10 +359,10 @@ export function JumpTo({
             )}
             {!casePickerTab &&
               canCases() &&
-              canOpen('case') &&
+              canOpen("case") &&
               (cases ?? []).length > 0 && (
                 <CommandGroup heading="Cases">
-                  {(cases ?? []).map(c => (
+                  {(cases ?? []).map((c) => (
                     <CommandItem
                       key={c.id}
                       value={`case ${c.reviewNo} ${c.head} ${c.office} ${c.stageName} ${c.due}`}
@@ -381,30 +381,30 @@ export function JumpTo({
         </Command>
         {canCases() && (
           <p
-            role={casesError ? 'alert' : 'status'}
+            role={casesError ? "alert" : "status"}
             className="border-t px-4 py-2 text-xs text-muted-foreground"
           >
             {casesError
               ? `Authorized cases could not be loaded. ${casesError}`
               : casesLoading
-                ? 'Loading all cases you are allowed to read…'
+                ? "Loading all cases you are allowed to read…"
                 : cases === null
-                  ? 'Open Cases to search your authorized case list.'
-                  : `${cases.length} authorized case${cases.length === 1 ? '' : 's'} available, including closed cases.`}
+                  ? "Open Cases to search your authorized case list."
+                  : `${cases.length} authorized case${cases.length === 1 ? "" : "s"} available, including closed cases.`}
           </p>
         )}
-        {canOpen('manual') && (
+        {canOpen("manual") && (
           <p
-            role={manualError ? 'alert' : 'status'}
+            role={manualError ? "alert" : "status"}
             className="border-t px-4 py-2 text-xs text-muted-foreground"
           >
             {manualError
               ? `Policy manual sections could not be loaded. ${manualError}`
               : manualLoading
-                ? 'Loading sections from the current policy manual…'
+                ? "Loading sections from the current policy manual…"
                 : manualSections.length
                   ? `${manualSections.length} current policy manual sections are searchable.`
-                  : 'No current policy manual sections are available to search.'}
+                  : "No current policy manual sections are available to search."}
           </p>
         )}
       </DialogContent>
