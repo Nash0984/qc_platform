@@ -159,25 +159,28 @@ export default function App() {
     return () =>
       window.removeEventListener("qc:public-config-updated", updateBrand);
   }, []);
-  const go = useCallback((to: string) => {
-    const destination = to.startsWith("#") ? to.slice(1) : to;
-    const current = location.hash.replace(/^#/, "") || "/";
-    if (destination === current) return;
-    const fromPath = hashPath();
-    const toPath = destination.split("?")[0] || "/";
-    const caseJourney =
-      (fromPath === "/cases" && toPath.startsWith("/case/")) ||
-      (fromPath.startsWith("/case/") && toPath === "/cases");
-    const oldURL = location.href;
-    history.pushState(
-      caseJourney ? history.state : null,
-      "",
-      `${location.pathname}${location.search}#${destination}`,
-    );
-    window.dispatchEvent(
-      new HashChangeEvent("hashchange", { oldURL, newURL: location.href }),
-    );
-  }, []);
+  const go = useCallback(
+    (to: string) => {
+      const destination = to.startsWith("#") ? to.slice(1) : to;
+      const current = location.hash.replace(/^#/, "") || "/";
+      const toPath = destination.split("?")[0] || "/";
+      if (destination === current && toPath === route) return;
+      const fromPath = hashPath();
+      const caseJourney =
+        (fromPath === "/cases" && toPath.startsWith("/case/")) ||
+        (fromPath.startsWith("/case/") && toPath === "/cases");
+      const oldURL = location.href;
+      history.pushState(
+        caseJourney ? history.state : null,
+        "",
+        `${location.pathname}${location.search}#${destination}`,
+      );
+      window.dispatchEvent(
+        new HashChangeEvent("hashchange", { oldURL, newURL: location.href }),
+      );
+    },
+    [route],
+  );
   // Loads the session and context; state is set only when the promise settles, never during the effect that calls it.
   const boot = useCallback(
     () =>
@@ -333,7 +336,16 @@ export default function App() {
       <Auth
         onDone={safely(async () => {
           await boot();
-          if (!location.hash) go(homeFor());
+          const currentPath = hashPath();
+          if (
+            !location.hash ||
+            currentPath.startsWith("/register") ||
+            currentPath.startsWith("/reset-password")
+          ) {
+            go(homeFor());
+          } else {
+            setRoute(currentPath);
+          }
         })}
       />
     );

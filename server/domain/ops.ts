@@ -123,11 +123,32 @@ export async function assertDeployment(
       `Refusing to start: this database is the ${m.environment} database for "${m.agency_id}", but the configuration says ${cfg.environment} for "${cfg.agencyId}".`,
     );
   for (const t of ["users", "cases", "audit_log"]) {
-    const other = await one<{ n: number }>(
-      db,
-      `SELECT count(*)::int AS n FROM ${t} WHERE agency_id <> $1`,
-      [cfg.agencyId],
-    );
+    const other =
+      t === "users"
+        ? await one<{ n: number }>(
+            db,
+            `SELECT count(*)::int AS n FROM ${t} WHERE agency_id <> $1`,
+            [cfg.agencyId],
+          )
+        : await one<{ n: number }>(
+            db,
+            `SELECT count(*)::int AS n
+               FROM ${t} t
+              WHERE t.agency_id <> $1
+                AND NOT (
+                  t.agency_id LIKE 'practice:%'
+                  AND EXISTS (
+                    SELECT 1
+                      FROM practice_accounts pa
+                     WHERE pa.agency_id = $1
+                       AND (
+                         t.agency_id = 'practice:' || pa.user_id
+                         OR t.agency_id LIKE 'practice:' || pa.user_id || ':v%'
+                       )
+                  )
+                )`,
+            [cfg.agencyId],
+          );
     if (other && other.n > 0)
       throw new Error(
         `Refusing to start: table ${t} holds rows for another agency.`,
