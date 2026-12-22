@@ -337,6 +337,45 @@ export function splitTrainingYears(cases: readonly LabelledCase[]) {
   };
 }
 
+/** Deterministically split each month across calibration and test without using labels. */
+export function splitConformalCohorts(cases: readonly LabelledCase[]): {
+  calibration: LabelledCase[];
+  evaluation: LabelledCase[];
+} {
+  const byMonth = new Map<string, LabelledCase[]>();
+  for (const c of cases) {
+    const group = byMonth.get(c.month) ?? [];
+    group.push(c);
+    byMonth.set(c.month, group);
+  }
+
+  const calibration: LabelledCase[] = [];
+  const evaluation: LabelledCase[] = [];
+  for (const [month, group] of [...byMonth].sort(([a], [b]) =>
+    comparePaths(a, b),
+  )) {
+    const ranked = group
+      .map((c) => ({
+        c,
+        digest: createHash("sha256")
+          .update(`qc-conformal-cohort-v1\0${c.key}`)
+          .digest("hex"),
+      }))
+      .sort((a, b) => (a.digest < b.digest ? -1 : a.digest > b.digest ? 1 : 0));
+    const offset =
+      Number.parseInt(
+        createHash("sha256")
+          .update(`qc-conformal-month-v1\0${month}`)
+          .digest("hex")[0],
+        16,
+      ) % 2;
+    ranked.forEach(({ c }, i) => {
+      ((i + offset) % 2 === 0 ? calibration : evaluation).push(c);
+    });
+  }
+  return { calibration, evaluation };
+}
+
 export class SecondLookTrainingService {
   private policy: Policy;
   constructor(
@@ -681,11 +720,13 @@ export class SecondLookTrainingService {
     const fairnessAll = groupDimensions.map((dim) =>
       fairnessReport(split.evaluation, evalIndex, dim),
     );
-    // Split the untouched evaluation cohort into disjoint calibration and test halves so conformal calibration never reuses validation labels seen by learnRules.
-    const calCut = Math.floor(split.evaluation.length / 2);
+    // Fit probability buckets on training years, then split the later evaluation
+    // year within each month so calibration and test cohorts share its seasonality.
+    const conformalCohorts = splitConformalCohorts(split.evaluation);
     const calibration = evaluateConformalCalibration(
-      split.evaluation.slice(0, calCut),
-      split.evaluation.slice(calCut),
+      split.train,
+      conformalCohorts.calibration,
+      conformalCohorts.evaluation,
       evalIndex,
     );
     const evaluation = {

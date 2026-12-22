@@ -21,6 +21,7 @@ import {
 } from "../server/domain/second_look_features.js";
 import type { LabelledCase } from "../server/domain/second_look_backtest.js";
 import {
+  splitConformalCohorts,
   splitTrainingYears,
   SecondLookTrainingService,
   trainingInputSha256,
@@ -87,6 +88,57 @@ test("training years separate earlier learning, later validation, and the final 
     all.filter((c) => c.month.startsWith("2025-")),
   );
   assert.match(tooShort.reason ?? "", /At least three distinct sample years/);
+});
+
+test("conformal cohorts are deterministic, label-blind, and balanced within each month", () => {
+  const all = labelledCases();
+  const evaluationYear = splitTrainingYears(all).evaluation;
+  const cases = evaluationYear.filter((c) =>
+    ["2025-01", "2025-02"].includes(c.month),
+  );
+  const split = splitConformalCohorts(cases);
+  const reversed = splitConformalCohorts([...cases].reverse());
+  assert.deepEqual(
+    split.calibration.map((c) => c.key).sort(),
+    reversed.calibration.map((c) => c.key).sort(),
+  );
+  assert.deepEqual(
+    split.evaluation.map((c) => c.key).sort(),
+    reversed.evaluation.map((c) => c.key).sort(),
+  );
+
+  const allKeys = new Set(cases.map((c) => c.key));
+  const calibrationKeys = new Set(split.calibration.map((c) => c.key));
+  const evaluationKeys = new Set(split.evaluation.map((c) => c.key));
+  assert.equal(calibrationKeys.size + evaluationKeys.size, allKeys.size);
+  assert.ok([...calibrationKeys].every((key) => !evaluationKeys.has(key)));
+  assert.ok(
+    [...allKeys].every(
+      (key) => calibrationKeys.has(key) || evaluationKeys.has(key),
+    ),
+  );
+
+  for (const month of ["2025-01", "2025-02"]) {
+    const calibrationCount = split.calibration.filter(
+      (c) => c.month === month,
+    ).length;
+    const evaluationCount = split.evaluation.filter(
+      (c) => c.month === month,
+    ).length;
+    assert.ok(Math.abs(calibrationCount - evaluationCount) <= 1);
+  }
+
+  const flipped = splitConformalCohorts(
+    cases.map((c) => ({ ...c, error: !c.error })),
+  );
+  assert.deepEqual(
+    flipped.calibration.map((c) => c.key).sort(),
+    [...calibrationKeys].sort(),
+  );
+  assert.deepEqual(
+    flipped.evaluation.map((c) => c.key).sort(),
+    [...evaluationKeys].sort(),
+  );
 });
 
 test("training fingerprints are stable and cover the feature-label input", () => {

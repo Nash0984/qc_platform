@@ -63,6 +63,11 @@ const idx = indexRules(
 
 test("Inductive Conformal Prediction achieves target marginal coverage on exchangeable evaluation data", () => {
   // High-signal regime: flagged cases are 90% errors; unflagged cases are 5% errors.
+  const modelFit = Array.from({ length: 100 }, (_, i) => {
+    const flagged = i < 40;
+    const error = flagged ? i % 10 !== 0 : i % 20 === 0;
+    return makeCase(2000 + i, flagged ? 1500 : 200, error);
+  });
   const calibration = Array.from({ length: 100 }, (_, i) => {
     const flagged = i < 40;
     const error = flagged ? i % 10 !== 0 : i % 20 === 0;
@@ -75,20 +80,23 @@ test("Inductive Conformal Prediction achieves target marginal coverage on exchan
   });
 
   const report = evaluateConformalCalibration(
+    modelFit,
     calibration,
     evaluation,
     idx,
     0.1,
   );
+  assert.equal(report.nModelFit, 100);
   assert.equal(report.nCalibration, 100);
   assert.equal(report.nEvaluationScored, 100);
+  assert.match(report.note, /Under exchangeability/);
   assert.ok(
     report.empiricalCoverage !== null && report.empiricalCoverage >= 0.88,
   );
   assert.ok(report.brierScore !== null && report.brierScore < 0.12);
   assert.ok(report.ece !== null && report.ece < 0.15);
 
-  const cal = fitConformalCalibrator(calibration, idx, 0.1);
+  const cal = fitConformalCalibrator(modelFit, calibration, idx, 0.1);
   const flaggedScore = scoreCalibratedCase(
     cal,
     idx,
@@ -97,33 +105,76 @@ test("Inductive Conformal Prediction achieves target marginal coverage on exchan
   const cleanScore = scoreCalibratedCase(cal, idx, makeCase(9998, 200, false));
   assert.ok(flaggedScore.pError! > cleanScore.pError!);
   assert.equal(cleanScore.uncertainty, "confident_clean");
+
+  const changedCalibration = calibration.map((c) => ({
+    ...c,
+    error: !c.error,
+  }));
+  const changed = fitConformalCalibrator(
+    modelFit,
+    changedCalibration,
+    idx,
+    0.1,
+  );
+  assert.equal(
+    scoreCalibratedCase(changed, idx, makeCase(9997, 1500, true)).pError,
+    flaggedScore.pError,
+    "calibration outcomes may change the conformal threshold, not the fitted probabilities",
+  );
 });
 
 test("Conformal calibration rejects out-of-range alpha and degrades gracefully on tiny samples", () => {
   assert.throws(
-    () => fitConformalCalibrator([], idx, 0.5),
+    () => fitConformalCalibrator([], [], idx, 0.5),
     /alpha must be within/,
   );
+  const modelFit = Array.from({ length: 30 }, (_, i) =>
+    makeCase(2000 + i, 200, false),
+  );
   const tiny = Array.from({ length: 5 }, (_, i) => makeCase(i, 200, false));
-  const report = evaluateConformalCalibration(tiny, tiny, idx, 0.1);
+  const tinyEvaluation = Array.from({ length: 5 }, (_, i) =>
+    makeCase(500 + i, 200, false),
+  );
+  const report = evaluateConformalCalibration(
+    modelFit,
+    tiny,
+    tinyEvaluation,
+    idx,
+    0.1,
+  );
   assert.equal(report.quantile, null);
   assert.equal(report.uncertainRate, 1);
 
   // Rank ceil(0.99 * 21) = 21 exceeds n = 20, so quantile stays null instead of clamping.
   const twenty = Array.from({ length: 20 }, (_, i) =>
-    makeCase(i, 200, i === 0),
+    makeCase(100 + i, 200, i === 0),
   );
-  const tight = fitConformalCalibrator(twenty, idx, 0.01);
+  const tight = fitConformalCalibrator(modelFit, twenty, idx, 0.01);
   assert.equal(tight.quantile, null);
   assert.equal(
     scoreCalibratedCase(tight, idx, makeCase(500, 200, false)).uncertainty,
     "uncertain",
+  );
+  assert.throws(
+    () => fitConformalCalibrator(modelFit, modelFit, idx),
+    /unique and disjoint/,
+  );
+  assert.throws(
+    () =>
+      evaluateConformalCalibration(
+        modelFit,
+        tiny,
+        [makeCase(2000, 200, false)],
+        idx,
+      ),
+    /unique and disjoint/,
   );
 
   // Empty conformal set (neither label <= quantile) routes as uncertain, never confident.
   const emptySetScore = scoreCalibratedCase(
     {
       alpha: 0.1,
+      nModelFit: 50,
       nCalibration: 50,
       quantile: 0.2,
       globalBaseRate: 0.5,

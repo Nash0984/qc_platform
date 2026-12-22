@@ -34,6 +34,7 @@ export interface CalibratedScore {
 
 export interface Calibrator {
   alpha: number;
+  nModelFit: number;
   nCalibration: number;
   /** Nonconformity quantile q_hat = ceil((1 - alpha) * (n + 1)) / n quantile of calibration scores. */
   quantile: number | null;
@@ -46,6 +47,7 @@ export interface Calibrator {
 export interface CalibrationEvaluation {
   alpha: number;
   targetCoverage: number;
+  nModelFit: number;
   nCalibration: number;
   nEvaluationScored: number;
   nEvaluationUnavailable: number;
@@ -78,10 +80,11 @@ function bucketKeyOf(c: LabelledCase, idx: RuleIndex): string | null {
 }
 
 /**
- * Fits a calibrated probabilistic ranker and Inductive Conformal Prediction quantile
- * strictly on a held-out calibration cohort (e.g., validation year) so evaluation metrics remain unbiased.
+ * Fits bucket probabilities on model-fit cases, then calibrates the fixed score
+ * function on a disjoint cohort. Evaluation must use a third, untouched cohort.
  */
 export function fitConformalCalibrator(
+  modelCases: readonly LabelledCase[],
   calibrationCases: readonly LabelledCase[],
   idx: RuleIndex,
   alpha = CONFORMAL_ALPHA_DEFAULT,
@@ -91,19 +94,47 @@ export function fitConformalCalibrator(
       `alpha must be within [${CONFORMAL_ALPHA_MIN}, ${CONFORMAL_ALPHA_MAX}]`,
     );
 
-  const scored: { c: LabelledCase; stratum: string; bucket: string }[] = [];
+  const modelKeys = new Set<string>();
+  for (const c of modelCases) {
+    if (modelKeys.has(c.key))
+      throw new RangeError("Model-fit case keys must be unique.");
+    modelKeys.add(c.key);
+  }
+  const calibrationKeys = new Set<string>();
+  for (const c of calibrationCases) {
+    if (calibrationKeys.has(c.key) || modelKeys.has(c.key))
+      throw new RangeError(
+        "Model-fit and calibration case keys must be unique and disjoint.",
+      );
+    calibrationKeys.add(c.key);
+  }
+
+  const modelScored: { c: LabelledCase; stratum: string; bucket: string }[] =
+    [];
+  for (const c of modelCases) {
+    const bucket = bucketKeyOf(c, idx);
+    if (!bucket) continue;
+    modelScored.push({ c, stratum: stratumOf(c), bucket });
+  }
+
+  const calibrationScored: {
+    c: LabelledCase;
+    stratum: string;
+    bucket: string;
+  }[] = [];
   for (const c of calibrationCases) {
     const bucket = bucketKeyOf(c, idx);
     if (!bucket) continue;
-    scored.push({ c, stratum: stratumOf(c), bucket });
+    calibrationScored.push({ c, stratum: stratumOf(c), bucket });
   }
 
-  const totalErrors = scored.filter((x) => x.c.error).length;
-  const globalBaseRate = scored.length > 0 ? totalErrors / scored.length : 0.5;
+  const totalErrors = modelScored.filter((x) => x.c.error).length;
+  const globalBaseRate =
+    modelScored.length > 0 ? totalErrors / modelScored.length : 0.5;
 
   const stratumCounts = new Map<string, { n: number; err: number }>();
   const bucketCounts = new Map<string, { n: number; err: number }>();
-  for (const { c, stratum, bucket } of scored) {
+  for (const { c, stratum, bucket } of modelScored) {
     const st = stratumCounts.get(stratum) ?? { n: 0, err: 0 };
     st.n++;
     if (c.error) st.err++;
@@ -128,16 +159,15 @@ export function fitConformalCalibrator(
       (err + PRIOR_STRENGTH * prior) / (n + PRIOR_STRENGTH);
   }
 
-  // Leave-one-out nonconformity scores on calibration set to avoid optimistic in-sample shrinkage.
+  // Calibration labels set only the quantile; model probabilities above are frozen.
   let quantile: number | null = null;
-  if (scored.length >= CONFORMAL_MIN_CALIBRATION) {
+  if (calibrationScored.length >= CONFORMAL_MIN_CALIBRATION) {
     const nonconformity: number[] = [];
-    for (const { c, stratum, bucket } of scored) {
-      const bk = bucketCounts.get(bucket)!;
-      const prior = stratumBaseRates[stratum] ?? globalBaseRate;
-      const nLoo = Math.max(0, bk.n - 1);
-      const errLoo = Math.max(0, bk.err - (c.error ? 1 : 0));
-      const pErr = (errLoo + PRIOR_STRENGTH * prior) / (nLoo + PRIOR_STRENGTH);
+    for (const { c, stratum, bucket } of calibrationScored) {
+      const pErr =
+        bucketProbabilities[bucket] ??
+        stratumBaseRates[stratum] ??
+        globalBaseRate;
       const pTrue = c.error ? pErr : 1 - pErr;
       nonconformity.push(1 - pTrue);
     }
@@ -150,7 +180,8 @@ export function fitConformalCalibrator(
 
   return {
     alpha,
-    nCalibration: scored.length,
+    nModelFit: modelScored.length,
+    nCalibration: calibrationScored.length,
     quantile,
     globalBaseRate,
     stratumBaseRates,
@@ -203,12 +234,23 @@ export function scoreCalibratedCase(
 
 /** Evaluates calibration quality (Brier, ECE) and conformal empirical coverage on an untouched evaluation cohort. */
 export function evaluateConformalCalibration(
+  modelCases: readonly LabelledCase[],
   calibrationCases: readonly LabelledCase[],
   evaluationCases: readonly LabelledCase[],
   idx: RuleIndex,
   alpha = CONFORMAL_ALPHA_DEFAULT,
 ): CalibrationEvaluation {
-  const cal = fitConformalCalibrator(calibrationCases, idx, alpha);
+  const cohortKeys = new Set<string>();
+  for (const cohort of [modelCases, calibrationCases, evaluationCases]) {
+    for (const c of cohort) {
+      if (cohortKeys.has(c.key))
+        throw new RangeError(
+          "Model-fit, calibration, and evaluation case keys must be unique and disjoint.",
+        );
+      cohortKeys.add(c.key);
+    }
+  }
+  const cal = fitConformalCalibrator(modelCases, calibrationCases, idx, alpha);
   let nScored = 0;
   let nUnavailable = 0;
   let brierSum = 0;
@@ -255,14 +297,15 @@ export function evaluateConformalCalibration(
 
   const note =
     cal.quantile === null
-      ? `Fewer than ${CONFORMAL_MIN_CALIBRATION} calibration cases (${cal.nCalibration}); conformal sets default to uncertain.`
+      ? `Fewer than ${CONFORMAL_MIN_CALIBRATION} scoreable calibration cases (${cal.nCalibration}); conformal sets default to uncertain.`
       : nScored === 0
         ? "No scoreable untouched evaluation cases available for calibration assessment."
-        : `Calibrated on ${cal.nCalibration} validation cases and tested on ${nScored} untouched evaluation cases: empirical coverage ${((empiricalCoverage ?? 0) * 100).toFixed(1)}% (target ${(targetCoverage * 100).toFixed(0)}%), Brier ${(brierScore ?? 0).toFixed(3)}, ECE ${(ece ?? 0).toFixed(3)}.`;
+        : `Under exchangeability, model probabilities fit on ${cal.nModelFit} cases, the conformal threshold calibrated on ${cal.nCalibration} separate cases, and evaluation on ${nScored} untouched cases measured ${((empiricalCoverage ?? 0) * 100).toFixed(1)}% marginal coverage (target ${(targetCoverage * 100).toFixed(0)}%). Brier ${(brierScore ?? 0).toFixed(3)}; ECE ${(ece ?? 0).toFixed(3)}.`;
 
   return {
     alpha,
     targetCoverage,
+    nModelFit: cal.nModelFit,
     nCalibration: cal.nCalibration,
     nEvaluationScored: nScored,
     nEvaluationUnavailable: nUnavailable,
