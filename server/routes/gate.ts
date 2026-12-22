@@ -93,7 +93,7 @@ export async function installGate(
           : err.statusCode && err.statusCode < 500
             ? err.statusCode
             : 500;
-      if (status >= 500) console.error(err);
+      if (status >= 500) req.log.error({ err }, "scim request failed");
       const scimType =
         err instanceof ScimError
           ? err.scimType
