@@ -712,7 +712,10 @@ export default function CasePage({
                       setAm({ ...am, field: v === "none" ? "" : v })
                     }
                   >
-                    <SelectTrigger id={`am-field-${id}`} className="w-60">
+                    <SelectTrigger
+                      id={`am-field-${id}`}
+                      className="w-full sm:w-60"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

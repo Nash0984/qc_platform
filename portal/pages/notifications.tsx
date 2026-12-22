@@ -36,6 +36,7 @@ import {
   ErrorBox,
 } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { AlertTriangle, ClipboardCheck, Clock, Check } from "lucide-react";
 
 export interface Note {
@@ -299,55 +300,94 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
         title="Notifications"
         sub="Deadlines and decisions on your cases. The Alerts page holds the alerts your agency sets up."
       />
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <ul
-          className="usa-button-group usa-button-group--segmented"
+      <div className="workspace-panel mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
           aria-label="Which notifications to show"
         >
-          {FILTERS.map(([v, l, n]) => (
-            <li key={v} className="usa-button-group__item">
-              <Button
+          {FILTERS.map(([v, l, n]) => {
+            const active = f === v;
+            return (
+              <button
+                key={v}
                 type="button"
-                variant={f === v ? "default" : "outline"}
-                aria-pressed={f === v}
+                aria-pressed={active}
                 onClick={() => setF(v)}
+                className={cn(
+                  "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-foreground hover:bg-accent/60",
+                )}
               >
-                {l} ({n})
-              </Button>
-            </li>
-          ))}
-        </ul>
-        <div className="text-right">
+                <span>{l}</span>
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
+                    active
+                      ? "bg-primary-foreground/20 text-primary-foreground"
+                      : "bg-secondary text-muted-foreground",
+                  )}
+                >
+                  {n}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs text-muted-foreground">
+            Read marks are kept on this device only.
+          </p>
           <Button
             variant="outline"
             size="sm"
+            disabled={unread === 0}
             onClick={() => mark(notes.map((n) => n.id))}
           >
             <Check className="mr-1 h-4 w-4" />
             Mark all read
           </Button>
-          <p className="usa-hint mt-1">
-            Read marks are kept on this device only.
-          </p>
         </div>
       </div>
-      <Panel className="p-0">
+      <Panel className="[&>div]:p-0">
         {shown.length === 0 ? (
           <Empty>
-            No notifications match this filter. Choose All to see every one.
+            <div className="space-y-3">
+              <p>No notifications match this filter.</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setF("all")}
+              >
+                Show all notifications
+              </Button>
+            </div>
           </Empty>
         ) : (
           <ul className="divide-y">
             {shown.map((n) => {
               const I = n.late ? AlertTriangle : Icon[n.kind];
+              const isUnread = !read.has(n.id);
               return (
-                <li key={n.id} className="flex items-start gap-3 px-4 py-3">
+                <li
+                  key={n.id}
+                  className={cn(
+                    "flex items-start gap-3 px-4 py-3 transition-colors hover:bg-accent/30",
+                    n.late
+                      ? "border-l-4 border-l-bad"
+                      : isUnread
+                        ? "border-l-4 border-l-primary"
+                        : "border-l-4 border-l-transparent",
+                  )}
+                >
                   <I
                     className={`mt-0.5 h-4 w-4 shrink-0 ${n.late ? "text-bad" : "text-muted-foreground"}`}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <b className={read.has(n.id) ? "font-normal" : ""}>
+                      <b className={isUnread ? "font-semibold" : "font-normal"}>
                         {n.title}
                       </b>
                       <Chip
@@ -370,7 +410,9 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
                               : "Action needed"}
                       </Chip>
                     </div>
-                    <p className="text-sm text-muted-foreground">{n.body}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      {n.body}
+                    </p>
                   </div>
                   <Button
                     size="sm"

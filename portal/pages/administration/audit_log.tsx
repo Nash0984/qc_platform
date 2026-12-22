@@ -119,7 +119,7 @@ export function Audit() {
   ) => (
     <PickField
       label={label}
-      className="w-56"
+      className="w-full sm:w-56"
       value={f[k]}
       onChange={(value) => setF({ ...f, [k]: value })}
       placeholder={null}

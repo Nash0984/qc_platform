@@ -522,7 +522,7 @@ export function CoverageTab() {
         <div className="mb-4 flex flex-wrap items-end gap-4">
           <PickField
             label="Program"
-            className="w-64"
+            className="w-full sm:w-64"
             value={selectedProgram}
             onChange={setProgram}
             placeholder={null}
@@ -534,7 +534,7 @@ export function CoverageTab() {
           <Field
             label="As-of date"
             hint="Leave blank to use today."
-            className="w-48"
+            className="w-full sm:w-48"
           >
             {(attrs) => (
               <Input
@@ -548,7 +548,7 @@ export function CoverageTab() {
           <Field
             label="Find a jurisdiction"
             hint="Search by name, code or type."
-            className="w-64"
+            className="w-full sm:w-64"
           >
             {(attrs) => (
               <Input

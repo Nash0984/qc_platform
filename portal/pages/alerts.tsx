@@ -45,6 +45,7 @@ import {
   SummaryBox,
 } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 const TRIGGER: Record<string, string> = {
   days_to_deadline: "Days left before the deadline",
@@ -54,8 +55,8 @@ const TRIGGER: Record<string, string> = {
   returned_mail: "A letter came back undelivered",
   plan_due_soon: "A corrective action plan is nearly due",
   plan_overdue: "A corrective action plan is past its due date",
-  office_dollar_error_rate: "An office's dollar error rate goes over a line",
-  office_case_error_rate: "An office's case error rate goes over a line",
+  office_dollar_error_rate: "An office's dollar error rate exceeds a threshold",
+  office_case_error_rate: "An office's case error rate exceeds a threshold",
   hearing_decision_due: "Days left before a hearing decision is due",
   hearing_compliance_due:
     "Days left before a hearing order must be carried out",
@@ -182,6 +183,9 @@ interface AlertRule {
 function Inbox() {
   const { data, error, loading, reload } = useApi<AlertRow[]>("/api/alerts");
   const [esc, setEsc] = useState<{ id: string; note: string } | null>(null);
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "active" | "snoozed"
+  >("all");
   const act = async (id: string, what: string, body: object = {}) => {
     try {
       await api("POST", `/api/alerts/${id}/${what}`, body);
@@ -192,71 +196,148 @@ function Inbox() {
   };
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
+  const all = data ?? [];
+  const activeCount = all.filter((a) => a.status !== "snoozed").length;
+  const snoozedCount = all.filter((a) => a.status === "snoozed").length;
+  const shown = all.filter((a) => {
+    if (statusFilter === "active") return a.status !== "snoozed";
+    if (statusFilter === "snoozed") return a.status === "snoozed";
+    return true;
+  });
   return (
     <Panel title="Open alerts">
-      {!data?.length ? (
+      {!all.length ? (
         <Empty>You have no open alerts.</Empty>
       ) : (
-        <ul className="divide-y">
-          {data.map((a) => (
-            <li key={a.id} className="py-3">
-              <div>
-                {a.message}{" "}
-                {a.status === "snoozed" && (
-                  <Chip>Snoozed until {fmtD(a.snoozedUntil!)}</Chip>
-                )}
-              </div>
-              <div className="text-sm text-muted-foreground">
-                {a.subjectKind === "plan"
-                  ? "Plan"
-                  : a.subjectKind === "office"
-                    ? "Office"
-                    : a.subjectKind === "manual"
-                      ? "Policy manual"
-                      : a.subjectKind === "hearing"
-                        ? "Hearing"
-                        : a.subjectKind === "dispute"
-                          ? "Arbitration"
-                          : a.subjectKind === "ai_governance"
-                            ? "AI governance"
-                            : "Case"}{" "}
-                {a.caseRef} · raised {fmtD(a.createdAt)}
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2">
+        <>
+          <div
+            className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3"
+            role="group"
+            aria-label="Filter alerts"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ["all", "All alerts", all.length],
+                  ["active", "Active", activeCount],
+                  ["snoozed", "Snoozed", snoozedCount],
+                ] as const
+              ).map(([key, label, count]) => {
+                const active = statusFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setStatusFilter(key)}
+                    className={cn(
+                      "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      active
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-foreground hover:bg-accent/60",
+                    )}
+                  >
+                    <span>{label}</span>
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
+                        active
+                          ? "bg-primary-foreground/20 text-primary-foreground"
+                          : "bg-secondary text-muted-foreground",
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-sm text-muted-foreground" role="status">
+              Showing {shown.length} of {all.length}{" "}
+              {all.length === 1 ? "alert" : "alerts"}
+            </p>
+          </div>
+          {!shown.length ? (
+            <Empty>
+              <div className="space-y-3">
+                <p>No alerts match this filter.</p>
                 <Button
+                  type="button"
                   variant="outline"
-                  size="sm"
-                  onClick={safely(() => act(a.id, "acknowledge"))}
+                  onClick={() => setStatusFilter("all")}
                 >
-                  I have seen this
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={safely(() => act(a.id, "snooze", { hours: 24 }))}
-                >
-                  Remind me tomorrow
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEsc({ id: a.id, note: "" })}
-                >
-                  Send to my supervisor
+                  Show all alerts
                 </Button>
               </div>
-              {esc?.id === a.id && (
-                <EscalateForm
-                  onSend={safely(async (note) => {
-                    await act(a.id, "escalate", { note });
-                    setEsc(null);
-                  })}
-                  onClose={() => setEsc(null)}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
+            </Empty>
+          ) : (
+            <ul className="divide-y">
+              {shown.map((a) => (
+                <li
+                  key={a.id}
+                  className="-mx-2 rounded-md px-2 py-3 transition-colors hover:bg-accent/30"
+                >
+                  <div className="flex flex-wrap items-center gap-2 font-medium">
+                    <span>{a.message}</span>
+                    {a.status === "snoozed" && (
+                      <Chip tone="warn">
+                        Snoozed until {fmtD(a.snoozedUntil!)}
+                      </Chip>
+                    )}
+                  </div>
+                  <div className="mt-0.5 text-sm text-muted-foreground">
+                    {a.subjectKind === "plan"
+                      ? "Plan"
+                      : a.subjectKind === "office"
+                        ? "Office"
+                        : a.subjectKind === "manual"
+                          ? "Policy manual"
+                          : a.subjectKind === "hearing"
+                            ? "Hearing"
+                            : a.subjectKind === "dispute"
+                              ? "Arbitration"
+                              : a.subjectKind === "ai_governance"
+                                ? "AI governance"
+                                : "Case"}{" "}
+                    {a.caseRef} · raised {fmtD(a.createdAt)}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={safely(() => act(a.id, "acknowledge"))}
+                    >
+                      Acknowledge
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={safely(() => act(a.id, "snooze", { hours: 24 }))}
+                    >
+                      Remind me tomorrow
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEsc({ id: a.id, note: "" })}
+                    >
+                      Send to supervisor
+                    </Button>
+                  </div>
+                  {esc?.id === a.id && (
+                    <EscalateForm
+                      onSend={safely(async (note) => {
+                        await act(a.id, "escalate", { note });
+                        setEsc(null);
+                      })}
+                      onClose={() => setEsc(null)}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </Panel>
   );

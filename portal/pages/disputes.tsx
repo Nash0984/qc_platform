@@ -21,6 +21,7 @@ import {
   Loading,
   PageHead,
   Panel,
+  Stat,
   SummaryBox,
 } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -88,16 +89,16 @@ type DisputeRow = DisputeClock & {
 const clockChip = (d: DisputeClock) => {
   if (d.status !== "Informal resolution")
     return <Chip tone="neutral">{d.status}</Chip>;
-  if (!d.windowOpen) return <Chip tone="bad">No time left to request</Chip>;
+  if (!d.windowOpen) return <Chip tone="bad">Arbitration window closed</Chip>;
   if (d.overdue)
     return (
       <Chip tone="bad">
-        {plural(Math.abs(d.daysRemaining), "day")} past the last day
+        {plural(Math.abs(d.daysRemaining), "day")} past the deadline
       </Chip>
     );
   return (
     <Chip tone={d.daysRemaining <= 5 ? "warn" : "neutral"}>
-      {plural(d.daysRemaining, "day")} left to ask
+      {plural(d.daysRemaining, "day")} left to request
     </Chip>
   );
 };
@@ -434,6 +435,7 @@ export default function Disputes() {
     useApi<DisputeRow[]>("/api/disputes");
   const cases = useApi<Case[]>("/api/cases");
   const [open, setOpen] = useState<string | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
   const [f, setF] = useState({
     caseId: "",
     letterReceived: "",
@@ -452,100 +454,133 @@ export default function Disputes() {
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const eligible = (cases.data ?? []).filter((c) => c.stage >= marks().cleared);
+  const all = data ?? [];
+  const openDisputes = all.filter((d) => d.status === "Informal resolution");
+  const pastDeadline = openDisputes.filter((d) => d.overdue || !d.windowOpen);
+  const dueSoon = openDisputes.filter(
+    (d) => d.windowOpen && !d.overdue && d.daysRemaining <= 5,
+  );
+  const resolved = all.length - openDisputes.length;
   return (
     <>
       <PageHead
         title="Disputes and arbitration"
         sub="Disagreements between the agency and the Regional Office about a QC finding, and the request for an arbitrator to decide."
+        actions={
+          <Button
+            type="button"
+            variant={showAdd ? "outline" : "default"}
+            onClick={() => setShowAdd((v) => !v)}
+          >
+            {showAdd ? "Close letter form" : "Record findings letter"}
+          </Button>
+        }
       />
-      <SummaryBox title="Deadline to ask for arbitration">
-        You have 20 calendar days to ask, counting from the day after the agency
-        gets the findings letter. Talking to the Regional Office does not pause
-        the count.
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Open disputes" value={openDisputes.length} />
+        <Stat
+          label="Past deadline"
+          value={pastDeadline.length}
+          tone={pastDeadline.length > 0 ? "bad" : undefined}
+        />
+        <Stat
+          label="5 days or less left"
+          value={dueSoon.length}
+          tone={dueSoon.length > 0 ? "warn" : undefined}
+        />
+        <Stat label="Requested or closed" value={resolved} />
+      </div>
+      <SummaryBox title="Deadline to request arbitration">
+        You have 20 calendar days to request arbitration, counting from the day
+        after the agency receives the findings letter. Discussions with the
+        Regional Office do not pause the clock.
       </SummaryBox>
-      <Panel
-        title="Add a findings letter the agency disagrees with"
-        className="mb-4"
-      >
-        <Form
-          check={chk}
-          onSubmit={chk.submit(async () => {
-            try {
-              const b: Record<string, string> = {
-                letterReceived: f.letterReceived,
-                finding: f.finding.trim(),
-              };
-              if (f.disposedOn) b.disposedOn = f.disposedOn;
-              const r = await api<{ id: string }>(
-                "POST",
-                `/api/cases/${f.caseId}/disputes`,
-                b,
-              );
-              setF({
-                caseId: "",
-                letterReceived: "",
-                finding: "",
-                disposedOn: "",
-              });
-              await reload();
-              setOpen(r.id);
-            } catch (e) {
-              toast.error((e as Error).message);
-            }
-          })}
+      {showAdd && (
+        <Panel
+          title="Add a findings letter the agency disagrees with"
+          className="mb-4"
         >
-          <PickField
-            id={chk.id("case")}
-            error={chk.err("case")}
-            className="max-w-xl"
-            label="Review"
-            hint="Only reviews that are cleared can be disputed."
-            placeholder="Choose a cleared review"
-            value={f.caseId}
-            onChange={(v) => setF({ ...f, caseId: v })}
-            options={eligible.map((c) => ({
-              value: c.id,
-              label: `${c.reviewNo} · ${c.head}`,
-            }))}
-          />
-          <TextField
-            id={chk.id("letter")}
-            error={chk.err("letter")}
-            className="max-w-48"
-            label="Date the agency got the letter"
-            type="date"
-            value={f.letterReceived}
-            onChange={(e) => setF({ ...f, letterReceived: e.target.value })}
-          />
-          <TextField
-            optional
-            className="max-w-48"
-            label="Date the agency disposed of the review"
-            hint="Disposed means the agency gave its final decision on the review. Fill this in only if the review has no date cleared."
-            type="date"
-            value={f.disposedOn}
-            onChange={(e) => setF({ ...f, disposedOn: e.target.value })}
-          />
-          <TextField
-            id={chk.id("finding")}
-            error={chk.err("finding")}
-            className="max-w-xl"
-            label="What the Regional Office disagrees with"
-            value={f.finding}
-            onChange={(e) => setF({ ...f, finding: e.target.value })}
-          />
-          <Actions>
-            <Button type="submit">
-              Save letter and start the 20-day count
-            </Button>
-          </Actions>
-        </Form>
-      </Panel>
-      <Panel title="Disputes" className="overflow-x-auto">
-        {!data?.length ? (
+          <Form
+            check={chk}
+            onSubmit={chk.submit(async () => {
+              try {
+                const b: Record<string, string> = {
+                  letterReceived: f.letterReceived,
+                  finding: f.finding.trim(),
+                };
+                if (f.disposedOn) b.disposedOn = f.disposedOn;
+                const r = await api<{ id: string }>(
+                  "POST",
+                  `/api/cases/${f.caseId}/disputes`,
+                  b,
+                );
+                setF({
+                  caseId: "",
+                  letterReceived: "",
+                  finding: "",
+                  disposedOn: "",
+                });
+                setShowAdd(false);
+                await reload();
+                setOpen(r.id);
+              } catch (e) {
+                toast.error((e as Error).message);
+              }
+            })}
+          >
+            <PickField
+              id={chk.id("case")}
+              error={chk.err("case")}
+              className="max-w-xl"
+              label="Review"
+              hint="Only reviews that are cleared can be disputed."
+              placeholder="Choose a cleared review"
+              value={f.caseId}
+              onChange={(v) => setF({ ...f, caseId: v })}
+              options={eligible.map((c) => ({
+                value: c.id,
+                label: `${c.reviewNo} · ${c.head}`,
+              }))}
+            />
+            <TextField
+              id={chk.id("letter")}
+              error={chk.err("letter")}
+              className="max-w-48"
+              label="Date the agency got the letter"
+              type="date"
+              value={f.letterReceived}
+              onChange={(e) => setF({ ...f, letterReceived: e.target.value })}
+            />
+            <TextField
+              optional
+              className="max-w-48"
+              label="Date the agency disposed of the review"
+              hint="Disposed means the agency gave its final decision on the review. Fill this in only if the review has no date cleared."
+              type="date"
+              value={f.disposedOn}
+              onChange={(e) => setF({ ...f, disposedOn: e.target.value })}
+            />
+            <TextField
+              id={chk.id("finding")}
+              error={chk.err("finding")}
+              className="max-w-xl"
+              label="What the Regional Office disagrees with"
+              value={f.finding}
+              onChange={(e) => setF({ ...f, finding: e.target.value })}
+            />
+            <Actions>
+              <Button type="submit">
+                Save letter and start the 20-day count
+              </Button>
+            </Actions>
+          </Form>
+        </Panel>
+      )}
+      <Panel title="Disputes" className="overflow-x-auto [&>div]:p-0">
+        {!all.length ? (
           <Empty>
             No disputes are open. When a Regional Office finding is disputed,
-            add its letter with the form above.
+            select Record findings letter above.
           </Empty>
         ) : (
           <Table>
@@ -569,8 +604,8 @@ export default function Disputes() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(data ?? []).map((d) => (
-                <TableRow key={d.id}>
+              {all.map((d) => (
+                <TableRow key={d.id} className="hover:bg-accent/30">
                   <TableCell className="mono">{d.reviewNo}</TableCell>
                   <TableCell>{d.office}</TableCell>
                   <TableCell>{fmtD(d.letterReceived)}</TableCell>
