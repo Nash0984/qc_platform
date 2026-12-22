@@ -127,6 +127,7 @@ function Workload() {
   const pcs = gl.some((g) => /^PCS\b/.test(g));
   return (
     <Panel
+      className="overflow-x-auto"
       title={
         split ? "Open cases by reviewer and stage" : "Open cases by reviewer"
       }
@@ -160,7 +161,7 @@ function Workload() {
           </TableHeader>
           <TableBody>
             {data.map((r) => (
-              <TableRow key={r.id}>
+              <TableRow key={r.id} className="hover:bg-accent/30">
                 <TableCell className="font-medium">{r.name}</TableCell>
                 <TableCell>
                   {gl.length ? (

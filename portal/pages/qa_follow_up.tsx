@@ -139,8 +139,8 @@ function Corrections({ url, empty }: { url: string; empty: React.ReactNode }) {
         </TableHeader>
         <TableBody>
           {rows.data.map((e) => (
-            <TableRow key={e.id}>
-              <TableCell>
+            <TableRow key={e.id} className="hover:bg-accent/30">
+              <TableCell className="whitespace-nowrap">
                 {fmtD(e.due)}{" "}
                 {e.status === "open" && e.due < today() && (
                   <Chip tone="bad">Late</Chip>
@@ -149,10 +149,23 @@ function Corrections({ url, empty }: { url: string; empty: React.ReactNode }) {
               <TableCell>{e.workerRef}</TableCell>
               <TableCell>{e.office}</TableCell>
               <TableCell>{e.element}</TableCell>
-              <TableCell>{money(e.amountCents)}</TableCell>
+              <TableCell className="whitespace-nowrap">
+                {money(e.amountCents)}
+              </TableCell>
               <TableCell>{e.cause}</TableCell>
               <TableCell>
-                {e.status === "open" ? "Open" : `Corrected: ${e.correction}`}
+                {e.status === "open" ? (
+                  <Chip tone={e.due < today() ? "bad" : "warn"}>Open</Chip>
+                ) : (
+                  <div className="space-y-1">
+                    <Chip tone="ok">Corrected</Chip>
+                    {e.correction && (
+                      <p className="text-xs text-muted-foreground">
+                        {e.correction}
+                      </p>
+                    )}
+                  </div>
+                )}
               </TableCell>
               <TableCell>
                 {e.status === "open" &&
@@ -166,23 +179,26 @@ function Corrections({ url, empty }: { url: string; empty: React.ReactNode }) {
                         onChange={(x) => setText(x.target.value)}
                       />
                       <Actions>
-                        <Button type="submit">Log the correction</Button>
+                        <Button type="submit" size="sm">
+                          Log correction
+                        </Button>
                         <Button
                           type="button"
+                          size="sm"
                           variant="outline"
                           onClick={() => setOpen(null)}
                         >
-                          Close without saving
+                          Cancel
                         </Button>
                       </Actions>
                     </Form>
                   ) : (
                     <Button
-                      variant="link"
+                      variant="outline"
                       size="sm"
                       onClick={() => setOpen(e.id)}
                     >
-                      Log the correction
+                      Log correction
                     </Button>
                   ))}
               </TableCell>

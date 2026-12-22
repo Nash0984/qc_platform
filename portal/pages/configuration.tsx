@@ -180,7 +180,7 @@ export default function Configuration() {
             </TableHeader>
             <TableBody>
               {cmp.data.rules.map((r) => (
-                <TableRow key={r.id}>
+                <TableRow key={r.id} className="hover:bg-accent/30">
                   <TableCell>
                     <div className="font-medium">{r.title}</div>
                   </TableCell>
@@ -214,15 +214,18 @@ export default function Configuration() {
           </Table>
         )}
       </Panel>
-      {code && (
-        <div className="mt-3">
-          <Banner tone="info">
-            Every active {code} value stored today equals its Federal
-            counterpart. A difference appears here only when a sourced
-            jurisdiction rule says otherwise.
-          </Banner>
-        </div>
-      )}
+      {code &&
+        cmp.data &&
+        cmp.data.rules.length > 0 &&
+        !cmp.data.rules.some((r) => r.differs) && (
+          <div className="mt-3">
+            <Banner tone="info">
+              Every active {code} value stored today equals its Federal
+              counterpart. A difference appears here only when a sourced
+              jurisdiction rule says otherwise.
+            </Banner>
+          </div>
+        )}
     </>
   );
 }

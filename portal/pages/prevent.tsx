@@ -27,6 +27,7 @@ import {
   Empty,
   Chip,
   Disclosure,
+  Stat,
 } from "@/components/app/bits";
 import { daysText, plural } from "@/lib/terms";
 
@@ -56,7 +57,7 @@ export function Timeliness({ go }: { go: (t: string) => void }) {
           return (
             <li
               key={c.id}
-              className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-3"
+              className="-mx-2 flex flex-wrap items-start justify-between gap-x-3 gap-y-1 rounded-md px-2 py-3 transition-colors hover:bg-accent/30"
             >
               <div className="min-w-0">
                 <a
@@ -103,25 +104,27 @@ export function Timeliness({ go }: { go: (t: string) => void }) {
         title="Timeliness"
         sub={`Each case is due ${S.ref!.dispositionDays} calendar days after the end of its sample month. Late cases are listed first.`}
       />
-      <Panel className="mb-4">
-        <ul
-          className="flex flex-wrap gap-x-6 gap-y-2 text-base"
-          aria-label="Cases by due date"
-        >
-          <li>
-            <b>{b.late.length}</b> past due
-          </li>
-          <li>
-            <b>{b.soon.length}</b> due within {plural(dueSoonDays(), "day")}
-          </li>
-          <li>
-            <b>{b.ok.length}</b> on track
-          </li>
-          <li>
-            <b>{b.finishedLate.length}</b> finished late
-          </li>
-        </ul>
-      </Panel>
+      <div
+        className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        aria-label="Cases by due date"
+      >
+        <Stat
+          label="Past due"
+          value={b.late.length}
+          tone={b.late.length > 0 ? "bad" : undefined}
+        />
+        <Stat
+          label={`Due within ${plural(dueSoonDays(), "day")}`}
+          value={b.soon.length}
+          tone={b.soon.length > 0 ? "warn" : undefined}
+        />
+        <Stat label="On track" value={b.ok.length} />
+        <Stat
+          label="Finished late"
+          value={b.finishedLate.length}
+          tone={b.finishedLate.length > 0 ? "bad" : undefined}
+        />
+      </div>
       {group({
         t: "Past due",
         rows: b.late,

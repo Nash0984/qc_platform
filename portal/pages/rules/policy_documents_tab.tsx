@@ -97,6 +97,7 @@ const linkedIds = (value: unknown): string[] =>
 /** A registered document stays evidence for human review; it cannot change a rule on its own. */
 export function PolicyDocumentsTab() {
   const [status, setStatus] = useState("pending_review");
+  const [showRegister, setShowRegister] = useState(false);
   const [registration, setRegistration] = useState(emptyRegistration);
   const [reviewing, setReviewing] = useState<PolicyDocument | null>(null);
   const [applies, setApplies] = useState(true);
@@ -207,6 +208,21 @@ export function PolicyDocumentsTab() {
   return (
     <>
       {has("param:propose") && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">
+            Registered policy documents are reviewed for applicability before
+            any rule changes are proposed.
+          </p>
+          <Button
+            type="button"
+            variant={showRegister ? "outline" : "default"}
+            onClick={() => setShowRegister((v) => !v)}
+          >
+            {showRegister ? "Close registration form" : "Register a document"}
+          </Button>
+        </div>
+      )}
+      {has("param:propose") && showRegister && (
         <Panel
           title="Register a policy document"
           hint="Record an official notice or memo for a separate human applicability review. Registration does not change a rule."

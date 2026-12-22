@@ -176,14 +176,14 @@ export default function CallCenter({ go }: { go: (t: string) => void }) {
                   size="sm"
                   onClick={safely(() => done(c.callId))}
                 >
-                  Call finished
+                  End call
                 </Button>
               </li>
             ))}
           </ul>
         )}
       </Panel>
-      <Panel title="Call backs waiting">
+      <Panel title="Callbacks waiting">
         {!cb.data?.length ? (
           <Empty>No callbacks waiting.</Empty>
         ) : (
@@ -191,12 +191,15 @@ export default function CallCenter({ go }: { go: (t: string) => void }) {
             {cb.data.map((r) => (
               <li
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2"
+                className={`-mx-2 flex flex-wrap items-center justify-between gap-2 rounded-md px-2 py-2.5 transition-colors hover:bg-accent/30 ${
+                  r.overdue ? "border-l-4 border-l-bad pl-3" : ""
+                }`}
               >
                 <span>
-                  {r.reviewNo} · {r.language} · due {fmtD(r.dueAt)}{" "}
+                  <span className="mono font-medium">{r.reviewNo}</span> ·{" "}
+                  {r.language} · due {fmtD(r.dueAt)}{" "}
                   {r.overdue && <Chip tone="bad">Late</Chip>}{" "}
-                  {r.status === "claimed" && <Chip tone="info">Taken</Chip>}
+                  {r.status === "claimed" && <Chip tone="info">Claimed</Chip>}
                 </span>
                 {r.status === "pending" ? (
                   <Button
@@ -204,7 +207,7 @@ export default function CallCenter({ go }: { go: (t: string) => void }) {
                     size="sm"
                     onClick={safely(() => claim(r.id))}
                   >
-                    I will call
+                    Claim callback
                   </Button>
                 ) : (
                   <Button

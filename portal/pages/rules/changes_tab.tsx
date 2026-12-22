@@ -73,18 +73,26 @@ export function ChangesTab({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {has("param:propose") && (
-          <Button onClick={() => setImportOpen(true)}>
-            Upload rule bundle
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {!loading && !error && (
+            <p className="text-sm text-muted-foreground" role="status">
+              {data?.length ?? 0}{" "}
+              {(data?.length ?? 0) === 1 ? "change" : "changes"}
+            </p>
+          )}
+          {has("param:propose") && (
+            <Button onClick={() => setImportOpen(true)}>
+              Upload rule bundle
+            </Button>
+          )}
+        </div>
       </div>
       {loading ? (
         <Loading />
       ) : error ? (
         <ErrorBox e={error} />
       ) : (
-        <Panel className="[&>div]:p-0">
+        <Panel className="overflow-x-auto [&>div]:p-0">
           {!data?.length ? (
             <Empty>
               No rule changes are {inSentenceStatus(status)}. Proposed changes
@@ -104,7 +112,7 @@ export function ChangesTab({
                 {data.map((c) => (
                   <TableRow
                     key={c.id}
-                    className="cursor-pointer"
+                    className="cursor-pointer transition-colors hover:bg-accent/30"
                     tabIndex={0}
                     onClick={() => setOpen(c.id)}
                     onKeyDown={(e) =>

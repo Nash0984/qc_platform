@@ -40,6 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 /** Plain names for each kind of notice. */
 const SIGNAL: Record<string, string> = {
@@ -312,57 +313,67 @@ export default function SecurityNotices() {
           looked at.
         </Banner>
       )}
-      <ul
-        className="usa-button-group usa-button-group--segmented mb-3"
+      <div
+        className="mb-3 flex flex-wrap items-center justify-between gap-2"
+        role="group"
         aria-label="Which notices to show"
       >
-        <li className="usa-button-group__item">
-          <button
-            type="button"
-            className={`usa-button ${open ? "" : "usa-button--outline"}`}
-            aria-pressed={open}
-            onClick={() => setOpen(true)}
-          >
-            Not yet looked at
-          </button>
-        </li>
-        <li className="usa-button-group__item">
-          <button
-            type="button"
-            className={`usa-button ${!open ? "" : "usa-button--outline"}`}
-            aria-pressed={!open}
-            onClick={() => setOpen(false)}
-          >
-            All notices
-          </button>
-        </li>
-      </ul>
-      <Panel>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              [true, "Unreviewed"],
+              [false, "All notices"],
+            ] as const
+          ).map(([val, label]) => {
+            const active = open === val;
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setOpen(val)}
+                className={cn(
+                  "inline-flex min-h-10 items-center rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-foreground hover:bg-accent/60",
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {data && (
+          <p className="text-sm text-muted-foreground" role="status">
+            {data.length} {data.length === 1 ? "notice" : "notices"}
+          </p>
+        )}
+      </div>
+      <Panel className="overflow-x-auto [&>div]:p-0">
         {!data?.length ? (
           <Empty>
             {checksOff
               ? "No notices to show. Automatic account checks are off, so new notices are not being made."
               : open
-                ? "Nothing new. Every notice has been looked at."
+                ? "Nothing new. Every notice has been reviewed."
                 : "No notices yet."}
           </Empty>
         ) : (
           <Table
-            aria-label={
-              open ? "Notices not yet looked at" : "All security notices"
-            }
+            aria-label={open ? "Unreviewed notices" : "All security notices"}
           >
             <TableHeader>
               <TableRow>
                 <TableHead>What</TableHead>
                 <TableHead>Details</TableHead>
                 <TableHead>When</TableHead>
-                <TableHead>Looked at</TableHead>
+                <TableHead>Reviewed</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.map((n) => (
-                <TableRow key={n.id}>
+                <TableRow key={n.id} className="hover:bg-accent/30">
                   <TableCell>
                     <Chip tone={TONE[n.kind] ?? "neutral"}>
                       {SIGNAL[n.signal] ?? n.signal}
@@ -382,9 +393,9 @@ export default function SecurityNotices() {
                         variant="outline"
                         size="sm"
                         onClick={safely(() => done(n.id))}
-                        aria-label={`Mark as looked at: ${n.message}`}
+                        aria-label={`Mark reviewed: ${n.message}`}
                       >
-                        Mark as looked at
+                        Mark reviewed
                       </Button>
                     ) : (
                       "Not yet"

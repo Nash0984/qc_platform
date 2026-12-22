@@ -201,17 +201,28 @@ export default function PublicPolicyGlossaryPage() {
                   value={search}
                   onChange={(event) => setSearch(event.currentTarget.value)}
                 />
-                <p
-                  className="glossary-entry__count mt-3 text-sm"
-                  role="status"
-                  aria-live="polite"
-                >
-                  {visible.length
-                    ? `Showing ${visible.length} of ${glossary.terms.length} terms.`
-                    : needle
-                      ? "No terms match your search."
-                      : "No terms are available right now."}
-                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <p
+                    className="glossary-entry__count text-sm"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    {visible.length
+                      ? `Showing ${visible.length} of ${glossary.terms.length} terms.`
+                      : needle
+                        ? "No terms match your search."
+                        : "No terms are available right now."}
+                  </p>
+                  {needle && (
+                    <button
+                      type="button"
+                      className="inline-flex min-h-10 items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      onClick={() => setSearch("")}
+                    >
+                      Clear search
+                    </button>
+                  )}
+                </div>
               </div>
 
               {visible.length > 0 ? (
@@ -223,7 +234,7 @@ export default function PublicPolicyGlossaryPage() {
                     ) => (
                       <div
                         key={key}
-                        className="glossary-entry__term px-5 py-5 sm:px-7 sm:py-6"
+                        className="glossary-entry__term min-w-0 break-words px-5 py-5 sm:px-7 sm:py-6"
                       >
                         <dt className="flex items-start gap-3">
                           <span

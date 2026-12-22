@@ -198,12 +198,12 @@ function Worklist({ go }: { go: (s: string) => void }) {
       </Button>
       {intake && <MailroomIntake done={updated} open={setId} />}
       <Panel title="Staff worklist">
-        <p className="mb-2">
+        <p className="mb-3 text-sm text-muted-foreground">
           Urgency and uncertainty are separate. An unmatched item can still need
           immediate screening. Nothing is attached until a person confirms the
           case and pages.
         </p>
-        <div className="mb-3 flex flex-wrap items-center gap-3">
+        <div className="mb-3 flex flex-wrap items-end gap-3 border-b border-border/70 pb-3">
           <PickField
             label="Work status"
             placeholder={null}
@@ -249,6 +249,15 @@ function Worklist({ go }: { go: (s: string) => void }) {
           <Button variant="outline" onClick={updated}>
             Refresh worklist
           </Button>
+          {w.data && (
+            <p
+              className="ml-auto self-center text-sm text-muted-foreground"
+              role="status"
+            >
+              {w.data.items.length}{" "}
+              {w.data.items.length === 1 ? "item" : "items"}
+            </p>
+          )}
         </div>
         {w.loading ? (
           <Loading />
@@ -259,16 +268,19 @@ function Worklist({ go }: { go: (s: string) => void }) {
         ) : (
           <ul className="divide-y">
             {w.data.items.map((item) => (
-              <li className="py-3" key={item.id}>
+              <li
+                className="-mx-2 rounded-md px-2 py-3 transition-colors hover:bg-accent/30"
+                key={item.id}
+              >
                 <Button
                   variant="link"
-                  className="px-0 font-semibold"
+                  className="h-auto px-0 font-semibold"
                   onClick={() => setId(item.id)}
                 >
                   {item.title}
                 </Button>{" "}
                 <MailFlags item={item} />
-                <p className="text-sm">
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   {item.destination} · Review due {dateTime(item.dueAt)} ·{" "}
                   {item.assignedTo ? "Assigned" : "Unassigned"}
                 </p>

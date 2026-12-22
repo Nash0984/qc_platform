@@ -275,6 +275,9 @@ test("signed-out visitors can read public definitions without receiving private 
   await page.getByText("Showing 1 of 14 terms.").waitFor();
   await page.getByText("Verification requirement", { exact: true }).waitFor();
   await page.keyboard.press("Tab");
+  const clearBtn = page.getByRole("button", { name: "Clear search" });
+  assert.equal(await clearBtn.and(page.locator(":focus")).count(), 1);
+  await page.keyboard.press("Tab");
   const proofSource = page.getByRole("link", { name: "SNAP · 7 CFR 273.2(f)" });
   assert.equal(await proofSource.and(page.locator(":focus")).count(), 1);
   const sourceBounds = await proofSource.boundingBox();

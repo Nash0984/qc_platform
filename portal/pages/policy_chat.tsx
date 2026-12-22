@@ -907,7 +907,7 @@ export default function PolicyChat({
                     className="pc-stop-button"
                     onClick={() => request.current?.abort()}
                   >
-                    Stop receiving
+                    Stop
                   </Button>
                 ) : (
                   <Button
@@ -960,7 +960,7 @@ export default function PolicyChat({
                         value={caseId}
                         onChange={(e) => setCaseId(e.target.value)}
                         disabled={!!threadId || off || busy || !!contextCaseId}
-                        className="pc-case-select max-w-48 rounded-md border px-2 py-1"
+                        className="pc-case-select w-full rounded-md border px-2 py-1 sm:max-w-48"
                       >
                         <option value="">None</option>
                         {caseList.map((c) => (

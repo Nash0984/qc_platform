@@ -30,9 +30,11 @@ import {
   Loading,
   PageHead,
   Panel,
+  Stat,
 } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RadioGroup } from "@/components/ui/radio_group";
+import { cn } from "@/lib/utils";
 
 const err = (e: unknown) => toast.error((e as Error).message);
 const d10 = (v: unknown) => (v ? fmtD(String(v).slice(0, 10)) : "");
@@ -120,39 +122,142 @@ interface NoticeRow {
 
 function List({ toNotices }: { toNotices: () => void }) {
   const { data, error, loading, reload } = useApi<Hearing[]>("/api/hearings");
+  const [filter, setFilter] = useState<"all" | "open" | "overdue" | "decided">(
+    "all",
+  );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  return !data?.length ? (
-    <Panel title="No hearing requests yet">
-      <ol className="usa-process-list">
-        <li className="usa-process-list__item">
-          <h3 className="usa-process-list__heading">Record the notice</h3>
-          <p className="margin-top-05">
-            Notices made in Letters are added on their own. Record a notice from
-            your agency's system on the Notices tab.
-          </p>
-        </li>
-        <li className="usa-process-list__item">
-          <h3 className="usa-process-list__heading">
-            Take the hearing request
-          </h3>
-          <p className="margin-top-05">
-            When the household asks for a hearing, choose Take a hearing request
-            next to its notice.
-          </p>
-        </li>
-      </ol>
-      {has("hearing:manage") && (
-        <Actions>
-          <Button onClick={toNotices}>Record a notice</Button>
-        </Actions>
-      )}
-    </Panel>
-  ) : (
+  if (!data?.length)
+    return (
+      <Panel title="No hearing requests yet">
+        <ol className="usa-process-list">
+          <li className="usa-process-list__item">
+            <h3 className="usa-process-list__heading">Record the notice</h3>
+            <p className="margin-top-05">
+              Notices made in Letters are added on their own. Record a notice
+              from your agency's system on the Notices tab.
+            </p>
+          </li>
+          <li className="usa-process-list__item">
+            <h3 className="usa-process-list__heading">
+              Take the hearing request
+            </h3>
+            <p className="margin-top-05">
+              When the household asks for a hearing, choose Take a hearing
+              request next to its notice.
+            </p>
+          </li>
+        </ol>
+        {has("hearing:manage") && (
+          <Actions>
+            <Button onClick={toNotices}>Record a notice</Button>
+          </Actions>
+        )}
+      </Panel>
+    );
+  const openCount = data.filter(
+    (h) => h.status !== "decided" && h.status !== "withdrawn",
+  ).length;
+  const overdueCount = data.filter(
+    (h) => h.overdue || h.complianceOverdue,
+  ).length;
+  const heldCount = data.filter((h) => h.aidPending === "active").length;
+  const complianceCount = data.filter(
+    (h) => h.status === "decided" && h.complianceDue && !h.compliedOn,
+  ).length;
+  const decidedCount = data.filter(
+    (h) => h.status === "decided" || h.status === "withdrawn",
+  ).length;
+  const shown = data.filter((h) => {
+    if (filter === "open")
+      return h.status !== "decided" && h.status !== "withdrawn";
+    if (filter === "overdue") return Boolean(h.overdue || h.complianceOverdue);
+    if (filter === "decided")
+      return h.status === "decided" || h.status === "withdrawn";
+    return true;
+  });
+  return (
     <div className="space-y-4">
-      {data.map((h) => (
-        <Row key={h.id} h={h} reload={safely(reload)} />
-      ))}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Open hearings" value={openCount} />
+        <Stat
+          label="Overdue deadlines"
+          value={overdueCount}
+          tone={overdueCount > 0 ? "bad" : undefined}
+        />
+        <Stat
+          label="Benefit held (aid pending)"
+          value={heldCount}
+          tone={heldCount > 0 ? "warn" : undefined}
+        />
+        <Stat label="Compliance pending" value={complianceCount} />
+      </div>
+      <div
+        className="workspace-panel flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3.5"
+        role="group"
+        aria-label="Filter hearings"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              ["all", "All hearings", data.length],
+              ["open", "Open", openCount],
+              ["overdue", "Overdue", overdueCount],
+              ["decided", "Decided or withdrawn", decidedCount],
+            ] as const
+          ).map(([key, label, count]) => {
+            const active = filter === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setFilter(key)}
+                className={cn(
+                  "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-foreground hover:bg-accent/60",
+                )}
+              >
+                <span>{label}</span>
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
+                    active
+                      ? "bg-primary-foreground/20 text-primary-foreground"
+                      : "bg-secondary text-muted-foreground",
+                  )}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-sm text-muted-foreground" role="status">
+          Showing {shown.length} of {data.length}{" "}
+          {data.length === 1 ? "hearing" : "hearings"}
+        </p>
+      </div>
+      {!shown.length ? (
+        <Panel>
+          <Empty>
+            <div className="space-y-3">
+              <p>No hearings match this filter.</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setFilter("all")}
+              >
+                Show all hearings
+              </Button>
+            </div>
+          </Empty>
+        </Panel>
+      ) : (
+        shown.map((h) => <Row key={h.id} h={h} reload={safely(reload)} />)
+      )}
     </div>
   );
 }

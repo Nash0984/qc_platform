@@ -19,6 +19,7 @@ import {
   Empty,
   Banner,
   Chip,
+  Stat,
 } from "@/components/app/bits";
 import { TextField } from "@/components/app/form";
 import { Button } from "@/components/ui/button";
@@ -79,9 +80,31 @@ function Activity({ q }: { q: string }) {
   const stages = [
     ...new Set(data.reviewers.flatMap((r) => Object.keys(r.avgHoursInStage))),
   ];
+  const totalOpen = data.reviewers.reduce((sum, r) => sum + r.open, 0);
+  const totalSubmitted = data.reviewers.reduce(
+    (sum, r) => sum + r.submitted,
+    0,
+  );
+  const totalCleared = data.reviewers.reduce((sum, r) => sum + r.cleared, 0);
+  const totalOverdue = data.reviewers.reduce(
+    (sum, r) => sum + r.overdueOpen,
+    0,
+  );
   return (
     <>
-      <Panel className="mb-4" title="Cases by reviewer">
+      {data.reviewers.length > 0 && (
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Open cases" value={totalOpen} />
+          <Stat label="Submitted in period" value={totalSubmitted} />
+          <Stat label="Cleared in period" value={totalCleared} />
+          <Stat
+            label="Overdue now"
+            value={totalOverdue}
+            tone={totalOverdue > 0 ? "bad" : undefined}
+          />
+        </div>
+      )}
+      <Panel className="mb-4 overflow-x-auto" title="Cases by reviewer">
         {!data.reviewers.length ? (
           <Empty>No reviewers in your view.</Empty>
         ) : (
@@ -105,7 +128,7 @@ function Activity({ q }: { q: string }) {
             </TableHeader>
             <TableBody>
               {data.reviewers.map((r) => (
-                <TableRow key={r.reviewerId}>
+                <TableRow key={r.reviewerId} className="hover:bg-accent/30">
                   <TableCell className="font-medium">{r.name}</TableCell>
                   <TableCell className="text-right">{r.open}</TableCell>
                   <TableCell className="text-right">{r.submitted}</TableCell>

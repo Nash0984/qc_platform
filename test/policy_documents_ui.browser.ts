@@ -227,6 +227,9 @@ test(
       const title = `Policy document navigation ${identifier}`;
       await staffPage.goto(`${BASE_URL}/#/rules?tab=documents`);
       await staffPage
+        .getByRole("button", { name: "Register a document" })
+        .click();
+      await staffPage
         .getByRole("heading", { name: "Register a policy document" })
         .waitFor();
       await staffPage
