@@ -12,6 +12,7 @@ import type { Db } from "../db/client.js";
 import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import type { PracticeSandboxRole } from "../../shared/practice.js";
+import { stageMarks, type StageKind } from "../domain/stages.js";
 import {
   practiceAgencyIdFor,
   runInPracticeSandbox,
@@ -24,7 +25,7 @@ interface SandboxCaseSeed {
   caseType: "Active" | "Negative";
   sampleMonth: string;
   dueDate: string;
-  stage: number;
+  stage: StageKind;
   item8?: number | null;
   errorAmount?: number | null;
   cleared?: boolean;
@@ -61,7 +62,7 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
     caseType: "Active",
     sampleMonth: "2026-10",
     dueDate: "2027-02-15",
-    stage: 1,
+    stage: "field_work",
     face: {
       head: "Practice Household A (Initial-month budget)",
       hh: 1,
@@ -92,7 +93,7 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
     caseType: "Active",
     sampleMonth: "2026-10",
     dueDate: "2027-02-20",
-    stage: 2,
+    stage: "determination",
     face: {
       head: "Practice Household B (Wage evidence)",
       hh: 2,
@@ -122,7 +123,7 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
     caseType: "Active",
     sampleMonth: "2026-10",
     dueDate: "2027-02-25",
-    stage: 1,
+    stage: "field_work",
     face: {
       head: "Practice Household C (Residency follow-up)",
       hh: 3,
@@ -152,7 +153,7 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
     caseType: "Active",
     sampleMonth: "2026-10",
     dueDate: "2027-02-10",
-    stage: 3,
+    stage: "file_assembly",
     face: {
       head: "Practice Household D (Supervisory review — shelter variance)",
       hh: 2,
@@ -183,7 +184,7 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
     caseType: "Negative",
     sampleMonth: "2026-10",
     dueDate: "2027-02-18",
-    stage: 2,
+    stage: "determination",
     face: {
       head: "Practice Household E (Negative review — missed interview denial)",
       hh: 1,
@@ -214,7 +215,7 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
     caseType: "Active",
     sampleMonth: "2026-10",
     dueDate: "2027-01-30",
-    stage: 4,
+    stage: "cleared",
     item8: 2,
     errorAmount: 84,
     cleared: true,
@@ -255,6 +256,7 @@ export async function seedPracticeSandbox(
   epoch = 1,
 ): Promise<void> {
   const sandboxAgencyId = practiceAgencyIdFor(userId, epoch);
+  const marks = stageMarks(cfg);
   await runInPracticeSandbox(
     { userId, sandboxAgencyId, activeRole },
     async () => {
@@ -309,7 +311,7 @@ export async function seedPracticeSandbox(
               item.caseType,
               item.sampleMonth,
               "Practice Unit",
-              item.stage,
+              marks[item.stage],
               userId,
               item.dueDate,
               JSON.stringify(data),

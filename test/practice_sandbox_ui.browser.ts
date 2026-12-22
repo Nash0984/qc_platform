@@ -135,8 +135,32 @@ test(
         );
       }
 
+      await page.getByText("PRAC-2606", { exact: false }).first().click();
+      await page
+        .getByRole("heading", {
+          name: /Practice Household F \(Cleared — overissuance finding\)/,
+        })
+        .waitFor({ state: "visible", timeout: 15_000 });
+      const clearedCaseText = await page.locator("main").innerText();
+      assert.match(clearedCaseText, /6\s+of\s+7\s*Cleared/);
+      assert.ok(
+        clearedCaseText.includes("Cleared. The case is closed for changes."),
+      );
+      assert.ok(
+        clearedCaseText.includes("No error above the threshold (recomputed)"),
+      );
+      assert.match(
+        clearedCaseText,
+        /Agency figure not recorded; this result uses a recomputed amount\./,
+      );
+      assert.doesNotMatch(
+        clearedCaseText,
+        /Waiting for a supervisor to clear it/,
+      );
+
       // 3. Switch simulated role perspective in the Practice agency bar.
       const roleSelect = page.getByLabel("Simulated role perspective");
+      await page.goto(`${BASE_URL}/#/cases`, { waitUntil: "networkidle" });
       await roleSelect.selectOption("qc_supervisor");
       await page
         .getByText("Switched role perspective to QC supervisor.", {

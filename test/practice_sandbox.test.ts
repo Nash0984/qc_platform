@@ -84,11 +84,24 @@ test(
         id: string;
         reviewNo: string;
         caseType: string;
+        stage: number;
+        stageName: string;
+        head: string;
+        clearedBy: string | null;
       }[];
       assert.equal(aCases.length, 6);
       assert.ok(aCases.some((c) => c.reviewNo === "PRAC-2601"));
       assert.ok(aCases.some((c) => c.reviewNo === "PRAC-2605"));
       assert.ok(aCases.some((c) => c.reviewNo === "PRAC-2606"));
+      const clearedCase = aCases.find((c) => c.reviewNo === "PRAC-2606");
+      assert.ok(clearedCase);
+      assert.equal(
+        clearedCase.stage,
+        e.cfg.workflow.stages.indexOf(e.cfg.workflow.stageKinds.cleared),
+      );
+      assert.equal(clearedCase.stageName, e.cfg.workflow.stageKinds.cleared);
+      assert.ok(clearedCase.clearedBy);
+      assert.match(clearedCase.head, /Cleared/);
       assert.equal(
         aCases.some((c) => agency.caseIds.includes(c.id)),
         false,

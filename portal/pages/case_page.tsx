@@ -744,14 +744,14 @@ export default function CasePage({
                 <>
                   <div className="serif text-3xl">
                     {V.over
-                      ? `${FIND[V.item8]} ${money(V.amt)}`
-                      : "No error above the threshold"}
+                      ? `${FIND[V.item8]} ${money(V.amt)}${V.authorizedCents === null || V.authorizedCents === undefined ? " (recomputed)" : ""}`
+                      : `No error above the threshold${V.authorizedCents === null || V.authorizedCents === undefined ? " (recomputed)" : ""}`}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     {TERMS.stateFigure}{" "}
                     {V.authorizedCents === null ||
                     V.authorizedCents === undefined
-                      ? "not recorded yet"
+                      ? "not recorded; this result uses a recomputed amount"
                       : money(V.authorizedCents)}
                     . {TERMS.qcFigure} {money(V.b.allot)}. Error threshold:{" "}
                     {C.toleranceCents === null || C.toleranceCents === undefined
