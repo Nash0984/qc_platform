@@ -558,6 +558,29 @@ test("the director start page charts the payment error rate, error elements and 
     await page
       .getByRole("heading", { name: "Federal upload file", exact: true })
       .waitFor();
+
+    // Verify Corrective actions KPI cards, quick filters, and phone responsiveness.
+    await page.goto(`${BASE_URL}/#/corrective-actions`);
+    const planFilters = page.getByRole("group", { name: "Quick plan filter" });
+    await planFilters.waitFor();
+    await planFilters.getByRole("button", { name: /^Past due\b/ }).click();
+    await page.getByText("Showing 1 of 9 plans", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await page.getByText("Showing 9 of 9 plans", { exact: true }).waitFor();
+    await page.screenshot({
+      path: `${screenshots}/director-corrective-actions-1280.png`,
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await noOverflow("Corrective actions at 390px");
+
+    // Verify Payment error rate phone responsiveness.
+    await page.goto(`${BASE_URL}/#/payment-error-rate`);
+    await page
+      .getByRole("heading", { name: "Payment error rate", exact: true })
+      .waitFor();
+    await noOverflow("Payment error rate at 390px");
+
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

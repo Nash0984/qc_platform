@@ -348,12 +348,58 @@ test("the manager start page lists the unit work by group, the cases waiting for
       }
     }
 
+    // Verify the upgraded Supervisory review queue before marking the task decided.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${BASE_URL}/#/review`);
+    await page.getByRole("group", { name: "Quick queue filter" }).waitFor();
+    await page.getByRole("button", { name: /^Reopened\b/ }).click();
+    await page
+      .getByText("No waiting cases match these filters.", { exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: "Clear all filters" }).click();
+    await page.getByText("Showing 1 of 1 case", { exact: true }).waitFor();
+    await page.screenshot({
+      path: `${screenshots}/supervisor-review-1280.png`,
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(
+      await page.evaluate(
+        "document.documentElement.scrollWidth <= innerWidth + 1",
+      ),
+      true,
+      "Supervisory review has no horizontal overflow at 390px",
+    );
+
+    // Verify Unit workload summary cards and stage bars.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${BASE_URL}/#/unit-workload`);
+    await page
+      .getByRole("heading", { name: "Unit workload", exact: true })
+      .waitFor();
+    await page
+      .getByRole("heading", { name: "Workload by reviewer", exact: true })
+      .waitFor();
+    await page.screenshot({
+      path: `${screenshots}/supervisor-unit-1280.png`,
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(
+      await page.evaluate(
+        "document.documentElement.scrollWidth <= innerWidth + 1",
+      ),
+      true,
+      "Unit workload has no horizontal overflow at 390px",
+    );
+
     // With nothing waiting for review, the next step is to assign the cases that have no reviewer.
     await e.db.query(
       "UPDATE hitl_tasks SET status='decided' WHERE case_id=$1 AND gate_id='HG-3'",
       [waitingId],
     );
     await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${BASE_URL}/#/`);
     await page.reload();
     await page
       .getByText(`${unassigned.length} cases have no reviewer`, { exact: true })

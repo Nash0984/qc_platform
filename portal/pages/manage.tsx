@@ -81,44 +81,80 @@ export function Unit() {
   if (co.loading || cs.loading) return <Loading />;
   if (co.error || cs.error) return <ErrorBox e={(co.error || cs.error)!} />;
   const cases = cs.data ?? [];
+  const reviewers = co.data ?? [];
   const stages: string[] = S.ref!.stages;
   const used = stages.map((s, i) => ({
     s,
     n: cases.filter((c) => c.stage === i).length,
   }));
   const empty = used.filter((x) => !x.n).map((x) => x.s);
+  const openCount = cases.filter((c) => c.stage < marks().cleared).length;
+  const unassignedCount = cases.filter(
+    (c) => c.stage < marks().cleared && !c.reviewerId,
+  ).length;
+  const totalReturned = reviewers.reduce((sum, r) => sum + r.returned, 0);
+  const maxStage = Math.max(1, ...used.map((x) => x.n));
   return (
     <>
       <PageHead
         title="Unit workload"
         sub="Shows workload only. Error counts are left out so no one is rewarded for finding fewer errors (QC Policy Memo 16-02)."
       />
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Reviewers" value={reviewers.length} />
+        <Stat label="Open cases" value={openCount} />
+        <Stat
+          label="Unassigned open cases"
+          value={unassignedCount}
+          tone={unassignedCount > 0 ? "warn" : undefined}
+        />
+        <Stat
+          label="Returned for rework"
+          value={totalReturned}
+          tone={totalReturned > 0 ? "warn" : undefined}
+        />
+      </div>
       {has("coaching:read:state") && has("coaching:read:unit") && (
         <ReviewIntakeForecast />
       )}
-      <Panel className="mb-4 overflow-x-auto p-0">
-        <Table aria-label="Workload and rework by reviewer">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Reviewer</TableHead>
-              <TableHead className="text-right">Assigned</TableHead>
-              <TableHead className="text-right">Submitted</TableHead>
-              <TableHead className="text-right">Returned for rework</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(co.data ?? []).map((c) => (
-              <TableRow key={c.id}>
-                <TableHead scope="row" className="font-normal">
-                  {c.name}
+      <Panel
+        title="Workload by reviewer"
+        className="mb-4 overflow-x-auto [&>div]:p-0"
+      >
+        {reviewers.length === 0 ? (
+          <Empty>No reviewers are assigned to this unit yet.</Empty>
+        ) : (
+          <Table aria-label="Workload and rework by reviewer">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Reviewer</TableHead>
+                <TableHead className="text-right">Assigned</TableHead>
+                <TableHead className="text-right">Submitted</TableHead>
+                <TableHead className="text-right">
+                  Returned for rework
                 </TableHead>
-                <TableCell className="text-right">{c.cases}</TableCell>
-                <TableCell className="text-right">{c.submitted}</TableCell>
-                <TableCell className="text-right">{c.returned}</TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {reviewers.map((c) => (
+                <TableRow key={c.id} className="hover:bg-accent/30">
+                  <TableHead scope="row" className="font-medium">
+                    {c.name}
+                  </TableHead>
+                  <TableCell className="text-right">{c.cases}</TableCell>
+                  <TableCell className="text-right">{c.submitted}</TableCell>
+                  <TableCell className="text-right">
+                    {c.returned > 0 ? (
+                      <Chip tone="warn">{c.returned}</Chip>
+                    ) : (
+                      c.returned
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </Panel>
       <Panel title="Cases by stage">
         {used.every((x) => !x.n) ? (
@@ -128,17 +164,27 @@ export function Unit() {
           </Empty>
         ) : (
           <>
-            <ul className="space-y-1 text-base">
+            <div className="space-y-3">
               {used
                 .filter((x) => x.n)
                 .map((x) => (
-                  <li key={x.s}>
-                    <b>{x.n}</b> at {x.s}
-                  </li>
+                  <div key={x.s}>
+                    <div className="mb-1 flex justify-between gap-2 text-sm">
+                      <span className="font-medium">{x.s}</span>
+                      <span className="text-muted-foreground">
+                        <b>{x.n}</b> {x.n === 1 ? "case" : "cases"} (
+                        {cases.length
+                          ? `${Math.round((100 * x.n) / cases.length)}%`
+                          : "0%"}
+                        )
+                      </span>
+                    </div>
+                    <Bar pct={(100 * x.n) / maxStage} />
+                  </div>
                 ))}
-            </ul>
+            </div>
             {empty.length > 0 && (
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-3 text-sm text-muted-foreground">
                 No cases at {empty.join(", ")}.
               </p>
             )}
@@ -294,7 +340,7 @@ export function Transmit() {
               label="Fiscal year"
               id={chk.id("fy")}
               error={chk.err("fy")}
-              className="w-40"
+              className="w-full sm:w-44"
               value={fy}
               onChange={setFy}
               options={years}
@@ -302,7 +348,7 @@ export function Transmit() {
             <PickField
               label="Case type"
               id="transmittal-case-type"
-              className="w-40"
+              className="w-full sm:w-48"
               value={caseType}
               onChange={setCaseType}
               options={[
@@ -475,7 +521,7 @@ function CostShare() {
             id={chk.id("per")}
             error={chk.err("per")}
             hint="Enter your jurisdiction's official payment error rate. This page does not show the official rate."
-            className="w-72"
+            className="w-full sm:w-72"
             inputMode="decimal"
             value={per}
             onChange={(e) => setPer(e.target.value)}
@@ -485,7 +531,7 @@ function CostShare() {
             id={chk.id("fy")}
             error={chk.err("fy")}
             hint="For example, 2028"
-            className="w-36"
+            className="w-full sm:w-36"
             inputMode="numeric"
             value={fy}
             onChange={(e) => setFy(e.target.value)}
@@ -495,7 +541,7 @@ function CostShare() {
             id={chk.id("cost")}
             error={chk.err("cost")}
             hint="For example, 150,000,000"
-            className="w-56"
+            className="w-full sm:w-56"
             inputMode="decimal"
             value={cost}
             onChange={(e) => setCost(e.target.value)}

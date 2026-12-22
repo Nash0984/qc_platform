@@ -198,85 +198,89 @@ function WhatIf({ fy }: { fy: string }) {
           {chk.err("rows") && (
             <span className="usa-error-message">Error: {chk.err("rows")}</span>
           )}
-          <Table aria-label="What-if scenarios to work out">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Fiscal year</TableHead>
-                <TableHead>Error rate</TableHead>
-                <TableHead>Benefit costs</TableHead>
-                <TableHead>Administrative costs</TableHead>
-                <TableHead>
-                  <span className="sr-only">Remove</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r, i) => (
-                <TableRow key={i}>
-                  <TableCell>
-                    <Cell
-                      label={`Name, scenario ${i + 1}`}
-                      value={r.name}
-                      onChange={(e) => set(i, "name", e.target.value)}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Cell
-                      label={`Fiscal year, scenario ${i + 1}`}
-                      inputMode="numeric"
-                      value={r.fiscalYear}
-                      onChange={(e) => set(i, "fiscalYear", e.target.value)}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Cell
-                      label={`Error rate in percent, scenario ${i + 1}`}
-                      suf="%"
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={r.per}
-                      onChange={(e) => set(i, "per", e.target.value)}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Cell
-                      label={`Benefit costs in dollars, scenario ${i + 1}`}
-                      pre="$"
-                      type="number"
-                      min={0}
-                      value={r.benefits}
-                      onChange={(e) => set(i, "benefits", e.target.value)}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Cell
-                      label={`Administrative costs in dollars, scenario ${i + 1}`}
-                      pre="$"
-                      type="number"
-                      min={0}
-                      value={r.admin}
-                      onChange={(e) => set(i, "admin", e.target.value)}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    {rows.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Remove scenario ${i + 1}`}
-                        onClick={() => setRows(rows.filter((_, j) => j !== i))}
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </TableCell>
+          <div className="overflow-x-auto">
+            <Table aria-label="What-if scenarios to work out">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Fiscal year</TableHead>
+                  <TableHead>Error rate</TableHead>
+                  <TableHead>Benefit costs</TableHead>
+                  <TableHead>Administrative costs</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Remove</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {rows.map((r, i) => (
+                  <TableRow key={i}>
+                    <TableCell>
+                      <Cell
+                        label={`Name, scenario ${i + 1}`}
+                        value={r.name}
+                        onChange={(e) => set(i, "name", e.target.value)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Cell
+                        label={`Fiscal year, scenario ${i + 1}`}
+                        inputMode="numeric"
+                        value={r.fiscalYear}
+                        onChange={(e) => set(i, "fiscalYear", e.target.value)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Cell
+                        label={`Error rate in percent, scenario ${i + 1}`}
+                        suf="%"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={r.per}
+                        onChange={(e) => set(i, "per", e.target.value)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Cell
+                        label={`Benefit costs in dollars, scenario ${i + 1}`}
+                        pre="$"
+                        type="number"
+                        min={0}
+                        value={r.benefits}
+                        onChange={(e) => set(i, "benefits", e.target.value)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Cell
+                        label={`Administrative costs in dollars, scenario ${i + 1}`}
+                        pre="$"
+                        type="number"
+                        min={0}
+                        value={r.admin}
+                        onChange={(e) => set(i, "admin", e.target.value)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      {rows.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Remove scenario ${i + 1}`}
+                          onClick={() =>
+                            setRows(rows.filter((_, j) => j !== i))
+                          }
+                        >
+                          Remove
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </div>
         <Actions>
           {rows.length < 8 && (
@@ -298,46 +302,48 @@ function WhatIf({ fy }: { fy: string }) {
       </Form>
       {out && (
         <div className="mt-4">
-          <Table aria-label="What-if results">
-            <TableHeader>
-              <TableRow>
-                {[
-                  "Scenario",
-                  "Benefit share",
-                  "Jurisdiction benefit cost",
-                  "Jurisdiction administrative cost",
-                  "Jurisdiction total",
-                  "Change from first",
-                ].map((h) => (
-                  <TableHead key={h}>{h}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {out.rows.map((r) => (
-                <TableRow key={r.name}>
-                  <TableCell>
-                    {r.name} ({r.fiscalYear})
-                  </TableCell>
-                  <TableCell>
-                    {r.benefitSharePct}% ({r.tier})
-                  </TableCell>
-                  <TableCell>{money(r.stateBenefitCost)}</TableCell>
-                  <TableCell>
-                    {money(r.stateAdminCost)} ({r.stateAdminSharePct}%)
-                  </TableCell>
-                  <TableCell>
-                    <b>{money(r.stateTotal)}</b>
-                  </TableCell>
-                  <TableCell>
-                    {r.changeFromFirst === 0
-                      ? "None"
-                      : `${r.changeFromFirst > 0 ? "+" : "-"}${money(Math.abs(r.changeFromFirst))}`}
-                  </TableCell>
+          <div className="overflow-x-auto">
+            <Table aria-label="What-if results">
+              <TableHeader>
+                <TableRow>
+                  {[
+                    "Scenario",
+                    "Benefit share",
+                    "Jurisdiction benefit cost",
+                    "Jurisdiction administrative cost",
+                    "Jurisdiction total",
+                    "Change from first",
+                  ].map((h) => (
+                    <TableHead key={h}>{h}</TableHead>
+                  ))}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {out.rows.map((r) => (
+                  <TableRow key={r.name}>
+                    <TableCell>
+                      {r.name} ({r.fiscalYear})
+                    </TableCell>
+                    <TableCell>
+                      {r.benefitSharePct}% ({r.tier})
+                    </TableCell>
+                    <TableCell>{money(r.stateBenefitCost)}</TableCell>
+                    <TableCell>
+                      {money(r.stateAdminCost)} ({r.stateAdminSharePct}%)
+                    </TableCell>
+                    <TableCell>
+                      <b>{money(r.stateTotal)}</b>
+                    </TableCell>
+                    <TableCell>
+                      {r.changeFromFirst === 0
+                        ? "None"
+                        : `${r.changeFromFirst > 0 ? "+" : "-"}${money(Math.abs(r.changeFromFirst))}`}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
           <Actions>
             <Button type="button" variant="outline" onClick={download}>
               Download spreadsheet file
@@ -395,7 +401,7 @@ function ActiveCaseCount({
           onChange={setMonth}
           options={months.map((m) => ({ value: m, label: fmtM(m) }))}
           placeholder={null}
-          className="w-64"
+          className="w-full sm:w-64"
         />
         <TextField
           id={chk.id("count")}
@@ -405,7 +411,7 @@ function ActiveCaseCount({
           onChange={(e) => setCount(e.target.value)}
           inputMode="numeric"
           error={chk.err("count")}
-          className="w-64"
+          className="w-full sm:w-64"
         />
         <Actions>
           <Button type="submit" aria-disabled={chk.busy}>
@@ -463,7 +469,7 @@ export default function PaymentRate() {
         hint="October to September. For example 2026."
         value={fy}
         onChange={(e) => setFy(e.target.value)}
-        className="mb-4 w-48"
+        className="mb-4 w-full sm:w-48"
         inputMode="numeric"
         error={
           ok ? undefined : "Enter the fiscal year as 4 digits, for example 2026"

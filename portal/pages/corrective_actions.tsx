@@ -17,20 +17,24 @@ import {
   TextField,
   AreaField,
   ErrorSummary,
+  Field,
   Form,
   PickField,
   Actions as FormActions,
   useCheck,
 } from "@/components/app/form";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   PageHead,
   Panel,
+  Stat,
   Loading,
   ErrorBox,
   Empty,
   Chip,
 } from "@/components/app/bits";
+import { cn } from "@/lib/utils";
 import {
   Table,
   TableBody,
@@ -107,6 +111,15 @@ const EMPTY_PLAN = {
   trackSnapPayment: false,
 };
 
+type PlanFilter = "all" | "open" | "overdue" | "submitted" | "closed";
+
+const planStatusTone = (status: string): "ok" | "warn" | "info" | "neutral" => {
+  if (status === "closed") return "ok";
+  if (status === "submitted" || status === "approved") return "info";
+  if (status === "draft") return "warn";
+  return "neutral";
+};
+
 /** Corrective action plans. */
 export default function CorrectiveActions() {
   const { data, error, loading, reload } = useApi<Plan[]>(
@@ -115,6 +128,8 @@ export default function CorrectiveActions() {
   const [f, setF] = useState(EMPTY_PLAN);
   const [moving, setMoving] = useState<Plan | null>(null);
   const [seeing, setSeeing] = useState<Plan | null>(null);
+  const [q, setQ] = useState("");
+  const [planFilter, setPlanFilter] = useState<PlanFilter>("all");
   const chk = useCheck([
     [
       "title",
@@ -137,13 +152,63 @@ export default function CorrectiveActions() {
   );
   const elName = (code?: string | null) =>
     code ? `${code} ${S.ref?.ELNAME?.[code] ?? ""}`.trim() : "";
-  const late = (data ?? []).filter((p) => p.flag === "overdue").length;
+  const allPlans = data ?? [];
+  const isOpenPlan = (p: Plan) =>
+    p.status !== "closed" && p.status !== "withdrawn";
+  const openCount = allPlans.filter(isOpenPlan).length;
+  const late = allPlans.filter((p) => p.flag === "overdue").length;
+  const dueSoonCount = allPlans.filter((p) => p.flag === "due_soon").length;
+  const awaitingApproval = allPlans.filter(
+    (p) => p.status === "submitted",
+  ).length;
+  const query = q.trim().toLowerCase();
+  const searchedPlans = allPlans.filter(
+    (p) =>
+      !query ||
+      `${p.title} ${p.office ?? ""} ${p.owner ?? ""} ${elName(p.element)} ${p.reviewNo ?? ""}`
+        .toLowerCase()
+        .includes(query),
+  );
+  const shownPlans = searchedPlans.filter((p) => {
+    if (planFilter === "open") return isOpenPlan(p);
+    if (planFilter === "overdue") return p.flag === "overdue";
+    if (planFilter === "submitted") return p.status === "submitted";
+    if (planFilter === "closed") return !isOpenPlan(p);
+    return true;
+  });
+  const hasFilters = q.trim() !== "" || planFilter !== "all";
+  const clearFilters = () => {
+    setQ("");
+    setPlanFilter("all");
+  };
   return (
     <>
       <PageHead
         title="Corrective actions"
         sub="Plans that come from finalized results. They cannot change a finding."
       />
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat
+          label="Open plans"
+          value={openCount}
+          note={`of ${allPlans.length} ${allPlans.length === 1 ? "plan" : "plans"}`}
+        />
+        <Stat
+          label="Past the due date"
+          value={late}
+          tone={late > 0 ? "bad" : undefined}
+        />
+        <Stat
+          label="Due soon"
+          value={dueSoonCount}
+          tone={dueSoonCount > 0 ? "warn" : undefined}
+        />
+        <Stat
+          label="Awaiting approval"
+          value={awaitingApproval}
+          tone={awaitingApproval > 0 ? "info" : undefined}
+        />
+      </div>
       {late > 0 && (
         <p role="status" className="mb-4 border-2 border-bad p-3 font-bold">
           {late} {late === 1 ? "plan is" : "plans are"} past the due date.
@@ -258,12 +323,117 @@ export default function CorrectiveActions() {
           </Form>
         </Panel>
       )}
-      <Panel title="Plans" className="overflow-x-auto">
-        {!data?.length ? (
+      {allPlans.length > 0 && (
+        <div
+          role="group"
+          aria-label="Filter corrective action plans"
+          className="workspace-panel mb-4 space-y-3 rounded-xl border border-border bg-card p-4"
+        >
+          <div className="flex flex-wrap items-end gap-3">
+            <Field
+              label="Search plans"
+              hint="Title, office, owner, element, or review number"
+              className="w-full sm:w-80"
+            >
+              {(a) => (
+                <Input
+                  {...a}
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+              )}
+            </Field>
+            {hasFilters && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={clearFilters}
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3"
+            role="group"
+            aria-label="Quick plan filter"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ["all", "All plans", searchedPlans.length],
+                  ["open", "Open", searchedPlans.filter(isOpenPlan).length],
+                  [
+                    "overdue",
+                    "Past due",
+                    searchedPlans.filter((p) => p.flag === "overdue").length,
+                  ],
+                  [
+                    "submitted",
+                    "Awaiting approval",
+                    searchedPlans.filter((p) => p.status === "submitted")
+                      .length,
+                  ],
+                  [
+                    "closed",
+                    "Closed or withdrawn",
+                    searchedPlans.filter((p) => !isOpenPlan(p)).length,
+                  ],
+                ] as const
+              ).map(([key, label, count]) => {
+                const active = planFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setPlanFilter(key)}
+                    className={cn(
+                      "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      active
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-foreground hover:bg-accent/60",
+                    )}
+                  >
+                    <span>{label}</span>
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
+                        active
+                          ? "bg-primary-foreground/20 text-primary-foreground"
+                          : "bg-secondary text-muted-foreground",
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-sm text-muted-foreground" role="status">
+              Showing {shownPlans.length} of {allPlans.length}{" "}
+              {allPlans.length === 1 ? "plan" : "plans"}
+            </p>
+          </div>
+        </div>
+      )}
+      <Panel title="Plans" className="overflow-x-auto [&>div]:p-0">
+        {!allPlans.length ? (
           <Empty>
             {has("ca:write")
               ? "No plans yet. Add the first one with the form above."
               : "No plans yet. A person who can write plans adds them here."}
+          </Empty>
+        ) : shownPlans.length === 0 ? (
+          <Empty>
+            <div className="space-y-3">
+              <p>No corrective action plans match these filters.</p>
+              <Button type="button" variant="outline" onClick={clearFilters}>
+                Clear all filters
+              </Button>
+            </div>
           </Empty>
         ) : (
           <Table aria-label="Corrective action plans">
@@ -283,10 +453,10 @@ export default function CorrectiveActions() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(data ?? []).map((p) => (
-                <TableRow key={p.id}>
+              {shownPlans.map((p) => (
+                <TableRow key={p.id} className="hover:bg-accent/30">
                   <TableCell>
-                    <div>{p.title}</div>
+                    <div className="font-medium">{p.title}</div>
                     {p.reviewNo && p.caseId && (
                       <div className="text-sm">
                         <a className="underline" href={`#/case/${p.caseId}`}>
@@ -316,7 +486,9 @@ export default function CorrectiveActions() {
                     )}
                   </TableCell>
                   <TableCell>
-                    <Chip>{PLAN_STATUS[p.status] ?? p.status}</Chip>
+                    <Chip tone={planStatusTone(p.status)}>
+                      {PLAN_STATUS[p.status] ?? p.status}
+                    </Chip>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
