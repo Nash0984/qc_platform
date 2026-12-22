@@ -13,9 +13,11 @@ import { useMemo, useState } from "react";
 import { Chip, Empty, Panel, Stat } from "@/components/app/bits";
 import { Field } from "@/components/app/form";
 import { Pager, usePages } from "@/components/app/pager";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import {
   Table,
   TableBody,
@@ -52,7 +54,7 @@ function Filter({
   opts: [string, string][];
 }) {
   return (
-    <Field label={label} className="w-44">
+    <Field label={label} className="w-full sm:w-44">
       {(a) => (
         <select
           {...a}
@@ -114,17 +116,41 @@ export function RulesList({
 }) {
   const [q, setQ] = useState("");
   const [live, setLive] = useState(true);
+  const [attention, setAttention] = useState<
+    "all" | "problems" | "no_approver" | "unlocked"
+  >("all");
   const [f, setF] = useState({
     jurisdiction: "all",
     tier: "all",
     kind: "all",
     program: "all",
   });
+  const baseRows = useMemo(
+    () => rows.filter((r) => !live || r.inForce),
+    [rows, live],
+  );
+  const problemCount = useMemo(
+    () =>
+      baseRows.filter((r) => r.problems > 0 || r.hash === "mismatch").length,
+    [baseRows],
+  );
+  const noApproverCount = useMemo(
+    () => baseRows.filter((r) => !r.approvedBy).length,
+    [baseRows],
+  );
+  const unlockedCount = useMemo(
+    () => baseRows.filter((r) => r.hash === "missing").length,
+    [baseRows],
+  );
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return rows.filter(
+    return baseRows.filter(
       (r) =>
-        (!live || r.inForce) &&
+        (attention === "all" ||
+          (attention === "problems" &&
+            (r.problems > 0 || r.hash === "mismatch")) ||
+          (attention === "no_approver" && !r.approvedBy) ||
+          (attention === "unlocked" && r.hash === "missing")) &&
         (f.jurisdiction === "all" || r.jurisdiction === f.jurisdiction) &&
         (f.tier === "all" || String(r.tier) === f.tier) &&
         (f.kind === "all" || r.kind === f.kind) &&
@@ -134,11 +160,30 @@ export function RulesList({
           r.title.toLowerCase().includes(t) ||
           r.citation.toLowerCase().includes(t)),
     );
-  }, [rows, q, live, f]);
+  }, [baseRows, q, attention, f]);
+  const hasActiveFilters =
+    q.trim() !== "" ||
+    attention !== "all" ||
+    !live ||
+    f.jurisdiction !== "all" ||
+    f.tier !== "all" ||
+    f.kind !== "all" ||
+    f.program !== "all";
+  const clearFilters = () => {
+    setQ("");
+    setLive(true);
+    setAttention("all");
+    setF({
+      jurisdiction: "all",
+      tier: "all",
+      kind: "all",
+      program: "all",
+    });
+  };
   const pg = usePages(
     list,
     PAGE,
-    `${q}|${live}|${f.jurisdiction}|${f.tier}|${f.kind}|${f.program}`,
+    `${q}|${live}|${attention}|${f.jurisdiction}|${f.tier}|${f.kind}|${f.program}`,
   );
   const uniq = (k: "kind" | "program") =>
     [...new Set(rows.map((r) => r[k]))]
@@ -185,70 +230,141 @@ export function RulesList({
           note="Checked rules whose quote has no lock to show later changes"
         />
       </div>
-      <div className="mb-3 flex flex-wrap items-end gap-x-4 gap-y-3">
-        <Field
-          label="Search rules"
-          hint="Title, citation or rule id"
-          className="w-72"
+      <div
+        role="group"
+        aria-label="Filter rules"
+        className="workspace-panel mb-4 space-y-3 rounded-xl border border-border bg-card p-4"
+      >
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+          <Field
+            label="Search rules"
+            hint="Title, citation or rule id"
+            className="w-full sm:w-72"
+          >
+            {(a) => (
+              <Input
+                {...a}
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            )}
+          </Field>
+          <Filter
+            label="Jurisdiction"
+            all="All jurisdictions"
+            value={f.jurisdiction}
+            onChange={(v) => setF({ ...f, jurisdiction: v })}
+            opts={places}
+          />
+          <Filter
+            label="Evidence"
+            all="All evidence"
+            value={f.tier}
+            onChange={(v) => setF({ ...f, tier: v })}
+            opts={[0, 1, 2, 3].map(
+              (t) => [String(t), TIER[t].short] as [string, string],
+            )}
+          />
+          <Filter
+            label="Kind"
+            all="All kinds"
+            value={f.kind}
+            onChange={(v) => setF({ ...f, kind: v })}
+            opts={uniq("kind")}
+          />
+          <Filter
+            label="Program"
+            all="All programs"
+            value={f.program}
+            onChange={(v) => setF({ ...f, program: v })}
+            opts={uniq("program")}
+          />
+          <div className="flex min-h-11 items-center gap-2">
+            <Switch id="live" checked={live} onCheckedChange={setLive} />
+            <Label htmlFor="live" className="text-base">
+              In force today only
+            </Label>
+          </div>
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={clearFilters}
+            >
+              Clear filters
+            </Button>
+          )}
+        </div>
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3"
+          role="group"
+          aria-label="Quick status filter"
         >
-          {(a) => (
-            <Input
-              {...a}
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          )}
-        </Field>
-        <Filter
-          label="Jurisdiction"
-          all="All jurisdictions"
-          value={f.jurisdiction}
-          onChange={(v) => setF({ ...f, jurisdiction: v })}
-          opts={places}
-        />
-        <Filter
-          label="Evidence"
-          all="All evidence"
-          value={f.tier}
-          onChange={(v) => setF({ ...f, tier: v })}
-          opts={[0, 1, 2, 3].map(
-            (t) => [String(t), TIER[t].short] as [string, string],
-          )}
-        />
-        <Filter
-          label="Kind"
-          all="All kinds"
-          value={f.kind}
-          onChange={(v) => setF({ ...f, kind: v })}
-          opts={uniq("kind")}
-        />
-        <Filter
-          label="Program"
-          all="All programs"
-          value={f.program}
-          onChange={(v) => setF({ ...f, program: v })}
-          opts={uniq("program")}
-        />
-        <div className="flex min-h-11 items-center gap-2">
-          <Switch id="live" checked={live} onCheckedChange={setLive} />
-          <Label htmlFor="live" className="text-base">
-            In force today only
-          </Label>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ["all", "All rules", baseRows.length],
+                ["problems", "Needs attention", problemCount],
+                ["no_approver", "No approver", noApproverCount],
+                ["unlocked", "Quote not locked", unlockedCount],
+              ] as const
+            ).map(([key, label, count]) => {
+              const active = attention === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setAttention(key)}
+                  className={cn(
+                    "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-foreground hover:bg-accent/60",
+                  )}
+                >
+                  <span>{label}</span>
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
+                      active
+                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        : "bg-secondary text-muted-foreground",
+                    )}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-sm text-muted-foreground" role="status">
+            {list.length
+              ? `Showing ${pg.from} to ${pg.to} of ${list.length} rules`
+              : "No rules shown"}
+            {list.length !== rows.length
+              ? ` (${rows.length} versions in all)`
+              : ""}
+            .
+          </p>
         </div>
       </div>
-      <p className="mb-2 text-sm text-muted-foreground" role="status">
-        {list.length
-          ? `Showing ${pg.from} to ${pg.to} of ${list.length} rules`
-          : "No rules shown"}
-        {list.length !== rows.length ? ` (${rows.length} versions in all)` : ""}
-        .
-      </p>
       <Panel className="[&>div]:p-0">
         {list.length === 0 ? (
           <Empty>
-            No rules match these filters. Clear the search or choose "All" in a
-            filter.
+            <div className="space-y-3">
+              <p>
+                No rules match these filters. Clear the filters to see all rules
+                in force.
+              </p>
+              {hasActiveFilters && (
+                <Button type="button" variant="outline" onClick={clearFilters}>
+                  Clear all filters
+                </Button>
+              )}
+            </div>
           </Empty>
         ) : (
           <Table aria-label="Rules">
@@ -265,6 +381,7 @@ export function RulesList({
               {pg.rows.map((r) => (
                 <TableRow
                   key={`${r.id}|${r.jurisdiction}|${r.from}|${r.status}`}
+                  className="hover:bg-accent/30"
                 >
                   <TableCell>
                     <button

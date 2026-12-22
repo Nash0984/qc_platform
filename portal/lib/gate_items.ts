@@ -27,3 +27,54 @@ export function gateItemLabel(i: GateItem): string {
 export function isOpenTask(i: GateItem): boolean {
   return !i.ok && !i.note;
 }
+
+export type CaseTabKey =
+  "overview" | "field" | "comp" | "findings" | "narr" | "docs" | "record";
+
+export interface GateDestination {
+  tab: CaseTabKey;
+  label: string;
+}
+
+/** Maps an open step-list item to the Case tab where the reviewer resolves it. */
+export function gateItemDestination(i: GateItem): GateDestination | null {
+  if (!isOpenTask(i)) return null;
+  const t = i.text.toLowerCase();
+  if (
+    t.includes("certification") ||
+    t.includes("interview") ||
+    t.includes("contact log") ||
+    t.includes("field investigation")
+  )
+    return { tab: "field", label: "Open Field investigation" };
+  if (
+    t.includes("narrative") ||
+    t.includes("worksheet narrative") ||
+    t.includes("case narrative")
+  )
+    return { tab: "narr", label: "Open Narrative" };
+  if (
+    t.includes("finding") ||
+    t.includes("exclusion") ||
+    t.includes("schedule") ||
+    t.includes("item 11") ||
+    t.includes("household member")
+  )
+    return { tab: "findings", label: "Open Findings" };
+  if (
+    t.includes("qc figure") ||
+    t.includes("computation") ||
+    t.includes("allotment") ||
+    t.includes("comparison ii") ||
+    t.includes("initial month") ||
+    t.includes("application day") ||
+    t.includes("disposition") ||
+    t.includes("save facts") ||
+    t.includes("fns-245") ||
+    t.includes("not complete")
+  )
+    return { tab: "comp", label: "Open Computation" };
+  if (t.includes("document") || t.includes("income"))
+    return { tab: "docs", label: "Open Documents" };
+  return null;
+}

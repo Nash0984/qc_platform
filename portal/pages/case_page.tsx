@@ -28,6 +28,7 @@ import {
   CheckRow,
 } from "@/components/app/form";
 import { useEffect, useRef, useState } from "react";
+import { ArrowRight, CheckCircle2, CircleAlert, Info } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import {
   S,
@@ -46,6 +47,7 @@ import {
 import { useApi, useStepUp, useUrlTab } from "@/lib/hooks";
 import {
   Banner,
+  Chip,
   DueChip,
   ErrorBox,
   Loading,
@@ -81,7 +83,12 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { merge3 } from "@/lib/save_merge";
-import { gateItemLabel, isOpenTask } from "@/lib/gate_items";
+import {
+  gateItemDestination,
+  gateItemLabel,
+  isOpenTask,
+  type CaseTabKey,
+} from "@/lib/gate_items";
 import { CaseHistory, RegionalPanel } from "@/pages/case_extras";
 import RegionalRecordRequests from "@/components/app/case/regional_record_requests";
 import SecondPartyReview from "@/components/app/case/second_party_review";
@@ -158,6 +165,7 @@ export default function CasePage({
   // Saves run one at a time, each on the version the previous save returned. Two saves close together (leaving one narrative box, then switching tabs) would otherwise both send the version on screen, and the server would refuse the second as someone else's change.
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   const savedVersion = useRef<{ id: string; version: number } | null>(null);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useUrlTab("overview", [
     "overview",
@@ -378,6 +386,25 @@ export default function CasePage({
   ][s.stage];
   const wc = (t: string) =>
     (t || "").trim().split(/\s+/).filter(Boolean).length;
+  const jumpToTab = (next: CaseTabKey) => {
+    setTab(next);
+    tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const openFieldTasks = (C.data.tasks ?? []).filter(
+    (t) => t.req && t.st !== "Done" && t.st !== "N/A",
+  ).length;
+  const gateTasks = C.gate.items.filter((i) => !i.note);
+  const completedGateTasks = gateTasks.filter((i) => i.ok).length;
+  const tabBadges: Partial<
+    Record<CaseTabKey, { count: number; warn?: boolean }>
+  > = {
+    field: openFieldTasks ? { count: openFieldTasks, warn: true } : undefined,
+    comp: copied.length ? { count: copied.length, warn: true } : undefined,
+    findings: C.data.findings.length
+      ? { count: C.data.findings.length }
+      : undefined,
+    docs: C.data.docs.length ? { count: C.data.docs.length } : undefined,
+  };
 
   return (
     <>
@@ -517,6 +544,11 @@ export default function CasePage({
                 ? supervisoryReviewStage()
                 : "Status"
           }
+          hint={
+            gateTasks.length > 0
+              ? `${completedGateTasks} of ${gateTasks.length} ${gateTasks.length === 1 ? "requirement" : "requirements"} complete`
+              : undefined
+          }
           actions={
             editable && lbl ? (
               <Button
@@ -533,18 +565,83 @@ export default function CasePage({
             ) : undefined
           }
         >
-          <ul className="space-y-1 text-sm">
-            {C.gate.items.map((i) => (
-              <li
-                key={i.text}
-                className={
-                  i.ok && !i.note ? "text-ok" : "text-muted-foreground"
-                }
+          {gateTasks.length > 0 && (
+            <div className="mb-3">
+              <div
+                role="progressbar"
+                aria-label="Step requirements completed"
+                aria-valuemin={0}
+                aria-valuemax={gateTasks.length}
+                aria-valuenow={completedGateTasks}
+                className="h-2 w-full overflow-hidden rounded-full bg-secondary"
               >
-                {gateItemLabel(i)}
-                {i.text}
-              </li>
-            ))}
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all",
+                    completedGateTasks === gateTasks.length
+                      ? "bg-ok"
+                      : "bg-primary",
+                  )}
+                  style={{
+                    width: `${Math.round((completedGateTasks / gateTasks.length) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          <ul className="divide-y divide-border/60 text-sm">
+            {C.gate.items.map((i) => {
+              const dest = editable ? gateItemDestination(i) : null;
+              return (
+                <li
+                  key={i.text}
+                  className={cn(
+                    "flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0",
+                    i.ok && !i.note ? "text-ok" : "text-foreground",
+                  )}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    {i.note ? (
+                      <Info
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-info"
+                      />
+                    ) : i.ok ? (
+                      <CheckCircle2
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-ok"
+                      />
+                    ) : (
+                      <CircleAlert
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-warn"
+                      />
+                    )}
+                    <span
+                      className={cn(
+                        "min-w-0",
+                        i.note && "text-muted-foreground",
+                      )}
+                    >
+                      {gateItemLabel(i)}
+                      {i.text}
+                    </span>
+                  </div>
+                  {dest && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="min-h-9 shrink-0 gap-1"
+                      onClick={() => jumpToTab(dest.tab)}
+                    >
+                      {dest.label}
+                      <ArrowRight aria-hidden="true" className="size-3.5" />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Panel>
       )}
@@ -689,627 +786,519 @@ export default function CasePage({
         </Panel>
       )}
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList
-          aria-label="Case sections"
-          className="workspace-panel mb-3 flex h-auto w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5"
-        >
-          {[
-            ["overview", "Overview"],
-            ["field", "Field investigation"],
-            ["comp", "Computation"],
-            ["findings", "Findings"],
-            ["narr", "Narrative"],
-            ["docs", "Documents and income"],
-            ["record", "Case record"],
-          ].map(([k, l]) => (
-            <TabsTrigger
-              key={k}
-              value={k}
-              className="m-0 shrink-0 rounded-md border-b-0 px-3 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"
-            >
-              {l}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-
-        <TabsContent value="overview" className="space-y-4">
-          {editable && (
-            <CaseSuggestions
-              tasks={C.hitl ?? []}
-              onDecided={() => void reload()}
-            />
-          )}
-          <div className="grid gap-4 md:grid-cols-2">
-            <Panel title="Result so far">
-              {s.stage === 0 ? (
-                <>
-                  <div className="serif text-3xl">Not started</div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    The result appears after you begin the review and enter the
-                    QC figures.
-                  </div>
-                </>
-              ) : V && copied.length ? (
-                <>
-                  <div className="serif text-3xl">No result yet</div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {plural(copied.length, "QC figure")} still{" "}
-                    {copied.length === 1 ? "shows" : "show"} the agency figure.
-                    Enter or confirm each one on the Computation tab to see the
-                    result.
-                  </div>
-                </>
-              ) : V ? (
-                <>
-                  <div className="serif text-3xl">
-                    {V.over
-                      ? `${FIND[V.item8]} ${money(V.amt)}${V.authorizedCents === null || V.authorizedCents === undefined ? " (recomputed)" : ""}`
-                      : `No error above the threshold${V.authorizedCents === null || V.authorizedCents === undefined ? " (recomputed)" : ""}`}
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {TERMS.stateFigure}{" "}
-                    {V.authorizedCents === null ||
-                    V.authorizedCents === undefined
-                      ? "not recorded; this result uses a recomputed amount"
-                      : money(V.authorizedCents)}
-                    . {TERMS.qcFigure} {money(V.b.allot)}. Error threshold:{" "}
-                    {C.toleranceCents === null || C.toleranceCents === undefined
-                      ? "not yet published by the Food and Nutrition Administration (FNA, formerly FNS)"
-                      : money(C.toleranceCents)}
-                    . See Rules and sources for its status.
-                  </div>
-                </>
-              ) : (
-                "—"
-              )}
-            </Panel>
-            <Panel title="Case details">
-              <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
-                <dt className="text-muted-foreground">Case type</dt>
-                <dd>{s.type}</dd>
-                <dt className="text-muted-foreground">Program</dt>
-                <dd>{C.data.face.program}</dd>
-                <dt className="text-muted-foreground">Household</dt>
-                <dd>
-                  {C.data.face.hh} {C.data.face.hh === 1 ? "person" : "people"}{" "}
-                  · {C.data.face.participation}
-                </dd>
-                <dt className="text-muted-foreground">Address</dt>
-                <dd>{C.data.face.address ?? "Not on file"}</dd>
-              </dl>
-              <LocalAgencyCodeField id={id} />
-            </Panel>
-          </div>
-          <PeoplePanel id={id} />
-          {hasAny(
-            "language:manage",
-            "letter:send",
-            "letter:edit",
-            "letter:approve",
-            "call:handle",
-          ) && <LanguagePanel id={id} />}
-          <SecondLookCasePanel id={id} />
-          <CaseHistory
-            key={`${s.stage}:${s.version}`}
-            id={id}
-            log={C.data.history}
-          />
-          {(has("regional:record") ||
-            has("case:read:all") ||
-            has("case:read:state")) && (
-            <RegionalPanel id={id} released={s.stage >= marks().released} />
-          )}
-          <RegionalRecordRequests id={id} />
-          <SecondPartyReview id={id} />
-        </TabsContent>
-
-        <TabsContent value="field" className="space-y-4">
-          <Panel
-            title="Review tasks"
-            hint={
-              <>
-                {cite("review_steps")} ·{" "}
-                <a className="underline" href={`#/manual/${id}`}>
-                  Open the policy manual for this case
-                </a>
-              </>
-            }
-            className="overflow-x-auto"
+      <div ref={tabsRef} className="scroll-mt-4">
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList
+            aria-label="Case sections"
+            className="workspace-panel mb-3 flex h-auto w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5"
           >
-            <Table aria-label="Review tasks on this case">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Task</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {C.data.tasks.map((t, i) => (
-                  <TableRow key={i}>
-                    <TableCell>
-                      {t.label}
-                      {!t.req && (
-                        <span className="text-xs text-muted-foreground">
-                          {" "}
-                          (optional)
-                        </span>
+            {(
+              [
+                ["overview", "Overview"],
+                ["field", "Field investigation"],
+                ["comp", "Computation"],
+                ["findings", "Findings"],
+                ["narr", "Narrative"],
+                ["docs", "Documents and income"],
+                ["record", "Case record"],
+              ] as const
+            ).map(([k, l]) => {
+              const badge = tabBadges[k];
+              return (
+                <TabsTrigger
+                  key={k}
+                  value={k}
+                  className="m-0 shrink-0 gap-1.5 rounded-md border-b-0 px-3 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"
+                >
+                  <span>{l}</span>
+                  {badge && (
+                    <span
+                      className={cn(
+                        "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
+                        badge.warn
+                          ? "bg-warn-soft text-warn"
+                          : "bg-secondary text-foreground",
                       )}
-                    </TableCell>
-                    <TableCell>
-                      {!editable ? (
-                        t.st
-                      ) : (
-                        <Select
-                          value={t.st}
-                          onValueChange={(v) =>
-                            patch({
-                              tasks: C.data.tasks.map((x, j) =>
-                                j === i ? { ...x, st: v } : x,
-                              ),
-                            })
-                          }
-                        >
-                          <SelectTrigger className="w-36" aria-label={t.label}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {["Open", "Scheduled", "Done", "N/A"].map((o) => (
-                              <SelectItem key={o} value={o}>
-                                {o === "N/A" ? "Not needed" : o}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {editable &&
-                        /interview|contact|rent|utilit|verify/i.test(
-                          t.label,
-                        ) && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={async () => {
-                              try {
-                                const r = await api<{ body: string }>(
-                                  "GET",
-                                  `/api/cases/${id}/letters/${t.k}`,
-                                );
-                                setLetter(r.body);
-                              } catch (e) {
-                                toast.error((e as ApiError).message);
-                              }
-                            }}
-                          >
-                            Draft letter
-                          </Button>
-                        )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Panel>
-          <Panel
-            title="Contact log"
-            hint="Calls, letters, interviews, collateral contacts, data matches"
-          >
-            {editable && (
-              <Form
-                className="mb-3"
-                check={ctChk}
-                onSubmit={ctChk.submit(async () => {
-                  try {
-                    await api("POST", `/api/cases/${id}/contacts`, ct);
-                    setCt({ ...ct, outcome: "", source: "", infoDate: "" });
-                    await reload();
-                  } catch (e) {
-                    toast.error((e as ApiError).message);
-                  }
-                })}
-              >
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="ct-kind">Type</Label>
-                    <Select
-                      value={ct.kind}
-                      onValueChange={(v) => setCt({ ...ct, kind: v })}
                     >
-                      <SelectTrigger id="ct-kind" className="w-44">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {[
-                          "Phone call",
-                          "Letter drafted",
-                          "Email",
-                          "Interview",
-                          "Collateral contact",
-                          "Data match",
-                          "Household document",
-                          "Agency system record",
-                        ].map((o) => (
-                          <SelectItem key={o} value={o}>
-                            {o}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <TextField
-                    id={ctChk.id("outcome")}
-                    className="min-w-60 flex-1"
-                    label="Who was contacted and what came of it"
-                    hint="For example: Employer payroll confirmed 38 hours a week"
-                    error={ctChk.err("outcome")}
-                    value={ct.outcome}
-                    onChange={(e) => setCt({ ...ct, outcome: e.target.value })}
-                  />
-                  <TextField
-                    className="min-w-48"
-                    label="Source"
-                    hint="For example: the agency's eligibility system, pay stub, the client"
-                    optional
-                    value={ct.source}
-                    onChange={(e) => setCt({ ...ct, source: e.target.value })}
-                  />
-                  <TextField
-                    className="max-w-48"
-                    label="Information is from"
-                    type="date"
-                    optional
-                    value={ct.infoDate}
-                    onChange={(e) => setCt({ ...ct, infoDate: e.target.value })}
-                  />
-                  <Button type="submit">Record contact</Button>
-                </div>
-              </Form>
+                      {badge.count}
+                    </span>
+                  )}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+
+          <TabsContent value="overview" className="space-y-4">
+            {editable && (
+              <CaseSuggestions
+                tasks={C.hitl ?? []}
+                onDecided={() => void reload()}
+              />
             )}
-            {C.contacts?.length ? (
-              <Table aria-label="Contacts recorded on this case">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Panel title="Result so far">
+                {s.stage === 0 ? (
+                  <>
+                    <div className="serif text-3xl">Not started</div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      The result appears after you begin the review and enter
+                      the QC figures.
+                    </div>
+                  </>
+                ) : V && copied.length ? (
+                  <>
+                    <div className="serif text-3xl">No result yet</div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {plural(copied.length, "QC figure")} still{" "}
+                      {copied.length === 1 ? "shows" : "show"} the agency
+                      figure. Enter or confirm each one on the Computation tab
+                      to see the result.
+                    </div>
+                  </>
+                ) : V ? (
+                  <>
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <Chip
+                        tone={V.over === null ? "warn" : V.over ? "bad" : "ok"}
+                      >
+                        {V.over === null
+                          ? "Threshold unpublished"
+                          : V.over
+                            ? "Above threshold"
+                            : "Within threshold"}
+                      </Chip>
+                      {(V.authorizedCents === null ||
+                        V.authorizedCents === undefined) && (
+                        <Chip tone="warn">Recomputed agency figure</Chip>
+                      )}
+                    </div>
+                    <div className="serif text-3xl">
+                      {V.over === null
+                        ? "Error status not yet determinable"
+                        : V.over
+                          ? `${FIND[V.item8]} ${money(V.amt)}${V.authorizedCents === null || V.authorizedCents === undefined ? " (recomputed)" : ""}`
+                          : `No error above the threshold${V.authorizedCents === null || V.authorizedCents === undefined ? " (recomputed)" : ""}`}
+                    </div>
+                    <dl className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-border bg-secondary/40 p-3 text-sm sm:grid-cols-3">
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          {TERMS.stateFigure}
+                        </dt>
+                        <dd className="mt-0.5 font-semibold">
+                          {V.authorizedCents === null ||
+                          V.authorizedCents === undefined
+                            ? "Not recorded"
+                            : money(V.authorizedCents)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          {TERMS.qcFigure}
+                        </dt>
+                        <dd className="mt-0.5 font-semibold">
+                          {money(V.b.allot)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          Error threshold
+                        </dt>
+                        <dd className="mt-0.5 font-semibold">
+                          {C.toleranceCents === null ||
+                          C.toleranceCents === undefined
+                            ? "Not published"
+                            : money(C.toleranceCents)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      {TERMS.stateFigure}{" "}
+                      {V.authorizedCents === null ||
+                      V.authorizedCents === undefined
+                        ? "not recorded; this result uses a recomputed amount"
+                        : money(V.authorizedCents)}
+                      . {TERMS.qcFigure} {money(V.b.allot)}. Error threshold:{" "}
+                      {C.toleranceCents === null ||
+                      C.toleranceCents === undefined
+                        ? "not yet published by the Food and Nutrition Administration (FNA, formerly FNS)"
+                        : money(C.toleranceCents)}
+                      . See Rules and sources for its status.
+                    </div>
+                  </>
+                ) : (
+                  "—"
+                )}
+              </Panel>
+              <Panel title="Case details">
+                <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">Case type</dt>
+                  <dd>{s.type}</dd>
+                  <dt className="text-muted-foreground">Program</dt>
+                  <dd>{C.data.face.program}</dd>
+                  <dt className="text-muted-foreground">Household</dt>
+                  <dd>
+                    {C.data.face.hh}{" "}
+                    {C.data.face.hh === 1 ? "person" : "people"} ·{" "}
+                    {C.data.face.participation}
+                  </dd>
+                  <dt className="text-muted-foreground">Address</dt>
+                  <dd>{C.data.face.address ?? "Not on file"}</dd>
+                </dl>
+                <LocalAgencyCodeField id={id} />
+              </Panel>
+            </div>
+            <PeoplePanel id={id} />
+            {hasAny(
+              "language:manage",
+              "letter:send",
+              "letter:edit",
+              "letter:approve",
+              "call:handle",
+            ) && <LanguagePanel id={id} />}
+            <SecondLookCasePanel id={id} />
+            <CaseHistory
+              key={`${s.stage}:${s.version}`}
+              id={id}
+              log={C.data.history}
+            />
+            {(has("regional:record") ||
+              has("case:read:all") ||
+              has("case:read:state")) && (
+              <RegionalPanel id={id} released={s.stage >= marks().released} />
+            )}
+            <RegionalRecordRequests id={id} />
+            <SecondPartyReview id={id} />
+          </TabsContent>
+
+          <TabsContent value="field" className="space-y-4">
+            <Panel
+              title="Review tasks"
+              hint={
+                <>
+                  {cite("review_steps")} ·{" "}
+                  <a className="underline" href={`#/manual/${id}`}>
+                    Open the policy manual for this case
+                  </a>
+                </>
+              }
+              className="overflow-x-auto"
+            >
+              <Table aria-label="Review tasks on this case">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>When</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>By</TableHead>
-                    <TableHead>Outcome</TableHead>
-                    <TableHead>Source</TableHead>
-                    <TableHead>Information from</TableHead>
+                    <TableHead>Task</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {C.contacts.map((c) => (
-                    <TableRow key={c.id}>
-                      <TableCell className="text-xs">
-                        {fmtDateTime(c.at)}
-                      </TableCell>
-                      <TableCell>{c.kind}</TableCell>
-                      <TableCell>{c.by}</TableCell>
-                      <TableCell>{c.outcome}</TableCell>
-                      <TableCell>{c.source ?? ""}</TableCell>
+                  {C.data.tasks.map((t, i) => (
+                    <TableRow key={i}>
                       <TableCell>
-                        {c.infoDate ? fmtD(c.infoDate) : ""}
+                        {t.label}
+                        {!t.req && (
+                          <span className="text-xs text-muted-foreground">
+                            {" "}
+                            (optional)
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {!editable ? (
+                          t.st
+                        ) : (
+                          <Select
+                            value={t.st}
+                            onValueChange={(v) =>
+                              patch({
+                                tasks: C.data.tasks.map((x, j) =>
+                                  j === i ? { ...x, st: v } : x,
+                                ),
+                              })
+                            }
+                          >
+                            <SelectTrigger
+                              className="w-36"
+                              aria-label={t.label}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {["Open", "Scheduled", "Done", "N/A"].map((o) => (
+                                <SelectItem key={o} value={o}>
+                                  {o === "N/A" ? "Not needed" : o}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {editable &&
+                          /interview|contact|rent|utilit|verify/i.test(
+                            t.label,
+                          ) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={async () => {
+                                try {
+                                  const r = await api<{ body: string }>(
+                                    "GET",
+                                    `/api/cases/${id}/letters/${t.k}`,
+                                  );
+                                  setLetter(r.body);
+                                } catch (e) {
+                                  toast.error((e as ApiError).message);
+                                }
+                              }}
+                            >
+                              Draft letter
+                            </Button>
+                          )}
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No contacts recorded yet. Use Record contact to add a call,
-                letter or visit.
-              </p>
-            )}
-            <p className="mt-2 text-xs text-muted-foreground">
-              Letters drafted here are not sent. To print and mail letters, use
-              the Letters page.
-            </p>
-          </Panel>
-          <CaseChatFacts
-            caseId={id}
-            canWork={editable}
-            members={(C.data.sq.elig?.members ?? []).map((m) => m.id)}
-            onApplied={safely(reload)}
-          />
-          <Dialog
-            open={letter !== null}
-            onOpenChange={(o) => !o && setLetter(null)}
-          >
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Draft letter</DialogTitle>
-                <DialogDescription>
-                  This is sample wording. Notice language, response deadlines
-                  and rights text must come from your agency's approved QC
-                  letters. Nothing has been sent.
-                </DialogDescription>
-              </DialogHeader>
-              <pre
-                tabIndex={0}
-                role="region"
-                aria-label="Scrollable text"
-                className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded bg-secondary p-3 text-xs"
-              >
-                {letter}
-              </pre>
-              <Button
-                onClick={safely(async () => {
-                  try {
-                    await api("POST", `/api/cases/${id}/contacts`, {
-                      kind: "Letter drafted",
-                      outcome: "Draft letter prepared; not sent",
-                    });
-                    setLetter(null);
-                    await reload();
-                  } catch (e) {
-                    toast.error((e as ApiError).message);
-                  }
-                })}
-              >
-                Record in contact log
-              </Button>
-            </DialogContent>
-          </Dialog>
-          <Panel
-            title="Verification documents by element number"
-            hint="QC PM 09-02 file order"
-            className="overflow-x-auto"
-          >
-            <Table aria-label="Verification documents by element number">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Element</TableHead>
-                  <TableHead>Document</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {C.data.docs.map((d, i) => (
-                  <TableRow key={i}>
-                    <TableCell className="mono">{d.elem}</TableCell>
-                    <TableCell>{d.label}</TableCell>
-                    <TableCell>
-                      {!editable ? (
-                        d.st
-                      ) : (
-                        <Select
-                          value={d.st}
-                          onValueChange={(v) =>
-                            patch({
-                              docs: C.data.docs.map((x, j) =>
-                                j === i ? { ...x, st: v } : x,
-                              ),
-                            })
-                          }
-                        >
-                          <SelectTrigger className="w-36" aria-label={d.label}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {["Filed", "Requested", "Missing"].map((o) => (
-                              <SelectItem key={o} value={o}>
-                                {o}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Panel>
-        </TabsContent>
-
-        <TabsContent value="comp" className="space-y-4">
-          {C.calculationBlocked ? (
-            <Panel title="Computation needs re-verification">
-              <p role="alert" className="text-sm">
-                {C.calculationBlocked}
-              </p>
-              <Button
-                variant="link"
-                className="px-0"
-                onClick={() => setTab("docs")}
-              >
-                Go to Documents and income
-              </Button>
             </Panel>
-          ) : !V ? (
-            <Panel>
-              <DispositionPicker
-                type={s.type}
-                value={s.disposition}
-                editable={editable}
-                R={R}
-                onPick={(x) => void patch({ disposition: x })}
-              />
-              {s.disposition && (editable || C.data.fns245) ? (
-                <Fns245ReportingForm
-                  key={id}
-                  disposition={s.disposition}
-                  value={C.data.fns245}
-                  editable={editable}
-                  onSave={(v) => patchOk({ fns245: v })}
-                />
-              ) : null}
-              {s.disposition === "1" ? (
-                <>
-                  {!editable && !C.data.fns245 && C.data.negativeReview && (
-                    <NegativeReviewForm
-                      value={C.data.negativeReview}
-                      editable={false}
-                      R={R}
-                      onChange={() => {}}
+            <Panel
+              title="Contact log"
+              hint="Calls, letters, interviews, collateral contacts, data matches"
+            >
+              {editable && (
+                <Form
+                  className="mb-3"
+                  check={ctChk}
+                  onSubmit={ctChk.submit(async () => {
+                    try {
+                      await api("POST", `/api/cases/${id}/contacts`, ct);
+                      setCt({ ...ct, outcome: "", source: "", infoDate: "" });
+                      await reload();
+                    } catch (e) {
+                      toast.error((e as ApiError).message);
+                    }
+                  })}
+                >
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="ct-kind">Type</Label>
+                      <Select
+                        value={ct.kind}
+                        onValueChange={(v) => setCt({ ...ct, kind: v })}
+                      >
+                        <SelectTrigger id="ct-kind" className="w-44">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[
+                            "Phone call",
+                            "Letter drafted",
+                            "Email",
+                            "Interview",
+                            "Collateral contact",
+                            "Data match",
+                            "Household document",
+                            "Agency system record",
+                          ].map((o) => (
+                            <SelectItem key={o} value={o}>
+                              {o}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <TextField
+                      id={ctChk.id("outcome")}
+                      className="min-w-60 flex-1"
+                      label="Who was contacted and what came of it"
+                      hint="For example: Employer payroll confirmed 38 hours a week"
+                      error={ctChk.err("outcome")}
+                      value={ct.outcome}
+                      onChange={(e) =>
+                        setCt({ ...ct, outcome: e.target.value })
+                      }
                     />
-                  )}
-                  <SaveExclusionForm
-                    value={C.data.negativeReview ?? {}}
-                    editable={editable}
-                    R={R}
-                    onChange={(v) => void patch({ negativeReview: v })}
-                  />
-                </>
-              ) : null}
-              {s.disposition === "3" ? (
-                <NotCompleteReasonPicker
-                  value={C.data.negativeReview ?? {}}
-                  editable={editable}
-                  R={R}
-                  onChange={(v) => void patch({ negativeReview: v })}
-                />
-              ) : null}
-            </Panel>
-          ) : (
-            <>
-              <AuthorizedPanel
-                data={C.data}
-                V={V}
-                editable={editable}
-                patch={patch}
-              />
-              <Panel
-                title="QC findings for the sample month"
-                className="overflow-x-auto"
-              >
-                <Table aria-label="QC findings for the sample month">
+                    <TextField
+                      className="min-w-48"
+                      label="Source"
+                      hint="For example: the agency's eligibility system, pay stub, the client"
+                      optional
+                      value={ct.source}
+                      onChange={(e) => setCt({ ...ct, source: e.target.value })}
+                    />
+                    <TextField
+                      className="max-w-48"
+                      label="Information is from"
+                      type="date"
+                      optional
+                      value={ct.infoDate}
+                      onChange={(e) =>
+                        setCt({ ...ct, infoDate: e.target.value })
+                      }
+                    />
+                    <Button type="submit">Record contact</Button>
+                  </div>
+                </Form>
+              )}
+              {C.contacts?.length ? (
+                <Table aria-label="Contacts recorded on this case">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Item</TableHead>
-                      <TableHead
-                        className="text-right"
-                        title="What the eligibility worker authorized"
-                      >
-                        {TERMS.stateFigure}
-                      </TableHead>
-                      <TableHead className="text-right">
-                        {TERMS.qcFigure}
-                      </TableHead>
+                      <TableHead>When</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>By</TableHead>
+                      <TableHead>Outcome</TableHead>
+                      <TableHead>Source</TableHead>
+                      <TableHead>Information from</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {INPUTS.map(([k, l, t]) => {
-                      const ev = field(C.data.ew, k),
-                        sv = field(C.data.sq, k),
-                        isCopy = copied.includes(k);
-                      return (
-                        <TableRow
-                          key={k}
-                          className={ev !== sv ? "bg-warn-soft" : ""}
-                        >
-                          <TableCell>
-                            {l}
-                            {isCopy && (
-                              <div className="text-xs text-muted-foreground">
-                                Copied from the agency figure. Enter the QC
-                                figure, or confirm it.{" "}
-                                {editable && (
-                                  <Button
-                                    size="sm"
-                                    variant="link"
-                                    className="h-auto p-0 text-xs"
-                                    onClick={() =>
-                                      void patch({
-                                        sqCopied: copied.filter((x) => x !== k),
-                                      })
-                                    }
-                                  >
-                                    Confirm {l.toLowerCase()}
-                                  </Button>
-                                )}
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell className="mono text-right">
-                            {t === "n"
-                              ? k === "hh"
-                                ? ev
-                                : money(ev)
-                              : ev
-                                ? "Yes"
-                                : "No"}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {t === "n" ? (
-                              editable &&
-                              !(
-                                k === "earned" && C.data.wageEvidenceReviewId
-                              ) ? (
-                                <Input
-                                  key={`${k}:${sv}`}
-                                  type="number"
-                                  min={0}
-                                  step={1}
-                                  defaultValue={k === "hh" ? sv : sv / 100}
-                                  aria-label={l}
-                                  className="ml-auto w-28 text-right"
-                                  onBlur={(e) => {
-                                    const n =
-                                      k === "hh"
-                                        ? +e.target.value
-                                        : Math.round(+e.target.value * 100);
-                                    if (n !== sv)
-                                      void saveFigure(k, {
-                                        ...C.data.sq,
-                                        [k]: n,
-                                      });
-                                  }}
-                                />
-                              ) : (
-                                <span className="mono">
-                                  {k === "hh" ? sv : money(sv)}
-                                </span>
-                              )
-                            ) : editable ? (
-                              <Checkbox
-                                aria-label={l}
-                                checked={!!sv}
-                                onCheckedChange={(c) =>
-                                  saveFigure(k, { ...C.data.sq, [k]: !!c })
-                                }
-                              />
-                            ) : sv ? (
-                              "Yes"
-                            ) : (
-                              "No"
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
+                    {C.contacts.map((c) => (
+                      <TableRow key={c.id}>
+                        <TableCell className="text-xs">
+                          {fmtDateTime(c.at)}
+                        </TableCell>
+                        <TableCell>{c.kind}</TableCell>
+                        <TableCell>{c.by}</TableCell>
+                        <TableCell>{c.outcome}</TableCell>
+                        <TableCell>{c.source ?? ""}</TableCell>
+                        <TableCell>
+                          {c.infoDate ? fmtD(c.infoDate) : ""}
+                        </TableCell>
+                      </TableRow>
+                    ))}
                   </TableBody>
                 </Table>
-                {editable ? (
-                  <>
-                    <CheckRow
-                      className="mt-3 gap-2 text-sm"
-                      checked={!!C.data.compReviewed}
-                      disabled={copied.length > 0}
-                      onChange={(c) => patch({ compReviewed: c })}
-                      label="I have reviewed this computation and accept it"
-                    />
-                    {copied.length > 0 && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Enter or confirm each QC figure first.{" "}
-                        {plural(copied.length, "figure")} still{" "}
-                        {copied.length === 1 ? "shows" : "show"} the agency
-                        figure.
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Computation{" "}
-                    {C.data.compReviewed ? "accepted" : "not yet accepted"} by
-                    the reviewer.
-                  </p>
-                )}
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No contacts recorded yet. Use Record contact to add a call,
+                  letter or visit.
+                </p>
+              )}
+              <p className="mt-2 text-xs text-muted-foreground">
+                Letters drafted here are not sent. To print and mail letters,
+                use the Letters page.
+              </p>
+            </Panel>
+            <CaseChatFacts
+              caseId={id}
+              canWork={editable}
+              members={(C.data.sq.elig?.members ?? []).map((m) => m.id)}
+              onApplied={safely(reload)}
+            />
+            <Dialog
+              open={letter !== null}
+              onOpenChange={(o) => !o && setLetter(null)}
+            >
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Draft letter</DialogTitle>
+                  <DialogDescription>
+                    This is sample wording. Notice language, response deadlines
+                    and rights text must come from your agency's approved QC
+                    letters. Nothing has been sent.
+                  </DialogDescription>
+                </DialogHeader>
+                <pre
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Scrollable text"
+                  className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded bg-secondary p-3 text-xs"
+                >
+                  {letter}
+                </pre>
+                <Button
+                  onClick={safely(async () => {
+                    try {
+                      await api("POST", `/api/cases/${id}/contacts`, {
+                        kind: "Letter drafted",
+                        outcome: "Draft letter prepared; not sent",
+                      });
+                      setLetter(null);
+                      await reload();
+                    } catch (e) {
+                      toast.error((e as ApiError).message);
+                    }
+                  })}
+                >
+                  Record in contact log
+                </Button>
+              </DialogContent>
+            </Dialog>
+            <Panel
+              title="Verification documents by element number"
+              hint="QC PM 09-02 file order"
+              className="overflow-x-auto"
+            >
+              <Table aria-label="Verification documents by element number">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Element</TableHead>
+                    <TableHead>Document</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {C.data.docs.map((d, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="mono">{d.elem}</TableCell>
+                      <TableCell>{d.label}</TableCell>
+                      <TableCell>
+                        {!editable ? (
+                          d.st
+                        ) : (
+                          <Select
+                            value={d.st}
+                            onValueChange={(v) =>
+                              patch({
+                                docs: C.data.docs.map((x, j) =>
+                                  j === i ? { ...x, st: v } : x,
+                                ),
+                              })
+                            }
+                          >
+                            <SelectTrigger
+                              className="w-36"
+                              aria-label={d.label}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {["Filed", "Requested", "Missing"].map((o) => (
+                                <SelectItem key={o} value={o}>
+                                  {o}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Panel>
+          </TabsContent>
+
+          <TabsContent value="comp" className="space-y-4">
+            {C.calculationBlocked ? (
+              <Panel title="Computation needs re-verification">
+                <p role="alert" className="text-sm">
+                  {C.calculationBlocked}
+                </p>
+                <Button
+                  variant="link"
+                  className="px-0"
+                  onClick={() => setTab("docs")}
+                >
+                  Go to Documents and income
+                </Button>
+              </Panel>
+            ) : !V ? (
+              <Panel>
                 <DispositionPicker
                   type={s.type}
                   value={s.disposition}
@@ -1317,318 +1306,509 @@ export default function CasePage({
                   R={R}
                   onPick={(x) => void patch({ disposition: x })}
                 />
+                {s.disposition && (editable || C.data.fns245) ? (
+                  <Fns245ReportingForm
+                    key={id}
+                    disposition={s.disposition}
+                    value={C.data.fns245}
+                    editable={editable}
+                    onSave={(v) => patchOk({ fns245: v })}
+                  />
+                ) : null}
+                {s.disposition === "1" ? (
+                  <>
+                    {!editable && !C.data.fns245 && C.data.negativeReview && (
+                      <NegativeReviewForm
+                        value={C.data.negativeReview}
+                        editable={false}
+                        R={R}
+                        onChange={() => {}}
+                      />
+                    )}
+                    <SaveExclusionForm
+                      value={C.data.negativeReview ?? {}}
+                      editable={editable}
+                      R={R}
+                      onChange={(v) => void patch({ negativeReview: v })}
+                    />
+                  </>
+                ) : null}
+                {s.disposition === "3" ? (
+                  <NotCompleteReasonPicker
+                    value={C.data.negativeReview ?? {}}
+                    editable={editable}
+                    R={R}
+                    onChange={(v) => void patch({ negativeReview: v })}
+                  />
+                ) : null}
               </Panel>
-              <ComparisonTwoPanel
-                data={C.data}
-                V={V}
-                editable={editable}
-                patch={patch}
-              />
-              <UtilityCheck
-                id={id}
-                sq={C.data.sq}
-                editable={editable}
-                version={s.version}
-                patch={patch}
-              />
-              {copied.length > 0 ? (
-                <Panel title="What that does to the allotment">
-                  <p className="text-sm">
-                    The comparison shows once every QC figure is entered or
-                    confirmed. {plural(copied.length, "figure")} still{" "}
-                    {copied.length === 1 ? "shows" : "show"} the agency figure.
-                  </p>
-                </Panel>
-              ) : (
-                <>
-                  <Panel
-                    title="From gross income to net income"
-                    actions={
-                      <div className="flex gap-3 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1">
-                          <span
-                            aria-hidden="true"
-                            className="inline-block h-3 w-3 border-2 border-foreground"
-                          />
-                          {TERMS.stateFigure}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-primary">
-                          <span
-                            aria-hidden="true"
-                            className="inline-block h-3 w-3 bg-primary"
-                          />
-                          QC total
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-info">
-                          <span
-                            aria-hidden="true"
-                            className="inline-block h-3 w-3 bg-info"
-                          />
-                          QC deduction
-                        </span>
-                      </div>
-                    }
-                  >
-                    <Waterfall V={V} />
-                  </Panel>
-                  <Panel title="What that does to the allotment">
-                    {(
-                      [
-                        [TERMS.stateFigure, V.a],
-                        [TERMS.qcFigure, V.b],
-                      ] as [string, Calc][]
-                    ).map(([n, r]) => {
-                      const mx = Math.max(V.a.L[32], V.b.L[32], 1);
-                      return (
-                        <div
-                          key={n}
-                          className="mb-2 grid grid-cols-[96px_1fr_70px] items-center gap-3 text-sm"
+            ) : (
+              <>
+                <AuthorizedPanel
+                  data={C.data}
+                  V={V}
+                  editable={editable}
+                  patch={patch}
+                />
+                <Panel
+                  title="QC findings for the sample month"
+                  className="overflow-x-auto"
+                >
+                  <Table aria-label="QC findings for the sample month">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Item</TableHead>
+                        <TableHead
+                          className="text-right"
+                          title="What the eligibility worker authorized"
                         >
-                          <span>{n}</span>
-                          <div className="h-2 rounded-sm bg-secondary">
-                            <div
-                              className={cn(
-                                "h-full rounded-sm",
-                                n === TERMS.qcFigure
-                                  ? "bg-primary"
-                                  : "bg-muted-foreground/50",
+                          {TERMS.stateFigure}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {TERMS.qcFigure}
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {INPUTS.map(([k, l, t]) => {
+                        const ev = field(C.data.ew, k),
+                          sv = field(C.data.sq, k),
+                          isCopy = copied.includes(k);
+                        return (
+                          <TableRow
+                            key={k}
+                            className={ev !== sv ? "bg-warn-soft" : ""}
+                          >
+                            <TableCell>
+                              {l}
+                              {isCopy && (
+                                <div className="text-xs text-muted-foreground">
+                                  Copied from the agency figure. Enter the QC
+                                  figure, or confirm it.{" "}
+                                  {editable && (
+                                    <Button
+                                      size="sm"
+                                      variant="link"
+                                      className="h-auto p-0 text-xs"
+                                      onClick={() =>
+                                        void patch({
+                                          sqCopied: copied.filter(
+                                            (x) => x !== k,
+                                          ),
+                                        })
+                                      }
+                                    >
+                                      Confirm {l.toLowerCase()}
+                                    </Button>
+                                  )}
+                                </div>
                               )}
-                              style={{
-                                width: `${Math.round((100 * r.allot) / mx)}%`,
-                              }}
-                            />
-                          </div>
-                          <b className="mono text-right">
-                            {r.elig ? money(r.allot) : "$0"}
-                          </b>
-                        </div>
-                      );
-                    })}
-                    {!V.b.elig && (
-                      <p className="text-sm text-bad">
-                        QC finds the household ineligible: {V.b.reason}.
-                      </p>
-                    )}
-                    {V.over && V.code !== 4 && (
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        The difference is over the threshold. Complete the{" "}
-                        <b>Comparison II</b> panel on this tab.
-                      </p>
-                    )}
-                  </Panel>
-                  <details className="rounded-md border bg-card">
-                    <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
-                      Computation sheet lines 1-34
-                    </summary>
-                    <div className="overflow-x-auto px-4 pb-4">
-                      <Table aria-label="Computation sheet lines 1 to 34">
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Line</TableHead>
-                            <TableHead>Description</TableHead>
-                            <TableHead
-                              className="text-right"
-                              title="What the eligibility worker authorized"
-                            >
-                              {TERMS.stateFigure}
-                            </TableHead>
-                            <TableHead className="text-right">
-                              {TERMS.qcFigure}
-                            </TableHead>
-                            <TableHead className="text-right">
-                              Difference
-                            </TableHead>
+                            </TableCell>
+                            <TableCell className="mono text-right">
+                              {t === "n"
+                                ? k === "hh"
+                                  ? ev
+                                  : money(ev)
+                                : ev
+                                  ? "Yes"
+                                  : "No"}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {t === "n" ? (
+                                editable &&
+                                !(
+                                  k === "earned" && C.data.wageEvidenceReviewId
+                                ) ? (
+                                  <Input
+                                    key={`${k}:${sv}`}
+                                    type="number"
+                                    min={0}
+                                    step={1}
+                                    defaultValue={k === "hh" ? sv : sv / 100}
+                                    aria-label={l}
+                                    className="ml-auto w-28 text-right"
+                                    onBlur={(e) => {
+                                      const n =
+                                        k === "hh"
+                                          ? +e.target.value
+                                          : Math.round(+e.target.value * 100);
+                                      if (n !== sv)
+                                        void saveFigure(k, {
+                                          ...C.data.sq,
+                                          [k]: n,
+                                        });
+                                    }}
+                                  />
+                                ) : (
+                                  <span className="mono">
+                                    {k === "hh" ? sv : money(sv)}
+                                  </span>
+                                )
+                              ) : editable ? (
+                                <Checkbox
+                                  aria-label={l}
+                                  checked={!!sv}
+                                  onCheckedChange={(c) =>
+                                    saveFigure(k, { ...C.data.sq, [k]: !!c })
+                                  }
+                                />
+                              ) : sv ? (
+                                "Yes"
+                              ) : (
+                                "No"
+                              )}
+                            </TableCell>
                           </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {C.lines.map(([n, l]) => {
-                            const x = V.a.L[n],
-                              y = V.b.L[n],
-                              d = y - x;
-                            return (
-                              <TableRow key={n}>
-                                <TableCell className="mono">{n}</TableCell>
-                                <TableCell>{l}</TableCell>
-                                <TableCell className="mono text-right">
-                                  {money(x)}
-                                </TableCell>
-                                <TableCell className="mono text-right">
-                                  {money(y)}
-                                </TableCell>
-                                <TableCell className="mono text-right text-xs">
-                                  {d ? (d > 0 ? "+" : "") + money(d) : ""}
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </details>
-                </>
-              )}
-            </>
-          )}
-        </TabsContent>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                  {editable ? (
+                    <>
+                      <CheckRow
+                        className="mt-3 gap-2 text-sm"
+                        checked={!!C.data.compReviewed}
+                        disabled={copied.length > 0}
+                        onChange={(c) => patch({ compReviewed: c })}
+                        label="I have reviewed this computation and accept it"
+                      />
+                      {copied.length > 0 && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Enter or confirm each QC figure first.{" "}
+                          {plural(copied.length, "figure")} still{" "}
+                          {copied.length === 1 ? "shows" : "show"} the agency
+                          figure.
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Computation{" "}
+                      {C.data.compReviewed ? "accepted" : "not yet accepted"} by
+                      the reviewer.
+                    </p>
+                  )}
+                  <DispositionPicker
+                    type={s.type}
+                    value={s.disposition}
+                    editable={editable}
+                    R={R}
+                    onPick={(x) => void patch({ disposition: x })}
+                  />
+                </Panel>
+                <ComparisonTwoPanel
+                  data={C.data}
+                  V={V}
+                  editable={editable}
+                  patch={patch}
+                />
+                <UtilityCheck
+                  id={id}
+                  sq={C.data.sq}
+                  editable={editable}
+                  version={s.version}
+                  patch={patch}
+                />
+                {copied.length > 0 ? (
+                  <Panel title="What that does to the allotment">
+                    <p className="text-sm">
+                      The comparison shows once every QC figure is entered or
+                      confirmed. {plural(copied.length, "figure")} still{" "}
+                      {copied.length === 1 ? "shows" : "show"} the agency
+                      figure.
+                    </p>
+                  </Panel>
+                ) : (
+                  <>
+                    <Panel
+                      title="From gross income to net income"
+                      actions={
+                        <div className="flex gap-3 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1">
+                            <span
+                              aria-hidden="true"
+                              className="inline-block h-3 w-3 border-2 border-foreground"
+                            />
+                            {TERMS.stateFigure}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-primary">
+                            <span
+                              aria-hidden="true"
+                              className="inline-block h-3 w-3 bg-primary"
+                            />
+                            QC total
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-info">
+                            <span
+                              aria-hidden="true"
+                              className="inline-block h-3 w-3 bg-info"
+                            />
+                            QC deduction
+                          </span>
+                        </div>
+                      }
+                    >
+                      <Waterfall V={V} />
+                    </Panel>
+                    <Panel title="What that does to the allotment">
+                      {(
+                        [
+                          [TERMS.stateFigure, V.a],
+                          [TERMS.qcFigure, V.b],
+                        ] as [string, Calc][]
+                      ).map(([n, r]) => {
+                        const mx = Math.max(V.a.L[32], V.b.L[32], 1);
+                        return (
+                          <div
+                            key={n}
+                            className="mb-2 grid grid-cols-[96px_1fr_70px] items-center gap-3 text-sm"
+                          >
+                            <span>{n}</span>
+                            <div className="h-2 rounded-sm bg-secondary">
+                              <div
+                                className={cn(
+                                  "h-full rounded-sm",
+                                  n === TERMS.qcFigure
+                                    ? "bg-primary"
+                                    : "bg-muted-foreground/50",
+                                )}
+                                style={{
+                                  width: `${Math.round((100 * r.allot) / mx)}%`,
+                                }}
+                              />
+                            </div>
+                            <b className="mono text-right">
+                              {r.elig ? money(r.allot) : "$0"}
+                            </b>
+                          </div>
+                        );
+                      })}
+                      {!V.b.elig && (
+                        <p className="text-sm text-bad">
+                          QC finds the household ineligible: {V.b.reason}.
+                        </p>
+                      )}
+                      {V.over && V.code !== 4 && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          The difference is over the threshold. Complete the{" "}
+                          <b>Comparison II</b> panel on this tab.
+                        </p>
+                      )}
+                    </Panel>
+                    <details className="rounded-md border bg-card">
+                      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+                        Computation sheet lines 1-34
+                      </summary>
+                      <div className="overflow-x-auto px-4 pb-4">
+                        <Table aria-label="Computation sheet lines 1 to 34">
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Line</TableHead>
+                              <TableHead>Description</TableHead>
+                              <TableHead
+                                className="text-right"
+                                title="What the eligibility worker authorized"
+                              >
+                                {TERMS.stateFigure}
+                              </TableHead>
+                              <TableHead className="text-right">
+                                {TERMS.qcFigure}
+                              </TableHead>
+                              <TableHead className="text-right">
+                                Difference
+                              </TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {C.lines.map(([n, l]) => {
+                              const x = V.a.L[n],
+                                y = V.b.L[n],
+                                d = y - x;
+                              return (
+                                <TableRow key={n}>
+                                  <TableCell className="mono">{n}</TableCell>
+                                  <TableCell>{l}</TableCell>
+                                  <TableCell className="mono text-right">
+                                    {money(x)}
+                                  </TableCell>
+                                  <TableCell className="mono text-right">
+                                    {money(y)}
+                                  </TableCell>
+                                  <TableCell className="mono text-right text-xs">
+                                    {d ? (d > 0 ? "+" : "") + money(d) : ""}
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </details>
+                  </>
+                )}
+              </>
+            )}
+          </TabsContent>
 
-        <TabsContent value="findings" className="space-y-3">
-          <Panel
-            title="Error findings (FNS-380-1 items 12-19)"
-            hint={
-              C.calculationBlocked
-                ? "No current computation is available until the wage evidence is re-verified."
-                : V?.over
-                  ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.`
-                  : "The computation shows no error above the threshold."
-            }
-            actions={
-              editable ? (
-                <Button size="sm" onClick={() => setAddF(true)}>
-                  Add a finding
-                </Button>
-              ) : undefined
-            }
-          >
-            <span />
-          </Panel>
-          {C.data.findings.map((f, i) => (
+          <TabsContent value="findings" className="space-y-3">
             <Panel
-              key={i}
-              title={`Finding ${i + 1}: element ${f.elem} ${R.ELNAME[f.elem] || ""}`}
+              title="Error findings (FNS-380-1 items 12-19)"
+              hint={
+                C.calculationBlocked
+                  ? "No current computation is available until the wage evidence is re-verified."
+                  : V?.over
+                    ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.`
+                    : "The computation shows no error above the threshold."
+              }
               actions={
                 editable ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Remove finding ${i + 1}, element ${f.elem}? This cannot be undone.`,
-                        )
-                      )
-                        void patch({
-                          findings: C.data.findings.filter((_, j) => j !== i),
-                        });
-                    }}
-                  >
-                    Remove finding {i + 1}
+                  <Button size="sm" onClick={() => setAddF(true)}>
+                    Add a finding
                   </Button>
                 ) : undefined
               }
             >
-              <div className="text-sm text-muted-foreground">
-                Nature {f.nature}: {R.NAT[f.nature]}
-                <br />
-                Cause {f.cause}: {R.CAUSE[f.cause]}
-                <br />
-                {R.FIND[f.finding]} · {money(f.amount)}
-                <br />
-                Discovery (item 17) {f.discovery}: {R.DISC[f.discovery]}
-                <br />
-                Verified (item 18) {f.verified}: {R.DISC[f.verified]}
-                <br />
-                Occurrence (item 19) {f.occurrence}: {R.OCC[f.occurrence]}
-                {f.exclusion && (
-                  <>
-                    <br />
-                    Left out of the error:{" "}
-                    {((x?: { label: string; citation: string }) =>
-                      x
-                        ? `${x.label} (${x.citation})`
-                        : "a variance exclusion")(
-                      R.EXCLUSIONS.find((x) => x.rule === f.exclusion!.rule),
-                    )}
-                  </>
-                )}
-                {f.note && (
-                  <>
-                    <br />
-                    {f.note}
-                  </>
-                )}
-              </div>
+              <span />
             </Panel>
-          ))}
-          {!C.data.findings.length && (
-            <Panel>
-              <span className="text-sm text-muted-foreground">
-                No findings yet. Add one if the review found an error.
-              </span>
-            </Panel>
-          )}
-          {addF && (
-            <FindingDialog
-              C={C}
-              onClose={() => setAddF(false)}
-              onSave={(f) => {
-                setAddF(false);
-                void patch({ findings: [...C.data.findings, f] });
-              }}
-            />
-          )}
-          {s.type === "Active" && (
-            <HouseholdSchedule
-              key={JSON.stringify(C.data.schedule ?? null)}
-              schedule={C.data.schedule}
-              figures={{ sq: C.data.sq, copied }}
-              item7={s.disposition}
-              item8={V?.item8 ?? null}
-              editable={editable}
-              save={patchOk}
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value="docs" className="space-y-4">
-          {tab === "docs" && (
-            <CaseDocuments
-              id={id}
-              version={s.version}
-              reloadCase={() => void reload()}
-              calculationBlocked={C.calculationBlocked}
-            />
-          )}
-        </TabsContent>
-        <TabsContent value="record" className="space-y-4">
-          {tab === "record" && <RecordPreview id={id} />}
-        </TabsContent>
-
-        <TabsContent value="narr" className="space-y-4">
-          {(
-            [
-              ["narrE", "Case narrative"],
-              ["narrF", "Worksheet narrative"],
-            ] as const
-          ).map(([k, t]) => (
-            <Panel key={k} title={t}>
-              <Textarea
-                aria-label={t}
-                key={C.data[k]}
-                defaultValue={C.data[k]}
-                readOnly={!editable}
-                className="min-h-40"
-                onBlur={async (e) => {
-                  if (editable && e.target.value !== C.data[k]) {
-                    if (await patchOk({ [k]: e.target.value }))
-                      setSavedAt((x) => ({
-                        ...x,
-                        [k]: new Date().toISOString(),
-                      }));
-                  }
+            {C.data.findings.map((f, i) => (
+              <Panel
+                key={i}
+                title={`Finding ${i + 1}: element ${f.elem} ${R.ELNAME[f.elem] || ""}`}
+                actions={
+                  editable ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Remove finding ${i + 1}, element ${f.elem}? This cannot be undone.`,
+                          )
+                        )
+                          void patch({
+                            findings: C.data.findings.filter((_, j) => j !== i),
+                          });
+                      }}
+                    >
+                      Remove finding {i + 1}
+                    </Button>
+                  ) : undefined
+                }
+              >
+                <div className="text-sm text-muted-foreground">
+                  Nature {f.nature}: {R.NAT[f.nature]}
+                  <br />
+                  Cause {f.cause}: {R.CAUSE[f.cause]}
+                  <br />
+                  {R.FIND[f.finding]} · {money(f.amount)}
+                  <br />
+                  Discovery (item 17) {f.discovery}: {R.DISC[f.discovery]}
+                  <br />
+                  Verified (item 18) {f.verified}: {R.DISC[f.verified]}
+                  <br />
+                  Occurrence (item 19) {f.occurrence}: {R.OCC[f.occurrence]}
+                  {f.exclusion && (
+                    <>
+                      <br />
+                      Left out of the error:{" "}
+                      {((x?: { label: string; citation: string }) =>
+                        x
+                          ? `${x.label} (${x.citation})`
+                          : "a variance exclusion")(
+                        R.EXCLUSIONS.find((x) => x.rule === f.exclusion!.rule),
+                      )}
+                    </>
+                  )}
+                  {f.note && (
+                    <>
+                      <br />
+                      {f.note}
+                    </>
+                  )}
+                </div>
+              </Panel>
+            ))}
+            {!C.data.findings.length && (
+              <Panel>
+                <span className="text-sm text-muted-foreground">
+                  No findings yet. Add one if the review found an error.
+                </span>
+              </Panel>
+            )}
+            {addF && (
+              <FindingDialog
+                C={C}
+                onClose={() => setAddF(false)}
+                onSave={(f) => {
+                  setAddF(false);
+                  void patch({ findings: [...C.data.findings, f] });
                 }}
               />
-              <p
-                className="mt-1 text-xs text-muted-foreground"
-                aria-live="polite"
-              >
-                {plural(wc(C.data[k]), "word")}
-                {editable && " · Saves when you leave the box."}
-                {savedAt[k] && ` Saved ${fmtDateTime(savedAt[k])}.`}
-              </p>
-            </Panel>
-          ))}
-        </TabsContent>
-      </Tabs>
+            )}
+            {s.type === "Active" && (
+              <HouseholdSchedule
+                key={JSON.stringify(C.data.schedule ?? null)}
+                schedule={C.data.schedule}
+                figures={{ sq: C.data.sq, copied }}
+                item7={s.disposition}
+                item8={V?.item8 ?? null}
+                editable={editable}
+                save={patchOk}
+              />
+            )}
+          </TabsContent>
+
+          <TabsContent value="docs" className="space-y-4">
+            {tab === "docs" && (
+              <CaseDocuments
+                id={id}
+                version={s.version}
+                reloadCase={() => void reload()}
+                calculationBlocked={C.calculationBlocked}
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="record" className="space-y-4">
+            {tab === "record" && <RecordPreview id={id} />}
+          </TabsContent>
+
+          <TabsContent value="narr" className="space-y-4">
+            {(
+              [
+                ["narrE", "Case narrative"],
+                ["narrF", "Worksheet narrative"],
+              ] as const
+            ).map(([k, t]) => (
+              <Panel key={k} title={t}>
+                <Textarea
+                  aria-label={t}
+                  key={C.data[k]}
+                  defaultValue={C.data[k]}
+                  readOnly={!editable}
+                  className="min-h-40"
+                  onBlur={async (e) => {
+                    if (editable && e.target.value !== C.data[k]) {
+                      if (await patchOk({ [k]: e.target.value }))
+                        setSavedAt((x) => ({
+                          ...x,
+                          [k]: new Date().toISOString(),
+                        }));
+                    }
+                  }}
+                />
+                <p
+                  className="mt-1 text-xs text-muted-foreground"
+                  aria-live="polite"
+                >
+                  {plural(wc(C.data[k]), "word")}
+                  {editable && " · Saves when you leave the box."}
+                  {savedAt[k] && ` Saved ${fmtDateTime(savedAt[k])}.`}
+                </p>
+              </Panel>
+            ))}
+          </TabsContent>
+        </Tabs>
+      </div>
     </>
   );
 }

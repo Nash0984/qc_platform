@@ -424,6 +424,7 @@ export interface Case {
   id: string;
   reviewNo: string;
   head: string;
+  type: "Active" | "Negative";
   office: string;
   stage: number;
   stageName: string;

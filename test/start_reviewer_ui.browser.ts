@@ -22,6 +22,7 @@ interface ListedCase {
   id: string;
   head: string;
   reviewNo: string;
+  stage: number;
   returnComment?: string | null;
 }
 
@@ -160,6 +161,100 @@ test("the reviewer start page lists own open cases, flags a returned case and ke
       .getByRole("button", { name: "See all cases", exact: true })
       .click();
     await page.getByRole("heading", { name: "Cases", exact: true }).waitFor();
+    const expectedOpenCases = mine.filter(
+      (c) =>
+        c.stage <
+        e.cfg.workflow.stages.indexOf(e.cfg.workflow.stageKinds.cleared),
+    ).length;
+    const urgency = page.getByRole("group", {
+      name: "Quick urgency filter",
+    });
+    await urgency.getByRole("button", { name: /^Open\b/ }).click();
+    await page
+      .getByText(`Showing ${expectedOpenCases} of ${mine.length} cases`, {
+        exact: true,
+      })
+      .waitFor();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await page
+      .getByText(`Showing ${mine.length} of ${mine.length} cases`, {
+        exact: true,
+      })
+      .waitFor();
+    const screenshotPath = "generated-artifacts/reports/verification";
+    for (const [width, height] of [
+      [390, 844],
+      [768, 1024],
+      [1280, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      assert.equal(
+        await page.evaluate(
+          "document.documentElement.scrollWidth <= innerWidth + 1",
+        ),
+        true,
+        `Cases page has no horizontal overflow at ${width}px`,
+      );
+      await page.screenshot({
+        path: `${screenshotPath}/cases-queue-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await page.goto(`${BASE_URL}/#/rules`);
+    const ruleStatuses = page.getByRole("group", {
+      name: "Quick status filter",
+    });
+    await ruleStatuses.waitFor();
+    const noApprover = ruleStatuses.getByRole("button", {
+      name: /^No approver\b/,
+    });
+    await noApprover.click();
+    assert.equal(await noApprover.getAttribute("aria-pressed"), "true");
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    assert.equal(
+      await ruleStatuses
+        .getByRole("button", { name: /^All rules\b/ })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    for (const [width, height] of [
+      [390, 844],
+      [768, 1024],
+      [1280, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      assert.equal(
+        await page.evaluate(
+          "document.documentElement.scrollWidth <= innerWidth + 1",
+        ),
+        true,
+        `Rules page has no horizontal overflow at ${width}px`,
+      );
+      await page.screenshot({
+        path: `${screenshotPath}/rules-list-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${BASE_URL}/#/cases`);
+    await page.getByRole("link", { name: mine[0].reviewNo }).click();
+    await page
+      .getByRole("heading", { name: mine[0].head, exact: true })
+      .waitFor();
+    await page
+      .getByRole("progressbar", { name: "Step requirements completed" })
+      .waitFor();
+    assert.equal(
+      await page.evaluate(
+        "document.documentElement.scrollWidth <= innerWidth + 1",
+      ),
+      true,
+      "Case detail has no horizontal overflow at 390px",
+    );
+    await page.screenshot({
+      path: `${screenshotPath}/reviewer-case-390.png`,
+      fullPage: true,
+    });
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
