@@ -59,15 +59,22 @@ function UnitGroup({
 }) {
   const { shown, more } = firstCases(cases, UNIT_GROUP_LIMIT);
   return (
-    <section aria-labelledby={id} className="mt-5">
-      <h3 id={id} className="mb-1 text-base font-bold">
-        {title}{" "}
-        <span className="font-normal">({plural(cases.length, "case")})</span>
-      </h3>
+    <section
+      aria-labelledby={id}
+      className="flex min-w-0 flex-col rounded-lg border border-border bg-background/70 p-3.5"
+    >
+      <div className="mb-2 flex items-center justify-between gap-2 border-b border-border/70 pb-2">
+        <h3 id={id} className="m-0 text-base font-bold">
+          {title}{" "}
+          <span className="font-normal text-muted-foreground">
+            ({plural(cases.length, "case")})
+          </span>
+        </h3>
+      </div>
       {shown.length === 0 ? (
         <p className="m-0 text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="divide-y">
+        <ul className="divide-y divide-border/70">
           {shown.map((c) => (
             <li key={c.id}>
               <StartCaseRow c={c} go={go} />
@@ -170,7 +177,7 @@ export function ManagerStart({ go }: { go: (to: string) => void }) {
               from the sample list.
             </Empty>
           ) : (
-            <>
+            <div className="mt-4 grid gap-4 lg:grid-cols-3">
               <UnitGroup
                 id="unit-unassigned"
                 title="Unassigned"
@@ -192,7 +199,7 @@ export function ManagerStart({ go }: { go: (to: string) => void }) {
                 empty="No case is returned. A case appears here when you return it to its reviewer with a comment."
                 go={go}
               />
-            </>
+            </div>
           )}
         </Panel>
       </div>

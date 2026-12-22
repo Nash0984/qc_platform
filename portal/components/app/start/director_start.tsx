@@ -459,12 +459,15 @@ function UploadSection({
           view && (
             <dl
               aria-label={`Federal upload file status, fiscal year ${fy}`}
-              className="m-0 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[12rem_1fr]"
+              className="m-0 grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
               {view.lines.map((l) => (
-                <div key={l.caseType} className="contents">
-                  <dt className="font-bold">{l.label}</dt>
-                  <dd className="m-0 flex flex-wrap items-center gap-2">
+                <div
+                  key={l.caseType}
+                  className="rounded-lg border border-border bg-background/70 p-3.5"
+                >
+                  <dt className="mb-1.5 font-bold">{l.label}</dt>
+                  <dd className="m-0 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <Chip tone={uploadTone(l.status)}>
                       {l.status === "none" ? "No file yet" : "File made"}
                     </Chip>
@@ -538,13 +541,19 @@ export function DirectorStart({ go }: { go: (to: string) => void }) {
         </div>
       )}
       <NextStepCard step={step} go={go} />
-      {has("analytics:read:state") && (
-        <>
-          <PaymentRateSection fy={fy} go={go} />
-          <ElementSection go={go} />
-        </>
+      {has("analytics:read:state") && <PaymentRateSection fy={fy} go={go} />}
+      {(has("analytics:read:state") || has("ca:read")) && (
+        <div
+          className={
+            has("analytics:read:state") && has("ca:read")
+              ? "grid gap-6 xl:grid-cols-2"
+              : undefined
+          }
+        >
+          {has("analytics:read:state") && <ElementSection go={go} />}
+          {has("ca:read") && <PlanSection plans={plans} go={go} />}
+        </div>
       )}
-      {has("ca:read") && <PlanSection plans={plans} go={go} />}
       {has("transmit:create") && (
         <UploadSection files={files} fy={fy} go={go} />
       )}

@@ -126,6 +126,7 @@ export default function CorrectiveActions() {
     "/api/corrective-actions",
   );
   const [f, setF] = useState(EMPTY_PLAN);
+  const [showNew, setShowNew] = useState(false);
   const [moving, setMoving] = useState<Plan | null>(null);
   const [seeing, setSeeing] = useState<Plan | null>(null);
   const [q, setQ] = useState("");
@@ -186,6 +187,17 @@ export default function CorrectiveActions() {
       <PageHead
         title="Corrective actions"
         sub="Plans that come from finalized results. They cannot change a finding."
+        actions={
+          has("ca:write") ? (
+            <Button
+              type="button"
+              variant={showNew ? "outline" : "default"}
+              onClick={() => setShowNew((v) => !v)}
+            >
+              {showNew ? "Close new plan" : "New plan"}
+            </Button>
+          ) : undefined
+        }
       />
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
@@ -214,7 +226,7 @@ export default function CorrectiveActions() {
           {late} {late === 1 ? "plan is" : "plans are"} past the due date.
         </p>
       )}
-      {has("ca:write") && (
+      {has("ca:write") && showNew && (
         <Panel title="New plan" className="mb-4">
           <Form
             check={chk}
@@ -230,6 +242,7 @@ export default function CorrectiveActions() {
                 if (f.trackSnapPayment) b.trackSnapPayment = true;
                 await api("POST", "/api/corrective-actions", b);
                 setF(EMPTY_PLAN);
+                setShowNew(false);
                 toast.success("Plan added as a draft");
                 void reload();
               } catch (e) {

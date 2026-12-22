@@ -837,7 +837,7 @@ function Draft({ m, onDone }: { m: ModuleRow; onDone: () => void }) {
             <>
               <TextField
                 label="What did you check against the source?"
-                className="w-72"
+                className="w-full sm:w-72"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />

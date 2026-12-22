@@ -54,6 +54,9 @@ for (const recovery of [undefined, overpaymentScenario]) {
         const errors: string[] = [];
         page.on("pageerror", (e) => errors.push(e.message));
         await page.goto(`${BASE_URL}/#/corrective-actions`);
+        await page
+          .getByRole("button", { name: "New plan", exact: true })
+          .click();
         const title = recovery
           ? "Verify the posted offset"
           : "Reconcile the SNAP test-fixture payment";

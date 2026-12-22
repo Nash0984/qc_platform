@@ -312,7 +312,7 @@ export function Users() {
           label="Find an account"
           hint="Name or email"
           type="search"
-          className="w-72"
+          className="w-full sm:w-72"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
