@@ -331,9 +331,16 @@ test("signed-out visitors can read public definitions without receiving private 
 
   const stalled = await browser.newPage();
   await stalled.clock.install();
-  await stalled.route(`**${PUBLIC_POLICY_GLOSSARY_API}`, () => {}, {
-    times: 1,
-  });
+  let releaseStalled: (() => void) | undefined;
+  const stallRoute = async (route: {
+    abort: (reason?: string) => Promise<void>;
+  }) => {
+    await new Promise<void>((resolve) => {
+      releaseStalled = resolve;
+    });
+    await route.abort("timedout").catch(() => {});
+  };
+  await stalled.route(`**${PUBLIC_POLICY_GLOSSARY_API}`, stallRoute);
   const pending = stalled.waitForRequest((request) =>
     request.url().endsWith(PUBLIC_POLICY_GLOSSARY_API),
   );
@@ -341,11 +348,13 @@ test("signed-out visitors can read public definitions without receiving private 
   await stalled.goto(glossaryUrl);
   await pending;
   await stalled.getByText("Loading glossary…", { exact: true }).waitFor();
-  await stalled.clock.fastForward(10_000);
+  await stalled.clock.runFor(10_500);
   await stalled
     .getByRole("alert")
     .getByText("The glossary could not load.")
     .waitFor();
+  await stalled.unroute(`**${PUBLIC_POLICY_GLOSSARY_API}`, stallRoute);
+  releaseStalled?.();
   await stalled.getByRole("button", { name: "Try again" }).click();
   await stalled.getByText("Showing 14 of 14 terms.").waitFor();
 
