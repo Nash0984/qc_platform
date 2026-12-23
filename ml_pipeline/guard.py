@@ -699,9 +699,7 @@ def profile(
     target_real = os.path.realpath(profile_path)
     if os.path.commonpath([base_real, target_real]) != base_real:
         raise Exception("Invalid file path")
-    profile_path.write_text(
-        json.dumps(result, indent=2, default=str)
-    )
+    profile_path.write_text(json.dumps(result, indent=2, default=str))
     return result
 
 

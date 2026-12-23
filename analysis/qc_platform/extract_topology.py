@@ -599,7 +599,7 @@ def write_viewer(doc, out_dir):
     try:
         path.relative_to(base_dir)
     except ValueError:
-        raise Exception("Invalid file path")
+        raise Exception("Invalid file path") from None
     if not path.exists():
         print(f"skipped {path}: run /modernize-map once to create the viewer")
         return

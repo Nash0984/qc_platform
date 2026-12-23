@@ -188,7 +188,7 @@ function Corrections({ url, empty }: { url: string; empty: React.ReactNode }) {
                           variant="outline"
                           onClick={() => setOpen(null)}
                         >
-                          Cancel
+                          Close without saving
                         </Button>
                       </Actions>
                     </Form>

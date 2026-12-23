@@ -148,7 +148,5 @@ export async function payImage(
     .join("");
   const svg = `<svg width="120" height="57.5" viewBox="0 0 960 460" xmlns="http://www.w3.org/2000/svg">
     <rect width="960" height="460" fill="white"/><g fill="black" font-family="DejaVu Sans" font-size="48">${text}</g></svg>`;
-  return new Transformer(Buffer.from(svg))
-    .resize(960, 460)
-    .png();
+  return new Transformer(Buffer.from(svg)).resize(960, 460).png();
 }

@@ -141,19 +141,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     try:
         subtitle_resolved.relative_to(output_base)
     except ValueError:
-        raise ValueError("Invalid file path")
+        raise ValueError("Invalid file path") from None
     subtitle_resolved.write_text(header + "\n".join(events) + "\n")
     vtt_path = (OUTPUT / f"{clip['id']}.vtt").resolve()
     try:
         vtt_path.relative_to(output_base)
     except ValueError:
-        raise ValueError("Invalid file path")
+        raise ValueError("Invalid file path") from None
     vtt_path.write_text("\n".join(cues))
     txt_path = (OUTPUT / f"{clip['id']}.txt").resolve()
     try:
         txt_path.relative_to(output_base)
     except ValueError:
-        raise ValueError("Invalid file path")
+        raise ValueError("Invalid file path") from None
     txt_path.write_text("\n".join(transcript))
     target = OUTPUT / f"{clip['id']}.mp4"
     run(

@@ -2,29 +2,41 @@
 # Railway builds it because railway.json sets the builder to DOCKERFILE; the build steps below stand in for a build command.
 # 26.13.1 is the version in .nvmrc and satisfies "engines" in package.json (>=26.13.0).
 ARG NODE_VERSION=26.13.1
+FROM python:3.13-slim-bookworm AS ml-runtime
+COPY requirements-ml-runtime.txt /tmp/requirements-ml-runtime.txt
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates \
+  && rm -rf /var/lib/apt/lists/* \
+  && python -m venv /opt/ml-venv \
+  && /opt/ml-venv/bin/pip install --no-cache-dir --require-hashes -r /tmp/requirements-ml-runtime.txt \
+  && /opt/ml-venv/bin/python -c "import numpy, scipy, sklearn, xgboost"
+
 FROM node:${NODE_VERSION}-bookworm-slim
 
 # poppler-utils (pdftoppm) and tesseract (English and Spanish) read scanned mail in server/domain/mailroom/neural_reader.ts.
 # The Noto fonts are for letter PDFs: fonts-noto-core covers Latin and Arabic text, fonts-noto-cjk covers Chinese, Japanese and Korean.
-# python3, python3-numpy and python3-scipy run randomization inference in ml_pipeline/pilot_impact_stats.py.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
     fonts-noto-cjk \
     fonts-noto-core \
+    libgomp1 \
     poppler-utils \
-    python3 \
-    python3-numpy \
-    python3-scipy \
     tesseract-ocr \
     tesseract-ocr-eng \
     tesseract-ocr-spa \
   && rm -rf /var/lib/apt/lists/*
 
-# Where Debian puts the tesseract language files. Not a secret.
+# Copy the Python runtime and hash-locked model environment built on the same Debian release.
+COPY --from=ml-runtime /usr/local /usr/local
+COPY --from=ml-runtime /opt/ml-venv /opt/ml-venv
+
+# Keep the production model engines discoverable by the server's `python3` subprocess.
 ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata
-# The browser that makes letter PDFs (server/domain/letters_pdf.ts) is kept outside the app folder so every user can read it.
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+  VIRTUAL_ENV=/opt/ml-venv \
+  PATH="/opt/ml-venv/bin:${PATH}"
+RUN python3 -c "import numpy, scipy, sklearn, xgboost"
 
 # package.json "devEngines" requires npm (and optionally a version), and portal/package.json "packageManager" names pnpm.
 # Install pnpm from portal/package.json, and only reinstall npm when a specific version is pinned. Global installs need root.

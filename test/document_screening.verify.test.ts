@@ -61,6 +61,9 @@ const heic8Bit = readFileSync(
 const heic10Bit = readFileSync(
   new URL("./fixtures/display-p3-10bit.heic", import.meta.url),
 );
+const heicRotated = readFileSync(
+  new URL("./fixtures/orientation-6.heic", import.meta.url),
+);
 
 test("X-5.1: a blurred test image is flagged with a plain reason, a sharp one is not, and a wrong document type is flagged for its item", async () => {
   assert.deepEqual(await screenFile(blurred, "image/png", CTX), [
@@ -309,12 +312,20 @@ test("WebP and TIFF pictures get the same blank and blurry checks", async () => 
 });
 
 test("HEIC 8-bit images are screened; unsupported 10-bit images are sent for manual review", async () => {
-  assert.deepEqual(await pictureHeader(heic8Bit), {
+  assert.deepEqual(pictureHeader(heic8Bit), {
     format: "heif",
     width: 1600,
     height: 1200,
   });
   assert.deepEqual(await codes(heic8Bit, "image/heic"), []);
+  assert.deepEqual(pictureHeader(heicRotated), {
+    format: "heif",
+    width: 1200,
+    height: 800,
+  });
+  const rotatedFlags = await codes(heicRotated, "image/heic");
+  assert.equal(rotatedFlags.includes("manual_review"), false);
+  assert.equal(rotatedFlags.includes("damaged"), false);
   assert.deepEqual(await screenFile(heic10Bit, "image/heic", CTX), [
     {
       code: "manual_review",
@@ -365,6 +376,19 @@ test("a PNG decompression bomb (small file, huge pixel count) is refused without
     { code: "damaged", reason: tooManyPixels(n * n, MAX_PIXELS) },
   ]);
   assert.match(flags[0].reason, /Scan it again at a lower resolution/);
+  assert.deepEqual(
+    await screenFile(b, "image/png", {
+      ...CTX,
+      maxImagePixels: 268_402_689,
+    }),
+    [
+      {
+        code: "manual_review",
+        reason:
+          "The picture uses a format the automatic checker cannot safely read. A reviewer must check it manually.",
+      },
+    ],
+  );
   // Decoding would need n * n = 144,000,000 bytes; refusing from the header needs almost none.
   assert.ok(grew < 32_000_000, `memory grew by ${grew} bytes`);
 });

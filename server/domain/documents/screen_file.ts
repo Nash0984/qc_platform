@@ -16,6 +16,7 @@ import {
   isHeic,
   type HeicMetadata,
 } from "@stacksjs/ts-heic";
+import { imageSize } from "image-size";
 import { endianness } from "node:os";
 import { DOC_TYPE_LABEL } from "./reference.js";
 
@@ -65,6 +66,7 @@ const DAMAGED =
   "The picture file is damaged or cut off, so it cannot be read. Ask for a new copy.";
 const MANUAL_REVIEW =
   "The picture uses a format the automatic checker cannot safely read. A reviewer must check it manually.";
+const JPEG_END_MARKER = Buffer.from([0xff, 0xd9]);
 
 /** The plain-words answer for a picture with more pixels than the jurisdiction allows. */
 export function tooManyPixels(pixels: number, max: number): string {
@@ -79,20 +81,33 @@ interface PictureHeader {
 }
 
 /** Reads format and dimensions without decoding pixels. */
-async function inspectPictureHeader(
-  bytes: Buffer,
-): Promise<PictureHeader | null> {
+function inspectPictureHeader(bytes: Buffer): PictureHeader | null {
   try {
     if (isHeic(bytes)) {
       const heic = getHeicMetadata(bytes);
+      const quarterTurn = heic.rotation % 2 === 1;
       return heic.width > 0 && heic.height > 0
-        ? { format: "heif", width: heic.width, height: heic.height, heic }
+        ? {
+            format: "heif",
+            width: quarterTurn ? heic.height : heic.width,
+            height: quarterTurn ? heic.width : heic.height,
+            heic,
+          }
         : null;
     }
-    const metadata = await new Transformer(bytes).metadata();
+    const metadata = imageSize(bytes);
+    if (!metadata.type) return null;
+    const format =
+      metadata.type === "jpg"
+        ? "jpeg"
+        : metadata.type === "heic" ||
+            metadata.type === "heif" ||
+            metadata.type === "avif"
+          ? "heif"
+          : metadata.type;
     return metadata.width > 0 && metadata.height > 0
       ? {
-          format: metadata.format,
+          format,
           width: metadata.width,
           height: metadata.height,
         }
@@ -103,10 +118,10 @@ async function inspectPictureHeader(
 }
 
 /** A picture's format and size from its header alone; no pixel is decoded. */
-export async function pictureHeader(
+export function pictureHeader(
   bytes: Buffer,
-): Promise<{ format: string; width: number; height: number } | null> {
-  const header = await inspectPictureHeader(bytes);
+): { format: string; width: number; height: number } | null {
+  const header = inspectPictureHeader(bytes);
   return header
     ? { format: header.format, width: header.width, height: header.height }
     : null;
@@ -125,7 +140,7 @@ async function readPicture(
   mediaType: string,
   maxPixels: number,
 ): Promise<Picture> {
-  const head = await inspectPictureHeader(bytes);
+  const head = inspectPictureHeader(bytes);
   if (!head)
     return {
       ok: false,
@@ -155,12 +170,18 @@ async function readPicture(
       ok: false,
       flag: { code: "manual_review", reason: MANUAL_REVIEW },
     };
+  if (mediaType === "image/jpeg" && bytes.lastIndexOf(JPEG_END_MARKER) < 2)
+    return {
+      ok: false,
+      flag: {
+        code: "damaged",
+        reason:
+          "The picture file is cut off before its end. Ask for a new copy.",
+      },
+    };
   try {
     if (head.heic) {
-      if (
-        head.heic.bitDepth !== 8 ||
-        head.heic.hvcC?.chromaFormatIdc !== 1
-      )
+      if (head.heic.bitDepth !== 8 || head.heic.hvcC?.chromaFormatIdc !== 1)
         return {
           ok: false,
           flag: { code: "manual_review", reason: MANUAL_REVIEW },
@@ -222,8 +243,7 @@ async function readPicture(
         return { ok: true, width: head.width, height: head.height, grey };
       case JsColorType.Rgb8:
       case JsColorType.Rgba8: {
-        const channels =
-          metadata.colorType === JsColorType.Rgb8 ? 3 : 4;
+        const channels = metadata.colorType === JsColorType.Rgb8 ? 3 : 4;
         if (data.length !== pixels * channels) break;
         for (let i = 0; i < pixels; i++) {
           const offset = i * channels;
@@ -237,8 +257,7 @@ async function readPicture(
       }
       case JsColorType.Rgb16:
       case JsColorType.Rgba16: {
-        const channels =
-          metadata.colorType === JsColorType.Rgb16 ? 3 : 4;
+        const channels = metadata.colorType === JsColorType.Rgb16 ? 3 : 4;
         if (data.length !== pixels * channels * 2) break;
         for (let i = 0; i < pixels; i++) {
           const offset = i * channels * 2;
@@ -259,7 +278,12 @@ async function readPicture(
       flag: { code: "manual_review", reason: MANUAL_REVIEW },
     };
   } catch {
-    if (head.heic || mediaType === "image/tiff")
+    if (
+      head.heic ||
+      mediaType === "image/tiff" ||
+      mediaType === "image/heic" ||
+      mediaType === "image/heif"
+    )
       return {
         ok: false,
         flag: { code: "manual_review", reason: MANUAL_REVIEW },

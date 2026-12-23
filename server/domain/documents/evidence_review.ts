@@ -303,7 +303,7 @@ export class CaseEvidenceService {
       return { status: "unsupported" } as const;
     const original = await this.docs.download(p, b.documentId, b.version);
     const bytes = Buffer.from(original.contentBase64, "base64");
-    const header = await pictureHeader(bytes);
+    const header = pictureHeader(bytes);
     if (!header || header.width * header.height > MAX_OCR_PIXELS)
       return { status: "unsupported" } as const;
     const result = await readWageImage(bytes);

@@ -174,10 +174,7 @@ function summarize(rows: readonly ImpactOutcomeRow[]): ImpactArmSummary {
  * and total errors. The recurrence computes hypergeometric probabilities in
  * log space, avoiding large factorials and loss of precision for sparse tables.
  */
-async function exactCasePValue(
-  t: ImpactArmSummary,
-  c: ImpactArmSummary,
-): Promise<number> {
+function exactCasePValue(t: ImpactArmSummary, c: ImpactArmSummary): number {
   const treatment = t.assigned;
   const control = c.assigned;
   const totalErrors = t.errors + c.errors;
@@ -367,6 +364,8 @@ async function clusterPermutationPValue(
   };
   let extreme = 0;
   for (let sample = 0; sample < MONTE_CARLO_CLUSTER_PERMUTATIONS; sample++) {
+    if (sample > 0 && sample % 256 === 0)
+      await new Promise<void>((resolve) => setImmediate(resolve));
     const indices = Array.from({ length: allClusters.length }, (_, i) => i);
     let assigned = 0;
     let errors = 0;
@@ -553,7 +552,7 @@ export async function evaluatePilotImpact(
   }
 
   const exactPValue = caseInferenceSupported
-    ? await exactCasePValue(t, c)
+    ? exactCasePValue(t, c)
     : (clusterPermutation?.pValue ?? null);
   const randomizationInference = caseInferenceSupported
     ? { method: "fisher_exact" as const, permutations: null }

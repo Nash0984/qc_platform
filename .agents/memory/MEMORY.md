@@ -4,7 +4,7 @@
 - [Authentication boundary](authentication-boundary.md) — Agency-owned, provider-neutral sign-in; preserve QC authorization, explicit ownership, recovery, and identity isolation.
 - [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.
 - [Source reuse authorization](bgl-reuse-authorization.md) — Portfolio reuse is authorized; MAIVE methods and contextual examples are adaptable, not Maryland-only. Preserve provenance and verify application.
-- [BGL Python adaptation](bgl-python-adaptation.md) — The owner chose Python engines over upstream R; identify implementation differences and validate independently.
+- [BGL Python adaptation](bgl-python-adaptation.md) — The owner approved both Python engines and SciPy's LGPL-linked runtime; retain notices and validate independently.
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
 - [Document-intelligence OCR](document-intelligence-ocr.md) — Upload OCR must feed the shared rules engine; offline inventory extraction does not fulfill the runtime requirement.
 - [Benefits access](benefits-access.md) — Preserve a usable human path; do not turn missing evidence or automation uncertainty into adverse outcomes.

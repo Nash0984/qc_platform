@@ -664,11 +664,12 @@ export const AgencyConfigSchema = z.object({
         .min(1024)
         .max(25_000_000)
         .default(10_000_000),
-      /** The most pixels (width times height) a picture may have before it is opened. The decoder reads dimensions before pixels,
+      /** The most pixels (width times height) an upload may contain. The header parser reads dimensions before pixels,
        *  so a small file that claims a huge size (a decompression bomb) is refused before it fills memory. An upload over it is refused with words that ask for a
        *  lower-resolution scan. No FNA rule sets it. 100,000,000 pixels holds a letter-size page scanned at 1,000 dots per inch (8,500 by 11,000 is 93,500,000);
        *  the same page at 300 dots per inch is 2,550 by 3,300, or 8,415,000.
-       *  The floor is 600 by 600 pixels, the smallest picture the checks call readable; the ceiling is 16,383 by 16,383. */
+       *  Automatic pixel screening stops at 100,000,000 pixels; larger uploads within the configured limit are sent for manual review without decoding.
+       *  The floor is 600 by 600 pixels, the smallest picture the checks call readable; the setting ceiling is 16,383 by 16,383. */
       maxImagePixels: z
         .number()
         .int()

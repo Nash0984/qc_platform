@@ -450,7 +450,7 @@ export class DocumentService {
         415,
       );
     if (b.mediaType in IMAGE_FORMATS) {
-      const head = await pictureHeader(bytes);
+      const head = pictureHeader(bytes);
       if (head?.format !== IMAGE_FORMATS[b.mediaType]) throw mismatch();
       const max = this.cfg.documents.maxImagePixels;
       if (head.width * head.height > max)

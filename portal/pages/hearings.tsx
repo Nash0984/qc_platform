@@ -159,7 +159,7 @@ function List({ toNotices }: { toNotices: () => void }) {
     (h) => h.status !== "decided" && h.status !== "withdrawn",
   ).length;
   const overdueCount = data.filter(
-    (h) => h.overdue || h.complianceOverdue,
+    (h) => h.overdue === true || h.complianceOverdue === true,
   ).length;
   const heldCount = data.filter((h) => h.aidPending === "active").length;
   const complianceCount = data.filter(
@@ -171,7 +171,8 @@ function List({ toNotices }: { toNotices: () => void }) {
   const shown = data.filter((h) => {
     if (filter === "open")
       return h.status !== "decided" && h.status !== "withdrawn";
-    if (filter === "overdue") return Boolean(h.overdue || h.complianceOverdue);
+    if (filter === "overdue")
+      return h.overdue === true || h.complianceOverdue === true;
     if (filter === "decided")
       return h.status === "decided" || h.status === "withdrawn";
     return true;

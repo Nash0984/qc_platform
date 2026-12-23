@@ -271,10 +271,8 @@ test("rule coverage inventory is understandable, navigable, and responsive", asy
       });
       const firstProgram = canonicalGroups.getByRole("button").first();
       const firstProgramLabel = await firstProgram.getAttribute("aria-label");
-      assert.ok(
-        firstProgramLabel &&
-          firstProgramLabel.startsWith("Show source records for "),
-      );
+      if (!firstProgramLabel?.startsWith("Show source records for "))
+        throw new Error("The source record button has no program label.");
       const firstProgramName = firstProgramLabel.slice(
         "Show source records for ".length,
       );

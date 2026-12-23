@@ -16,13 +16,13 @@ The service builds from `Nash0984/qc_platform` (`main`) using `railway.json` and
 | File           | What it does                                                                                                                                                                                                                                                                                                                                                     |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `railway.json` | Railway auto-detects this root config file; no separate `configFile` path is set. It tells Railway to build the `Dockerfile`, run `npm run deploy:predeploy` before deploys (`db:migrate`, plus `agency:configure -- --install-policy` when `QCP_INSTALL_DELIVERED_POLICY=1` is explicitly set on the service), start with `npm start`, and check `/api/health`. |
-| `Dockerfile`   | Node 26.13.1 (the `.nvmrc` version, which meets `engines` in `package.json`, >=26.13.0), then `npm ci` and `pnpm --dir portal install --frozen-lockfile` (both with `--ignore-scripts`) and `npm run build`. It also installs runtime tools for three features below.                                                                                            |
+| `Dockerfile`   | Node 26.13.1 (the `.nvmrc` version, which meets `engines` in `package.json`, >=26.13.0), then `npm ci` and `pnpm --dir portal install --frozen-lockfile` (both with `--ignore-scripts`) and `npm run build`. A separate Python 3.13 stage installs the hash-locked model runtime.                                                                                |
 
-The three runtime dependencies installed in the image:
+The runtime tools installed in the image:
 
 - Letter PDFs need headless Chromium. `server/domain/letters_pdf.ts` starts it through `playwright-core`. The image installs Chromium into `/ms-playwright` with `playwright-core install --with-deps chromium`, and installs Noto fonts (`fonts-noto-core`, `fonts-noto-cjk`) for Latin, Arabic, and CJK letters.
 - Scanned mail reading needs `pdftoppm` (`poppler-utils`) and `tesseract` with the `eng` and `spa` language files, which `server/domain/mailroom/neural_reader.ts` calls. The image sets `TESSDATA_PREFIX` to `/usr/share/tesseract-ocr/5/tessdata`.
-- Pilot impact randomization inference (`ml_pipeline/pilot_impact_stats.py`) uses `python3`, `python3-numpy`, and `python3-scipy`.
+- The SNAP candidate trainer runs both XGBoost and scikit-learn random forests through Python 3.13. The image installs the hash-pinned `ml-runtime` group from `requirements-ml-runtime.txt`; it includes SciPy because both model packages require it. Pilot impact Fisher and cluster-permutation tests run in TypeScript and do not start a Python process.
 
 `railway.json` sets the builder to `DOCKERFILE`, so Railway ignores any separate build command. The build steps are `RUN` lines in `Dockerfile`.
 

@@ -671,7 +671,9 @@ wheels = [
 name = "qc-platform-dev-tools"
 version = "0.1.0"
 source = { virtual = "." }
-dependencies = [
+
+[package.dev-dependencies]
+dev = [
     { name = "diff-cover" },
     { name = "numpy" },
     { name = "pandas" },
@@ -683,9 +685,17 @@ dependencies = [
     { name = "scipy" },
     { name = "xgboost-cpu" },
 ]
+ml-runtime = [
+    { name = "numpy" },
+    { name = "scikit-learn" },
+    { name = "scipy" },
+    { name = "xgboost-cpu" },
+]
 
 [package.metadata]
-requires-dist = [
+
+[package.metadata.requires-dev]
+dev = [
     { name = "diff-cover", specifier = "==11.0.1" },
     { name = "numpy", specifier = "==2.5.4" },
     { name = "pandas", specifier = "==3.1.1" },
@@ -693,6 +703,12 @@ requires-dist = [
     { name = "pytest", specifier = "==9.2.0" },
     { name = "reuse", extras = ["charset-normalizer"], specifier = "==6.3.0" },
     { name = "ruff", specifier = "==0.17.3" },
+    { name = "scikit-learn", specifier = "==1.9.1" },
+    { name = "scipy", specifier = "==1.18.1" },
+    { name = "xgboost-cpu", specifier = "==3.4.1" },
+]
+ml-runtime = [
+    { name = "numpy", specifier = "==2.5.4" },
     { name = "scikit-learn", specifier = "==1.9.1" },
     { name = "scipy", specifier = "==1.18.1" },
     { name = "xgboost-cpu", specifier = "==3.4.1" },

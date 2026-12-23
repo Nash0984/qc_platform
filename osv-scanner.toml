@@ -5,15 +5,6 @@
 # Keys follow https://google.github.io/osv-scanner/configuration/ (read 2026-10-31).
 
 # Regex names must match the whole package name.
-# sharp (image checks on uploads) loads libvips, which is LGPL-3.0-or-later, as an unchanged shared library.
-# Owner's call, 2026-10-31: allow these packages only. Any other LGPL package still fails the check.
-[[PackageOverrides]]
-name = "@img/sharp-.*"
-nameIsRegex = true
-ecosystem = "npm"
-license.ignore = true
-reason = "sharp's prebuilt libvips binaries, LGPL-3.0-or-later, used unchanged as a shared library"
-
 # lightningcss (MPL-2.0) is the CSS compiler inside Tailwind 4. It runs only when the web app is built and is not shipped.
 # Owner's call, 2026-10-31: allow these packages only. Any other MPL package still fails the check.
 [[PackageOverrides]]
