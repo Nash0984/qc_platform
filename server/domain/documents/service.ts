@@ -5,7 +5,7 @@
  * @file Case document service: stores uploaded files as hashed, versioned content after type and virus checks, lists and downloads them, records human verification against each requirement, and builds the per-case checklist. It also holds the case and document visibility checks and the audit helpers that `DocumentRequirementService` (requirements.ts) and `DocumentRetentionService` (retention.ts) use.
  * @module domain/documents/service
  * @remarks
- * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a required virus scan by the jurisdiction's ClamAV server before anything is saved (a missing scanner, virus or unavailable scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action.
+ * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (picture formats and dimensions are read from the header, and files over the jurisdiction's pixel limit are refused), a required virus scan by the jurisdiction's ClamAV server before anything is saved (a missing scanner, virus or unavailable scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action.
  * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:verify` to verify; `config:admin` to list and retry scanner recovery jobs.
  */
 import { createHash, randomUUID } from "node:crypto";
@@ -86,7 +86,7 @@ const SCAN_SERVICE_PRINCIPAL: Principal = {
   aal: 0,
 };
 
-/** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. Pictures are checked by sharp's reading of the header (`pictureHeader`). */
+/** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. Picture formats are checked from their file headers (`pictureHeader`). */
 const SIGNATURES = new Map<string, (b: Buffer) => boolean>([
   ["application/pdf", (b) => b.subarray(0, 5).toString("latin1") === "%PDF-"],
   ["text/plain", (b) => !b.includes(0)],

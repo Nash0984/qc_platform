@@ -7,12 +7,8 @@
  * @remarks Data handled: opaque case and assignment-unit keys in memory; only aggregate results are returned. No row-level outcome is retained.
  * Access: pure computation; callers require an authorized study and a separate blinded closed-QC attestation.
  */
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
 import { wilson, type Interval } from "../../shared/wilson.js";
-import { packageRoot } from "./second_look_rules.js";
-import { DomainError } from "./errors.js";
 
 export type ImpactArm = "advisory_available" | "usual_practice";
 export type ImpactPeriod = "baseline" | "followup";
@@ -173,80 +169,69 @@ function summarize(rows: readonly ImpactOutcomeRow[]): ImpactArmSummary {
   };
 }
 
-function resolveStatsPython(): string {
-  const configured = process.env.ML_PYTHON?.trim();
-  return configured?.length ? configured : "python3";
-}
-
-function runScipyStats<T>(payload: Record<string, unknown>): Promise<T> {
-  const scriptPath = join(packageRoot(), "ml_pipeline/pilot_impact_stats.py");
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const fail = (reason: "process" | "result"): void => {
-      if (settled) return;
-      settled = true;
-      reject(
-        new DomainError(
-          "impact_statistics_failed",
-          reason === "process"
-            ? "The SciPy analysis failed. Verify the Python runtime and SciPy dependency; no result was saved."
-            : "The SciPy analysis returned an invalid result; no study result was saved.",
-          503,
-        ),
-      );
-    };
-    const succeed = (value: T): void => {
-      if (settled) return;
-      settled = true;
-      resolve(value);
-    };
-    const child = execFile(
-      resolveStatsPython(),
-      ["-I", scriptPath],
-      {
-        encoding: "utf8",
-        timeout: 60_000,
-        killSignal: "SIGKILL",
-        maxBuffer: 4 * 1024 * 1024,
-        env: {
-          PATH: process.env.PATH,
-          OMP_NUM_THREADS: "1",
-          OPENBLAS_NUM_THREADS: "1",
-        },
-      },
-      (error, stdout) => {
-        if (error) {
-          fail("process");
-          return;
-        }
-        try {
-          succeed(JSON.parse(stdout) as T);
-        } catch {
-          fail("result");
-        }
-      },
-    );
-    child.stdin?.on("error", () => fail("process"));
-    child.stdin?.end(JSON.stringify(payload));
-  });
-}
-
 /**
- * Two-sided Fisher exact randomization test via scipy.stats.fisher_exact,
- * conditional on fixed arm counts and total errors.
+ * Two-sided Fisher exact randomization test, conditional on fixed arm counts
+ * and total errors. The recurrence computes hypergeometric probabilities in
+ * log space, avoiding large factorials and loss of precision for sparse tables.
  */
 async function exactCasePValue(
   t: ImpactArmSummary,
   c: ImpactArmSummary,
 ): Promise<number> {
-  const res = await runScipyStats<{ pValue: number }>({
-    mode: "fisher_exact",
-    treatmentErrors: t.errors,
-    treatmentAssigned: t.assigned,
-    controlErrors: c.errors,
-    controlAssigned: c.assigned,
-  });
-  return res.pValue;
+  const treatment = t.assigned;
+  const control = c.assigned;
+  const totalErrors = t.errors + c.errors;
+  const minimumTreatmentErrors = Math.max(0, totalErrors - control);
+  const maximumTreatmentErrors = Math.min(treatment, totalErrors);
+  const observedErrors = t.errors;
+  if (
+    !Number.isSafeInteger(treatment) ||
+    !Number.isSafeInteger(control) ||
+    !Number.isSafeInteger(t.errors) ||
+    !Number.isSafeInteger(c.errors) ||
+    treatment <= 0 ||
+    control <= 0 ||
+    t.errors < 0 ||
+    c.errors < 0 ||
+    t.errors > treatment ||
+    c.errors > control
+  )
+    throw new Error("Fisher exact test received invalid case counts.");
+
+  let denominatorLog = Number.NEGATIVE_INFINITY;
+  let numeratorLog = Number.NEGATIVE_INFINITY;
+  const addLogMass = (logMass: number) => {
+    const add = (current: number, value: number) => {
+      if (!Number.isFinite(current)) return value;
+      const maximum = Math.max(current, value);
+      return maximum + Math.log1p(Math.exp(Math.min(current, value) - maximum));
+    };
+    denominatorLog = add(denominatorLog, logMass);
+    // Include probability ties despite floating-point rounding in the recurrence.
+    if (logMass <= 1e-12) numeratorLog = add(numeratorLog, logMass);
+  };
+
+  let logMass = 0;
+  addLogMass(logMass);
+  for (let errors = observedErrors; errors < maximumTreatmentErrors; errors++) {
+    logMass +=
+      Math.log(treatment - errors) -
+      Math.log(errors + 1) +
+      Math.log(totalErrors - errors) -
+      Math.log(control - totalErrors + errors + 1);
+    addLogMass(logMass);
+  }
+
+  logMass = 0;
+  for (let errors = observedErrors; errors > minimumTreatmentErrors; errors--) {
+    logMass +=
+      Math.log(errors) -
+      Math.log(treatment - errors + 1) +
+      Math.log(control - totalErrors + errors) -
+      Math.log(totalErrors - errors + 1);
+    addLogMass(logMass);
+  }
+  return Math.max(0, Math.min(1, Math.exp(numeratorLog - denominatorLog)));
 }
 
 const EXACT_CLUSTER_PERMUTATION_LIMIT = 200_000;
@@ -286,15 +271,15 @@ function summarizeClusters(
 }
 
 /**
- * Two-sided assignment-unit permutation test via scipy.stats.permutation_test
- * for complete cluster-randomized outcomes, conditional on fixed arm cluster
- * counts. Uses exact enumeration when C(M, M_T) <= EXACT_CLUSTER_PERMUTATION_LIMIT
- * and deterministic Monte Carlo resampling otherwise.
+ * Two-sided assignment-unit permutation test for complete cluster-randomized
+ * outcomes, conditional on fixed arm cluster counts. Uses exact enumeration
+ * when C(M, M_T) <= EXACT_CLUSTER_PERMUTATION_LIMIT and deterministic Monte
+ * Carlo resampling otherwise.
  */
 async function clusterPermutationPValue(
   treatmentClusters: readonly ClusterOutcome[],
   controlClusters: readonly ClusterOutcome[],
-  _observedRiskDifference: number,
+  observedRiskDifference: number,
   digestSeed?: string,
 ): Promise<ClusterPermutationResult> {
   const sortedTreatment = [...treatmentClusters].sort((a, b) =>
@@ -313,21 +298,95 @@ async function clusterPermutationPValue(
     ...allClusters.map((cl) => `${cl.unitKey}:${cl.errors}:${cl.assigned}`),
   ].join("|");
   const seedHex = createHash("sha256").update(seedMaterial).digest("hex");
+  const treatmentCount = sortedTreatment.length;
+  const totalAssigned = allClusters.reduce((sum, cl) => sum + cl.assigned, 0);
+  const totalErrors = allClusters.reduce((sum, cl) => sum + cl.errors, 0);
+  const observedMagnitude = Math.abs(observedRiskDifference);
+  const isExtreme = (difference: number) =>
+    Math.abs(difference) >= observedMagnitude - 1e-12;
 
-  return runScipyStats<ClusterPermutationResult>({
-    mode: "cluster_permutation",
-    treatmentClusters: sortedTreatment.map((cl) => ({
-      assigned: cl.assigned,
-      errors: cl.errors,
-    })),
-    controlClusters: sortedControl.map((cl) => ({
-      assigned: cl.assigned,
-      errors: cl.errors,
-    })),
-    exactLimit: EXACT_CLUSTER_PERMUTATION_LIMIT,
-    monteCarloResamples: MONTE_CARLO_CLUSTER_PERMUTATIONS,
-    seedHex,
-  });
+  const combinationsCapped = (n: number, k: number, cap: number): number => {
+    const choose = Math.min(k, n - k);
+    let count = 1n;
+    for (let i = 1; i <= choose; i++) {
+      count = (count * BigInt(n - choose + i)) / BigInt(i);
+      if (count > BigInt(cap)) return cap + 1;
+    }
+    return Number(count);
+  };
+  const totalAssignments = combinationsCapped(
+    allClusters.length,
+    treatmentCount,
+    EXACT_CLUSTER_PERMUTATION_LIMIT,
+  );
+
+  if (totalAssignments <= EXACT_CLUSTER_PERMUTATION_LIMIT) {
+    let extreme = 0;
+    const enumerate = (
+      start: number,
+      selected: number,
+      assigned: number,
+      errors: number,
+    ) => {
+      if (selected === treatmentCount) {
+        const treatmentRate = errors / assigned;
+        const controlRate = (totalErrors - errors) / (totalAssigned - assigned);
+        if (isExtreme(treatmentRate - controlRate)) extreme++;
+        return;
+      }
+      const remaining = treatmentCount - selected;
+      for (
+        let index = start;
+        index <= allClusters.length - remaining;
+        index++
+      ) {
+        const cluster = allClusters[index];
+        enumerate(
+          index + 1,
+          selected + 1,
+          assigned + cluster.assigned,
+          errors + cluster.errors,
+        );
+      }
+    };
+    enumerate(0, 0, 0, 0);
+    return {
+      pValue: extreme / totalAssignments,
+      method: "exact",
+      permutations: totalAssignments,
+    };
+  }
+
+  let randomState = Number.parseInt(seedHex.slice(0, 8), 16) >>> 0;
+  const random = () => {
+    randomState = (randomState + 0x6d2b79f5) >>> 0;
+    let value = randomState;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
+  };
+  let extreme = 0;
+  for (let sample = 0; sample < MONTE_CARLO_CLUSTER_PERMUTATIONS; sample++) {
+    const indices = Array.from({ length: allClusters.length }, (_, i) => i);
+    let assigned = 0;
+    let errors = 0;
+    for (let i = 0; i < treatmentCount; i++) {
+      const selected = i + Math.floor(random() * (indices.length - i));
+      [indices[i], indices[selected]] = [indices[selected], indices[i]];
+      const cluster = allClusters[indices[i]];
+      assigned += cluster.assigned;
+      errors += cluster.errors;
+    }
+    const treatmentRate = errors / assigned;
+    const controlRate = (totalErrors - errors) / (totalAssigned - assigned);
+    if (isExtreme(treatmentRate - controlRate)) extreme++;
+  }
+  return {
+    // The plus-one correction includes the observed assignment in Monte Carlo inference.
+    pValue: (extreme + 1) / (MONTE_CARLO_CLUSTER_PERMUTATIONS + 1),
+    method: "monte_carlo",
+    permutations: MONTE_CARLO_CLUSTER_PERMUTATIONS,
+  };
 }
 
 function subgroupSummaries(

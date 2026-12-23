@@ -10,7 +10,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import sharp from "sharp";
+import { Transformer } from "@napi-rs/image";
 import { apiEnv } from "./support.js";
 import { createTestActor } from "./actor_fixture.js";
 import type { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
@@ -146,10 +146,9 @@ export async function payImage(
   const text = lines
     .map((line, i) => `<text x="70" y="${110 + i * 85}">${line}</text>`)
     .join("");
-  return sharp(
-    Buffer.from(`<svg width="960" height="460" xmlns="http://www.w3.org/2000/svg">
-    <rect width="960" height="460" fill="white"/><g fill="black" font-family="DejaVu Sans" font-size="48">${text}</g></svg>`),
-  )
-    .png()
-    .toBuffer();
+  const svg = `<svg width="120" height="57.5" viewBox="0 0 960 460" xmlns="http://www.w3.org/2000/svg">
+    <rect width="960" height="460" fill="white"/><g fill="black" font-family="DejaVu Sans" font-size="48">${text}</g></svg>`;
+  return new Transformer(Buffer.from(svg))
+    .resize(960, 460)
+    .png();
 }

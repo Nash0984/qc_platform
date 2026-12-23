@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests document screening: a blurred test picture is flagged with a plain reason and a wrong document type is flagged for its item (X-5.1); JPEG, WebP, TIFF and HEIF pictures get the blank, blurry, too-small and damaged checks through sharp; a PNG decompression bomb and any picture over `documents.maxImagePixels` are refused from the header, on screening and on upload; a flag is advice that a non-uploader confirms or dismisses with who and when kept (X-5.2), and the checks are measured against a labelled sample whose result is on file (X-5.4).
+ * @file Tests document screening: a blurred test picture is flagged with a plain reason and a wrong document type is flagged for its item (X-5.1); PNG, JPEG, WebP, TIFF and HEIC pictures get the blank, blurry, too-small and damaged checks, and unsupported HEIC profiles go to manual review; a PNG decompression bomb and any picture over `documents.maxImagePixels` are refused from the header, on screening and on upload; a flag is advice that a non-uploader confirms or dismisses with who and when kept (X-5.2), and the checks are measured against a labelled sample whose result is on file (X-5.4).
  * @module document_screening.verify.test
  * @see X-5.1; X-5.2; X-5.4
  * @remarks
@@ -11,8 +11,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { crc32, createDeflate, deflateSync } from "node:zlib";
-import sharpLib from "sharp";
+import { Transformer } from "@napi-rs/image";
 import { AgencyConfigSchema, loadStateConfig } from "../server/config.js";
 import { bootWorld } from "./support.js";
 import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
@@ -20,6 +21,7 @@ import { DocumentService } from "../server/domain/documents/service.js";
 import { DOC_TYPE_LABEL } from "../server/domain/documents/reference.js";
 import { DocumentScreeningService } from "../server/domain/documents/screening.js";
 import {
+  pictureHeader,
   screenFile,
   tooManyPixels,
 } from "../server/domain/documents/screen_file.js";
@@ -53,6 +55,12 @@ const CTX = { today: "2026-10-17", maxImagePixels: MAX_PIXELS };
 // A smooth ramp has no edges (blurred); a 2-pixel checkerboard is all edges (sharp).
 const blurred = png(640, (x) => Math.floor((x / 640) * 255));
 const sharp = png(640, (x, y) => (((x >> 1) + (y >> 1)) % 2 ? 230 : 20));
+const heic8Bit = readFileSync(
+  new URL("./fixtures/basic-8bit-srgb.heic", import.meta.url),
+);
+const heic10Bit = readFileSync(
+  new URL("./fixtures/display-p3-10bit.heic", import.meta.url),
+);
 
 test("X-5.1: a blurred test image is flagged with a plain reason, a sharp one is not, and a wrong document type is flagged for its item", async () => {
   assert.deepEqual(await screenFile(blurred, "image/png", CTX), [
@@ -216,19 +224,25 @@ test("a wrong kind is named in words, not by its code", async () => {
   );
 });
 
-/** A raw grey picture of `n` by `n` pixels in the given sharp output format. */
+/** A raw grey picture of `n` by `n` pixels in the given output format. */
 async function picture(
   n: number,
   px: (x: number, y: number) => number,
-  format: "jpeg" | "webp" | "tiff" | "heif",
+  format: "jpeg" | "webp" | "tiff",
 ): Promise<Buffer> {
-  const raw = Buffer.alloc(n * n);
+  const raw = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) raw[y * n + x] = px(x, y);
-  const img = sharpLib(raw, { raw: { width: n, height: n, channels: 1 } });
-  if (format === "heif") return img.heif({ compression: "av1" }).toBuffer();
-  if (format === "jpeg") return img.jpeg({ quality: 95 }).toBuffer();
-  return (format === "webp" ? img.webp() : img.tiff()).toBuffer();
+    for (let x = 0; x < n; x++) {
+      const offset = (y * n + x) * 4;
+      const value = px(x, y);
+      raw[offset] = value;
+      raw[offset + 1] = value;
+      raw[offset + 2] = value;
+      raw[offset + 3] = 255;
+    }
+  const image = Transformer.fromRgbaPixels(raw, n, n);
+  if (format === "jpeg") return image.jpeg(95);
+  return format === "webp" ? image.webp() : image.tiff();
 }
 const codes = async (b: Buffer, type: string, ctx = CTX) =>
   (await screenFile(b, type, ctx)).map((f) => f.code);
@@ -282,17 +296,32 @@ test("JPEG pictures are measured, not guessed: blank and blurry are flagged, a s
   );
 });
 
-test("WebP, TIFF and HEIF pictures get the same blank and blurry checks", async () => {
+test("WebP and TIFF pictures get the same blank and blurry checks", async () => {
   for (const [format, type] of [
     ["webp", "image/webp"],
     ["tiff", "image/tiff"],
-    ["heif", "image/heif"],
   ] as const) {
     const flat = await picture(640, () => 128, format);
     assert.deepEqual(await codes(flat, type), ["blank"], format);
     const ramp = await picture(640, (x) => Math.floor((x / 640) * 255), format);
     assert.deepEqual(await codes(ramp, type), ["blurry"], format);
   }
+});
+
+test("HEIC 8-bit images are screened; unsupported 10-bit images are sent for manual review", async () => {
+  assert.deepEqual(await pictureHeader(heic8Bit), {
+    format: "heif",
+    width: 1600,
+    height: 1200,
+  });
+  assert.deepEqual(await codes(heic8Bit, "image/heic"), []);
+  assert.deepEqual(await screenFile(heic10Bit, "image/heic", CTX), [
+    {
+      code: "manual_review",
+      reason:
+        "The picture uses a format the automatic checker cannot safely read. A reviewer must check it manually.",
+    },
+  ]);
 });
 
 /** A grey PNG that says it is `n` by `n` pixels, built row by row so the test never holds the decoded size. */

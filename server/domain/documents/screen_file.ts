@@ -2,14 +2,21 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Checks one uploaded file and says in plain words what looks wrong: cut off or damaged, too many pixels to open, blank, too small to read, blurry, wrong kind of document for the item, or too old. Pictures (PNG, JPEG, WebP, TIFF, HEIC/HEIF) are opened with sharp under the jurisdiction's pixel limit; it uses only the file's bytes and the item's rules, and nothing leaves the system.
+ * @file Checks one uploaded file and says in plain words what looks wrong: cut off or damaged, too many pixels to open, blank, too small to read, blurry, wrong kind of document for the item, or too old. Pictures (PNG, JPEG, WebP, TIFF, HEIC/HEIF) are checked locally under the jurisdiction's pixel limit; unsupported profiles go to manual review, and nothing leaves the system.
  * @module domain/documents/screen_file
  * @see X-5.1
  * @remarks
  * Data handled: the bytes of an uploaded document, read in memory only; it returns flag codes and reasons, never file content.
  * Access: none of its own; the screening service decides who may run it. A flag is advice and never changes a document.
  */
-import sharp from "sharp";
+import { JsColorType, Transformer } from "@napi-rs/image";
+import {
+  decodeHeic,
+  getHeicMetadata,
+  isHeic,
+  type HeicMetadata,
+} from "@stacksjs/ts-heic";
+import { endianness } from "node:os";
 import { DOC_TYPE_LABEL } from "./reference.js";
 
 export interface Flag {
@@ -23,7 +30,7 @@ export interface ScreenContext {
   maxAgeDays?: number | null;
   periodEnd?: string | null;
   today: string;
-  /** The jurisdiction's `documents.maxImagePixels`: a picture with more pixels is not opened (sharp `limitInputPixels`). */
+  /** The jurisdiction's `documents.maxImagePixels`: a picture with more pixels is not opened. */
   maxImagePixels: number;
 }
 
@@ -32,14 +39,15 @@ export const FLAG_CODES = [
   "blank",
   "low_resolution",
   "blurry",
-  /** No longer raised: sharp measures JPEG sharpness directly. Kept so flags stored before that still read. */
+  /** No longer raised: current checks measure sharpness from decoded pixels. Kept so older flags still read. */
   "low_detail",
   "too_short",
   "wrong_type",
   "out_of_date",
   "no_period",
+  "manual_review",
 ] as const;
-/** Each picture media type an upload may declare, and the format name sharp reports for its bytes. */
+/** Each picture media type an upload may declare, and the format name its bytes must contain. */
 export const IMAGE_FORMATS: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpeg",
@@ -51,26 +59,57 @@ export const IMAGE_FORMATS: Record<string, string> = {
 const MIN_SIDE = 600;
 const BLUR_BELOW = 40;
 const BLANK_SPREAD_BELOW = 5;
+/** Keep decoded pixel buffers below the native decoder's 512 MiB safety ceiling. */
+const MAX_AUTOMATIC_DECODE_PIXELS = 100_000_000;
 const DAMAGED =
   "The picture file is damaged or cut off, so it cannot be read. Ask for a new copy.";
+const MANUAL_REVIEW =
+  "The picture uses a format the automatic checker cannot safely read. A reviewer must check it manually.";
 
 /** The plain-words answer for a picture with more pixels than the jurisdiction allows. */
 export function tooManyPixels(pixels: number, max: number): string {
   return `The picture has ${pixels.toLocaleString("en-US")} pixels, more than the limit of ${max.toLocaleString("en-US")}. Scan it again at a lower resolution, such as 300 dots per inch.`;
 }
 
-/** A picture's format and size from its header alone; no pixel is decoded. Null when sharp cannot read the header. */
-export async function pictureHeader(
+interface PictureHeader {
+  format: string;
+  width: number;
+  height: number;
+  heic?: HeicMetadata;
+}
+
+/** Reads format and dimensions without decoding pixels. */
+async function inspectPictureHeader(
   bytes: Buffer,
-): Promise<{ format: string; width: number; height: number } | null> {
+): Promise<PictureHeader | null> {
   try {
-    const m = await sharp(bytes, { limitInputPixels: false }).metadata();
-    return m.width && m.height
-      ? { format: m.format, width: m.width, height: m.height }
+    if (isHeic(bytes)) {
+      const heic = getHeicMetadata(bytes);
+      return heic.width > 0 && heic.height > 0
+        ? { format: "heif", width: heic.width, height: heic.height, heic }
+        : null;
+    }
+    const metadata = await new Transformer(bytes).metadata();
+    return metadata.width > 0 && metadata.height > 0
+      ? {
+          format: metadata.format,
+          width: metadata.width,
+          height: metadata.height,
+        }
       : null;
   } catch {
     return null;
   }
+}
+
+/** A picture's format and size from its header alone; no pixel is decoded. */
+export async function pictureHeader(
+  bytes: Buffer,
+): Promise<{ format: string; width: number; height: number } | null> {
+  const header = await inspectPictureHeader(bytes);
+  return header
+    ? { format: header.format, width: header.width, height: header.height }
+    : null;
 }
 
 type Picture =
@@ -78,17 +117,15 @@ type Picture =
   | { ok: false; flag: Flag };
 
 /**
- * Opens a picture with sharp (libvips) and returns its size and one grey value per pixel.
- * The header is read first, and a picture over `maxPixels` is refused before any pixel is decoded,
- * so a small file that claims a huge size (a decompression bomb) never fills memory.
- * sharp's `limitInputPixels` repeats the limit on the decode.
+ * Returns one grey value per pixel. Header checks happen before pixel decoding,
+ * so a small file that claims a huge size never fills memory.
  */
 async function readPicture(
   bytes: Buffer,
   mediaType: string,
   maxPixels: number,
 ): Promise<Picture> {
-  const head = await pictureHeader(bytes);
+  const head = await inspectPictureHeader(bytes);
   if (!head)
     return {
       ok: false,
@@ -100,6 +137,11 @@ async function readPicture(
             : DAMAGED,
       },
     };
+  if (head.format !== IMAGE_FORMATS[mediaType])
+    return {
+      ok: false,
+      flag: { code: "damaged", reason: DAMAGED },
+    };
   if (head.width * head.height > maxPixels)
     return {
       ok: false,
@@ -108,24 +150,120 @@ async function readPicture(
         reason: tooManyPixels(head.width * head.height, maxPixels),
       },
     };
+  if (head.width * head.height > MAX_AUTOMATIC_DECODE_PIXELS)
+    return {
+      ok: false,
+      flag: { code: "manual_review", reason: MANUAL_REVIEW },
+    };
   try {
-    const { data, info } = await sharp(bytes, {
-      limitInputPixels: maxPixels,
-      failOn: "warning",
-    })
-      .removeAlpha()
-      .toColourspace("b-w")
-      .raw({ depth: "uchar" })
-      .toBuffer({ resolveWithObject: true });
-    const grey =
-      info.channels === 1
-        ? new Uint8Array(data.buffer, data.byteOffset, data.length)
-        : Uint8Array.from(
-            { length: info.width * info.height },
-            (_, k) => data[k * info.channels],
+    if (head.heic) {
+      if (
+        head.heic.bitDepth !== 8 ||
+        head.heic.hvcC?.chromaFormatIdc !== 1
+      )
+        return {
+          ok: false,
+          flag: { code: "manual_review", reason: MANUAL_REVIEW },
+        };
+      const decoded = decodeHeic(bytes, { strict: true });
+      if (
+        decoded.bitDepth !== 8 ||
+        decoded.width !== head.width ||
+        decoded.height !== head.height ||
+        decoded.data.length !== decoded.width * decoded.height * 4
+      )
+        return {
+          ok: false,
+          flag: { code: "manual_review", reason: MANUAL_REVIEW },
+        };
+      const grey = new Uint8Array(decoded.width * decoded.height);
+      for (let i = 0; i < grey.length; i++) {
+        const offset = i * 4;
+        grey[i] = Math.round(
+          decoded.data[offset] * 0.2126 +
+            decoded.data[offset + 1] * 0.7152 +
+            decoded.data[offset + 2] * 0.0722,
+        );
+      }
+      return { ok: true, width: decoded.width, height: decoded.height, grey };
+    }
+
+    const image = new Transformer(bytes).grayscale();
+    const metadata = await image.metadata();
+    const data = await image.rawPixels();
+    const pixels = metadata.width * metadata.height;
+    if (metadata.width !== head.width || metadata.height !== head.height)
+      return {
+        ok: false,
+        flag: { code: "manual_review", reason: MANUAL_REVIEW },
+      };
+    const grey = new Uint8Array(pixels);
+    const littleEndian = endianness() === "LE";
+    const read16 = (offset: number) =>
+      littleEndian ? data.readUInt16LE(offset) : data.readUInt16BE(offset);
+    switch (metadata.colorType) {
+      case JsColorType.L8:
+        if (data.length !== pixels) break;
+        grey.set(data);
+        return { ok: true, width: head.width, height: head.height, grey };
+      case JsColorType.La8:
+        if (data.length !== pixels * 2) break;
+        for (let i = 0; i < pixels; i++) grey[i] = data[i * 2];
+        return { ok: true, width: head.width, height: head.height, grey };
+      case JsColorType.L16:
+        if (data.length !== pixels * 2) break;
+        for (let i = 0; i < pixels; i++)
+          grey[i] = Math.round(read16(i * 2) / 257);
+        return { ok: true, width: head.width, height: head.height, grey };
+      case JsColorType.La16:
+        if (data.length !== pixels * 4) break;
+        for (let i = 0; i < pixels; i++)
+          grey[i] = Math.round(read16(i * 4) / 257);
+        return { ok: true, width: head.width, height: head.height, grey };
+      case JsColorType.Rgb8:
+      case JsColorType.Rgba8: {
+        const channels =
+          metadata.colorType === JsColorType.Rgb8 ? 3 : 4;
+        if (data.length !== pixels * channels) break;
+        for (let i = 0; i < pixels; i++) {
+          const offset = i * channels;
+          grey[i] = Math.round(
+            data[offset] * 0.2126 +
+              data[offset + 1] * 0.7152 +
+              data[offset + 2] * 0.0722,
           );
-    return { ok: true, width: info.width, height: info.height, grey };
+        }
+        return { ok: true, width: head.width, height: head.height, grey };
+      }
+      case JsColorType.Rgb16:
+      case JsColorType.Rgba16: {
+        const channels =
+          metadata.colorType === JsColorType.Rgb16 ? 3 : 4;
+        if (data.length !== pixels * channels * 2) break;
+        for (let i = 0; i < pixels; i++) {
+          const offset = i * channels * 2;
+          grey[i] = Math.round(
+            (read16(offset) * 0.2126 +
+              read16(offset + 2) * 0.7152 +
+              read16(offset + 4) * 0.0722) /
+              257,
+          );
+        }
+        return { ok: true, width: head.width, height: head.height, grey };
+      }
+      default:
+        break;
+    }
+    return {
+      ok: false,
+      flag: { code: "manual_review", reason: MANUAL_REVIEW },
+    };
   } catch {
+    if (head.heic || mediaType === "image/tiff")
+      return {
+        ok: false,
+        flag: { code: "manual_review", reason: MANUAL_REVIEW },
+      };
     return {
       ok: false,
       flag: {

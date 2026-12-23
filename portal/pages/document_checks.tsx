@@ -48,6 +48,7 @@ import { fmtLong } from "@/lib/terms";
 const err = (e: unknown) => toast.error(errText(e));
 const CODES: [string, string][] = [
   ["damaged", "Damaged or cut off"],
+  ["manual_review", "Needs a manual check"],
   ["blank", "Blank"],
   ["low_resolution", "Too small to read"],
   ["blurry", "Blurry"],
