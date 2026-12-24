@@ -3,7 +3,7 @@
 
 /**
  * @file Describes the non-executing, read-only accounting helper exports.
- * @module tools/dev/reconcile_compressed_sources.d
+ * @module tools/dev/reconcile_compressed_sources
  * @remarks
  * Data handled: source field labels and parsed literal primitives.
  * Access: no external APIs or credential values.

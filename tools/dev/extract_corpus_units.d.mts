@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 /**
  * @file Typed static-extraction contract for synthetic source-unit tests.
- * @module tools/dev/extract_corpus_units.d
+ * @module tools/dev/extract_corpus_units
  * @remarks
  * Data handled: static source text and syntax metadata.
  * Access: no execution, credentials or external services.

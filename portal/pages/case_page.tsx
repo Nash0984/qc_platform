@@ -1381,7 +1381,7 @@ export default function CasePage({
                         return (
                           <TableRow
                             key={k}
-                            className={ev !== sv ? "bg-warn-soft" : ""}
+                            className={ev !== sv ? "bg-warning-bg" : ""}
                           >
                             <TableCell>
                               {l}

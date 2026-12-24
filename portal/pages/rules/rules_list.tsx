@@ -384,13 +384,14 @@ export function RulesList({
                   className="hover:bg-accent/30"
                 >
                   <TableCell>
-                    <button
+                    <Button
+                      variant="ghost"
                       type="button"
-                      className="usa-button usa-button--unstyled text-left font-bold"
+                      className="text-left font-bold"
                       onClick={() => onOpen(r.id)}
                     >
                       {r.title}
-                    </button>
+                    </Button>
                     <div className="mt-0.5 text-sm text-muted-foreground">
                       {r.citation}
                     </div>

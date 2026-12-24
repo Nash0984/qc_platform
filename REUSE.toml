@@ -29,6 +29,8 @@ path = [
   "portal/assets/minnesota-medicaid-renewal-income.json",
   "portal/assets/minnesota-medicaid-renewal-role-proposals.json",
   "test/fixtures/medicaid-va-community-engagement.json",
+  "test/fixtures/wage-*.png",
+  "test/fixtures/mailroom-*.png",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
@@ -94,3 +96,10 @@ path = "analysis/**/TOPOLOGY.html"
 precedence = "override"
 SPDX-FileCopyrightText = ["Anthropic", "Mike Bostock"]
 SPDX-License-Identifier = "Apache-2.0 AND ISC"
+
+# Pinned development tooling requirements.
+[[annotations]]
+path = "requirements-dev.txt"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
+SPDX-License-Identifier = "LicenseRef-Proprietary"

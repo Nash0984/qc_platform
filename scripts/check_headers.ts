@@ -179,7 +179,7 @@ export function specIdExists(id: string, ids: Set<string>): boolean {
 
 /** The @module a file must declare: its path below its source root, no extension. Scripts and tools keep their folder name. */
 export function expectedModule(file: string): string {
-  const p = file.replace(/\.[^./]+$/, "");
+  const p = file.replace(/\.d\.[cm]?ts$|\.[^./]+$/, "");
   // Files at the top of portal/ (vite.config, index.html) keep the portal/ prefix; the rest sit below it.
   if (/^portal\/(index\.html|[a-z]+\.config\.[jt]s)$/.test(file)) return p;
   for (const r of ["server/", "test/", "portal/"])

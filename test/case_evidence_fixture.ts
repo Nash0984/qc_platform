@@ -10,7 +10,6 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Transformer } from "@napi-rs/image";
 import { apiEnv } from "./support.js";
 import { createTestActor } from "./actor_fixture.js";
 import type { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
@@ -140,13 +139,41 @@ export async function proposeWageRule(
   };
 }
 
+const PAY_IMAGE_FIXTURES = new Map<string, string>([
+  [
+    JSON.stringify(["Gross Pay: $240.00", "Pay Date: 10/16/2026"]),
+    "wage-240-1016.png",
+  ],
+  [
+    JSON.stringify(["Gross Pay: $238.00", "Pay Date: 10/02/2026"]),
+    "wage-238-1002.png",
+  ],
+  [
+    JSON.stringify([
+      "Gross Pay: $240.00",
+      "Pay Date: 10/16/2026",
+      "Gross Pay: $250.00",
+    ]),
+    "wage-240-ambiguous.png",
+  ],
+  [
+    JSON.stringify(["Gross Pay: $258.00", "Pay Date: 10/02/2026"]),
+    "wage-258-1002.png",
+  ],
+  [
+    JSON.stringify(["Gross Pay: $238.00", "Pay Date: 10/03/2026"]),
+    "wage-238-1003.png",
+  ],
+  [
+    JSON.stringify(["Gross Pay: $258.00", "Pay Date: 10/03/2026"]),
+    "wage-258-1003.png",
+  ],
+]);
+
 export async function payImage(
   lines = ["Gross Pay: $240.00", "Pay Date: 10/16/2026"],
 ) {
-  const text = lines
-    .map((line, i) => `<text x="70" y="${110 + i * 85}">${line}</text>`)
-    .join("");
-  const svg = `<svg width="120" height="57.5" viewBox="0 0 960 460" xmlns="http://www.w3.org/2000/svg">
-    <rect width="960" height="460" fill="white"/><g fill="black" font-family="DejaVu Sans" font-size="48">${text}</g></svg>`;
-  return new Transformer(Buffer.from(svg)).resize(960, 460).png();
+  const fixture = PAY_IMAGE_FIXTURES.get(JSON.stringify(lines));
+  assert.ok(fixture, "Test wage image has no checked-in PNG fixture.");
+  return readFileSync(new URL(`./fixtures/${fixture}`, import.meta.url));
 }

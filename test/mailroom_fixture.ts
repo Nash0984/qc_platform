@@ -8,7 +8,7 @@
  * Access: test harness only.
  */
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { Transformer } from "@napi-rs/image";
+import { readFileSync } from "node:fs";
 import type { MailroomService } from "../server/domain/mailroom/service.js";
 
 export type MailAcknowledgment = Awaited<ReturnType<MailroomService["status"]>>;
@@ -28,14 +28,13 @@ export async function imageOnlyMailPdf(
   title: "SNAP APPLICATION" | "CASE UPDATE" | "blank",
 ) {
   const pdf = await PDFDocument.create();
-  const text =
-    title === "blank"
-      ? ""
-      : `<text x="50" y="145" font-size="56" font-family="sans-serif" font-weight="bold">${title}</text>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="193.75" viewBox="0 0 1200 1550"><rect width="1200" height="1550" fill="white"/>${text}</svg>`;
-  const image = await new Transformer(Buffer.from(svg))
-    .resize(1200, 1550)
-    .png();
+  const fixture =
+    title === "SNAP APPLICATION"
+      ? "mailroom-snap-application.png"
+      : title === "CASE UPDATE"
+        ? "mailroom-case-update.png"
+        : "mailroom-blank.png";
+  const image = readFileSync(new URL(`./fixtures/${fixture}`, import.meta.url));
   const page = pdf.addPage([612, 792]);
   const raster = await pdf.embedPng(image);
   page.drawImage(raster, { x: 0, y: 0, width: 612, height: 792 });

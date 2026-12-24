@@ -366,7 +366,10 @@ test("the bridge holds no color value and reads only tokens that every theme def
 
 test("portal/index.css loads the bridge into the components layer, above USWDS and below Tailwind utilities", () => {
   const css = stripComments(indexCss);
-  assert.match(css, /@import '\.\/uswds_bridge\.css' layer\(components\);/);
+  assert.match(
+    css,
+    /@import ["']\.\/uswds_bridge\.css["'] layer\(components\);/,
+  );
   const order = /@layer\s+([\w\s,-]+);/
     .exec(css)?.[1]
     .split(",")
@@ -383,9 +386,9 @@ test("portal/index.css loads the bridge into the components layer, above USWDS a
     /html\s+body\s+:is\([^)]*\):focus\s*\{\s*outline-color:\s*var\(--color-focus\)/,
   );
   const main = readFileSync("portal/main.tsx", "utf8");
-  assert.ok(
-    main.indexOf("import './uswds.scss'") <
-      main.indexOf("import './index.css'"),
+  assert.match(
+    main,
+    /import ["']\.\/uswds\.scss["'];[\s\S]*import ["']\.\/index\.css["'];/,
   );
   assert.match(readFileSync("portal/uswds.scss", "utf8"), /@layer base\s*\{/);
 });

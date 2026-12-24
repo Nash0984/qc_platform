@@ -11,6 +11,7 @@
 import { ArrowUpRight, BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import "./public_policy_glossary.css";
+import { Button } from "@/components/ui/button";
 import {
   PUBLIC_POLICY_GLOSSARY_API,
   type PublicPolicyGlossary,
@@ -171,8 +172,9 @@ export default function PublicPolicyGlossaryPage() {
               <p className="mt-1 text-sm text-muted-foreground">
                 Check your connection, then try again.
               </p>
-              <button
-                className="usa-button usa-button--outline mt-4"
+              <Button
+                variant="outline"
+                className="mt-4"
                 type="button"
                 onClick={() => {
                   setGlossary("loading");
@@ -180,7 +182,7 @@ export default function PublicPolicyGlossaryPage() {
                 }}
               >
                 Try again
-              </button>
+              </Button>
             </div>
           )}
 
@@ -214,13 +216,15 @@ export default function PublicPolicyGlossaryPage() {
                         : "No terms are available right now."}
                   </p>
                   {needle && (
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
-                      className="inline-flex min-h-10 items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="inline-flex min-h-11 items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       onClick={() => setSearch("")}
                     >
                       Clear search
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>

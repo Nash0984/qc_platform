@@ -307,9 +307,9 @@ test("the draw reads only the case id and the agency settings, so a finding cann
     new URL("../server/domain/second_party_selection.ts", import.meta.url),
     "utf8",
   );
-  const imports = [
-    ...src.matchAll(/^import .* from (["'])([^"']+)\1;$/gm),
-  ].map((m) => m[2]);
+  const imports = [...src.matchAll(/^import .* from (["'])([^"']+)\1;$/gm)].map(
+    (m) => m[2],
+  );
   assert.deepEqual(imports.sort(), [
     "../config.js",
     "../db/client.js",

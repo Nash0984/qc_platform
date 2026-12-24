@@ -398,13 +398,14 @@ export default function CorrectiveActions() {
               ).map(([key, label, count]) => {
                 const active = planFilter === key;
                 return (
-                  <button
+                  <Button
+                    variant="ghost"
                     key={key}
                     type="button"
                     aria-pressed={active}
                     onClick={() => setPlanFilter(key)}
                     className={cn(
-                      "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-background text-foreground hover:bg-accent/60",
@@ -421,7 +422,7 @@ export default function CorrectiveActions() {
                     >
                       {count}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>

@@ -309,13 +309,14 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
           {FILTERS.map(([v, l, n]) => {
             const active = f === v;
             return (
-              <button
+              <Button
+                variant="ghost"
                 key={v}
                 type="button"
                 aria-pressed={active}
                 onClick={() => setF(v)}
                 className={cn(
-                  "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   active
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-background text-foreground hover:bg-accent/60",
@@ -332,7 +333,7 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
                 >
                   {n}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
