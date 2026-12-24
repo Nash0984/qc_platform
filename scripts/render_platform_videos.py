@@ -11,6 +11,7 @@
 #
 
 import json
+import os
 import subprocess
 import sys
 from datetime import date
@@ -260,17 +261,44 @@ def write_recordings(exports: list[dict]) -> None:
 def main() -> None:
     """Export the explicitly recorded clips listed in the local manifest."""
     manifest = json.loads((OUTPUT / "recordings.json").read_text())
+    all_clips = manifest["clips"]
+    selected = {
+        value.strip()
+        for value in os.environ.get("QCP_RECORDING_CLIPS", "").split(",")
+        if value.strip()
+    }
+    if selected:
+        available = {clip["id"] for clip in all_clips}
+        unknown = selected - available
+        if unknown:
+            raise ValueError(
+                f"Unknown platform recording clips: {sorted(unknown)}"
+            )
+        clips = [clip for clip in all_clips if clip["id"] in selected]
+    else:
+        clips = all_clips
     exports = []
-    for clip in manifest["clips"]:
+    for clip in clips:
         if clip["errors"]:
             raise ValueError(
                 f"Unresolved browser errors: {clip['id']}: {clip['errors']}"
             )
         exports.append(render(clip))
-        (OUTPUT / "videos.json").write_text(
-            json.dumps(exports, indent=2) + "\n"
-        )
-    write_recordings(exports)
+    rendered = exports
+    videos_file = OUTPUT / "videos.json"
+    if selected:
+        if not videos_file.is_file():
+            raise ValueError(
+                "A targeted render requires the existing platform video index."
+            )
+        existing = json.loads(videos_file.read_text())
+        if not isinstance(existing, list):
+            raise ValueError("Platform video index must contain a list.")
+        by_id = {entry["id"]: entry for entry in existing}
+        by_id.update({entry["id"]: entry for entry in exports})
+        exports = list(by_id.values())
+    videos_file.write_text(json.dumps(exports, indent=2) + "\n")
+    write_recordings(rendered)
 
 
 if __name__ == "__main__":

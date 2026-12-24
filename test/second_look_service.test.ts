@@ -490,7 +490,7 @@ test("the case page words every unavailable reason in plain words, never the raw
     const at = words.indexOf(`\n  ${reason}:`);
     assert.ok(at >= 0, `${reason} has words on the page`);
     const text = words.slice(at + reason.length + 4).trimStart();
-    assert.ok(text.startsWith("'Not scored. "), reason);
+    assert.match(text, /^["']Not scored\. /, reason);
   }
   assert.match(src, /\{unavailableWords\(l\.unavailableReason\)\}/);
   assert.doesNotMatch(src, /\{l\.unavailableReason\}/);

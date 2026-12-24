@@ -34,6 +34,17 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
 SPDX-License-Identifier = "LicenseRef-Proprietary"
 
+# Public-domain HEIC sample charts from heic.fyi, released under CC0 1.0.
+[[annotations]]
+path = [
+  "test/fixtures/basic-8bit-srgb.heic",
+  "test/fixtures/display-p3-10bit.heic",
+  "test/fixtures/orientation-6.heic",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "NONE"
+SPDX-License-Identifier = "CC0-1.0"
+
 # These captures came from the owner's Nash0984/jawnarch repository.
 [[annotations]]
 path = "research/rules-mining/recovered-jawnarch/**"
