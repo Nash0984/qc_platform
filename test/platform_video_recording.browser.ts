@@ -377,7 +377,7 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
     };
     try {
       for (const [index, step] of clip.steps.entries())
-        await caption(step, voice[index]!);
+        await caption(step, voice[index]);
     } catch (error) {
       // The screen at the failed step, so the clip file can be corrected.
       await page.screenshot({

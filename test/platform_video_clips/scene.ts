@@ -16,14 +16,14 @@ export interface Scene {
   page: Page;
   fx: Fixture;
   password: string;
-  click(target: Locator): Promise<void>;
-  type(target: Locator, text: string): Promise<void>;
+  click: (target: Locator) => Promise<void>;
+  type: (target: Locator, text: string) => Promise<void>;
   /** Opens a page from the main menu. */
-  menu(key: string): Promise<void>;
+  menu: (key: string) => Promise<void>;
   /** Scrolls until the element is fully on screen. */
-  reveal(target: Locator): Promise<void>;
+  reveal: (target: Locator) => Promise<void>;
   /** Selects a phrase inside the long block of text that matches the CSS selector and scrolls it to the upper middle of the screen, as a browser's find does. Fails if the phrase is not on screen afterwards. */
-  find(block: string, phrase: string): Promise<void>;
+  find: (block: string, phrase: string) => Promise<void>;
 }
 
 export interface Step {

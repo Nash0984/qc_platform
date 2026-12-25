@@ -97,13 +97,13 @@ const factors = (x: AdminUser) => {
 const noFactor = (x: AdminUser) =>
   x.kind !== "service" && !x.agencyMfa && !x.totp && !x.keys;
 
-type RoleChange = {
+interface RoleChange {
   at: string;
   account: string;
   by: string;
   added: string[];
   removed: string[];
-};
+}
 
 const roleChangeWords = (c: RoleChange) =>
   [
