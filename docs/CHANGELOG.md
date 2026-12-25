@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-25 Every pull request runs the checks on GitHub
+
+- `.github/workflows/verify.yml` runs `npm run verify` on each pull request that is not a draft, with GitHub Actions: one checks job, 4 test parts on Postgres 18, and a last `verify` job that passes only when all of them pass and changed lines are covered. The owner approved it on 2026-12-25.
+- `npm run tools:python` installs ShellCheck 0.11.0.1 and shfmt 4.2.0 again. Both were dropped from the pinned tools on 2026-12-23, so `npm run verify` stopped on a new machine.
+- The full test step may run for 2110 seconds on the embedded database, up from 1550. A run on 4 CPUs took 1689 seconds. A test part with coverage on Postgres may run for 1800 seconds, up from 560, because the GitHub runners have 2 CPUs.
+
 ## 2026-12-25 Replace a changed rule, and no message sender by default
 
 - `npm run agency:configure -- --check-rules=<rule names>` lists the stored versions and what a replacement would do. It changes nothing.

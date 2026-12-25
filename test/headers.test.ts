@@ -72,7 +72,10 @@ test("no retired CI provider config or local Git commit hook is installed", () =
   const files = tracked.stdout.split("\n");
   assert.equal(existsSync(".circleci/config.yml"), false);
   assert.equal(existsSync(".semaphore/semaphore.yml"), false);
-  assert.ok(!files.some((f) => f.startsWith(".github/workflows/")));
+  assert.deepEqual(
+    files.filter((f) => f.startsWith(".github/workflows/")),
+    [".github/workflows/verify.yml"],
+  );
   assert.equal(existsSync(".githooks/pre-commit"), false);
   const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as {
     scripts: Record<string, string>;
