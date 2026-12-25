@@ -78,10 +78,16 @@ function jpegIsWhole(bytes: Buffer): boolean {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return false;
   let at = 2;
   while (at + 1 < bytes.length) {
-    if (bytes[at] !== 0xff) return false;
+    // Decoders skip stray bytes before a marker, so they do not count as damage.
+    at = bytes.indexOf(0xff, at);
+    if (at < 0 || at + 1 >= bytes.length) return false;
     const marker = bytes[at + 1];
     if (marker === 0xff) {
       at++; // fill byte before a marker
+      continue;
+    }
+    if (marker === 0x00) {
+      at += 2; // a stray byte, not a marker
       continue;
     }
     if (marker === 0xd9) return true;

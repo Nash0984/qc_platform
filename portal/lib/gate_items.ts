@@ -49,7 +49,8 @@ export function gateItemDestination(i: GateItem): GateDestination | null {
     t.includes("certification") ||
     t.includes("interview") ||
     t.includes("contact log") ||
-    t.includes("field investigation")
+    t.includes("field investigation") ||
+    t.includes("verification item")
   )
     return { tab: "field", label: "Open Field investigation" };
   if (
@@ -77,11 +78,7 @@ export function gateItemDestination(i: GateItem): GateDestination | null {
     t.includes("not complete")
   )
     return { tab: "comp", label: "Open Computation" };
-  if (
-    t.includes("document") ||
-    t.includes("verification item") ||
-    t.includes("income")
-  )
+  if (t.includes("document") || t.includes("income"))
     return { tab: "docs", label: "Open Documents" };
   return null;
 }

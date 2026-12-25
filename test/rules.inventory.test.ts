@@ -889,6 +889,8 @@ test("a large file read from its bytes gives what JSON.parse gives", () => {
     `{1:"${filler}"}`,
     `["${filler}",]`,
     `["${filler}"] x`,
+    `["${filler}"]\u0000`,
+    `[\f"${filler}"]`,
     `%PDF-1.7 ${filler}`,
     `plain ${filler}`,
   ])

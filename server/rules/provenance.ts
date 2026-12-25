@@ -10,9 +10,10 @@
  */
 
 /** The software that has checked rule text for this project, as the start of a "checked by" entry names it. */
-const SOFTWARE_CHECKER = /^(claude|replit agent)\b/i;
-/** "signed off by Graham O'Neill 2026-10-12" or "approved by ..." later in an entry that software opens. */
-const PERSON_APPROVED = /\b(?:signed off|approved) by \S/i;
+const SOFTWARE_CHECKER = /^(claude|replit agent|codex)\b/i;
+/** "signed off by" or "approved by" and a name, later in an entry that software opens. "To be signed off by", "not approved by" and a software name do not count. */
+const PERSON_APPROVED =
+  /(?<!\b(?:be|not|yet) )\b(?:signed off|approved) by (?!(?:claude|replit agent|codex)\b)\S/i;
 
 /**
  * A rule's "checked by" entry when a person approved the rule, or null. An entry that starts with software counts only when it

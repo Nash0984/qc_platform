@@ -309,6 +309,20 @@ test("JPEG pictures are measured, not guessed: blank and blurry are flagged, a s
     await codes(Buffer.concat([crisp, Buffer.from("extra")]), "image/jpeg"),
     [],
   );
+  // Stray bytes between segments do not stop a decoder, so they are not damage.
+  const scan = crisp.indexOf(Buffer.from([0xff, 0xda]));
+  for (const stray of [[0x00], [0xff, 0x00], [0xff]])
+    assert.deepEqual(
+      await codes(
+        Buffer.concat([
+          crisp.subarray(0, scan),
+          Buffer.from(stray),
+          crisp.subarray(scan),
+        ]),
+        "image/jpeg",
+      ),
+      [],
+    );
   // Damage that breaks the segment list is caught at each place it can break.
   for (const [name, broken] of [
     ["a segment without its marker", [0xff, 0xd8, 0x00, 0x00, 0xff, 0xd9]],

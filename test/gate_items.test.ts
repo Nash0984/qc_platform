@@ -58,7 +58,7 @@ test("each open step leads to the tab that holds its field", () => {
     tab(
       "Mark each verification item Filed or Requested: 2 still marked Missing",
     ),
-    "docs",
+    "field",
   );
   assert.equal(gateItemDestination({ ok: true, text: "SAVE facts" }), null);
 });

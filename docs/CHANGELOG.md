@@ -18,7 +18,7 @@ How to read an entry:
 - `npm start` runs Node directly and limits its memory for data to 45 percent of what the server has. The Dockerfile sets `MALLOC_ARENA_MAX=2`.
 - **Who approved a rule.** An entry that names only software (Claude or the Replit Agent), or says sign-off is pending, no longer counts as an approver. In the rule files that is 7 rules, which now show "No approver recorded". They are the cost share tiers and the `liheap_route_without_elderly_disabled` rules for Delaware, Illinois, Maryland, New Jersey, New York and Pennsylvania. No rule was turned on or off. One helper, `personApproval` in `server/rules/provenance.ts`, decides this for every screen, the case clearing check and the renewal review.
 - **Uploads.** A phone picture that is cut off before its end is marked damaged again. The check had accepted the end marker of the small preview inside the file.
-- **Case steps.** A step about SAVE facts opens Computation, not Findings. A step about verification items opens Documents and income.
+- **Case steps.** A step about SAVE facts opens Computation, not Findings. A step about verification items links to Field investigation, where their status is set.
 - **Case tabs.** The count on a tab is now read out by screen readers, with "to do" when tasks are open.
 - `test/practice_sandbox_ui.browser.ts` checks a cleared, locked practice case again.
 

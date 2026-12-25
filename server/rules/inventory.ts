@@ -88,7 +88,14 @@ function jsonValueEnd(bytes: Buffer, at: number): number {
  */
 export function parseJsonBytes(bytes: Buffer): unknown {
   const skip = (at: number) => {
-    while (at < bytes.length && bytes[at] <= 0x20) at++;
+    // The four characters JSON allows between values: space, tab, new line and carriage return.
+    while (
+      bytes[at] === 0x20 ||
+      bytes[at] === 0x0a ||
+      bytes[at] === 0x0d ||
+      bytes[at] === 0x09
+    )
+      at++;
     return at;
   };
   const read = (
@@ -825,7 +832,11 @@ const sourceFields = (
 
 /** Which source file holds each captured record. The records hold about 90 MB of source text, so only their files are kept. */
 let capturedSources:
-  { root: string; sourceOf: Map<string, InventorySource> } | undefined;
+  | {
+      root: string;
+      sourceOf: Map<string, { source: InventorySource; index: number }>;
+    }
+  | undefined;
 
 export function hasCapturedRuleSourceDetails() {
   return capturedSources !== undefined;
@@ -835,13 +846,19 @@ export function hasCapturedRuleSourceDetails() {
 export function getCapturedRuleSourceDetail(
   occurrenceId: string,
 ): CapturedRuleSourceDetail | null {
-  const source = capturedSources?.sourceOf.get(occurrenceId);
-  if (!capturedSources || !source) return null;
+  const found = capturedSources?.sourceOf.get(occurrenceId);
+  if (!capturedSources || !found) return null;
+  const { source, index } = found;
   const snapshots = snapshotReader(capturedSources.root, [source]);
   return (
-    captureLocalRuleMetadata([source], [], snapshots).sourceDetails.find(
-      (detail) => detail.occurrenceId === occurrenceId,
-    ) ?? null
+    captureLocalRuleMetadata(
+      [source],
+      [],
+      snapshots,
+      true,
+      index,
+    ).sourceDetails.find((detail) => detail.occurrenceId === occurrenceId) ??
+    null
   );
 }
 
@@ -876,6 +893,8 @@ export function captureLocalRuleMetadata(
   installed: RuleRecord[],
   parsedSnapshots: Pick<ReadonlyMap<string, unknown>, "get">,
   keepSourceDetails = true,
+  /** Read only the record at this place in its file. */
+  onlyIndex?: number,
 ) {
   const installedHashes = new Set(
     installed.map((r) => digest(canonicalJson(r))),
@@ -923,6 +942,7 @@ export function captureLocalRuleMetadata(
         : [];
     let projectedItems = 0;
     for (const [index, candidate] of candidates.entries()) {
+      if (onlyIndex !== undefined && index !== onlyIndex) continue;
       const wrapper =
         candidate !== null &&
         typeof candidate === "object" &&
@@ -1291,7 +1311,11 @@ async function buildInventoryNow(
     sourceOf: new Map(
       captured.records.map((record) => [
         record.occurrenceId,
-        sourceById.get(record.sourceId)!,
+        {
+          source: sourceById.get(record.sourceId)!,
+          // "/rules/12/payload" or "/12": the first number is the record's place.
+          index: Number(/\/(\d+)/.exec(record.capturedValueJsonPointer)![1]),
+        },
       ]),
     ),
   };
