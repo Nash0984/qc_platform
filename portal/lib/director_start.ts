@@ -376,7 +376,7 @@ export function paymentRateView(
   const c = r.computed;
   const missing = c.missingFrames ?? [];
   const reason = missing.length
-    ? `The count of active cases is missing for ${missing.map(env.month).join(", ")}. Ask an agency administrator to load it with the sample frame.`
+    ? `The count of active cases is missing for ${missing.map(env.month).join(", ")}. A person who manages the sample can add it on the Payment error rate page.`
     : "No finished reviews with benefits issued are on file for this fiscal year.";
   const pub = latestPublished([r, ...earlier]);
   const nationalNote = pub.national

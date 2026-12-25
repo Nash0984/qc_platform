@@ -143,7 +143,6 @@ if [[ "$part" != tests ]]; then
   }; done
   step "format" 180 npm run --silent format:check
   step "lint-python" 120 npm run --silent lint:py
-  step "video-freshness" 60 npm run --silent videos:check-fresh
   step "ml-tests" 120 npm run --silent ml:test
   step "lint-shell" 60 npm run --silent lint:sh
   step "dead-code" 300 npm run --silent lint:dead

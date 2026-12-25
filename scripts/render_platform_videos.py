@@ -28,6 +28,9 @@ from check_platform_video_freshness import (  # noqa: E402
 
 OUTPUT = Path("generated-artifacts/platform-videos")
 RECORDINGS = Path("docs/platform-video-recordings.json")
+# Seconds of title card before the first screen, and of held last screen after the narrator stops.
+INTRO = 2.5
+OUTRO = 1.5
 
 
 def run(*args: str) -> str:
@@ -68,6 +71,22 @@ def safe_text(text: str) -> str:
     return text.replace("\\", " ").replace("{", "(").replace("}", ")")
 
 
+def narration_inputs(chapters: list[dict]) -> tuple[list[str], str]:
+    """Ffmpeg inputs and filter that place each narration file at its caption's time."""
+    inputs: list[str] = []
+    delayed = []
+    voiced = [c for c in chapters if c.get("audio")]
+    for index, chapter in enumerate(voiced):
+        inputs += ["-i", chapter["audio"]]
+        delay = round((chapter["at"] + INTRO) * 1000)
+        delayed.append(f"[{index + 1}:a]adelay={delay}:all=1[a{index}]")
+    if not voiced:
+        return [], ""
+    labels = "".join(f"[a{index}]" for index in range(len(voiced)))
+    mix = f"{labels}amix=inputs={len(voiced)}:normalize=0,apad[voice]"
+    return inputs, ";".join([*delayed, mix])
+
+
 def render(clip: dict) -> dict:
     """Validate and export one real browser recording and its descriptions."""
     source = Path(clip["source"])
@@ -95,7 +114,7 @@ def render(clip: dict) -> dict:
     video_stream = next(
         s for s in probe["streams"] if s["codec_type"] == "video"
     )
-    if video_stream["width"] != 1440 or video_stream["height"] != 900:
+    if video_stream["width"] != 1920 or video_stream["height"] != 1200:
         raise ValueError(f"Unexpected recorded size for {source}")
     chapters = clip["chapters"]
     if not chapters:
@@ -109,14 +128,17 @@ WrapStyle: 0
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Default,DejaVu Sans,27,&H00FFFFFF,&H00FFFFFF,&H002B1B10,&H002B1B10,0,0,0,0,100,100,0,0,1,0,0,2,34,34,20,1
+Style: Title,DejaVu Sans,54,&H00FFFFFF,&H00FFFFFF,&H002B1B10,&H002B1B10,1,0,0,0,100,100,0,0,1,0,0,5,80,80,0,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
-    events = []
+    events = [
+        f"Dialogue: 0,{ass_time(0)},{ass_time(INTRO)},Title,,0,0,0,,{safe_text(clip['title'])}"
+    ]
     cues = ["WEBVTT\n"]
     transcript = [clip["title"], ""]
     for index, chapter in enumerate(chapters):
-        start = 0 if index == 0 else chapter["at"]
+        start = chapter["at"]
         following = (
             chapters[index + 1]["at"] if index + 1 < len(chapters) else duration
         )
@@ -130,10 +152,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             + safe_text(chapter["detail"])
         )
         events.append(
-            f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Default,,0,0,0,,{text}"
+            f"Dialogue: 0,{ass_time(start + INTRO)},{ass_time(end + INTRO)},Default,,0,0,0,,{text}"
         )
         cues.append(
-            f"{vtt_time(start)} --> {vtt_time(end)}\n"
+            f"{vtt_time(start + INTRO)} --> {vtt_time(end + INTRO)}\n"
             f"{chapter['title']}\n{chapter['detail']}\n"
         )
         transcript.extend([chapter["title"], chapter["detail"], ""])
@@ -157,6 +179,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         raise ValueError("Invalid file path") from None
     txt_path.write_text("\n".join(transcript))
     target = OUTPUT / f"{clip['id']}.mp4"
+    audio_inputs, audio_graph = narration_inputs(chapters)
+    # A title card, the recording above a caption bar, then the last screen held.
+    video_graph = (
+        f"[0:v]pad=1920:1366:0:0:color=0x102b3f,"
+        f"tpad=start_duration={INTRO}:color=0x102b3f:"
+        f"stop_mode=clone:stop_duration={OUTRO},"
+        f"ass={subtitle_resolved},fps=30[video]"
+    )
+    total = duration + INTRO + OUTRO
     run(
         "ffmpeg",
         "-y",
@@ -166,10 +197,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         f"{lead:.3f}",
         "-i",
         str(source),
-        "-vf",
-        f"pad=1440:1024:0:0:color=0x102b3f,ass={subtitle_resolved}",
-        "-r",
-        "25",
+        *audio_inputs,
+        "-filter_complex",
+        ";".join(filter(None, [video_graph, audio_graph])),
+        "-map",
+        "[video]",
+        *(["-map", "[voice]", "-c:a", "aac", "-b:a", "128k"] if audio_graph else []),
+        "-t",
+        f"{total:.3f}",
         "-c:v",
         "libx264",
         "-preset",
@@ -180,7 +215,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "yuv420p",
         "-threads",
         "2",
-        "-an",
         "-movflags",
         "+faststart",
         str(target),
@@ -192,7 +226,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "-v",
         "error",
         "-ss",
-        str(min(chapters[0]["at"] + 2, duration / 2)),
+        str(min(chapters[0]["at"] + INTRO + 2, total / 2)),
         "-i",
         str(target),
         "-frames:v",
@@ -223,7 +257,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         raise ValueError(f"Invalid web export: {target}")
     run("ffmpeg", "-v", "error", "-i", str(target), "-f", "null", "-")
     print(
-        f"Exported {target.name}: {duration:.1f}s, {target.stat().st_size} bytes",
+        f"Exported {target.name}: {total:.1f}s, {target.stat().st_size} bytes",
         flush=True,
     )
     return {
@@ -232,9 +266,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "role": clip["role"],
         "file": target.name,
         "poster": poster.name,
-        "duration": duration,
+        "duration": total,
         "bytes": target.stat().st_size,
-        "chapters": chapters,
+        "chapters": [
+            {
+                "at": c["at"] + INTRO,
+                "until": c["until"] + INTRO,
+                "title": c["title"],
+                "detail": c["detail"],
+            }
+            for c in chapters
+        ],
         "recordedFrom": clip.get("recordedFrom"),
     }
 

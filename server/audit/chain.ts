@@ -324,6 +324,20 @@ export class Audit {
     return r ? { seq: Number(r.seq), hash: r.hash } : null;
   }
 
+  /** The newest successful entries of one action, for a page that shows that action alone. */
+  async recentSuccesses(action: string, limit: number) {
+    return q<{
+      ts: Date;
+      actor_id: string | null;
+      resource_id: string | null;
+      detail: string;
+    }>(
+      this.db,
+      "SELECT ts, actor_id, resource_id, detail FROM audit_log WHERE agency_id=$1 AND action=$2 AND outcome='success' ORDER BY seq DESC LIMIT $3",
+      [this.currentAgencyId, action, limit],
+    );
+  }
+
   async recent(limit = 200) {
     return q<{
       seq: number;

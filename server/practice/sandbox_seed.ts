@@ -55,7 +55,7 @@ interface SandboxCaseSeed {
   summary: string;
 }
 
-const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
+export const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
   {
     reviewNo: "PRAC-2601",
     caseNumber: "P-100101",

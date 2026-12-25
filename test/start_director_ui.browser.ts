@@ -313,7 +313,7 @@ test("the director start page charts the payment error rate, error elements and 
         assert.equal(
           ownText,
           missing.length
-            ? `Jurisdiction's own rate No rate yet The count of active cases is missing for ${missing.join(", ")}. Ask an agency administrator to load it with the sample frame.`
+            ? `Jurisdiction's own rate No rate yet The count of active cases is missing for ${missing.join(", ")}. A person who manages the sample can add it on the Payment error rate page.`
             : "Jurisdiction's own rate No rate yet No finished reviews with benefits issued are on file for this fiscal year.",
         );
         assert.doesNotMatch(ownText, /0\.00%/);

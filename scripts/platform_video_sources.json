@@ -18,120 +18,39 @@
     "portal/lib/*"
   ],
   "clips": {
-    "01-overview": [
-      "portal/pages/home.tsx",
-      "portal/pages/cases.tsx",
-      "portal/pages/case_page.tsx",
-      "portal/pages/manual.tsx",
-      "portal/pages/qc_dashboard.tsx",
-      "portal/pages/ai_governance.*",
-      "portal/pages/configuration.tsx",
-      "portal/pages/configuration/*",
-      "portal/pages/administration/audit_log.tsx",
-      "portal/components/app/owner_workspace.tsx",
-      "portal/components/app/case/*"
-    ],
-    "02-reviewer-submission": [
+    "01-rent-variance": [
       "portal/pages/home.tsx",
       "portal/pages/cases.tsx",
       "portal/pages/case_page.tsx",
       "portal/components/app/case/*",
+      "portal/pages/my_tasks.tsx",
       "portal/components/app/case_documents.tsx",
       "portal/components/app/review_results.tsx"
+    ],
+    "02-rule-check": [
+      "portal/pages/home.tsx",
+      "portal/pages/manual.tsx"
     ],
     "03-supervisory-clearance": [
       "portal/pages/home.tsx",
       "portal/pages/cases.tsx",
       "portal/pages/case_page.tsx",
-      "portal/pages/review.tsx",
       "portal/components/app/case/*",
+      "portal/pages/review.tsx",
       "portal/components/app/review_results.tsx"
     ],
-    "04-casework": [
-      "portal/pages/cases.tsx",
-      "portal/pages/board.tsx",
-      "portal/pages/pre_approval_checks.tsx",
-      "portal/pages/letters.tsx",
-      "portal/pages/hearings.tsx",
-      "portal/pages/language_access.tsx",
-      "portal/pages/case_language.tsx",
-      "portal/pages/mailroom.tsx",
-      "portal/pages/disputes.tsx",
-      "portal/components/app/mailroom/*"
-    ],
-    "05-policy": [
-      "portal/pages/manual.*",
-      "portal/pages/rules.tsx",
-      "portal/pages/rules/*",
-      "portal/pages/training_hub.tsx",
-      "portal/pages/training.tsx",
-      "portal/pages/policy_chat.*",
-      "portal/pages/administration/access_explanation.tsx",
-      "portal/components/app/manual_setup.tsx"
-    ],
-    "06-quality": [
-      "portal/pages/qa_reviews.tsx",
-      "portal/pages/qa_follow_up.tsx",
-      "portal/pages/document_checks.tsx",
-      "portal/pages/qa_audits.tsx",
-      "portal/pages/assurance.tsx",
-      "portal/pages/qa_flagged.tsx",
-      "portal/pages/corrective_actions.tsx",
-      "portal/components/app/qa_record_errors.tsx"
-    ],
-    "07-performance": [
-      "portal/pages/qc_dashboard.tsx",
-      "portal/pages/prevent.tsx",
-      "portal/pages/manage.tsx",
-      "portal/pages/payment_rate.tsx",
-      "portal/pages/my_findings.tsx",
-      "portal/pages/reports.tsx",
-      "portal/components/app/error_rate_forecast.tsx",
-      "portal/components/app/review_intake_forecast.tsx",
-      "portal/components/app/charts/*"
-    ],
-    "08-administration": [
-      "portal/pages/configuration.tsx",
-      "portal/pages/configuration/*",
-      "portal/pages/administration/*",
-      "portal/pages/staff.tsx",
-      "portal/pages/access_settings.tsx",
-      "portal/pages/security_notices.tsx",
-      "portal/pages/access_reviews.tsx",
-      "portal/pages/break_glass.tsx",
-      "portal/pages/ops.tsx",
-      "portal/components/app/role_responsibilities.tsx",
-      "portal/components/app/role_work_areas.tsx",
-      "portal/components/app/account_notices.tsx"
-    ],
-    "09-integrations-ai": [
-      "portal/pages/eligibility_system.tsx",
-      "portal/pages/eligibility/*",
-      "portal/pages/second_look_list.tsx",
-      "portal/pages/second_look_case_panel.tsx",
-      "portal/pages/ai_governance.*",
-      "portal/pages/alerts.tsx",
-      "portal/pages/notifications.tsx",
-      "portal/components/app/pilot_impact.tsx",
-      "portal/components/app/program_rule_facts.tsx",
-      "portal/components/app/case_eligibility_replay.tsx",
-      "portal/components/app/model_monitoring.tsx"
-    ],
-    "10-reviewer-work-queue": [
-      "portal/pages/my_tasks.tsx",
-      "portal/pages/case_page.tsx",
-      "portal/pages/cases.tsx",
+    "04-monthly-rate": [
       "portal/pages/home.tsx",
-      "portal/components/app/case/*",
-      "portal/components/app/case_documents.tsx",
-      "portal/components/app/documents/*",
-      "portal/components/app/income/*"
+      "portal/pages/payment_rate.tsx"
     ],
-    "11-policy-reader": [
-      "portal/pages/manual.*",
-      "portal/pages/policy_chat.*",
-      "portal/components/app/manual_setup.tsx",
-      "portal/components/pdf_viewer.tsx"
+    "05-error-actions": [
+      "portal/pages/home.tsx",
+      "portal/pages/disputes.tsx",
+      "portal/pages/corrective_actions.tsx"
+    ],
+    "06-reviewer-access": [
+      "portal/pages/home.tsx",
+      "portal/pages/administration/accounts.tsx"
     ]
   }
 }

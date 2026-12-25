@@ -29,6 +29,7 @@ interface AdminUser {
   email: string;
   roles: string[];
   status: string;
+  display_name: string;
 }
 interface AccessRow {
   id: string;
@@ -159,6 +160,30 @@ test("access report lists exactly the users and roles in the system; a role chan
     logged.length,
     2,
     "the refused and the successful change are both in the audit trail",
+  );
+  const shown = await e.call(admin, "GET", "/api/admin/role-changes");
+  assert.equal(shown.status, 200);
+  assert.deepEqual(
+    (
+      shown.json as {
+        account: string;
+        added: string[];
+        removed: string[];
+      }[]
+    ).map(({ account, added, removed }) => ({ account, added, removed })),
+    [
+      {
+        account: t.display_name,
+        added: ["policy_staff"],
+        removed: ["qc_reviewer"],
+      },
+    ],
+    "an administrator sees the change that was made, and the refused one is left out",
+  );
+  assert.equal(
+    (await e.call(aud, "GET", "/api/admin/role-changes")).status,
+    403,
+    "the list is for administrators",
   );
 });
 

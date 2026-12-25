@@ -406,7 +406,7 @@ function ActiveCaseCount({
         <TextField
           id={chk.id("count")}
           label="Active cases that month"
-          hint="The count of active cases the state had that month, as a whole number."
+          hint="The count of active cases the jurisdiction had that month, as a whole number."
           value={count}
           onChange={(e) => setCount(e.target.value)}
           inputMode="numeric"
