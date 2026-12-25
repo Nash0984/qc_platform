@@ -46,7 +46,11 @@ async function assertPracticeAreaAccessible(page: Page): Promise<void> {
       targets: nodes.map(({ target }) => target),
     }));
   });
-  assert.deepEqual(violations, [], "practice workspace must pass WCAG 2.1 A/AA checks");
+  assert.deepEqual(
+    violations,
+    [],
+    "practice workspace must pass WCAG 2.1 A/AA checks",
+  );
 }
 
 test(
