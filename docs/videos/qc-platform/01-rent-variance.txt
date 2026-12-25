@@ -7,7 +7,7 @@ Today's work is on My tasks
 Practice Household D is waiting. Dana opens that review.
 
 The budgeted rent
-The agency budgeted $1,350 for rent. The rent receipt shows $1,150.
+The agency budgeted $1,350. The receipt shows rent was $1,150 when the case was certified.
 
 Dana enters the verified rent
 $1,150 goes in as the QC figure, from the receipt.
@@ -17,6 +17,9 @@ The shelter deduction is at its $769 limit. The benefit does not change, and the
 
 Dana accepts the computation
 Then Dana records the review as complete.
+
+Dana files the rent receipt
+The receipt is on the case, so shelter verification is filed.
 
 Dana writes what was found
 The narrative says what was checked and what differs.
