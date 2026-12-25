@@ -1,8 +1,8 @@
 {
   "archive": {
-    "objectKey": "reference-data-2026-12-15.tar.gz",
-    "bytes": 79198865,
-    "sha256": "130a052aac1b1545ff236a6b30f4744391037ddf19a5735ea00cceaa0d0932ab"
+    "objectKey": "reference-data-2026-12-25.tar.gz",
+    "bytes": 78943666,
+    "sha256": "1195c995d65656087663c644756297440d14d85f7dbfb93c86e5ec842503a249"
   },
   "files": [
     {
@@ -187,8 +187,8 @@
     },
     {
       "path": "analysis/qc_platform/BUSINESS_RULES.md",
-      "bytes": 143335,
-      "sha256": "a356e33a1855aae33d42bcc8a6b6353dfc1488c294066b422401813858e20fe1"
+      "bytes": 142452,
+      "sha256": "426485595d0576b663670ded57b031f740fa346f938b601063d6476a7a6faa8e"
     },
     {
       "path": "analysis/qc_platform/DELTA_CATALOG.md",
@@ -202,8 +202,8 @@
     },
     {
       "path": "analysis/qc_platform/MODERNIZATION_BRIEF.md",
-      "bytes": 30686,
-      "sha256": "1030fff8356c30935a7c1378e417fe0d0564a9a5872ee70238e7be08bca07498"
+      "bytes": 30722,
+      "sha256": "11227cd9366d22612fcb74c6694ccd87a036a39b69491897b57749089d282ed9"
     },
     {
       "path": "analysis/qc_platform/PLAYBOOK.md",
@@ -247,8 +247,8 @@
     },
     {
       "path": "analysis/qc_platform/extract_topology.py",
-      "bytes": 27037,
-      "sha256": "e77f304cbf160d710c076c36725502597c91d7cb72018d5b26f0a4adefc7875e"
+      "bytes": 27218,
+      "sha256": "0718259e313b24f4deb24ca88ccbfc6cd13b01487044a4bf2aef13a01886a129"
     },
     {
       "path": "analysis/qc_platform/security_remediation.patch",
@@ -14918,7 +14918,7 @@
     {
       "path": "settings/screening/giannella-snap-qc/MANIFEST.json",
       "bytes": 691,
-      "sha256": "fc1dc59e2f2e2f8e65d79130ccec92d35c12ef273aa6173d60c7b0f902e85e6a"
+      "sha256": "69d1b6d1f0ecd025e2928271cc71569645b771c384252d68346f907d963aab7f"
     },
     {
       "path": "settings/screening/giannella-snap-qc/SOURCE.md",
@@ -15337,8 +15337,8 @@
     },
     {
       "path": "settings/sources/manifest.json",
-      "bytes": 81056,
-      "sha256": "fd16c50a95ae686e2a631ec090da87170d4624242ca857cabfdb4c73c2dc3bf0"
+      "bytes": 81359,
+      "sha256": "8faa1300aa64bbc30581d31bacfd2ff9ef9182b0113d4c98e6ae3e8fd1dcece1"
     },
     {
       "path": "settings/sources/md-dhs-at-26-05.txt",
@@ -15702,8 +15702,8 @@
     },
     {
       "path": "settings/sources/usc-7-2013.txt",
-      "bytes": 27889,
-      "sha256": "afeeb5b2ca8a5be098d3bba53a2c5a8dec4652385016e58b8a06cb3cce7d78bc"
+      "bytes": 27162,
+      "sha256": "af159924be3fbf0cc17013a0279636d4753931e3463c96554b9e07dfab8337cc"
     },
     {
       "path": "settings/sources/usc-7-2014.txt",

@@ -17,10 +17,7 @@ import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
 import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
-import {
-  Policy,
-  type Principal,
-} from "../policy/permissions.js";
+import { Policy, type Principal } from "../policy/permissions.js";
 import { MANUAL_READ } from "../policy/permission_sets.js";
 import { DomainError } from "./errors.js";
 import { loadRuleRecords, type RuleRecord } from "../rules/index.js";
