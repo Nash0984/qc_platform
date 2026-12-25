@@ -9,6 +9,7 @@
  * Data handled: none - rule records only.
  * Access: enforced by caller; this file does no permission check.
  */
+import { setImmediate } from "node:timers/promises";
 import {
   referenceDataPath,
   referenceDataRoot,
@@ -18,6 +19,7 @@ import type { Db } from "../db/client.js";
 import { q } from "../db/client.js";
 import { assertSnippetsIntact } from "./integrity.js";
 import { sharedName } from "./inventory.js";
+import { installedPayloadHash } from "./inventory_installed.js";
 import { applyPinnedFigures } from "./rules_jawn.js";
 import { JurisdictionTree, type Jurisdiction } from "./jurisdictions.js";
 import { RuleSet } from "./ruleset.js";
@@ -154,6 +156,44 @@ export async function loadRuleRecords(db: Queryable): Promise<RuleRecord[]> {
     "SELECT record FROM rule_records ORDER BY id, jurisdiction, effective_from",
   );
   return rows.map((x) => x.record);
+}
+
+/**
+ * Every rule record without the copies of its captured source, which are most of a captured rule's size.
+ * For lists and counts: linting, coverage and summaries do not read those copies.
+ */
+export async function loadRuleOutlines(db: Queryable): Promise<RuleRecord[]> {
+  const rows = await q<{ record: RuleRecord }>(
+    db,
+    `SELECT record #- '{origin,sourceRecordJson}' #- '{origin,sourceRecordCopies}' #- '{origin,sourceOccurrences}' AS record
+     FROM rule_records ORDER BY id, jurisdiction, effective_from`,
+  );
+  return rows.map((x) => x.record);
+}
+
+const HASHED_AT_ONCE = 50;
+
+/** The content hash of each stored rule by its key, or of the named rules only. Reads a few whole records at a time, so other requests are answered in between. */
+export async function loadRuleHashes(
+  db: Queryable,
+  keys?: string[],
+): Promise<Map<string, string>> {
+  const hashes = new Map<string, string>();
+  let after = "";
+  for (;;) {
+    const rows = await q<{ rule_key: string; record: RuleRecord }>(
+      db,
+      `SELECT rule_key, record FROM rule_records
+       WHERE rule_key > $1 AND ($2::text[] IS NULL OR rule_key = ANY($2))
+       ORDER BY rule_key LIMIT ${HASHED_AT_ONCE}`,
+      [after, keys ?? null],
+    );
+    for (const { rule_key, record } of rows)
+      hashes.set(rule_key, installedPayloadHash(record));
+    if (rows.length < HASHED_AT_ONCE) return hashes;
+    after = rows[rows.length - 1].rule_key;
+    await setImmediate();
+  }
 }
 
 /** The rule set the application evaluates: every row in the database, refused if a quoted source no longer matches its hash. */

@@ -18,6 +18,7 @@ import {
   evaluate,
   lintRule,
   overlaps,
+  loadRuleOutlines,
   loadRuleRecords,
   hashSnippet,
   type RuleRecord,
@@ -26,11 +27,13 @@ import {
 import { solve } from "../rules/solve.js";
 import { approverOf } from "../rules/sources.js";
 import { summarizeRuleCoverage } from "../rules/coverage.js";
+import { getCapturedRuleSourceDetail } from "../rules/inventory.js";
 import {
-  buildRulesInventory,
-  getCapturedRuleSourceDetail,
-  hasCapturedRuleSourceDetails,
-} from "../rules/inventory.js";
+  ensureCapturedSources,
+  rulesInventoryReport,
+  sourceAssetReport,
+  sourceCoverageReport,
+} from "../rules/source_reports.js";
 import {
   CapturedZ3RuleError,
   compileCapturedZ3Rule,
@@ -38,10 +41,7 @@ import {
   prepareCapturedZ3RuleProposal,
 } from "../rules/captured_z3.js";
 import { utilityStandard } from "../domain/utility.js";
-import { inventoryExportStream } from "../rules/inventory_export.js";
-import { getCapturedInventoryAssetDetail } from "../rules/inventory_asset_detail.js";
 import { jawnarchAllZ3Axioms } from "../rules/jawnarch_all_z3.js";
-import { buildJawnarchCoverage } from "../rules/jawnarch_coverage.js";
 import {
   taxRuleCorrectionBundle,
   type TaxCorrectionScope,
@@ -185,21 +185,17 @@ export function registerRuleRoutes(
 ): void {
   app.get("/api/rules", async (req) => {
     d.need(req);
-    return summarize(await loadRuleRecords(d.db), d.today());
+    return summarize(await loadRuleOutlines(d.db), d.today());
   });
 
   app.get("/api/rules/inventory", async (req, reply) => {
     d.need(req);
     await d.needInventory(req);
-    const inventory = await buildRulesInventory(
-      await loadRuleRecords(d.db),
-      undefined,
-      { inspectRuntimeEvidence: true },
+    return reply.type("application/json; charset=utf-8").send(
+      await rulesInventoryReport(d.db, {
+        includeSourceDetails: false,
+      }),
     );
-    // About 20 MB of JSON, sent in parts so the whole text is never in memory.
-    return reply
-      .type("application/json; charset=utf-8")
-      .send(inventoryExportStream(inventory));
   });
 
   app.get("/api/rules/inventory/export", async (req, reply) => {
@@ -210,17 +206,11 @@ export function registerRuleRoutes(
       "Content-Disposition",
       'attachment; filename="rules-inventory.json"',
     );
-    const inventory = await buildRulesInventory(
-      await loadRuleRecords(d.db),
-      undefined,
-      {
-        inspectRuntimeEvidence: true,
+    return reply.type("application/json").send(
+      await rulesInventoryReport(d.db, {
         includeSourceDetails: true,
-      },
+      }),
     );
-    return reply
-      .type("application/json")
-      .send(inventoryExportStream(inventory));
   });
 
   app.get(
@@ -260,9 +250,7 @@ export function registerRuleRoutes(
           error: "invalid_occurrence_id",
           message: "Use a 64-character source occurrence identifier.",
         });
-      const detail = await getCapturedInventoryAssetDetail(
-        params.data.occurrenceId,
-      );
+      const detail = await sourceAssetReport(params.data.occurrenceId);
       if (!detail)
         return reply.status(404).send({
           error: "not_found",
@@ -295,8 +283,7 @@ export function registerRuleRoutes(
           error: "invalid_occurrence_id",
           message: "Use a 64-character source occurrence identifier.",
         });
-      if (!hasCapturedRuleSourceDetails())
-        await buildRulesInventory(await loadRuleRecords(d.db));
+      await ensureCapturedSources(d.db);
       const detail = getCapturedRuleSourceDetail(params.data.occurrenceId);
       if (!detail)
         return reply.status(404).send({
@@ -319,8 +306,7 @@ export function registerRuleRoutes(
           testable: false,
           reason: "Use a 64-character source occurrence identifier.",
         });
-      if (!hasCapturedRuleSourceDetails())
-        await buildRulesInventory(await loadRuleRecords(d.db));
+      await ensureCapturedSources(d.db);
       const detail = getCapturedRuleSourceDetail(params.data.occurrenceId);
       if (!detail)
         return reply.status(404).send({
@@ -462,8 +448,8 @@ export function registerRuleRoutes(
     reply.header("Cache-Control", "private, no-store");
     d.need(req);
     await d.needInventory(req);
-    const rules = await loadRuleRecords(d.db);
-    return buildJawnarchCoverage(rules, currentJurisdictions());
+    const rules = await loadRuleOutlines(d.db);
+    return sourceCoverageReport(rules, currentJurisdictions());
   });
 
   app.post(
@@ -496,8 +482,7 @@ export function registerRuleRoutes(
           message:
             "Provide a valid test date and up to 40 whole-number or true/false facts.",
         });
-      if (!hasCapturedRuleSourceDetails())
-        await buildRulesInventory(await loadRuleRecords(d.db));
+      await ensureCapturedSources(d.db);
       const detail = getCapturedRuleSourceDetail(params.data.occurrenceId);
       if (!detail)
         return reply.status(404).send({
@@ -631,7 +616,7 @@ export function registerRuleRoutes(
           message: "Use an optional asOf date in YYYY-MM-DD format.",
         });
       return summarizeRuleCoverage(
-        await loadRuleRecords(d.db),
+        await loadRuleOutlines(d.db),
         currentJurisdictions(),
         query.data.asOf ?? d.today(),
       );

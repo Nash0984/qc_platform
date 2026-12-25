@@ -77,6 +77,9 @@ COPY --chown=node:node openapi.json ./openapi.json
 COPY --chown=node:node portal ./portal
 # Writes the web app into public/ (server/routes/web.ts serves it).
 RUN npm run build
+# Builds the reports made from the rule source files once. Building them on request keeps a small server busy for a minute, and its health check goes unanswered.
+ENV QCP_SOURCE_REPORTS=/app/source-reports
+RUN npm run build:source-reports -- "$QCP_SOURCE_REPORTS"
 
 # The server runs through tsx, which is a development dependency, so the install above keeps those.
 # Railway sets PORT. The server listens on 127.0.0.1 unless HOST is set, and Railway reaches the container from outside it.

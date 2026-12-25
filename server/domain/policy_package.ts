@@ -18,7 +18,8 @@ import {
 } from "../rules/jurisdictions.js";
 import { RuleSet } from "../rules/ruleset.js";
 import { lintRule, overlaps } from "../rules/lint.js";
-import { ruleKey } from "../rules/store.js";
+import { installedPayloadHash } from "../rules/inventory_installed.js";
+import { loadRuleHashes, ruleKey } from "../rules/store.js";
 import type { RuleRecord } from "../rules/types.js";
 import type { Jurisdiction } from "../rules/jurisdictions.js";
 import { DomainError } from "./errors.js";
@@ -55,26 +56,35 @@ export function validatedPolicyPackage(
   return { digest, rules, jurisdictions };
 }
 
+/** What a preview needs from a package: its digest, and the key and content hash of each rule. */
+export interface PackageContents {
+  digest: string;
+  rules: [key: string, sha256: string][];
+}
+
+export const packageContents = (pkg: {
+  digest: string;
+  rules: RuleRecord[];
+}): PackageContents => ({
+  digest: pkg.digest,
+  rules: pkg.rules.map((rule) => [ruleKey(rule), installedPayloadHash(rule)]),
+});
+
 export async function policyPackagePreview(
   db: Queryable,
-  pkg = deliveredPolicyPackage(),
+  pkg: PackageContents = packageContents(deliveredPolicyPackage()),
 ) {
-  const existing = (
-    await db.query<{ rule_key: string; record: RuleRecord }>(
-      "SELECT rule_key,record FROM rule_records",
-    )
-  ).rows;
-  const byKey = new Map(existing.map((row) => [row.rule_key, row.record]));
+  const stored = await loadRuleHashes(
+    db,
+    pkg.rules.map(([key]) => key),
+  );
   const conflicts = pkg.rules
-    .filter((rule) => {
-      const stored = byKey.get(ruleKey(rule));
-      return stored && !isDeepStrictEqual(stored, rule);
-    })
-    .map(ruleKey);
+    .filter(([key, sha256]) => stored.has(key) && stored.get(key) !== sha256)
+    .map(([key]) => key);
   return {
     digest: pkg.digest,
     total: pkg.rules.length,
-    missing: pkg.rules.filter((rule) => !byKey.has(ruleKey(rule))).length,
+    missing: pkg.rules.filter(([key]) => !stored.has(key)).length,
     conflicts,
   };
 }
@@ -154,7 +164,7 @@ export async function installPolicyPackage(
   await tx.query(
     "LOCK TABLE rule_records, jurisdictions IN SHARE ROW EXCLUSIVE MODE",
   );
-  const preview = await policyPackagePreview(tx, pkg);
+  const preview = await policyPackagePreview(tx, packageContents(pkg));
   if (preview.conflicts.length)
     throw new DomainError(
       "policy_package_conflict",

@@ -78,28 +78,79 @@ interface CapturedSourceRow {
   ready?: boolean;
 }
 
+const NO_SOURCE_ROWS = {
+  sourceRecords: 0,
+  distinctSourceVersions: 0,
+  registryRules: 0,
+  registryProposalReady: 0,
+  registryProposalBlocked: 0,
+  workbookZ3Rows: 0,
+  workbookZ3ProposalReady: 0,
+  workbookZ3ProposalBlocked: 0,
+  ontologyRows: 0,
+  workbookOntologyRows: 0,
+};
+
+/** The coverage counts that come from source files alone. They hold for one jurisdiction tree, so a container image can store them. */
+export interface SourceCoverage {
+  capture: {
+    branchCount: number;
+    revisionCount: number;
+    sourceFileOccurrences: number;
+    distinctSourceFileBodies: number;
+  };
+  families: {
+    id: CapturedSourceRow["family"] | "source_files";
+    records: number;
+    occurrences: number;
+  }[];
+  relations: {
+    workbookZ3NormalizedApplicabilityMatches: number;
+    workbookZ3SameIdAndLogic: number;
+    workbookOntologySameRuleBody: number;
+  };
+  programs: string[];
+  unmappedSourceRecords: number;
+  /** Source records by jurisdiction code. */
+  jurisdictions: Record<string, number>;
+  /** Counts by `cellKey`. A pair with no source record has no entry. */
+  cells: Record<string, typeof NO_SOURCE_ROWS>;
+  z3Import: {
+    registryRuleVersions: number;
+    workbookRuleVersions: number;
+    linkedVersionGroups: number;
+    uniquePolicyVersions: number;
+    proposalReady: number;
+    proposalBlocked: number;
+  };
+}
+
+const cellKey = (program: string, jurisdiction: string) =>
+  `${program.toLowerCase()}|${jurisdiction.toUpperCase()}`;
+
 let cachedRoot: string | undefined;
-let cached:
-  | {
-      capture: {
-        branchCount: number;
-        revisionCount: number;
-        sourceFileOccurrences: number;
-        distinctSourceFileBodies: number;
-      };
-      families: {
-        id: CapturedSourceRow["family"] | "source_files";
-        records: number;
-        occurrences: number;
-      }[];
-      relations: {
-        workbookZ3NormalizedApplicabilityMatches: number;
-        workbookZ3SameIdAndLogic: number;
-        workbookOntologySameRuleBody: number;
-      };
-      rows: CapturedSourceRow[];
-    }
-  | undefined;
+let cachedTree: JurisdictionTree | undefined;
+let cached: SourceCoverage | undefined;
+
+function countRows(rows: CapturedSourceRow[]): typeof NO_SOURCE_ROWS {
+  const count = (family: CapturedSourceRow["family"], ready?: boolean) =>
+    rows.filter(
+      (row) =>
+        row.family === family && (ready === undefined || row.ready === ready),
+    ).length;
+  return {
+    sourceRecords: rows.length,
+    distinctSourceVersions: new Set(rows.map((row) => row.versionSha256)).size,
+    registryRules: count("registry_z3"),
+    registryProposalReady: count("registry_z3", true),
+    registryProposalBlocked: count("registry_z3", false),
+    workbookZ3Rows: count("workbook_z3"),
+    workbookZ3ProposalReady: count("workbook_z3", true),
+    workbookZ3ProposalBlocked: count("workbook_z3", false),
+    ontologyRows: count("ontology"),
+    workbookOntologyRows: count("workbook_ontology"),
+  };
+}
 
 function readSourceSet(relativePath: string) {
   const raw = parseJsonBytes(readFileSync(referenceDataPath(relativePath)));
@@ -192,8 +243,14 @@ function signature(row: CapturedSourceRow): string {
   ]);
 }
 
-function loadSourceCoverage(): NonNullable<typeof cached> {
-  if (cached && cachedRoot === referenceDataRoot()) return cached;
+/** Counts the source records. Whether a rule is ready to propose depends on the jurisdictions the application uses. */
+export function loadSourceCoverage(): SourceCoverage {
+  if (
+    cached &&
+    cachedRoot === referenceDataRoot() &&
+    cachedTree === currentJurisdictions()
+  )
+    return cached;
   // The registry and the Z3 workbook are 35 MB together. Their prepared rules are already in memory with each source record, so neither file is read again here.
   const registry = jawnarchCapturedAxioms();
   const workbookZ3 = jawnarchWorkbookZ3Axioms();
@@ -205,7 +262,8 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
     "research/rules-mining/jawnarch-axioms/workbook-ontology-axioms-ae6da139aef0.json",
   );
   const readiness = new Map<string, boolean>();
-  for (const rule of jawnarchAllZ3Axioms().rules) {
+  const z3Import = jawnarchAllZ3Axioms();
+  for (const rule of z3Import.rules) {
     readiness.set(rule.versionSha256, rule.proposal.available);
     for (const copy of rule.sourceRecordCopies ?? []) {
       try {
@@ -378,7 +436,20 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
       occurrences: federalEitcRows.length,
     },
   ];
+  const cells = new Map<string, CapturedSourceRow[]>();
+  const jurisdictions = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.jurisdiction) continue;
+    const jurisdiction = row.jurisdiction.toUpperCase();
+    jurisdictions.set(jurisdiction, (jurisdictions.get(jurisdiction) ?? 0) + 1);
+    if (!row.program) continue;
+    const key = cellKey(row.program, jurisdiction);
+    const cell = cells.get(key);
+    if (cell) cell.push(row);
+    else cells.set(key, [row]);
+  }
   cachedRoot = referenceDataRoot();
+  cachedTree = currentJurisdictions();
   cached = {
     capture: captureCounts,
     families: familyStats,
@@ -393,7 +464,24 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
         workbookOntologyByPolicy,
       ),
     },
-    rows,
+    programs: [
+      ...new Set(rows.flatMap((row) => (row.program ? [row.program] : []))),
+    ],
+    unmappedSourceRecords: rows.filter((row) => !row.program).length,
+    jurisdictions: Object.fromEntries(jurisdictions),
+    cells: Object.fromEntries(
+      [...cells].map(([key, cell]) => [key, countRows(cell)]),
+    ),
+    z3Import: {
+      registryRuleVersions: z3Import.registryRuleVersions,
+      workbookRuleVersions: z3Import.workbookRuleVersions,
+      linkedVersionGroups: z3Import.linkedVersionGroups,
+      uniquePolicyVersions: z3Import.rules.length,
+      proposalReady: z3Import.rules.filter((rule) => rule.proposal.available)
+        .length,
+      proposalBlocked: z3Import.rules.filter((rule) => !rule.proposal.available)
+        .length,
+    },
   };
   return cached;
 }
@@ -424,9 +512,8 @@ function activeOriginRules(ruleRecords: RuleRecord[]) {
 export function buildJawnarchCoverage(
   ruleRecords: RuleRecord[],
   tree: JurisdictionTree = currentJurisdictions(),
+  source: SourceCoverage = loadSourceCoverage(),
 ) {
-  const source = loadSourceCoverage();
-  const z3Import = jawnarchAllZ3Axioms();
   const active = activeOriginRules(ruleRecords);
   const installed = ruleRecords.filter(
     (rule) => rule.origin?.repository === "Nash0984/jawnarch",
@@ -436,13 +523,35 @@ export function buildJawnarchCoverage(
       rule.status === "active" &&
       rule.origin?.repository === "Internal Revenue Service",
   );
-  const programLabel = (value: string) =>
-    canonicalProgramOf(value).canonicalProgram.toLowerCase();
+  const byCell = (rules: RuleRecord[]) => {
+    const found = new Map<string, RuleRecord[]>();
+    for (const rule of rules) {
+      const key = cellKey(
+        canonicalProgramOf(rule.program).canonicalProgram,
+        rule.jurisdiction,
+      );
+      const cell = found.get(key);
+      if (cell) cell.push(rule);
+      else found.set(key, [rule]);
+    }
+    return found;
+  };
+  const activeByCell = byCell(active);
+  const externalByCell = byCell(externalActive);
+  const referencedByProgramTests = new Set(
+    active
+      .filter(
+        (rule) =>
+          (rule.kind === "test" || rule.kind === "validation") &&
+          rule.unit === "bool",
+      )
+      .flatMap((rule) =>
+        (rule.inputs ?? []).filter((input) => !input.startsWith("fact:")),
+      ),
+  );
   const programs = [
     ...new Set([
-      ...source.rows
-        .map((row) => row.program)
-        .filter((value): value is string => !!value),
+      ...source.programs,
       ...active.map(
         (rule) => canonicalProgramOf(rule.program).canonicalProgram,
       ),
@@ -451,41 +560,15 @@ export function buildJawnarchCoverage(
   const jurisdictions = tree.all().sort((a, b) => a.id.localeCompare(b.id));
   const matrix = programs.flatMap((program) =>
     jurisdictions.map((jurisdiction) => {
-      const matching = source.rows.filter(
-        (row) =>
-          row.program?.toLowerCase() === program.toLowerCase() &&
-          row.jurisdiction?.toUpperCase() === jurisdiction.id.toUpperCase(),
-      );
-      const registryRows = matching.filter(
-        (row) => row.family === "registry_z3",
-      );
-      const activeRows = active.filter(
-        (rule) =>
-          programLabel(rule.program) === program.toLowerCase() &&
-          rule.jurisdiction.toUpperCase() === jurisdiction.id.toUpperCase(),
-      );
-      const activeExternalRows = externalActive.filter(
-        (rule) =>
-          programLabel(rule.program) === program.toLowerCase() &&
-          rule.jurisdiction.toUpperCase() === jurisdiction.id.toUpperCase(),
-      );
+      const key = cellKey(program, jurisdiction.id);
+      const activeRows = activeByCell.get(key) ?? [];
+      const activeExternalRows = externalByCell.get(key) ?? [];
       const snapBindable = activeRows.filter(
         (rule) =>
           rule.program.toLowerCase() === "snap" &&
           (rule.inputs ?? [])
             .filter((input) => input.startsWith("fact:"))
             .every((input) => SNAP_BOUND_FACTS.has(input.slice(5))),
-      );
-      const referencedByProgramTests = new Set(
-        active
-          .filter(
-            (rule) =>
-              (rule.kind === "test" || rule.kind === "validation") &&
-              rule.unit === "bool",
-          )
-          .flatMap((rule) =>
-            (rule.inputs ?? []).filter((input) => !input.startsWith("fact:")),
-          ),
       );
       const programReview = activeRows.filter(
         (rule) =>
@@ -512,28 +595,7 @@ export function buildJawnarchCoverage(
           name: jurisdiction.name,
           type: jurisdiction.type,
         },
-        sourceRecords: matching.length,
-        distinctSourceVersions: new Set(
-          matching.map((row) => row.versionSha256),
-        ).size,
-        registryRules: registryRows.length,
-        registryProposalReady: registryRows.filter((row) => row.ready).length,
-        registryProposalBlocked: registryRows.filter(
-          (row) => row.ready === false,
-        ).length,
-        workbookZ3Rows: matching.filter((row) => row.family === "workbook_z3")
-          .length,
-        workbookZ3ProposalReady: matching.filter(
-          (row) => row.family === "workbook_z3" && row.ready,
-        ).length,
-        workbookZ3ProposalBlocked: matching.filter(
-          (row) => row.family === "workbook_z3" && row.ready === false,
-        ).length,
-        ontologyRows: matching.filter((row) => row.family === "ontology")
-          .length,
-        workbookOntologyRows: matching.filter(
-          (row) => row.family === "workbook_ontology",
-        ).length,
+        ...(source.cells[key] ?? NO_SOURCE_ROWS),
         activeRuleVersions: activeRows.length,
         activeExternalRuleVersions: activeExternalRows.length,
         externalRulesNotBound: Math.max(
@@ -554,12 +616,7 @@ export function buildJawnarchCoverage(
       };
     }),
   );
-  const sourceJurisdictions = new Set(
-    source.rows
-      .map((row) => row.jurisdiction?.toUpperCase())
-      .filter((value): value is string => !!value),
-  );
-  const outsideQcTree = [...sourceJurisdictions]
+  const outsideQcTree = Object.keys(source.jurisdictions)
     .filter((id) => !tree.has(id))
     .sort(comparePaths);
   return {
@@ -570,24 +627,13 @@ export function buildJawnarchCoverage(
     unresolvedProgramLabels: programs.filter((program) =>
       program.startsWith("Unresolved program label:"),
     ),
-    unmappedSourceRecords: source.rows.filter((row) => !row.program).length,
-    z3Import: {
-      registryRuleVersions: z3Import.registryRuleVersions,
-      workbookRuleVersions: z3Import.workbookRuleVersions,
-      linkedVersionGroups: z3Import.linkedVersionGroups,
-      uniquePolicyVersions: z3Import.rules.length,
-      proposalReady: z3Import.rules.filter((rule) => rule.proposal.available)
-        .length,
-      proposalBlocked: z3Import.rules.filter((rule) => !rule.proposal.available)
-        .length,
-    },
+    unmappedSourceRecords: source.unmappedSourceRecords,
+    z3Import: source.z3Import,
     jurisdictionCount: jurisdictions.length,
     matrix,
     outsideQcTree: outsideQcTree.map((id) => ({
       id,
-      sourceRecords: source.rows.filter(
-        (row) => row.jurisdiction?.toUpperCase() === id,
-      ).length,
+      sourceRecords: source.jurisdictions[id],
     })),
     activeRuleVersions: active.length,
     installedRuleVersions: installed.length,
