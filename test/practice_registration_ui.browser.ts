@@ -17,10 +17,6 @@ import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
 import { randomPassword } from "./actor_fixture.js";
 import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 
-// These two names exist only inside the page callbacks below; the project compiles without the DOM library.
-declare const window: unknown;
-type Element = object;
-
 async function assertPracticeAreaAccessible(page: Page): Promise<void> {
   await page.evaluate(axe.source);
   const violations = await page.locator("main").evaluate(async (main) => {
