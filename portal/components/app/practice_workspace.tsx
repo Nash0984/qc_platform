@@ -14,6 +14,7 @@ import type {
 } from "../../../shared/practice.js";
 import { PageHead, Loading, ErrorBox } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
+import { AreaField, CheckRow } from "@/components/app/form";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 
@@ -441,51 +442,33 @@ export function PracticeWorkspace() {
                   Record your review
                 </h3>
                 <div className="mt-3 grid gap-4">
-                  <div className="grid gap-1.5">
-                    <label
-                      htmlFor="practice-review-note"
-                      className="font-medium"
-                    >
-                      Review note
-                    </label>
-                    <textarea
-                      id="practice-review-note"
-                      className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      maxLength={5000}
-                      value={review.note}
-                      onChange={(event) =>
-                        updateReview({ note: event.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <label
-                      htmlFor="practice-next-action"
-                      className="font-medium"
-                    >
-                      Next action
-                    </label>
-                    <textarea
-                      id="practice-next-action"
-                      className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      maxLength={2000}
-                      value={review.nextAction}
-                      onChange={(event) =>
-                        updateReview({ nextAction: event.target.value })
-                      }
-                    />
-                  </div>
-                  <label className="flex min-h-11 items-center gap-3">
-                    <input
-                      type="checkbox"
-                      className="size-5 accent-primary"
-                      checked={review.evidenceReviewed}
-                      onChange={(event) =>
-                        updateReview({ evidenceReviewed: event.target.checked })
-                      }
-                    />
-                    I reviewed the evidence provided
-                  </label>
+                  <AreaField
+                    id="practice-review-note"
+                    label="Review note"
+                    rows={5}
+                    maxLength={5000}
+                    value={review.note}
+                    onChange={(event) =>
+                      updateReview({ note: event.target.value })
+                    }
+                  />
+                  <AreaField
+                    id="practice-next-action"
+                    label="Next action"
+                    rows={4}
+                    maxLength={2000}
+                    value={review.nextAction}
+                    onChange={(event) =>
+                      updateReview({ nextAction: event.target.value })
+                    }
+                  />
+                  <CheckRow
+                    label="I reviewed the evidence provided"
+                    checked={review.evidenceReviewed}
+                    onChange={(evidenceReviewed) =>
+                      updateReview({ evidenceReviewed })
+                    }
+                  />
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
