@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-25 GitHub runs the browser tests when a screen can change
+
+- No check ran the 46 browser test files, so the phone fault below went live although one of them catches it. 40 files now run in two GitHub jobs when a change can alter a screen or who may open it. The backlog lists the 6 that do not.
+- `test/manual_ui.browser.ts` expected trainers to open the Policy manual page. The page list leaves it out for them since commit `1941159`, so the test now expects the plain notice and no menu link.
+- `test/predictive_workflows_ui.browser.ts` gave a real model training 30 seconds and failed on a busy machine. It now gives 90.
+
 ## 2026-12-25 The case page fits a phone again, and three skipped tests run on GitHub
 
 - **Case tabs.** The case page scrolled sideways on a phone. The hidden "to do" words for screen readers, added earlier today, sat outside the scrolling tab row. They now stay inside it.
