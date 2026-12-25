@@ -860,6 +860,11 @@ export function useCapturedSources(
   capturedSources = { root, sourceOf: new Map(places) };
 }
 
+/** The next request for one record finds the places again. */
+export function forgetCapturedSources() {
+  capturedSources = undefined;
+}
+
 export function hasCapturedRuleSourceDetails() {
   return capturedSources !== undefined;
 }

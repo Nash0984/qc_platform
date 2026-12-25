@@ -26,6 +26,7 @@ import { getCapturedInventoryAssetDetail } from "./inventory_asset_detail.js";
 import {
   buildRulesInventory,
   capturedRecordIndex,
+  forgetCapturedSources,
   hasCapturedRuleSourceDetails,
   inventoryDocument,
   readSourceInventory,
@@ -111,6 +112,7 @@ let index: Promise<StoredIndex> | undefined;
 export function useSourceReports(stored: string | undefined): void {
   folder = stored;
   index = undefined;
+  forgetCapturedSources();
   useStoredCapture(stored && join(stored, CAPTURED_RULES_FILE));
 }
 
@@ -267,20 +269,27 @@ export async function rulesInventoryReport(
     name.startsWith(MATCHES)
       ? String(hashes.has(name.slice(MATCHES.length)))
       : texts[name];
-  if (!options.includeSourceDetails)
-    return fillSlots(
-      createReadStream(join(folder!, INVENTORY_FILE)),
-      stored.inventorySlots,
-      textOf,
-    );
-  const file = createReadStream(join(folder!, EXPORT_FILE));
+  return options.includeSourceDetails
+    ? fillSlots(
+        () => openExport(join(folder!, EXPORT_FILE)),
+        stored.exportSlots,
+        textOf,
+      )
+    : fillSlots(
+        () => createReadStream(join(folder!, INVENTORY_FILE)),
+        stored.inventorySlots,
+        textOf,
+      );
+}
+
+function openExport(file: string): AsyncIterable<Buffer> {
   const text = createZstdDecompress({
     chunkSize: 256 * 1024,
     params: { [constants.ZSTD_d_windowLogMax]: EXPORT_WINDOW_LOG },
   });
-  // A failure in either stream destroys `text`, which ends the report being read below.
-  pipeline(file, text).catch(() => undefined);
-  return fillSlots(text, stored.exportSlots, textOf);
+  // A failure in either stream destroys `text`, which ends the report that reads it.
+  pipeline(createReadStream(file), text).catch(() => undefined);
+  return text;
 }
 
 /** Makes sure single source records can be read by their occurrence id. */

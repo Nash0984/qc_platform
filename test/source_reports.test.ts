@@ -15,6 +15,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import { finished } from "node:stream/promises";
 import { claimSoftwareOwner } from "../server/auth/software_owner.js";
 import {
   fillSlots,
@@ -58,7 +59,7 @@ test("a stored report is filled in at the right bytes, wherever the file is cut"
     for (let at = 0; at < bytes.length; at += size)
       chunks.push(bytes.subarray(at, at + size));
     const sent = await fillSlots(
-      Readable.from(chunks),
+      () => Readable.from(chunks),
       slots,
       (name) => texts[name],
     ).toArray();
@@ -68,6 +69,18 @@ test("a stored report is filled in at the right bytes, wherever the file is cut"
       `cut every ${size} bytes`,
     );
   }
+  let opened = false;
+  const left = fillSlots(
+    () => {
+      opened = true;
+      return Readable.from([bytes]);
+    },
+    slots,
+    (name) => texts[name],
+  );
+  left.destroy();
+  await finished(left, { error: false }).catch(() => undefined);
+  assert.equal(opened, false, "a reader who left early opened no file");
   await assert.rejects(
     inventoryExportStream(value((name) => new Slot(name))).toArray(),
     /never filled in/,

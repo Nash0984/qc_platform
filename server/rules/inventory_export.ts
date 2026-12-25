@@ -88,16 +88,16 @@ export async function writeWithSlots(
   return slots;
 }
 
-/** Sends a stored report with the text of each slot put in its place. */
+/** Sends a stored report with the text of each slot put in its place. `open` runs at the first read, so a reader who leaves before that leaves no file open. */
 export function fillSlots(
-  stored: AsyncIterable<Buffer>,
+  open: () => AsyncIterable<Buffer>,
   slots: SlotPlace[],
   textOf: (name: string) => string,
 ): Readable {
   async function* chunks() {
     let start = 0;
     let next = 0;
-    for await (const chunk of stored) {
+    for await (const chunk of open()) {
       const parts: Buffer[] = [];
       let sent = 0;
       for (
