@@ -182,7 +182,7 @@ function WhatIf({ fy }: { fy: string }) {
   return (
     <Panel
       title="What-if scenarios"
-      hint="Try a different error rate or caseload. Benefit sharing starts with fiscal year 2028. The jurisdiction pays 75% of administrative costs from fiscal year 2027. Type costs in dollars for the whole year."
+      hint="Try a different error rate or caseload. Benefit sharing starts with fiscal year 2030. Each year uses the error rate from 3 fiscal years before. The jurisdiction pays 75% of administrative costs from fiscal year 2027. Type costs in dollars for the whole year."
       className="mb-4"
     >
       <Form onSubmit={run} check={chk}>
@@ -438,7 +438,7 @@ const tierText = (t: TierResult) =>
     ? "No rate yet, so no tier applies."
     : !t.inForce
       ? "Cost sharing is not in force this year."
-      : `The jurisdiction pays ${t.sharePct}% of benefit costs (tier ${t.tier}).`;
+      : `A rate at this level means a ${t.sharePct}% share of benefit costs (tier ${t.tier}).`;
 /** Why no rate is shown: the months with no count of active cases, named, or no finished reviews at all. People who manage the sample are pointed to the form below; others are told who to ask. */
 const noRate = (missing: string[], canEnter: boolean) =>
   missing.length
@@ -578,7 +578,7 @@ export default function PaymentRate() {
       {rate.data && (
         <Panel
           title="Cost-share tier"
-          hint="Jurisdiction cost sharing of benefits starts in fiscal year 2028 (P.L. 119-21)."
+          hint="Jurisdiction cost sharing of benefits starts in fiscal year 2030 (October 1, 2029). Each year uses the error rate from 3 fiscal years before."
           className="mb-4"
         >
           {rate.data.costShare.computed?.inForce === false ? (

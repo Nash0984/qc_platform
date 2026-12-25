@@ -37,7 +37,7 @@ test("cost share rejects bad input", () => {
   assert.throws(() => costShare(5, -10, TIERS), RangeError);
 });
 
-test("the stored statute tiers: none before fiscal year 2028, then 0/5/10/15 percent with boundaries in the higher tier", async () => {
+test("the stored statute tiers: none before fiscal year 2030, then 0/5/10/15 percent with boundaries in the higher tier", async () => {
   const { ruleSetFromSourceFiles } = await import("../server/rules/load.js");
   const { rulesInForceOnForSampleMonth } =
     await import("../server/domain/calc.js");
@@ -46,9 +46,9 @@ test("the stored statute tiers: none before fiscal year 2028, then 0/5/10/15 per
     rulesInForceOn: rulesInForceOnForSampleMonth(month),
   });
   assert.throws(() =>
-    rules.resolve("snap.cost_share.tiers", scopeFor("2027-09")),
+    rules.resolve("snap.cost_share.tiers", scopeFor("2029-09")),
   );
-  const P = { rules, scope: scopeFor("2027-10") };
+  const P = { rules, scope: scopeFor("2029-10") };
   const tiers = P.rules.resolve("snap.cost_share.tiers", P.scope).rule
     .value as { minPer: number; sharePct: number }[];
   const t = (per: number) => costShare(per, 1_000_000, tiers).sharePct;

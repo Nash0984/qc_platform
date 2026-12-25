@@ -12,6 +12,13 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-25 The SNAP cost share starts in fiscal year 2030
+
+- Section 4102 of H.R. 11270, signed December 23, 2026, moved the start from October 1, 2027 to October 1, 2029. The tiers stay 0, 5, 10 and 15 percent.
+- Each year uses the error rate of the third fiscal year before. Fiscal year 2030 uses fiscal year 2027.
+- The fiscal year 2028 choice of rate years and the delay for high error rates are gone.
+- The rules jawn pin moved to commit `94234a52`. No other pinned figure changed.
+
 ## 2026-12-20 Rule figures come from rules jawn at a pinned commit
 
 - Rules jawn is the shared rules repository. The pin is commit `9d2c97c9` in `settings/rules-jawn/release-lock.json`.
