@@ -15,7 +15,7 @@
   "description": "White-label SNAP QC platform: Handbook 310 workflow, real authentication, configurable roles and human-in-the-loop gates",
   "scripts": {
     "dev": "QCP_ALLOW_DEV_KEY=1 tsx server/server.ts",
-    "start": "tsx server/server.ts",
+    "start": "node --max-old-space-size-percentage=45 --import tsx server/server.ts",
     "start:owner": "QCP_SOFTWARE_OWNER_LOCAL=1 QCP_SOFTWARE_OWNER_SOLO=1 tsx server/server.ts",
     "build": "pnpm --dir portal run build",
     "test": "node --import tsx --test --test-concurrency=3 test/*.test.ts",
