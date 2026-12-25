@@ -304,7 +304,7 @@ export class QcRules {
     };
   }
   /** State share tiers of benefit costs by payment error rate. Throws no_parameters until a checked rule is loaded. */
-  /** State share tiers in force on a date. Before fiscal year 2028 none are, and that is said plainly rather than as a missing-parameter error. */
+  /** State share tiers in force on a date. Before fiscal year 2030 none are, and that is said plainly rather than as a missing-parameter error. */
   costShareTiers(
     rulesInForceOn: string,
   ): { minPer: number; sharePct: number }[] {
@@ -314,7 +314,7 @@ export class QcRules {
       if (e instanceof DomainError && e.code === "no_parameters")
         throw new DomainError(
           "cost_share_not_in_effect",
-          `No State cost-share tiers are in force on ${rulesInForceOn}. The statute (7 USC 2013(a)(2)(B)) applies beginning fiscal year 2028; choose fiscal year 2028 or later.`,
+          `No State cost-share tiers are in force on ${rulesInForceOn}. The statute (7 USC 2013(a)(2)(B)) applies beginning fiscal year 2030 (October 1, 2029). Choose fiscal year 2030 or later.`,
           UNPROCESSABLE,
         );
       throw e;

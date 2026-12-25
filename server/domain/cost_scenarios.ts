@@ -4,7 +4,7 @@
 /**
  * @file Works out what-if budget scenarios: for each scenario (a payment error rate, benefit costs and administrative costs for a fiscal year) the State's benefit cost share and its share of administrative costs, with the difference from the first scenario, and a spreadsheet file of the result for budget staff.
  * @module domain/cost_scenarios
- * @see X-7.4, X-7.5, H.R.1 sections 10105 and 10106
+ * @see X-7.4, X-7.5, 7 USC 2013(a)(2)(B) and 2025(a)
  * @remarks
  * Data handled: none - aggregate rates and dollars typed in by the user; nothing is stored.
  * Access: none here; the route checks the analytics scope.

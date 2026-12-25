@@ -485,7 +485,7 @@ test("payment error rate: weighted by the frame, beside the published jurisdicti
   assert.equal(
     r.costShare.computed!.inForce,
     false,
-    "cost-share tiers apply from fiscal year 2028, and the answer says so rather than inventing a tier",
+    "cost-share tiers apply from fiscal year 2030, and the answer says so rather than inventing a tier",
   );
   // Another year: the open case and other months do not leak in.
   assert.equal(
