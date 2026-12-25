@@ -66,7 +66,49 @@ const DAMAGED =
   "The picture file is damaged or cut off, so it cannot be read. Ask for a new copy.";
 const MANUAL_REVIEW =
   "The picture uses a format the automatic checker cannot safely read. A reviewer must check it manually.";
-const JPEG_END_MARKER = Buffer.from([0xff, 0xd9]);
+const CUT_OFF =
+  "The picture file is cut off before its end. Ask for a new copy.";
+
+/**
+ * True when a JPEG's own segments run through to its end marker (ITU-T T.81, annex B). The decoder fills a missing
+ * part with grey instead of failing, and a phone picture holds a small preview with an end marker of its own, so
+ * finding an end marker somewhere in the file proves nothing. An unknown marker inside the picture data also fails.
+ */
+function jpegIsWhole(bytes: Buffer): boolean {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return false;
+  let at = 2;
+  while (at + 1 < bytes.length) {
+    // Decoders skip stray bytes before a marker, so they do not count as damage.
+    at = bytes.indexOf(0xff, at);
+    if (at < 0 || at + 1 >= bytes.length) return false;
+    const marker = bytes[at + 1];
+    if (marker === 0xff) {
+      at++; // fill byte before a marker
+      continue;
+    }
+    if (marker === 0x00) {
+      at += 2; // a stray byte, not a marker
+      continue;
+    }
+    if (marker === 0xd9) return true;
+    // Only segments from SOF0 (C0) to COM (FE) carry a length; restart markers belong inside picture data.
+    if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xd8)) return false;
+    if (at + 4 > bytes.length) return false;
+    const length = bytes.readUInt16BE(at + 2);
+    if (length < 2) return false;
+    at += 2 + length;
+    if (marker !== 0xda) continue;
+    // Picture data: FF 00 is a plain FF byte and FF D0 to FF D7 are restart markers. Any other marker ends the scan.
+    for (;;) {
+      at = bytes.indexOf(0xff, at);
+      if (at < 0 || at + 1 >= bytes.length) return false;
+      const next = bytes[at + 1];
+      if (next !== 0x00 && (next < 0xd0 || next > 0xd7)) break;
+      at += 2;
+    }
+  }
+  return false;
+}
 
 /** The plain-words answer for a picture with more pixels than the jurisdiction allows. */
 export function tooManyPixels(pixels: number, max: number): string {
@@ -170,15 +212,8 @@ async function readPicture(
       ok: false,
       flag: { code: "manual_review", reason: MANUAL_REVIEW },
     };
-  if (mediaType === "image/jpeg" && bytes.lastIndexOf(JPEG_END_MARKER) < 2)
-    return {
-      ok: false,
-      flag: {
-        code: "damaged",
-        reason:
-          "The picture file is cut off before its end. Ask for a new copy.",
-      },
-    };
+  if (mediaType === "image/jpeg" && !jpegIsWhole(bytes))
+    return { ok: false, flag: { code: "damaged", reason: CUT_OFF } };
   try {
     if (head.heic) {
       if (head.heic.bitDepth !== 8 || head.heic.hvcC?.chromaFormatIdc !== 1)
@@ -292,10 +327,7 @@ async function readPicture(
       ok: false,
       flag: {
         code: "damaged",
-        reason:
-          mediaType === "image/jpeg"
-            ? "The picture file is cut off before its end. Ask for a new copy."
-            : DAMAGED,
+        reason: mediaType === "image/jpeg" ? CUT_OFF : DAMAGED,
       },
     };
   }

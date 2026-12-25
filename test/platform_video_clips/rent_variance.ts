@@ -109,7 +109,7 @@ export const rentVariance: ClipData = {
       title: "Dana files the rent receipt",
       detail: "The receipt is on the case, so shelter verification is filed.",
       before: async ({ page, click, reveal }) => {
-        await click(page.getByRole("tab", { name: "Field investigation" }));
+        await click(page.getByRole("tab", { name: /^Field investigation/ }));
         await reveal(
           page.getByRole("table", {
             name: "Verification documents by element number",

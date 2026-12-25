@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { summarize } from "../server/routes/rules.js";
 import { evaluate, RuleSet } from "../server/rules/index.js";
+import { personApproval } from "../server/rules/provenance.js";
 import { readRuleFiles } from "../server/rules/store.js";
 import type { RuleRecord } from "../server/rules/types.js";
 
@@ -50,4 +51,55 @@ test("the evaluation trace names the approver of each rule it read", () => {
     named.id,
   ]);
   assert.equal(result.trace[0].verifiedBy, approver);
+});
+
+test("a check that only software made is not an approval", () => {
+  for (const entry of [
+    "Claude, primary-text read 2026-10-13; sign-off pending",
+    "Claude Code session, 2026-12-25, for Test Approver: section read",
+    "Claude Code session for Test Approver; not human approval",
+    "Replit Agent, compared with the saved primary text for this proposal; approval remains separate",
+    "Replit Agent automated source comparison; not human approval",
+    "Claude, read 2026-10-13; to be signed off by Test Approver",
+    "Claude, read 2026-10-13; not yet approved by a person",
+    "Claude, read 2026-10-13; signed off by Claude",
+    "Codex, primary-text read 2026-10-13",
+    "  ",
+    "",
+    null,
+    undefined,
+  ]) {
+    assert.equal(personApproval(entry), null, String(entry));
+  }
+  for (const entry of [
+    approver,
+    "Test Approver, signed off 2026-10-12",
+    "Claude, primary-text read 2026-10-12; signed off by Test Approver 2026-10-12",
+    "Claude, primary-text read 2026-10-12; approved by Test Approver 2026-10-12",
+    "Claudette Approver, approved 2026-10-12",
+  ]) {
+    assert.equal(personApproval(entry), entry);
+  }
+});
+
+test("the rule list counts a rule that only software checked as having no approver", () => {
+  const [named] = twoCurrentParameters();
+  const checkedBySoftware = {
+    ...named,
+    source: {
+      ...named.source,
+      verifiedBy: "Claude, primary-text read 2026-10-13; sign-off pending",
+    },
+  };
+  const { rows, health } = summarize([checkedBySoftware], on);
+  assert.equal(rows[0].approvedBy, null);
+  assert.equal(health.noApprover, 1);
+});
+
+test("no rule file entry that says a person has not approved it counts as approved", () => {
+  for (const { file, rule } of readRuleFiles()) {
+    const entry = rule.source.verifiedBy ?? "";
+    if (/pending|not human approval|remains separate/i.test(entry))
+      assert.equal(personApproval(entry), null, `${file} ${rule.id}`);
+  }
 });

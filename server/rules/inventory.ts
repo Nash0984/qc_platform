@@ -4,11 +4,12 @@
  * @file Reconciles existing source registers with current runtime rule counts.
  * @module rules/inventory
  * @remarks
- * Data handled: source metadata and requested source-record details. Full inventories
+ * Data handled: source metadata and requested source-record details, read from the source files one at a time. Full inventories
  * stay compact; original source objects are served individually behind config:read.
  * Access: the route requires sign-in; no remote databases are connected here.
  */
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,6 +43,113 @@ export const INVENTORY_SCOPE =
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const digest = (bytes: string | Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
+const sharedNames = new Map<string, string>();
+
+/**
+ * One copy of each branch name, commit id, path and hash. The source records repeat the same few names many thousand times,
+ * and JSON.parse makes a new string each time.
+ */
+export function sharedName(name: string): string {
+  const known = sharedNames.get(name);
+  if (known !== undefined) return known;
+  sharedNames.set(name, name);
+  return name;
+}
+
+/** Below this size a file is read as one text. */
+const WHOLE_TEXT_BYTES = 1_000_000;
+
+/** The index just past the JSON value that starts at `at`. Checks nesting and quotes only; JSON.parse checks the rest. */
+function jsonValueEnd(bytes: Buffer, at: number): number {
+  let depth = 0;
+  for (let i = at; i < bytes.length; i++) {
+    const c = bytes[i];
+    if (c === 0x22) {
+      do i++;
+      while (
+        i < bytes.length &&
+        bytes[i] !== 0x22 &&
+        (bytes[i] !== 0x5c || ++i)
+      );
+      if (depth === 0) return i + 1;
+    } else if (c === 0x7b || c === 0x5b) depth++;
+    else if (c === 0x7d || c === 0x5d) {
+      if (depth === 0) return i;
+      if (--depth === 0) return i + 1;
+    } else if (depth === 0 && (c === 0x2c || c <= 0x20)) return i;
+  }
+  return bytes.length;
+}
+
+/**
+ * JSON.parse for a file's bytes, one member and one array item at a time when the file is large. The result is the same.
+ * As one text, a 25 MB file with any character outside Latin-1 takes 50 MB more while it is read. Several such reads stopped a server with 512 MB.
+ * Throws a SyntaxError when the bytes are not JSON.
+ */
+export function parseJsonBytes(bytes: Buffer): unknown {
+  const skip = (at: number) => {
+    // The four characters JSON allows between values: space, tab, new line and carriage return.
+    while (
+      bytes[at] === 0x20 ||
+      bytes[at] === 0x0a ||
+      bytes[at] === 0x0d ||
+      bytes[at] === 0x09
+    )
+      at++;
+    return at;
+  };
+  const read = (
+    at: number,
+    nested: boolean,
+  ): { value: unknown; end: number } => {
+    const open = bytes[at];
+    if (!nested || (open !== 0x7b && open !== 0x5b)) {
+      const end = jsonValueEnd(bytes, at);
+      return { value: JSON.parse(bytes.toString("utf8", at, end)), end };
+    }
+    const isArray = open === 0x5b;
+    const close = isArray ? 0x5d : 0x7d;
+    const items: unknown[] = [];
+    const members: [string, unknown][] = [];
+    let i = skip(at + 1);
+    while (bytes[i] !== close) {
+      if (items.length + members.length) {
+        if (bytes[i] !== 0x2c) throw new SyntaxError("Expected a comma");
+        i = skip(i + 1);
+      }
+      let key = "";
+      if (!isArray) {
+        const end = jsonValueEnd(bytes, i);
+        const parsed: unknown = JSON.parse(bytes.toString("utf8", i, end));
+        i = skip(end);
+        if (typeof parsed !== "string" || bytes[i] !== 0x3a)
+          throw new SyntaxError("Expected a member name and a colon");
+        key = parsed;
+        i = skip(i + 1);
+      }
+      // Members of the outer object are read item by item. Anything deeper is one text.
+      const item = read(i, !isArray);
+      if (isArray) items.push(item.value);
+      else members.push([key, item.value]);
+      i = skip(item.end);
+    }
+    return { value: isArray ? items : Object.fromEntries(members), end: i + 1 };
+  };
+  const start = skip(0);
+  if (
+    bytes.length < WHOLE_TEXT_BYTES ||
+    (bytes[start] !== 0x7b && bytes[start] !== 0x5b)
+  )
+    // The first bytes are enough to refuse a large file that is not JSON, such as a PDF.
+    return JSON.parse(
+      bytes.toString("utf8", 0, bytes[start] === 0x25 ? 16 : bytes.length),
+    );
+  const { value, end } = read(start, true);
+  if (skip(end) !== bytes.length)
+    throw new SyntaxError("Unexpected text after the JSON value");
+  return value;
+}
+
 /** Content hashes are independent of JSON object-key order, never of array order. */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
@@ -548,7 +656,7 @@ export async function collectInventorySources(
     // Parse by content, not extension. Non-JSON formats remain unreviewed;
     // CSV footers/sentinels are deliberately not counted as capability records.
     try {
-      const parsed: unknown = JSON.parse(bytes.toString("utf8"));
+      const parsed: unknown = parseJsonBytes(bytes);
       recordCount = countStructuredRecords(parsed);
       parsedSnapshots?.set(locator, parsed);
       extraction = "parsed";
@@ -722,29 +830,71 @@ const sourceFields = (
   return matches;
 };
 
-let capturedSourceDetails = new Map<string, CapturedRuleSourceDetail>();
-let capturedSourceDetailsReady = false;
-
-function rememberCapturedSourceDetails(details: CapturedRuleSourceDetail[]) {
-  capturedSourceDetails = new Map(
-    details.map((detail) => [detail.occurrenceId, detail]),
-  );
-  capturedSourceDetailsReady = true;
-}
+/** Which source file holds each captured record. The records hold about 90 MB of source text, so only their files are kept. */
+let capturedSources:
+  | {
+      root: string;
+      sourceOf: Map<string, { source: InventorySource; index: number }>;
+    }
+  | undefined;
 
 export function hasCapturedRuleSourceDetails() {
-  return capturedSourceDetailsReady;
+  return capturedSources !== undefined;
 }
 
-export function getCapturedRuleSourceDetail(occurrenceId: string) {
-  return capturedSourceDetails.get(occurrenceId) ?? null;
+/** Reads one captured record from its source file. Null when the record is unknown or its file has changed since the inventory was built. */
+export function getCapturedRuleSourceDetail(
+  occurrenceId: string,
+): CapturedRuleSourceDetail | null {
+  const found = capturedSources?.sourceOf.get(occurrenceId);
+  if (!capturedSources || !found) return null;
+  const { source, index } = found;
+  const snapshots = snapshotReader(capturedSources.root, [source]);
+  return (
+    captureLocalRuleMetadata(
+      [source],
+      [],
+      snapshots,
+      true,
+      index,
+    ).sourceDetails.find((detail) => detail.occurrenceId === occurrenceId) ??
+    null
+  );
+}
+
+/**
+ * Parses a collected source file each time it is asked for and keeps nothing, so one file at a time is in memory.
+ * All of them together took more than 500 MB and stopped a server with 512 MB.
+ * A file whose bytes no longer match the collected hash is left out, because a later version is a different source.
+ */
+function snapshotReader(
+  root: string,
+  sources: InventorySource[],
+): Pick<ReadonlyMap<string, unknown>, "get"> {
+  const parsed = new Map(
+    sources
+      .filter((source) => source.extraction === "parsed")
+      .map((source) => [source.locator, source.sha256]),
+  );
+  return {
+    get(locator) {
+      if (!parsed.has(locator)) return undefined;
+      const bytes = readFileSync(resolve(root, locator));
+      return digest(bytes) === parsed.get(locator)
+        ? parseJsonBytes(bytes)
+        : undefined;
+    },
+  };
 }
 
 /** Preserve every source occurrence, including identical and conflicting payloads. */
 export function captureLocalRuleMetadata(
   sources: InventorySource[],
   installed: RuleRecord[],
-  parsedSnapshots: ReadonlyMap<string, unknown>,
+  parsedSnapshots: Pick<ReadonlyMap<string, unknown>, "get">,
+  keepSourceDetails = true,
+  /** Read only the record at this place in its file. */
+  onlyIndex?: number,
 ) {
   const installedHashes = new Set(
     installed.map((r) => digest(canonicalJson(r))),
@@ -773,9 +923,10 @@ export function captureLocalRuleMetadata(
       interpretation: string;
     })[] = [];
   const sourceDetails: CapturedRuleSourceDetail[] = [];
+  const fieldNames = new Set<string>();
   const extractionCoverage = [];
   for (const source of sources.filter((s) => s.extraction === "parsed")) {
-    // Reuse the exact bytes hashed during collection, never a later file version.
+    // The bytes hashed during collection, never a later file version.
     const value = parsedSnapshots.get(source.locator);
     const envelope =
       value !== null && typeof value === "object" && !Array.isArray(value)
@@ -791,6 +942,7 @@ export function captureLocalRuleMetadata(
         : [];
     let projectedItems = 0;
     for (const [index, candidate] of candidates.entries()) {
+      if (onlyIndex !== undefined && index !== onlyIndex) continue;
       const wrapper =
         candidate !== null &&
         typeof candidate === "object" &&
@@ -858,6 +1010,9 @@ export function captureLocalRuleMetadata(
         interpretation:
           "Mechanically extracted rule-shaped record. No legal approval or policy completeness implied.",
       });
+      for (const field of sourceFields(candidate, /.+/))
+        fieldNames.add(field.key);
+      if (!keepSourceDetails) continue;
       sourceDetails.push({
         occurrenceId,
         sourceId: source.id,
@@ -1068,10 +1223,7 @@ export function captureLocalRuleMetadata(
       { domain: "freshness", term: source.reviewFreshness },
     );
   }
-  for (const detail of sourceDetails) {
-    for (const field of sourceFields(detail.sourceRecord, /.+/))
-      glossaryTerms.push({ domain: "field", term: field.key });
-  }
+  for (const term of fieldNames) glossaryTerms.push({ domain: "field", term });
   return {
     records,
     sourceDetails,
@@ -1089,8 +1241,18 @@ export function captureLocalRuleMetadata(
   };
 }
 
-/** Read-only reconciliation. Installed counts always come from the caller's scoped DB. */
-export async function buildRulesInventory(
+let lastInventoryBuild: Promise<unknown> = Promise.resolve();
+
+/** Read-only reconciliation. Installed counts always come from the caller's scoped DB. Builds run one at a time, because each one reads about 90 MB of source files. */
+export function buildRulesInventory(
+  ...request: Parameters<typeof buildInventoryNow>
+): ReturnType<typeof buildInventoryNow> {
+  const build = lastInventoryBuild.then(() => buildInventoryNow(...request));
+  lastInventoryBuild = build.catch(() => undefined);
+  return build;
+}
+
+async function buildInventoryNow(
   records: RuleRecord[],
   root = ROOT,
   options: {
@@ -1098,8 +1260,8 @@ export async function buildRulesInventory(
     includeSourceDetails?: boolean;
   } = {},
 ) {
-  const parsedSnapshots = new Map<string, unknown>();
-  const collected = await collectInventorySources(root, parsedSnapshots);
+  const collected = await collectInventorySources(root);
+  const parsedSnapshots = snapshotReader(root, collected);
   const { sources, captures } = linkInventoryProvenance(
     collected,
     parsedSnapshots.get(
@@ -1137,8 +1299,26 @@ export async function buildRulesInventory(
       root,
     );
   }
-  const captured = captureLocalRuleMetadata(sources, records, parsedSnapshots);
-  rememberCapturedSourceDetails(captured.sourceDetails);
+  const captured = captureLocalRuleMetadata(
+    sources,
+    records,
+    parsedSnapshots,
+    options.includeSourceDetails ?? false,
+  );
+  const sourceById = new Map(sources.map((source) => [source.id, source]));
+  capturedSources = {
+    root,
+    sourceOf: new Map(
+      captured.records.map((record) => [
+        record.occurrenceId,
+        {
+          source: sourceById.get(record.sourceId)!,
+          // "/rules/12/payload" or "/12": the first number is the record's place.
+          index: Number(/\/(\d+)/.exec(record.capturedValueJsonPointer)![1]),
+        },
+      ]),
+    ),
+  };
   const {
     sourceDetails: _sourceDetails,
     glossary,

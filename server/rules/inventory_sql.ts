@@ -77,7 +77,7 @@ const technicalReviewsSchema = z.object({
 
 export function buildSqlDefinitionGroups(
   reconciliation: ReturnType<typeof summarizeSqlReconciliation>,
-  snapshots: ReadonlyMap<string, unknown>,
+  snapshots: Pick<ReadonlyMap<string, unknown>, "get">,
 ) {
   if (!reconciliation) return [];
   if (!reconciliation.counts || reconciliation.evidenceFreshness !== "current")

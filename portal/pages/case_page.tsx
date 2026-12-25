@@ -816,7 +816,6 @@ export default function CasePage({
                   <span>{l}</span>
                   {badge && (
                     <span
-                      aria-hidden="true"
                       className={cn(
                         "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
                         badge.warn
@@ -824,7 +823,9 @@ export default function CasePage({
                           : "bg-secondary text-foreground",
                       )}
                     >
+                      <span className="sr-only">, </span>
                       {badge.count}
+                      {badge.warn && <span className="sr-only"> to do</span>}
                     </span>
                   )}
                 </TabsTrigger>

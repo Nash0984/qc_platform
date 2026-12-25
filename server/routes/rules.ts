@@ -188,12 +188,18 @@ export function registerRuleRoutes(
     return summarize(await loadRuleRecords(d.db), d.today());
   });
 
-  app.get("/api/rules/inventory", async (req) => {
+  app.get("/api/rules/inventory", async (req, reply) => {
     d.need(req);
     await d.needInventory(req);
-    return buildRulesInventory(await loadRuleRecords(d.db), undefined, {
-      inspectRuntimeEvidence: true,
-    });
+    const inventory = await buildRulesInventory(
+      await loadRuleRecords(d.db),
+      undefined,
+      { inspectRuntimeEvidence: true },
+    );
+    // About 20 MB of JSON, sent in parts so the whole text is never in memory.
+    return reply
+      .type("application/json; charset=utf-8")
+      .send(inventoryExportStream(inventory));
   });
 
   app.get("/api/rules/inventory/export", async (req, reply) => {

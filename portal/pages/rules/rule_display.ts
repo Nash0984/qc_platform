@@ -12,7 +12,10 @@
 import { fmtD, money } from "@/lib/api";
 import { jurisdictionName } from "@/lib/terms";
 import type { GoverningSource } from "../../../server/rules/governing";
-import type { RuleOrigin } from "../../../server/rules/provenance";
+import {
+  personApproval,
+  type RuleOrigin,
+} from "../../../server/rules/provenance";
 
 export interface RuleRow {
   id: string;
@@ -145,15 +148,15 @@ export const TIER: Record<
 export const approval = (
   approver?: string | null,
 ): { label: string; long: string; tone: "ok" | "warn" } =>
-  approver?.trim()
+  personApproval(approver)
     ? {
-        label: approver.trim(),
+        label: personApproval(approver)!,
         long: "Who approved this rule and when, as recorded with it",
         tone: "ok",
       }
     : {
         label: "No approver recorded",
-        long: "No person is named as having approved this rule",
+        long: "No person is recorded as having approved this rule",
         tone: "warn",
       };
 

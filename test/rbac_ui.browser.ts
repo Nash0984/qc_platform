@@ -290,17 +290,14 @@ test(
             await caseSearch.fill("990001");
             await page.getByRole("option", { name: /990001/ }).click();
             await waitForTabAddress("comp");
-            const computation = page.getByRole("tab", {
-              name: "Computation",
-              exact: true,
-            });
+            const computation = page.getByRole("tab", { name: /^Computation/ });
             await computation.waitFor();
             assert.equal(
               await computation.getAttribute("data-state"),
               "active",
             );
             await page
-              .getByRole("tab", { name: "Field investigation" })
+              .getByRole("tab", { name: /^Field investigation/ })
               .click();
             await waitForTabAddress("field");
             await page.goBack();

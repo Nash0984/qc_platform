@@ -135,6 +135,20 @@ test(
         );
       }
 
+      // A cleared case is closed for changes and shows its result.
+      await page.getByText("PRAC-2606", { exact: false }).first().click();
+      await page
+        .getByRole("heading", { name: /Practice Household F/ })
+        .waitFor({ state: "visible", timeout: 15_000 });
+      const clearedCaseText = await page.locator("main").innerText();
+      assert.match(clearedCaseText, /6\s+of\s+7\s*Cleared/);
+      assert.ok(
+        clearedCaseText.includes("Cleared. The case is closed for changes."),
+      );
+      assert.doesNotMatch(
+        clearedCaseText,
+        /Waiting for a supervisor to clear it/,
+      );
       // 3. Switch simulated role perspective in the Practice agency bar.
       const roleSelect = page.getByLabel("Simulated role perspective");
       await page.goto(`${BASE_URL}/#/cases`, { waitUntil: "networkidle" });

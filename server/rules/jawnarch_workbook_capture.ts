@@ -24,6 +24,8 @@ import {
 } from "./captured_z3.js";
 import {
   canonicalProgramOf,
+  parseJsonBytes,
+  sharedName,
   type CapturedRuleSourceDetail,
 } from "./inventory.js";
 import { currentJurisdictions } from "./jurisdictions.js";
@@ -152,12 +154,11 @@ function load(): JawnarchCapturedRule[] {
     cachedRoot === referenceDataRoot()
   )
     return cached;
-  const raw: unknown = JSON.parse(
+  const raw = parseJsonBytes(
     readFileSync(
       referenceDataPath(
         "research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json",
       ),
-      "utf8",
     ),
   );
   const parsed = workbookSchema.safeParse(raw);
@@ -174,9 +175,9 @@ function load(): JawnarchCapturedRule[] {
         sourceId: occurrence.sourceId,
         sourcePath: occurrence.sourcePath,
         sourcePointer: occurrence.sourcePointer,
-        revisions: occurrence.revisions,
-        branches: occurrence.branches,
-        sourceBodySha256: occurrence.sourceBodySha256,
+        revisions: occurrence.revisions.map(sharedName),
+        branches: occurrence.branches.map(sharedName),
+        sourceBodySha256: sharedName(occurrence.sourceBodySha256),
         recordSha256: occurrence.recordSha256,
       }),
     );

@@ -38,6 +38,7 @@ interface SourceBodyEntry {
 
 interface SourceOccurrencesIndex {
   bodies?: SourceBodyEntry[];
+  occurrences?: { path?: string; memberPath?: string; sha256: string }[];
 }
 
 const DATE_CONST_RE =
@@ -65,6 +66,18 @@ const validIsoDate = (value: string): boolean => {
 let cachedRoot: string | undefined;
 let cachedConstants: CapturedSourceConstants | undefined;
 
+/**
+ * The source files saved only as JSON or JSON lines. No line of JSON can start a TypeScript constant, so they are not opened.
+ * One of them, a workbook export, is 60 MB unzipped. Reading it added about 200 MB and could stop a server with 512 MB.
+ */
+function jsonOnlyBodies(index: SourceOccurrencesIndex): Set<string> {
+  const json = new Set<string>();
+  const other = new Set<string>();
+  for (const { path, memberPath, sha256 } of index.occurrences ?? [])
+    (/\.jsonl?$/i.test(memberPath ?? path ?? "") ? json : other).add(sha256);
+  return new Set([...json].filter((sha256) => !other.has(sha256)));
+}
+
 function readBodyText(entry: SourceBodyEntry): string | null {
   const filePath = referenceDataPath(
     `research/rules-mining/jawnarch-axioms/${entry.file}`,
@@ -89,7 +102,9 @@ function loadConstants(): CapturedSourceConstants {
     const index = JSON.parse(
       readFileSync(indexPath, "utf8"),
     ) as SourceOccurrencesIndex;
+    const jsonOnly = jsonOnlyBodies(index);
     for (const entry of index.bodies ?? []) {
+      if (jsonOnly.has(entry.sha256)) continue;
       const text = readBodyText(entry);
       if (!text) continue;
 

@@ -83,7 +83,7 @@ export function linkInventoryProvenance(
 /** SQL, parameters and decision-graph nodes are distinct assets, not extra eligibility rules. */
 export function captureSupplementalAssets(
   sources: InventorySource[],
-  snapshots: ReadonlyMap<string, unknown>,
+  snapshots: Pick<ReadonlyMap<string, unknown>, "get">,
   hash: (value: unknown) => string,
   includeCapturedValues = false,
 ) {

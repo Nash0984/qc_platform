@@ -17,15 +17,23 @@ import {
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { canonicalJson, canonicalProgramOf } from "./inventory.js";
+import {
+  canonicalJson,
+  canonicalProgramOf,
+  parseJsonBytes,
+} from "./inventory.js";
 import {
   currentJurisdictions,
   type JurisdictionTree,
 } from "./jurisdictions.js";
-import { jawnarchCapturedAxioms } from "./jawnarch_capture.js";
+import {
+  capturedRuleVersionHash,
+  jawnarchCapturedAxioms,
+  type JawnarchCapturedRule,
+} from "./jawnarch_capture.js";
+import { jawnarchWorkbookZ3Axioms } from "./jawnarch_workbook_capture.js";
 import { jawnarchAllZ3Axioms } from "./jawnarch_all_z3.js";
 import { readRuleFiles } from "./store.js";
-import { capturedRuleVersionHash } from "./jawnarch_capture.js";
 import type { RuleRecord } from "./types.js";
 import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
@@ -94,9 +102,7 @@ let cached:
   | undefined;
 
 function readSourceSet(relativePath: string) {
-  const raw: unknown = JSON.parse(
-    readFileSync(referenceDataPath(relativePath), "utf8"),
-  );
+  const raw = parseJsonBytes(readFileSync(referenceDataPath(relativePath)));
   const parsed = sourceSetSchema.safeParse(raw);
   if (!parsed.success)
     throw new Error(
@@ -105,6 +111,24 @@ function readSourceSet(relativePath: string) {
         .join(", ")}`,
     );
   return parsed.data;
+}
+
+/** The four totals of the source file list. The list itself is 13 MB, so it is dropped when this returns. */
+function readCaptureCounts() {
+  const files = JSON.parse(
+    readFileSync(
+      referenceDataPath(
+        "research/rules-mining/jawnarch-axioms/source-occurrences.json",
+      ),
+      "utf8",
+    ),
+  ) as Record<string, unknown>;
+  return {
+    branchCount: Number(files.branchCount ?? 0),
+    revisionCount: Number(files.revisionCount ?? 0),
+    sourceFileOccurrences: Number(files.occurrenceCount ?? 0),
+    distinctSourceFileBodies: Number(files.distinctBodyCount ?? 0),
+  };
 }
 
 function text(value: unknown): string | null {
@@ -170,27 +194,16 @@ function signature(row: CapturedSourceRow): string {
 
 function loadSourceCoverage(): NonNullable<typeof cached> {
   if (cached && cachedRoot === referenceDataRoot()) return cached;
+  // The registry and the Z3 workbook are 35 MB together. Their prepared rules are already in memory with each source record, so neither file is read again here.
   const registry = jawnarchCapturedAxioms();
-  const registrySource = readSourceSet(
-    "research/rules-mining/jawnarch-axioms/registry-rules.json",
-  );
-  const workbookZ3 = readSourceSet(
-    "research/rules-mining/jawnarch-axioms/workbook-z3-axioms-ae6da139aef0.json",
-  );
+  const workbookZ3 = jawnarchWorkbookZ3Axioms();
+  const captureCounts = readCaptureCounts();
   const ontology = readSourceSet(
     "research/rules-mining/jawnarch-axioms/ontology-rules.json",
   );
   const workbookOntology = readSourceSet(
     "research/rules-mining/jawnarch-axioms/workbook-ontology-axioms-ae6da139aef0.json",
   );
-  const captureFiles = JSON.parse(
-    readFileSync(
-      referenceDataPath(
-        "research/rules-mining/jawnarch-axioms/source-occurrences.json",
-      ),
-      "utf8",
-    ),
-  ) as Record<string, unknown>;
   const readiness = new Map<string, boolean>();
   for (const rule of jawnarchAllZ3Axioms().rules) {
     readiness.set(rule.versionSha256, rule.proposal.available);
@@ -209,42 +222,33 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
       }
     }
   }
-  const registryRows: CapturedSourceRow[] = registrySource.rules.map((row) => {
-    const payload = row.payload;
-    const sourceKey = row.sourceKey;
+  const z3Row = (
+    family: "registry_z3" | "workbook_z3",
+    rule: JawnarchCapturedRule,
+  ): CapturedSourceRow => {
+    const payload = JSON.parse(rule.sourceRecordJson ?? "{}") as Record<
+      string,
+      unknown
+    >;
     const code = text(payload.programCode);
-    const jurisdiction = text(payload.jurisdictionCode)?.toUpperCase() ?? null;
+    const jurisdiction = text(payload.jurisdictionCode);
     return {
-      family: "registry_z3",
-      sourceKey,
+      family,
+      sourceKey: rule.sourceKey,
       id: text(payload.id),
       program: code ? canonicalProgramOf(code).canonicalProgram : null,
       sourceProgram: code,
-      jurisdiction,
-      sourceJurisdiction: text(payload.jurisdictionCode),
+      jurisdiction: jurisdiction?.toUpperCase() ?? null,
+      sourceJurisdiction: jurisdiction,
       effectiveFrom: date(payload.effectiveDate),
       effectiveTo: date(payload.expirationDate),
       logic: text(payload.z3Logic),
-      versionSha256: capturedRuleVersionHash(payload),
-      ready: readiness.get(capturedRuleVersionHash(payload)) ?? false,
+      versionSha256: rule.versionSha256,
+      ready: readiness.get(rule.versionSha256) ?? false,
     };
-  });
-  const z3Rows: CapturedSourceRow[] = workbookZ3.rules.map((rule) => ({
-    family: "workbook_z3",
-    sourceKey: rule.sourceKey,
-    id: text(rule.payload.id),
-    program: text(rule.payload.programCode)
-      ? canonicalProgramOf(text(rule.payload.programCode)!).canonicalProgram
-      : null,
-    sourceProgram: text(rule.payload.programCode),
-    jurisdiction: text(rule.payload.jurisdictionCode)?.toUpperCase() ?? null,
-    sourceJurisdiction: text(rule.payload.jurisdictionCode),
-    effectiveFrom: date(rule.payload.effectiveDate),
-    effectiveTo: date(rule.payload.expirationDate),
-    logic: text(rule.payload.z3Logic),
-    versionSha256: capturedRuleVersionHash(rule.payload),
-    ready: readiness.get(capturedRuleVersionHash(rule.payload)) ?? false,
-  }));
+  };
+  const registryRows = registry.rules.map((rule) => z3Row("registry_z3", rule));
+  const z3Rows = workbookZ3.map((rule) => z3Row("workbook_z3", rule));
   const ontologyRows: CapturedSourceRow[] = ontology.rules.map((rule) => ({
     family: "ontology",
     sourceKey: rule.sourceKey,
@@ -334,8 +338,8 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
   const familyStats = [
     {
       id: "source_files" as const,
-      records: Number(captureFiles.occurrenceCount ?? 0),
-      occurrences: Number(captureFiles.occurrenceCount ?? 0),
+      records: captureCounts.sourceFileOccurrences,
+      occurrences: captureCounts.sourceFileOccurrences,
     },
     {
       id: "registry_z3" as const,
@@ -344,9 +348,9 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
     },
     {
       id: "workbook_z3" as const,
-      records: workbookZ3.rules.length,
-      occurrences: workbookZ3.rules.reduce(
-        (count, rule) => count + (rule.sourceOccurrences?.length ?? 0),
+      records: workbookZ3.length,
+      occurrences: workbookZ3.reduce(
+        (count, rule) => count + rule.sourceOccurrenceCount,
         0,
       ),
     },
@@ -376,12 +380,7 @@ function loadSourceCoverage(): NonNullable<typeof cached> {
   ];
   cachedRoot = referenceDataRoot();
   cached = {
-    capture: {
-      branchCount: Number(captureFiles.branchCount ?? 0),
-      revisionCount: Number(captureFiles.revisionCount ?? 0),
-      sourceFileOccurrences: Number(captureFiles.occurrenceCount ?? 0),
-      distinctSourceFileBodies: Number(captureFiles.distinctBodyCount ?? 0),
-    },
+    capture: captureCounts,
     families: familyStats,
     relations: {
       workbookZ3NormalizedApplicabilityMatches: overlaps(

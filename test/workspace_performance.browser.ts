@@ -469,11 +469,9 @@ test(
               assert.equal(await search.inputValue(), "styles");
               await search.clear();
             } else if (path.startsWith("/case/")) {
+              await page.getByRole("tab", { name: /^Computation/ }).waitFor();
               await page
-                .getByRole("tab", { name: "Computation", exact: true })
-                .waitFor();
-              await page
-                .getByRole("tab", { name: "Field investigation", exact: true })
+                .getByRole("tab", { name: /^Field investigation/ })
                 .click();
               await page.waitForURL((url) => url.hash.endsWith("?tab=field"));
             }
@@ -550,19 +548,17 @@ test(
       await page.goto(caseAddress);
       assert.equal(
         await page
-          .getByRole("tab", { name: "Computation", exact: true })
+          .getByRole("tab", { name: /^Computation/ })
           .getAttribute("data-state"),
         "active",
       );
-      await page
-        .getByRole("tab", { name: "Field investigation", exact: true })
-        .click();
+      await page.getByRole("tab", { name: /^Field investigation/ }).click();
       await page.waitForURL((url) => url.hash.endsWith("?tab=field"));
       await page.goBack();
       await page.waitForURL((url) => url.hash.endsWith("?tab=comp"));
       assert.equal(
         await page
-          .getByRole("tab", { name: "Computation", exact: true })
+          .getByRole("tab", { name: /^Computation/ })
           .getAttribute("data-state"),
         "active",
       );

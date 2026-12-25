@@ -288,6 +288,59 @@ test("JPEG pictures are measured, not guessed: blank and blurry are flagged, a s
       },
     ],
   );
+  // A phone picture carries a small preview with an end marker of its own, so a marker inside the file does not prove the file is whole.
+  const preview = Buffer.concat([
+    Buffer.from([0xff, 0xe1, 0, 14]),
+    Buffer.from("Exif\0\0"),
+    Buffer.from([0xff, 0xd8, 0, 0, 0xff, 0xd9]),
+  ]);
+  const phone = Buffer.concat([
+    crisp.subarray(0, 2),
+    preview,
+    crisp.subarray(2),
+  ]);
+  assert.deepEqual(await codes(phone, "image/jpeg"), []);
+  assert.deepEqual(
+    await codes(phone.subarray(0, phone.length >> 1), "image/jpeg"),
+    ["damaged"],
+  );
+  // Bytes after the end marker are common and harmless.
+  assert.deepEqual(
+    await codes(Buffer.concat([crisp, Buffer.from("extra")]), "image/jpeg"),
+    [],
+  );
+  // Stray bytes between segments do not stop a decoder, so they are not damage.
+  const scan = crisp.indexOf(Buffer.from([0xff, 0xda]));
+  for (const stray of [[0x00], [0xff, 0x00], [0xff]])
+    assert.deepEqual(
+      await codes(
+        Buffer.concat([
+          crisp.subarray(0, scan),
+          Buffer.from(stray),
+          crisp.subarray(scan),
+        ]),
+        "image/jpeg",
+      ),
+      [],
+    );
+  // Damage that breaks the segment list is caught at each place it can break.
+  for (const [name, broken] of [
+    ["a segment without its marker", [0xff, 0xd8, 0x00, 0x00, 0xff, 0xd9]],
+    [
+      "a restart marker outside picture data",
+      [0xff, 0xd8, 0xff, 0xd0, 0xff, 0xd9],
+    ],
+    ["a segment with no length", [0xff, 0xd8, 0xff, 0xff, 0xe0]],
+    ["a length too short", [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x01, 0xff, 0xd9]],
+  ] as const)
+    assert.deepEqual(
+      await codes(
+        Buffer.concat([Buffer.from(broken), crisp.subarray(2)]),
+        "image/jpeg",
+      ),
+      ["damaged"],
+      name,
+    );
   assert.deepEqual(
     await screenFile(Buffer.from("not a picture"), "image/jpeg", CTX),
     [
