@@ -473,7 +473,7 @@ test("reminders: the send timer skips its tick while the last send run is still 
   const settle = () => new Promise((r) => setImmediate(r));
   // The wait is by the clock, because the lease query takes longer on a busy machine.
   const until = async (done: () => boolean, step = () => {}) => {
-    for (const end = Date.now() + 10_000; !done() && Date.now() < end; ) {
+    for (const end = Date.now() + 10_000; !done() && Date.now() < end;) {
       step();
       await settle();
     }
