@@ -23,8 +23,8 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 ## Git
 
-- The merge gate is `npm run verify` on the pull request's head commit.
-- GitHub Actions, Semaphore CI, and CircleCI configurations have been retired. Do not add a CI provider without an explicit owner decision.
+- The merge gate is `npm run verify` on the pull request's head commit. GitHub Actions runs it on every pull request (`.github/workflows/verify.yml`, owner decision 2026-12-25). Merge only when its `verify` check passes. When GitHub cannot start the run, run `npm run verify` in the session.
+- Semaphore CI and CircleCI configurations have been retired. Do not add another CI provider or a paid service without an explicit owner decision.
 - Commits do not run a local Git hook. Run `npm run verify` before opening a pull request.
 
 ## Skills for development tasks
