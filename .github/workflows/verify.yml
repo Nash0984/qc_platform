@@ -5,7 +5,8 @@ name: verify
 
 # Runs npm run verify on every pull request, split the way scripts/verify.sh allows: one job runs every
 # step but the tests, four jobs each run one part of the tests on Postgres with coverage, and the
-# last job checks the coverage of changed lines. Owner decision 2026-12-25.
+# last job checks the coverage of changed lines. Two more jobs run the browser tests when a change can
+# alter a screen or who may open it. Owner decision 2026-12-25.
 # The repository is private, so runs use the account's included GitHub Actions minutes, about 80 a run.
 # To save them, a draft pull request does not run the checks, and a newer push cancels the older run.
 # Marking a draft ready for review starts them.
@@ -124,13 +125,57 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # The browser tests open the web app in Chromium. They run when a change can alter a screen or who may open it.
+  changes:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      screens: ${{ steps.diff.outputs.screens }}
+    steps:
+      - *checkout
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          files="$(git diff --name-only "$BASE...HEAD")"
+          screens=false
+          if grep -qE '^(portal/|server/policy/|server/domain/page_registry\.ts|settings/policy/|test/.*browser|test/support\.ts|scripts/browser_tests\.sh|\.github/workflows/verify\.yml)' <<<"$files"; then screens=true; fi
+          echo "screens=$screens" | tee -a "$GITHUB_OUTPUT"
+
+  browser:
+    needs: changes
+    if: ${{ needs.changes.outputs.screens == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - *checkout
+      - *node
+      - *package-managers
+      - *packages
+      - name: OCR and PDF packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa
+      - name: Chromium
+        run: npx --no-install playwright-core install --with-deps chromium
+      # Left out to save minutes: the two longest files (every role on every page, and the accessibility scan), the video files and the speed tests.
+      - name: Browser tests, part ${{ matrix.part }} of 2
+        run: |
+          mapfile -t files < <(find test -maxdepth 1 -name '*.browser.ts' | grep -vE '/(rbac_ui|accessibility|platform_video_[a-z]+|workspace_performance|pdf_preview_performance)\.' | sort)
+          bash scripts/browser_tests.sh "--test-shard=${{ matrix.part }}/2" "${files[@]}"
+
   # The one check a merge waits for. It runs even when a job before it failed, because GitHub counts
   # a skipped job as passed, and then fails unless every job passed.
   # A draft gets another name, because a skipped "verify" would let the draft's commit merge once it is marked ready.
   verify:
     name: ${{ github.event.pull_request.draft && 'draft, not checked' || 'verify' }}
     if: ${{ always() && !github.event.pull_request.draft }}
-    needs: [checks, tests]
+    needs: [checks, tests, changes, browser]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -138,9 +183,14 @@ jobs:
         env:
           CHECKS: ${{ needs.checks.result }}
           TESTS: ${{ needs.tests.result }}
+          CHANGES: ${{ needs.changes.result }}
+          BROWSER: ${{ needs.browser.result }}
+          SCREENS: ${{ needs.changes.outputs.screens }}
         run: |
-          echo "checks: $CHECKS, tests: $TESTS"
-          [ "$CHECKS" = success ] && [ "$TESTS" = success ]
+          echo "checks: $CHECKS, tests: $TESTS, changes: $CHANGES, browser: $BROWSER"
+          [ "$CHECKS" = success ] && [ "$TESTS" = success ] && [ "$CHANGES" = success ]
+          # Only a change that touches no screen may skip the browser tests.
+          [ "$BROWSER" = success ] || { [ "$BROWSER" = skipped ] && [ "$SCREENS" = false ]; }
       - *checkout
       - *node
       - *package-managers
