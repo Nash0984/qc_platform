@@ -27,10 +27,7 @@
       "portal/components/app/case_documents.tsx",
       "portal/components/app/review_results.tsx"
     ],
-    "02-rule-check": [
-      "portal/pages/home.tsx",
-      "portal/pages/manual.tsx"
-    ],
+    "02-rule-check": ["portal/pages/home.tsx", "portal/pages/manual.tsx"],
     "03-supervisory-clearance": [
       "portal/pages/home.tsx",
       "portal/pages/cases.tsx",
