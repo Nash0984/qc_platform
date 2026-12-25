@@ -23,7 +23,7 @@ import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 import { installEligibilityExample } from "./case_eligibility_fixture.js";
 import { createTestActor } from "./actor_fixture.js";
 
-test("trainer manual access hides controls the server will refuse", async () => {
+test("a trainer, whom the manual service refuses, gets a plain notice and no menu link", async () => {
   assert.ok(
     [
       "DATABASE_URL",
@@ -94,41 +94,30 @@ test("trainer manual access hides controls the server will refuse", async () => 
       return response.ok && session.stage === "full";
     });
     await page.goto(`${BASE_URL}/#/manual?tab=flags`);
-    try {
-      await page
-        .getByRole("heading", { name: "Living policy manual" })
-        .waitFor();
-    } catch (cause) {
-      const body = await page
-        .locator("body")
-        .innerText()
-        .catch(() => "");
-      throw new Error(
-        `Trainer manual route did not load at ${page.url()}: ${body.slice(0, 1200)}`,
-        { cause },
-      );
-    }
-    await page.getByLabel("Your question", { exact: true }).waitFor();
-    assert.equal(
-      await page
-        .getByRole("tab", { name: "Read and ask" })
-        .getAttribute("data-state"),
-      "active",
-      "a direct link to the restricted review tab returns to the allowed tab",
-    );
-    assert.equal(
-      await page.getByRole("tab", { name: "Flags and changes" }).count(),
-      0,
-      "the trainer does not see the manual review queue",
-    );
-    assert.equal(
-      await page.getByRole("button", { name: "Open policy reader" }).count(),
-      0,
-      "the trainer does not see the restricted policy reader",
-    );
+    // The page list leaves the manual out for anyone the manual service refuses (server/policy/permission_sets.ts).
     await page
-      .getByText("Reading loaded manual editions requires", { exact: false })
+      .getByRole("heading", { name: "You don’t have access to this page" })
       .waitFor();
+    assert.equal(
+      await page.getByLabel("Your question", { exact: true }).count(),
+      0,
+      "the trainer does not see the manual's question box",
+    );
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page
+      .getByRole("dialog")
+      .getByText("Training")
+      .first()
+      .waitFor({ state: "attached" });
+    assert.equal(
+      await page
+        .getByRole("dialog")
+        .getByText("Living policy manual", { exact: true })
+        .count(),
+      0,
+      "the menu does not offer the trainer the manual",
+    );
+    await page.keyboard.press("Escape");
     assert.deepEqual(deniedRequests, []);
     assert.deepEqual(pageErrors, []);
     assert.equal(
@@ -136,7 +125,7 @@ test("trainer manual access hides controls the server will refuse", async () => 
         "document.documentElement.scrollWidth <= window.innerWidth",
       ),
       true,
-      "the restricted manual view fits a phone screen",
+      "the notice fits a phone screen",
     );
     await context.close();
   } finally {
