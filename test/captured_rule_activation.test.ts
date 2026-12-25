@@ -259,8 +259,12 @@ test("the explicit installer persists every compilable version, activates unoppo
     assert.ok(
       new Set(ready.map((rule) => rule.canonicalJurisdiction)).size > 10,
     );
-    const activate = (captureId: string) =>
-      e.call(
+    // A confirmed sign-in lasts 5 minutes and the loops below can take longer on a slow machine, so the owner confirms again on the way.
+    let activations = 0;
+    const activate = async (captureId: string) => {
+      if (++activations % 50 === 0)
+        assert.equal(await e.stepUp(ownerAccount.email, owner), 200);
+      return e.call(
         owner,
         "POST",
         `/api/rule-changes/captured/${captureId}/activate`,
@@ -269,6 +273,7 @@ test("the explicit installer persists every compilable version, activates unoppo
             "Owner approved incorporation of all captured program and jurisdiction rules",
         },
       );
+    };
     const previouslySupported = pkg.rules.filter((rule) => {
       const sourceRecord = rule.origin?.sourceRecordJson;
       return (
