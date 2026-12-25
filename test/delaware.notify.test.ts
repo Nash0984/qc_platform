@@ -471,8 +471,12 @@ test("reminders: the send timer skips its tick while the last send run is still 
   );
   // A tick first takes the job lease in the database, so a run starts after that query, not inside the tick.
   const settle = () => new Promise((r) => setImmediate(r));
-  const until = async (done: () => boolean) => {
-    for (let i = 0; i < 200 && !done(); i++) await settle();
+  // The wait is by the clock, because the lease query takes longer on a busy machine.
+  const until = async (done: () => boolean, step = () => {}) => {
+    for (const end = Date.now() + 10_000; !done() && Date.now() < end; ) {
+      step();
+      await settle();
+    }
   };
   t.mock.timers.tick(60_000);
   await until(() => calls === 1);
@@ -481,11 +485,10 @@ test("reminders: the send timer skips its tick while the last send run is still 
   for (let i = 0; i < 20; i++) await settle();
   assert.equal(calls, 1, "no second run while the first is still sending");
   finish();
-  for (let i = 0; i < 200 && calls < 2; i++) {
-    await settle();
-    t.mock.timers.tick(60_000);
-  }
-  await until(() => calls === 2);
+  await until(
+    () => calls === 2,
+    () => t.mock.timers.tick(60_000),
+  );
   assert.equal(calls, 2, "the next tick after the run ends starts a new run");
   for (const h of hooks) await h();
 });
