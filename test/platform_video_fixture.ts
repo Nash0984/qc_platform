@@ -10,6 +10,9 @@
  * Access: test-only fixture; every action goes through the same permission checks as the application.
  */
 import assert from "node:assert/strict";
+import { payImage } from "./case_evidence_fixture.js";
+import { DocumentService } from "../server/domain/documents/service.js";
+import type { DocumentScanner } from "../server/domain/documents/virus_scan.js";
 import { apiEnv, calc, testParams, toDollars } from "./support.js";
 import { installRuleFixture } from "./rule_fixture.js";
 import { randomPassword } from "./actor_fixture.js";
@@ -76,6 +79,13 @@ const MORE: [string, number, number, number, number][] = [
   ["2026-11", 3, 150000, 100000, 150000],
 ];
 
+/** The fixture's sample images are checked in with the tests, so the scan passes them. */
+const cleanScanner: DocumentScanner = {
+  id: "recording-fixture",
+  scan: () => Promise.resolve({ outcome: "clean" }),
+  poll: () => Promise.resolve({ outcome: "clean" }),
+};
+
 export async function recordingFixture() {
   const e = await apiEnv(
     (cfg) => {
@@ -85,7 +95,7 @@ export async function recordingFixture() {
       cfg.brand.agency = "Demonstration Department of Human Services";
       cfg.brand.jurisdictionName = "Demonstration Jurisdiction";
     },
-    undefined,
+    cleanScanner,
     "demo",
   );
   await installRuleFixture(
@@ -239,6 +249,27 @@ export async function recordingFixture() {
   g = await e.svc.get(reviewer, d);
   await e.svc.advance(reviewer, d, g.summary.version);
 
+  // The app marks an item Filed only when a document is on the case, so attach Dana's three.
+  const documents = new DocumentService(
+    e.db,
+    e.cfg,
+    e.audit,
+    () => todayYmd(e.cfg.accountManagement.workHours.timeZone),
+    cleanScanner,
+  );
+  for (const [title, fileName] of [
+    ["Lease", "lease.png"],
+    ["Rent receipt, October 2026", "rent-receipt.png"],
+    ["Pay stubs, October 2026", "pay-stubs.png"],
+  ])
+    await documents.upload(reviewer, d, {
+      docType: "OTHER",
+      title,
+      fileName,
+      mediaType: "image/png",
+      contentBase64: payImage().toString("base64"),
+    });
+
   // The reviewer's other paperwork on Household D is done, so clip 1 shows only the rent, the narrative and the send.
   g = await e.svc.get(reviewer, d);
   await e.svc.update(
@@ -247,7 +278,11 @@ export async function recordingFixture() {
     {
       narrF:
         "Reviewed the lease, the rent receipt and the pay stubs for October 2026.",
-      docs: g.data.docs.map((doc) => ({ ...doc, st: "Filed" as const })),
+      // Shelter (element 363) stays open, so Dana files the rent receipt on camera in clip 1.
+      docs: g.data.docs.map((doc) => ({
+        ...doc,
+        st: doc.elem === 363 ? ("Requested" as const) : ("Filed" as const),
+      })),
     },
     g.summary.version,
   );

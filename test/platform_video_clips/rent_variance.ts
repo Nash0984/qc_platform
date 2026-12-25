@@ -106,6 +106,25 @@ export const rentVariance: ClipData = {
       },
     },
     {
+      title: "Dana files the rent receipt",
+      detail: "The receipt is on the case, so shelter verification is filed.",
+      before: async ({ page, click, reveal }) => {
+        await click(page.getByRole("tab", { name: "Field investigation" }));
+        await reveal(
+          page.getByRole("table", {
+            name: "Verification documents by element number",
+          }),
+        );
+      },
+      shows: (page) =>
+        page.getByRole("combobox", { name: "Shelter verification" }),
+      during: async ({ page }) => {
+        await page
+          .getByRole("combobox", { name: "Shelter verification" })
+          .selectOption("Filed");
+      },
+    },
+    {
       title: "Dana writes what was found",
       detail: "The narrative says what was checked and what differs.",
       before: async ({ page, click }) => {

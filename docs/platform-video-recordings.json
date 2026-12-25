@@ -2,7 +2,7 @@
   "note": "Written by npm run videos:render-platform. recordedFrom is the commit the clip was recorded from.",
   "clips": {
     "01-rent-variance": {
-      "recordedFrom": "4b4ffdf7a93bf4f6054d0d92e23b9483d3e9c28a",
+      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
@@ -69,7 +69,7 @@
       }
     },
     "02-rule-check": {
-      "recordedFrom": "8d47e216cb1005e60d3cdf48af1cf419777abb2a",
+      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
@@ -121,7 +121,7 @@
       }
     },
     "03-supervisory-clearance": {
-      "recordedFrom": "4b4ffdf7a93bf4f6054d0d92e23b9483d3e9c28a",
+      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
@@ -187,7 +187,7 @@
       }
     },
     "04-monthly-rate": {
-      "recordedFrom": "4b4ffdf7a93bf4f6054d0d92e23b9483d3e9c28a",
+      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
@@ -239,7 +239,7 @@
       }
     },
     "05-error-actions": {
-      "recordedFrom": "4b4ffdf7a93bf4f6054d0d92e23b9483d3e9c28a",
+      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
@@ -292,7 +292,7 @@
       }
     },
     "06-reviewer-access": {
-      "recordedFrom": "8d47e216cb1005e60d3cdf48af1cf419777abb2a",
+      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
