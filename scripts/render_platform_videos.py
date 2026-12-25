@@ -202,7 +202,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         ";".join(filter(None, [video_graph, audio_graph])),
         "-map",
         "[video]",
-        *(["-map", "[voice]", "-c:a", "aac", "-b:a", "128k"] if audio_graph else []),
+        *(
+            ["-map", "[voice]", "-c:a", "aac", "-b:a", "128k"]
+            if audio_graph
+            else []
+        ),
         "-t",
         f"{total:.3f}",
         "-c:v",
