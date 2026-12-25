@@ -859,6 +859,10 @@ function Section({
           Copy section link
         </Button>
       </div>
+      <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
+        Laws and yearly dollar amounts can change before this text does. Check
+        what is in force today before you use a figure.
+      </p>
       <div
         className={`pm-section-source-text mt-4 whitespace-pre-line text-base leading-8 text-foreground ${
           wideText ? "max-w-none" : "max-w-3xl"

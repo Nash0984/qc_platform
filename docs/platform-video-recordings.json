@@ -2,7 +2,7 @@
   "note": "Written by npm run videos:render-platform. recordedFrom is the commit the clip was recorded from.",
   "clips": {
     "01-rent-variance": {
-      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
+      "recordedFrom": "3f3ec309335affe8f279c2ba5a82c1d375f8cbe0",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
@@ -69,7 +69,7 @@
       }
     },
     "02-rule-check": {
-      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
+      "recordedFrom": "3f3ec309335affe8f279c2ba5a82c1d375f8cbe0",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
@@ -115,13 +115,13 @@
         "portal/lib/utils.ts": "fabdc443160a61ce06ac5027c216cae59118e21caf73ccb019b290320441db46",
         "portal/main.tsx": "c4ea984687debd820713c2ba120b6f549d3b761637d450b882f5c196769bb809",
         "portal/pages/home.tsx": "14b99675cbc500b656d5a343f067fec246e93f6b7d4eb66a8530a195765cfb0f",
-        "portal/pages/manual.tsx": "fb902d0d990ed1efd06069871c3c3986f9fd1bb84dbfff6f34b65356bfa7d6e3",
+        "portal/pages/manual.tsx": "21c19596b1576ae964ac5f0c5c36e44e23eb63bff9545c458ece5967ec51863e",
         "portal/uswds-components.scss": "ecc51f6cdfdb79d7583c78dc14e6e9d44020e91ac07cf703a00d26c195f1aeb8",
         "portal/uswds.scss": "57c476b4ad4f88e1442863c076d444b0d1923349e13a12811c0e6bab2c8e3dea"
       }
     },
     "03-supervisory-clearance": {
-      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
+      "recordedFrom": "3f3ec309335affe8f279c2ba5a82c1d375f8cbe0",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
@@ -187,7 +187,7 @@
       }
     },
     "04-monthly-rate": {
-      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
+      "recordedFrom": "3f3ec309335affe8f279c2ba5a82c1d375f8cbe0",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
@@ -239,7 +239,7 @@
       }
     },
     "05-error-actions": {
-      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
+      "recordedFrom": "3f3ec309335affe8f279c2ba5a82c1d375f8cbe0",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
@@ -292,7 +292,7 @@
       }
     },
     "06-reviewer-access": {
-      "recordedFrom": "7e3a98ba731ecf44e9b521bfdebd7eba6ce9b507",
+      "recordedFrom": "3f3ec309335affe8f279c2ba5a82c1d375f8cbe0",
       "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
