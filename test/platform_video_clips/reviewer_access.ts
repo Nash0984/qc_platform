@@ -27,11 +27,12 @@ export const reviewerAccess: ClipData = {
     {
       title: "Find the new hire",
       detail: "Jordan Avery has an account and no role yet.",
-      before: async ({ menu }) => menu("accounts"),
-      shows: (page) => page.getByLabel(/Find an account/),
-      during: async ({ page, type }) => {
+      before: async ({ page, menu, type }) => {
+        await menu("accounts");
         await type(page.getByLabel(/Find an account/), "Jordan");
       },
+      shows: (page) =>
+        page.getByRole("button", { name: `Change role or grade for ${hire}` }),
     },
     {
       title: "Choose the QC reviewer role",
