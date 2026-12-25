@@ -31,12 +31,11 @@ jobs:
           node-version-file: .nvmrc
           # The cache step runs the runner's own npm in the repository, which devEngines refuses.
           package-manager-cache: false
-      # Runs outside the repository for the same reason.
+      # Runs outside the repository for the same reason. npm is the one that comes with the pinned Node.
       - &package-managers
-        name: npm and pnpm at the pinned versions
+        name: pnpm at the pinned version
         working-directory: ${{ runner.temp }}
         run: |
-          npm install -g "npm@$(node -p 'require(process.env.GITHUB_WORKSPACE + "/package.json").devEngines.packageManager.version')"
           npm install -g "pnpm@$(node -p 'require(process.env.GITHUB_WORKSPACE + "/portal/package.json").packageManager.split("@")[1]')"
       - &packages
         name: Packages
