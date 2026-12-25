@@ -4,12 +4,14 @@
 name: verify
 
 # Runs npm run verify on every pull request, split the way scripts/verify.sh allows: one job runs every
-# step but the tests, three jobs each run one part of the tests on Postgres with coverage, and the
+# step but the tests, four jobs each run one part of the tests on Postgres with coverage, and the
 # last job checks the coverage of changed lines. Owner decision 2026-12-25.
-# The repository is private, so runs use the account's included GitHub Actions minutes. Only pull
-# requests start a run, and a newer push cancels the older run.
+# The repository is private, so runs use the account's included GitHub Actions minutes, about 80 a run.
+# To save them, a draft pull request does not run the checks, and a newer push cancels the older run.
+# Marking a draft ready for review starts them.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -20,6 +22,7 @@ concurrency:
 
 jobs:
   checks:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -54,12 +57,13 @@ jobs:
         run: npm run verify -- checks
 
   tests:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     services:
       postgres:
         image: pgvector/pgvector:0.8.7-pg18-bookworm@sha256:c29f30688a9ad961691bdf0ec1650717cc132a5814619d80f80463d6e4c42e47
@@ -81,14 +85,16 @@ jobs:
       - *packages
       # test/headers.test.ts runs reuse lint.
       - *python-tools
-      - name: OCR and PDF tools
+      # test/hosted_postgres_setup.test.ts starts its own server from the runner's Postgres, which comes without pgvector.
+      - name: OCR, PDF and pgvector packages
         run: |
+          pg_major="$(pg_config --version | grep -oE '[0-9]+' | head -1)"
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa
+          sudo apt-get install -y -qq --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa "postgresql-${pg_major}-pgvector"
       - name: Chromium for the letter PDF tests
         run: npx --no-install playwright-core install --with-deps chromium
-      - name: npm run verify -- tests ${{ matrix.part }}/3
-        run: npm run verify -- tests "${{ matrix.part }}/3" "coverage/part-${{ matrix.part }}.lcov"
+      - name: npm run verify -- tests ${{ matrix.part }}/4
+        run: npm run verify -- tests "${{ matrix.part }}/4" "coverage/part-${{ matrix.part }}.lcov"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-part-${{ matrix.part }}
@@ -99,7 +105,7 @@ jobs:
   # The one check a merge waits for. It runs even when a job before it failed, because GitHub counts
   # a skipped job as passed, and then fails unless every job passed.
   verify:
-    if: always()
+    if: ${{ always() && !github.event.pull_request.draft }}
     needs: [checks, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -122,4 +128,4 @@ jobs:
           merge-multiple: true
       # The same limit as the coverage-check step in scripts/verify.sh. A line counts as covered when any part covers it.
       - name: Changed-line coverage
-        run: diff-cover coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov --compare-branch=origin/main --fail-under=90
+        run: diff-cover coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov coverage/part-4.lcov --compare-branch=origin/main --fail-under=90

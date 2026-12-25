@@ -163,14 +163,14 @@ if [[ "$part" = checks ]]; then
   exit 0
 fi
 # Limit for the test step, about 25 percent above the measured time: a full run takes 567 s on a Postgres server (TEST_DATABASE_URL set, 720 s) and 992 s on the embedded database (1240 s).
-# One part of 3 on a Postgres server took at most 369 s on a prior CI run, so a part gets 460 s. With the coverage report it took 445 s, so a part with coverage gets 560 s, about 25 percent over. A part on the embedded database is not measured and keeps the full-run limit.
+# One part of 3 on a Postgres server took at most 369 s on a prior CI run, so a part gets 460 s. With the coverage report it took 445 s, so a part with coverage gets 1800 s: GitHub's runners for private repositories have 2 CPUs, and a part of 3 did not finish in 560 s there (2026-12-25). A part on the embedded database is not measured and keeps the full-run limit.
 # A full run now writes coverage (about 25 percent slower: 445 s against 367 s for one part with and without it), so its limits are 2110 s on the embedded database (1689 s measured on 4 CPUs, 2026-12-25) and 900 s on a Postgres server.
 tests_secs=1240
 [[ -n "${TEST_DATABASE_URL:-}" ]] && tests_secs=720
 [[ "$part" = all ]] && tests_secs=2110
 [[ "$part" = all ]] && [[ -n "${TEST_DATABASE_URL:-}" ]] && tests_secs=900
 [[ -n "${TEST_DATABASE_URL:-}" ]] && [[ -n "$shard" ]] && tests_secs=460
-[[ -n "${TEST_DATABASE_URL:-}" ]] && [[ -n "$shard" ]] && [[ -n "$coverage_file" ]] && tests_secs=560
+[[ -n "${TEST_DATABASE_URL:-}" ]] && [[ -n "$shard" ]] && [[ -n "$coverage_file" ]] && tests_secs=1800
 # The counts below are read from TAP output. Node 23 and later print the spec format by default, also when stdout is not a terminal, so ask for TAP on stdout.
 # A --test-reporter already in NODE_OPTIONS is removed first: Node needs one destination per reporter.
 node_options=$(printf '%s' "${NODE_OPTIONS:-}" | sed -E 's/--test-reporter(-destination)?(=| )[^ ]+//g')
