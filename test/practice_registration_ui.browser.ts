@@ -27,10 +27,10 @@ async function assertPracticeAreaAccessible(page: Page): Promise<void> {
             root: unknown,
             options: { runOnly: { type: "tag"; values: string[] } },
           ) => Promise<{
-            violations: Array<{
+            violations: {
               id: string;
-              nodes: Array<{ target: string[] }>;
-            }>;
+              nodes: { target: string[] }[];
+            }[];
           }>;
         };
       }
