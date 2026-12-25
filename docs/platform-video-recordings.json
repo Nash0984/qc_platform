@@ -2,8 +2,8 @@
   "note": "Written by npm run videos:render-platform. recordedFrom is the commit the clip was recorded from.",
   "clips": {
     "01-overview": {
-      "recordedFrom": "b2848b78e866b4582a7031f9526feaab52ff3091",
-      "recordedOn": "2026-12-24",
+      "recordedFrom": "8d47e216cb1005e60d3cdf48af1cf419777abb2a",
+      "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
         "portal/components/app/auth.tsx": "12429221aacd155e5091892d1c57676e783ed51d778ba597abf4c8d7bfa68821",
@@ -62,8 +62,8 @@
         "portal/pages/administration/audit_log.tsx": "83f82d02a7e88e834b730fcde9401baadd76f13428ea07c75af255aa0b200cf0",
         "portal/pages/ai_governance.css": "4fb770a0f80e548af0ccf39786a95d92e571e7fe19cc58d353dc4fb637be315a",
         "portal/pages/ai_governance.tsx": "4ce69e84d9a4fbe5e6250b354a16a9aef72c2a2d600a438b795f59cf410b0c76",
-        "portal/pages/case_page.tsx": "b1f9b6ad658d1e03a425a32ff2f03feafbba53466f591b4d9d54b89e1aba7fb5",
-        "portal/pages/cases.tsx": "ae32f47bdbb547586ec58f3ab621fc123a41dbc5642ceb03bc49b155c63b7e90",
+        "portal/pages/case_page.tsx": "442a313f5474bd73e7b2b7445b057a480aef6106a88b905462fcc585e6c082a6",
+        "portal/pages/cases.tsx": "4495bd9da3ae60c0f39a31ab258bc653260c0775df3a064c40d9eea83e31e735",
         "portal/pages/configuration.tsx": "f512d2d7872f54351827f78d498db37cebeebeeb22f5377eb010f69a8aefc3d9",
         "portal/pages/configuration/design_system_picker.tsx": "87d1e59d699867e7019f04de845ebee9455f579e11864aa45a99efbd5a3b8736",
         "portal/pages/configuration/password_minimum_setting.tsx": "00a9dc9ddc42791aa2eb860ec94ab219e579f06cd6972f528e5f88671930fa40",
@@ -76,8 +76,8 @@
       }
     },
     "02-reviewer-submission": {
-      "recordedFrom": "b2848b78e866b4582a7031f9526feaab52ff3091",
-      "recordedOn": "2026-12-24",
+      "recordedFrom": "8d47e216cb1005e60d3cdf48af1cf419777abb2a",
+      "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
         "portal/components/app/auth.tsx": "12429221aacd155e5091892d1c57676e783ed51d778ba597abf4c8d7bfa68821",
@@ -134,16 +134,16 @@
         "portal/lib/terms.ts": "64709e46a47a3af8ffe91c6a844abce0fac0a5120a5891b4d28d0a3a876837a9",
         "portal/lib/utils.ts": "fabdc443160a61ce06ac5027c216cae59118e21caf73ccb019b290320441db46",
         "portal/main.tsx": "c4ea984687debd820713c2ba120b6f549d3b761637d450b882f5c196769bb809",
-        "portal/pages/case_page.tsx": "b1f9b6ad658d1e03a425a32ff2f03feafbba53466f591b4d9d54b89e1aba7fb5",
-        "portal/pages/cases.tsx": "ae32f47bdbb547586ec58f3ab621fc123a41dbc5642ceb03bc49b155c63b7e90",
+        "portal/pages/case_page.tsx": "442a313f5474bd73e7b2b7445b057a480aef6106a88b905462fcc585e6c082a6",
+        "portal/pages/cases.tsx": "4495bd9da3ae60c0f39a31ab258bc653260c0775df3a064c40d9eea83e31e735",
         "portal/pages/home.tsx": "f8dc0168e96f487e3898dc6d8eb603f3ce7c8d970fd32d0c9095a38d4cfabc92",
         "portal/uswds-components.scss": "ecc51f6cdfdb79d7583c78dc14e6e9d44020e91ac07cf703a00d26c195f1aeb8",
         "portal/uswds.scss": "57c476b4ad4f88e1442863c076d444b0d1923349e13a12811c0e6bab2c8e3dea"
       }
     },
     "03-supervisory-clearance": {
-      "recordedFrom": "b2848b78e866b4582a7031f9526feaab52ff3091",
-      "recordedOn": "2026-12-24",
+      "recordedFrom": "8d47e216cb1005e60d3cdf48af1cf419777abb2a",
+      "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
         "portal/components/app/auth.tsx": "12429221aacd155e5091892d1c57676e783ed51d778ba597abf4c8d7bfa68821",
@@ -199,17 +199,17 @@
         "portal/lib/terms.ts": "64709e46a47a3af8ffe91c6a844abce0fac0a5120a5891b4d28d0a3a876837a9",
         "portal/lib/utils.ts": "fabdc443160a61ce06ac5027c216cae59118e21caf73ccb019b290320441db46",
         "portal/main.tsx": "c4ea984687debd820713c2ba120b6f549d3b761637d450b882f5c196769bb809",
-        "portal/pages/case_page.tsx": "b1f9b6ad658d1e03a425a32ff2f03feafbba53466f591b4d9d54b89e1aba7fb5",
-        "portal/pages/cases.tsx": "ae32f47bdbb547586ec58f3ab621fc123a41dbc5642ceb03bc49b155c63b7e90",
+        "portal/pages/case_page.tsx": "442a313f5474bd73e7b2b7445b057a480aef6106a88b905462fcc585e6c082a6",
+        "portal/pages/cases.tsx": "4495bd9da3ae60c0f39a31ab258bc653260c0775df3a064c40d9eea83e31e735",
         "portal/pages/home.tsx": "f8dc0168e96f487e3898dc6d8eb603f3ce7c8d970fd32d0c9095a38d4cfabc92",
-        "portal/pages/review.tsx": "055e14bb60434e104e41b1a96960913bb03c3ece1238d6518042d77379285e41",
+        "portal/pages/review.tsx": "68bf3d6edf90a5175bcca4108aabb9c4dbe633960e702ac64f74e62d38bb6535",
         "portal/uswds-components.scss": "ecc51f6cdfdb79d7583c78dc14e6e9d44020e91ac07cf703a00d26c195f1aeb8",
         "portal/uswds.scss": "57c476b4ad4f88e1442863c076d444b0d1923349e13a12811c0e6bab2c8e3dea"
       }
     },
     "04-casework": {
-      "recordedFrom": "b2848b78e866b4582a7031f9526feaab52ff3091",
-      "recordedOn": "2026-12-24",
+      "recordedFrom": "8d47e216cb1005e60d3cdf48af1cf419777abb2a",
+      "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
         "portal/components/app/auth.tsx": "12429221aacd155e5091892d1c57676e783ed51d778ba597abf4c8d7bfa68821",
@@ -259,9 +259,9 @@
         "portal/main.tsx": "c4ea984687debd820713c2ba120b6f549d3b761637d450b882f5c196769bb809",
         "portal/pages/board.tsx": "8f6138ecbf6887da1cf221a11bd1df2a42f0299d83fbb63898199fce21ef8f40",
         "portal/pages/case_language.tsx": "98cf4541040d57ba2c1ae7d43d483eceddccf3eb8df0c04bc2b071e33af21df7",
-        "portal/pages/cases.tsx": "ae32f47bdbb547586ec58f3ab621fc123a41dbc5642ceb03bc49b155c63b7e90",
+        "portal/pages/cases.tsx": "4495bd9da3ae60c0f39a31ab258bc653260c0775df3a064c40d9eea83e31e735",
         "portal/pages/disputes.tsx": "0d3ed400a004338a5c51b319f7ca9bb63079afe930c7094bee05f0e84029f920",
-        "portal/pages/hearings.tsx": "4dd6df7c437e754fe0e4b97ae0752835841b9be93049bd61421b238799ff8529",
+        "portal/pages/hearings.tsx": "ad1ea37ae8ea56f5892678ce38dfefcb3de21151dba42bdea877fcd59655728b",
         "portal/pages/language_access.tsx": "04e0219bf89a9e1f8b1950ac33a60aa2a8d135c12dd13d591951851808f4824c",
         "portal/pages/letters.tsx": "6afc46d89c7798ca16e95a3ca8f9aea2fad7e9f6f1b271534808b2c8fe26d26d",
         "portal/pages/mailroom.tsx": "b5e8ea7aaf505b4d477c1f021e5420b065553fa6e985b142675e3294278c3a75",
@@ -271,8 +271,8 @@
       }
     },
     "05-policy": {
-      "recordedFrom": "b2848b78e866b4582a7031f9526feaab52ff3091",
-      "recordedOn": "2026-12-24",
+      "recordedFrom": "8d47e216cb1005e60d3cdf48af1cf419777abb2a",
+      "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
         "portal/components/app/auth.tsx": "12429221aacd155e5091892d1c57676e783ed51d778ba597abf4c8d7bfa68821",
@@ -335,7 +335,7 @@
         "portal/pages/rules/rule_bundle_import.tsx": "18a1ebfda9fb627e720cd02481f31ae94a274d835dffdb0e30416fc831cd2627",
         "portal/pages/rules/rule_detail.tsx": "56ecb904acc0e87c49fb13aa70375dab902c980f43807224d5620933acf1255e",
         "portal/pages/rules/rule_display.ts": "d4b755648faa6a2498789515930f7f5de2ca06e4f8fdb62f2fb45377db6edef8",
-        "portal/pages/rules/rules_list.tsx": "c71f57d9ce0fd5d588ffa8f645a45b8dddf35c76b0bf0621b5e291e2c35c944d",
+        "portal/pages/rules/rules_list.tsx": "e7237091d9a0a598a99e3b46fa550a71487d726fc0bfa36e762f0496a2313213",
         "portal/pages/rules/source_inventory.tsx": "3c6aece53aa4ec0fc327353de6bc4653be7a66207042cda4feb10de7b3991287",
         "portal/pages/rules/source_inventory_asset_detail.tsx": "a4dd08e68cb45b4fbac161312635df7a8422b59ea0d85963dcdcf9d483c4876c",
         "portal/pages/rules/source_inventory_assets.tsx": "08f0582435b7616ada58457f4948f1387666dbccedea03e2bafff0d37f13da7a",
@@ -355,8 +355,8 @@
       }
     },
     "06-quality": {
-      "recordedFrom": "b2848b78e866b4582a7031f9526feaab52ff3091",
-      "recordedOn": "2026-12-24",
+      "recordedFrom": "8d47e216cb1005e60d3cdf48af1cf419777abb2a",
+      "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
         "portal/components/app/auth.tsx": "12429221aacd155e5091892d1c57676e783ed51d778ba597abf4c8d7bfa68821",
@@ -402,7 +402,7 @@
         "portal/lib/utils.ts": "fabdc443160a61ce06ac5027c216cae59118e21caf73ccb019b290320441db46",
         "portal/main.tsx": "c4ea984687debd820713c2ba120b6f549d3b761637d450b882f5c196769bb809",
         "portal/pages/assurance.tsx": "29b396f135cf6b02d9a807874600d642278c0d4999673f0582dcbd3b20233207",
-        "portal/pages/corrective_actions.tsx": "fbfc84102f57d4b501731c1df3a824a4f6fe5c55993b8d18305922fdda05ccfb",
+        "portal/pages/corrective_actions.tsx": "f14211e7f308e7986fe1698e1e11d7e07e040b73a385070d71df34c43e92ea18",
         "portal/pages/document_checks.tsx": "5f0fc72073f1de79153c9c3eba199241b241e108ce6aee06f52a0dd5098e4e5b",
         "portal/pages/qa_audits.tsx": "37e37dbb9117d250784974d79249c60d3aeeee3e22e582acc5a59462c39b4842",
         "portal/pages/qa_flagged.tsx": "a46078665c1a25ba76e77296e2b2047e3864b7d6039fa6117c6c45ef998d44ff",
@@ -543,8 +543,8 @@
       }
     },
     "09-integrations-ai": {
-      "recordedFrom": "b2848b78e866b4582a7031f9526feaab52ff3091",
-      "recordedOn": "2026-12-24",
+      "recordedFrom": "8d47e216cb1005e60d3cdf48af1cf419777abb2a",
+      "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
         "portal/components/app/auth.tsx": "12429221aacd155e5091892d1c57676e783ed51d778ba597abf4c8d7bfa68821",
@@ -594,11 +594,11 @@
         "portal/main.tsx": "c4ea984687debd820713c2ba120b6f549d3b761637d450b882f5c196769bb809",
         "portal/pages/ai_governance.css": "4fb770a0f80e548af0ccf39786a95d92e571e7fe19cc58d353dc4fb637be315a",
         "portal/pages/ai_governance.tsx": "4ce69e84d9a4fbe5e6250b354a16a9aef72c2a2d600a438b795f59cf410b0c76",
-        "portal/pages/alerts.tsx": "a380324a0af6364453f38a5d1cdb0d3aee129e636da99e0392ff825c32ff8bc7",
+        "portal/pages/alerts.tsx": "b612ceded40b413b146dc229eec560613023ff7da8c1dd087a0629c401ffc94c",
         "portal/pages/eligibility/renewal_policy_coverage.tsx": "613bea08328472b8c0c99417a254cd2302534625cd496209e7af2131d746a5cf",
         "portal/pages/eligibility/renewal_review.tsx": "949274e3c63c2cab04887eb6f8b1e1cf932761e4012f2848f1ddba91d5f176a6",
         "portal/pages/eligibility_system.tsx": "1abc1ea64b5ee1074448f30d851213f1a97aa80402d48a20cfaf33401e3a9e31",
-        "portal/pages/notifications.tsx": "9649332f153c7ee03fa0ed24ebbcb7bb72adafe25f893eb9604d4ed29ccd340b",
+        "portal/pages/notifications.tsx": "25790dbb75f430a9da910ba3399cf95d5b4dcf956adff9526ce37a4af537b000",
         "portal/pages/second_look_case_panel.tsx": "dfb2b0dd4a051f3a15741686d1a33d08733ef31cde9bb9a55d8ab886d2db5466",
         "portal/pages/second_look_list.tsx": "ef99a8d8935f42706f7990d149bcce3e12f6891a50150c0866d579c3f3171e5e",
         "portal/uswds-components.scss": "ecc51f6cdfdb79d7583c78dc14e6e9d44020e91ac07cf703a00d26c195f1aeb8",
@@ -606,8 +606,8 @@
       }
     },
     "10-reviewer-work-queue": {
-      "recordedFrom": "b2848b78e866b4582a7031f9526feaab52ff3091",
-      "recordedOn": "2026-12-24",
+      "recordedFrom": "8d47e216cb1005e60d3cdf48af1cf419777abb2a",
+      "recordedOn": "2026-12-25",
       "files": {
         "portal/app.tsx": "771c8e1516ba997bca62befe7fd2c0a6398939bfc1db991b667ff75866a9d6e9",
         "portal/components/app/auth.tsx": "12429221aacd155e5091892d1c57676e783ed51d778ba597abf4c8d7bfa68821",
@@ -673,8 +673,8 @@
         "portal/lib/terms.ts": "64709e46a47a3af8ffe91c6a844abce0fac0a5120a5891b4d28d0a3a876837a9",
         "portal/lib/utils.ts": "fabdc443160a61ce06ac5027c216cae59118e21caf73ccb019b290320441db46",
         "portal/main.tsx": "c4ea984687debd820713c2ba120b6f549d3b761637d450b882f5c196769bb809",
-        "portal/pages/case_page.tsx": "b1f9b6ad658d1e03a425a32ff2f03feafbba53466f591b4d9d54b89e1aba7fb5",
-        "portal/pages/cases.tsx": "ae32f47bdbb547586ec58f3ab621fc123a41dbc5642ceb03bc49b155c63b7e90",
+        "portal/pages/case_page.tsx": "442a313f5474bd73e7b2b7445b057a480aef6106a88b905462fcc585e6c082a6",
+        "portal/pages/cases.tsx": "4495bd9da3ae60c0f39a31ab258bc653260c0775df3a064c40d9eea83e31e735",
         "portal/pages/home.tsx": "f8dc0168e96f487e3898dc6d8eb603f3ce7c8d970fd32d0c9095a38d4cfabc92",
         "portal/pages/my_tasks.tsx": "f2ea45a9b64a165a84b774445effdbb97a09c7e6fa116910de44aac17277f958",
         "portal/uswds-components.scss": "ecc51f6cdfdb79d7583c78dc14e6e9d44020e91ac07cf703a00d26c195f1aeb8",

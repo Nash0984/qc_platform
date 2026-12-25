@@ -187,7 +187,7 @@ test(
       title: "Test pay image",
       fileName: "pay.png",
       mediaType: "image/png",
-      contentBase64: (await payImage()).toString("base64"),
+      contentBase64: payImage().toString("base64"),
     };
     const uploadPath = `/api/cases/${caseId}/documents`;
     const scanner = e.cfg.documents.virusScan;
@@ -303,9 +303,10 @@ test(
       fileName: "october-2.png",
       periodStart: "2026-09-14",
       periodEnd: "2026-09-27",
-      contentBase64: (
-        await payImage(["Gross Pay: $238.00", "Pay Date: 10/02/2026"])
-      ).toString("base64"),
+      contentBase64: payImage([
+        "Gross Pay: $238.00",
+        "Pay Date: 10/02/2026",
+      ]).toString("base64"),
     });
     const extractionRequest = {
       ...selector,
@@ -315,13 +316,11 @@ test(
     const duplicate = await okay<UploadReply>(reviewer, "POST", uploadPath, {
       ...original,
       title: "Ambiguous image",
-      contentBase64: (
-        await payImage([
-          "Gross Pay: $240.00",
-          "Pay Date: 10/16/2026",
-          "Gross Pay: $250.00",
-        ])
-      ).toString("base64"),
+      contentBase64: payImage([
+        "Gross Pay: $240.00",
+        "Pay Date: 10/16/2026",
+        "Gross Pay: $250.00",
+      ]).toString("base64"),
     });
     const unclear = await okay<ExtractReply>(
       supervisor,
@@ -590,9 +589,10 @@ test(
       mediaType: original.mediaType,
       fileName: "corrected.png",
       periodStart: "2026-09-15",
-      contentBase64: (
-        await payImage(["Gross Pay: $258.00", "Pay Date: 10/02/2026"])
-      ).toString("base64"),
+      contentBase64: payImage([
+        "Gross Pay: $258.00",
+        "Pay Date: 10/02/2026",
+      ]).toString("base64"),
     });
     assert.equal(replacement.version, 2);
     assert.equal(
@@ -754,7 +754,7 @@ test(
     );
     assert.equal(
       priorFile.contentBase64,
-      (await payImage(["Gross Pay: $238.00", "Pay Date: 10/02/2026"])).toString(
+      payImage(["Gross Pay: $238.00", "Pay Date: 10/02/2026"]).toString(
         "base64",
       ),
     );
