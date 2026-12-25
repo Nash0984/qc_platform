@@ -9,6 +9,8 @@
  * Access: none of its own. The server checks `letter:send` and case access when the page asks for the PDF; the caller decides who sees the button.
  */
 import { useEffect, useState } from "react";
+import "react-pdf/dist/Page/AnnotationLayer.css";
+import "react-pdf/dist/Page/TextLayer.css";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

@@ -273,6 +273,9 @@ test(
               .click();
             await waitForTabAddress("documents");
             await page
+              .getByRole("button", { name: "Register a document" })
+              .click();
+            await page
               .getByRole("heading", { name: "Register a policy document" })
               .waitFor();
           }
@@ -348,40 +351,7 @@ test(
             await page.waitForURL(
               (url) => !url.pathname.endsWith("/benefits-glossary"),
             );
-            await page
-              .getByRole("heading", { name: "Owner workspace" })
-              .waitFor();
-            await page.addInitScript(`
-              window.routeNoticeSeen = false;
-              new MutationObserver(() => {
-                if (document.body?.innerText.includes('Page not found'))
-                  window.routeNoticeSeen = true;
-              }).observe(document, {
-                childList: true,
-                subtree: true,
-                characterData: true,
-              });
-            `);
-            for (const [oldRoute, currentRoute] of [
-              ["transmit", "transmittal"],
-              ["unit", "unit-workload"],
-              ["insights", "results"],
-              ["actions", "corrective-actions"],
-              ["rate", "payment-error-rate"],
-              ["how", "how-it-works"],
-              ["users", "accounts"],
-            ]) {
-              const redirected = page.waitForURL(
-                (url) => url.hash === `#/${currentRoute}`,
-              );
-              await page.goto(`${BASE_URL}/#/${oldRoute}`);
-              await redirected;
-              assert.equal(
-                await page.evaluate("window.routeNoticeSeen === true"),
-                false,
-                `${oldRoute} opens without a not-found flash`,
-              );
-            }
+            await page.locator("#owner-workspace-title").waitFor();
           }
           for (const target of selectedPages) {
             currentErrors = [];

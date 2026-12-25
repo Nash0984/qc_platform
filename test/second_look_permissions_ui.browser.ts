@@ -14,7 +14,9 @@ import { chromium } from "playwright-core";
 import { apiEnv, BASE_URL, WEB_ROOT } from "./support.js";
 import { createTestActor } from "./actor_fixture.js";
 import { attachApplication } from "./browser_transport.js";
+import { installRuleFixture } from "./rule_fixture.js";
 import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
+import { readRuleFiles } from "../server/rules/store.js";
 
 test("reviewers and supervisors cannot navigate into governed settings, including stale tab links", async () => {
   assert.ok(
@@ -26,6 +28,18 @@ test("reviewers and supervisors cannot navigate into governed settings, includin
     ].every((key) => !process.env[key]),
   );
   const e = await apiEnv();
+  const requiredRuleIds = new Set([
+    "qc.disposition_days",
+    "snap.app.processing_days",
+  ]);
+  const rules = readRuleFiles()
+    .filter(({ rule }) => requiredRuleIds.has(rule.id))
+    .map(({ rule }) => rule);
+  assert.deepEqual(
+    [...requiredRuleIds].filter((id) => !rules.some((rule) => rule.id === id)),
+    [],
+  );
+  await installRuleFixture(e, rules);
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? "public", WEB_ROOT, {
     recursive: true,
   });

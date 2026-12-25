@@ -21,6 +21,129 @@ import { apiEnv, BASE_URL, WEB_ROOT } from "./support.js";
 import { attachApplication } from "./browser_transport.js";
 import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 import { installEligibilityExample } from "./case_eligibility_fixture.js";
+import { createTestActor } from "./actor_fixture.js";
+
+test("trainer manual access hides controls the server will refuse", async () => {
+  assert.ok(
+    [
+      "DATABASE_URL",
+      "DATABASE_URL_DIRECT",
+      "TEST_DATABASE_URL",
+      "TEST_DATABASE_URL_DIRECT",
+    ].every((key) => !process.env[key]),
+    "Browser checks require isolated test storage.",
+  );
+
+  const e = await apiEnv((cfg) => {
+    cfg.auth.localSignIn = "demo";
+  });
+  const scenario = await createCaseEligibilityScenario(e);
+  await installEligibilityExample(e.db, [{ id: scenario.caseIds[0] }]);
+  const trainer = await createTestActor(e, {
+    email: "manual-trainer@example.test",
+    name: "Test Trainer",
+    roles: ["trainer"],
+    mustChange: false,
+  });
+  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? "public", WEB_ROOT, {
+    recursive: true,
+  });
+  const browser = await chromium.launch(pdfBrowserOptions());
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    await attachApplication(context, e.app);
+    const page = await context.newPage();
+    const deniedRequests: string[] = [];
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (
+        url.pathname.startsWith("/api/") &&
+        (response.status() === 401 || response.status() === 403)
+      )
+        deniedRequests.push(`${response.request().method()} ${url.pathname}`);
+    });
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("WebAuthn.enable");
+    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+
+    await page.goto(BASE_URL);
+    await page.getByLabel("Email", { exact: true }).fill(trainer.email);
+    await page.getByLabel("Password", { exact: true }).fill(trainer.password!);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: /^(Register a passkey or security key|Set up a security key or passkey)$/,
+      })
+      .click();
+    await page.waitForFunction(async () => {
+      const response = await fetch("/api/auth/me");
+      const session = (await response.json()) as { stage?: string };
+      return response.ok && session.stage === "full";
+    });
+    await page.goto(`${BASE_URL}/#/manual?tab=flags`);
+    try {
+      await page
+        .getByRole("heading", { name: "Living policy manual" })
+        .waitFor();
+    } catch (cause) {
+      const body = await page
+        .locator("body")
+        .innerText()
+        .catch(() => "");
+      throw new Error(
+        `Trainer manual route did not load at ${page.url()}: ${body.slice(0, 1200)}`,
+        { cause },
+      );
+    }
+    await page.getByLabel("Your question", { exact: true }).waitFor();
+    assert.equal(
+      await page
+        .getByRole("tab", { name: "Read and ask" })
+        .getAttribute("data-state"),
+      "active",
+      "a direct link to the restricted review tab returns to the allowed tab",
+    );
+    assert.equal(
+      await page.getByRole("tab", { name: "Flags and changes" }).count(),
+      0,
+      "the trainer does not see the manual review queue",
+    );
+    assert.equal(
+      await page.getByRole("button", { name: "Open policy reader" }).count(),
+      0,
+      "the trainer does not see the restricted policy reader",
+    );
+    await page
+      .getByText("Reading loaded manual editions requires", { exact: false })
+      .waitFor();
+    assert.deepEqual(deniedRequests, []);
+    assert.deepEqual(pageErrors, []);
+    assert.equal(
+      await page.evaluate(
+        "document.documentElement.scrollWidth <= window.innerWidth",
+      ),
+      true,
+      "the restricted manual view fits a phone screen",
+    );
+    await context.close();
+  } finally {
+    await browser.close();
+    await e.app.close();
+  }
+});
 
 const fixture = (first: string) =>
   `1220 Synthetic source review

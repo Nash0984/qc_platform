@@ -17,7 +17,11 @@ import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
 import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
-import { Policy, type Principal } from "../policy/permissions.js";
+import {
+  Policy,
+  type Principal,
+} from "../policy/permissions.js";
+import { MANUAL_READ } from "../policy/permission_sets.js";
 import { DomainError } from "./errors.js";
 import { loadRuleRecords, type RuleRecord } from "../rules/index.js";
 import {
@@ -97,12 +101,7 @@ export class ManualService {
     );
   }
   private readable(p: Principal) {
-    return (
-      p.kind === "human" &&
-      (this.policy.has(p, "case:read:assigned") ||
-        this.policy.has(p, "config:read") ||
-        this.policy.has(p, "param:propose"))
-    );
+    return p.kind === "human" && this.policy.hasAny(p, MANUAL_READ);
   }
   private async need(p: Principal, action: string) {
     if (!this.readable(p))

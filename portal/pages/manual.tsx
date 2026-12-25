@@ -12,7 +12,7 @@
 import { safely } from "@/lib/safely";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { api, has, fmtD, roleName, canOpen } from "@/lib/api";
+import { api, has, hasAny, fmtD, roleName } from "@/lib/api";
 import { useApi, useUrlParam, useUrlParamState, useUrlTab } from "@/lib/hooks";
 import { BookOpen, Copy, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,7 @@ export default function Manual({
   go?: (to: string) => void;
   caseId?: string;
 }) {
-  const mayRead = canOpen("manual");
+  const mayRead = hasAny("case:read:assigned", "config:read", "param:propose");
   const [chatContext, setChatContext] = useState<
     { section: string; title: string } | undefined
   >();

@@ -121,6 +121,22 @@ export class JurisdictionTree {
   }
 }
 
+/** Whether a rule jurisdiction is in the tenant's editable scope (the tenant unit and its descendants). */
+export function isRuleJurisdictionInAgencyScope(
+  tree: JurisdictionTree,
+  ruleJurisdictionId: string,
+  agencyJurisdictionId?: string | null,
+): boolean {
+  const target = tree.get(ruleJurisdictionId);
+  if (!target.parents.length) return true;
+  return Boolean(
+    agencyJurisdictionId &&
+    tree
+      .chain(ruleJurisdictionId)
+      .some((link) => link.id === agencyJurisdictionId),
+  );
+}
+
 /** The starting rows delivered with the product: reference_data/jurisdictions.json. */
 export function readJurisdictionFile(
   file = new URL("../../reference_data/jurisdictions.json", import.meta.url),

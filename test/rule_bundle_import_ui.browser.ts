@@ -169,41 +169,81 @@ test("the Rules workspace previews a JSON rule bundle and stores proposals as in
       "upload alone does not activate rules",
     );
 
+    const taxCorrectionsResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname ===
+          "/api/rules/inventory/tax-corrections",
+    );
     await page
       .getByRole("button", { name: "Load reviewed tax corrections" })
       .click();
+    const taxCorrections = (await (await taxCorrectionsResponse).json()) as {
+      rules: {
+        id: string;
+        jurisdiction: string;
+        effective: { from: string };
+        origin?: { versionSha256?: string };
+      }[];
+    };
+    const taxCorrectionCount = taxCorrections.rules.length;
+    assert.ok(taxCorrectionCount > 0, "reviewed tax corrections are available");
     await page
-      .getByText("Reviewed IRS and California FTB tax corrections: 6 rules")
+      .getByText(
+        `Reviewed federal and state tax corrections: ${taxCorrectionCount} rules`,
+      )
       .waitFor();
-    await page.getByRole("button", { name: "Create 6 proposals" }).click();
-    await page.getByRole("status").filter({ hasText: "proposal" }).waitFor();
+    await page
+      .getByRole("button", {
+        name: `Create ${taxCorrectionCount} proposals`,
+      })
+      .click();
+    await page
+      .getByRole("status")
+      .filter({ hasText: /proposals? created\./ })
+      .waitFor();
     await page.getByText("Submitting…", { exact: true }).waitFor({
       state: "hidden",
     });
-    const correctionStatus = await page
-      .getByRole("status")
-      .filter({ hasText: "proposal" })
-      .last()
-      .textContent();
-    assert.match(
-      correctionStatus ?? "",
-      /6 proposals created/,
-      await page.getByRole("dialog").innerText(),
+    const correctionStatus = (
+      await page
+        .getByRole("status")
+        .filter({ hasText: /proposals? created\./ })
+        .last()
+        .innerText()
+    ).trim();
+    const proposalsCreated = Number(/^(\d+)/.exec(correctionStatus)?.[1]);
+    assert.equal(
+      proposalsCreated,
+      taxCorrectionCount,
+      `All ${taxCorrectionCount} reviewed tax corrections should create proposals. ${await page.getByRole("dialog").innerText()}`,
     );
-    const taxProposals = await e.db.query<{ count: string }>(
-      `SELECT count(*)::text AS count FROM rule_changes
-       WHERE proposed->>'id' = ANY($1::text[])`,
-      [
+    const expectedRuleKeys = taxCorrections.rules
+      .map((rule) =>
         [
-          "fr_tax_eitc_max_credit_3plus_children",
-          "fr_tax_eitc_agi_ceiling",
-          "fr_fed_aotc_income_phaseout",
-          "fr_state_ca_tax_ctc_yctc_agi_ceiling",
-          "fr_state_ca_tax_eitc_agi_ceiling",
-        ],
-      ],
+          rule.id,
+          rule.jurisdiction,
+          rule.effective.from,
+          rule.origin?.versionSha256 ?? "",
+        ].join("|"),
+      )
+      .sort();
+    assert.equal(
+      new Set(expectedRuleKeys).size,
+      taxCorrectionCount,
+      "each reviewed correction has a distinct rule-version identity",
     );
-    assert.equal(Number(taxProposals.rows[0].count), 6);
+    const taxProposals = await e.db.query<{ rule_key: string }>(
+      `SELECT rule_key FROM rule_changes
+       WHERE status='proposed' AND rule_key=ANY($1::text[])
+       ORDER BY rule_key`,
+      [expectedRuleKeys],
+    );
+    assert.deepEqual(
+      taxProposals.rows.map((row) => row.rule_key),
+      expectedRuleKeys,
+      "the authenticated import saved every reviewed tax correction as a proposal",
+    );
     await context.close();
   } finally {
     await browser.close();

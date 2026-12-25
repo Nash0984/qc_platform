@@ -15,7 +15,15 @@ import {
 } from "../reference_data_storage/reference_data_location.js";
 import type { Expr, RuleRecord } from "./types.js";
 import type { JawnarchCapturedRule } from "./jawnarch_capture.js";
-import { currentJurisdictions } from "./jurisdictions.js";
+import {
+  currentJurisdictions,
+  isRuleJurisdictionInAgencyScope,
+} from "./jurisdictions.js";
+
+export interface TaxCorrectionScope {
+  jurisdictionId?: string | null;
+  portfolioOwner: boolean;
+}
 
 interface CorrectionDefinition {
   captureId: string;
@@ -187,16 +195,24 @@ export function applyTaxRuleCorrections(
 /** Returns only the independently reviewed tax corrections for the focused import action. */
 export function taxRuleCorrectionBundle(
   capturedRules: readonly JawnarchCapturedRule[],
+  scope?: TaxCorrectionScope,
 ): RuleRecord[] {
   const captures = new Map(
     capturedRules.map((capture) => [capture.captureId, capture]),
   );
-  const installed = currentJurisdictions();
+  const tree = currentJurisdictions();
   const records: RuleRecord[] = [];
   for (const correction of definitions()) {
     const capture = captures.get(correction.captureId);
     const jurisdiction = capture?.jurisdiction?.trim().toUpperCase();
-    if (jurisdiction && !installed.has(jurisdiction)) continue;
+    if (jurisdiction && !tree.has(jurisdiction)) continue;
+    if (
+      scope &&
+      !scope.portfolioOwner &&
+      jurisdiction &&
+      !isRuleJurisdictionInAgencyScope(tree, jurisdiction, scope.jurisdictionId)
+    )
+      continue;
     if (!capture?.proposal.available)
       throw new Error(
         `The corrected proposal for ${correction.ruleId} is unavailable after source projection.`,
