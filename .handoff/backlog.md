@@ -115,7 +115,7 @@ _Ordered by priority as of 2026-12-12. Tiers run P2 to P7, then unprioritized, t
 
 ### CI
 
-- [P3] Four kinds of browser test file still run in no pull request check: `test/rbac_ui.browser.ts` (every role on every page), `test/accessibility.browser.ts` (588 s in a cloud container on 2026-12-25), the video files, and the two speed tests. The other 40 files run on GitHub when a change can alter a screen or who may open it (`.github/workflows/verify.yml`, job `browser`). Run the first two by hand before a release. `rbac_ui` reached its 900 s limit on a busy machine on 2026-12-25 with 0 failures counted for 14 roles, so run it alone. _(from: Check of all tests, 2026-12-25)_
+- [P3] Four browser test files run in no pull request check: `test/platform_video_gallery.browser.ts` and `test/platform_video_recording.browser.ts` (owner decision: no video check blocks a merge), and `test/workspace_performance.browser.ts` and `test/pdf_preview_performance.browser.ts` (times on a shared runner vary). The other 42 run on GitHub when a change can alter a screen or who may open it (`.github/workflows/verify.yml`, job `browser`). Run the two speed files by hand before a release: the first also checks that pages fit each screen width, and on 2026-12-25 it caught a case page fault. _(from: Check of all tests, 2026-12-25)_
 
 ### Case list and stage names
 
