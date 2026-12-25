@@ -23,6 +23,7 @@
     "mkfifo",
     "nix",
     "tesseract",
+    "ffmpeg",
     "pg_config"
   ],
   "ignoreIssues": {

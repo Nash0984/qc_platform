@@ -124,6 +124,8 @@
     "analysis:topology": "python3 -I analysis/qc_platform/extract_topology.py .",
     "api:spec": "tsx scripts/api_spec.ts",
     "videos:render-platform": "python3 -I scripts/render_platform_videos.py",
+    "videos:record": "QCP_BROWSER_BUILD_DIR=generated-artifacts/browser-build bash scripts/browser_tests.sh test/platform_video_recording.browser.ts",
+    "videos:narrate": ".venv-video/bin/python -I scripts/narrate_platform_videos.py",
     "videos:check-fresh": "python3 -I scripts/check_platform_video_freshness.py",
     "chunks:ingest": "tsx scripts/policy_chunks_ingest.ts",
     "check:api": "tsx scripts/api_spec.ts --check",

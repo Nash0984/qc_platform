@@ -6,6 +6,7 @@
 .ruff_cache/
 .upm/
 .venv/
+.venv-video/
 package-lock.json
 portal/pnpm-lock.yaml
 artifacts/mockup-sandbox/pnpm-lock.yaml

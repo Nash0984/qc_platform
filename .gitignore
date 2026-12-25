@@ -42,5 +42,6 @@ qcp-secrets.env
 /settings/screening/giannella-snap-qc/agencies/
 # The Python lint tools from requirements-dev.txt (npm run tools:python).
 .venv
+.venv-video
 # SBOM written by npm run sbom
 /sbom/

@@ -43,6 +43,7 @@ import {
 import { S, api, roleName, roleWords } from "@/lib/api";
 import { gradeWords } from "@/lib/grades";
 import { useApi } from "@/lib/hooks";
+import { fmtDateTime } from "@/lib/terms";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { HowItWorks } from "./access_types";
@@ -96,8 +97,25 @@ const factors = (x: AdminUser) => {
 const noFactor = (x: AdminUser) =>
   x.kind !== "service" && !x.agencyMfa && !x.totp && !x.keys;
 
+interface RoleChange {
+  at: string;
+  account: string;
+  by: string;
+  added: string[];
+  removed: string[];
+}
+
+const roleChangeWords = (c: RoleChange) =>
+  [
+    c.added.length && `Added ${c.added.map(roleName).join(", ")}`,
+    c.removed.length && `Removed ${c.removed.map(roleName).join(", ")}`,
+  ]
+    .filter(Boolean)
+    .join(". ") || "No change";
+
 export function Users() {
   const u = useApi<AdminUser[]>("/api/admin/users");
+  const changes = useApi<RoleChange[]>("/api/admin/role-changes");
   const h = useApi<HowItWorks>("/api/how-it-works");
   const grades = useApi<string[]>("/api/grades");
   const [nu, setNu] = useState({
@@ -195,6 +213,7 @@ export function Users() {
         });
       setRoleFor(null);
       void u.reload();
+      void changes.reload();
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -436,6 +455,35 @@ export function Users() {
                       )}
                     </div>
                   </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Panel>
+      <Panel
+        title="Role changes"
+        hint="The latest changes, newest first."
+        className="mt-4"
+      >
+        {!changes.data?.length ? (
+          <Empty>No role has been changed yet.</Empty>
+        ) : (
+          <Table aria-label="Role changes">
+            <TableHeader>
+              <TableRow>
+                {["When", "Account", "Change", "Changed by"].map((x) => (
+                  <TableHead key={x}>{x}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {changes.data.map((c) => (
+                <TableRow key={`${c.at} ${c.account}`}>
+                  <TableCell>{fmtDateTime(c.at)}</TableCell>
+                  <TableCell>{c.account}</TableCell>
+                  <TableCell>{roleChangeWords(c)}</TableCell>
+                  <TableCell>{c.by}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

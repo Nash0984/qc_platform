@@ -132,9 +132,11 @@ interface PaymentRateData {
 }
 
 function WhatIf({ fy }: { fy: string }) {
+  // The year this rate sets the benefit share for: 3 fiscal years later (7 USC 2013(a)(2)(B)(ii)).
+  const paid = String(Number(fy) + 3);
   const [rows, setRows] = useState<Row[]>([
-    blank("Current", String(Number(fy) + 1)),
-    blank("What if", String(Number(fy) + 1)),
+    blank("Current", paid),
+    blank("What if", paid),
   ]);
   const [out, setOut] = useState<Scenarios | null>(null);
   const set = (i: number, k: keyof Row, v: string) =>
@@ -406,7 +408,7 @@ function ActiveCaseCount({
         <TextField
           id={chk.id("count")}
           label="Active cases that month"
-          hint="The count of active cases the state had that month, as a whole number."
+          hint="The count of active cases the jurisdiction had that month, as a whole number."
           value={count}
           onChange={(e) => setCount(e.target.value)}
           inputMode="numeric"

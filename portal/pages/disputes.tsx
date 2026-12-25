@@ -166,7 +166,7 @@ function Detail({
       </div>
       <p className="text-sm">
         Findings letter received <b>{fmtD(d.letterReceived)}</b>. Day 1 is the
-        next day. Disposition (the agency's final decision) was{" "}
+        next day. Disposition (the agency's final decision on the review) was{" "}
         <b>{d.daysLateDisposition}</b> day
         {d.daysLateDisposition === 1 ? "" : "s"} late
         {d.daysLateDisposition

@@ -6,7 +6,7 @@
  * @module routes/admin
  * @remarks
  * Data handled: Account details (names, emails, roles, reviewer grades), role requests with the decider's reason, and the audit log, shown with the name of the person behind each entry and what it is about (a person's name, or a case's review number). No other case data.
- * Access: user:admin for accounts and roles. A privileged role an administrator gives here waits for the role of gate HG-14 (security manager), who does not hold user:admin, is neither the requester nor the person, and confirmed a second factor recently; an explicitly authorized solo software owner can use the single-actor exception, recorded in the request row and audit log. The decision needs a reason of 3 to 500 characters, checked in AuthService.decideRoleGrant. The list of waiting requests needs user:admin, HG-14's role or the software-owner role; owner decisions still pass through the configured solo-approval and database checks. A turned-off account with a privileged role is not turned back on here; the administrator sends a role request for it (the roles route), and approval turns it on. The break-glass account is turned on, given roles and has its sign-in reset only through the break-glass routes, so those routes here refuse it; turning it off here goes through BreakGlassService.stop, which ends its open request. Turning any account off or back on needs a reason of 3 to 500 characters, kept on the audit row. user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
+ * Access: user:admin for accounts, roles and the list of the latest role changes (taken from the audit log; the rest of the log stays closed to administrators). A privileged role an administrator gives here waits for the role of gate HG-14 (security manager), who does not hold user:admin, is neither the requester nor the person, and confirmed a second factor recently; an explicitly authorized solo software owner can use the single-actor exception, recorded in the request row and audit log. The decision needs a reason of 3 to 500 characters, checked in AuthService.decideRoleGrant. The list of waiting requests needs user:admin, HG-14's role or the software-owner role; owner decisions still pass through the configured solo-approval and database checks. A turned-off account with a privileged role is not turned back on here; the administrator sends a role request for it (the roles route), and approval turns it on. The break-glass account is turned on, given roles and has its sign-in reset only through the break-glass routes, so those routes here refuse it; turning it off here goes through BreakGlassService.stop, which ends its open request. Turning any account off or back on needs a reason of 3 to 500 characters, kept on the audit row. user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
  */
 import type { FastifyRequest } from "fastify";
 import type { Hub } from "./hub.js";
@@ -413,6 +413,47 @@ async function resetSignIn(h: Hub, req: FastifyRequest) {
 }
 
 /** The agency's settings without provider secrets: each sign-in provider shows only its id and label. */
+const ROLE_CHANGES_SHOWN = 20;
+const RoleChange = z.object({
+  at: z.string().describe("When the roles changed."),
+  account: z.string().describe("Whose roles changed."),
+  by: z.string().describe("Who changed them."),
+  added: z.array(z.string()).describe("Roles added."),
+  removed: z.array(z.string()).describe("Roles removed."),
+});
+const listRoleChangesSchema = {
+  operationId: "admin.listRoleChanges",
+  summary: "List the latest role changes, with who made each one",
+  response: { 200: z.array(RoleChange) },
+};
+
+/** An administrator sees the record of role changes, their own work, without reading the rest of the audit log (NIST 800-53 AC-5 keeps those two jobs apart). */
+async function listRoleChanges(h: Hub, req: FastifyRequest) {
+  await mustBeAdmin(h, req);
+  const rows = await h.audit.recentSuccesses("user.roles", ROLE_CHANGES_SHOWN);
+  const ids = [
+    ...new Set(
+      rows.flatMap((r) => [r.actor_id, r.resource_id]).filter(Boolean),
+    ),
+  ];
+  const people = await q<{ id: string; display_name: string }>(
+    h.d.db,
+    "SELECT id, display_name FROM users WHERE agency_id=$1 AND id = ANY($2)",
+    [h.d.cfg.agencyId, ids],
+  );
+  const names = new Map(people.map((n) => [n.id, n.display_name]));
+  return rows.map((r) => {
+    const d = JSON.parse(r.detail) as { added?: string[]; removed?: string[] };
+    return {
+      at: new Date(r.ts).toISOString(),
+      account: names.get(r.resource_id ?? "") ?? "An account",
+      by: names.get(r.actor_id ?? "") ?? "The agency sign-in system",
+      added: d.added ?? [],
+      removed: d.removed ?? [],
+    };
+  });
+}
+
 async function viewConfig(h: Hub, req: FastifyRequest) {
   await mustHold(
     h,
@@ -528,6 +569,9 @@ export function registerAdminRoutes(h: Hub): void {
     (req) => resetSignIn(h, req),
   );
   app.post("/api/admin/users/:id/api-key", (req) => createApiKey(h, req));
+  app.get("/api/admin/role-changes", { schema: listRoleChangesSchema }, (req) =>
+    listRoleChanges(h, req),
+  );
   app.get("/api/admin/role-grants", { schema: listGrantsSchema }, (req) =>
     listRoleGrants(h, req),
   );

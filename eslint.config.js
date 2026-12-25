@@ -186,6 +186,7 @@ export default defineConfig([
       ".cache/",
       ".config/",
       ".venv/",
+      ".venv-video/",
       ".pythonlibs/",
       ".ruff_cache/",
       ".upm/",
