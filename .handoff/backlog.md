@@ -392,3 +392,7 @@ _Ordered by priority as of 2026-12-12. Tiers run P2 to P7, then unprioritized, t
 - [Closed 2026-12-05] 2026-12-05 (audit R3, closed for this entry): the medicaid-chip line saying all 28 rules were tier 0 under "Replit Agent" was stale. All 28 now carry "Graham O'Neill, approved 2026-11-29", and `test/rules.hardening.test.ts` and `test/sources.test.ts` pass (22 tests). Re-tagging the other open entries by phase needs the owner's call on each; counts today: P2 55, P3 63, P4 105, P6 58, P7 14.
 - `settings/sources/ecfr-7cfr-273.xml`: 273.9(d)(6)(ii) still prints the fiscal year 2001 shelter cap and allows internet fees, which P.L. 119-21 sec. 10104 bars. The policy reader shows it with no note.
 - `portal/pages/payment_rate.tsx`: the month table's total (8.62% in the walkthrough data) differs from the headline rate (8.08%) with no note that the headline is weighted by caseload.
+- Walkthrough clips: the owner has not approved the new names (`videos:record`, `videos:narrate`, `test/platform_video_clips/`, "Role changes") or the clips. The two website pull requests wait for that.
+- Ask a policy owner whether a review may be completed while a verification item is still "Requested" (`server/domain/cases.ts`, `fileAssemblyItems`). 7 CFR 275.12(c) was not read as settling it.
+- Production database: not checked for the old fiscal year 2028 cost-share rule after #305.
+
