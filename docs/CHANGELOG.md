@@ -12,6 +12,16 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-25 The Coverage and gaps tab no longer runs a small server out of memory
+
+- **Rules, Coverage and gaps.** Opening the tab could use more than 512 MB and restart the site. The two source reports now read one file at a time, drop what they do not need and send the inventory in parts. A 60 MB workbook export is no longer unzipped to look for code it cannot hold. In a container limited to 512 MB, the old code was stopped on the first open. The new code opened the tab three times and peaked at 407 MB. The reports show the same content as before.
+- `npm start` runs Node directly and limits its memory for data to 45 percent of what the server has. The Dockerfile sets `MALLOC_ARENA_MAX=2`.
+- **Who approved a rule.** An entry that names only software (Claude or the Replit Agent), or says sign-off is pending, no longer counts as an approver. In the rule files that is 7 rules, which now show "No approver recorded". They are the cost share tiers and the `liheap_route_without_elderly_disabled` rules for Delaware, Illinois, Maryland, New Jersey, New York and Pennsylvania. No rule was turned on or off. One helper, `personApproval` in `server/rules/provenance.ts`, decides this for every screen, the case clearing check and the renewal review.
+- **Uploads.** A phone picture that is cut off before its end is marked damaged again. The check had accepted the end marker of the small preview inside the file.
+- **Case steps.** A step about SAVE facts opens Computation, not Findings. A step about verification items opens Documents and income.
+- **Case tabs.** The count on a tab is now read out by screen readers, with "to do" when tasks are open.
+- `test/practice_sandbox_ui.browser.ts` checks a cleared, locked practice case again.
+
 ## 2026-12-25 Every pull request runs the checks on GitHub
 
 - `.github/workflows/verify.yml` runs `npm run verify` on each pull request that is not a draft, with GitHub Actions: one checks job, 4 test parts on Postgres 18, and a last `verify` job that passes only when all of them pass and changed lines are covered. The owner approved it on 2026-12-25.

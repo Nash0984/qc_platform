@@ -40,6 +40,11 @@ export interface GateDestination {
 export function gateItemDestination(i: GateItem): GateDestination | null {
   if (!isOpenTask(i)) return null;
   const t = i.text.toLowerCase();
+  // These name Computation tab fields and can also hold words the later checks look for: SAVE steps say
+  // "exclusion", and the list of unconfirmed QC figures can name household members. SAVE is the
+  // immigration status check, matched in capitals so "save" as a verb does not count.
+  if (i.text.includes("SAVE facts") || t.includes("qc figure"))
+    return { tab: "comp", label: "Open Computation" };
   if (
     t.includes("certification") ||
     t.includes("interview") ||
@@ -62,19 +67,21 @@ export function gateItemDestination(i: GateItem): GateDestination | null {
   )
     return { tab: "findings", label: "Open Findings" };
   if (
-    t.includes("qc figure") ||
     t.includes("computation") ||
     t.includes("allotment") ||
     t.includes("comparison ii") ||
     t.includes("initial month") ||
     t.includes("application day") ||
     t.includes("disposition") ||
-    t.includes("save facts") ||
     t.includes("fns-245") ||
     t.includes("not complete")
   )
     return { tab: "comp", label: "Open Computation" };
-  if (t.includes("document") || t.includes("income"))
+  if (
+    t.includes("document") ||
+    t.includes("verification item") ||
+    t.includes("income")
+  )
     return { tab: "docs", label: "Open Documents" };
   return null;
 }
