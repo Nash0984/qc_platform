@@ -111,7 +111,7 @@ export function openDecisions(cfg: AgencyConfig): OpenDecision[] {
       "Deadlines count every weekday as a working day until holidays are listed.",
       "State QC director",
     );
-  if (cfg.messageProvider === "console")
+  if (!cfg.messageProvider || cfg.messageProvider === "console")
     add(
       "notification_provider",
       "Email and text message service",

@@ -21,10 +21,10 @@ async function assertPracticeAreaAccessible(page: Page): Promise<void> {
   await page.evaluate(axe.source);
   const violations = await page.locator("main").evaluate(async (main) => {
     const engine = (
-      window as unknown as {
+      globalThis as unknown as {
         axe: {
           run: (
-            root: Element,
+            root: unknown,
             options: { runOnly: { type: "tag"; values: string[] } },
           ) => Promise<{
             violations: Array<{

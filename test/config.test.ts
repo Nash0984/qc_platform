@@ -383,3 +383,11 @@ test("referenceDataStorage: reads the repository copy by default; an agency can 
   );
   assert.throws(() => withStorage({ source: "ftp" }));
 });
+
+test("only the practice settings name the record-only message sender; a hosted install has none until it sets one", () => {
+  assert.equal(
+    loadStateConfig("hosted-demonstration").messageProvider,
+    undefined,
+  );
+  assert.equal(loadStateConfig("training").messageProvider, "console");
+});

@@ -26,7 +26,7 @@ import {
 export async function configureAgencyDatabase(
   db: Db,
   cfg: AgencyConfig,
-  options: { installPolicy?: boolean } = {},
+  options: { installPolicy?: boolean; replaceRules?: string[] } = {},
 ): Promise<void> {
   let notify: (() => void) | undefined;
   await db.transaction(async (tx) => {
@@ -41,6 +41,9 @@ export async function configureAgencyDatabase(
         {},
         deliveredPolicyPackage().digest,
         "deployment",
+        undefined,
+        undefined,
+        options.replaceRules,
       );
       notify = result.notify;
     }

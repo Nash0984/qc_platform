@@ -58,6 +58,14 @@ Notes:
 - Letters need about 300 MB of memory while Chromium runs. Size the service for it, or set `letters.pdfEnabled` to false in the State settings.
 - The `vector` extension must exist in the database before the first migration. See [Database](DATABASE.md).
 
+## Replace a rule after its dates change
+
+The policy import stops when a stored version and a new version of one rule cover the same dates. Run these inside the service (`railway ssh`):
+
+1. `npm run agency:configure -- --check-rules=snap.cost_share.tiers`. It reads only.
+2. If `retire` lists a version, take a backup. Then run `npm run agency:configure -- --install-policy --replace-rules=snap.cost_share.tiers`. This also loads every delivered rule the database does not have yet.
+3. Restart the service. The server reads rules when it starts.
+
 ## Observability, backups, and alerting
 
 - **Edge tracing:** Enabled on `qc-platform` in Railway (`tracingEnabled: true`), recording edge spans and injecting OpenTelemetry exporter variables.

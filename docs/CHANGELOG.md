@@ -12,6 +12,13 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-25 Replace a changed rule, and no message sender by default
+
+- `npm run agency:configure -- --check-rules=<rule names>` lists the stored versions and what a replacement would do. It changes nothing.
+- `--install-policy --replace-rules=<rule names>` marks the old version retired, loads the new one, and keeps the old record in the audit log.
+- `messageProvider` has no default now. Only the training settings name `console`, which records messages and sends none.
+- With no sender set up, household notices stay queued. The delivery job no longer logs an error every minute.
+
 ## 2026-12-25 The SNAP cost share starts in fiscal year 2030
 
 - Section 4102 of H.R. 11270, signed December 23, 2026, moved the start from October 1, 2027 to October 1, 2029. The tiers stay 0, 5, 10 and 15 percent.
