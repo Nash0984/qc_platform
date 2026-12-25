@@ -12,6 +12,14 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-25 The case page fits a phone again, and three skipped tests run on GitHub
+
+- **Case tabs.** The case page scrolled sideways on a phone. The hidden "to do" words for screen readers, added earlier today, sat outside the scrolling tab row. They now stay inside it.
+- **Tests that never ran.** GitHub skipped 3 tests. One reads scanned mail. Two send a harmless test file to a real virus scanner. All 3 now run on every pull request.
+- The mailroom scanner test had an old step. Its supervisor had no unit, and the product rightly refuses to match mail to a case outside the supervisor's unit. The test now signs in the supervisor of that unit.
+- **Tests that failed by chance.** Tests that wait for background work now use one shared `until` in `test/support.ts`, which waits up to 10 seconds by the clock.
+- The last GitHub job has another name on a draft. A skipped `verify` counts as passed, so a draft's commit could have merged before its tests ran.
+
 ## 2026-12-25 The Coverage and gaps tab no longer runs a small server out of memory
 
 - **Rules, Coverage and gaps.** Opening the tab could use more than 512 MB and restart the site. The two source reports now read one file at a time, drop what they do not need and send the inventory in parts. A 60 MB workbook export is no longer unzipped to look for code it cannot hold. In a container limited to 512 MB, the old code was stopped on the first open. The new code opened the tab three times and peaked at 412 MB. The reports show the same content as before.

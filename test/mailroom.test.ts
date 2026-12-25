@@ -954,11 +954,6 @@ test(
         cfg.documents.virusScan = { url: `tls://${address}`, timeoutMs: 5000 };
         cfg.outboundHosts.push(address);
       });
-      const supervisor = await createTestActor(e, {
-        email: "mailroom.supervisor@example.test",
-        name: "Test mailroom supervisor",
-        roles: ["qc_supervisor"],
-      });
       const adminActor = await createTestActor(e, {
         email: "mailroom.admin@example.test",
         name: "Test mailroom administrator",
@@ -966,7 +961,11 @@ test(
       });
       await configureTestQueue(e, adminActor);
       const scenario = await createCaseEligibilityScenario(e);
-      const person = await supervisor.signIn();
+      // The match step needs a supervisor of the case's own unit.
+      const person = await e.signin(
+        scenario.emails.supervisor,
+        scenario.password,
+      );
       const manifest = mailManifest("unknown");
       const intake = await ok<MailAcknowledgment>(
         e.call(person, "POST", "/api/mailroom/batches", manifest),

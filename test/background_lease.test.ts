@@ -10,6 +10,7 @@
  */
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
+import { until } from "./support.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,7 +78,7 @@ test("a tick runs the job once across two servers, skips while it runs, and runs
       return Promise.resolve();
     });
     const first = slow();
-    await new Promise((r) => setTimeout(r, 200));
+    await until(() => runs === 1);
     await slow(); // same server, still running
     await other(); // other server, lease held
     assert.equal(runs, 1);
@@ -171,8 +172,7 @@ test("the model monitoring timer runs the scheduled check through the lease, on 
         },
       } as unknown as Parameters<typeof startBackground>[1]);
       mock.timers.tick(cfg.background.intervalSeconds.modelMonitoring * 1000);
-      for (let i = 0; i < 200 && !calls.length; i++)
-        await new Promise((r) => setImmediate(r));
+      await until(() => calls.length > 0);
       assert.deepEqual(calls, ["runScheduled"]);
     } finally {
       mock.timers.reset();

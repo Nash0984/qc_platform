@@ -55,6 +55,26 @@ jobs:
           echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - name: npm run verify -- checks
         run: npm run verify -- checks
+      # Two tests need a real virus scanner. Its only signature is the harmless EICAR test text, so nothing is downloaded from ClamAV.
+      # This job has no TEST_DATABASE_URL, which both tests require. The count is checked, because a name that matches no test passes.
+      - name: Virus scanner tests on a real ClamAV
+        env:
+          SCANNER: 127.0.0.1:3310
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends clamav-daemon socat
+          sudo systemctl stop clamav-daemon || true
+          signature="$(printf 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE' | od -An -tx1 | tr -d ' \n')"
+          printf 'Eicar-Test:0:*:%s\n' "$signature" | sudo tee /var/lib/clamav/test.ndb >/dev/null
+          printf 'DatabaseDirectory /var/lib/clamav\nTCPSocket 3311\nTCPAddr 127.0.0.1\nUser clamav\n' | sudo tee /etc/clamav/clamd.conf >/dev/null
+          sudo clamd
+          cd "$RUNNER_TEMP"
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1
+          socat "OPENSSL-LISTEN:${SCANNER#*:},bind=${SCANNER%:*},fork,reuseaddr,cert=cert.pem,key=key.pem,verify=0" TCP:127.0.0.1:3311 &
+          cd "$GITHUB_WORKSPACE"
+          export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/cert.pem" QCP_PREVIEW_CLAMAV_URL="tls://$SCANNER" QCP_PREVIEW_CLAMAV_HOST="$SCANNER" QCP_MAILROOM_TEST_APPROVED_TLS_PORT="${SCANNER#*:}"
+          node --import tsx --test --test-reporter=tap --test-name-pattern="(live preview|approved) ClamAV" test/virus_scan.test.ts test/mailroom.test.ts | tee "$RUNNER_TEMP/scanner.tap"
+          grep -qx '# pass 2' "$RUNNER_TEMP/scanner.tap"
 
   tests:
     if: ${{ !github.event.pull_request.draft }}
@@ -78,6 +98,8 @@ jobs:
           --health-retries 30
     env:
       TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      # Turns on the test that reads scanned mail with the packages installed below.
+      QCP_MAILROOM_TEST_OCR: "1"
     steps:
       - *checkout
       - *node
@@ -104,7 +126,9 @@ jobs:
 
   # The one check a merge waits for. It runs even when a job before it failed, because GitHub counts
   # a skipped job as passed, and then fails unless every job passed.
+  # A draft gets another name, because a skipped "verify" would let the draft's commit merge once it is marked ready.
   verify:
+    name: ${{ github.event.pull_request.draft && 'draft, not checked' || 'verify' }}
     if: ${{ always() && !github.event.pull_request.draft }}
     needs: [checks, tests]
     runs-on: ubuntu-24.04
