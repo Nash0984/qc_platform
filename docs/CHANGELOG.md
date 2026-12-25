@@ -17,6 +17,7 @@ How to read an entry:
 - No check ran the 46 browser test files, so the phone fault below went live although one of them catches it. 42 files now run in three GitHub jobs when a change can alter a screen or who may open it. The other 4 are the video files and the two speed tests.
 - `test/manual_ui.browser.ts` expected trainers to open the Policy manual page. The page list leaves it out for them since commit `1941159`, so the test now expects the plain notice and no menu link.
 - `test/predictive_workflows_ui.browser.ts` gave a real model training 30 seconds and failed on a busy machine. It now gives 90. `test/pdf_preview_performance.browser.ts` read a letter's text before it was in place. It now waits for the text.
+- `test/rbac_ui.browser.ts` opens every page as each of the 16 staff roles. It needs about 16 minutes and had a limit of 15, so the last roles were never checked. The limit is now 25 minutes.
 
 ## 2026-12-25 The case page fits a phone again, and three skipped tests run on GitHub
 

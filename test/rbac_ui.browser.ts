@@ -21,7 +21,8 @@ import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 
 test(
   "every human RBAC role opens allowed screens and is refused forbidden screens",
-  { timeout: 900_000 },
+  // 16 roles take about 1 minute each, measured on GitHub on 2026-12-25.
+  { timeout: 1_500_000 },
   async () => {
     assert.ok(
       [
