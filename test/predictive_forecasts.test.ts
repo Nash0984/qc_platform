@@ -13,6 +13,7 @@ import { apiEnv } from "./support.js";
 import { createTestActor } from "./actor_fixture.js";
 import { storeForecastHistory } from "./predictive_forecast_fixture.js";
 import {
+  empiricalPredictionInterval,
   forecastErrorRate,
   backtestMethod,
   type Forecast,
@@ -237,4 +238,14 @@ test("data-driven seasonal naive and damped trend win when history exhibits seas
     trend.predictionInterval.low <= trend.rate! &&
       trend.rate! <= trend.predictionInterval.high,
   );
+});
+
+test("the interval uses the split-conformal rank", () => {
+  const bounds = { min: 0, max: 1 };
+  const i = empiricalPredictionInterval(
+    0.5,
+    [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09],
+    bounds,
+  )!;
+  assert.deepEqual([i.level, i.low, i.high], [0.8, 0.42, 0.58]);
 });

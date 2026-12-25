@@ -294,3 +294,18 @@ describe("eligibilitySchema", () => {
   });
 });
 void rulesInForceOnForSampleMonth;
+
+test("countable value adds up over every vehicle", () => {
+  const car = {
+    "v.fair_market_value": 1_000_000,
+    "v.encumbrance": 900_000,
+    "v.excluded": false,
+    "v.exempt_from_equity_test": false,
+  };
+  const r = evaluateEligibility(
+    block({ otherCountableResources: 0, vehicles: [car, car] }),
+    false,
+    ctx,
+  );
+  assert.equal(r.countableResources, 1_070_000);
+});

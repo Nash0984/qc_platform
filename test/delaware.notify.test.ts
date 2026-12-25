@@ -485,3 +485,63 @@ test("reminders: the send timer skips its tick while the last send run is still 
   assert.equal(calls, 2, "the next tick after the run ends starts a new run");
   for (const h of hooks) await h();
 });
+
+test("quiet: a client's own quiet hours replace the agency's", async () => {
+  const w = await world();
+  await w.n.grantConsent(
+    w.admin,
+    consent({ quietStart: "11:00", quietEnd: "13:00" }),
+  );
+  const s = await w.n.schedule(
+    w.admin,
+    sched({ sendAfter: "2026-10-14T15:30:00Z" }),
+  );
+  assert.equal(s.sendAfter, "2026-10-14T17:00:00.000Z");
+});
+test("send: consent and quiet hours are checked again at send time", async () => {
+  const w = await world();
+  await w.n.grantConsent(w.admin, consent());
+  await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T23:00:00Z" }));
+  const night = await w.n.dispatchDue(new Date("2026-10-15T02:00:00Z"));
+  assert.deepEqual([night.sent, night.deferred], [0, 1]);
+  await w.db.query("UPDATE contact_preferences SET consent='revoked'");
+  const day = await w.n.dispatchDue(new Date("2026-10-15T15:00:00Z"));
+  assert.deepEqual([day.sent, day.blocked], [0, 1]);
+});
+test("stop: every opt-out word ends texts", async () => {
+  const w = await world();
+  for (const text of [
+    "STOP",
+    "stopall",
+    "Unsubscribe",
+    "cancel",
+    "END",
+    "quit",
+  ]) {
+    await w.n.grantConsent(w.admin, consent());
+    const body = { from: "+13025550123", text };
+    const sig = createHmac("sha256", SECRET)
+      .update(JSON.stringify(body))
+      .digest("hex");
+    assert.deepEqual(
+      await w.n.handleInbound({ "x-signature": sig }, body, "http://x"),
+      { revoked: 1 },
+      text,
+    );
+  }
+});
+test("breaker: sending pauses after the set number of failures in a row", async () => {
+  const w = await world("flaky");
+  w.cfg.notifications!.breakerFailures = 1;
+  await w.n.grantConsent(w.admin, consent());
+  for (const milestone of ["a", "b"])
+    await w.n.schedule(
+      w.admin,
+      sched({ milestone, sendAfter: "2026-10-14T15:00:00Z" }),
+    );
+  await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
+  await w.n.dispatchDue(new Date("2026-10-14T15:10:00Z"));
+  assert.equal(flaky.calls, 1);
+  await w.n.dispatchDue(new Date("2026-10-14T15:20:00Z"));
+  assert.equal(flaky.calls, 2);
+});

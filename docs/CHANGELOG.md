@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-25 Stronger tests where a planted fault went unnoticed
+
+- 57 faults were put into a copy of the product, one at a time. The nearest tests missed 35 of them. The product itself was right each time, so these were gaps in the tests.
+- 17 new tests and 7 corrected checks now catch 32 of those faults. They cover consent and quiet hours at send time, the checks before a case is decided, uploads, the audit log, rule packages and who may approve their own work.
+- 8 of the old checks could not fail. Most stopped at an earlier refusal than the one they named.
+
 ## 2026-12-25 The Coverage and gaps tab opens on a server with little processor time
 
 - **Rules, Coverage and gaps.** On a server with 0.15 of a processor, opening the tab took 102 seconds and `/api/health` went unanswered for 38 seconds. Render restarts a site after 5 seconds without an answer. The tab now opens in 6 seconds there, and `/api/health` answers within 1.1 seconds.

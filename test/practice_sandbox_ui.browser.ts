@@ -127,13 +127,19 @@ test(
           .waitFor({ state: "visible", timeout: 15_000 });
       }
       const bodyText = await page.locator("main").innerText();
-      for (const agencyId of agency.caseIds) {
-        assert.equal(
-          bodyText.includes(agencyId),
-          false,
-          `Real agency case ${agencyId} must never appear in practice UI`,
+      // The page shows review numbers, so those are what a real case would leak.
+      const real = (
+        await e.db.query<{ review_no: string }>(
+          "SELECT review_no FROM cases WHERE id = ANY($1::text[])",
+          [agency.caseIds],
+        )
+      ).rows;
+      assert.equal(real.length, agency.caseIds.length);
+      for (const { review_no } of real)
+        assert.ok(
+          !bodyText.includes(review_no),
+          `Real agency case ${review_no} must never appear in practice UI`,
         );
-      }
 
       // A cleared case is closed for changes and shows its result.
       await page.getByText("PRAC-2606", { exact: false }).first().click();

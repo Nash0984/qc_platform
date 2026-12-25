@@ -122,13 +122,20 @@ test("letters: only an approved template is used, never by its author, and each 
   );
 
   await assert.rejects(
-    w.letters.approveTemplate(policy, v1.id),
-    "the author cannot approve their own template",
+    w.letters.approveTemplate(
+      { ...policy, roles: [...policy.roles, ...sup.roles] },
+      v1.id,
+    ),
+    /author cannot approve/,
   );
   await w.letters.approveTemplate(sup, v1.id);
   await assert.rejects(
-    w.letters.editDraft(policy, v1.id, { title: "Changed", body: BODY }),
-    "an approved template cannot be edited in place",
+    w.letters.editDraft(policy, v1.id, {
+      title: "Changed",
+      summary: "Changed summary",
+      body: BODY,
+    }),
+    { code: "wrong_state" },
   );
 
   const first = await w.letters.generate(r1, {
