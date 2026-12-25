@@ -77,7 +77,7 @@ const LOADING = `(() => {
   let last = false;
   const check = () => {
     const now = /Loading(\\.\\.\\.|…)/.test(document.body?.innerText ?? '');
-    if (now !== last) { last = now; window.qcpLoading(now); }
+    if (now !== last) { last = now; window.qcpLoading(now, Date.now()); }
   };
   new MutationObserver(check).observe(document, { subtree: true, childList: true, characterData: true });
 })();`;
@@ -239,6 +239,8 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
     const email = emailOf(clip.person);
     let address = 1;
     let loading = false;
+    // A frame can arrive before the page reports loading, so the spans are applied again afterwards.
+    const spans: { from: number; to: number }[] = [];
     const open = async (capture: boolean) => {
       const context = await browser.newContext({
         viewport: VIEWPORT,
@@ -247,9 +249,14 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
       });
       if (capture) {
         // A screen that is still loading is left out of the video: the last full screen stays up.
-        await context.exposeFunction("qcpLoading", (now: boolean) => {
-          loading = now;
-        });
+        await context.exposeFunction(
+          "qcpLoading",
+          (now: boolean, at: number) => {
+            loading = now;
+            if (now) spans.push({ from: at, to: Infinity });
+            else if (spans.length) spans.at(-1)!.to = at + 150;
+          },
+        );
         await context.addInitScript(LOADING);
         await context.addInitScript(CURSOR);
       }
@@ -393,16 +400,19 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
     await context.close();
     assert.deepEqual(errors, [], `${clip.title}: browser errors`);
 
+    const shown = taken.filter(
+      ({ time }) => !spans.some(({ from, to }) => time >= from && time < to),
+    );
     // Frames arrive only when the screen changes, so each one is held until the next.
     const list = join(frames, "frames.txt");
     writeFileSync(
       list,
-      taken
+      shown
         .map(({ file, time }, i) => {
-          const next = taken[i + 1]?.time ?? started + duration * 1000;
+          const next = shown[i + 1]?.time ?? started + duration * 1000;
           return `file '${file}'\nduration ${Math.max(next - time, 1) / 1000}\n`;
         })
-        .join("") + `file '${taken.at(-1)!.file}'\n`,
+        .join("") + `file '${shown.at(-1)!.file}'\n`,
     );
     const source = join(out, "raw", `${clip.id}.mp4`);
     execFileSync("ffmpeg", [
