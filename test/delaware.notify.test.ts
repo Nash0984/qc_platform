@@ -12,7 +12,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac, randomBytes } from "node:crypto";
-import { apiEnv } from "./support.js";
+import { apiEnv, until } from "./support.js";
 import { createTestActor } from "./actor_fixture.js";
 import { NotificationService } from "../server/domain/notify/service.js";
 import { startBackground } from "../server/background.js";
@@ -471,13 +471,6 @@ test("reminders: the send timer skips its tick while the last send run is still 
   );
   // A tick first takes the job lease in the database, so a run starts after that query, not inside the tick.
   const settle = () => new Promise((r) => setImmediate(r));
-  // The wait is by the clock, because the lease query takes longer on a busy machine.
-  const until = async (done: () => boolean, step = () => {}) => {
-    for (const end = Date.now() + 10_000; !done() && Date.now() < end;) {
-      step();
-      await settle();
-    }
-  };
   t.mock.timers.tick(60_000);
   await until(() => calls === 1);
   t.mock.timers.tick(60_000);

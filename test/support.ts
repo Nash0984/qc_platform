@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters from the shipped rules, boots the app and API environment on a fresh database (embedded, or a copy of one migrated template on the Postgres server in TEST_DATABASE_URL), and plays a software passkey so test sign-ins use the default second factor, and gives a copy of a database whose matching queries fail as an outage would.
+ * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters from the shipped rules, boots the app and API environment on a fresh database (embedded, or a copy of one migrated template on the Postgres server in TEST_DATABASE_URL), plays a software passkey so test sign-ins use the default second factor, gives a copy of a database whose matching queries fail as an outage would, and waits by the clock for a background result.
  * @module support
  * @see settings/rules
  * @remarks
@@ -636,4 +636,14 @@ export async function foreignKeysFrom(prefixes: string[]): Promise<string[]> {
     .filter((x) => prefixes.some((p) => x.t.startsWith(p)))
     .map((x) => `${x.t} -> ${x.r}`)
     .sort((a, b) => a.localeCompare(b));
+}
+
+/** Waits by the clock until `done` is true, running `step` before each look, and fails after 10 seconds. A count of loop turns or a fixed sleep ends too early on a busy machine. */
+export async function until(done: () => boolean, step = () => {}) {
+  const end = Date.now() + 10_000;
+  while (!done()) {
+    assert.ok(Date.now() < end, "timed out waiting");
+    step();
+    await new Promise((r) => setTimeout(r, 5));
+  }
 }

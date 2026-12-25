@@ -11,6 +11,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { until } from "./support.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Audit } from "../server/audit/chain.js";
 import { startSecurityExport } from "../server/audit/siem.js";
@@ -34,10 +35,6 @@ function stubAudit() {
     },
   } as unknown as Audit;
   return { audit, emit: (n: number) => listener!(row(n)) };
-}
-async function until(done: () => boolean) {
-  for (let i = 0; i < 200 && !done(); i++) await sleep(10);
-  assert.ok(done(), "timed out waiting");
 }
 const HOSTS = ["collector.example"];
 const URL_ = "https://collector.example/in";
