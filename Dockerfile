@@ -81,7 +81,7 @@ RUN npm run build
 # The server runs through tsx, which is a development dependency, so the install above keeps those.
 # Railway sets PORT. The server listens on 127.0.0.1 unless HOST is set, and Railway reaches the container from outside it.
 # npm start caps Node's heap at 45 percent of the container's memory. MALLOC_ARENA_MAX=2 keeps the C library from holding freed file buffers in one pool per thread.
-# With both, the Rules screens stay under 512 MB (measured 2026-12-25: 448 MB at most with the Coverage and gaps tab open).
+# With both, the Rules screens stay under 512 MB (measured 2026-12-25: 412 MB at most with the Coverage and gaps tab open).
 ENV NODE_ENV=production \
   MALLOC_ARENA_MAX=2 \
   HOST=0.0.0.0
