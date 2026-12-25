@@ -31,6 +31,7 @@ import {
   span,
 } from "./rule_display";
 import { ApprovalChip } from "./approval_chip";
+import { personApproval } from "../../../server/rules/provenance";
 import type { RuleVersion } from "./rule_display";
 
 function Version({
@@ -216,7 +217,7 @@ export function RuleDetail({
           {error && <ErrorBox e={error} />}
           {data &&
             data.versions.some(
-              (v) => !v.source.verifiedBy?.trim() && v.inForce,
+              (v) => !personApproval(v.source.verifiedBy) && v.inForce,
             ) && (
               <Banner tone="warn">
                 A version in force has no approver recorded. Ask the owner to

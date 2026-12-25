@@ -2,12 +2,30 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Defines source-provenance data shared by rule storage and review screens.
+ * @file Defines source-provenance data shared by rule storage and review screens, and tells a person's approval of a rule from a check only software made.
  * @module rules/provenance
  * @remarks
- * Data handled: type declarations for source locators, hashes, and captured copies.
- * Access: shared types only; no runtime reads, writes, or authorization decisions.
+ * Data handled: type declarations for source locators, hashes, and captured copies, and the text that says who checked a rule.
+ * Access: pure functions and shared types; no reads, writes, or authorization decisions.
  */
+
+/** The software that has checked rule text for this project, as the start of a "checked by" entry names it. */
+const SOFTWARE_CHECKER = /^(claude|replit agent)\b/i;
+/** "signed off by Graham O'Neill 2026-10-12" or "approved by ..." later in an entry that software opens. */
+const PERSON_APPROVED = /\b(?:signed off|approved) by \S/i;
+
+/**
+ * A rule's "checked by" entry when a person approved the rule, or null. An entry that starts with software counts only when it
+ * also says who signed off or approved. A check made "for" a person, or with sign-off pending, is not that person's approval.
+ */
+export function personApproval(checkedBy?: string | null): string | null {
+  const entry = checkedBy?.trim() ?? "";
+  if (!entry) return null;
+  return SOFTWARE_CHECKER.test(entry) && !PERSON_APPROVED.test(entry)
+    ? null
+    : entry;
+}
+
 export interface RuleSourceOccurrence {
   sourceKey?: string;
   sourceId: string;

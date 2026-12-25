@@ -27,6 +27,7 @@ import {
 import { EngineMismatch } from "../domain/calc.js";
 import type { Recorded } from "../rules/evaluate.js";
 import { FactsNeeded, solve, type Solved } from "../rules/solve.js";
+import { approverOf } from "../rules/sources.js";
 import { hasIncomeAuthority } from "./renewal_policy_coverage.js";
 
 /** What the Z3 pass needs from a review: every rule question asked, and a reason to refuse an answer Z3 could not confirm. */
@@ -44,7 +45,7 @@ const unavailable = (check: Check, message: string): CheckResult => ({
 const sourceLabel = ({ source }: RuleRecord) => ({
   sourceVerifiedOn: source.verifiedAt,
   sourceTier: source.tier,
-  sourceApprovedBy: source.verifiedBy,
+  sourceApprovedBy: approverOf(source) ?? undefined,
 });
 const notApplicable = (check: Check, message: string): CheckResult => ({
   check,

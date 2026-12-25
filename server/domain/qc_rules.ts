@@ -11,6 +11,7 @@
  */
 import type { Db } from "../db/client.js";
 import { evaluate } from "../rules/evaluate.js";
+import { personApproval } from "../rules/provenance.js";
 import { approverOf } from "../rules/sources.js";
 import { loadRuleSet } from "../rules/store.js";
 import type { RuleSet } from "../rules/ruleset.js";
@@ -156,7 +157,7 @@ export function unsignedWeakRules(trace: TraceEntry[]): string[] {
   return [
     ...new Set(
       trace
-        .filter((t) => t.tier > MIN_TIER && !t.verifiedBy?.trim())
+        .filter((t) => t.tier > MIN_TIER && !personApproval(t.verifiedBy))
         .map((t) => t.id),
     ),
   ];
