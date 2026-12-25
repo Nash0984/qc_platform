@@ -817,7 +817,8 @@ export default function CasePage({
                   {badge && (
                     <span
                       className={cn(
-                        "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
+                        // "relative" keeps the hidden words inside the scrolling tab row; without it they widen the page on a phone.
+                        "relative inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
                         badge.warn
                           ? "bg-warn-soft text-warn"
                           : "bg-secondary text-foreground",
