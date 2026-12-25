@@ -25,7 +25,10 @@ const mail = new ConsoleProvider("test-secret");
 registerProvider(mail);
 
 async function world(change?: Parameters<typeof apiEnv>[0]) {
-  const e = await apiEnv(change);
+  const e = await apiEnv((cfg) => {
+    cfg.messageProvider = "console";
+    change?.(cfg);
+  });
   const scenario = await createCaseEligibilityScenario(e);
   const admin = await createTestActor(e, {
     name: "Test system administrator",

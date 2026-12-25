@@ -21,16 +21,16 @@ async function assertPracticeAreaAccessible(page: Page): Promise<void> {
   await page.evaluate(axe.source);
   const violations = await page.locator("main").evaluate(async (main) => {
     const engine = (
-      window as unknown as {
+      globalThis as unknown as {
         axe: {
           run: (
-            root: Element,
+            root: unknown,
             options: { runOnly: { type: "tag"; values: string[] } },
           ) => Promise<{
-            violations: Array<{
+            violations: {
               id: string;
-              nodes: Array<{ target: string[] }>;
-            }>;
+              nodes: { target: string[] }[];
+            }[];
           }>;
         };
       }
@@ -46,7 +46,11 @@ async function assertPracticeAreaAccessible(page: Page): Promise<void> {
       targets: nodes.map(({ target }) => target),
     }));
   });
-  assert.deepEqual(violations, [], "practice workspace must pass WCAG 2.1 A/AA checks");
+  assert.deepEqual(
+    violations,
+    [],
+    "practice workspace must pass WCAG 2.1 A/AA checks",
+  );
 }
 
 test(

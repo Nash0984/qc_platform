@@ -14,10 +14,13 @@ import { createTestActor } from "./actor_fixture.js";
 import { claimSoftwareOwner } from "../server/auth/software_owner.js";
 import { configureAgencyDatabase } from "../server/configure_agency.js";
 import {
+  checkRuleReplacement,
   deliveredPolicyPackage,
   installPolicyPackage,
 } from "../server/domain/policy_package.js";
 import { jawnarchPolicyPackage } from "../server/rules/jawnarch_policy_package.js";
+import { ruleKey } from "../server/rules/store.js";
+import type { RuleRecord } from "../server/rules/types.js";
 
 async function ownerWorld() {
   const e = await apiEnv((cfg) => {
@@ -253,3 +256,91 @@ test("the captured corpus package is owner-reviewed, audited, and excludes unres
     await e.app.close();
   }
 });
+
+test("replacing a named rule retires the old active version, loads the new one and records the old record in the audit log", async () => {
+  const e = await apiEnv();
+  try {
+    const delivered = deliveredPolicyPackage();
+    const id = "snap.cost_share.tiers";
+    const current = delivered.rules.find((rule) => rule.id === id)!;
+    const old = { ...current, effective: { from: "2027-10-01" } };
+    // An installation made before the start date moved holds the open-ended 2027 version.
+    await installOld(e, old);
+    await assert.rejects(
+      () => configureAgencyDatabase(e.db, e.cfg, { installPolicy: true }),
+      /conflicts with agency rule dates/,
+    );
+    const before = await checkRuleReplacement(e.db, [id]);
+    assert.deepEqual(before.retire, [ruleKey(old)]);
+    assert.deepEqual(before.add, [ruleKey(current)]);
+
+    await configureAgencyDatabase(e.db, e.cfg, {
+      installPolicy: true,
+      replaceRules: [id],
+    });
+
+    const stored = (
+      await e.db.query<{ rule_key: string; status: string; inner: string }>(
+        "SELECT rule_key,status,record->>'status' AS inner FROM rule_records WHERE id=$1 ORDER BY effective_from",
+        [id],
+      )
+    ).rows;
+    assert.deepEqual(stored, [
+      { rule_key: ruleKey(old), status: "retired", inner: "retired" },
+      { rule_key: ruleKey(current), status: "active", inner: "active" },
+    ]);
+    const entry = (
+      await e.db.query<{ retired: unknown }>(
+        "SELECT detail::jsonb->'retired' AS retired FROM audit_log WHERE action='policy.package.import' ORDER BY seq DESC LIMIT 1",
+      )
+    ).rows[0];
+    assert.deepEqual(entry.retired, [{ key: ruleKey(old), record: old }]);
+    assert.equal((await e.audit.verify()).ok, true);
+    const again = await checkRuleReplacement(e.db, [id]);
+    assert.deepEqual([again.retire, again.add], [[], []]);
+  } finally {
+    await e.app.close();
+  }
+});
+
+test("replacing a rule that the package does not hold is refused and writes nothing", async () => {
+  const e = await apiEnv();
+  try {
+    await assert.rejects(
+      () =>
+        configureAgencyDatabase(e.db, e.cfg, {
+          installPolicy: true,
+          replaceRules: ["snap.no_such_rule"],
+        }),
+      /snap\.no_such_rule/,
+    );
+    assert.equal(
+      (await e.db.query("SELECT id FROM rule_records")).rows.length,
+      0,
+    );
+  } finally {
+    await e.app.close();
+  }
+});
+
+/** Stores one rule the way an earlier install left it. */
+async function installOld(
+  e: Awaited<ReturnType<typeof apiEnv>>,
+  rule: RuleRecord,
+) {
+  await e.db.query(
+    `INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,record)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [
+      ruleKey(rule),
+      rule.id,
+      rule.jurisdiction,
+      rule.program,
+      rule.kind,
+      rule.status,
+      rule.source.tier,
+      rule.effective.from,
+      JSON.stringify(rule),
+    ],
+  );
+}

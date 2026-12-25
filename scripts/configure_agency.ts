@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Configures agency metadata, with an explicit --install-policy deployment option; never runs at application startup.
+ * @file Configures agency metadata, with explicit --install-policy, --replace-rules and read-only --check-rules options; never runs at application startup.
  * @module scripts/configure_agency
  * @see server/configure_agency.ts
  * @remarks
@@ -11,17 +11,38 @@
  */
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { loadStateConfig } from "../server/config.js";
 import { configureAgencyDatabase } from "../server/configure_agency.js";
-import { openDbFromEnv, openPgDb } from "../server/db/client.js";
+import { openDbFromEnv, openPgDb, setOwnerRole } from "../server/db/client.js";
+import { checkRuleReplacement } from "../server/domain/policy_package.js";
 
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? "")) {
-  const args = process.argv.slice(2);
-  if (args.some((arg) => arg !== "--install-policy")) {
-    console.error("Usage: npm run agency:configure -- [--install-policy]");
+async function main() {
+  const usage =
+    "Usage: npm run agency:configure -- [--install-policy [--replace-rules=id,id]] | [--check-rules=id,id]";
+  let values;
+  try {
+    ({ values } = parseArgs({
+      options: {
+        "install-policy": { type: "boolean" },
+        "replace-rules": { type: "string" },
+        "check-rules": { type: "string" },
+      },
+    }));
+  } catch {
+    console.error(usage);
     process.exit(2);
   }
-  const installPolicy = args.includes("--install-policy");
+  const installPolicy = values["install-policy"] ?? false;
+  const replaceRules = values["replace-rules"]?.split(",") ?? [];
+  const checkRules = values["check-rules"]?.split(",");
+  if (
+    (replaceRules.length && !installPolicy) ||
+    (checkRules && (installPolicy || replaceRules.length))
+  ) {
+    console.error(usage);
+    process.exit(2);
+  }
   const cfg = loadStateConfig();
   const production =
     cfg.environment === "production" || process.env.NODE_ENV === "production";
@@ -40,7 +61,18 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? "")) {
       })
     : await openDbFromEnv(process.env, { production });
   try {
-    await configureAgencyDatabase(db, cfg, { installPolicy });
+    if (checkRules) {
+      const { replaced: _records, ...report } = await db.transaction(
+        async (tx) => {
+          await tx.query("SET TRANSACTION READ ONLY");
+          await setOwnerRole(tx);
+          return checkRuleReplacement(tx, checkRules);
+        },
+      );
+      console.log(JSON.stringify(report, null, 2));
+      return;
+    }
+    await configureAgencyDatabase(db, cfg, { installPolicy, replaceRules });
     console.log(
       `Configured database metadata for ${cfg.agencyId} (${cfg.environment}). ${installPolicy ? "Delivered policy package installed without overwriting agency rules." : "No business records were created."}`,
     );
@@ -51,3 +83,6 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? "")) {
     await db.close();
   }
 }
+
+if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? ""))
+  await main();
