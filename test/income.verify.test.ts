@@ -17,6 +17,9 @@ import { agencyDay, apiEnv } from "./support.js";
 import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 import { sourcesDir, loadSourceManifest } from "../server/rules/sources.js";
 
+/** The day a test consent was given: counted back from today, because a consent ends after one year. */
+const CONSENT_DAY = agencyDay(-60);
+
 type W = Awaited<ReturnType<typeof world>>;
 
 async function world() {
@@ -191,7 +194,7 @@ test("X-6.3: a consent produces a logged request and a logged result that feeds 
     purpose: "Check the pay for the income line",
     recipient: "Acme Corp",
     method: "written",
-    givenOn: "2026-09-01",
+    givenOn: CONSENT_DAY,
   });
   assert.equal(off.status, 409, "refused while the State has not offered it");
   assert.equal(off.json.error, "not_offered");
@@ -212,7 +215,7 @@ test("X-6.3: a consent produces a logged request and a logged result that feeds 
     purpose: "Check the pay for the income line",
     recipient: "Acme Corp",
     method: "written",
-    givenOn: "2026-09-01",
+    givenOn: CONSENT_DAY,
   });
   assert.equal(c.status, 200, JSON.stringify(c.json));
   const draft = await w.e.call(w.rev, "POST", base + "/draft", {
@@ -222,7 +225,7 @@ test("X-6.3: a consent produces a logged request and a logged result that feeds 
   });
   assert.equal(
     draft.json.body,
-    "To Acme Corp: Pat Example agreed on 2026-09-01 that you may tell us the pay for Wages at Acme.",
+    `To Acme Corp: Pat Example agreed on ${CONSENT_DAY} that you may tell us the pay for Wages at Acme.`,
   );
   const rq = await w.e.call(w.rev, "POST", base + "/requests", {
     incomeId: id,
@@ -301,7 +304,7 @@ const useConsent = {
   kind: "use",
   purpose: "Check the pay for the income line",
   method: "written",
-  givenOn: "2026-09-01",
+  givenOn: CONSENT_DAY,
 };
 const discloseConsent = {
   ...useConsent,
@@ -329,8 +332,8 @@ test("CON: each check on income_consents refuses a bad row", async () => {
       purpose: "Check pay",
       recipient: "Acme Corp",
       wording: "Agreed text",
-      given_on: "2026-09-01",
-      expires_on: "2027-09-01",
+      given_on: CONSENT_DAY,
+      expires_on: agencyDay(300),
       ...over,
     };
     return w.e.db.query(
@@ -353,7 +356,7 @@ test("CON: each check on income_consents refuses a bad row", async () => {
   };
   await insert({});
   await insert({ kind: "use", recipient: null });
-  await insert({ expires_on: "2026-09-02" });
+  await insert({ expires_on: agencyDay(-59) });
   await assert.rejects(
     insert({ expires_on: null }),
     "refuses a consent with no end date stored",
@@ -365,8 +368,8 @@ test("CON: each check on income_consents refuses a bad row", async () => {
     ["a consent to use with a recipient", { kind: "use" }],
     ["no purpose", { purpose: null }],
     ["no wording", { wording: null }],
-    ["an expiry on the day given", { expires_on: "2026-09-01" }],
-    ["an expiry before the day given", { expires_on: "2026-08-31" }],
+    ["an expiry on the day given", { expires_on: CONSENT_DAY }],
+    ["an expiry before the day given", { expires_on: agencyDay(-61) }],
   ] as [string, Record<string, unknown>][])
     await assert.rejects(insert(over), `refuses ${why}`);
 });
@@ -468,11 +471,11 @@ test("CON: a consent needs a recipient only to disclose, and must run out after 
   });
   assert.equal(useWithRecipient.status, 422);
   assert.match(useWithRecipient.json.message, /Leave the recipient empty/);
-  const sameDay = await post({ ...discloseConsent, expiresOn: "2026-09-01" });
+  const sameDay = await post({ ...discloseConsent, expiresOn: CONSENT_DAY });
   assert.equal(sameDay.status, 422, "an expiry on the day given is refused");
   assert.match(sameDay.json.message, /must be after the date it was given/);
   assert.equal(
-    (await post({ ...discloseConsent, expiresOn: "2026-09-02" })).status,
+    (await post({ ...discloseConsent, expiresOn: agencyDay(-59) })).status,
     200,
   );
 });
@@ -545,9 +548,13 @@ test("CON: a consent with no end date ends one year after the date given, and st
         consents: { id: string; expiresOn: string; expired: boolean }[];
       }>(w, "GET", base)
     ).json.consents;
-  const plain = await post(discloseConsent);
+  const plain = await post({ ...discloseConsent, givenOn: "2026-09-01" });
   const leap = await post({ ...discloseConsent, givenOn: "2024-02-29" });
-  const early = await post({ ...discloseConsent, expiresOn: "2026-10-01" });
+  const early = await post({
+    ...discloseConsent,
+    givenOn: "2026-09-01",
+    expiresOn: "2026-10-01",
+  });
   const byId = new Map((await list()).map((c) => [c.id, c]));
   assert.equal(byId.get(plain)!.expiresOn, "2027-09-01");
   assert.equal(byId.get(leap)!.expiresOn, "2025-02-28");

@@ -116,6 +116,7 @@ _Ordered by priority as of 2026-12-12. Tiers run P2 to P7, then unprioritized, t
 ### CI
 
 - [P3] Four browser test files run in no pull request check: `test/platform_video_gallery.browser.ts` and `test/platform_video_recording.browser.ts` (owner decision: no video check blocks a merge), and `test/workspace_performance.browser.ts` and `test/pdf_preview_performance.browser.ts` (times on a shared runner vary). The other 42 run on GitHub when a change can alter a screen or who may open it (`.github/workflows/verify.yml`, job `browser`). Run the two speed files by hand before a release: the first also checks that pages fit each screen width, and on 2026-12-25 it caught a case page fault. _(from: Check of all tests, 2026-12-25)_
+- [P2] Load the fiscal year 2028 SNAP figures before 2027-10-01. With the clock set to 2027-10-05 every `test/*.test.ts` file ran on 2026-12-25, and two then failed for that reason: `test/rules.api.test.ts:135` ("the food plan cost is in force today") and probably `test/predictive_workflows.test.ts:41` (cause not traced). FNA publishes the new figures each August. _(from: Check of all tests, 2026-12-25)_
 
 ### Case list and stage names
 
