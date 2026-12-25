@@ -10,7 +10,6 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { apiEnv } from "./support.js";
 import { createTestActor } from "./actor_fixture.js";
 import type { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
@@ -176,5 +175,5 @@ export function payImage(
 ) {
   const fixture = PAY_IMAGE_FIXTURES.get(JSON.stringify(lines));
   assert.ok(fixture, "Test wage image has no checked-in PNG fixture.");
-  return readFile(new URL(`./fixtures/${fixture}`, import.meta.url));
+  return readFileSync(new URL(`./fixtures/${fixture}`, import.meta.url));
 }

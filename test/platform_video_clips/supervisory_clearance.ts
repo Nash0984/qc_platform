@@ -90,6 +90,8 @@ export const supervisoryClearance: ClipData = {
       detail: "The review is ready for the Federal upload file.",
       before: async ({ page, fx }) => {
         await page.goto(`${new URL(page.url()).origin}/#/case/${fx.d}`);
+        // The queue stays drawn until the case page arrives, so wait for it.
+        await page.getByRole("tab", { name: /^Computation/ }).waitFor();
       },
       shows: (page) =>
         page

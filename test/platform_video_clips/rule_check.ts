@@ -53,7 +53,8 @@ export const ruleCheck: ClipData = {
     },
     {
       title: "Income and deductions, 7 CFR 273.9",
-      detail: "The excess shelter deduction is in paragraph (d)(6)(ii).",
+      detail:
+        "Paragraph (d)(6)(ii) gives the shelter rule. This year's limit, $769, is published separately.",
       before: async ({ page, click, find }) => {
         await click(page.getByRole("button", { name: /^273\.9\b/ }).first());
         await find(".pm-section-source-text", "(ii) Excess shelter deduction");

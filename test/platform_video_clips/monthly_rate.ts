@@ -75,8 +75,8 @@ export const monthlyRate: ClipData = {
       shows: (page) => page.getByText(/^Not in force for fiscal year/),
     },
     {
-      title: "A look at 2028",
-      detail: `Priya tries the ${RATE}% rate for fiscal year 2028, with example costs.`,
+      title: "A look at 2030",
+      detail: `Fiscal year 2030 uses the fiscal year 2027 rate. Priya tries ${RATE}%, the rate so far, with example costs.`,
       shows: (page) =>
         page.getByRole("table", { name: "What-if scenarios to work out" }),
       during: async ({ page, type, click }) => {
@@ -96,7 +96,8 @@ export const monthlyRate: ClipData = {
     },
     {
       title: "What the law would charge",
-      detail: "At this rate, the jurisdiction would pay 10% of benefit costs.",
+      detail:
+        "A 2027 rate from 8% to less than 10% means a 10% share of 2030 benefit costs.",
       before: async ({ page, reveal }) => {
         await reveal(page.getByRole("table", { name: "What-if results" }));
       },

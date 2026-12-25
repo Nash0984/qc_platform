@@ -13,7 +13,7 @@ Dana enters the verified rent
 $1,150 goes in as the QC figure, from the receipt.
 
 The allotment stays at $509
-The shelter deduction is at its cap, so this variance does not change the benefit.
+The shelter deduction is at its $769 limit. The benefit does not change, and the variance is still recorded.
 
 Dana accepts the computation
 Then Dana records the review as complete.

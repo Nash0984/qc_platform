@@ -44,6 +44,12 @@ export const NARRATIVE =
 export const OCTOBER_CASES = 1240;
 export const NOVEMBER_CASES = 1265;
 
+/** Regional Office letters arrive on working days, so step back over a weekend. */
+function weekdayOnOrBefore(ymd: string): string {
+  const day = new Date(`${ymd}T00:00:00Z`).getUTCDay();
+  return addDays(ymd, day === 0 ? -2 : day === 6 ? -1 : 0);
+}
+
 /** Household F's overissuance, in cents, as the practice sandbox records it. */
 export const F_ERROR_CENTS = 8400;
 /** Days from today until the corrective action plan is due, as the practice sandbox sets it. */
@@ -241,7 +247,7 @@ export async function recordingFixture() {
     {
       narrF:
         "Reviewed the lease, the rent receipt and the pay stubs for October 2026.",
-      docs: g.data.docs.map((doc) => ({ ...doc, st: "Requested" as const })),
+      docs: g.data.docs.map((doc) => ({ ...doc, st: "Filed" as const })),
     },
     g.summary.version,
   );
@@ -274,11 +280,11 @@ export async function recordingFixture() {
   }
 
   const dispute = await e.disputes.open(director, f, {
-    letterReceived: addDays(
-      todayYmd(e.cfg.accountManagement.workHours.timeZone),
-      -5,
+    letterReceived: weekdayOnOrBefore(
+      addDays(todayYmd(e.cfg.accountManagement.workHours.timeZone), -3),
     ),
-    finding: "$84 overissuance variance on earned income",
+    finding:
+      "Regional Office finds a $126 overissuance on earned income. The agency review found $84.",
   });
   const caps = new CorrectiveActionService(e.db, e.cfg, e.audit, e.qc);
   const author = await person("policy");

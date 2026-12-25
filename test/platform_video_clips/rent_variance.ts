@@ -65,7 +65,7 @@ export const rentVariance: ClipData = {
     },
     {
       title: "The budgeted rent",
-      detail: `The agency budgeted ${usd(BUDGETED_RENT)} for rent. The rent receipt shows ${usd(RECEIPT_RENT)}.`,
+      detail: `The agency budgeted ${usd(BUDGETED_RENT)}. The receipt shows rent was ${usd(RECEIPT_RENT)} when the case was certified.`,
       before: async ({ page, fx, click }) => {
         await click(page.locator(`main a[href*="#/case/${fx.d}"]`).first());
         await click(page.getByRole("tab", { name: /^Computation/ }));
@@ -89,7 +89,7 @@ export const rentVariance: ClipData = {
     {
       title: "The allotment stays at $509",
       detail:
-        "The shelter deduction is at its cap, so this variance does not change the benefit.",
+        "The shelter deduction is at its $769 limit. The benefit does not change, and the variance is still recorded.",
       shows: (page) =>
         page.getByRole("heading", { name: "What that does to the allotment" }),
     },

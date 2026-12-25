@@ -17,6 +17,10 @@ import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
 import { randomPassword } from "./actor_fixture.js";
 import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 
+// These two names exist only inside the page callbacks below; the project compiles without the DOM library.
+declare const window: unknown;
+type Element = object;
+
 async function assertPracticeAreaAccessible(page: Page): Promise<void> {
   await page.evaluate(axe.source);
   const violations = await page.locator("main").evaluate(async (main) => {
@@ -46,7 +50,11 @@ async function assertPracticeAreaAccessible(page: Page): Promise<void> {
       targets: nodes.map(({ target }) => target),
     }));
   });
-  assert.deepEqual(violations, [], "practice workspace must pass WCAG 2.1 A/AA checks");
+  assert.deepEqual(
+    violations,
+    [],
+    "practice workspace must pass WCAG 2.1 A/AA checks",
+  );
 }
 
 test(

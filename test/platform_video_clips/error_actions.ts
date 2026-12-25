@@ -33,11 +33,11 @@ export const errorActions: ClipData = {
     {
       title: "The amount and the deadline",
       detail:
-        "It is an $84 overissuance. The days left to ask for arbitration are shown.",
+        "The agency found $84 overissued. The Regional Office found $126. The screen shows the days left to ask for arbitration.",
       before: async ({ page, click }) => {
         await click(page.getByRole("button", { name: "Open", exact: true }));
       },
-      shows: (page) => page.getByText(/\$84 overissuance/).first(),
+      shows: (page) => page.getByText(/\$126 overissuance/).first(),
     },
     {
       title: "Fixing the cause",
