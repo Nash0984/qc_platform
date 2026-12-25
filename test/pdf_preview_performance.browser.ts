@@ -374,7 +374,10 @@ test(
               state: "visible",
             });
             const textLayer = page.locator(".react-pdf__Page__textContent");
-            await textLayer.waitFor({ state: "visible" });
+            // The layer shows before its text is in place.
+            await textLayer
+              .filter({ hasText: fixture.household })
+              .waitFor({ state: "visible" });
             assert.ok(
               (await textLayer.innerText()).includes(fixture.household),
             );
