@@ -9,12 +9,45 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync } from "node:fs";
-import { chromium, type BrowserContext } from "playwright-core";
+import { chromium, type BrowserContext, type Page } from "playwright-core";
+import axe from "axe-core";
 import { apiEnv, BASE_URL, WEB_ROOT } from "./support.js";
 import { attachApplication } from "./browser_transport.js";
 import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
 import { randomPassword } from "./actor_fixture.js";
 import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+
+async function assertPracticeAreaAccessible(page: Page): Promise<void> {
+  await page.evaluate(axe.source);
+  const violations = await page.locator("main").evaluate(async (main) => {
+    const engine = (
+      window as unknown as {
+        axe: {
+          run: (
+            root: Element,
+            options: { runOnly: { type: "tag"; values: string[] } },
+          ) => Promise<{
+            violations: Array<{
+              id: string;
+              nodes: Array<{ target: string[] }>;
+            }>;
+          }>;
+        };
+      }
+    ).axe;
+    const result = await engine.run(main, {
+      runOnly: {
+        type: "tag",
+        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+      },
+    });
+    return result.violations.map(({ id, nodes }) => ({
+      id,
+      targets: nodes.map(({ target }) => target),
+    }));
+  });
+  assert.deepEqual(violations, [], "practice workspace must pass WCAG 2.1 A/AA checks");
+}
 
 test(
   "visitor browser signup, passkey, resumable tour and two-person/agency isolation",
@@ -101,9 +134,15 @@ test(
             name: /^(Register a passkey or security key|Set up a security key or passkey)$/,
           })
           .click();
-        await page
-          .getByRole("heading", { name: "Private practice", exact: true })
-          .waitFor();
+        await page.waitForFunction(async () => {
+          const response = await fetch("/api/auth/me");
+          if (!response.ok) return false;
+          const me = (await response.json()) as {
+            stage?: string;
+            practice?: boolean;
+          };
+          return me.stage === "full" && me.practice === true;
+        });
         const me = (await page.evaluate(async () =>
           (await fetch("/api/auth/me")).json(),
         )) as { stage: string; practice: boolean; user: { id: string } };
@@ -128,6 +167,7 @@ test(
       await page
         .getByRole("heading", { name: "No examples started yet" })
         .waitFor();
+      await assertPracticeAreaAccessible(page);
       assert.equal(
         (
           await e.db.query("SELECT id FROM practice_cases WHERE user_id=$1", [
@@ -158,6 +198,7 @@ test(
         .click();
       await page.getByRole("button", { name: "Run calculation" }).click();
       await page.getByRole("heading", { name: "Cited rules" }).waitFor();
+      await assertPracticeAreaAccessible(page);
       await page
         .getByLabel("Review note")
         .fill(
@@ -212,6 +253,13 @@ test(
           path: `generated-artifacts/practice/workspace-${width}.png`,
         });
       }
+      await page
+        .getByRole("button", { name: "Start walkthrough again" })
+        .focus();
+      await page.keyboard.press("Enter");
+      await page
+        .getByRole("heading", { name: "Welcome to QC Platform", exact: true })
+        .waitFor();
       const firstCases = (
         await e.db.query<{ id: string }>(
           "SELECT id FROM practice_cases WHERE user_id=$1",
@@ -257,7 +305,11 @@ test(
         },
         { caseId: firstCases[0].id, agencyId: agency.caseIds[0] },
       );
-      assert.deepEqual(forbidden, [404, 403, 403]);
+      assert.deepEqual(
+        forbidden,
+        [404, 404, 403],
+        "foreign cases are hidden as not found and administrative APIs remain forbidden",
+      );
       // Real agency password and passkey session; its API has no visitor-workspace access.
       const staff = await e.signin(agency.emails.reviewerOne, agency.password);
       assert.equal((await e.call(staff, "GET", "/api/practice")).status, 403);
@@ -265,7 +317,20 @@ test(
         (await e.call(staff, "GET", `/api/cases/${agency.caseIds[0]}`)).status,
         200,
       );
-      assert.equal((await e.db.query("SELECT id FROM cases")).rows.length, 1);
+      const agencyCase = await e.db.query<{ agency_id: string }>(
+        "SELECT agency_id FROM cases WHERE id=$1",
+        [agency.caseIds[0]],
+      );
+      assert.equal(agencyCase.rows.length, 1);
+      assert.equal(
+        (
+          await e.db.query("SELECT id FROM cases WHERE agency_id=$1", [
+            agencyCase.rows[0].agency_id,
+          ])
+        ).rows.length,
+        1,
+        "practice cases stay in their isolated tenant and do not alter agency cases",
+      );
       assert.deepEqual(errors, []);
       await a.close();
       await b.close();

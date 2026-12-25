@@ -4,14 +4,14 @@
 /**
  * @file Works out the State share of SNAP benefit costs from a payment error rate and tier table, returning the share, tier and State cost in cents.
  * @module domain/costshare
- * @see H.R.1 section 10105
+ * @see 7 USC 2013(a)(2)(B)
  * @remarks
  * Data handled: none - aggregate rates and dollars only.
  * Access: none - pure computation.
  */
 /**
  * Tier cutoffs and shares come from the `costShareTiers` parameter (fiscal-year versioned).
- * NOT MODELLED (unverified here): which fiscal year's PER applies, and the delayed-implementation provision for high-PER states.
+ * NOT MODELLED: the caller passes the rate. The statute uses the rate of the third fiscal year before the year being shared (FY2030 uses FY2027).
  */
 export interface CostShare {
   per: number;

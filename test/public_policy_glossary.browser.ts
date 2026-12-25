@@ -113,7 +113,7 @@ test("signed-out visitors can read public definitions without receiving private 
 
   const root = await mkdtemp(join(tmpdir(), "qcp-glossary-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const productName = "Benefits Review Demo";
+  const productName = "Benefits Quality Control System";
   const e = await apiEnv((cfg) => {
     cfg.brand.product = productName;
   });
@@ -284,6 +284,8 @@ test("signed-out visitors can read public definitions without receiving private 
   assert.ok(sourceBounds && sourceBounds.height >= 44);
   await search.clear();
   await page.getByText("Showing 14 of 14 terms.").waitFor();
+  const count = page.locator(".glossary-entry__count");
+  const searchPanel = page.locator(".glossary-entry__search-panel");
   for (const width of [390, 768, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     assert.ok(
@@ -292,6 +294,39 @@ test("signed-out visitors can read public definitions without receiving private 
       ),
       `the glossary fits at ${width}px`,
     );
+    const [panelBounds, searchBounds, countBounds] = await Promise.all([
+      searchPanel.boundingBox(),
+      search.boundingBox(),
+      count.boundingBox(),
+    ]);
+    assert.ok(panelBounds && searchBounds && countBounds);
+    assert.ok(
+      searchBounds.x + searchBounds.width <=
+        panelBounds.x + panelBounds.width - 12,
+      `the search input stays inside its panel at ${width}px`,
+    );
+    assert.ok(
+      countBounds.width >= 200,
+      `the result count stays readable at ${width}px`,
+    );
+    for (const [label, locator] of [
+      ["product name", ".glossary-entry__brandline"],
+      ["agency name", ".glossary-entry__agency"],
+    ] as const) {
+      const text = page.locator(locator);
+      const textBounds = await text.boundingBox();
+      assert.ok(
+        textBounds && textBounds.width > 0,
+        `${label} is visible at ${width}px`,
+      );
+      const fits = await page.evaluate<boolean>(
+        `(() => { const element = document.querySelector(${JSON.stringify(locator)}); return element instanceof HTMLElement && element.scrollWidth <= element.clientWidth; })()`,
+      );
+      const textLayout = await page.evaluate<string>(
+        `(() => { const element = document.querySelector(${JSON.stringify(locator)}); if (!(element instanceof HTMLElement)) return 'missing'; const style = getComputedStyle(element); return JSON.stringify({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, whiteSpace: style.whiteSpace, parentWidth: element.parentElement?.clientWidth }); })()`,
+      );
+      assert.ok(fits, `${label} is not clipped at ${width}px: ${textLayout}`);
+    }
   }
   assert.deepEqual(
     [...observedApis].sort((a, b) => a.localeCompare(b)),

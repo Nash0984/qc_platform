@@ -506,6 +506,10 @@ async function createCoreServices(d: Deps) {
           "Configuration access is required for the portfolio source inventory.",
           403,
         );
+      return {
+        jurisdictionId: d.cfg.brand.jurisdictionId,
+        portfolioOwner: auth.policy.isSoftwareOwner(p),
+      };
     },
   });
   registerPolicyDocumentRoutes(app, {

@@ -87,8 +87,8 @@ export default function PublicPolicyGlossaryPage() {
   return (
     <div className="glossary-entry">
       <header className="glossary-entry__topbar">
-        <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="glossary-entry__topbar-inner mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+          <div className="glossary-entry__brand flex min-w-0 items-center gap-3">
             {brand?.logoUrl ? (
               <img
                 src={brand.logoUrl}
@@ -101,10 +101,10 @@ export default function PublicPolicyGlossaryPage() {
               </span>
             )}
             <div className="min-w-0">
-              <p className="glossary-entry__brandline truncate">
+              <p className="glossary-entry__brandline">
                 {productName || "QC Platform"}
               </p>
-              <p className="truncate text-xs opacity-75">
+              <p className="glossary-entry__agency text-xs opacity-75">
                 {brand?.agency?.length
                   ? brand.agency
                   : "Public policy reference"}
@@ -112,7 +112,7 @@ export default function PublicPolicyGlossaryPage() {
             </div>
           </div>
           <a
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold underline"
+            className="glossary-entry__sign-in inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold underline"
             href="/"
           >
             Staff sign-in
@@ -203,7 +203,7 @@ export default function PublicPolicyGlossaryPage() {
                   value={search}
                   onChange={(event) => setSearch(event.currentTarget.value)}
                 />
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="glossary-entry__count-row mt-3 flex flex-wrap items-center justify-between gap-2">
                   <p
                     className="glossary-entry__count text-sm"
                     role="status"

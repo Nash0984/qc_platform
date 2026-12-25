@@ -40,6 +40,7 @@ import {
   jawnarchAllZ3Axioms,
 } from "../rules/jawnarch_all_z3.js";
 import { comparePaths } from "../reference_data_storage/reference_manifest.js";
+import { isRuleJurisdictionInAgencyScope } from "../rules/jurisdictions.js";
 
 const isoDate = z
   .string()
@@ -572,7 +573,7 @@ export class RuleChangeService {
           "This installation has no jurisdiction set, so rules below the top cannot be changed here",
           409,
         );
-      if (!tree.chain(parsed.jurisdiction).some((l) => l.id === own))
+      if (!isRuleJurisdictionInAgencyScope(tree, parsed.jurisdiction, own))
         throw new DomainError(
           "bad_scope",
           `Rules here can only be changed for ${own} and the jurisdictions under it`,

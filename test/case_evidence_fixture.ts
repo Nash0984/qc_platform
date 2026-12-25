@@ -171,10 +171,10 @@ const PAY_IMAGE_FIXTURES = new Map<string, string>([
   ],
 ]);
 
-export async function payImage(
+export function payImage(
   lines = ["Gross Pay: $240.00", "Pay Date: 10/16/2026"],
 ) {
   const fixture = PAY_IMAGE_FIXTURES.get(JSON.stringify(lines));
   assert.ok(fixture, "Test wage image has no checked-in PNG fixture.");
-  return await readFile(new URL(`./fixtures/${fixture}`, import.meta.url));
+  return readFile(new URL(`./fixtures/${fixture}`, import.meta.url));
 }

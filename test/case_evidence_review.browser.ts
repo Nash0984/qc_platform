@@ -30,7 +30,9 @@ test(
   { timeout: 120_000 },
   async (t) => {
     const e = await apiEnv();
+    const cleanup: { closeBrowser?: () => Promise<void> } = {};
     t.after(async () => {
+      await cleanup.closeBrowser?.();
       await e.app.close();
       await e.db.close();
     });
@@ -42,7 +44,7 @@ test(
       recursive: true,
     });
     const browser = await chromium.launch(pdfBrowserOptions());
-    t.after(() => browser.close());
+    cleanup.closeBrowser = () => browser.close();
     const errors: string[] = [];
     async function staff(jar: Jar) {
       const ctx = await browser.newContext({
@@ -147,7 +149,7 @@ test(
       66000,
     );
 
-    const png = await payImage();
+    const png = payImage();
     await worker
       .getByRole("combobox", { name: "Kind of document" })
       .selectOption("PAYSTUB");
@@ -162,7 +164,7 @@ test(
       .click();
     await worker.getByText("Document added", { exact: true }).waitFor();
     const uploadPath = `/api/cases/${caseId}/documents`;
-    const previousPay = await payImage([
+    const previousPay = payImage([
       "Gross Pay: $238.00",
       "Pay Date: 10/03/2026",
     ]);
@@ -313,9 +315,10 @@ test(
       documentId: previous.documentId,
       mediaType: "image/png",
       fileName: "replacement.png",
-      contentBase64: (
-        await payImage(["Gross Pay: $258.00", "Pay Date: 10/03/2026"])
-      ).toString("base64"),
+      contentBase64: payImage([
+        "Gross Pay: $258.00",
+        "Pay Date: 10/03/2026",
+      ]).toString("base64"),
     });
     await worker.reload();
     await worker.getByText(/Re-verification required: the evidence/).waitFor();

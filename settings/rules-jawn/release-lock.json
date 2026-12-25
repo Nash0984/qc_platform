@@ -1,6 +1,6 @@
 {
   "repository": "Nash0984/rules-jawn",
-  "commit": "9d2c97c9ad64707c34118a30e370bbc53bca4bbf",
+  "commit": "94234a521eaa2e95c88432a7a2b2507d3b9bbbfc",
   "records": [
     {
       "path": "AK/snap/snap-state-opt-bbce-gross-pct-ak.json",
@@ -2410,7 +2410,7 @@
     {
       "path": "US/snap/snap-cost-share-tiers.json",
       "id": "snap.cost-share.tiers",
-      "sha256": "ae68e75ae2c2e1f95f6b95801c610da8503302e136353796102bf6e94e38e887"
+      "sha256": "3471973245798fc986953d9b6b0f0c4a7f2c06d65eb77d1183249766dd10c07f"
     },
     {
       "path": "US/snap/snap-ded-dependent-care-child-age.json",

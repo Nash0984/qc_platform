@@ -176,21 +176,35 @@
       "kind": "validation",
       "documentType": "statute",
       "governingRole": "establishes_requirement",
-      "reason": "Replaces the unsupported enhanced-work-verification claim with the state benefit-allotment matching requirement actually enacted in section 10105. The 6% threshold selects a fiscal share; it is not a household work test. The owner explicitly chose this replacement. Preserves the original source identity and bytes without presenting its claim as valid policy.",
+      "sourceReview": {
+        "checkedAt": "2026-12-25",
+        "checkedBy": "Claude Code session for Graham O'Neill; not human approval"
+      },
+      "supportingSources": [
+        {
+          "id": "us-hr-11270-119-sec-4102",
+          "documentType": "statute",
+          "citation": "H.R. 11270, 119th Congress, section 4102 (signed December 23, 2026)",
+          "url": "https://www.govinfo.gov/content/pkg/BILLS-119hr11270enr/html/BILLS-119hr11270enr.htm",
+          "role": "establishes_requirement",
+          "roleExplanation": "Moves the start of the State share to fiscal year 2030 and fixes the rate year at the third preceding fiscal year."
+        }
+      ],
+      "reason": "Replaces the unsupported enhanced-work-verification claim with the state benefit-allotment matching requirement actually enacted in section 10105. The 6% threshold selects a fiscal share; it is not a household work test. The owner explicitly chose this replacement. Preserves the original source identity and bytes without presenting its claim as valid policy. Section 4102 of H.R. 11270, signed December 23, 2026, later moved the start to fiscal year 2030, fixed the rate year at the third preceding year and struck the FY2028 choice and the delays.",
       "payload": {
         "id": "snap.validation.state_benefit_cost_share",
         "jurisdictionCode": "US",
         "programCode": "SNAP",
-        "ruleName": "SNAP benefit allotments: state matching share and statutory delays",
-        "description": "Agency fiscal validation, not household eligibility or work verification. Confirm the allocation fiscal year, the authorized error-rate year, the corresponding officially determined payment error rate, and FY2025/FY2026 rates. FY2028 may use the elected FY2025 or FY2026 rate; later years use the third preceding fiscal year. The ordinary implementation year is FY2028; a FY2025 rate times 1.5 at least 20% delays it to FY2029; a qualifying FY2026 rate delays it to FY2030. Before implementation the state share is zero. Once applicable, rates below 6%, from 6% to below 8%, from 8% to below 10%, and at least 10% require state shares of 0%, 5%, 10%, and 15%. Error-rate facts use integer parts per million: 6% is 60000 ppm; an official 13.34% is exactly 133400 ppm. This preserves published precision without rounding a rate to a whole percent. The state share uses basis points (5% is 500 bps). The allocation fiscal year must correspond to the reviewed expenditure period. Missing official rates or the FY2028 election are missing facts, never an assumed fiscal liability.",
+        "ruleName": "SNAP benefit allotments: state matching share",
+        "description": "Agency fiscal validation, not household eligibility or work verification. The state share starts in fiscal year 2030 (October 1, 2029). Each year uses the officially determined payment error rate of the third preceding fiscal year, so fiscal year 2030 uses fiscal year 2027. Rates below 6%, from 6% to below 8%, from 8% to below 10%, and at least 10% require state shares of 0%, 5%, 10%, and 15%. Error-rate facts use integer parts per million: 6% is 60000 ppm; an official 13.34% is exactly 133400 ppm. This preserves published precision without rounding a rate to a whole percent. The state share uses basis points (5% is 500 bps). The allocation fiscal year must correspond to the reviewed expenditure period. A missing official rate is a missing fact, never an assumed fiscal liability.",
         "ruleType": "benefit_cost_sharing",
-        "effectiveDate": "2027-10-01",
+        "effectiveDate": "2029-10-01",
         "expirationDate": null,
-        "statutoryCitation": "P.L. 119-21 §10105; 7 U.S.C. §2013(a)(2)(B)(i)-(iii)",
-        "z3Logic": "(assert (and (>= snapBenefitFiscalYear 2028) (>= snapPaymentErrorRatePpm 0) (<= snapPaymentErrorRatePpm 1000000) (>= snapPaymentErrorRateFy2025Ppm 0) (<= snapPaymentErrorRateFy2025Ppm 1000000) (>= snapPaymentErrorRateFy2026Ppm 0) (<= snapPaymentErrorRateFy2026Ppm 1000000) (ite (= snapBenefitFiscalYear 2028) (or (= snapPaymentErrorRateFiscalYear 2025) (= snapPaymentErrorRateFiscalYear 2026)) (= snapPaymentErrorRateFiscalYear (- snapBenefitFiscalYear 3))) (=> (= snapPaymentErrorRateFiscalYear 2025) (= snapPaymentErrorRatePpm snapPaymentErrorRateFy2025Ppm)) (=> (= snapPaymentErrorRateFiscalYear 2026) (= snapPaymentErrorRatePpm snapPaymentErrorRateFy2026Ppm)) (= snapStateBenefitCostShareBps (ite (< snapBenefitFiscalYear (ite (>= (* 3 snapPaymentErrorRateFy2026Ppm) 400000) 2030 (ite (>= (* 3 snapPaymentErrorRateFy2025Ppm) 400000) 2029 2028))) 0 (ite (< snapPaymentErrorRatePpm 60000) 0 (ite (< snapPaymentErrorRatePpm 80000) 500 (ite (< snapPaymentErrorRatePpm 100000) 1000 1500)))))))"
+        "statutoryCitation": "7 U.S.C. §2013(a)(2)(B), added by P.L. 119-21 §10105 and amended by H.R. 11270 §4102",
+        "z3Logic": "(assert (and (>= snapBenefitFiscalYear 2030) (>= snapPaymentErrorRatePpm 0) (<= snapPaymentErrorRatePpm 1000000) (= snapPaymentErrorRateFiscalYear (- snapBenefitFiscalYear 3)) (= snapStateBenefitCostShareBps (ite (< snapPaymentErrorRatePpm 60000) 0 (ite (< snapPaymentErrorRatePpm 80000) 500 (ite (< snapPaymentErrorRatePpm 100000) 1000 1500))))))"
       },
       "source": {
-        "citation": "P.L. 119-21 §10105; 7 U.S.C. §2013(a)(2)(B)(i)-(iii)",
+        "citation": "P.L. 119-21 §10105; H.R. 11270 §4102; 7 U.S.C. §2013(a)(2)(B)",
         "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
         "snippet": "equal to or greater than 6 percent but less than 8 percent",
         "tier": 0

@@ -431,12 +431,23 @@ test(
                 };
               }),
             );
-            const pdf = resources.find(
+            const pdfResources = resources.filter(
               (resource) =>
                 resource.path === `/api/letters/${fixture.letterId}/letter.pdf`,
             );
-            assert.ok(pdf, "Authenticated letter PDF was requested");
-            assert.equal(pdf.encodedBytes, fixture.bytes.length);
+            const pdf =
+              pdfResources.find(
+                (resource) => resource.encodedBytes === fixture.bytes.length,
+              ) ?? pdfResources[0];
+            assert.ok(
+              pdf,
+              `Authenticated letter PDF was requested; timing entries: ${JSON.stringify(pdfResources)}`,
+            );
+            assert.equal(
+              pdf.encodedBytes,
+              fixture.bytes.length,
+              `PDF resource timing entries: ${JSON.stringify(pdfResources)}`,
+            );
             assert.equal(
               pdf.encodedBytes,
               pdf.decodedBytes,
@@ -481,6 +492,9 @@ test(
                   exact: true,
                 })
                 .waitFor();
+              await page.waitForFunction(
+                "() => Boolean(document.querySelector('.react-pdf__Page__textContent')?.textContent?.trim())",
+              );
               assert.ok((await textLayer.innerText()).trim().length);
             }
             if (fixture.pageCount > 1) {

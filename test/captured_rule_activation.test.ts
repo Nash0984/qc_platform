@@ -64,7 +64,9 @@ test("corrected federal sources activate through actual owner sign-in and preser
       .rules.filter(
         (rule) =>
           federalCorrectionIds.has(rule.id) &&
-          rule.source.verifiedBy?.startsWith("Replit Agent"),
+          /^(Replit Agent|Claude Code session)/.test(
+            rule.source.verifiedBy ?? "",
+          ),
       )
       .sort(
         (a, b) =>
@@ -181,7 +183,9 @@ test("the installer refuses to replace previously installed uncorrected sources 
         .filter(
           (rule) =>
             federalCorrectionIds.has(rule.id) &&
-            rule.source.verifiedBy?.startsWith("Replit Agent"),
+            /^(Replit Agent|Claude Code session)/.test(
+              rule.source.verifiedBy ?? "",
+            ),
         )
         .flatMap((rule) => [rule.id, "fr_fed_snap_work_verification_hr1"]),
     );

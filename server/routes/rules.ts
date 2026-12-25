@@ -42,12 +42,15 @@ import { inventoryExportStream } from "../rules/inventory_export.js";
 import { getCapturedInventoryAssetDetail } from "../rules/inventory_asset_detail.js";
 import { jawnarchAllZ3Axioms } from "../rules/jawnarch_all_z3.js";
 import { buildJawnarchCoverage } from "../rules/jawnarch_coverage.js";
-import { taxRuleCorrectionBundle } from "../rules/tax_rule_corrections.js";
+import {
+  taxRuleCorrectionBundle,
+  type TaxCorrectionScope,
+} from "../rules/tax_rule_corrections.js";
 
 export interface RuleRouteDeps {
   db: Db;
   need: (req: FastifyRequest) => unknown;
-  needInventory: (req: FastifyRequest) => Promise<void>;
+  needInventory: (req: FastifyRequest) => Promise<TaxCorrectionScope>;
   today: () => string;
 }
 
@@ -441,11 +444,11 @@ export function registerRuleRoutes(
   app.get("/api/rules/inventory/tax-corrections", async (req, reply) => {
     reply.header("Cache-Control", "private, no-store");
     d.need(req);
-    await d.needInventory(req);
+    const scope = await d.needInventory(req);
     return {
-      rules: taxRuleCorrectionBundle(jawnarchAllZ3Axioms().rules),
+      rules: taxRuleCorrectionBundle(jawnarchAllZ3Axioms().rules, scope),
       limitation:
-        "These are source-cited corrections for proposal and owner review. Loading does not install rules or decide official eligibility.",
+        "This list stays within the rules your account can propose for its jurisdiction. Loading creates proposals only; it does not install rules or decide official eligibility.",
     };
   });
 

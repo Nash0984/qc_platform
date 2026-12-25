@@ -29,7 +29,7 @@ Each rule below has a source. The last column says where the value or logic live
 | Finalize and transmit within 115 days of the end of the sample month.                                           | 7 CFR 275.21(b)(2)         | Rule `qc.disposition_days` in `settings/rules/snap-qc-procedure.json`. `server/domain/deadlines.ts` computes the date.                       |
 | Arbitration lasts 20 calendar days.                                                                             | Handbook 310 chapter 14    | Rule `qc.arbitration_days`. `server/domain/deadlines.ts` and `server/domain/disputes.ts`.                                                    |
 | A household has a set window to request a hearing. It is not the 10-day continuation window.                    | 7 CFR 273.15(g)            | Rule `snap.hearing.request_window_days` in `settings/rules/snap.json`.                                                                       |
-| The agency's share of benefit cost depends on its payment error rate (PER) tier.                                | H.R.1 section 10105        | Rule `snap.cost_share.tiers` in `settings/rules/snap-qc-liability.json`. `server/domain/costshare.ts` and `server/domain/cost_scenarios.ts`. |
+| The agency's share of benefit cost depends on its payment error rate (PER) tier.                                | 7 U.S.C. 2013(a)(2)(B)     | Rule `snap.cost_share.tiers` in `settings/rules/snap-qc-liability.json`. `server/domain/costshare.ts` and `server/domain/cost_scenarios.ts`. |
 | Income is rounded to the dollar by default (A); keeping cents as the TANF program does (B) is an agency option. | 7 CFR 273.10(e)(1)(ii)     | Rule `snap.opt.round_income_to_dollar`.                                                                                                      |
 | The homeless deduction comes off net income and excludes the excess shelter deduction.                          | 7 CFR 273.9(d)(6)(i)       | Rule `snap.param.homeless_ded` and `server/domain/calc.ts`.                                                                                  |
 | Report through SNAP-QCS, using the FNS-380-1 elements.                                                          | FNS                        | `server/export/snapqcs.ts`. The file layout is not verified.                                                                                 |
@@ -37,7 +37,7 @@ Each rule below has a source. The last column says where the value or logic live
 Not built:
 
 - The actual-cost option for the homeless deduction.
-- The delayed-implementation rule for a high PER under H.R.1 section 10105. `server/domain/costshare.ts` says so in its header.
+- Picking the error rate of the third fiscal year before for the cost share. `server/domain/costshare.ts` says so in its header.
 
 ## Who can do what
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Verifies reviewed IRS and California FTB corrections through import, approval, and saved-case replay.
+ * @file Verifies reviewed federal and state tax corrections through import, approval, and saved-case replay.
  * @module tax_rule_corrections.test
  * @remarks
  * Data handled: public tax rules, fabricated case facts, and isolated test accounts.
@@ -21,6 +21,10 @@ import { jawnarchAllZ3Axioms } from "../server/rules/jawnarch_all_z3.js";
 import { jawnarchCapturedAxioms } from "../server/rules/jawnarch_capture.js";
 import { jawnarchPolicyPackage } from "../server/rules/jawnarch_policy_package.js";
 import { loadRuleRecords, ruleKey } from "../server/rules/store.js";
+import {
+  currentJurisdictions,
+  isRuleJurisdictionInAgencyScope,
+} from "../server/rules/jurisdictions.js";
 import { stopSolver } from "../server/rules/solve.js";
 import type { RuleRecord } from "../server/rules/types.js";
 import type { EligibilityAdvice } from "../server/domain/case_eligibility.js";
@@ -46,6 +50,39 @@ function check(
   );
   return result.values[rule.id] as boolean;
 }
+
+test("tax correction imports stay inside the agency's rule-changing scope", () => {
+  const captured = jawnarchAllZ3Axioms().rules;
+  const tree = currentJurisdictions();
+  const agencyJurisdictionId = "CA";
+  const scoped = taxRuleCorrectionBundle(captured, {
+    jurisdictionId: agencyJurisdictionId,
+    portfolioOwner: false,
+  });
+  const expected = corrections.filter((rule) =>
+    isRuleJurisdictionInAgencyScope(
+      tree,
+      rule.jurisdiction,
+      agencyJurisdictionId,
+    ),
+  );
+
+  assert.deepEqual(
+    scoped.map(ruleKey).sort(),
+    expected.map(ruleKey).sort(),
+    "a state agency sees top-level rules and rules in its own jurisdiction tree",
+  );
+  assert.deepEqual(
+    taxRuleCorrectionBundle(captured, {
+      jurisdictionId: agencyJurisdictionId,
+      portfolioOwner: true,
+    })
+      .map(ruleKey)
+      .sort(),
+    corrections.map(ruleKey).sort(),
+    "the explicitly authorized portfolio owner retains the full collection",
+  );
+});
 
 test("tax correction predicates keep their year, scope, and exact one-cent boundaries", () => {
   const allCaptured = jawnarchAllZ3Axioms().rules;

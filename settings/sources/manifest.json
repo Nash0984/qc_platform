@@ -328,8 +328,8 @@
       "url": "https://www.law.cornell.edu/uscode/text/7/2013",
       "retrievedAt": "2026-10-11",
       "file": "usc-7-2013.txt",
-      "sha256": "sha256:afeeb5b2ca8a5be098d3bba53a2c5a8dec4652385016e58b8a06cb3cce7d78bc",
-      "note": "Cornell LII page text as retrieved; the original HTML is not stored, so the digest is of this stored text. Subsection (a)(2) added by Pub. L. 119-21, title I, section 10105(a)."
+      "sha256": "sha256:af159924be3fbf0cc17013a0279636d4753931e3463c96554b9e07dfab8337cc",
+      "note": "Cornell LII page text as retrieved; the original HTML is not stored, so the digest is of this stored text. Subsection (a)(2) added by Pub. L. 119-21, title I, section 10105(a). Cornell LII did not yet show H.R. 11270 on 2026-12-25, so (a)(2)(B) here was edited by hand to apply section 4102 of that act (signed December 23, 2026), read in the enrolled bill at https://www.govinfo.gov/content/pkg/BILLS-119hr11270enr/html/BILLS-119hr11270enr.htm. The digest is of the edited text."
     },
     {
       "id": "usc-7-2025",

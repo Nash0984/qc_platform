@@ -18,6 +18,7 @@ import {
   pagesFor,
   type PageView,
 } from "../server/domain/page_registry.js";
+import { MANUAL_READ } from "../server/policy/permission_sets.js";
 import { apiEnv } from "./support.js";
 
 const app = readFileSync(new URL("../portal/app.tsx", import.meta.url), "utf8");
@@ -104,7 +105,6 @@ test("a user sees only the pages their abilities unlock, and the calls page also
   assert.deepEqual(none, [
     "",
     "notifications",
-    "manual",
     "training",
     "rules",
     "how-it-works",
@@ -127,6 +127,19 @@ test("a user sees only the pages their abilities unlock, and the calls page also
     ),
     "a statewide reader does not also need a unit permission to open Cases",
   );
+  assert.ok(
+    !pagesFor(["case:read:unit"], { callCenter: false }).some(
+      (p) => p.key === "manual",
+    ),
+    "manual navigation must not promise access the manual service denies",
+  );
+  for (const permission of MANUAL_READ)
+    assert.ok(
+      pagesFor([permission], { callCenter: false }).some(
+        (p) => p.key === "manual",
+      ),
+      `${permission} grants manual access`,
+    );
 });
 
 test("the sign-in session returns the page list for the signed-in role", async () => {

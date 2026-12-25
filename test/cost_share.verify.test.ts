@@ -78,7 +78,7 @@ async function rateOf(month: string, overCents: number, fy: number) {
 }
 
 test("DB-5.1: a test rate maps to the right cost-share tier, with each boundary in the higher tier", async () => {
-  // Fiscal year 2028 (October 2027 to September 2028) is the first the statute covers.
+  // Fiscal year 2030 (October 2029 to September 2030) is the first the statute covers.
   const cases: [number, number, string][] = [
     [0, 0, "0% to below 6%"],
     [5990, 0, "0% to below 6%"],
@@ -90,7 +90,7 @@ test("DB-5.1: a test rate maps to the right cost-share tier, with each boundary 
     [30000, 15, "10% or more"],
   ];
   for (const [over, share, tier] of cases) {
-    const r = await rateOf("2028-01", over, 2028);
+    const r = await rateOf("2030-01", over, 2030);
     assert.equal(r.computed.ratePct, over / 1000, `rate for ${over} cents`);
     assert.deepEqual(
       r.costShare.computed,

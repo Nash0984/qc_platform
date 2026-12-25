@@ -47,6 +47,7 @@ import { ReviewerStart } from "@/components/app/start/reviewer_start";
 import { ManagerStart } from "@/components/app/start/manager_start";
 import { DirectorStart } from "@/components/app/start/director_start";
 import { PolicyStart } from "@/components/app/start/policy_start";
+import { PracticeWorkspace } from "@/components/app/practice_workspace";
 
 interface OwnerAccessSummary {
   changes: { status: string }[];
@@ -58,6 +59,7 @@ interface OwnerRoleGrant {
 
 /** The four start page kinds the settings allow each have their own page. A role with no menu keeps the Home below. */
 export default function Home({ go }: { go: (t: string) => void }) {
+  if (S.me?.practice) return <PracticeWorkspace />;
   switch (S.me?.menu?.start) {
     case "reviewer":
       return <ReviewerStart go={go} />;
