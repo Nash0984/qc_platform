@@ -32,12 +32,12 @@ The image sets `HOST=0.0.0.0`. Without it the server listens on `127.0.0.1` and 
 
 These are names only. Never put a value in a file in this repository. Set them in the Railway service's Variables tab, and keep each key in a secret store. `.env.example` explains each one.
 
-The image sets these, so you do not add them: `NODE_ENV`, `HOST`, `TESSDATA_PREFIX`, `PLAYWRIGHT_BROWSERS_PATH`. Railway sets `PORT`.
+The image sets these, so you do not add them: `NODE_ENV`, `HOST`, `TESSDATA_PREFIX`, `PLAYWRIGHT_BROWSERS_PATH`, `QCP_SOURCE_REPORTS`. Railway sets `PORT`.
 
 | Group              | Names                                                                                                                 |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | Required           | `QCP_STATE`, `BASE_URL`, `DATABASE_URL`, `DATABASE_URL_DIRECT`, `QCP_DATA_KEY`                                        |
-| Server             | `PORT`, `HOST`, `NODE_ENV`, `TRUSTED_PROXIES`, `REDIRECT_HOSTS`, `QCP_WEB_DIR`, `QCP_SCHEDULER`                       |
+| Server             | `PORT`, `HOST`, `NODE_ENV`, `TRUSTED_PROXIES`, `REDIRECT_HOSTS`, `QCP_WEB_DIR`, `QCP_SCHEDULER`, `QCP_SOURCE_REPORTS` |
 | Database           | `DATABASE_POOL_MAX`, `DB_LOGIN_PASSWORD`, `QCP_DB_DIR` (embedded database only, unused when `DATABASE_URL` is set)    |
 | Keys               | `QCP_AUDIT_KEY`, `CALL_HASH_KEY`, `QCP_ALLOW_DEV_KEY` (developer machines only)                                       |
 | Letters and mail   | `QCP_PDF_BROWSER_EXECUTABLE`, `TESSDATA_PREFIX`                                                                       |

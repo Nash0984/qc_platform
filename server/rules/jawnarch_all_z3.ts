@@ -10,6 +10,8 @@
  * Equal normalized policy-version hashes are linked into one review candidate;
  * every source payload and occurrence remains attached as provenance.
  */
+import { readFileSync } from "node:fs";
+import { deserialize, serialize } from "node:v8";
 import {
   capturedRuleVersionHash,
   jawnarchCapturedAxioms,
@@ -23,7 +25,7 @@ import type {
   RuleSourceCopy,
   RuleSourceOccurrence,
 } from "./types.js";
-import { currentJurisdictions } from "./jurisdictions.js";
+import { currentJurisdictions, matchesDelivered } from "./jurisdictions.js";
 
 import { resolveCapturedRules } from "./captured_rule_resolutions.js";
 import { comparePaths } from "../reference_data_storage/reference_manifest.js";
@@ -227,8 +229,41 @@ function linkRecoveredWorkbookCopies(
   return result.filter((_, index) => !mergedOut.has(index));
 }
 
+let storedFile: string | undefined;
+let stored: CombinedCapture | undefined;
+
+/** Names a file made by `serializedCapture`. Undefined means the rules are prepared from the source files. */
+export function useStoredCapture(file: string | undefined): void {
+  storedFile = file;
+  stored = undefined;
+  cached = undefined;
+}
+
+/** The prepared rules in Node's own format. It keeps shared parts shared, so it is smaller and faster to read than JSON. */
+export function serializedCapture(): Buffer {
+  return serialize(load());
+}
+
+/** The stored rules, when what they say about each rule's jurisdiction holds for the tree in use. */
+function readStored(): CombinedCapture | null {
+  if (!storedFile) return null;
+  stored ??= deserialize(readFileSync(storedFile)) as CombinedCapture;
+  const ids = stored.rules.flatMap((rule) =>
+    [rule.jurisdiction, rule.canonicalJurisdiction].flatMap((id) =>
+      id ? [id.trim().toUpperCase()] : [],
+    ),
+  );
+  return matchesDelivered(currentJurisdictions(), ids) ? stored : null;
+}
+
 function load(): CombinedCapture {
   if (cached && cachedTree === currentJurisdictions()) return cached;
+  const ready = readStored();
+  if (ready) {
+    cached = ready;
+    cachedTree = currentJurisdictions();
+    return cached;
+  }
   const registry = jawnarchCapturedAxioms();
   const workbook = jawnarchWorkbookZ3Axioms();
   const grouped = new Map<string, JawnarchCapturedRule[]>();

@@ -150,11 +150,14 @@ test("evidence, gates, approval and monitoring work end to end on realistic inve
     reason: "Turn the list on after the back-test",
     evidenceId: r.id,
   });
-  await assert.rejects(() =>
-    settings.decide(admin, id, {
-      approve: true,
-      note: "Approving my own change",
-    }),
+  await assert.rejects(
+    settings.decide(
+      { ...admin, roles: [...admin.roles, ...director.roles] },
+      id,
+      { approve: true, note: "Approving my own change" },
+    ),
+    (e: { code?: string; message: string }) =>
+      e.code === "forbidden" && !e.message.includes("requires role"),
   );
   await settings.decide(director, id, {
     approve: true,

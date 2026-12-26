@@ -316,3 +316,18 @@ test("DB-5.1: before October 1, 2029 the answer is that no cost share is in forc
     assert.match(body.message, /October 1, 2029/);
   }
 });
+
+test("a person with no analytics access cannot run cost scenarios", async () => {
+  const { e } = await directorEnvironment();
+  const admin = await createTestActor(e, {
+    name: "Test system administrator",
+    roles: ["system_admin"],
+  });
+  const r = await e.call(
+    await admin.signIn(),
+    "POST",
+    "/api/cost-share/scenarios",
+    { scenarios: [{ name: "Base", perPercent: 9, ...BASE }] },
+  );
+  assert.equal(r.status, 403);
+});

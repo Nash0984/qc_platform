@@ -20,6 +20,7 @@ import { openDbFromEnv } from "./db/client.js";
 import { loadDataKey } from "./auth/crypto.js";
 import { parseRedirectHosts } from "./http/primary_host_redirect.js";
 import { webRootFromEnv } from "./routes/web.js";
+import { useSourceReports } from "./rules/source_reports.js";
 import { startReferenceData } from "./reference_data_storage/start_reference_data.js";
 
 if (process.env.NODE_ENV === "production" && !process.env.QCP_STATE) {
@@ -40,6 +41,8 @@ try {
   console.error(`Refusing to start: ${(e as Error).message}`);
   process.exit(1);
 }
+// The container image stores the reports built from the rule source files. Unset, each report is built when someone asks for it.
+useSourceReports(process.env.QCP_SOURCE_REPORTS);
 if (!cfg.brand.jurisdictionId && !cfg.brand.federalOnly) {
   const msg =
     "brand.jurisdictionId is not set in the state configuration (set brand.federalOnly to run on Federal rules alone, on purpose), so every State-layer rule (the state's options and waivers) would be silently ignored.";

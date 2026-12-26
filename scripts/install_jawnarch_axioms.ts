@@ -13,6 +13,7 @@ import { openDbFromEnv, setOwnerRole } from "../server/db/client.js";
 import { Audit } from "../server/audit/chain.js";
 import {
   installPolicyPackage,
+  packageContents,
   policyPackagePreview,
 } from "../server/domain/policy_package.js";
 import { jawnarchPolicyPackage } from "../server/rules/jawnarch_policy_package.js";
@@ -39,7 +40,7 @@ if (cfg.environment === "production")
 const db = await openDbFromEnv(process.env, { production: false });
 try {
   const pkg = jawnarchPolicyPackage();
-  const preview = await policyPackagePreview(db, pkg);
+  const preview = await policyPackagePreview(db, packageContents(pkg));
   console.log(
     JSON.stringify({
       operation: "jawnarch.policy.preview",
