@@ -403,3 +403,4 @@ _Ordered by priority as of 2026-12-12. Tiers run P2 to P7, then unprioritized, t
 - Production database: not checked for the old fiscal year 2028 cost-share rule after #305.
 - `test/portal_ui_guard.test.ts` fails on `main`: `portal/components/app/practice_workspace.tsx:445-479` uses raw inputs, textareas and labels above the baseline (commit 1941159).
 - `test/platform_video_fixture.ts:262-270`: the walkthrough's rent receipt and lease are the pay stub picture (`payImage()`), so no clip can show the $1,150 receipt.
+- [ ] Test shard 3/4 stopped at its 1800 s limit on PR #319 (run 51932591842, attempt 1) with `test/renewal_correction_replay.test.ts` and `test/renewal_review.test.ts` still running. The re-run passed. Cause not found.

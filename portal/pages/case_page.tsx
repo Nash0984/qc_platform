@@ -43,6 +43,7 @@ import {
   saveFile,
   cite,
   type ApiError,
+  pageTitle,
 } from "@/lib/api";
 import { useApi, useStepUp, useUrlTab } from "@/lib/hooks";
 import {
@@ -219,9 +220,9 @@ export default function CasePage({
   // Each case gets its own browser tab title, so two open cases can be told apart.
   useEffect(() => {
     if (!C?.summary) return;
-    const brand =
-      document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
-    document.title = `${C.summary.head}, review ${C.summary.reviewNo} · ${brand}`;
+    document.title = pageTitle(
+      `${C.summary.head}, review ${C.summary.reviewNo}`,
+    );
   }, [C]);
   if (loading && !C) return <Loading />;
   if (error && !C) return <ErrorBox e={error} />;
