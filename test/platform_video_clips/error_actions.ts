@@ -13,6 +13,8 @@ import type { ClipData } from "./scene.js";
 export const errorActions: ClipData = {
   id: "05-error-actions",
   title: "A director acts on the errors",
+  why: "Errors cost money, and disputes have deadlines. Watch a director act.",
+  gain: "Priya knows the dispute deadline and who owns the fix.",
   person: "director",
   steps: [
     {
@@ -38,6 +40,16 @@ export const errorActions: ClipData = {
         await click(page.getByRole("button", { name: "Open", exact: true }));
       },
       shows: (page) => page.getByText(/\$126 overissuance/).first(),
+      during: async ({ page, look }) => {
+        await look(page.getByText(/\$126 overissuance/).first());
+        await page.waitForTimeout(5000);
+        await look(
+          page
+            .getByRole("dialog")
+            .getByText(/days left to request/i)
+            .first(),
+        );
+      },
     },
     {
       title: "Fixing the cause",

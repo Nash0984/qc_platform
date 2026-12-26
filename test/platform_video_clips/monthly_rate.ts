@@ -17,12 +17,15 @@ const RATE = "8.08";
 export const monthlyRate: ClipData = {
   id: "04-monthly-rate",
   title: "A director gets the month's rate",
+  why: "The payment error rate can raise costs in a later year. Watch Priya check it.",
+  gain: "Priya has an estimated rate and can see what it could cost in 2030.",
   person: "director",
   steps: [
     {
       title: "Priya directs quality control",
       detail: "Priya wants this year's payment error rate.",
-      shows: (page) => page.getByRole("heading", { name: "Home" }),
+      shows: (page) =>
+        page.getByRole("button", { name: "Open payment error rate" }),
     },
     {
       title: "One number is missing",
@@ -54,6 +57,9 @@ export const monthlyRate: ClipData = {
         await reveal(page.getByText(/own rate/i).first());
       },
       shows: (page) => page.getByText(/own rate/i).first(),
+      during: async ({ page, look }) => {
+        await look(page.getByText(`${RATE}%`).first());
+      },
     },
     {
       title: "This is an estimate",

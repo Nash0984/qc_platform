@@ -21,6 +21,8 @@ const usd = (dollars: number) => `$${dollars.toLocaleString("en-US")}`;
 export const rentVariance: ClipData = {
   id: "01-rent-variance",
   title: "A reviewer finds a rent variance",
+  why: "A wrong rent figure can hide in a case. Watch Dana find it and record it.",
+  gain: "The $200 rent difference is on record, and a supervisor checks it next.",
   person: "reviewer",
   fromSignIn: true,
   // The reviewer has already confirmed every figure except rent.
@@ -65,13 +67,27 @@ export const rentVariance: ClipData = {
     },
     {
       title: "The budgeted rent",
-      detail: `The agency budgeted ${usd(BUDGETED_RENT)}. The receipt shows rent was ${usd(RECEIPT_RENT)} when the case was certified.`,
+      detail: `The agency budgeted ${usd(BUDGETED_RENT)} for rent. Dana checks that against the rent receipt.`,
       before: async ({ page, fx, click }) => {
         await click(page.locator(`main a[href*="#/case/${fx.d}"]`).first());
-        await click(page.getByRole("tab", { name: /^Computation/ }));
+        await click(page.getByRole("tab", { name: /^Documents and income/ }));
       },
       shows: (page) =>
-        page.getByRole("spinbutton", { name: "Rent / mortgage" }),
+        page
+          .getByText("Rent receipt, October 2026")
+          .filter({ visible: true })
+          .first(),
+      during: async ({ page, click, look }) => {
+        await look(
+          page
+            .getByText("Rent receipt, October 2026")
+            .filter({ visible: true })
+            .first(),
+        );
+        await page.waitForTimeout(3000);
+        await click(page.getByRole("tab", { name: /^Computation/ }));
+        await look(page.getByRole("row", { name: /Rent/ }));
+      },
     },
     {
       title: "Dana enters the verified rent",
@@ -90,8 +106,16 @@ export const rentVariance: ClipData = {
       title: "The allotment stays at $509",
       detail:
         "The shelter deduction is at its $769 limit. The benefit does not change, and the variance is still recorded.",
-      shows: (page) =>
-        page.getByRole("heading", { name: "What that does to the allotment" }),
+      shows: (page) => page.getByText("−$769").first(),
+      during: async ({ page, look }) => {
+        await look(page.getByText("−$769").first());
+        await page.waitForTimeout(3500);
+        await look(
+          page
+            .getByRole("heading", { name: "What that does to the allotment" })
+            .locator("xpath=../.."),
+        );
+      },
     },
     {
       title: "Dana accepts the computation",

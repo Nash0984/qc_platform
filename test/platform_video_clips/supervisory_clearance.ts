@@ -14,6 +14,8 @@ import type { ClipData } from "./scene.js";
 export const supervisoryClearance: ClipData = {
   id: "03-supervisory-clearance",
   title: "A supervisor clears the review",
+  why: "A second person checks the review. Watch Marcus check one.",
+  gain: "The rent finding is checked, and the review is cleared.",
   person: "supervisor",
   // Where clip 1 ends: the reviewer has sent Household D.
   prepare: async (fx) => {
@@ -40,7 +42,8 @@ export const supervisoryClearance: ClipData = {
     {
       title: "Marcus supervises the reviewers",
       detail: "One review is waiting for Marcus to check.",
-      shows: (page) => page.getByRole("heading", { name: "Home" }),
+      shows: (page) =>
+        page.getByText("1 case is waiting for supervisory review").first(),
     },
     {
       title: "Supervisory review",
@@ -78,7 +81,7 @@ export const supervisoryClearance: ClipData = {
     },
     {
       title: "Marcus clears the case",
-      detail: "The finding is sound.",
+      detail: "The finding is sound, so Marcus clears the case.",
       shows: (page) => page.getByRole("button", { name: "Clear the case" }),
       during: async ({ page, click }) => {
         await click(page.getByRole("button", { name: "Clear the case" }));

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
 #
-# @file Exports recorded platform walkthroughs as captioned videos with chapters and posters, starting each at the first painted screen.
+# @file Exports recorded platform walkthroughs as 1920x1080 captioned videos with close-ups, a title card, a closing card, level-set narration, chapters and posters.
 # @module scripts/render_platform_videos
 # @remarks
 # Data handled: local recordings made with disposable example accounts and cases; no live household records.
@@ -28,9 +28,28 @@ from check_platform_video_freshness import (  # noqa: E402
 
 OUTPUT = Path("generated-artifacts/platform-videos")
 RECORDINGS = Path("docs/platform-video-recordings.json")
-# Seconds of title card before the first screen, and of held last screen after the narrator stops.
-INTRO = 2.5
-OUTRO = 1.5
+# Frame: a 1920x864 picture above a 216 high caption band.
+WIDTH, HEIGHT, PICTURE = 1920, 1080, 864
+FPS = 30
+# Recorded frames are the 1280x800 page at this many pixels to one.
+SCALE = 2.5
+SOURCE_WIDTH, SOURCE_HEIGHT = 3200, 2000
+# zoompan keeps its input's shape, so the recording is padded to the picture's shape first.
+PADDED = round(SOURCE_HEIGHT * WIDTH / PICTURE / 2) * 2
+# Seconds to move from one close-up to the next, then the slow push-in that follows.
+MOVE = 0.7
+DRIFT_PER_SECOND = 0.012
+MOST_DRIFT = 0.07
+# Seconds of card before the narrator starts and after they stop.
+CARD_LEAD = 0.4
+CARD_TAIL = 0.8
+# EBU R128 targets. The true peak target leaves room for what AAC encoding adds.
+LOUDNESS = "loudnorm=I=-16:TP=-2:LRA=11"
+NAVY = "0x162e51"
+FONTS = (
+    Path(__file__).resolve().parent.parent
+    / "portal/node_modules/@uswds/uswds/dist/fonts/public-sans"
+)
 
 
 def run(*args: str) -> str:
@@ -71,20 +90,138 @@ def safe_text(text: str) -> str:
     return text.replace("\\", " ").replace("{", "(").replace("}", ")")
 
 
-def narration_inputs(chapters: list[dict]) -> tuple[list[str], str]:
-    """Ffmpeg inputs and filter that place each narration file at its caption's time."""
+def narration_inputs(
+    lines: list[tuple[str, float]],
+) -> tuple[list[str], str]:
+    """Ffmpeg inputs and filter that place each (audio file, seconds) line."""
     inputs: list[str] = []
     delayed = []
-    voiced = [c for c in chapters if c.get("audio")]
-    for index, chapter in enumerate(voiced):
-        inputs += ["-i", chapter["audio"]]
-        delay = round((chapter["at"] + INTRO) * 1000)
-        delayed.append(f"[{index + 1}:a]adelay={delay}:all=1[a{index}]")
-    if not voiced:
-        return [], ""
-    labels = "".join(f"[a{index}]" for index in range(len(voiced)))
-    mix = f"{labels}amix=inputs={len(voiced)}:normalize=0,apad[voice]"
+    for index, (audio, at) in enumerate(lines):
+        inputs += ["-i", audio]
+        delayed.append(
+            f"[{index + 1}:a]adelay={round(at * 1000)}:all=1[a{index}]"
+        )
+    labels = "".join(f"[a{index}]" for index in range(len(lines)))
+    mix = f"{labels}amix=inputs={len(lines)}:normalize=0"
     return inputs, ";".join([*delayed, mix])
+
+
+def leveled_audio(inputs: list[str], graph: str) -> str:
+    """Measure the mixed narration, then set its level in one linear pass."""
+    result = subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-nostats",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc",
+            *inputs,
+            "-filter_complex",
+            f"{graph},{LOUDNESS}:print_format=json[voice]",
+            "-map",
+            "[voice]",
+            "-f",
+            "null",
+            "-",
+        ],
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    found = json.loads(result.stderr[result.stderr.rindex("{") :])
+    measured = ":".join(
+        f"measured_{name}={found[key]}"
+        for name, key in (
+            ("I", "input_i"),
+            ("TP", "input_tp"),
+            ("LRA", "input_lra"),
+            ("thresh", "input_thresh"),
+        )
+    )
+    return (
+        f"{graph},{LOUDNESS}:{measured}:offset={found['target_offset']}"
+        ":linear=true,aresample=48000,apad[voice]"
+    )
+
+
+def camera_segments(views: list[dict], end: float) -> list[tuple]:
+    """Turn close-ups into (from, to, seconds, start box, end box) moves in page pixels."""
+    segments = []
+    box = (views[0]["x"], views[0]["y"], views[0]["w"])
+    for index, view in enumerate(views):
+        # The first view holds from the first frame.
+        start = view["at"] if index else 0.0
+        stop = views[index + 1]["at"] if index + 1 < len(views) else end
+        if stop <= start:
+            continue
+        aim = (view["x"], view["y"], view["w"])
+        move = min(MOVE, stop - start)
+        reached = tuple(
+            a + (b - a) * smooth(move / MOVE) for a, b in zip(box, aim, strict=True)
+        )
+        segments.append((start, start + move, MOVE, box, aim, True))
+        box = reached
+        if stop - start > move:
+            shrink = min(
+                MOST_DRIFT, DRIFT_PER_SECOND * (stop - start - move)
+            )
+            x, y, w = aim
+            inner = (
+                x + w * shrink / 2,
+                y + w * PICTURE / WIDTH * shrink / 2,
+                w * (1 - shrink),
+            )
+            segments.append(
+                (start + move, stop, stop - start - move, aim, inner, False)
+            )
+            box = inner
+    return segments
+
+
+def smooth(part: float) -> float:
+    """Ease in and out: 0 at the start, 1 at the end."""
+    return part * part * (3 - 2 * part)
+
+
+def camera_filter(views: list[dict], end: float) -> str:
+    """The ffmpeg zoompan filter that follows the recorded close-ups."""
+    time = f"(on/{FPS})"
+    terms: list[list[str]] = [[], [], []]
+    for start, stop, seconds, first, last, eased in camera_segments(views, end):
+        part = f"(({time}-{start:.3f})/{seconds:.3f})"
+        if eased:
+            part = f"({part}*{part}*(3-2*{part}))"
+        inside = f"gte({time},{start:.3f})*lt({time},{stop:.3f})"
+        for axis in range(3):
+            a, b = first[axis] * SCALE, last[axis] * SCALE
+            terms[axis].append(f"{inside}*({a:.1f}+{b - a:.1f}*{part})")
+    final = camera_segments(views, end)[-1]
+    for axis in range(3):
+        terms[axis].append(
+            f"gte({time},{final[1]:.3f})*{final[4][axis] * SCALE:.1f}"
+        )
+    x, y, w = ("+".join(axis) for axis in terms)
+    side = (PADDED - SOURCE_WIDTH) // 2
+    return (
+        f"format=yuv444p,pad={PADDED}:{SOURCE_HEIGHT}:{side}:0:color={NAVY},"
+        f"zoompan=z='{PADDED}/({w})':x='{side}+{x}':y='{y}':d=1:"
+        f"s={WIDTH}x{PICTURE}:fps={FPS}"
+    )
+
+
+def card_events(
+    start: float, stop: float, heading: str, line: str
+) -> list[str]:
+    """The words of a title or closing card."""
+    span = f"{ass_time(start)},{ass_time(stop)}"
+    # The words grow a little while they are read, so the card is never a still picture.
+    grow = rf"\t(0,{round((stop - start) * 1000)},\fscx106\fscy106)"
+    return [
+        f"Dialogue: 1,{span},Heading,,0,0,0,,{{\\pos(960,400)\\fad(200,200){grow}}}{safe_text(heading)}",
+        f"Dialogue: 1,{span},Line,,0,0,0,,{{\\pos(960,660)\\fad(200,200){grow}}}{safe_text(line)}",
+    ]
 
 
 def render(clip: dict) -> dict:
@@ -114,7 +251,10 @@ def render(clip: dict) -> dict:
     video_stream = next(
         s for s in probe["streams"] if s["codec_type"] == "video"
     )
-    if video_stream["width"] != 1920 or video_stream["height"] != 1200:
+    if (
+        video_stream["width"] != SOURCE_WIDTH
+        or video_stream["height"] != SOURCE_HEIGHT
+    ):
         raise ValueError(f"Unexpected recorded size for {source}")
     chapters = clip["chapters"]
     if not chapters:
@@ -122,21 +262,30 @@ def render(clip: dict) -> dict:
     subtitle = OUTPUT / f"{clip['id']}.ass"
     header = """[Script Info]
 ScriptType: v4.00+
-PlayResX: 1440
-PlayResY: 1024
+PlayResX: 1920
+PlayResY: 1080
 WrapStyle: 0
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,DejaVu Sans,27,&H00FFFFFF,&H00FFFFFF,&H002B1B10,&H002B1B10,0,0,0,0,100,100,0,0,1,0,0,2,34,34,20,1
-Style: Title,DejaVu Sans,54,&H00FFFFFF,&H00FFFFFF,&H002B1B10,&H002B1B10,1,0,0,0,100,100,0,0,1,0,0,5,80,80,0,1
+Style: Default,Public Sans,68,&H00FFFFFF,&H00FFFFFF,&H00512E16,&H00512E16,0,0,0,0,100,100,0,0,1,0,0,5,40,40,0,1
+Style: Heading,Public Sans,108,&H00FFFFFF,&H00FFFFFF,&H00512E16,&H00512E16,1,0,0,0,100,100,0,0,1,0,0,5,120,120,0,1
+Style: Line,Public Sans,70,&H002EBEFF,&H002EBEFF,&H00512E16,&H00512E16,0,0,0,0,100,100,0,0,1,0,0,5,160,160,0,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+    why, gain = clip["why"], clip["gain"]
+    intro = why["seconds"] + CARD_LEAD + CARD_TAIL
+    outro = gain["seconds"] + CARD_LEAD + CARD_TAIL
+    total = intro + duration + outro
     events = [
-        f"Dialogue: 0,{ass_time(0)},{ass_time(INTRO)},Title,,0,0,0,,{safe_text(clip['title'])}"
+        *card_events(0, intro, clip["title"], why["text"]),
+        *card_events(intro + duration, total, "Done", gain["text"]),
     ]
-    cues = ["WEBVTT\n"]
-    transcript = [clip["title"], ""]
+    cues = [
+        "WEBVTT\n",
+        f"{vtt_time(CARD_LEAD)} --> {vtt_time(intro)}\n{why['text']}\n",
+    ]
+    transcript = [clip["title"], "", why["text"], ""]
     for index, chapter in enumerate(chapters):
         start = chapter["at"]
         following = (
@@ -145,20 +294,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         end = caption_end(chapter, following)
         if end <= start:
             raise ValueError(f"Non-increasing chapter timeline in {clip['id']}")
-        text = (
-            r"{\b1}"
-            + safe_text(chapter["title"])
-            + r"{\b0}\N"
-            + safe_text(chapter["detail"])
-        )
+        # The burned words are the spoken ones; the step's title stays in the text files.
         events.append(
-            f"Dialogue: 0,{ass_time(start + INTRO)},{ass_time(end + INTRO)},Default,,0,0,0,,{text}"
+            f"Dialogue: 0,{ass_time(start + intro)},{ass_time(end + intro)},Default,,0,0,0,,"
+            f"{{\\pos(960,{(HEIGHT + PICTURE) // 2})}}{safe_text(chapter['detail'])}"
         )
         cues.append(
-            f"{vtt_time(start + INTRO)} --> {vtt_time(end + INTRO)}\n"
+            f"{vtt_time(start + intro)} --> {vtt_time(end + intro)}\n"
             f"{chapter['title']}\n{chapter['detail']}\n"
         )
         transcript.extend([chapter["title"], chapter["detail"], ""])
+    cues.append(
+        f"{vtt_time(intro + duration + CARD_LEAD)} --> {vtt_time(total)}\n{gain['text']}\n"
+    )
+    transcript.extend([gain["text"], ""])
     output_base = OUTPUT.resolve()
     subtitle_resolved = subtitle.resolve()
     try:
@@ -179,15 +328,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         raise ValueError("Invalid file path") from None
     txt_path.write_text("\n".join(transcript))
     target = OUTPUT / f"{clip['id']}.mp4"
-    audio_inputs, audio_graph = narration_inputs(chapters)
-    # A title card, the recording above a caption bar, then the last screen held.
-    video_graph = (
-        f"[0:v]pad=1920:1366:0:0:color=0x102b3f,"
-        f"tpad=start_duration={INTRO}:color=0x102b3f:"
-        f"stop_mode=clone:stop_duration={OUTRO},"
-        f"ass={subtitle_resolved},fps=30[video]"
+    audio_inputs, audio_graph = narration_inputs(
+        [
+            (why["audio"], CARD_LEAD),
+            *((c["audio"], c["at"] + intro) for c in chapters),
+            (gain["audio"], intro + duration + CARD_LEAD),
+        ]
     )
-    total = duration + INTRO + OUTRO
+    audio_graph = leveled_audio(audio_inputs, audio_graph)
+    # The close-ups, a caption band under them, then a card before and after.
+    cards = f"lt(t,{intro:.3f})+gt(t,{intro + duration:.3f})"
+    video_graph = (
+        f"[0:v]fps={FPS},{camera_filter(clip['views'], duration)},"
+        f"pad={WIDTH}:{HEIGHT}:0:0:color={NAVY},"
+        f"tpad=start_mode=clone:start_duration={intro:.3f}:"
+        f"stop_mode=clone:stop_duration={outro:.3f},"
+        f"drawbox=color={NAVY}:t=fill:enable='{cards}',"
+        f"ass={subtitle_resolved}:fontsdir={FONTS},format=yuv420p[video]"
+    )
     run(
         "ffmpeg",
         "-y",
@@ -199,26 +357,23 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         str(source),
         *audio_inputs,
         "-filter_complex",
-        ";".join(filter(None, [video_graph, audio_graph])),
+        f"{video_graph};{audio_graph}",
         "-map",
         "[video]",
-        *(
-            ["-map", "[voice]", "-c:a", "aac", "-b:a", "128k"]
-            if audio_graph
-            else []
-        ),
+        "-map",
+        "[voice]",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "160k",
         "-t",
         f"{total:.3f}",
         "-c:v",
         "libx264",
         "-preset",
-        "veryfast",
+        "slow",
         "-crf",
-        "23",
-        "-pix_fmt",
-        "yuv420p",
-        "-threads",
-        "2",
+        "21",
         "-movflags",
         "+faststart",
         str(target),
@@ -230,7 +385,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "-v",
         "error",
         "-ss",
-        str(min(chapters[0]["at"] + INTRO + 2, total / 2)),
+        str(min(chapters[1]["at"] + intro + 2.5, total - outro - 1)),
         "-i",
         str(target),
         "-frames:v",
@@ -274,8 +429,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "bytes": target.stat().st_size,
         "chapters": [
             {
-                "at": c["at"] + INTRO,
-                "until": c["until"] + INTRO,
+                "at": c["at"] + intro,
+                "until": c["until"] + intro,
                 "title": c["title"],
                 "detail": c["detail"],
             }

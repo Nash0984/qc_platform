@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Records the six platform walkthroughs from the clip files in platform_video_clips: it narrates the captions, builds fresh sample data for each clip, signs the person in with a password and a virtual passkey, performs the steps and captures 1920x1200 frames with each caption's time.
+ * @file Records the six platform walkthroughs from the clip files in platform_video_clips: it narrates the captions, builds fresh sample data for each clip, signs the person in with a password and a virtual passkey, performs the steps and captures 3200x2000 frames with each caption's time and the close-up the export should show.
  * @module platform_video_recording.browser
  * @see https://chromedevtools.github.io/devtools-protocol/tot/WebAuthn/
  * @remarks
@@ -49,8 +49,45 @@ const CLIPS: ClipData[] = [
 ];
 const out = "generated-artifacts/platform-videos";
 const VIEWPORT = { width: 1280, height: 800 };
-/** 1280x800 at 1.5 device pixels is a crisp 1920x1200 frame. */
-const SCALE = 1.5;
+/** 1280x800 at 2.5 device pixels is 3200x2000, so a close-up 800 pixels wide still has a pixel for every pixel of the 1920 wide export. */
+const SCALE = 2.5;
+/** The picture above the caption band is 1920x864, so a close-up is 0.45 as high as it is wide. */
+const SHAPE = 864 / 1920;
+/** The narrowest close-up after a click, and on a figure being discussed, in page pixels. */
+const CLICK_WIDTH = 960;
+const LOOK_WIDTH = 900;
+
+interface View {
+  at: number;
+  x: number;
+  y: number;
+  w: number;
+}
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+const clamp = (value: number, low: number, high: number) =>
+  Math.min(Math.max(value, low), high);
+/** The part of the page to show: around the box, never narrower than `least`, never past the page. */
+function around(box: Box, least: number): Omit<View, "at"> {
+  const w = clamp(
+    Math.max(box.width * 1.2, (box.height * 1.2) / SHAPE),
+    least,
+    VIEWPORT.width,
+  );
+  return {
+    w,
+    x: clamp(box.x + box.width / 2 - w / 2, 0, VIEWPORT.width - w),
+    y: clamp(
+      box.y + box.height / 2 - (w * SHAPE) / 2,
+      0,
+      VIEWPORT.height - w * SHAPE,
+    ),
+  };
+}
 const FRAME = {
   width: VIEWPORT.width * SCALE,
   height: VIEWPORT.height * SCALE,
@@ -125,32 +162,61 @@ const loaded = (page: Page) =>
     .first()
     .waitFor({ state: "hidden", timeout: 20_000 });
 
-function scene(page: Page, fx: Scene["fx"]): Scene {
+/** Draws an outline around the box; `null` takes it away. A script string, because the Node type check has no DOM. */
+const outline = (page: Page, box: Box | null) =>
+  page.evaluate(`(() => {
+    document.getElementById('qcp-recording-mark')?.remove();
+    const box = ${JSON.stringify(box)};
+    if (!box) return;
+    const mark = document.createElement('div');
+    mark.id = 'qcp-recording-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.style.cssText = 'position:fixed;z-index:2147483646;pointer-events:none;border:3px solid #ffbe2e;border-radius:6px;box-shadow:0 0 0 2px #162e51;left:' + (box.x - 6) + 'px;top:' + (box.y - 6) + 'px;width:' + (box.width + 12) + 'px;height:' + (box.height + 12) + 'px';
+    document.body.append(mark);
+  })()`);
+
+type Camera = (view: Omit<View, "at">) => void;
+
+function scene(page: Page, fx: Scene["fx"], camera: Camera): Scene {
   /** Scrolls in small wheel steps, so the viewer sees where the page goes. */
   const reveal = async (target: Locator) => {
     await target.waitFor();
+    await outline(page, null);
+    const wide = (box: Box) =>
+      camera(around({ ...box, x: 0, width: VIEWPORT.width }, VIEWPORT.width));
+    let still = 0;
     for (let i = 0; i < 80; i++) {
       const box = await target.boundingBox();
       assert.ok(box, "The captioned element is on the page.");
       const height = Math.min(box.height, VIEWPORT.height - 240);
       const offset = box.y + height / 2 - VIEWPORT.height / 2;
-      if (box.y >= 90 && box.y + height <= VIEWPORT.height - 40) return;
+      if (box.y >= 90 && box.y + height <= VIEWPORT.height - 40)
+        return wide({ ...box, height });
+      wide({ ...box, y: VIEWPORT.height / 2 - 1, height: 2 });
       await page.mouse.move(760, 500);
       await page.mouse.wheel(
         0,
-        Math.sign(offset) * Math.min(160, Math.abs(offset)),
+        // Long pages move in bigger steps, so no scroll lasts long.
+        Math.sign(offset) *
+          Math.min(Math.max(160, Math.abs(offset) / 4), Math.abs(offset)),
       );
       await page.waitForTimeout(70);
       const after = await target.boundingBox();
-      // The top or bottom of the page stops the scroll.
-      if (after && Math.abs(after.y - box.y) < 1) break;
+      // The top or bottom of the page stops the scroll. A large frame can be slow to draw, so one still reading is not enough.
+      still = after && Math.abs(after.y - box.y) < 1 ? still + 1 : 0;
+      if (still > 3) break;
     }
     assert.ok(await inView(target), "The captioned element came into view.");
+    const end = await target.boundingBox();
+    if (end) wide(end);
   };
   /** Moves the pointer to the element and presses it. */
   const press = async (target: Locator) => {
     const box = await target.boundingBox();
     assert.ok(box, "The click target is visible.");
+    await outline(page, null);
+    camera(around(box, CLICK_WIDTH));
+    await page.waitForTimeout(350);
     await page.mouse.move(box.x + box.width * 0.46, box.y + box.height * 0.56, {
       steps: 28,
     });
@@ -170,6 +236,13 @@ function scene(page: Page, fx: Scene["fx"]): Scene {
     password: fx.password,
     reveal,
     click,
+    look: async (target) => {
+      await reveal(target);
+      const box = await target.boundingBox();
+      assert.ok(box, "The element to look at is on the page.");
+      await outline(page, box);
+      camera(around(box, LOOK_WIDTH));
+    },
     find: async (block, phrase) => {
       // A script string, because the Node type check has no DOM.
       const script = `(() => {
@@ -187,11 +260,12 @@ function scene(page: Page, fx: Scene["fx"]): Scene {
       const top = () => page.evaluate<number>(script);
       for (let i = 0; i < 200; i++) {
         const offset = (await top()) - VIEWPORT.height / 3;
-        if (Math.abs(offset) < 40) return;
+        if (Math.abs(offset) < 40) break;
         await page.mouse.move(900, 500);
         await page.mouse.wheel(
           0,
-          Math.sign(offset) * Math.min(200, Math.abs(offset)),
+          Math.sign(offset) *
+            Math.min(Math.max(200, Math.abs(offset) / 4), Math.abs(offset)),
         );
         await page.waitForTimeout(60);
       }
@@ -199,6 +273,19 @@ function scene(page: Page, fx: Scene["fx"]): Scene {
       assert.ok(
         at > 0 && at < VIEWPORT.height - 40,
         `"${phrase}" is on screen`,
+      );
+      // The column of text that holds the phrase, so no line is cut at either side.
+      const column = await page
+        .locator(block)
+        .filter({ hasText: phrase })
+        .first()
+        .boundingBox();
+      assert.ok(column, "The text column is on the page.");
+      camera(
+        around(
+          { x: column.x, y: at - 20, width: column.width, height: 120 },
+          LOOK_WIDTH,
+        ),
       );
     },
     type: async (target, text) => {
@@ -233,6 +320,8 @@ interface Chapter {
 }
 
 async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
+  const [why, ...lines] = voice;
+  const gain = lines.pop()!;
   const fx = await recordingFixture();
   try {
     await clip.prepare?.(fx);
@@ -330,9 +419,11 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
     await page.screencast.start({
       size: FRAME,
       quality: 95,
-      onFrame: ({ data }) => {
+      onFrame: ({ data, timestamp }) => {
         if (loading) return;
-        const time = Date.now();
+        // When the browser drew the frame. A large frame can arrive well after that.
+        const time = timestamp;
+        assert.ok(Math.abs(Date.now() - time) < 60_000, "A frame time in ms.");
         started ||= time;
         const file = `${String(taken.length).padStart(6, "0")}.jpg`;
         writeFileSync(join(frames, file), data);
@@ -345,8 +436,23 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
     assert.ok(started, "The screen capture started.");
 
     const chapters: Chapter[] = [];
-    const tools = scene(page, fx);
     const elapsed = () => (Date.now() - started) / 1000;
+    const views: View[] = [];
+    const camera: Camera = (view) => {
+      const last = views.at(-1);
+      const same =
+        last &&
+        Math.abs(last.x - view.x) < 40 &&
+        Math.abs(last.y - view.y) < 30 &&
+        Math.abs(last.w - view.w) < 80;
+      if (!same) views.push({ at: elapsed(), ...view });
+    };
+    camera({
+      x: 0,
+      y: (VIEWPORT.height - VIEWPORT.width * SHAPE) / 2,
+      w: VIEWPORT.width,
+    });
+    const tools = scene(page, fx, camera);
     const caption = async (step: Step, line: Narration) => {
       await step.before?.(tools);
       await loaded(page);
@@ -368,6 +474,11 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
       );
       const at = elapsed();
       await step.during?.(tools);
+      // With nothing to do, the picture moves in on what the caption is about.
+      if (!step.during && subject) {
+        await page.waitForTimeout(900);
+        await tools.look(subject);
+      }
       const hold = Math.max(
         SHORTEST_CAPTION,
         line.seconds * 1000 + AFTER_NARRATION,
@@ -381,10 +492,11 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
         detail: step.detail,
         audio: line.file,
       });
+      await outline(page, null);
     };
     try {
       for (const [index, step] of clip.steps.entries())
-        await caption(step, voice[index]);
+        await caption(step, lines[index]);
     } catch (error) {
       // The screen at the failed step, so the clip file can be corrected.
       await page.screenshot({
@@ -444,6 +556,9 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
       title: clip.title,
       role: STAFF[clip.person].role,
       source,
+      why: { text: clip.why, audio: why.file, seconds: why.seconds },
+      gain: { text: clip.gain, audio: gain.file, seconds: gain.seconds },
+      views,
       chapters,
       errors,
       duration,
@@ -471,7 +586,11 @@ test("record the platform walkthroughs", { timeout: 1_800_000 }, async () => {
   const selected = process.env.QCP_RECORDING_CLIPS?.split(",");
   const chosen = CLIPS.filter((c) => !selected || selected.includes(c.id));
   // Every line is narrated before the browser opens, so each caption's length is known.
-  const lines = chosen.flatMap((c) => c.steps.map((s) => s.detail));
+  const lines = chosen.flatMap((c) => [
+    c.why,
+    ...c.steps.map((s) => s.detail),
+    c.gain,
+  ]);
   const voices = narrate(lines);
   const manifest = join(out, "recordings.json");
   // Re-recording some clips keeps the others already in the manifest.
@@ -494,7 +613,7 @@ test("record the platform walkthroughs", { timeout: 1_800_000 }, async () => {
       const recorded = await record(
         browser,
         clip,
-        voices.slice(next, (next += clip.steps.length)),
+        voices.slice(next, (next += clip.steps.length + 2)),
       );
       const at = clips.findIndex((c) => c.id === clip.id);
       if (at >= 0) clips.splice(at, 1, recorded);

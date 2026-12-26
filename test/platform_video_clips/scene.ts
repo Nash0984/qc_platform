@@ -24,6 +24,8 @@ export interface Scene {
   reveal: (target: Locator) => Promise<void>;
   /** Selects a phrase inside the long block of text that matches the CSS selector and scrolls it to the upper middle of the screen, as a browser's find does. Fails if the phrase is not on screen afterwards. */
   find: (block: string, phrase: string) => Promise<void>;
+  /** Moves the video's close-up to the element and outlines it, so the viewer sees the figure being discussed. */
+  look: (target: Locator) => Promise<void>;
 }
 
 export interface Step {
@@ -41,6 +43,10 @@ export interface Step {
 export interface ClipData {
   id: string;
   title: string;
+  /** Said on the title card: why this is worth watching. */
+  why: string;
+  /** Said on the last card: what the person gained. */
+  gain: string;
   person: Person;
   /** Recording starts on the sign-in screen; other clips start signed in on Home. */
   fromSignIn?: boolean;

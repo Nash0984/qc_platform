@@ -23,17 +23,20 @@ const linkedRules = (page: Page) =>
 export const ruleCheck: ClipData = {
   id: "02-rule-check",
   title: "A reviewer checks the rule",
+  why: "A reviewer has to apply the right rule. Watch Dana find it without leaving the system.",
+  gain: "Dana found the shelter rule and the rules linked to it.",
   person: "reviewer",
   steps: [
     {
       title: "Dana has a question about shelter costs",
       detail: "The answer is in the federal rules, inside the system.",
-      shows: (page) => page.getByRole("heading", { name: "Home" }),
+      before: async ({ menu }) => menu("manual"),
+      shows: (page) =>
+        page.getByRole("heading", { name: "Living policy manual" }),
     },
     {
       title: "The living policy manual",
       detail: "Dana opens the policy reader.",
-      before: async ({ menu }) => menu("manual"),
       shows: (page) => page.getByRole("button", { name: "Open policy reader" }),
       during: async ({ page, click }) => {
         await click(page.getByRole("button", { name: "Open policy reader" }));
@@ -54,7 +57,7 @@ export const ruleCheck: ClipData = {
     {
       title: "Income and deductions, 7 CFR 273.9",
       detail:
-        "Paragraph (d)(6)(ii) gives the shelter rule. This year's limit, $769, is published separately.",
+        "Paragraph (d)(6)(ii) gives the shelter rule. This year's dollar limit is published separately.",
       before: async ({ page, click, find }) => {
         await click(page.getByRole("button", { name: /^273\.9\b/ }).first());
         await find(".pm-section-source-text", "(ii) Excess shelter deduction");
