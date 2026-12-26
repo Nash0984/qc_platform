@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that Z3 decides a case: for 60 invented households Z3's worksheet values equal the evaluator's steps, and a second query proves no other values fit; a case with facts left out lists every one and gets no answer; an over-income household's denial names the gross income rules and facts; a disagreement between Z3 and the steps stops the case; and every expression rule compiles in every jurisdiction but one, which is named with its reason. Also tests the proof script an outside solver can check (X-10.3): a wrong allotment is answered `sat`, and the rule set hash changes when a rule changes. Z3 runs inside the test process through the npm `z3-solver` package (WebAssembly).
+ * @file Tests that Z3 decides a case: for 60 invented households Z3's worksheet values equal the evaluator's steps, and a second query proves no other values fit; a case with facts left out lists every one and gets no answer; an over-income household's denial names the gross income rules and facts; a disagreement between Z3 and the steps stops the case; Real comparisons and equality (including Int beside Real and missing Real facts) compile and match the evaluator; and every expression rule compiles in every jurisdiction but one, which is named with its reason. Also tests the proof script an outside solver can check (X-10.3): a wrong allotment is answered `sat`, and the rule set hash changes when a rule changes. Z3 runs inside the test process through the npm `z3-solver` package (WebAssembly).
  * @module solve.test
  * @see X-10.3; server/rules/solve.ts
  * @remarks
@@ -311,4 +311,98 @@ test("a reviewer gets a proof script for a case through the API, and the solver 
   assert.deepEqual(await check([(state.json as { smt: string }).smt]), [
     "unsat",
   ]);
+});
+
+test("Real comparisons and equality handle Int beside Real, Real beside Real, and missing Real facts", async () => {
+  const ctx = decidingCtx();
+  const base = ctx.rules.resolve("snap.gross_fail", ctx.scope).rule;
+  const makeRule = (id: string, expr: NonNullable<typeof base.expr>) => ({
+    ...base,
+    id,
+    unit: "bool" as const,
+    expr,
+    inputs: undefined,
+  });
+  const ops = ["eq", "ne", "lt", "le", "gt", "ge"] as const;
+  const rules = new RuleSet([
+    ...ctx.rules.all(),
+    ...ops.flatMap((op) => [
+      makeRule(`test.real.${op}.int_real`, {
+        op,
+        args: [{ fact: "n" }, { fact: "r" }],
+      }),
+      makeRule(`test.real.${op}.real_real`, {
+        op,
+        args: [{ fact: "r" }, 6.5],
+      }),
+      makeRule(`test.real.${op}.missing_real`, {
+        op,
+        args: [{ fact: "missing_n" }, 6.5],
+      }),
+    ]),
+  ]);
+  for (const op of ops) {
+    const missing = compile(rules, {}, ctx.scope, [
+      `test.real.${op}.missing_real`,
+    ]);
+    assert.deepEqual(missing.missing, ["missing_n"], `${op} missing Real fact`);
+  }
+  const cases: Facts[] = [
+    { n: 6, r: 6.0 },
+    { n: 6, r: 6.5 },
+    { n: 7, r: 6.5 },
+    { n: 6, r: 5.5 },
+  ];
+  const targets = ops.flatMap((op) => [
+    `test.real.${op}.int_real`,
+    `test.real.${op}.real_real`,
+  ]);
+  for (const f of cases) {
+    const z = await solve(rules, f, ctx.scope, targets, {
+      timeoutMs: TIMEOUT_MS,
+    });
+    const ev = evaluate(rules, f, ctx.scope, targets).values;
+    assert.deepEqual(z.values, ev, JSON.stringify(f));
+  }
+});
+
+test("equality refuses a boolean compared with an integer or a real", () => {
+  const ctx = testParams();
+  const base = ctx.rules.resolve("snap.gross_fail", ctx.scope).rule;
+  const rules = new RuleSet([
+    ...ctx.rules.all(),
+    {
+      ...base,
+      id: "test.eq.bool_int",
+      unit: "bool",
+      expr: { op: "eq", args: [true, 1] },
+      inputs: undefined,
+    },
+    {
+      ...base,
+      id: "test.eq.bool_real",
+      unit: "bool",
+      expr: { op: "eq", args: [true, 1.5] },
+      inputs: undefined,
+    },
+    {
+      ...base,
+      id: "test.ne.real_bool",
+      unit: "bool",
+      expr: { op: "ne", args: [1.5, false] },
+      inputs: undefined,
+    },
+  ]);
+  for (const id of [
+    "test.eq.bool_int",
+    "test.eq.bool_real",
+    "test.ne.real_bool",
+  ])
+    assert.throws(
+      () => compile(rules, {}, ctx.scope, [id]),
+      (e: unknown) =>
+        e instanceof SmtUnsupported &&
+        e.message.includes("compares a number with a true/false value"),
+      id,
+    );
 });

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fails the test run if any source file lacks its top matter, declares the wrong @module, leaves a TODO, has an Access line that no longer names the permissions its code checks, names an @see spec or gate id that does not exist, or touches personal data its "Data handled" line does not name; and tests those checks on small sample files, including a loud failure when the reuse tool is missing.
+ * @file Fails the test run if any source file lacks its top matter, declares the wrong @module, leaves a TODO, has an Access line that no longer names the permissions its code checks, names an @see spec or gate id that does not exist, or touches personal data its "Data handled" line does not name; and tests those checks on small sample files, including a loud failure when the reuse tool is missing and a clean REUSE.toml message when --fix receives Markdown or YAML.
  * @module headers.test
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -262,4 +262,24 @@ test("licensing() fails loudly when the reuse tool is missing", () => {
   );
   assert.notEqual(run.status, 0);
   assert.match(run.stderr, /reuse lint did not run/);
+});
+
+test("headers:fix prints REUSE.toml guidance and leaves Markdown and YAML files untouched", () => {
+  const md = join(dir, "note.md");
+  const yml = join(dir, "config.yml");
+  writeFileSync(md, "# Note\n");
+  writeFileSync(yml, "key: value\n");
+  for (const file of [md, yml]) {
+    const before = readFileSync(file, "utf8");
+    const run = spawnSync(
+      process.execPath,
+      ["--import", "tsx", "scripts/check_headers.ts", "--fix", file],
+      { encoding: "utf8" },
+    );
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stderr, /REUSE\.toml/);
+    assert.doesNotMatch(run.stderr, /TypeError|Cannot use 'in' operator/);
+    assert.equal(readFileSync(file, "utf8"), before);
+    assert.deepEqual(checkFile(file, new Set()), []);
+  }
 });
