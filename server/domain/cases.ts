@@ -1985,6 +1985,7 @@ export class CaseService {
         f.exclusion,
         s.sample_month,
         this.cfg.qcVarianceExclusion.earlyImplementation,
+        todayYmd(this.cfg.accountManagement.workHours.timeZone),
       );
       if (t.problem)
         items.push({ ok: false, text: `${n}: ${t.problem} (${t.citation})` });
@@ -2009,6 +2010,7 @@ export class CaseService {
                 f.exclusion,
                 s.sample_month,
                 this.cfg.qcVarianceExclusion.earlyImplementation,
+                todayYmd(this.cfg.accountManagement.workHours.timeZone),
               ),
             },
           ]

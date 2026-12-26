@@ -61,23 +61,27 @@ const SAVE_USED = yn(
   "v.state_used_save_properly",
   "The agency used SAVE the right way",
 );
+const ACTED_SINCE = yn(
+  "v.recertified_or_acted_on_since",
+  "Before the sample month, the case was due for recertification or the agency acted on it for another reason",
+);
+const ACTION_DATE: ExclusionQuestion = {
+  fact: "v.action_date",
+  label: "Date of the action on the case that caused the variance",
+  kind: "date",
+};
 const NEW_RULE_DATES: ExclusionQuestion[] = [
-  yn(
-    "v.recertified_or_acted_on_since",
-    "Before the sample month, the case was due for recertification or the agency acted on it for another reason",
-  ),
+  ACTED_SINCE,
   {
     fact: "v.state_implemented_date",
     label:
       "Date the agency put the change in effect: the date of its written notice to all its workers",
     kind: "date",
   },
-  {
-    fact: "v.action_date",
-    label: "Date of the action on the case that caused the variance",
-    kind: "date",
-  },
+  ACTION_DATE,
 ];
+// The reissued 2025 memos hold the agency harmless from the start date of the law, so the day it put the change in effect is not asked.
+const DATED_EXCLUSION_DATES: ExclusionQuestion[] = [ACTED_SINCE, ACTION_DATE];
 
 /**
  * The 7 CFR 275.12(d)(2) variance exclusions a reviewer may record on a finding, keyed by the rule record that holds each test, with the questions the reviewer answers.
@@ -196,14 +200,21 @@ export const EXCLUSIONS: Record<string, ExclusionQuestion[]> = {
       "v.from_new_provision",
       "The variance comes from one of the 4 changes for able-bodied adults without dependents (ABAWD) in the memo of October 3, 2025 from the Food and Nutrition Administration (FNA, formerly FNS)",
     ),
-    ...NEW_RULE_DATES,
+    ...DATED_EXCLUSION_DATES,
   ],
   "snap.qc.obbb_alien_misapplication_exclusion_end": [
     yn(
       "v.from_new_provision",
       "The variance comes from the noncitizen changes in the memo of October 31, 2025 from the Food and Nutrition Administration (FNA, formerly FNS)",
     ),
-    ...NEW_RULE_DATES,
+    ...DATED_EXCLUSION_DATES,
+  ],
+  "snap.qc.obbb_sua_misapplication_exclusion_end": [
+    yn(
+      "v.from_new_provision",
+      "The variance comes from the energy assistance payment changes in the memo of August 29, 2025 from the Food and Nutrition Administration (FNA, formerly FNS)",
+    ),
+    ...DATED_EXCLUSION_DATES,
   ],
   "qc.variance_excl.incorrect_written_federal_policy": [
     yn(
@@ -247,6 +258,8 @@ export const EXCLUSION_LABELS: Record<keyof typeof EXCLUSIONS, string> = {
     "The 2025 work rule changes for adults without dependents",
   "snap.qc.obbb_alien_misapplication_exclusion_end":
     "The 2025 noncitizen rule changes",
+  "snap.qc.obbb_sua_misapplication_exclusion_end":
+    "The 2025 energy assistance payment changes",
   "qc.variance_excl.incorrect_written_federal_policy":
     "Wrong written policy from the U.S. Department of Agriculture (USDA)",
   "qc.variance_excl.child_support_unreported_change":
@@ -279,12 +292,13 @@ export const ExclusionSchema = z
     "A variance left out of the error under 7 CFR 275.12(d)(2), with the facts its rule record needs. The case checks the facts against the record.",
   );
 
-/** The rule record of 7 CFR 275.12(d)(2)(vii), the 120-day new-rule exclusion. The two OBBB records are cases of it with their window set by FNA. */
+/** The rule record of 7 CFR 275.12(d)(2)(vii), the 120-day new-rule exclusion. The OBBB records are cases of it with their window set by FNA. */
 export const NEW_PROVISION_RULE = "qc.variance_excl.new_provision_120_days";
-/** The OBBB records whose value is the last day of their window (FNA memos of 2025-10-03 and 2025-10-31). */
+/** The OBBB records whose value is the last day of their window (FNA memos of 2026-11-19). */
 export const DATED_EXCLUSIONS = [
   "snap.qc.obbb_abawd_misapplication_exclusion_end",
   "snap.qc.obbb_alien_misapplication_exclusion_end",
+  "snap.qc.obbb_sua_misapplication_exclusion_end",
 ];
 
 /**

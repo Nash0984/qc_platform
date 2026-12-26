@@ -188,7 +188,8 @@
       "kind": "parameter",
       "unit": "date",
       "effective": {
-        "from": "2025-07-04"
+        "from": "2025-07-04",
+        "to": "2026-11-18"
       },
       "id": "snap.qc.obbb_abawd_misapplication_exclusion_end",
       "title": "QC variance exclusion for misapplied OBBB ABAWD changes ends",
@@ -216,7 +217,7 @@
         "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply. A court set this end date aside on September 17, 2026, and USDA replaced it on November 19, 2026. It is kept as the date USDA had published until then."
     },
     {
       "jurisdiction": "US",
@@ -225,7 +226,45 @@
       "kind": "parameter",
       "unit": "date",
       "effective": {
-        "from": "2025-07-04"
+        "from": "2026-11-19"
+      },
+      "id": "snap.qc.obbb_abawd_misapplication_exclusion_end",
+      "title": "QC variance exclusion for misapplied OBBB ABAWD changes ends",
+      "description": "A variance exclusion applies to misapplication of four ABAWD changes: the dependent-child exception (under 14), removal of the homeless, veteran and former-foster-youth exceptions, the new Indian exceptions, and the age increase to 18-64. Misapplications after this date are not excluded.",
+      "value": "2027-04-02",
+      "source": {
+        "citation": "FNA SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum - Revised Variance Exclusion Period (2026-11-19)",
+        "snippet": "SNAP households until the exclusionary period end date on April 2, 2027.",
+        "snippetHash": "3625e60cbd5ca06550d9dd274b9cfc693496320177ea1728799cdcee1c802c37",
+        "tier": 0,
+        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-obbbABAWDexceptionsImplementation-revised.pdf",
+        "governing": [
+          {
+            "identity": "fna-snap-obbb-abawd-exceptions-memo-2026-11-19",
+            "citation": "FNA SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum - Revised Variance Exclusion Period (2026-11-19)",
+            "documentType": "memo",
+            "url": "https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-obbbABAWDexceptionsImplementation-revised.pdf",
+            "retrievedAt": "2026-12-26",
+            "reviewedBy": "Graham O'Neill, approved the new end date 2026-12-26; replaces the 2026-11-08 decision",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The FNA memo states the end of the quality control exclusion period recorded in this rule",
+            "sha256": "sha256:2b1b966561c58526ec1a78e6cc45c16f49f556ede493350a82526f5c089d5b11"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved the new end date 2026-12-26; replaces the 2026-11-08 decision",
+        "verifiedAt": "2026-12-26"
+      },
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2026-11-19.txt. The memo holds agencies harmless from 2025-07-04 to this date, so the day the agency put the change in effect is not asked. It applies unless and until the order of 2026-09-17 in New York v. Rollins is overturned on appeal. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date (7 CFR 275.12(d)(2)(vii)). Look it up by the day of the quality control decision, not the sample month. The excluded period runs from 2025-07-04, the start of the earlier version."
+    },
+    {
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "kind": "parameter",
+      "unit": "date",
+      "effective": {
+        "from": "2025-07-04",
+        "to": "2026-11-18"
       },
       "id": "snap.qc.obbb_alien_misapplication_exclusion_end",
       "title": "QC variance exclusion for misapplied OBBB noncitizen eligibility changes ends",
@@ -253,7 +292,81 @@
         "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect; a State that put it in effect after this date gets no exclusion (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect; a State that put it in effect after this date gets no exclusion (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply. A court set this end date aside on September 17, 2026, and USDA replaced it on November 19, 2026. It is kept as the date USDA had published until then."
+    },
+    {
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "kind": "parameter",
+      "unit": "date",
+      "effective": {
+        "from": "2026-11-19"
+      },
+      "id": "snap.qc.obbb_alien_misapplication_exclusion_end",
+      "title": "QC variance exclusion for misapplied OBBB noncitizen eligibility changes ends",
+      "description": "A variance exclusion applies to misapplication of the P.L. 119-21 sec. 10108 noncitizen eligibility changes. Misapplications after this date are not excluded.",
+      "value": "2027-04-02",
+      "source": {
+        "citation": "FNA SNAP Provisions of the OBBB Act of 2025: Alien SNAP Eligibility - Revised (2026-11-19)",
+        "snippet": "SNAP households until the exclusionary period end date on April 2, 2027.",
+        "snippetHash": "3625e60cbd5ca06550d9dd274b9cfc693496320177ea1728799cdcee1c802c37",
+        "tier": 0,
+        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-obbbAlienEligibility.pdf",
+        "governing": [
+          {
+            "identity": "fna-snap-obbb-alien-eligibility-memo-2026-11-19",
+            "citation": "FNA SNAP Provisions of the OBBB Act of 2025: Alien SNAP Eligibility - Revised (2026-11-19)",
+            "documentType": "memo",
+            "url": "https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-obbbAlienEligibility.pdf",
+            "retrievedAt": "2026-12-26",
+            "reviewedBy": "Graham O'Neill, approved the new end date 2026-12-26; replaces the 2026-11-08 decision",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The FNA memo states the end of the quality control exclusion period recorded in this rule",
+            "sha256": "sha256:d083f07574cecd856a7eb52e62c1205bdb7c792a8c2f474fba8197bddeadb8be"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved the new end date 2026-12-26; replaces the 2026-11-08 decision",
+        "verifiedAt": "2026-12-26"
+      },
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2026-11-19.txt. The memo holds agencies harmless from 2025-07-04 to this date, so the day the agency put the change in effect is not asked. It applies unless and until the order of 2026-09-17 in New York v. Rollins is overturned on appeal. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date (7 CFR 275.12(d)(2)(vii)). Look it up by the day of the quality control decision, not the sample month. The excluded period runs from 2025-07-04, the start of the earlier version."
+    },
+    {
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "kind": "parameter",
+      "unit": "date",
+      "effective": {
+        "from": "2025-07-04"
+      },
+      "id": "snap.qc.obbb_sua_misapplication_exclusion_end",
+      "title": "QC variance exclusion for misapplied OBBB energy assistance changes ends",
+      "description": "A variance exclusion applies to misapplication of the P.L. 119-21 sec. 10103 changes to how energy assistance payments count toward the standard utility allowance and income. Misapplications after this date are not excluded.",
+      "value": "2027-04-02",
+      "source": {
+        "citation": "FNA SNAP Provisions of the OBBB Act of 2025: Treatment of Energy Assistance Payments - Revised Variance Exclusion Period (2026-11-19)",
+        "snippet": "SNAP households until the exclusionary period end date on April 2, 2027.",
+        "snippetHash": "3625e60cbd5ca06550d9dd274b9cfc693496320177ea1728799cdcee1c802c37",
+        "tier": 0,
+        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-obbbTreatmentEnergyAssistancePayments-revised.pdf",
+        "governing": [
+          {
+            "identity": "fna-snap-obbb-energy-assistance-memo-2026-11-19",
+            "citation": "FNA SNAP Provisions of the OBBB Act of 2025: Treatment of Energy Assistance Payments - Revised Variance Exclusion Period (2026-11-19)",
+            "documentType": "memo",
+            "url": "https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-obbbTreatmentEnergyAssistancePayments-revised.pdf",
+            "retrievedAt": "2026-12-26",
+            "reviewedBy": "Graham O'Neill, approved the new end date 2026-12-26; replaces the 2026-11-08 decision",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The FNA memo states the end of the quality control exclusion period recorded in this rule",
+            "sha256": "sha256:a82231cc780a4c905ee0ca8c5c335b364590ba1e3e5b4e7ccfe4b4827b900199"
+          }
+        ],
+        "verifiedBy": "Graham O'Neill, approved the new end date 2026-12-26; replaces the 2026-11-08 decision",
+        "verifiedAt": "2026-12-26"
+      },
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-energy-assistance-memo-2026-11-19.txt. The memo holds agencies harmless from 2025-07-04 to this date, so the day the agency put the change in effect is not asked. It applies unless and until the order of 2026-09-17 in New York v. Rollins is overturned on appeal. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date (7 CFR 275.12(d)(2)(vii))."
     },
     {
       "jurisdiction": "US",

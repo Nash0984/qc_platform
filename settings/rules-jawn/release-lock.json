@@ -3248,16 +3248,6 @@
       "sha256": "c2ac538102057e9b33dc485f7fe0652b2597cb7f9ced9ae5ddfc2690f83bd22f"
     },
     {
-      "path": "US/snap/snap-qc-obbb-abawd-misapplication-exclusion-end.json",
-      "id": "snap.qc.obbb-abawd-misapplication-exclusion-end",
-      "sha256": "4a9f2390d02d873a69cd30cec008728d50313978a01984fac2ee62964fad3f47"
-    },
-    {
-      "path": "US/snap/snap-qc-obbb-alien-misapplication-exclusion-end.json",
-      "id": "snap.qc.obbb-alien-misapplication-exclusion-end",
-      "sha256": "56909974e6c5887cb09393e4bd66e39f11c82910ff3383856b90cb57cc3e353b"
-    },
-    {
       "path": "US/snap/snap-recert-interview-max-months.json",
       "id": "snap.recert.interview-max-months",
       "sha256": "546c128873b122cb37a6751d6c8fe8a8f34391554fe075f3236c457161b4e4b0"
