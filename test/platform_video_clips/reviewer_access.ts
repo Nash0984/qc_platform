@@ -16,19 +16,21 @@ const hire = STAFF.hire.name;
 export const reviewerAccess: ClipData = {
   id: "06-reviewer-access",
   title: "An administrator gives a new reviewer access",
+  why: "A new reviewer needs access on day one. Watch Elena give it.",
+  gain: "Jordan has the right access, and the change is on record.",
   person: "admin",
   registered: ["reviewer", "supervisor", "director", "policy"],
   steps: [
     {
       title: "Elena runs the accounts",
-      detail: "A new reviewer, Jordan, starts today.",
-      shows: (page) => page.getByRole("heading", { name: "Home" }),
+      detail: "A new reviewer starts today and needs access.",
+      before: async ({ menu }) => menu("accounts"),
+      shows: (page) => page.getByLabel(/Find an account/),
     },
     {
       title: "Find the new hire",
       detail: "Jordan Avery has an account and no role yet.",
-      before: async ({ page, menu, type }) => {
-        await menu("accounts");
+      before: async ({ page, type }) => {
         await type(page.getByLabel(/Find an account/), "Jordan");
       },
       shows: (page) =>
