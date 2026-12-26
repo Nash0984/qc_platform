@@ -18,7 +18,10 @@ import { hashSnippet } from "../server/rules/index.js";
 import { readRuleFiles } from "../server/rules/store.js";
 import { todayYmd } from "../server/domain/deadlines.js";
 import { z } from "zod";
-import { ProposedRuleSchema } from "../server/domain/rule_changes.js";
+import {
+  ProposedRuleSchema,
+  diffRules,
+} from "../server/domain/rule_changes.js";
 import type { Evaluation } from "../server/rules/types.js";
 import { jsonArray, jsonObject, jsonString } from "./support.js";
 
@@ -88,6 +91,30 @@ test("proposed-rule schema accepts program names up to 80 characters", () => {
     ProposedRuleSchema.safeParse({ ...base, program: "P".repeat(81) }).success,
     false,
     "an 81-character program name fails the normal schema validation",
+  );
+});
+
+test("a court note passes the proposed-rule schema, shows as a change and changes no other field", () => {
+  const noted = readRuleFiles()
+    .map(({ rule }) => rule)
+    .filter((rule) => rule.courtCase);
+  assert.ok(noted.length, "a source rule names its court case");
+  for (const rule of noted) {
+    assert.equal(ProposedRuleSchema.safeParse(rule).success, true, rule.id);
+    const without = { ...rule, courtCase: undefined };
+    assert.deepEqual(
+      diffRules(without, rule).map((c) => c.field),
+      ["courtCase"],
+    );
+  }
+  const [rule] = noted;
+  assert.equal(
+    ProposedRuleSchema.safeParse({
+      ...rule,
+      courtCase: { ...rule.courtCase, url: "http://example.gov/case" },
+    }).success,
+    false,
+    "the link must be https",
   );
 });
 

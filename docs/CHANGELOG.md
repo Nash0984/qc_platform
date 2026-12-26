@@ -12,6 +12,10 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-26 Court notes on rules
+
+The Rules page names the court case on a rule that a case could change, where the case stands, and the day someone last checked it. The three 2025 law exclusion rules have one. No result changes.
+
 ## 2026-12-26 The 2025 law's variance exclusions run to April 2, 2027
 
 - USDA reissued three memos on November 19, 2026 after a court order. The exclusion for the work rule and noncitizen changes now ends on April 2, 2027, not November 1, 2025. A third record covers the energy assistance change (section 10103).
