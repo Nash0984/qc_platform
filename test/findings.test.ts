@@ -512,12 +512,14 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
   const qc = new QcRules(ruleSetFromSourceFiles(), "US");
   // A sample month inside the OBBB window; every exclusion record is in force then.
   const MONTH = "2025-09";
+  // A day after the memos of November 19, 2026, on which the QC decision is made.
+  const DECIDED = "2026-12-26";
   const met = (
     rule: string,
     facts: Record<string, boolean | string>,
     early: { provision: string; date: string; noticeDate: string }[] = [],
   ) => {
-    const r = qc.exclusionTest({ rule, facts }, MONTH, early);
+    const r = qc.exclusionTest({ rule, facts }, MONTH, early, DECIDED);
     assert.equal(r.problem, undefined, r.problem ?? rule);
     return r.met;
   };
@@ -799,7 +801,12 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
       "US",
     );
     const at = (action: string) =>
-      shorter.exclusionTest({ rule: R7, facts: vii(action) }, MONTH, []).met;
+      shorter.exclusionTest(
+        { rule: R7, facts: vii(action) },
+        MONTH,
+        [],
+        DECIDED,
+      ).met;
     assert.equal(at("2025-10-02"), true);
     assert.equal(at("2025-10-03"), false);
   });
@@ -891,10 +898,35 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
           { rule: R, facts: { ...f("2025-06-10"), "v.provision": R } },
           MONTH,
           [{ provision: R, date: "2025-06-01", noticeDate: "2025-05-01" }],
+          DECIDED,
         ).met,
         false,
         R,
       );
+    }
+  });
+
+  test("REV-06: an older sample month uses the end date in force on the day of the QC decision", () => {
+    for (const R of [
+      "snap.qc.obbb_abawd_misapplication_exclusion_end",
+      "snap.qc.obbb_alien_misapplication_exclusion_end",
+    ]) {
+      const facts = {
+        "v.from_new_provision": true,
+        "v.action_date": "2026-03-15",
+      };
+      const on = (day: string) =>
+        qc.exclusionTest({ rule: R, facts }, "2025-09", [], day);
+      assert.deepEqual(on("2026-11-19").window, {
+        start: "2025-07-04",
+        end: "2027-04-02",
+      });
+      assert.equal(on("2026-11-19").met, true, R);
+      assert.deepEqual(on("2026-11-18").window, {
+        start: "2025-07-04",
+        end: "2025-11-01",
+      });
+      assert.equal(on("2026-11-18").met, false, R);
     }
   });
 
@@ -906,6 +938,7 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
       },
       MONTH,
       [],
+      DECIDED,
     );
     assert.equal(r.met, false);
     assert.match(
@@ -919,13 +952,14 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
           { rule: R7, facts: { ...vii("2025-08-01"), "v.action_date": bad } },
           MONTH,
           [],
+          DECIDED,
         ).problem ?? "",
         /^Enter the date as year-month-day/,
         bad,
       );
     assert.match(
-      qc.exclusionTest({ rule: "qc.other", facts: {} }, MONTH, []).problem ??
-        "",
+      qc.exclusionTest({ rule: "qc.other", facts: {} }, MONTH, [], DECIDED)
+        .problem ?? "",
       /not one of the variance exclusions in 7 CFR 275\.12\(d\)\(2\)/,
     );
   });
@@ -937,6 +971,7 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
         { rule: "snap.qc.obbb_abawd_misapplication_exclusion_end", facts: {} },
         "2025-06",
         [],
+        DECIDED,
       ).problem,
       "The rule for this exclusion is not in force for sample month 2025-06. Choose another exclusion, or remove it",
     );
@@ -953,7 +988,12 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
     );
     assert.throws(
       () =>
-        noDays.exclusionTest({ rule: R7, facts: vii("2025-08-01") }, MONTH, []),
+        noDays.exclusionTest(
+          { rule: R7, facts: vii("2025-08-01") },
+          MONTH,
+          [],
+          DECIDED,
+        ),
       (e: { code?: string; message?: string }) =>
         e.code === "no_parameters" &&
         (e.message ?? "").includes("qc.variance_exclusion.new_provision_days"),
@@ -964,6 +1004,7 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
           { rule: "qc.variance_excl.federal_source_info", facts: {} },
           MONTH,
           [],
+          DECIDED,
         ),
       (e: { code?: string }) => e.code === "invalid",
     );
@@ -987,6 +1028,7 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
       },
       MONTH,
       early,
+      DECIDED,
     );
     assert.equal(r.met, true);
     assert.deepEqual(r.window, { start: "2025-06-01", end: "2025-09-29" });
@@ -996,6 +1038,7 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
       { rule: R7, facts: vii("2025-08-01") },
       MONTH,
       early,
+      DECIDED,
     );
     assert.equal(plain.earlyImplementation, null);
   });

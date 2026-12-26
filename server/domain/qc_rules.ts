@@ -545,7 +545,7 @@ export class QcRules {
   /**
    * Runs the test record of a 7 CFR 275.12(d)(2) variance exclusion on the facts a reviewer recorded. A yes-or-no fact left out counts as no.
    * For the new-rule exclusion (vii), the window starts on the required date and ends `qc.variance_exclusion.new_provision_days` days later; a State that told the Regional Office in writing before an early start (the agency setting `earlyImplementation`) starts on its own date ((vii)(A)).
-   * For the OBBB memos the window runs from the record's start date to its value, the end date FNA set; early start and the day the agency put the change in effect do not apply.
+   * For the OBBB memos the window runs from the earliest version's start date to the value in force on `decisionDay`, the end date FNA had set by then; early start and the day the agency put the change in effect do not apply.
    * `problem` says what to fix when a fact is missing or the exclusion's record is not in force for the sample month. Any other rule error (an unknown jurisdiction, two records in force, a bad value) is thrown as it is.
    * `window` and `earlyImplementation` say which dates and which setting entry decided a new-rule exclusion, and `trace` holds the rules the test ran, so a cleared result can be rebuilt.
    */
@@ -553,6 +553,7 @@ export class QcRules {
     ex: Exclusion,
     sampleMonth: string,
     earlyImplementation: EarlyStart[],
+    decisionDay: string,
   ): ExclusionResult {
     if (!Object.hasOwn(EXCLUSIONS, ex.rule))
       return {
@@ -570,7 +571,7 @@ export class QcRules {
         title: EXCLUSION_LABELS[ex.rule] ?? ex.rule,
         problem: `The rule for this exclusion is not in force for sample month ${sampleMonth}. Choose another exclusion, or remove it`,
       };
-    return this.runExclusion(ex, sampleMonth, earlyImplementation);
+    return this.runExclusion(ex, sampleMonth, earlyImplementation, decisionDay);
   }
   /** Whether a record is in force for this jurisdiction on a date. Only "no record in force" answers false; every other rule error is thrown through `engine`. */
   private inForce(id: string, rulesInForceOn: string): boolean {
@@ -591,8 +592,11 @@ export class QcRules {
     ex: Exclusion,
     sampleMonth: string,
     earlyImplementation: EarlyStart[],
+    decisionDay: string,
   ): ExclusionResult {
     const at = rulesInForceOnForSampleMonth(sampleMonth);
+    // The dated OBBB records are read as of the day of the QC decision: a later memo moves the end date for earlier sample months too.
+    const recordDay = DATED_EXCLUSIONS.includes(ex.rule) ? decisionDay : at;
     const questions = EXCLUSIONS[ex.rule];
     const facts: Facts = {};
     for (const q of questions) {
@@ -602,7 +606,7 @@ export class QcRules {
         q.kind === "date" &&
         (typeof v !== "string" || !isCalendarDate(v))
       ) {
-        const rule = this.record(ex.rule, at);
+        const rule = this.record(ex.rule, recordDay);
         return {
           met: false,
           citation: rule.source.citation,
@@ -619,9 +623,8 @@ export class QcRules {
       const s = (k: string) => ex.facts[k] as string;
       let start: string, end: string;
       if (dated) {
-        const rule = this.record(ex.rule, at);
-        start = rule.effective.from;
-        end = this.valueAt<string>(ex.rule, at);
+        start = this.firstDay(ex.rule);
+        end = this.valueAt<string>(ex.rule, decisionDay);
       } else {
         const required = s("v.required_implementation_date");
         const named = sameProvision(ex.facts["v.provision"]);
@@ -645,7 +648,7 @@ export class QcRules {
       facts["v.within_120_days_of_implementation_date"] = w.within;
       facts["v.occurred_before_state_implemented"] = w.beforeState;
     }
-    const rule = this.record(ex.rule, at);
+    const rule = this.record(ex.rule, recordDay);
     const run = this.engine(() =>
       evaluate(
         this.rules,
@@ -661,6 +664,14 @@ export class QcRules {
       trace: run.trace,
       ...(window ? { window, earlyImplementation: early ?? null } : {}),
     };
+  }
+  /** The first day any version of a record applies, which starts a dated exclusion's window. */
+  private firstDay(id: string): string {
+    return this.rules
+      .all()
+      .filter((r) => r.id === id)
+      .map((r) => r.effective.from)
+      .sort()[0];
   }
   /**
    * The 7 CFR 275.12(d)(2) exclusions a reviewer may record, with each one's plain name, its record's title and citation in force on a date, and the questions to answer.
