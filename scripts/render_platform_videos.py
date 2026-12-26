@@ -159,14 +159,13 @@ def camera_segments(views: list[dict], end: float) -> list[tuple]:
         aim = (view["x"], view["y"], view["w"])
         move = min(MOVE, stop - start)
         reached = tuple(
-            a + (b - a) * smooth(move / MOVE) for a, b in zip(box, aim, strict=True)
+            a + (b - a) * smooth(move / MOVE)
+            for a, b in zip(box, aim, strict=True)
         )
         segments.append((start, start + move, MOVE, box, aim, True))
         box = reached
         if stop - start > move:
-            shrink = min(
-                MOST_DRIFT, DRIFT_PER_SECOND * (stop - start - move)
-            )
+            shrink = min(MOST_DRIFT, DRIFT_PER_SECOND * (stop - start - move))
             x, y, w = aim
             inner = (
                 x + w * shrink / 2,
