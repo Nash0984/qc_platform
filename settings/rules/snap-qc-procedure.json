@@ -217,7 +217,13 @@
         "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply. A court set this end date aside on September 17, 2026, and USDA replaced it on November 19, 2026. It is kept as the date USDA had published until then."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply. A court set this end date aside on September 17, 2026, and USDA replaced it on November 19, 2026. It is kept as the date USDA had published until then.",
+      "courtCase": {
+        "name": "State of New York v. Rollins, No. 26-8026 (9th Circuit)",
+        "status": "A federal court set aside this end date on September 17, 2026. The government appealed on November 25, 2026. The appeals court has not decided.",
+        "checkedOn": "2026-12-26",
+        "url": "https://www.courtlistener.com/docket/71966888/state-of-new-york-v-rollins/"
+      }
     },
     {
       "jurisdiction": "US",
@@ -254,7 +260,13 @@
         "verifiedBy": "Graham O'Neill, approved the new end date 2026-12-26; replaces the 2026-11-08 decision",
         "verifiedAt": "2026-12-26"
       },
-      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2026-11-19.txt. The memo holds agencies harmless from 2025-07-04 to this date, so the day the agency put the change in effect is not asked. It applies unless and until the order of 2026-09-17 in New York v. Rollins is overturned on appeal. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date (7 CFR 275.12(d)(2)(vii)). Look it up by the day of the quality control decision, not the sample month. The excluded period runs from 2025-07-04, the start of the earlier version."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2026-11-19.txt. The memo holds agencies harmless from 2025-07-04 to this date, so the day the agency put the change in effect is not asked. It applies unless and until the order of 2026-09-17 in New York v. Rollins is overturned on appeal. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date (7 CFR 275.12(d)(2)(vii)). Look it up by the day of the quality control decision, not the sample month. The excluded period runs from 2025-07-04, the start of the earlier version.",
+      "courtCase": {
+        "name": "State of New York v. Rollins, No. 26-8026 (9th Circuit)",
+        "status": "A federal court set aside the earlier end date on September 17, 2026. The government appealed on November 25, 2026. The appeals court has not decided. If it overturns that order, this end date no longer applies.",
+        "checkedOn": "2026-12-26",
+        "url": "https://www.courtlistener.com/docket/71966888/state-of-new-york-v-rollins/"
+      }
     },
     {
       "jurisdiction": "US",
@@ -292,7 +304,13 @@
         "verifiedBy": "Graham O'Neill, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect; a State that put it in effect after this date gets no exclusion (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply. A court set this end date aside on September 17, 2026, and USDA replaced it on November 19, 2026. It is kept as the date USDA had published until then."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect; a State that put it in effect after this date gets no exclusion (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply. A court set this end date aside on September 17, 2026, and USDA replaced it on November 19, 2026. It is kept as the date USDA had published until then.",
+      "courtCase": {
+        "name": "State of New York v. Rollins, No. 26-8026 (9th Circuit)",
+        "status": "A federal court set aside this end date on September 17, 2026. The government appealed on November 25, 2026. The appeals court has not decided.",
+        "checkedOn": "2026-12-26",
+        "url": "https://www.courtlistener.com/docket/71966888/state-of-new-york-v-rollins/"
+      }
     },
     {
       "jurisdiction": "US",
@@ -329,7 +347,13 @@
         "verifiedBy": "Graham O'Neill, approved the new end date 2026-12-26; replaces the 2026-11-08 decision",
         "verifiedAt": "2026-12-26"
       },
-      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2026-11-19.txt. The memo holds agencies harmless from 2025-07-04 to this date, so the day the agency put the change in effect is not asked. It applies unless and until the order of 2026-09-17 in New York v. Rollins is overturned on appeal. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date (7 CFR 275.12(d)(2)(vii)). Look it up by the day of the quality control decision, not the sample month. The excluded period runs from 2025-07-04, the start of the earlier version."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2026-11-19.txt. The memo holds agencies harmless from 2025-07-04 to this date, so the day the agency put the change in effect is not asked. It applies unless and until the order of 2026-09-17 in New York v. Rollins is overturned on appeal. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date (7 CFR 275.12(d)(2)(vii)). Look it up by the day of the quality control decision, not the sample month. The excluded period runs from 2025-07-04, the start of the earlier version.",
+      "courtCase": {
+        "name": "State of New York v. Rollins, No. 26-8026 (9th Circuit)",
+        "status": "A federal court set aside the earlier end date on September 17, 2026. The government appealed on November 25, 2026. The appeals court has not decided. If it overturns that order, this end date no longer applies.",
+        "checkedOn": "2026-12-26",
+        "url": "https://www.courtlistener.com/docket/71966888/state-of-new-york-v-rollins/"
+      }
     },
     {
       "jurisdiction": "US",
@@ -366,7 +390,13 @@
         "verifiedBy": "Graham O'Neill, approved the new end date 2026-12-26; replaces the 2026-11-08 decision",
         "verifiedAt": "2026-12-26"
       },
-      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-energy-assistance-memo-2026-11-19.txt. The memo holds agencies harmless from 2025-07-04 to this date, so the day the agency put the change in effect is not asked. It applies unless and until the order of 2026-09-17 in New York v. Rollins is overturned on appeal. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date (7 CFR 275.12(d)(2)(vii))."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-energy-assistance-memo-2026-11-19.txt. The memo holds agencies harmless from 2025-07-04 to this date, so the day the agency put the change in effect is not asked. It applies unless and until the order of 2026-09-17 in New York v. Rollins is overturned on appeal. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date (7 CFR 275.12(d)(2)(vii)).",
+      "courtCase": {
+        "name": "State of New York v. Rollins, No. 26-8026 (9th Circuit)",
+        "status": "A federal court set aside the earlier end date on September 17, 2026. The government appealed on November 25, 2026. The appeals court has not decided. If it overturns that order, this end date no longer applies.",
+        "checkedOn": "2026-12-26",
+        "url": "https://www.courtlistener.com/docket/71966888/state-of-new-york-v-rollins/"
+      }
     },
     {
       "jurisdiction": "US",

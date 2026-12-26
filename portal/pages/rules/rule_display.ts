@@ -48,6 +48,12 @@ export interface RuleVersion {
   expr?: unknown;
   inputs?: string[];
   notes?: string | null;
+  courtCase?: {
+    name: string;
+    status: string;
+    checkedOn: string;
+    url: string;
+  };
   inForce: boolean;
   hash: string;
   problems: string[];

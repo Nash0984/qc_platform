@@ -135,6 +135,25 @@ function Version({
             </dd>
           </>
         )}
+        {v.courtCase && (
+          <>
+            <dt className="text-muted-foreground">Court case</dt>
+            <dd>
+              <a
+                className="underline"
+                href={v.courtCase.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {v.courtCase.name}
+              </a>
+              <p>{v.courtCase.status}</p>
+              <p className="text-muted-foreground">
+                Last checked {fmtD(v.courtCase.checkedOn)}
+              </p>
+            </dd>
+          </>
+        )}
         {v.notes && (
           <>
             <dt className="text-muted-foreground">Notes</dt>

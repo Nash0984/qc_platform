@@ -227,6 +227,15 @@ export const ProposedRuleSchema = z
     }),
     status: z.enum(["active", "draft", "retired"]),
     notes: text(2000).optional(),
+    courtCase: z
+      .object({
+        name: text(300).min(3),
+        status: text(1000).min(3),
+        checkedOn: isoDate,
+        url: z.url({ protocol: /^https$/ }).max(500),
+      })
+      .strict()
+      .optional(),
     authority: z.enum(AUTHORITIES).optional(),
     floorId: z
       .string()
@@ -323,6 +332,7 @@ const FIELDS: [string, (r: RuleRecord) => unknown][] = [
         : undefined,
   ],
   ["notes", (r) => r.notes],
+  ["courtCase", (r) => r.courtCase],
   ["authority", (r) => r.authority],
 ];
 export function diffRules(from: RuleRecord, to: RuleRecord): FieldChange[] {
