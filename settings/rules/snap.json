@@ -516,7 +516,7 @@
           }
         ]
       },
-      "notes": "Figure for the 48 contiguous states and DC, the first column of the 18+ row on the FNA COLA page. A household of 18 or more gets this flat amount; sizes 9 to 17 add $225 a person (snap.param.tfp_addl). Tier 2 until a person signs it off: only a person's check makes it tier 0."
+      "notes": "Figure for the 48 contiguous states and DC, the first column of the 18+ row on the FNA COLA page. A household of 18 or more gets this flat amount; sizes 9 to 17 add $225 a person (snap.param.tfp_addl)."
     },
     {
       "jurisdiction": "US",

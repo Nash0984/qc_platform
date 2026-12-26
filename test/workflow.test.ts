@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18), which covers the findings and still checks a result frozen before it did; reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)); the Federal source exclusion coded cause 8 and kept in Section 2; the computation sheet accepted again when the excluded variances change after Comparison II (Handbook 310 s.622); an excluded variance frozen with its test and left out of Section 2 and the error counts; two supervisory decisions on one case taking turns; the SAVE exclusion on a negative case and its frozen facts (7 CFR 275.13(c)(2)); and the two reasons a negative review may be not complete (7 CFR 275.13(e)(1)).
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18), which covers the findings and still checks a result frozen before it did; reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)); the Federal source exclusion coded cause 8 and kept in Section 2; the computation sheet accepted again when the excluded variances change after Comparison II (Handbook 310 s.622); an excluded variance frozen with its test and left out of Section 2 and the error counts; two supervisory decisions on one case taking turns, a version change before the row lock refusing clearance, and a role without case:amend:unit refused amendments; the SAVE exclusion on a negative case and its frozen facts (7 CFR 275.13(c)(2)); and the two reasons a negative review may be not complete (7 CFR 275.13(e)(1)).
  * @module workflow.test
  * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(d)(2), 275.12(g); FNS-380-1 items 7 and 14; 7 CFR 275.13(c)(2), 275.13(e); FNS-245 item N
  * @remarks
@@ -2525,5 +2525,107 @@ test("amend: supervisory review amends only the two narratives", async () => {
       amendments: [{ field: "findings", from: null, to: "x", reason: "Fix" }],
     }),
     { code: "amend_field" },
+  );
+});
+
+test("amend: a role cleared for supervisory review without case:amend:unit cannot amend", async () => {
+  const bw = await bootWorld((cfg) => {
+    cfg.roles.qc_supervisor.permissions =
+      cfg.roles.qc_supervisor.permissions.filter(
+        (perm) => perm !== "case:amend:unit",
+      );
+  });
+  const scenario = await createCaseEligibilityScenario(bw, {
+    caseCount: 2,
+    includeStaffReferences: true,
+    sampleMonth: "2025-10",
+    localAgencyCode: "047",
+    authorizedCents: 19_800,
+  });
+  const rev = await bw.auth.principalOf(
+    scenario.ids.reviewerOne,
+    2,
+    new Date(),
+  );
+  const sup = await bw.auth.principalOf(scenario.ids.supervisor, 2, new Date());
+  const id = scenario.caseIds[0];
+  await workCaseFor(bw.svc, rev, id);
+  await assert.rejects(
+    bw.svc.clearance(sup, id, {
+      decision: "cleared",
+      amendments: [
+        { field: "narrE", from: "", to: "Amended", reason: "Fix wording" },
+      ],
+    }),
+    { code: "forbidden", status: 403 },
+  );
+  const denied = (
+    await bw.db.query<{
+      action: string;
+      outcome: string;
+      detail: { reason?: string } | string;
+    }>(
+      "SELECT action, outcome, detail FROM audit_log WHERE action='case.amend' AND resource_id=$1",
+      [id],
+    )
+  ).rows;
+  assert.equal(denied.length, 1);
+  assert.equal(denied[0].outcome, "deny");
+  const detail =
+    typeof denied[0].detail === "string"
+      ? (JSON.parse(denied[0].detail) as { reason?: string })
+      : denied[0].detail;
+  assert.equal(detail.reason, "role cannot amend");
+});
+
+test("clearance: refuses when the case version changes before the FOR UPDATE row lock", async () => {
+  const w = await world();
+  const rev = await w.P("reviewer1@demo.example");
+  const sup = await w.P("supervisor@demo.example");
+  const id = w.scenario.caseIds[0];
+  await workCase(w, rev, id);
+  const queries: string[] = [];
+  let bumped = false;
+  const racing = new Proxy(w.db, {
+    get(target, key) {
+      if (key === "transaction")
+        return async <T>(fn: (tx: Queryable) => Promise<T>) => {
+          if (!bumped) {
+            bumped = true;
+            await target.query(
+              "UPDATE cases SET version = version + 1 WHERE id = $1",
+              [id],
+            );
+          }
+          return target.transaction((tx) =>
+            fn({
+              query: (sql: string, params?: unknown[]) => {
+                queries.push(sql);
+                return tx.query(sql, params);
+              },
+            }),
+          );
+        };
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === "function"
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+  const raced = new CaseService(racing, w.cfg, w.audit, w.svc.qc);
+  await assert.rejects(
+    raced.clearance(sup, id, { decision: "cleared" }),
+    (e: { code?: string; status?: number; message?: string }) =>
+      e.code === "conflict" &&
+      e.status === 409 &&
+      (e.message ?? "").includes(
+        "This case was changed by someone else. Reload and try again.",
+      ),
+  );
+  assert.equal(bumped, true);
+  assert.equal(
+    queries.some((sql) => sql.startsWith("INSERT INTO clearances")),
+    false,
+    "clearance must stop at the version check before inserting a clearance row",
   );
 });

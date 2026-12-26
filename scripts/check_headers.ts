@@ -315,7 +315,8 @@ export function checkFile(
   refs = knownReferences(),
 ): Problem[] {
   const text = readFileSync(file, "utf8");
-  const c = syntaxOf(file, text)!;
+  const c = syntaxOf(file, text);
+  if (!c) return [];
   let head = leading(text, c);
   const bodyStart = head.length;
   const bad = (message: string): Problem => ({ file, message });
@@ -415,7 +416,13 @@ function fix(file: string): void {
       "Numbered SQL migrations are immutable. Use a hash-bound .metadata.json sidecar; never rewrite applied migration bytes for header fixes.",
     );
   let text = readFileSync(file, "utf8");
-  const c = syntaxOf(file, text)!;
+  const c = syntaxOf(file, text);
+  if (!c) {
+    console.error(
+      `${file}: this file type has no source header; its license comes from REUSE.toml`,
+    );
+    return;
+  }
   const sb = text.startsWith("#!") ? text.slice(0, text.indexOf("\n") + 1) : "";
   text = text.slice(sb.length);
   const lines = [

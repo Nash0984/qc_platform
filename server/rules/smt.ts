@@ -330,14 +330,35 @@ class ScriptWriter {
   }
 
   equal(e: Op<"eq" | "ne">, o: string): Term {
-    const [a, b] = this.pair(
-      this.comp(e.args[0], o),
-      this.comp(e.args[1], o),
-      o,
-      e.op,
-      "compares a number with a true/false value",
-    );
-    const same = `(= ${a.t} ${b.t})`;
+    const a = this.comp(e.args[0], o),
+      b = this.comp(e.args[1], o);
+    let left: string;
+    let right: string;
+    if (a.s === "Real" || b.s === "Real") {
+      const side = (x: Term): string => {
+        if (x.s === "Bool")
+          throw new SmtUnsupported(
+            o,
+            "compares a number with a true/false value",
+          );
+        return x.s === "Int" && !x.hole
+          ? `(to_real ${x.t})`
+          : this.need(x, "Real", o, e.op);
+      };
+      left = side(a);
+      right = side(b);
+    } else {
+      const [x, y] = this.pair(
+        a,
+        b,
+        o,
+        e.op,
+        "compares a number with a true/false value",
+      );
+      left = x.t;
+      right = y.t;
+    }
+    const same = `(= ${left} ${right})`;
     return { s: "Bool", t: e.op === "eq" ? same : `(not ${same})` };
   }
 

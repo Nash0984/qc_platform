@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, one winner when two moves race, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test against the qc.cap.* rule records: items and their order from the test record, met at and above each threshold, a (b)(2) rate below its threshold left to a person, "unavailable" for missing or bad figures, active and negative samples apart, both "not complete" shares counted from the dispositions stored on the cases (FNS-380-1 item 7 and FNS-245 item N) with typed counts refused, facts with no threshold left to a person, agreement with the record itself, a change to the record changing the result, missing and expired records, effective-date precedence, jurisdiction depth and ties, and refused threshold records.
+ * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, one winner when two moves race, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test against the qc.cap.* rule records: items and their order from the test record, met at and above each threshold, a (b)(2) rate below its threshold left to a person, "unavailable" for missing or bad figures, active and negative samples apart, both "not complete" shares counted from the dispositions stored on the cases (FNS-380-1 item 7 and FNS-245 item N) with typed counts refused, facts with no threshold left to a person, agreement with the record itself, EngineMismatch when Z3 and the evaluator disagree, a change to the record changing the result, missing and expired records, effective-date precedence, jurisdiction depth and ties, and refused threshold records.
  * @module corrective_actions.verify.test
  * @see X-2.7; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
@@ -31,11 +31,15 @@ import {
 } from "../server/domain/codes.js";
 import { monthsOfFiscalYear } from "../server/domain/sampling.js";
 import {
+  asPercent,
   CORRECTIVE_ACTION_TEST_RULE,
   PERCENT_MAX,
   QcRules,
 } from "../server/domain/qc_rules.js";
-import { rulesInForceOnForSampleMonth } from "../server/domain/calc.js";
+import {
+  EngineMismatch,
+  rulesInForceOnForSampleMonth,
+} from "../server/domain/calc.js";
 import { DomainError } from "../server/domain/errors.js";
 import { evaluate } from "../server/rules/evaluate.js";
 import {
@@ -791,6 +795,46 @@ test("275.16(b) on Z3: the proof needs the Z3 time limit setting", async () => {
     proveCorrectiveActionTriggers(QC, MONTH, { paymentErrorRatePct: 1 }),
     /solverTimeoutMs/,
   );
+});
+
+test("275.16(b) on Z3: prove() throws EngineMismatch when Z3 and the evaluator disagree", async () => {
+  let inSetup = true;
+  let seenInProve = false;
+  const targetId = refOf(F.paymentErrorRatePct);
+  const diverging = new Proxy(RULES, {
+    get(target, key) {
+      if (key === "resolve")
+        return (id: string, scope: Parameters<RuleSet["resolve"]>[1]) => {
+          const res = target.resolve(id, scope);
+          if (!inSetup && id === targetId) {
+            if (!seenInProve) {
+              seenInProve = true;
+              return res;
+            }
+            return { ...res, rule: { ...res.rule, value: PERCENT_MAX } };
+          }
+          return res;
+        };
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === "function"
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+  const cat = new QcRules(
+    diverging,
+    undefined,
+    TIMEOUT_MS,
+  ).correctiveActionTest(MONTH);
+  inSetup = false;
+  const threshold = asPercent(thOf(F.paymentErrorRatePct));
+  assert.ok(threshold !== null);
+  await assert.rejects(
+    cat.prove(F.paymentErrorRatePct, threshold),
+    (e: unknown) =>
+      e instanceof EngineMismatch && e.ruleId === CORRECTIVE_ACTION_TEST_RULE,
+  );
+  assert.equal(seenInProve, true);
 });
 
 test("trigger check: staff enter the FNA figures, a met item makes one draft plan for the year, and each check is logged", async () => {
