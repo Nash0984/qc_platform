@@ -506,3 +506,33 @@ test("an upload over the pixel limit is refused with words that ask for a lower 
   );
   assert.equal(ok.version, 1);
 });
+
+test("age, dates, a cut-off PDF, one short side and a wrong format are flagged", async () => {
+  const c = async (b: Buffer, type: string, over = {}) =>
+    (await screenFile(b, type, { ...CTX, ...over })).map((f) => f.code);
+  const limit = { maxAgeDays: 30 };
+  assert.deepEqual(await c(sharp, "image/png", limit), ["no_period"]);
+  assert.deepEqual(
+    await c(sharp, "image/png", { ...limit, periodEnd: "2026-09-17" }),
+    [],
+  );
+  assert.deepEqual(
+    await c(sharp, "image/png", { ...limit, periodEnd: "2026-09-16" }),
+    ["out_of_date"],
+  );
+  assert.deepEqual(await c(Buffer.from("%PDF-1.7 /Font"), "application/pdf"), [
+    "damaged",
+  ]);
+  assert.deepEqual(await c(sharp, "image/jpeg"), ["damaged"]);
+  assert.deepEqual(await c(sharp, "image/webp"), ["damaged"]);
+  const wide = new Uint8Array(1000 * 300 * 4).map((_, i) =>
+    i % 4 === 3 ? 255 : (i >> 3) % 2 ? 230 : 20,
+  );
+  assert.deepEqual(
+    await c(
+      await Transformer.fromRgbaPixels(wide, 1000, 300).png(),
+      "image/png",
+    ),
+    ["low_resolution"],
+  );
+});

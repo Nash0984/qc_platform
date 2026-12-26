@@ -9,7 +9,12 @@
  * Access: called by the config:read-protected inventory detail route.
  */
 import { createHash } from "node:crypto";
-import { canonicalJson, collectInventorySources } from "./inventory.js";
+import {
+  canonicalJson,
+  collectInventorySources,
+  snapshotReader,
+  type InventorySource,
+} from "./inventory.js";
 import {
   captureSupplementalAssets,
   sourceAssetFieldNames,
@@ -19,10 +24,16 @@ import { buildInventoryGlossary } from "./inventory_glossary.js";
 export async function getCapturedInventoryAssetDetail(
   occurrenceId: string,
   root?: string,
+  /** The asset's own source, when the caller knows it. Otherwise every source file is read. */
+  onlySources?: InventorySource[],
 ) {
   if (!/^[a-f0-9]{64}$/.test(occurrenceId)) return null;
-  const snapshots = new Map<string, unknown>();
-  const sources = await collectInventorySources(root, snapshots);
+  const parsed = new Map<string, unknown>();
+  const sources = onlySources ?? (await collectInventorySources(root, parsed));
+  const [only] = onlySources ?? [];
+  if (only)
+    parsed.set(only.locator, snapshotReader(root, [only]).get(only.locator));
+  const snapshots: ReadonlyMap<string, unknown> = parsed;
   const captured = captureSupplementalAssets(
     sources,
     snapshots,

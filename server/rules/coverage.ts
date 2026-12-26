@@ -89,6 +89,7 @@ export function summarizeRuleCoverage(
     jurisdictions.map((jurisdiction) => jurisdiction.id.toUpperCase()),
   );
   const rows: RuleCoverageRow[] = [];
+  const locked = new Map(records.map((r) => [r, hasLockedTier0Or1Quote(r)]));
 
   for (const program of programs) {
     const programRecords = records.filter((r) => r.program === program);
@@ -97,20 +98,16 @@ export function summarizeRuleCoverage(
     for (const jurisdiction of jurisdictions) {
       const resolved: RuleRecord[] = [];
       let ambiguousRules = 0;
+      const scope = { jurisdiction: jurisdiction.id, rulesInForceOn: asOf };
       for (const id of ids) {
+        if (!rules.inForceAt(id, scope)) continue;
         try {
-          resolved.push(
-            rules.resolve(id, {
-              jurisdiction: jurisdiction.id,
-              rulesInForceOn: asOf,
-            }).rule,
-          );
+          resolved.push(rules.resolve(id, scope).rule);
         } catch (error) {
           if (error instanceof RuleError && error.code === "ambiguous") {
             ambiguousRules += 1;
             continue;
           }
-          if (error instanceof RuleError && error.code === "no_rule") continue;
           throw error;
         }
       }
@@ -131,9 +128,8 @@ export function summarizeRuleCoverage(
         resolvedRules: resolved.length,
         directRules,
         inheritedRules: resolved.length - directRules,
-        tier0Or1WithLockedQuote: resolved.filter(hasLockedTier0Or1Quote).length,
-        tier2Or3OrQuoteIssue: resolved.filter((r) => !hasLockedTier0Or1Quote(r))
-          .length,
+        tier0Or1WithLockedQuote: resolved.filter((r) => locked.get(r)).length,
+        tier2Or3OrQuoteIssue: resolved.filter((r) => !locked.get(r)).length,
         ambiguousRules,
       });
     }

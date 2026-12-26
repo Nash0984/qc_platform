@@ -39,6 +39,8 @@ const inForce = (r: RuleRecord, rulesInForceOn: string) =>
 /** All versions of all rules. Resolution walks the jurisdiction tree: a rule from the jurisdiction in scope beats one from its parent, and so on up; within one jurisdiction the latest start date in force wins. */
 export class RuleSet {
   private byId = new Map<string, RuleRecord[]>();
+  /** The jurisdictions that apply in each scope asked for so far. The tree never changes. */
+  private reachOf = new Map<string | undefined, Map<string, number>>();
   constructor(
     rules: RuleRecord[] = [],
     readonly tree: JurisdictionTree = currentJurisdictions(),
@@ -72,7 +74,15 @@ export class RuleSet {
   }
 
   /** Jurisdictions that apply in a scope, with their distance from it. With no jurisdiction in scope, only the roots apply. */
-  private applicable(s: Pick<Scope, "jurisdiction">) {
+  private applicable(s: Pick<Scope, "jurisdiction">): Map<string, number> {
+    const known = this.reachOf.get(s.jurisdiction);
+    if (known) return known;
+    const reach = this.findApplicable(s);
+    this.reachOf.set(s.jurisdiction, reach);
+    return reach;
+  }
+
+  private findApplicable(s: Pick<Scope, "jurisdiction">): Map<string, number> {
     if (s.jurisdiction === undefined)
       return new Map(this.tree.roots().map((id) => [id, 0]));
     try {
@@ -89,6 +99,14 @@ export class RuleSet {
   /** The rule in force, plus the versions from farther jurisdictions it overrides. Two jurisdictions at the same distance that both issued the rule are refused: the tree does not say which one wins. */
   resolve(id: string, s: Scope): { rule: RuleRecord; overrides: RuleRecord[] } {
     return this.pick(id, s.rulesInForceOn, this.applicable(s), s.jurisdiction);
+  }
+
+  /** Whether any version is in force at `s`. It says so without the cost of a refusal, for callers that ask about every rule in every jurisdiction. */
+  inForceAt(id: string, s: Scope): boolean {
+    const reach = this.applicable(s);
+    return (this.byId.get(id) ?? []).some(
+      (r) => inForce(r, s.rulesInForceOn) && reach.has(r.jurisdiction),
+    );
   }
 
   private pick(
@@ -121,7 +139,10 @@ export class RuleSet {
         x.jurisdiction === rule.jurisdiction &&
         x.effective.from === rule.effective.from,
     );
-    if (new Set(sameStartVersions.map(stableJson)).size > 1)
+    if (
+      sameStartVersions.length > 1 &&
+      new Set(sameStartVersions.map(stableJson)).size > 1
+    )
       throw new RuleError(
         "ambiguous",
         `Rule "${id}" has different active versions for ${rule.jurisdiction} beginning ${rule.effective.from}. Resolve the source conflict before using it.`,

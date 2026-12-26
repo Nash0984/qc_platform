@@ -17,6 +17,7 @@ import {
 } from "../domain/policy_package.js";
 import { loadJurisdictionTree } from "../rules/store.js";
 import { useJurisdictions } from "../rules/jurisdictions.js";
+import { capturedPackagePreviewReport } from "../rules/source_reports.js";
 import { jawnarchPolicyPackage } from "../rules/jawnarch_policy_package.js";
 import type { FastifyRequest } from "fastify";
 
@@ -33,13 +34,6 @@ export function registerPolicyPackageRoutes(h: Hub): void {
     unresolved: z.number().int().nonnegative().optional(),
     sourceVersionsResolved: z.number().int().nonnegative().optional(),
     reusedEducationRules: z.number().int().nonnegative().optional(),
-  });
-  const capturedAccounting = z.object({
-    active: z.number().int().nonnegative(),
-    draft: z.number().int().nonnegative(),
-    unresolved: z.array(z.unknown()),
-    resolvedSourceVersions: z.number().int().nonnegative(),
-    reusedEducationRules: z.number().int().nonnegative(),
   });
   const failure = z.object({
     error: z.string(),
@@ -86,17 +80,15 @@ export function registerPolicyPackageRoutes(h: Hub): void {
       },
       async (req) => {
         await owner(req);
-        const pkg = descriptor.build();
-        const preview = await policyPackagePreview(h.d.db, pkg);
-        if (descriptor.source !== "captured_corpus") return preview;
-        const accounting = capturedAccounting.parse(
-          "accounting" in pkg ? pkg.accounting : undefined,
-        );
+        if (descriptor.source !== "captured_corpus")
+          return policyPackagePreview(h.d.db);
+        const { accounting, ...contents } =
+          await capturedPackagePreviewReport();
         return {
-          ...preview,
+          ...(await policyPackagePreview(h.d.db, contents)),
           active: accounting.active,
           draft: accounting.draft,
-          unresolved: accounting.unresolved.length,
+          unresolved: accounting.unresolved,
           sourceVersionsResolved: accounting.resolvedSourceVersions,
           reusedEducationRules: accounting.reusedEducationRules,
         };

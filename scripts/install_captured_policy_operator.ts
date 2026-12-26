@@ -14,6 +14,7 @@ import { Audit } from "../server/audit/chain.js";
 import { openDbFromEnv } from "../server/db/client.js";
 import {
   installPolicyPackage,
+  packageContents,
   policyPackagePreview,
 } from "../server/domain/policy_package.js";
 import { jawnarchPolicyPackage } from "../server/rules/jawnarch_policy_package.js";
@@ -83,7 +84,7 @@ try {
     );
 
   const pkg = jawnarchPolicyPackage();
-  const preview = await policyPackagePreview(db, pkg);
+  const preview = await policyPackagePreview(db, packageContents(pkg));
   const counts = await db.query<{ status: string; count: number }>(
     "SELECT status, count(*)::int AS count FROM rule_records GROUP BY status ORDER BY status",
   );

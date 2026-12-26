@@ -36,6 +36,15 @@ import {
   type InventoryTermDomain,
 } from "./inventory_glossary.js";
 import { buildSqlDefinitionGroups } from "./inventory_sql.js";
+import type { Slot } from "./inventory_export.js";
+import {
+  addInstalledPrograms,
+  capturedProgramGroups,
+  distinctTerms,
+  glossaryWithInstalled,
+  installedPayloadHash,
+  type GlossaryTerm,
+} from "./inventory_installed.js";
 import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
 export const INVENTORY_SCOPE =
@@ -832,11 +841,29 @@ const sourceFields = (
 
 /** Which source file holds each captured record. The records hold about 90 MB of source text, so only their files are kept. */
 let capturedSources:
-  | {
-      root: string;
-      sourceOf: Map<string, { source: InventorySource; index: number }>;
-    }
-  | undefined;
+  { root: string; sourceOf: Map<string, CapturedSourcePlace> } | undefined;
+
+export interface CapturedSourcePlace {
+  source: InventorySource;
+  index: number;
+}
+
+/** "/rules/12/payload" or "/12": the first number is the record's place in its file. */
+export const capturedRecordIndex = (capturedValueJsonPointer: string): number =>
+  Number(/\/(\d+)/.exec(capturedValueJsonPointer)![1]);
+
+/** Sets where each captured record is read from: a new build, or the list stored with the source reports. */
+export function useCapturedSources(
+  root = ROOT,
+  places: Iterable<[occurrenceId: string, place: CapturedSourcePlace]>,
+) {
+  capturedSources = { root, sourceOf: new Map(places) };
+}
+
+/** The next request for one record finds the places again. */
+export function forgetCapturedSources() {
+  capturedSources = undefined;
+}
 
 export function hasCapturedRuleSourceDetails() {
   return capturedSources !== undefined;
@@ -867,8 +894,8 @@ export function getCapturedRuleSourceDetail(
  * All of them together took more than 500 MB and stopped a server with 512 MB.
  * A file whose bytes no longer match the collected hash is left out, because a later version is a different source.
  */
-function snapshotReader(
-  root: string,
+export function snapshotReader(
+  root: string | undefined,
   sources: InventorySource[],
 ): Pick<ReadonlyMap<string, unknown>, "get"> {
   const parsed = new Map(
@@ -879,7 +906,7 @@ function snapshotReader(
   return {
     get(locator) {
       if (!parsed.has(locator)) return undefined;
-      const bytes = readFileSync(resolve(root, locator));
+      const bytes = readFileSync(resolve(root ?? ROOT, locator));
       return digest(bytes) === parsed.get(locator)
         ? parseJsonBytes(bytes)
         : undefined;
@@ -896,9 +923,7 @@ export function captureLocalRuleMetadata(
   /** Read only the record at this place in its file. */
   onlyIndex?: number,
 ) {
-  const installedHashes = new Set(
-    installed.map((r) => digest(canonicalJson(r))),
-  );
+  const installedHashes = new Set(installed.map(installedPayloadHash));
   const records: (NonNullable<ReturnType<typeof projectCapturedRule>> &
     CanonicalProgramMapping & {
       termKeys: {
@@ -1072,134 +1097,12 @@ export function captureLocalRuleMetadata(
         undated: group.filter((r) => r.effective.from === null).length,
       };
     });
-  const canonicalPrograms = new Map<
-    string,
-    {
-      canonicalProgram: string;
-      mappingStatus: "mapped" | "unresolved";
-      occurrences: number;
-      distinctPayloads: Set<string>;
-      rawAliases: Set<string>;
-      jurisdictions: Set<string>;
-      effectivePeriods: Set<string>;
-      taxYears: Set<string>;
-      ruleShapes: Map<string, number>;
-      installedRecords: number;
-      installedRuleIds: Set<string>;
-      installedRuleShapes: Map<string, number>;
-      installedStatuses: Map<string, number>;
-      exactInstalledPayloadMatches: number;
-    }
-  >();
-  for (const record of records) {
-    let group = canonicalPrograms.get(record.canonicalProgram);
-    if (!group) {
-      group = {
-        canonicalProgram: record.canonicalProgram,
-        mappingStatus: record.mappingStatus,
-        occurrences: 0,
-        distinctPayloads: new Set(),
-        rawAliases: new Set(),
-        jurisdictions: new Set(),
-        effectivePeriods: new Set(),
-        taxYears: new Set(),
-        ruleShapes: new Map(),
-        installedRecords: 0,
-        installedRuleIds: new Set(),
-        installedRuleShapes: new Map(),
-        installedStatuses: new Map(),
-        exactInstalledPayloadMatches: 0,
-      };
-      canonicalPrograms.set(record.canonicalProgram, group);
-    }
-    group.occurrences++;
-    group.distinctPayloads.add(record.contentSha256);
-    group.rawAliases.add(record.program);
-    group.jurisdictions.add(record.jurisdiction);
-    group.effectivePeriods.add(
-      record.effective.from || record.effective.to
-        ? `${record.effective.from ?? "unknown"}..${record.effective.to ?? "open"}`
-        : "undated",
-    );
-    if (record.declaredTaxYear !== null)
-      group.taxYears.add(String(record.declaredTaxYear));
-    group.ruleShapes.set(
-      record.kind,
-      (group.ruleShapes.get(record.kind) ?? 0) + 1,
-    );
-    if (record.matchesInstalledPayload) group.exactInstalledPayloadMatches++;
-  }
-  for (const record of installed) {
-    const mapping = canonicalProgramOf(record.program);
-    let group = canonicalPrograms.get(mapping.canonicalProgram);
-    if (!group) {
-      group = {
-        canonicalProgram: mapping.canonicalProgram,
-        mappingStatus: mapping.mappingStatus,
-        occurrences: 0,
-        distinctPayloads: new Set(),
-        rawAliases: new Set(),
-        jurisdictions: new Set(),
-        effectivePeriods: new Set(),
-        taxYears: new Set(),
-        ruleShapes: new Map(),
-        installedRecords: 0,
-        installedRuleIds: new Set(),
-        installedRuleShapes: new Map(),
-        installedStatuses: new Map(),
-        exactInstalledPayloadMatches: 0,
-      };
-      canonicalPrograms.set(mapping.canonicalProgram, group);
-    }
-    group.rawAliases.add(record.program);
-    group.jurisdictions.add(record.jurisdiction);
-    group.effectivePeriods.add(
-      record.effective.from || record.effective.to
-        ? `${record.effective.from ?? "unknown"}..${record.effective.to ?? "open"}`
-        : "undated",
-    );
-    group.installedRecords++;
-    group.installedRuleIds.add(record.id);
-    group.installedRuleShapes.set(
-      record.kind,
-      (group.installedRuleShapes.get(record.kind) ?? 0) + 1,
-    );
-    group.installedStatuses.set(
-      record.status,
-      (group.installedStatuses.get(record.status) ?? 0) + 1,
-    );
-  }
-  const canonicalByProgram = [...canonicalPrograms.values()]
-    .sort((a, b) => a.canonicalProgram.localeCompare(b.canonicalProgram))
-    .map((group) => ({
-      canonicalProgram: group.canonicalProgram,
-      mappingStatus: group.mappingStatus,
-      occurrences: group.occurrences,
-      distinctPayloads: group.distinctPayloads.size,
-      rawAliases: [...group.rawAliases].sort(comparePaths),
-      jurisdictions: [...group.jurisdictions].sort(comparePaths),
-      effectivePeriods: [...group.effectivePeriods].sort(comparePaths),
-      taxYears: [...group.taxYears].sort(comparePaths),
-      ruleShapes: Object.fromEntries(
-        [...group.ruleShapes.entries()].sort(([a], [b]) => a.localeCompare(b)),
-      ),
-      installedRecords: group.installedRecords,
-      installedRuleIds: [...group.installedRuleIds].sort(comparePaths),
-      installedRuleShapes: Object.fromEntries(
-        [...group.installedRuleShapes.entries()].sort(([a], [b]) =>
-          a.localeCompare(b),
-        ),
-      ),
-      installedStatuses: Object.fromEntries(
-        [...group.installedStatuses.entries()].sort(([a], [b]) =>
-          a.localeCompare(b),
-        ),
-      ),
-      exactInstalledPayloadMatches: group.exactInstalledPayloadMatches,
-      runtimeSupportStatus: "not_assessed" as const,
-      exercisedTestTraceStatus: "not_linked" as const,
-      substantiveBodyStatus: "not_semantically_deduplicated" as const,
-    }));
+  const canonicalByProgram = addInstalledPrograms(
+    capturedProgramGroups(records),
+    records,
+    installed,
+    installedHashes,
+  );
   const glossaryTerms: { domain: InventoryTermDomain; term: string }[] = [];
   for (const record of records) {
     glossaryTerms.push(
@@ -1255,10 +1158,33 @@ export function buildRulesInventory(
 async function buildInventoryNow(
   records: RuleRecord[],
   root = ROOT,
-  options: {
-    inspectRuntimeEvidence?: boolean;
-    includeSourceDetails?: boolean;
-  } = {},
+  options: InventoryOptions = {},
+) {
+  const source = await readSourceInventory(root, options);
+  const hashes = new Set(records.map(installedPayloadHash));
+  return inventoryDocument(source, {
+    generatedAt: new Date().toISOString(),
+    installed: summarizeInstalledRecords(records),
+    glossary: glossaryWithInstalled(source.glossaryTerms, records),
+    canonicalByProgram: addInstalledPrograms(
+      source.captured.canonicalByProgram,
+      source.captured.records,
+      records,
+      hashes,
+    ),
+    matchesInstalledPayload: (contentSha256) => hashes.has(contentSha256),
+  });
+}
+
+export interface InventoryOptions {
+  inspectRuntimeEvidence?: boolean;
+  includeSourceDetails?: boolean;
+}
+
+/** Everything the inventory reads from source files. It is the same for every database, so a container image can store it. */
+export async function readSourceInventory(
+  root = ROOT,
+  options: InventoryOptions = {},
 ) {
   const collected = await collectInventorySources(root);
   const parsedSnapshots = snapshotReader(root, collected);
@@ -1301,45 +1227,32 @@ async function buildInventoryNow(
   }
   const captured = captureLocalRuleMetadata(
     sources,
-    records,
+    [],
     parsedSnapshots,
     options.includeSourceDetails ?? false,
   );
   const sourceById = new Map(sources.map((source) => [source.id, source]));
-  capturedSources = {
+  useCapturedSources(
     root,
-    sourceOf: new Map(
-      captured.records.map((record) => [
-        record.occurrenceId,
-        {
-          source: sourceById.get(record.sourceId)!,
-          // "/rules/12/payload" or "/12": the first number is the record's place.
-          index: Number(/\/(\d+)/.exec(record.capturedValueJsonPointer)![1]),
-        },
-      ]),
-    ),
-  };
-  const {
-    sourceDetails: _sourceDetails,
-    glossary,
-    ...capturedInventory
-  } = captured;
+    captured.records.map((record) => [
+      record.occurrenceId,
+      {
+        source: sourceById.get(record.sourceId)!,
+        index: capturedRecordIndex(record.capturedValueJsonPointer),
+      },
+    ]),
+  );
+  const { sourceDetails, glossary, ...capturedInventory } = captured;
   const supplemental = captureSupplementalAssets(
     sources,
     parsedSnapshots,
     (value) => digest(canonicalJson(value)),
     options.includeSourceDetails,
   );
-  const sharedGlossary = buildInventoryGlossary([
-    ...glossary.flatMap((entry) =>
-      entry.aliases.map((term) => ({ domain: entry.domain, term })),
-    ),
-    ...records.flatMap((record) => [
-      { domain: "program" as const, term: record.program },
-      { domain: "jurisdiction" as const, term: record.jurisdiction },
-      { domain: "kind" as const, term: record.kind },
-      { domain: "status" as const, term: record.status },
-    ]),
+  const capturedTerms: GlossaryTerm[] = glossary.flatMap((entry) =>
+    entry.aliases.map((term) => ({ domain: entry.domain, term })),
+  );
+  const supplementalTerms = distinctTerms([
     ...supplemental.fieldNames.map((term) => ({
       domain: "field" as const,
       term,
@@ -1426,42 +1339,14 @@ async function buildInventoryNow(
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   return {
-    schemaVersion: 2 as const,
-    authoritativeEntryPoint:
-      "research/rules-inventory/portable-corpus-index.json",
-    scope: INVENTORY_SCOPE,
+    options,
     portableCorpus,
-    generatedAt: new Date().toISOString(),
-    limitations: [
-      "Counts describe records or source objects, never unique verified rules or complete U.S. policy coverage.",
-      "Local register discovery and external catalogs are not full-content inspection of the portfolio. Unclassified material remains in scope pending review.",
-      "Database observations are dated, separate read-only queries, not a synchronized export. Names and visible column catalogs do not establish row contents or completeness.",
-      "The attached Replit development database, this application runtime, and sibling Neon databases are distinct sources. Stored environment labels do not determine scope.",
-      "No sibling rules are activated by this inventory. Authority, effective periods, conflicts, tests and owner approval remain separate lifecycle steps.",
-      "Connector discovery and access observations are recorded separately. Repository tree listings and current revisions do not imply full-content review.",
-    ],
-    installed: summarizeInstalledRecords(records),
-    glossary: sharedGlossary,
-    priorRegisters: {
-      locator: "research/rules-mining/recovered-jawnarch/findings.json",
-      sourceDate: priorRegister.date,
-      completion: priorRegister.completion,
-      sourceFamilies: priorRegister.sourceFamilies.map((family) => ({
-        ...family,
-        inspectionOfReferencedSource: "discovered_unread",
-        authority:
-          "Historical register claim; verify against exact source content before reuse.",
-      })),
-      reportedFindings: priorRegister.findings.length,
-      reportedDecisionEvidenceEntries: priorRegister.decisionEvidence.length,
-      unresolved: priorRegister.unresolved,
-    },
+    glossaryTerms: { captured: capturedTerms, supplemental: supplementalTerms },
+    priorRegister,
     captured: capturedInventory,
-    ...(options.includeSourceDetails
-      ? { sourceRecords: captured.sourceDetails }
-      : {}),
+    sourceDetails,
     supplemental: supplementalWithTermKeys,
-    sourceCaptures: captures,
+    captures,
     workbookCapture: summarizeWorkbookCapture(
       parsedSnapshots.get(
         "research/rules-mining/recovered-jawnarch/workbook-capture.json",
@@ -1478,10 +1363,84 @@ async function buildInventoryNow(
     externalCatalog,
     portfolioCapture,
     sqlReconciliation,
-    ...(options.includeSourceDetails ? { sqlDefinitionGroups } : {}),
+    sqlDefinitionGroups,
+    reviewed: reviewed.length,
+  };
+}
+
+export type SourceInventory = Awaited<ReturnType<typeof readSourceInventory>>;
+
+/** Puts the inventory together: the source part, and the parts that depend on the installed rules. A stored report passes a `Slot` for each of those parts. */
+export function inventoryDocument<Installed, Glossary, Programs, Match>(
+  source: SourceInventory,
+  parts: {
+    generatedAt: string | Slot;
+    installed: Installed;
+    glossary: Glossary;
+    canonicalByProgram: Programs;
+    matchesInstalledPayload: (contentSha256: string) => Match;
+  },
+) {
+  const { options, sources, priorRegister } = source;
+  return {
+    schemaVersion: 2 as const,
+    authoritativeEntryPoint:
+      "research/rules-inventory/portable-corpus-index.json",
+    scope: INVENTORY_SCOPE,
+    portableCorpus: source.portableCorpus,
+    generatedAt: parts.generatedAt,
+    limitations: [
+      "Counts describe records or source objects, never unique verified rules or complete U.S. policy coverage.",
+      "Local register discovery and external catalogs are not full-content inspection of the portfolio. Unclassified material remains in scope pending review.",
+      "Database observations are dated, separate read-only queries, not a synchronized export. Names and visible column catalogs do not establish row contents or completeness.",
+      "The attached Replit development database, this application runtime, and sibling Neon databases are distinct sources. Stored environment labels do not determine scope.",
+      "No sibling rules are activated by this inventory. Authority, effective periods, conflicts, tests and owner approval remain separate lifecycle steps.",
+      "Connector discovery and access observations are recorded separately. Repository tree listings and current revisions do not imply full-content review.",
+    ],
+    installed: parts.installed,
+    glossary: parts.glossary,
+    priorRegisters: {
+      locator: "research/rules-mining/recovered-jawnarch/findings.json",
+      sourceDate: priorRegister.date,
+      completion: priorRegister.completion,
+      sourceFamilies: priorRegister.sourceFamilies.map((family) => ({
+        ...family,
+        inspectionOfReferencedSource: "discovered_unread",
+        authority:
+          "Historical register claim; verify against exact source content before reuse.",
+      })),
+      reportedFindings: priorRegister.findings.length,
+      reportedDecisionEvidenceEntries: priorRegister.decisionEvidence.length,
+      unresolved: priorRegister.unresolved,
+    },
+    captured: {
+      ...source.captured,
+      records: source.captured.records.map((record) => ({
+        ...record,
+        matchesInstalledPayload: parts.matchesInstalledPayload(
+          record.contentSha256,
+        ),
+      })),
+      canonicalByProgram: parts.canonicalByProgram,
+    },
+    ...(options.includeSourceDetails
+      ? { sourceRecords: source.sourceDetails }
+      : {}),
+    supplemental: source.supplemental,
+    sourceCaptures: source.captures,
+    workbookCapture: source.workbookCapture,
+    databaseSchemaCapture: source.databaseSchemaCapture,
+    sources,
+    discovery: source.discovery,
+    externalCatalog: source.externalCatalog,
+    portfolioCapture: source.portfolioCapture,
+    sqlReconciliation: source.sqlReconciliation,
+    ...(options.includeSourceDetails
+      ? { sqlDefinitionGroups: source.sqlDefinitionGroups }
+      : {}),
     summary: {
       sources: sources.length,
-      contentReviewed: reviewed.length,
+      contentReviewed: source.reviewed,
       contentReadComplete: sources.filter((s) =>
         [
           "content_read_complete",

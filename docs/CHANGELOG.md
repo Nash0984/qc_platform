@@ -12,6 +12,21 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-25 Stronger tests where a planted fault went unnoticed
+
+- 57 faults were put into a copy of the product, one at a time. The nearest tests missed 35 of them. The product itself was right each time, so these were gaps in the tests.
+- 17 new tests and 7 corrected checks now catch 32 of those faults. They cover consent and quiet hours at send time, the checks before a case is decided, uploads, the audit log, rule packages and who may approve their own work.
+- 8 of the old checks could not fail. Most stopped at an earlier refusal than the one they named.
+
+## 2026-12-25 The Coverage and gaps tab opens on a server with little processor time
+
+- **Rules, Coverage and gaps.** On a server with 0.15 of a processor, opening the tab took 102 seconds and `/api/health` went unanswered for 38 seconds. Render restarts a site after 5 seconds without an answer. The tab now opens in 6 seconds there, and `/api/health` answers within 1.1 seconds.
+- The image build now runs `npm run build:source-reports`, which builds the reports made from the rule source files once. The server reads them from the folder in `QCP_SOURCE_REPORTS`. Each request adds only what depends on the database. Leave the setting empty on a developer machine, so an edited rule file shows at once.
+- The stored files cover the inventory, its download, source coverage and the captured rules package. They also cover single source records, tax corrections and the list of captured rules. `test/source_reports.test.ts` compares each one with a fresh build, byte by byte.
+- `/api/rules/coverage` was part of the wait. It worked out the same jurisdictions and checked the same quotes again for every rule. It now does each once.
+- Rule lists and counts no longer load the source copies kept inside captured rules. With all captured rules imported, a 512 MB server ran out of memory on the second open. It now stays up.
+- `test/income.verify.test.ts` used a consent date that would have made three tests fail from 2027-09-02. `test/captured_rule_activation.test.ts` ran longer than a confirmed sign-in lasts on GitHub. Both are corrected.
+
 ## 2026-12-25 GitHub runs the browser tests when a screen can change
 
 - No check ran the 46 browser test files, so the phone fault below went live although one of them catches it. 42 files now run in three GitHub jobs when a change can alter a screen or who may open it. The other 4 are the video files and the two speed tests.

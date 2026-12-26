@@ -344,3 +344,49 @@ async function installOld(
     ],
   );
 }
+
+test("a stored jurisdiction that differs stops the import", async () => {
+  const e = await apiEnv();
+  try {
+    const { id } = deliveredPolicyPackage().jurisdictions[0];
+    await e.db.query(
+      "INSERT INTO jurisdictions (id,name,type,parents) VALUES ($1,'Changed name','federal','{}') ON CONFLICT (id) DO UPDATE SET name='Changed name'",
+      [id],
+    );
+    await assert.rejects(
+      configureAgencyDatabase(e.db, e.cfg, { installPolicy: true }),
+      { code: "policy_package_conflict" },
+    );
+  } finally {
+    await e.app.close();
+  }
+});
+test("replacing a rule leaves another jurisdiction's rule with the same id active", async () => {
+  const e = await apiEnv();
+  try {
+    const id = "snap.cost_share.tiers";
+    const rule = deliveredPolicyPackage().rules.find((r) => r.id === id)!;
+    await installOld(e, { ...rule, jurisdiction: "DE" });
+    assert.deepEqual((await checkRuleReplacement(e.db, [id])).retire, []);
+  } finally {
+    await e.app.close();
+  }
+});
+
+test("a package whose records do not match its own digest is refused", async () => {
+  const e = await apiEnv();
+  const digest = "0".repeat(64);
+  try {
+    await assert.rejects(
+      e.db.transaction((tx) =>
+        installPolicyPackage(tx, e.audit, {}, digest, "deployment", {
+          ...deliveredPolicyPackage(),
+          digest,
+        }),
+      ),
+      /fingerprint does not match its records/,
+    );
+  } finally {
+    await e.app.close();
+  }
+});

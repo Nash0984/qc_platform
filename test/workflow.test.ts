@@ -326,12 +326,6 @@ test("service adapter can deliver cases but can never decide; system admin has n
   const w = await world();
   const { svc, auth } = w;
   const adapter = await auth.principalOf(w.scenario.adapterId, 1, null);
-  await assert
-    .rejects(
-      () => svc.list(adapter),
-      () => false,
-    )
-    .catch(() => {});
   const list = await svc.list(adapter);
   assert.equal(list.length, 0, "adapter cannot read cases");
   await assert.rejects(
@@ -2469,5 +2463,67 @@ test('REV-28: a negative case coded not complete needs one of the two reasons in
       )
     ).rows,
     [{ disposition: DISP_INCOMPLETE, finding: null, save_exclusion: null }],
+  );
+});
+
+test("gate: Determination blocks an unresolved Comparison II, an amount that is not the variance and an error with only excluded findings", async () => {
+  const w = await world();
+  const rev = await w.P("reviewer1@demo.example");
+  const id = w.scenario.caseIds[0];
+  await workCaseToDetermination(w.svc, rev, id);
+  const row = (
+    await w.db.query<{ data: string }>("SELECT * FROM cases WHERE id=$1", [id])
+  ).rows[0];
+  const data = JSON.parse(row.data) as object;
+  const V = {
+    ...(await w.svc.get(rev, id)).variance!,
+    over: true,
+    amt: 9000,
+    item8: 2 as const,
+  };
+  const finding = {
+    elem: 311,
+    nature: 38,
+    cause: 1,
+    finding: 2,
+    amount: 9000,
+    discovery: 4,
+    verified: 4,
+    occurrence: 2,
+  };
+  const open = (findings: object[], v = V) =>
+    w.svc
+      .gate({ ...row, data: { ...data, findings } } as never, v)
+      .items.filter((i) => !i.ok)
+      .map((i) => i.text)
+      .join("|");
+  assert.equal(open([finding]), "");
+  assert.match(open([{ ...finding, amount: 8900 }]), /full error amount/);
+  assert.match(
+    open([
+      {
+        ...finding,
+        exclusion: { rule: "qc.variance_excl.unverifiable_income", facts: {} },
+      },
+    ]),
+    /at least one finding is required/,
+  );
+  assert.match(
+    open([finding], { ...V, comparisonII: "ineligible_unresolved" }),
+    /show the household ineligible/,
+  );
+});
+
+test("amend: supervisory review amends only the two narratives", async () => {
+  const w = await world();
+  const rev = await w.P("reviewer1@demo.example");
+  const id = w.scenario.caseIds[0];
+  await workCase(w, rev, id);
+  await assert.rejects(
+    w.svc.clearance(await w.P("supervisor@demo.example"), id, {
+      decision: "cleared",
+      amendments: [{ field: "findings", from: null, to: "x", reason: "Fix" }],
+    }),
+    { code: "amend_field" },
   );
 });
