@@ -12,6 +12,14 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-26 The 2025 law's variance exclusions run to April 2, 2027
+
+- USDA reissued three memos on November 19, 2026 after a court order. The exclusion for the work rule and noncitizen changes now ends on April 2, 2027, not November 1, 2025. A third record covers the energy assistance change (section 10103).
+- The case screen no longer asks when the agency put these changes in effect.
+- The exclusion applies unless the order is overturned on appeal.
+- New stored copies `settings/sources/fna-snap-obbb-abawd-exceptions-memo-2026-11-19.txt`, `fna-snap-obbb-alien-eligibility-memo-2026-11-19.txt` and `fna-snap-obbb-energy-assistance-memo-2026-11-19.txt`.
+- The two older records are no longer pinned to rules jawn, which still carries the 2025 date.
+
 ## 2026-12-25 Stronger tests where a planted fault went unnoticed
 
 - 57 faults were put into a copy of the product, one at a time. The nearest tests missed 35 of them. The product itself was right each time, so these were gaps in the tests.

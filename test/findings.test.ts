@@ -538,7 +538,7 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
         )
           assert.ok(asked.has(i.slice(5)), `${rule} asks for ${i}`);
     }
-    assert.equal(Object.keys(EXCLUSIONS).length, 12);
+    assert.equal(Object.keys(EXCLUSIONS).length, 13);
   });
 
   test("REV-12: (d)(2)(i) income excluded only with conclusive documentation that the source would not cooperate and no other source existed", () => {
@@ -776,7 +776,7 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
   });
 
   test("REV-10 and REV-19: (d)(2)(vii) the window starts on the required date and ends on the 120th day after it, read from the day count record", () => {
-    // OBBB enacted 2025-07-04; both FNA memos put the end of the 120-day window on November 1, 2025.
+    // 120 days from 2025-07-04 is 2025-11-01.
     assert.equal(met(R7, vii("2025-07-04")), true);
     assert.equal(met(R7, vii("2025-11-01")), true, "the 120th day");
     assert.equal(met(R7, vii("2025-11-02")), false);
@@ -826,15 +826,6 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
       }),
       true,
     );
-    assert.equal(
-      met("snap.qc.obbb_abawd_misapplication_exclusion_end", {
-        "v.from_new_provision": true,
-        "v.state_implemented_date": "2025-07-04",
-        "v.action_date": "2025-08-15",
-        "v.recertified_or_acted_on_since": true,
-      }),
-      false,
-    );
   });
 
   test("REV-10 and REV-19: (vii)(A) an early start counts only with the agency setting that records written notice to the Regional Office before it", () => {
@@ -857,44 +848,47 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
     assert.equal(met(R7, f("2025-11-01"), []), true);
   });
 
-  test("REV-06 and REV-07: the OBBB ABAWD and noncitizen exclusions end on the date in their records, November 1, 2025, as the stored memos say", () => {
+  test("REV-06 and REV-07: the OBBB work rule, noncitizen and energy assistance exclusions end on April 2, 2027, as the memos of November 19, 2026 say", () => {
     const memo = (name: string) =>
       readFileSync(
         new URL(`../settings/sources/${name}`, import.meta.url),
         "utf8",
       );
-    assert.match(
-      memo("fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt"),
-      /The exclusionary period end date for all the above provisions is November 1, 2025\./,
-    );
-    assert.match(
-      memo("fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt"),
-      /until the exclusionary period end date on November 1, 2025/,
-    );
+    for (const name of [
+      "abawd-exceptions",
+      "alien-eligibility",
+      "energy-assistance",
+    ])
+      assert.match(
+        memo(`fna-snap-obbb-${name}-memo-2026-11-19.txt`),
+        /SNAP households until the exclusionary period end date on April 2, 2027\./,
+      );
     for (const R of [
       "snap.qc.obbb_abawd_misapplication_exclusion_end",
       "snap.qc.obbb_alien_misapplication_exclusion_end",
+      "snap.qc.obbb_sua_misapplication_exclusion_end",
     ]) {
-      const f = (action: string, stateImplemented = "2025-07-04") => ({
+      // The day the agency put the change in effect is not asked.
+      const f = (action: string) => ({
         "v.from_new_provision": true,
-        "v.state_implemented_date": stateImplemented,
         "v.action_date": action,
       });
       assert.equal(met(R, f("2025-07-04")), true, R);
-      assert.equal(met(R, f("2025-11-01")), true, R);
-      assert.equal(met(R, f("2025-11-02")), false, R);
-      // "State agencies that implement a provision later than the required implementation date ... will only be allowed a variance exclusion for the time remaining."
-      assert.equal(met(R, f("2025-08-15", "2025-09-01")), false, R);
-      assert.equal(met(R, f("2025-09-15", "2025-09-01")), true, R);
-      // "State agencies that implement after the exclusionary period end date do not get a variance exclusion."
-      assert.equal(met(R, f("2025-11-05", "2025-11-02")), false, R);
-      // "None of the above provisions are subject to early implementation rules at 7 CFR 275.12(d)(2)(vii)(A)".
+      assert.equal(met(R, f("2027-04-02")), true, R);
+      assert.equal(met(R, f("2027-04-03")), false, R);
+      assert.equal(met(R, f("2025-07-03")), false, R);
+      assert.equal(
+        met(R, {
+          ...f("2025-08-15"),
+          "v.recertified_or_acted_on_since": true,
+        }),
+        false,
+        R,
+      );
+      // An early start on record changes nothing: the window starts with the law.
       assert.equal(
         qc.exclusionTest(
-          {
-            rule: R,
-            facts: { ...f("2025-06-10", "2025-06-01"), "v.provision": R },
-          },
+          { rule: R, facts: { ...f("2025-06-10"), "v.provision": R } },
           MONTH,
           [{ provision: R, date: "2025-06-01", noticeDate: "2025-05-01" }],
         ).met,
@@ -1034,9 +1028,9 @@ describe("7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
         .questions.find((q) => q.fact === "v.provision")?.options,
       ["89 FR 12345"],
     );
-    // The OBBB records start on 2025-07-04: on 2025-06-01 those two drop out and the rest still list.
+    // The OBBB records start on 2025-07-04: on 2025-06-01 those three drop out and the rest still list.
     const june = qc.exclusionList("2025-06-01", []);
-    assert.equal(june.length, Object.keys(EXCLUSIONS).length - 2);
+    assert.equal(june.length, Object.keys(EXCLUSIONS).length - 3);
     assert.ok(
       !june.some((x) => x.rule.startsWith("snap.qc.obbb_")),
       "the OBBB exclusions are left out",

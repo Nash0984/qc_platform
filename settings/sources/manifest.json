@@ -1275,6 +1275,39 @@
       "file": "42cfr435-550.xml",
       "sha256": "sha256:e7359cb0b9de214e66cc39e92d83e3b7bb0876217e8c4ab48faee6835be2a210",
       "note": "Official eCFR XML for the section as downloaded from the eCFR versioner API on 2026-12-06 (snapshot date 2026-12-01 in the address). Text is the XML with tags removed."
+    },
+    {
+      "id": "fna-snap-obbb-abawd-exceptions-memo-2026-11-19",
+      "title": "FNA SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum - Revised Variance Exclusion Period (2026-11-19)",
+      "documentType": "notice",
+      "citation": "FNA SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum - Revised Variance Exclusion Period (2026-11-19)",
+      "url": "https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-obbbABAWDexceptionsImplementation-revised.pdf",
+      "retrievedAt": "2026-12-26",
+      "file": "fna-snap-obbb-abawd-exceptions-memo-2026-11-19.txt",
+      "sha256": "sha256:2b1b966561c58526ec1a78e6cc45c16f49f556ede493350a82526f5c089d5b11",
+      "note": "Reissues the 2025-10-03 memo, which is enclosed, after the order of 2026-09-17 in New York v. Rollins. usda.gov refused curl (HTTP 403), so the PDF is not stored; the text was read with the Parallel web fetch connector (full content) on 2026-12-26 and the digest is of this text. Page footers are interleaved as extracted."
+    },
+    {
+      "id": "fna-snap-obbb-alien-eligibility-memo-2026-11-19",
+      "title": "FNA SNAP Provisions of the OBBB Act of 2025: Alien SNAP Eligibility - Revised (2026-11-19)",
+      "documentType": "notice",
+      "citation": "FNA SNAP Provisions of the OBBB Act of 2025: Alien SNAP Eligibility - Revised (2026-11-19)",
+      "url": "https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-obbbAlienEligibility.pdf",
+      "retrievedAt": "2026-12-26",
+      "file": "fna-snap-obbb-alien-eligibility-memo-2026-11-19.txt",
+      "sha256": "sha256:d083f07574cecd856a7eb52e62c1205bdb7c792a8c2f474fba8197bddeadb8be",
+      "note": "Reissues the 2025-10-31 memo, which is enclosed, after the order of 2026-09-17 in New York v. Rollins. usda.gov refused curl (HTTP 403), so the PDF is not stored; the text was read with the Parallel web fetch connector (full content) on 2026-12-26 and the digest is of this text. Page footers are interleaved as extracted."
+    },
+    {
+      "id": "fna-snap-obbb-energy-assistance-memo-2026-11-19",
+      "title": "FNA SNAP Provisions of the OBBB Act of 2025: Treatment of Energy Assistance Payments - Revised Variance Exclusion Period (2026-11-19)",
+      "documentType": "notice",
+      "citation": "FNA SNAP Provisions of the OBBB Act of 2025: Treatment of Energy Assistance Payments - Revised Variance Exclusion Period (2026-11-19)",
+      "url": "https://www.usda.gov/sites/default/files/guidance-documents/fna.snap-obbbTreatmentEnergyAssistancePayments-revised.pdf",
+      "retrievedAt": "2026-12-26",
+      "file": "fna-snap-obbb-energy-assistance-memo-2026-11-19.txt",
+      "sha256": "sha256:a82231cc780a4c905ee0ca8c5c335b364590ba1e3e5b4e7ccfe4b4827b900199",
+      "note": "Reissues the 2025-08-29 memo, which is enclosed, after the order of 2026-09-17 in New York v. Rollins. usda.gov refused curl (HTTP 403), so the PDF is not stored; the text was read with the Parallel web fetch connector (full content) on 2026-12-26 and the digest is of this text. Page footers are interleaved as extracted."
     }
   ]
 }

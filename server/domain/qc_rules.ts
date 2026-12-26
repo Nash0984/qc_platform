@@ -545,7 +545,7 @@ export class QcRules {
   /**
    * Runs the test record of a 7 CFR 275.12(d)(2) variance exclusion on the facts a reviewer recorded. A yes-or-no fact left out counts as no.
    * For the new-rule exclusion (vii), the window starts on the required date and ends `qc.variance_exclusion.new_provision_days` days later; a State that told the Regional Office in writing before an early start (the agency setting `earlyImplementation`) starts on its own date ((vii)(A)).
-   * For the two OBBB memos the window runs from the record's start date to its value, the end date FNA set; early start does not apply (both memos say so).
+   * For the OBBB memos the window runs from the record's start date to its value, the end date FNA set; early start and the day the agency put the change in effect do not apply.
    * `problem` says what to fix when a fact is missing or the exclusion's record is not in force for the sample month. Any other rule error (an unknown jurisdiction, two records in force, a bad value) is thrown as it is.
    * `window` and `earlyImplementation` say which dates and which setting entry decided a new-rule exclusion, and `trace` holds the rules the test ran, so a cleared result can be rebuilt.
    */
@@ -639,7 +639,7 @@ export class QcRules {
       const w = newProvisionFacts({
         start,
         end,
-        stateImplemented: s("v.state_implemented_date"),
+        stateImplemented: dated ? start : s("v.state_implemented_date"),
         action: s("v.action_date"),
       });
       facts["v.within_120_days_of_implementation_date"] = w.within;
