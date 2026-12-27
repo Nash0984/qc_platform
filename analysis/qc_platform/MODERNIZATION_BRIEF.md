@@ -189,7 +189,7 @@ flowchart LR
 ### Phase 7: path to a first agency (owner work with engineering support)
 
 - Scope: the 13 `[P7]` items in `.handoff/backlog.md`, plus:
-  - One pilot agency and its sponsor, picked by Graham. Each of the 43 jurisdictions at or above 6% in FY2025 faces the cost share from FY2028, or FY2029 for AK, DE, DC, GA, IL, NM and OR (7 USC 2013(a)(2)(B)(iii)).
+  - One pilot agency and its sponsor, picked by Graham. Each of the 43 jurisdictions at or above 6% in FY2025 would face a cost share at that rate. It starts in FY2030 and uses the FY2027 rate (7 USC 2013(a)(2)(B), amended by H.R. 11270 section 4102).
   - The agency's security approval: an Authority to Operate on the agency's FedRAMP host, and GovRAMP where the agency uses it. Phase 4 supplies the controls and `docs/NIST_800_53_MAP.md`; the agency signs the approval.
   - Federal funding: an Advance Planning Document when the agency's project reaches $6 million or more (7 CFR 277.18).
   - Graham's 3 field tests: 2 agencies' re-review points, the False Claims Act lawyer, and one agency's vendor rules.

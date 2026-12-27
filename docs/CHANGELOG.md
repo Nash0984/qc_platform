@@ -12,6 +12,78 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-12-26 Court notes on rules
+
+The Rules page names the court case on a rule that a case could change, where the case stands, and the day someone last checked it. The three 2025 law exclusion rules have one. No result changes.
+
+## 2026-12-26 The 2025 law's variance exclusions run to April 2, 2027
+
+- USDA reissued three memos on November 19, 2026 after a court order. The exclusion for the work rule and noncitizen changes now ends on April 2, 2027, not November 1, 2025. A third record covers the energy assistance change (section 10103).
+- The case screen no longer asks when the agency put these changes in effect.
+- The exclusion applies unless the order is overturned on appeal.
+- New stored copies `settings/sources/fna-snap-obbb-abawd-exceptions-memo-2026-11-19.txt`, `fna-snap-obbb-alien-eligibility-memo-2026-11-19.txt` and `fna-snap-obbb-energy-assistance-memo-2026-11-19.txt`.
+- The two older records are no longer pinned to rules jawn, which still carries the 2025 date.
+
+## 2026-12-25 Stronger tests where a planted fault went unnoticed
+
+- 57 faults were put into a copy of the product, one at a time. The nearest tests missed 35 of them. The product itself was right each time, so these were gaps in the tests.
+- 17 new tests and 7 corrected checks now catch 32 of those faults. They cover consent and quiet hours at send time, the checks before a case is decided, uploads, the audit log, rule packages and who may approve their own work.
+- 8 of the old checks could not fail. Most stopped at an earlier refusal than the one they named.
+
+## 2026-12-25 The Coverage and gaps tab opens on a server with little processor time
+
+- **Rules, Coverage and gaps.** On a server with 0.15 of a processor, opening the tab took 102 seconds and `/api/health` went unanswered for 38 seconds. Render restarts a site after 5 seconds without an answer. The tab now opens in 6 seconds there, and `/api/health` answers within 1.1 seconds.
+- The image build now runs `npm run build:source-reports`, which builds the reports made from the rule source files once. The server reads them from the folder in `QCP_SOURCE_REPORTS`. Each request adds only what depends on the database. Leave the setting empty on a developer machine, so an edited rule file shows at once.
+- The stored files cover the inventory, its download, source coverage and the captured rules package. They also cover single source records, tax corrections and the list of captured rules. `test/source_reports.test.ts` compares each one with a fresh build, byte by byte.
+- `/api/rules/coverage` was part of the wait. It worked out the same jurisdictions and checked the same quotes again for every rule. It now does each once.
+- Rule lists and counts no longer load the source copies kept inside captured rules. With all captured rules imported, a 512 MB server ran out of memory on the second open. It now stays up.
+- `test/income.verify.test.ts` used a consent date that would have made three tests fail from 2027-09-02. `test/captured_rule_activation.test.ts` ran longer than a confirmed sign-in lasts on GitHub. Both are corrected.
+
+## 2026-12-25 GitHub runs the browser tests when a screen can change
+
+- No check ran the 46 browser test files, so the phone fault below went live although one of them catches it. 42 files now run in three GitHub jobs when a change can alter a screen or who may open it. The other 4 are the video files and the two speed tests.
+- `test/manual_ui.browser.ts` expected trainers to open the Policy manual page. The page list leaves it out for them since commit `1941159`, so the test now expects the plain notice and no menu link.
+- `test/predictive_workflows_ui.browser.ts` gave a real model training 30 seconds and failed on a busy machine. It now gives 90. `test/pdf_preview_performance.browser.ts` read a letter's text before it was in place. It now waits for the text.
+- `test/rbac_ui.browser.ts` opens every page as each of the 16 staff roles. It needs about 16 minutes and had a limit of 15, so the last roles were never checked. The limit is now 25 minutes.
+
+## 2026-12-25 The case page fits a phone again, and three skipped tests run on GitHub
+
+- **Case tabs.** The case page scrolled sideways on a phone. The hidden "to do" words for screen readers, added earlier today, sat outside the scrolling tab row. They now stay inside it.
+- **Tests that never ran.** GitHub skipped 3 tests. One reads scanned mail. Two send a harmless test file to a real virus scanner. All 3 now run on every pull request.
+- The mailroom scanner test had an old step. Its supervisor had no unit, and the product rightly refuses to match mail to a case outside the supervisor's unit. The test now signs in the supervisor of that unit.
+- **Tests that failed by chance.** Tests that wait for background work now use one shared `until` in `test/support.ts`, which waits up to 10 seconds by the clock.
+- The last GitHub job has another name on a draft. A skipped `verify` counts as passed, so a draft's commit could have merged before its tests ran.
+
+## 2026-12-25 The Coverage and gaps tab no longer runs a small server out of memory
+
+- **Rules, Coverage and gaps.** Opening the tab could use more than 512 MB and restart the site. The two source reports now read one file at a time, drop what they do not need and send the inventory in parts. A 60 MB workbook export is no longer unzipped to look for code it cannot hold. In a container limited to 512 MB, the old code was stopped on the first open. The new code opened the tab three times and peaked at 412 MB. The reports show the same content as before.
+- `npm start` runs Node directly and limits its memory for data to 45 percent of what the server has. The Dockerfile sets `MALLOC_ARENA_MAX=2`.
+- **Who approved a rule.** An entry that names only software (Claude or the Replit Agent), or says sign-off is pending, no longer counts as an approver. In the rule files that is 7 rules, which now show "No approver recorded". They are the cost share tiers and the `liheap_route_without_elderly_disabled` rules for Delaware, Illinois, Maryland, New Jersey, New York and Pennsylvania. No rule was turned on or off. One helper, `personApproval` in `server/rules/provenance.ts`, decides this for every screen, the case clearing check and the renewal review.
+- **Uploads.** A phone picture that is cut off before its end is marked damaged again. The check had accepted the end marker of the small preview inside the file.
+- **Case steps.** A step about SAVE facts opens Computation, not Findings. A step about verification items links to Field investigation, where their status is set.
+- **Case tabs.** The count on a tab is now read out by screen readers, with "to do" when tasks are open.
+- `test/practice_sandbox_ui.browser.ts` checks a cleared, locked practice case again.
+
+## 2026-12-25 Every pull request runs the checks on GitHub
+
+- `.github/workflows/verify.yml` runs `npm run verify` on each pull request that is not a draft, with GitHub Actions: one checks job, 4 test parts on Postgres 18, and a last `verify` job that passes only when all of them pass and changed lines are covered. The owner approved it on 2026-12-25.
+- `npm run tools:python` installs ShellCheck 0.11.0.1 and shfmt 4.2.0 again. Both were dropped from the pinned tools on 2026-12-23, so `npm run verify` stopped on a new machine.
+- The full test step may run for 2110 seconds on the embedded database, up from 1550. A run on 4 CPUs took 1689 seconds. A test part with coverage on Postgres may run for 1800 seconds, up from 560, because the GitHub runners have 2 CPUs.
+
+## 2026-12-25 Replace a changed rule, and no message sender by default
+
+- `npm run agency:configure -- --check-rules=<rule names>` lists the stored versions and what a replacement would do. It changes nothing.
+- `--install-policy --replace-rules=<rule names>` marks the old version retired, loads the new one, and keeps the old record in the audit log.
+- `messageProvider` has no default now. Only the training settings name `console`, which records messages and sends none.
+- With no sender set up, household notices stay queued. The delivery job no longer logs an error every minute.
+
+## 2026-12-25 The SNAP cost share starts in fiscal year 2030
+
+- Section 4102 of H.R. 11270, signed December 23, 2026, moved the start from October 1, 2027 to October 1, 2029. The tiers stay 0, 5, 10 and 15 percent.
+- Each year uses the error rate of the third fiscal year before. Fiscal year 2030 uses fiscal year 2027.
+- The fiscal year 2028 choice of rate years and the delay for high error rates are gone.
+- The rules jawn pin moved to commit `94234a52`. No other pinned figure changed.
+
 ## 2026-12-20 Rule figures come from rules jawn at a pinned commit
 
 - Rules jawn is the shared rules repository. The pin is commit `9d2c97c9` in `settings/rules-jawn/release-lock.json`.

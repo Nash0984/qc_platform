@@ -159,6 +159,11 @@ export const S: {
   ref: null,
 };
 /** A role's display name: the agency's own word for it when it has one, otherwise the role code made readable ("system_admin" becomes "System admin", "qa_vendor" becomes "QA vendor"). Use this everywhere a role is shown. */
+/** The browser tab's name: the page's name, then the product's. The product's name stands alone when there is no separate page name. */
+export const pageTitle = (page?: string): string => {
+  const brand = S.pub?.brand?.product ?? "QC Platform";
+  return page && page !== brand ? `${page} · ${brand}` : brand;
+};
 export const roleName = (r: string): string => {
   const own = S.pub?.vocabulary?.[r];
   if (typeof own === "string" && own) return own;

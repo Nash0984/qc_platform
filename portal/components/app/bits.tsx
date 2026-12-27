@@ -13,7 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { TableLabel } from "@/components/ui/table";
-import { S, daysLeft, dueSoonDays, marks } from "@/lib/api";
+import { S, daysLeft, dueSoonDays, marks, pageTitle } from "@/lib/api";
 import { daysText } from "@/lib/terms";
 
 type Tone = "ok" | "warn" | "bad" | "info" | "neutral";
@@ -67,9 +67,7 @@ export const PageHead = ({
 }) => {
   // The browser tab names the page with the same words as its heading, so each page has one name.
   useEffect(() => {
-    const brand =
-      document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
-    document.title = `${title} · ${brand}`;
+    document.title = pageTitle(title);
   }, [title]);
   return (
     <header

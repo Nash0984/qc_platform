@@ -6,7 +6,7 @@
  * @module pages/manage
  * @see QC Policy Memo 16-02
  * @see Handbook 623 and 1240
- * @see H.R.1 section 10105
+ * @see 7 USC 2013(a)(2)(B)
  * @see docs/SUPERVISOR_DUTIES.md
  * @remarks
  * Data handled: Reviewer names and workload counts, aggregate error figures, the transmittal file with its SHA-256 hash. Reviewer error counts are deliberately not shown.
@@ -486,7 +486,7 @@ function CostShare() {
     [
       "fy",
       /^\d{4}$/.test(fy.trim()),
-      "Enter the fiscal year as 4 digits, for example 2028",
+      "Enter the fiscal year as 4 digits, for example 2030",
     ],
     [
       "cost",
@@ -510,8 +510,8 @@ function CostShare() {
   };
   return (
     <Panel
-      title="Jurisdiction cost share of benefits (H.R.1, the 2025 budget law, section 10105)"
-      hint="Starts FY2028"
+      title="Jurisdiction cost share of benefits (7 U.S.C. 2013)"
+      hint="Starts in fiscal year 2030 (October 1, 2029)"
       className="mb-4"
     >
       <Form check={chk} onSubmit={chk.submit(run)}>
@@ -520,7 +520,7 @@ function CostShare() {
             label="Payment error rate (%)"
             id={chk.id("per")}
             error={chk.err("per")}
-            hint="Enter your jurisdiction's official payment error rate. This page does not show the official rate."
+            hint="Enter your official rate from 3 fiscal years before. For 2030, use 2027. This page does not show it."
             className="w-full sm:w-72"
             inputMode="decimal"
             value={per}
@@ -530,7 +530,7 @@ function CostShare() {
             label="Fiscal year"
             id={chk.id("fy")}
             error={chk.err("fy")}
-            hint="For example, 2028"
+            hint="For example, 2030"
             className="w-full sm:w-36"
             inputMode="numeric"
             value={fy}
@@ -573,9 +573,7 @@ function CostShare() {
         <p className="text-base">
           The dollar error rate on this page comes from the sample. It is not
           the official, weighted payment error rate, so it is not filled in
-          here. The calculator does not decide which year's rate applies to
-          FY2028. It also leaves out the delay for jurisdictions with a high
-          error rate.
+          here. The calculator does not look up the rate for the earlier year.
         </p>
       </Disclosure>
     </Panel>

@@ -26,6 +26,8 @@ import {
 import {
   canonicalJson,
   canonicalProgramOf,
+  parseJsonBytes,
+  sharedName,
   type CapturedRuleSourceDetail,
 } from "./inventory.js";
 import { currentJurisdictions } from "./jurisdictions.js";
@@ -204,12 +206,11 @@ function load(): NonNullable<typeof captured> {
     capturedRoot === referenceDataRoot()
   )
     return captured;
-  const raw: unknown = JSON.parse(
+  const raw = parseJsonBytes(
     readFileSync(
       referenceDataPath(
         "research/rules-mining/jawnarch-axioms/registry-rules.json",
       ),
-      "utf8",
     ),
   );
   const parsed = registrySchema.safeParse(raw);
@@ -223,15 +224,17 @@ function load(): NonNullable<typeof captured> {
   const rules = parsed.data.rules.map((row, index) => {
     const sourceOccurrences: RuleSourceOccurrence[] = row.sourceOccurrences.map(
       (occurrence) => ({
-        sourceKey: occurrence.sourceKey,
-        sourceId: occurrence.sourceId,
-        sourcePath: occurrence.sourcePath,
-        exportName: occurrence.exportName,
-        revision: occurrence.revision,
-        branches: occurrence.branches,
-        sourceBodySha256: occurrence.sourceBodySha256,
-        sourceRegistryBodySha256: occurrence.sourceRegistryBodySha256,
-        recordSha256: occurrence.recordSha256,
+        sourceKey: sharedName(occurrence.sourceKey),
+        sourceId: sharedName(occurrence.sourceId),
+        sourcePath: sharedName(occurrence.sourcePath),
+        exportName: sharedName(occurrence.exportName),
+        revision: sharedName(occurrence.revision),
+        branches: occurrence.branches.map(sharedName),
+        sourceBodySha256: sharedName(occurrence.sourceBodySha256),
+        sourceRegistryBodySha256: sharedName(
+          occurrence.sourceRegistryBodySha256,
+        ),
+        recordSha256: sharedName(occurrence.recordSha256),
       }),
     );
     const detail = sourceDetail(row, index, sourceOccurrences);

@@ -2,1148 +2,625 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Records platform walkthroughs through the application using isolated example data. The overview clip starts on the sign-in screen and signs in with a password and a passkey held by a Chrome DevTools Protocol virtual authenticator; the remaining clips sign in off-camera through the same real authentication flow and start recording on the signed-in portal.
+ * @file Records the six platform walkthroughs from the clip files in platform_video_clips: it narrates the captions, builds fresh sample data for each clip, signs the person in with a password and a virtual passkey, performs the steps and captures 3200x2000 frames with each caption's time and the close-up the export should show.
  * @module platform_video_recording.browser
  * @see https://chromedevtools.github.io/devtools-protocol/tot/WebAuthn/
  * @remarks
- * Data handled: local account and case fixtures, test passkeys held in the browser only, and recorded walkthroughs; no hosted data.
+ * Data handled: invented accounts and cases in disposable storage, test passkeys held in the browser only, and recorded walkthroughs; no hosted data.
  * Access: developer-invoked browser recording through the application's actual sign-in and role checks.
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { test } from "node:test";
 import {
   cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { test } from "node:test";
 import {
   chromium,
   type Browser,
-  type BrowserContext,
+  type Locator,
   type Page,
 } from "playwright-core";
-import { apiEnv, BASE_URL, WEB_ROOT } from "./support.js";
+import { BASE_URL, WEB_ROOT } from "./support.js";
 import { attachApplication } from "./browser_transport.js";
-import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
-import { installEligibilityExample } from "./case_eligibility_fixture.js";
-import { workCase } from "./case_work_fixture.js";
-import { claimSoftwareOwner } from "../server/auth/software_owner.js";
+import { STAFF, emailOf, recordingFixture } from "./platform_video_fixture.js";
 import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
-import { PAGES } from "../server/domain/page_registry.js";
-import { ManualService } from "../server/domain/manual.js";
-import { MailroomService } from "../server/domain/mailroom/service.js";
-import { mailManifest } from "./mailroom_fixture.js";
+import type { ClipData, Scene, Step } from "./platform_video_clips/scene.js";
+import { rentVariance } from "./platform_video_clips/rent_variance.js";
+import { ruleCheck } from "./platform_video_clips/rule_check.js";
+import { supervisoryClearance } from "./platform_video_clips/supervisory_clearance.js";
+import { monthlyRate } from "./platform_video_clips/monthly_rate.js";
+import { errorActions } from "./platform_video_clips/error_actions.js";
+import { reviewerAccess } from "./platform_video_clips/reviewer_access.js";
 
+const CLIPS: ClipData[] = [
+  rentVariance,
+  ruleCheck,
+  supervisoryClearance,
+  monthlyRate,
+  errorActions,
+  reviewerAccess,
+];
 const out = "generated-artifacts/platform-videos";
-interface Chapter {
-  at: number;
-  title: string;
-  detail: string;
-  /** Second the caption leaves the screen; without it, the caption stays until the next one starts. */
-  until?: number;
-}
-interface Clip {
-  id: string;
-  title: string;
-  role: string;
-  source: string;
-  chapters: Chapter[];
-  errors: string[];
-  duration: number;
-  /** Seconds of video before the first recorded screen shows; the export cuts them. */
-  lead: number;
-  /** The commit the portal was recorded from, so the freshness check can tell when the clip is out of date. */
-  recordedFrom: string;
-}
-/** One passkey as the Chrome DevTools Protocol WebAuthn domain reads and writes it. */
-interface Credential {
-  credentialId: string;
-  isResidentCredential: boolean;
-  rpId?: string;
-  privateKey: string;
-  userHandle?: string;
-  signCount: number;
-}
-/** Milliseconds in a second, to turn a hold into the seconds a caption lasts. */
-const MS_PER_SECOND = 1000;
-/** How long each caption stays on screen, in milliseconds. */
-const HOLD = 4000;
-/** Wait for the screen to settle after a click before the caption's screen is held. */
-const SETTLE = 600;
+const VIEWPORT = { width: 1280, height: 800 };
+/** 1280x800 at 2.5 device pixels is 3200x2000, so a close-up 800 pixels wide still has a pixel for every pixel of the 1920 wide export. */
+const SCALE = 2.5;
+/** The picture above the caption band is 1920x864, so a close-up is 0.45 as high as it is wide. */
+const SHAPE = 864 / 1920;
+/** The narrowest close-up after a click, and on a figure being discussed, in page pixels. */
+const CLICK_WIDTH = 960;
+const LOOK_WIDTH = 900;
 
-test(
-  "record current platform overview and workspace walkthroughs",
-  { timeout: 1_800_000 },
-  async () => {
-    for (const key of [
-      "DATABASE_URL",
-      "DATABASE_URL_DIRECT",
-      "TEST_DATABASE_URL",
-      "TEST_DATABASE_URL_DIRECT",
-    ])
-      assert.equal(process.env[key], undefined, `Recording refuses ${key}`);
-    mkdirSync(out, { recursive: true });
-    const e = await apiEnv((cfg) => {
-      cfg.auth.localSignIn = "demo";
-      // The public demonstration offers practice accounts; the sign-in screen shows that link.
-      cfg.auth.practiceRegistration = true;
-      cfg.softwareOwnership.localSignIn = true;
-      cfg.softwareOwnership.soloApproval = true;
+interface View {
+  at: number;
+  x: number;
+  y: number;
+  w: number;
+}
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+const clamp = (value: number, low: number, high: number) =>
+  Math.min(Math.max(value, low), high);
+/** The part of the page to show: around the box, never narrower than `least`, never past the page. */
+function around(box: Box, least: number): Omit<View, "at"> {
+  const w = clamp(
+    Math.max(box.width * 1.2, (box.height * 1.2) / SHAPE),
+    least,
+    VIEWPORT.width,
+  );
+  return {
+    w,
+    x: clamp(box.x + box.width / 2 - w / 2, 0, VIEWPORT.width - w),
+    y: clamp(
+      box.y + box.height / 2 - (w * SHAPE) / 2,
+      0,
+      VIEWPORT.height - w * SHAPE,
+    ),
+  };
+}
+const FRAME = {
+  width: VIEWPORT.width * SCALE,
+  height: VIEWPORT.height * SCALE,
+};
+/** Quiet time after the narrator finishes a caption, in milliseconds. */
+const AFTER_NARRATION = 700;
+const SHORTEST_CAPTION = 3200;
+
+interface Narration {
+  file: string;
+  seconds: number;
+}
+const REGISTER =
+  /^(Register a passkey or security key|Set up a security key or passkey)$/;
+const narrate = (lines: string[]): Narration[] =>
+  JSON.parse(
+    execFileSync("npm", ["run", "--silent", "videos:narrate"], {
+      input: JSON.stringify({ out: resolve(out, "narration"), lines }),
+    }).toString(),
+  ) as Narration[];
+
+/** Tells the recorder while the page shows its loading text. */
+const LOADING = `(() => {
+  let last = false;
+  const check = () => {
+    const now = /Loading(\\.\\.\\.|…)/.test(document.body?.innerText ?? '');
+    if (now !== last) { last = now; window.qcpLoading(now, Date.now()); }
+  };
+  new MutationObserver(check).observe(document, { subtree: true, childList: true, characterData: true });
+})();`;
+
+/** Nudges the pointer's opacity, which makes the browser send a new frame. */
+const REPAINT = `(() => {
+  const cursor = document.getElementById('qcp-recording-cursor');
+  if (cursor) cursor.style.opacity = cursor.style.opacity === '0.99' ? '1' : '0.99';
+})()`;
+
+/** A visible pointer, so a viewer can follow each click. */
+const CURSOR = `(() => {
+  const mount = () => {
+    if (document.getElementById('qcp-recording-cursor')) return;
+    const style = document.createElement('style');
+    style.textContent =
+      '#qcp-recording-cursor{position:fixed;left:0;top:0;z-index:2147483647;width:26px;height:33px;pointer-events:none;transform:translate3d(620px,420px,0);filter:drop-shadow(1px 2px 2px rgb(0 0 0 / 60%))}' +
+      '#qcp-recording-cursor svg{width:100%;height:100%;overflow:visible}' +
+      '#qcp-recording-cursor.qcp-pressed circle{animation:qcp-ring 420ms ease-out}' +
+      '@keyframes qcp-ring{from{opacity:.95;r:5px}to{opacity:0;r:19px}}';
+    const cursor = document.createElement('div');
+    cursor.id = 'qcp-recording-cursor';
+    cursor.setAttribute('aria-hidden', 'true');
+    cursor.innerHTML = '<svg viewBox="0 0 32 40"><circle cx="13" cy="14" r="5" fill="rgb(255 213 79 / 30%)" stroke="#ffd54f" stroke-width="2" opacity="0"></circle><path d="M3 2v29l8-7 6 12 6-3-6-12 11-1L3 2z" fill="#fff" stroke="#111827" stroke-width="2.4" stroke-linejoin="round"></path></svg>';
+    document.body.append(style, cursor);
+    document.addEventListener('mousemove', e => { cursor.style.transform = 'translate3d(' + e.clientX + 'px,' + e.clientY + 'px,0)'; });
+    document.addEventListener('mousedown', () => { cursor.classList.remove('qcp-pressed'); void cursor.offsetWidth; cursor.classList.add('qcp-pressed'); });
+  };
+  if (document.body) mount();
+  else document.addEventListener('DOMContentLoaded', mount, { once: true });
+})();`;
+
+const inView = async (target: Locator) => {
+  const box = await target.boundingBox();
+  return (
+    !!box &&
+    box.y >= 0 &&
+    box.y + Math.min(box.height, VIEWPORT.height - 120) <= VIEWPORT.height
+  );
+};
+
+const loaded = (page: Page) =>
+  page
+    .getByText("Loading...", { exact: true })
+    .first()
+    .waitFor({ state: "hidden", timeout: 20_000 });
+
+/** Draws an outline around the box; `null` takes it away. A script string, because the Node type check has no DOM. */
+const outline = (page: Page, box: Box | null) =>
+  page.evaluate(`(() => {
+    document.getElementById('qcp-recording-mark')?.remove();
+    const box = ${JSON.stringify(box)};
+    if (!box) return;
+    const mark = document.createElement('div');
+    mark.id = 'qcp-recording-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.style.cssText = 'position:fixed;z-index:2147483646;pointer-events:none;border:3px solid #ffbe2e;border-radius:6px;box-shadow:0 0 0 2px #162e51;left:' + (box.x - 6) + 'px;top:' + (box.y - 6) + 'px;width:' + (box.width + 12) + 'px;height:' + (box.height + 12) + 'px';
+    document.body.append(mark);
+  })()`);
+
+type Camera = (view: Omit<View, "at">) => void;
+
+function scene(page: Page, fx: Scene["fx"], camera: Camera): Scene {
+  /** Scrolls in small wheel steps, so the viewer sees where the page goes. */
+  const reveal = async (target: Locator) => {
+    await target.waitFor();
+    await outline(page, null);
+    const wide = (box: Box) =>
+      camera(around({ ...box, x: 0, width: VIEWPORT.width }, VIEWPORT.width));
+    let still = 0;
+    for (let i = 0; i < 80; i++) {
+      const box = await target.boundingBox();
+      assert.ok(box, "The captioned element is on the page.");
+      const height = Math.min(box.height, VIEWPORT.height - 240);
+      const offset = box.y + height / 2 - VIEWPORT.height / 2;
+      if (box.y >= 90 && box.y + height <= VIEWPORT.height - 40)
+        return wide({ ...box, height });
+      wide({ ...box, y: VIEWPORT.height / 2 - 1, height: 2 });
+      await page.mouse.move(760, 500);
+      await page.mouse.wheel(
+        0,
+        // Long pages move in bigger steps, so no scroll lasts long.
+        Math.sign(offset) *
+          Math.min(Math.max(160, Math.abs(offset) / 4), Math.abs(offset)),
+      );
+      await page.waitForTimeout(70);
+      const after = await target.boundingBox();
+      // The top or bottom of the page stops the scroll. A large frame can be slow to draw, so one still reading is not enough.
+      still = after && Math.abs(after.y - box.y) < 1 ? still + 1 : 0;
+      if (still > 3) break;
+    }
+    assert.ok(await inView(target), "The captioned element came into view.");
+    const end = await target.boundingBox();
+    if (end) wide(end);
+  };
+  /** Moves the pointer to the element and presses it. */
+  const press = async (target: Locator) => {
+    const box = await target.boundingBox();
+    assert.ok(box, "The click target is visible.");
+    await outline(page, null);
+    camera(around(box, CLICK_WIDTH));
+    await page.waitForTimeout(350);
+    await page.mouse.move(box.x + box.width * 0.46, box.y + box.height * 0.56, {
+      steps: 28,
     });
-    cpSync("generated-artifacts/browser-build", WEB_ROOT, { recursive: true });
-    const scenario = await createCaseEligibilityScenario(e, {
-      includeStaffReferences: true,
-      caseCount: 8,
-    });
-    await installEligibilityExample(
-      e.db,
-      scenario.caseIds.map((id) => ({ id })),
-    );
-    const ownerEmail = "recording.owner@example.test";
-    const ownerId = await e.auth.createUser({
-      email: ownerEmail,
-      name: "Demonstration Platform Owner",
-      password: scenario.password,
-      roles: [],
-      mustChange: false,
-    });
-    await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, ownerEmail);
-    const owner = await e.auth.principalOf(ownerId, 2, new Date());
-    const adminEmail = "new.admin@example.test";
-    await e.auth.createUser({
-      email: adminEmail,
-      name: "Demonstration System Administrator",
-      password: scenario.password,
-      roles: ["system_admin"],
-      mustChange: false,
-    });
-    const mailroom = new MailroomService(e.db, e.cfg, e.audit, e.docSvc);
-    await mailroom.configure(owner, {
-      settings: {
-        priority: "Expedited desk",
-        matching: "Index desk",
-        general: "Receiving",
-        escalation: "On-duty supervisor",
-        priorityMinutes: 60,
-        matchingMinutes: 120,
-      },
-      revision: 0,
-      reason: "Explicitly configure the disposable recording mailroom.",
-    });
-    await mailroom.receive(owner, mailManifest("990002"));
-    const reviewer = await e.auth.principalOf(
-      scenario.ids.reviewerOne,
-      2,
-      new Date(),
-    );
-    const supervisor = await e.auth.principalOf(
-      scenario.ids.supervisor,
-      2,
-      new Date(),
-    );
-    const caseId = scenario.caseIds[0];
-    await e.svc.setLocalAgencyCode(reviewer, caseId, "012");
-    await workCase(e.svc, reviewer, caseId, false);
-    const manuals = new ManualService(e.db, e.cfg, e.audit);
-    const profile = await manuals.saveProfile(owner, {
-      name: "Demonstration procedure headings",
-      profile: {
-        mode: "heading",
-        pattern: "^(?<section>\\d+(?:\\.\\d+)*)\\s+(?<title>.+)$",
-      },
-    });
-    await manuals.loadBook(owner, {
-      family: "Demonstration review procedure",
-      title: "Example review procedure — not program policy",
-      edition: "Recording example",
-      effectiveOn: "2026-01-01",
-      profileId: profile.id,
-      text: "100 Review the case record\nExample procedure only, not policy authority. Review the case record and its source documents before making a determination.\n110 Record the evidence\nDocument what was examined. Keep observed evidence distinct from a reviewer conclusion.\n120 Supervisory review\nSend completed work to a different authorized supervisor. Record the reason when returning work for clarification.\n",
-    });
-    // Everything that opens a browser, the app or the database is inside try, so a failure closes them and the test ends.
-    let browser: Browser | undefined;
-    try {
-      const launched = (browser = await chromium.launch(pdfBrowserOptions()));
-      const selected = process.env.QCP_RECORDING_CLIPS?.split(",");
-      const manifest = join(out, "recordings.json");
-      // Re-recording some clips keeps the others already in the manifest; with no manifest yet, it starts one.
-      const clips: Clip[] =
-        selected && existsSync(manifest)
-          ? (JSON.parse(readFileSync(manifest, "utf8")) as { clips: Clip[] })
-              .clips
-          : [];
-      const save = () =>
-        writeFileSync(
-          manifest,
-          JSON.stringify(
-            {
-              scope:
-                "Actual built portal and real Fastify authorization in disposable storage. The overview clip shows full password-and-passkey sign-in; the remaining clips sign in off-camera through the same real authentication path and start on the signed-in portal. Workspace tours are not proof that every action was completed. Case handoff actions have explicit persisted-state checks.",
-              transport:
-                "In-process Fastify request transport; no production data, TLS or external integration claims.",
-              clips,
-            },
-            null,
-            2,
-          ),
+    await page.waitForTimeout(160);
+    await page.mouse.down();
+    await page.waitForTimeout(90);
+    await page.mouse.up();
+    await page.waitForTimeout(450);
+  };
+  const click = async (target: Locator) => {
+    await reveal(target);
+    await press(target);
+  };
+  return {
+    page,
+    fx,
+    password: fx.password,
+    reveal,
+    click,
+    look: async (target) => {
+      await reveal(target);
+      const box = await target.boundingBox();
+      assert.ok(box, "The element to look at is on the page.");
+      await outline(page, box);
+      camera(around(box, LOOK_WIDTH));
+    },
+    find: async (block, phrase) => {
+      // A script string, because the Node type check has no DOM.
+      const script = `(() => {
+        const words = ${JSON.stringify(phrase)};
+        const node = [...document.querySelectorAll(${JSON.stringify(block)})].find(e => e.textContent.includes(words));
+        const range = document.createRange();
+        const at = node.textContent.indexOf(words);
+        range.setStart(node.firstChild, at);
+        range.setEnd(node.firstChild, at + words.length);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        return range.getBoundingClientRect().top;
+      })()`;
+      await page.locator(block).filter({ hasText: phrase }).waitFor();
+      const top = () => page.evaluate<number>(script);
+      for (let i = 0; i < 200; i++) {
+        const offset = (await top()) - VIEWPORT.height / 3;
+        if (Math.abs(offset) < 40) break;
+        await page.mouse.move(900, 500);
+        await page.mouse.wheel(
+          0,
+          Math.sign(offset) *
+            Math.min(Math.max(200, Math.abs(offset) / 4), Math.abs(offset)),
         );
-      let clientIndex = 1;
-      const emailFor = (role: string) => {
-        const byRole: Record<string, string> = {
-          qc_reviewer: scenario.emails.reviewerOne,
-          qc_supervisor: scenario.emails.supervisor,
-          qc_director: scenario.emails.director,
-          system_admin: adminEmail,
-        };
-        const email = byRole[role];
-        assert.ok(
-          email,
-          `Every recorded clip signs in as a real role, not ${role}.`,
-        );
-        return email;
-      };
-      /** Gives the page a virtual passkey authenticator, the way existing UI tests sign in. */
-      const authenticator = async (context: BrowserContext, page: Page) => {
-        const cdp = await context.newCDPSession(page);
-        await cdp.send("WebAuthn.enable");
-        const { authenticatorId } = await cdp.send(
-          "WebAuthn.addVirtualAuthenticator",
-          {
-            options: {
-              protocol: "ctap2",
-              transport: "internal",
-              hasResidentKey: true,
-              hasUserVerification: true,
-              isUserVerified: true,
-              automaticPresenceSimulation: true,
-            },
-          },
-        );
-        return { cdp, authenticatorId };
-      };
-      /** Each person's passkey, registered once off camera and carried into every recording of that person. */
-      const passkeys = new Map<string, Credential[]>();
-      const keyButton = (page: Page) =>
-        page.getByRole("button", {
-          name: /^Use a (passkey or security key|security key or passkey)$/,
-        });
-      const registerPasskey = async (email: string) => {
-        const context = await launched.newContext({
-          viewport: { width: 1440, height: 900 },
-        });
-        await attachApplication(context, e.app, `192.0.2.${clientIndex++}`);
-        const page = await context.newPage();
-        const { cdp, authenticatorId } = await authenticator(context, page);
-        await page.goto(BASE_URL);
-        await page.getByLabel("Email", { exact: true }).fill(email);
-        await page
-          .getByLabel("Password", { exact: true })
-          .fill(scenario.password);
-        await page
-          .getByRole("button", { name: "Sign in", exact: true })
-          .click();
-        await page
-          .getByRole("button", {
-            name: /^(Register a passkey or security key|Set up a security key or passkey)$/,
-          })
-          .click();
-        await page.waitForFunction(async () => {
-          const response = await fetch("/api/auth/me");
-          const session = (await response.json()) as { stage?: string };
-          return response.ok && session.stage === "full";
-        });
-        const session = await page.evaluate(async () => {
-          const response = await fetch("/api/auth/me");
-          return (await response.json()) as { pages: { key: string }[] };
-        });
-        const { credentials } = await cdp.send("WebAuthn.getCredentials", {
-          authenticatorId,
-        });
-        assert.ok(
-          credentials.length > 0,
-          `A passkey was registered for ${email}`,
-        );
-        passkeys.set(email, credentials);
-        await context.close();
-        return new Set<string>(session.pages.map((entry) => entry.key));
-      };
-      const availablePages = await registerPasskey(ownerEmail);
-      await registerPasskey(scenario.emails.reviewerOne);
-      await registerPasskey(scenario.emails.supervisor);
-      await registerPasskey(scenario.emails.director);
-      await registerPasskey(adminEmail);
-      async function record(
-        id: string,
-        title: string,
-        role: string,
-        opening: { title: string; detail: string } | null,
-        journey: (
-          page: Page,
-          chapter: (
-            title: string,
-            detail: string,
-            hold?: number,
-            action?: () => Promise<void>,
-            shows?: ReturnType<Page["locator"]>,
-          ) => Promise<void>,
-        ) => Promise<void>,
-      ) {
-        if (selected && !selected.includes(id)) return;
-        const email = emailFor(role);
-        const context = await launched.newContext({
-          viewport: { width: 1440, height: 900 },
-          recordVideo: {
-            dir: join(out, "raw"),
-            size: { width: 1440, height: 900 },
-          },
-          reducedMotion: "reduce",
-        });
-        await context.addInitScript(`(() => {
-        const mountCursor = () => {
-          if (document.getElementById('qcp-recording-cursor')) return;
-          const style = document.createElement('style');
-          style.textContent =
-            '#qcp-recording-cursor{position:fixed;left:0;top:0;z-index:2147483647;width:30px;height:38px;pointer-events:none;opacity:.98;transform:translate3d(180px,170px,0);filter:drop-shadow(1px 2px 2px rgb(0 0 0 / 75%));transition:opacity 100ms linear}' +
-            '#qcp-recording-cursor svg{width:100%;height:100%;overflow:visible}' +
-            '#qcp-recording-cursor .qcp-arrow{fill:#fff;stroke:#111827;stroke-width:2.4;stroke-linejoin:round}' +
-            '#qcp-recording-cursor .qcp-click{fill:rgb(255 213 79 / 30%);stroke:#ffd54f;stroke-width:2;opacity:0}' +
-            '#qcp-recording-cursor.qcp-pressed .qcp-click{animation:qcp-click-ring 420ms ease-out}' +
-            '@keyframes qcp-click-ring{from{opacity:.95;r:5px}to{opacity:0;r:19px}}';
-          const cursor = document.createElement('div');
-          cursor.id = 'qcp-recording-cursor';
-          cursor.setAttribute('aria-hidden', 'true');
-          cursor.innerHTML =
-            '<svg viewBox="0 0 32 40" aria-hidden="true">' +
-            '<circle class="qcp-click" cx="13" cy="14" r="5"></circle>' +
-            '<path class="qcp-arrow" d="M3 2v29l8-7 6 12 6-3-6-12 11-1L3 2z"></path>' +
-            '</svg>';
-          (document.body ?? document.documentElement).append(style, cursor);
-          document.addEventListener('mousemove', event => {
-            cursor.style.transform = 'translate3d(' + event.clientX + 'px, ' + event.clientY + 'px, 0)';
-          });
-          document.addEventListener('mousedown', () => {
-            cursor.classList.remove('qcp-pressed');
-            void cursor.offsetWidth;
-            cursor.classList.add('qcp-pressed');
-          });
-          document.addEventListener('mouseup', () => {
-            window.setTimeout(
-              () => cursor.classList.remove('qcp-pressed'),
-              430,
-            );
-          });
-        };
-        if (document.documentElement) mountCursor();
-        else
-          document.addEventListener('DOMContentLoaded', mountCursor, {
-            once: true,
-          });
-      })();`);
-        await attachApplication(context, e.app, `192.0.2.${clientIndex++}`);
-        const page = await context.newPage();
-        const opened = Date.now();
-        const { cdp, authenticatorId } = await authenticator(context, page);
-        for (const credential of passkeys.get(email) ?? [])
-          await cdp.send("WebAuthn.addCredential", {
-            authenticatorId,
-            credential,
-          });
-        await page.goto(BASE_URL);
-        const emailBox = page.getByLabel("Email", { exact: true });
-        await emailBox.waitFor();
-        // Let the first visible screen paint before the clip starts, so the video has no blank first frame.
-        await page.waitForTimeout(300);
-        let started = Date.now();
-        const clip: Clip = {
-          id,
-          title,
-          role,
-          source: await page.video()!.path(),
-          chapters: [],
-          errors: [],
-          duration: 0,
-          lead: (started - opened) / 1000,
-          recordedFrom: execFileSync("git", ["rev-parse", "HEAD"])
-            .toString()
-            .trim(),
-        };
-        const previousIndex = clips.findIndex((prior) => prior.id === id);
-        if (previousIndex >= 0) clips.splice(previousIndex, 1, clip);
-        else clips.push(clip);
-        page.on("pageerror", (error) => clip.errors.push(error.message));
-        const poster = () =>
-          page.screenshot({
-            path: join(out, `${id}-${clip.chapters.length}.jpg`),
-            type: "jpeg",
-            quality: 80,
-          });
-        // A caption shows when its screen has settled and stays for `hold`. An `action`, such as scrolling or typing,
-        // runs while the caption shows, and a caption longer than `hold` stays until the action ends. No caption covers a click.
-        const chapter = async (
-          heading: string,
-          detail: string,
-          hold = HOLD,
-          action?: () => Promise<void>,
-          shows?: ReturnType<Page["locator"]>,
-        ) => {
-          await page.waitForTimeout(SETTLE);
-          // A caption never starts over a page that is still loading: wait for the loading text to go, and fail if it stays.
-          await page
-            .getByText("Loading...", { exact: true })
-            .first()
-            .waitFor({ state: "hidden", timeout: 20_000 });
-          // The narration only describes what is on screen: scroll until the named element is fully visible first.
-          // With an action, the element may appear only after it, so the scroll waits for the action.
-          if (shows && !action) await bringIntoView(page, shows);
-          assert.doesNotMatch(
-            await page.locator("body").innerText(),
-            /maryland/i,
-            "No recorded screen names Maryland.",
-          );
-          const at = (Date.now() - started) / MS_PER_SECOND;
-          const entry: Chapter = {
-            at,
-            until: at + hold / MS_PER_SECOND,
-            title: heading,
-            detail,
-          };
-          clip.chapters.push(entry);
-          await poster();
-          if (action) {
-            await action();
-            if (shows) await bringIntoView(page, shows);
-            entry.until = Math.max(
-              entry.until ?? 0,
-              (Date.now() - started) / MS_PER_SECOND,
-            );
-          }
-          const remaining =
-            started + (entry.until ?? 0) * MS_PER_SECOND - Date.now();
-          if (remaining > 0) await page.waitForTimeout(remaining);
-        };
-        try {
-          if (opening) {
-            await humanClick(page, emailBox);
-            await page.keyboard.type(email, { delay: 35 });
-            await humanClick(
-              page,
-              page.getByLabel("Password", { exact: true }),
-            );
-            await page.keyboard.type(scenario.password, { delay: 35 });
-            await humanClick(
-              page,
-              page.getByRole("button", { name: "Sign in", exact: true }),
-            );
-            await keyButton(page).waitFor();
-            await page.waitForTimeout(1200);
-            await humanClick(page, keyButton(page));
-            await page
-              .getByRole("navigation", { name: "Main", exact: true })
-              .waitFor();
-            // The sign-in caption runs from the first frame until the signed-in screen appears, so it never sits over the home page.
-            clip.chapters.push({
-              at: 0,
-              until: (Date.now() - started) / MS_PER_SECOND,
-              title: opening.title,
-              detail: opening.detail,
-            });
-            await poster();
-          } else {
-            await emailBox.fill(email);
-            await page
-              .getByLabel("Password", { exact: true })
-              .fill(scenario.password);
-            await page
-              .getByRole("button", { name: "Sign in", exact: true })
-              .click();
-            await keyButton(page).waitFor();
-            await keyButton(page).click();
-            await page
-              .getByRole("navigation", { name: "Main", exact: true })
-              .waitFor();
-            await page
-              .getByText("Loading...", { exact: true })
-              .first()
-              .waitFor({ state: "hidden", timeout: 20_000 });
-            await page.waitForTimeout(300);
-            started = Date.now();
-            clip.lead = (started - opened) / 1000;
-          }
-          await journey(page, chapter);
-          // The passkey's signature count rises with each use; carry the new count into the next recording.
-          const { credentials } = await cdp.send("WebAuthn.getCredentials", {
-            authenticatorId,
-          });
-          passkeys.set(email, credentials);
-        } finally {
-          clip.duration = (Date.now() - started) / 1000;
-          await context.close();
-          save();
-        }
-        assert.deepEqual(clip.errors, [], `${title}: browser errors`);
-        console.log(`Recorded ${id}: ${Math.round(clip.duration)} seconds`);
+        await page.waitForTimeout(60);
       }
-      async function humanClick(
-        page: Page,
-        target: ReturnType<Page["locator"]>,
-      ) {
-        await target.scrollIntoViewIfNeeded();
-        const box = await target.boundingBox();
-        assert.ok(box, "The recording cursor target is visible.");
-        const x = box.x + box.width * 0.46;
-        const y = box.y + box.height * 0.56;
-        await page.mouse.move(x, y, { steps: 24 });
-        await page.waitForTimeout(180);
-        await page.mouse.down();
-        await page.waitForTimeout(90);
-        await page.mouse.up();
-        await page.waitForTimeout(650);
-      }
-      const scrollMetrics = (page: Page) =>
-        page.evaluate<number[]>(`(() => {
-        const root = document.scrollingElement;
-        return [
-          root?.scrollTop ?? 0,
-          ...Array.from(document.querySelectorAll('*'))
-            .filter(element => element instanceof HTMLElement)
-            .filter(
-              element =>
-                element.clientHeight > 0 &&
-                element.scrollHeight > element.clientHeight + 24,
-            )
-            .map(element => element.scrollTop),
-        ];
-      })()`);
-      const scrollPage = async (page: Page, distance: number) => {
-        await page.mouse.move(1080, 760, { steps: 20 });
-        await page.waitForTimeout(180);
-        const before = await scrollMetrics(page);
-        await page.mouse.wheel(0, distance);
-        await page.waitForTimeout(700);
-        const after = await scrollMetrics(page);
-        assert.ok(
-          after.some(
-            (value, index) => Math.abs(value - (before[index] ?? 0)) > 10,
-          ),
-          "A real mouse-wheel gesture scrolls the application content.",
-        );
-      };
-      const visit = async (page: Page, route: string) => {
-        const nav = page.getByRole("navigation", { name: "Main", exact: true });
-        if (!(await nav.count())) {
-          await page.goto(BASE_URL);
-          await nav.waitFor();
-        }
-        const match = /^case\/([^?]+)(?:\?tab=(.+))?$/.exec(route);
-        if (match) {
-          await visit(page, "cases");
-          const caseLink = page.locator(`a[href="#/case/${match[1]}"]`).first();
-          await humanClick(page, caseLink);
-          await page
-            .getByRole("tab", { name: "Overview", exact: true })
-            .waitFor();
-          const tab = match[2];
-          if (tab === "comp")
-            await humanClick(
-              page,
-              page.getByRole("tab", { name: "Computation", exact: true }),
-            );
-          else if (tab === "field")
-            await humanClick(
-              page,
-              page.getByRole("tab", {
-                name: "Field investigation",
-                exact: true,
-              }),
-            );
-          return;
-        }
-        const key = route.split("/").filter(Boolean).join("/");
-        const destination = PAGES.find((candidate) => candidate.key === key);
-        assert.ok(
-          destination,
-          `A registered page supplies the menu entry for "${key}".`,
-        );
-        // A collapsed group's links exist but are absent from the accessibility tree.
-        // The route also stays stable when an unread/work-count badge changes its name.
-        const link = nav.locator(`a[href="#/${destination.key}"]`).first();
-        if (!(await link.isVisible())) {
-          const disclosure = link
-            .locator("xpath=ancestor::section[1]")
-            .getByRole("button")
-            .first();
-          assert.equal(
-            await disclosure.count(),
-            1,
-            `The hidden ${destination.label} link belongs to a menu group.`,
-          );
-          if ((await disclosure.getAttribute("aria-expanded")) !== "true")
-            await humanClick(page, disclosure);
-        }
-        await humanClick(page, link);
-        await page.waitForTimeout(350);
-      };
-      /** Scrolls with the mouse wheel until the element sits fully on screen, so a caption never describes something below the fold. */
-      async function bringIntoView(
-        page: Page,
-        target: ReturnType<Page["locator"]>,
-      ) {
-        for (let step = 0; step < 14; step++) {
-          const box = await target.boundingBox();
-          assert.ok(box, "The captioned element is on the page.");
-          const bottom = box.y + Math.min(box.height, 700);
-          if (box.y >= 60 && bottom <= 880) return;
-          await scrollPage(page, box.y < 60 ? -400 : 400);
-        }
-        assert.fail("The captioned element never came fully into view.");
-      }
-      const heading = (page: Page) =>
-        page.locator("main h1, main h2, h1").first();
-      /** One step of a person's story: the page they open, what they need, and what the screen shows. */
-      interface Beat {
-        key: string;
-        title: string;
-        detail: string;
-      }
-      const toured = new Set<string>();
-      const tell = async (
-        page: Page,
-        chapter: Parameters<Parameters<typeof record>[4]>[1],
-        beats: Beat[],
-      ) => {
-        for (const beat of beats) {
-          // A page missing from this role's menu is not part of its story, so the beat is skipped, not faked.
-          const nav = page.getByRole("navigation", {
-            name: "Main",
-            exact: true,
-          });
-          if ((await nav.locator(`a[href="#/${beat.key}"]`).count()) === 0)
-            continue;
-          toured.add(beat.key);
-          await visit(page, beat.key);
-          await chapter(
-            beat.title,
-            beat.detail,
-            HOLD,
-            undefined,
-            heading(page),
-          );
-        }
-      };
-      await record(
-        "01-overview",
-        "A QC director starts the week",
-        "qc_director",
-        {
-          title: "A quality control director signs in",
-          detail:
-            "A password first, then a passkey kept on the director's own device.",
-        },
-        async (page, chapter) => {
-          await chapter(
-            "The home page says what needs attention first",
-            "Quality control (QC) checks that SNAP payments were right.",
-            HOLD,
-            undefined,
-            heading(page),
-          );
-          await tell(page, chapter, [
-            {
-              key: "qc",
-              title: "Is the review work on track?",
-              detail:
-                "Progress, cases near their deadline and where errors occur.",
-            },
-            {
-              key: "cases",
-              title: "Which cases are closest to due?",
-              detail:
-                "Each case shows its stage, its reviewer and the days left.",
-            },
-          ]);
-          await chapter(
-            "Open one case",
-            "Its review steps and eligibility calculation sit side by side.",
-            HOLD,
-            async () => {
-              await visit(page, `case/${caseId}?tab=comp`);
-            },
-            page.getByRole("tab", { name: "Computation", exact: true }),
-          );
-          await tell(page, chapter, [
-            {
-              key: "transmittal",
-              title: "What goes to the federal government?",
-              detail: "Only cleared cases go into the federal upload file.",
-            },
-            {
-              key: "audit",
-              title: "Every step leaves a record",
-              detail:
-                "Each entry links to the one before it, so a change would show.",
-            },
-          ]);
-        },
+      const at = await top();
+      assert.ok(
+        at > 0 && at < VIEWPORT.height - 40,
+        `"${phrase}" is on screen`,
       );
-      await record(
-        "02-reviewer-submission",
-        "A reviewer finishes a case and sends it on",
-        "qc_reviewer",
-        null,
-        async (page, chapter) => {
-          await chapter(
-            "Start from the home page",
-            "The next step and the open cases are listed here.",
-          );
-          await chapter(
-            "Open an assigned case",
-            "The case opens from the case list, on its calculation tab.",
-            HOLD,
-            async () => {
-              await visit(page, `case/${caseId}?tab=comp`);
-            },
-          );
-          await humanClick(
-            page,
-            page.getByRole("tab", { name: "Narrative", exact: true }),
-          );
-          await chapter(
-            "Open the narrative",
-            "The reviewer explains the evidence and the result.",
-          );
-          const narrative =
-            "The household record and its source documents were checked. Verified income and the budget calculation match, so the case goes to supervisory review.";
-          await chapter(
-            "Write the narrative",
-            "It saves when the reviewer leaves the box.",
-            HOLD,
-            async () => {
-              await humanClick(
-                page,
-                page.getByRole("textbox", {
-                  name: "Case narrative",
-                  exact: true,
-                }),
-              );
-              // The box can hold earlier text; select it so the typed narrative replaces it instead of landing inside it.
-              await page.keyboard.press("ControlOrMeta+A");
-              await page.keyboard.type(narrative, { delay: 12 });
-              await humanClick(
-                page,
-                page.getByRole("textbox", {
-                  name: "Worksheet narrative",
-                  exact: true,
-                }),
-              );
-              await page.waitForTimeout(1200);
-              assert.equal(
-                (await e.svc.get(reviewer, caseId)).data.narrE,
-                narrative,
-              );
-            },
-          );
-          const response = page.waitForResponse(
-            (r) =>
-              r.request().method() === "POST" &&
-              new URL(r.url()).pathname === `/api/cases/${caseId}/advance`,
-          );
-          await humanClick(
-            page,
-            page.getByRole("button", { name: /^Send to / }),
-          );
-          assert.equal((await response).status(), 200);
-          assert.equal(
-            (await e.svc.get(reviewer, caseId)).summary.stageName,
-            "Supervisory review",
-          );
-          await chapter(
-            "Send the case to a supervisor",
-            "No one can change the case until a supervisor clears or returns it.",
-            5000,
-          );
-        },
-      );
-      await record(
-        "03-supervisory-clearance",
-        "A supervisor clears a reviewer's case",
-        "qc_supervisor",
-        null,
-        async (page, chapter) => {
-          await visit(page, "review");
-          await chapter(
-            "Open the supervisory review queue",
-            "A reviewer's case waits here.",
-          );
-          await humanClick(
-            page,
-            page
-              .getByRole("button", { name: "Review case", exact: true })
-              .first(),
-          );
-          await chapter(
-            "Open the case",
-            "The supervisor can clear it or return it with a reason.",
-          );
-          const response = page.waitForResponse(
-            (r) =>
-              r.request().method() === "POST" &&
-              new URL(r.url()).pathname === `/api/cases/${caseId}/clearance`,
-          );
-          await humanClick(
-            page,
-            page.getByRole("button", { name: "Clear the case", exact: true }),
-          );
-          assert.equal((await response).status(), 200);
-          const frozen = (
-            await e.db.query<{ frozen_by: string }>(
-              "SELECT frozen_by FROM case_results WHERE case_id=$1",
-              [caseId],
-            )
-          ).rows;
-          assert.equal(frozen[0]?.frozen_by, supervisor.id);
-          await chapter(
-            "Clear the case",
-            "The case is now ready for the federal upload file.",
-            5000,
-          );
-        },
-      );
-      await record(
-        "04-casework",
-        "A supervisor runs the casework day",
-        "qc_supervisor",
-        null,
-        async (page, chapter) => {
-          await tell(page, chapter, [
-            {
-              key: "cases",
-              title: "Which reviews need a supervisor today?",
-              detail: "Find a review, check its due date and open the case.",
-            },
-            {
-              key: "board",
-              title: "See every open case by stage",
-              detail: "Move a case on when its work is done.",
-            },
-            {
-              key: "pre-approval",
-              title: "Check the risky parts before approval",
-              detail: "Wages or shelter costs may need a second look.",
-            },
-            {
-              key: "letters",
-              title: "Approve the letters households receive",
-              detail: "A supervisor approves each template before use.",
-            },
-            {
-              key: "mailroom",
-              title: "Pass new paper to the right case",
-              detail: "Scans arrive sorted by how urgent they are.",
-            },
-            {
-              key: "disputes",
-              title: "Answer a disagreement about a finding",
-              detail:
-                "The Regional Office can disagree. The record shows each step.",
-            },
-          ]);
-        },
-      );
-      await record(
-        "05-policy",
-        "A reviewer checks policy before deciding",
-        "qc_reviewer",
-        null,
-        async (page, chapter) => {
-          await tell(page, chapter, [
-            {
-              key: "manual",
-              title: "Unsure of a rule? Look it up first",
-              detail: "Ask about policy or open the policy reader.",
-            },
-            {
-              key: "training",
-              title: "Practice before the next case",
-              detail: "Short lessons on reviewing cases correctly.",
-            },
-            {
-              key: "how-it-works",
-              title: "Know who decides what",
-              detail: "Each duty is tied to the public rule behind it.",
-            },
-          ]);
-        },
-      );
-      await record(
-        "06-quality",
-        "A director checks that reviews are accurate",
-        "qc_director",
-        null,
-        async (page, chapter) => {
-          await tell(page, chapter, [
-            {
-              key: "qa-flagged",
-              title: "Which cases are likely to have an error?",
-              detail: "They are listed before quality control reviews them.",
-            },
-            {
-              key: "qa-reviews",
-              title: "Check work outside the sample",
-              detail:
-                "Quality assurance (QA) reviews cases the sample did not pick.",
-            },
-            {
-              key: "qa-audits",
-              title: "Check finished reviews a second time",
-              detail: "Each audit gets a score.",
-            },
-            {
-              key: "qa-follow-up",
-              title: "Who must fix each error?",
-              detail: "Follow-up shows the owner and how often it happens.",
-            },
-            {
-              key: "corrective-actions",
-              title: "Turn results into a plan",
-              detail:
-                "Plans come from final results. They cannot change a finding.",
-            },
-          ]);
-        },
-      );
-      await record(
-        "07-performance",
-        "A director prepares the monthly report",
-        "qc_director",
-        null,
-        async (page, chapter) => {
-          await tell(page, chapter, [
-            {
-              key: "qc",
-              title: "Start with progress",
-              detail:
-                "See reviews done, cases near deadline and where errors occur.",
-            },
-            {
-              key: "timeliness",
-              title: "Is every case on time?",
-              detail: "Each case is due 115 days after its sample month ends.",
-            },
-            {
-              key: "payment-error-rate",
-              title: "What is the error rate?",
-              detail: "The rate comes from this jurisdiction's own sample.",
-            },
-            {
-              key: "results",
-              title: "Read the results",
-              detail: "Results appear here after the first review is cleared.",
-            },
-            {
-              key: "unit-workload",
-              title: "Check workload fairly",
-              detail:
-                "It shows workload only, so no one is rewarded for finding fewer errors.",
-            },
-            {
-              key: "transmittal",
-              title: "Send the file",
-              detail:
-                "Build the file of cleared cases for the federal QC system.",
-            },
-          ]);
-        },
-      );
-      await record(
-        "08-administration",
-        "A new system administrator's first day",
-        "system_admin",
-        null,
-        async (page, chapter) => {
-          await tell(page, chapter, [
-            {
-              key: "configuration",
-              title: "Set the choices before go-live",
-              detail: "Each agency decides how its own review works.",
-            },
-            {
-              key: "accounts",
-              title: "Create accounts and give roles",
-              detail: "Administrators manage accounts. They cannot open cases.",
-            },
-            {
-              key: "access",
-              title: "See what each role may do",
-              detail: "Every change shows who signed it off.",
-            },
-            {
-              key: "audit",
-              title: "Read the activity record",
-              detail: "Staff can add entries but never change or delete them.",
-            },
-            {
-              key: "security-notices",
-              title: "Watch for unusual use",
-              detail:
-                "Account changes and unusual use of admin accounts show here.",
-            },
-            {
-              key: "ops",
-              title: "Check the system is healthy",
-              detail: "Checks are measured against the agency's own targets.",
-            },
-          ]);
-        },
-      );
-      await record(
-        "09-integrations-ai",
-        "A director checks connections and AI governance",
-        "qc_director",
-        null,
-        async (page, chapter) => {
-          await tell(page, chapter, [
-            {
-              key: "second-look",
-              title: "Which cases get a second look?",
-              detail:
-                "Rules flag sampled cases, beside a random comparison group.",
-            },
-            {
-              key: "ai-governance",
-              title: "Who decided about each AI use?",
-              detail:
-                "A working record of each use, its evidence and the human decision.",
-            },
-            {
-              key: "alerts",
-              title: "Which alerts did the rules raise?",
-              detail: "Reminders from the alert rules the agency sets up.",
-            },
-          ]);
-        },
-      );
-      await record(
-        "10-reviewer-work-queue",
-        "A reviewer works through assigned cases",
-        "qc_reviewer",
-        null,
-        async (page, chapter) => {
-          await visit(page, "my-tasks");
-          await chapter(
-            "Start with assigned work",
-            "A quality control (QC) reviewer's tasks, each with its next step and due date.",
-          );
-          await chapter(
-            "Open the field investigation",
-            "Review tasks and the contact log for the case.",
-            HOLD,
-            async () => {
-              await visit(page, `case/${scenario.caseIds[2]}?tab=field`);
-              await page
-                .getByRole("tab", { name: "Field investigation", exact: true })
-                .scrollIntoViewIfNeeded();
-            },
-          );
-          await humanClick(
-            page,
-            page.getByRole("tab", { name: "Computation", exact: true }),
-          );
-          await page
-            .getByRole("tab", { name: "Computation", exact: true })
-            .scrollIntoViewIfNeeded();
-          await page.mouse.wheel(0, 350);
-          await chapter(
-            "Compare the agency and QC figures",
-            "The agency's figures sit beside the reviewer's own.",
-          );
-          await humanClick(
-            page,
-            page.getByRole("tab", {
-              name: "Documents and income",
-              exact: true,
-            }),
-          );
-          await chapter(
-            "Add evidence to the case",
-            "Upload a document and link it to a checklist item.",
-            5000,
-          );
-        },
-      );
-      await record(
-        "11-policy-reader",
-        "A reviewer reads the policy behind a rule",
-        "qc_reviewer",
-        null,
-        async (page, chapter) => {
-          await visit(page, "manual");
-          await chapter(
-            "A reviewer needs the wording of a rule",
-            "Ask about policy, or open the policy reader.",
-            HOLD,
-            undefined,
-            heading(page),
-          );
-          const reader = page.getByRole("button", {
-            name: "Open policy reader",
-            exact: true,
-          });
-          await humanClick(page, reader);
-          await chapter(
-            "Read the source itself",
-            "Each rule stays linked to the manual section it came from.",
-            5000,
-            undefined,
-            heading(page),
-          );
-        },
-      );
-      const covered = new Set(toured);
-      covered.add("");
-      covered.add("case");
-      covered.add("my-tasks");
-      covered.add("review");
-      const missing = PAGES.filter((p) => !covered.has(p.key)).map(
-        (p) => p.key,
-      );
-      writeFileSync(
-        join(out, "coverage.json"),
-        JSON.stringify(
-          {
-            screenTours: [...covered].filter((key) => availablePages.has(key)),
-            disabledInRecordingDeployment: [...covered].filter(
-              (key) => !availablePages.has(key),
-            ),
-            notRecorded: missing,
-            completedBrowserActions: [
-              "reviewer narrative persisted",
-              "reviewer submission persisted",
-              "different supervisor clearance persisted",
-            ],
-            notClaimed: [
-              "all role permissions verified",
-              "all workflows completed",
-              "live LLM answer",
-              "external filing transmission",
-              "production deployment",
-            ],
-            roles: Object.entries(e.cfg.roles).map(([id, role]) => ({
-              id,
-              kind: role.kind,
-            })),
-          },
-          null,
-          2,
+      // The column of text that holds the phrase, so no line is cut at either side.
+      const column = await page
+        .locator(block)
+        .filter({ hasText: phrase })
+        .first()
+        .boundingBox();
+      assert.ok(column, "The text column is on the page.");
+      camera(
+        around(
+          { x: column.x, y: at - 20, width: column.width, height: 120 },
+          LOOK_WIDTH,
         ),
       );
-    } finally {
-      await browser?.close();
-      await e.app.close();
-      await e.db.close();
+    },
+    type: async (target, text) => {
+      await click(target);
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type(text, { delay: 32 });
+    },
+    menu: async (key) => {
+      const nav = page.getByRole("navigation", { name: "Main", exact: true });
+      const link = nav.locator(`a[href="#/${key}"]`).first();
+      if (!(await link.isVisible()))
+        await press(
+          link
+            .locator("xpath=ancestor::section[1]")
+            .getByRole("button")
+            .first(),
+        );
+      // The side menu scrolls on its own.
+      await link.scrollIntoViewIfNeeded();
+      await press(link);
+      await loaded(page);
+    },
+  };
+}
+
+interface Chapter {
+  at: number;
+  until: number;
+  title: string;
+  detail: string;
+  audio: string;
+}
+
+async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
+  const [why, ...lines] = voice;
+  const gain = lines.pop()!;
+  const fx = await recordingFixture();
+  try {
+    await clip.prepare?.(fx);
+    const email = emailOf(clip.person);
+    let address = 1;
+    let loading = false;
+    // A frame can arrive before the page reports loading, so the spans are applied again afterwards.
+    const spans: { from: number; to: number }[] = [];
+    const open = async (capture: boolean) => {
+      const context = await browser.newContext({
+        viewport: VIEWPORT,
+        deviceScaleFactor: SCALE,
+        reducedMotion: "reduce",
+      });
+      if (capture) {
+        // A screen that is still loading is left out of the video: the last full screen stays up.
+        await context.exposeFunction(
+          "qcpLoading",
+          (now: boolean, at: number) => {
+            loading = now;
+            if (now) spans.push({ from: at, to: Infinity });
+            else if (spans.length) spans.at(-1)!.to = at + 150;
+          },
+        );
+        await context.addInitScript(LOADING);
+        await context.addInitScript(CURSOR);
+      }
+      await attachApplication(context, fx.e.app, `192.0.2.${address++}`);
+      const page = await context.newPage();
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("WebAuthn.enable");
+      const { authenticatorId } = await cdp.send(
+        "WebAuthn.addVirtualAuthenticator",
+        {
+          options: {
+            protocol: "ctap2",
+            transport: "internal",
+            hasResidentKey: true,
+            hasUserVerification: true,
+            isUserVerified: true,
+            automaticPresenceSimulation: true,
+          },
+        },
+      );
+      return { context, page, cdp, authenticatorId };
+    };
+    const signIn = async (page: Page, second: RegExp, as = email) => {
+      await page.goto(BASE_URL);
+      await page.getByLabel("Email", { exact: true }).fill(as);
+      await page.getByLabel("Password", { exact: true }).fill(fx.password);
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page.getByRole("button", { name: second }).click();
+      await page
+        .getByRole("navigation", { name: "Main", exact: true })
+        .waitFor();
+    };
+    // Off camera: register the second sign-in step of anyone else the clip lists as set up.
+    for (const who of clip.registered ?? []) {
+      const other = await open(false);
+      await signIn(other.page, REGISTER, emailOf(who));
+      await other.context.unrouteAll({ behavior: "ignoreErrors" });
+      await other.context.close();
     }
-  },
-);
+    // Off camera: register the person's passkey once.
+    const setup = await open(false);
+    await signIn(setup.page, REGISTER);
+    const { credentials } = await setup.cdp.send("WebAuthn.getCredentials", {
+      authenticatorId: setup.authenticatorId,
+    });
+    assert.ok(credentials.length, `A passkey was registered for ${email}`);
+    await setup.context.unrouteAll({ behavior: "ignoreErrors" });
+    await setup.context.close();
+
+    const { context, page, cdp, authenticatorId } = await open(true);
+    for (const credential of credentials)
+      await cdp.send("WebAuthn.addCredential", { authenticatorId, credential });
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    if (clip.fromSignIn) {
+      await page.goto(BASE_URL);
+      await page.getByLabel("Email", { exact: true }).waitFor();
+    } else
+      await signIn(
+        page,
+        /^Use a (passkey or security key|security key or passkey)$/,
+      );
+    await loaded(page);
+    await page.waitForTimeout(800);
+
+    const frames = join(out, "raw", clip.id);
+    rmSync(frames, { recursive: true, force: true });
+    mkdirSync(frames, { recursive: true });
+    const taken: { file: string; time: number }[] = [];
+    let started = 0;
+    await page.screencast.start({
+      size: FRAME,
+      quality: 95,
+      onFrame: ({ data, timestamp }) => {
+        if (loading) return;
+        // When the browser drew the frame. A large frame can arrive well after that.
+        const time = timestamp;
+        assert.ok(Math.abs(Date.now() - time) < 60_000, "A frame time in ms.");
+        started ||= time;
+        const file = `${String(taken.length).padStart(6, "0")}.jpg`;
+        writeFileSync(join(frames, file), data);
+        taken.push({ file, time });
+      },
+    });
+    // A first paint produces the first frame on a still page.
+    await page.mouse.move(640, 420);
+    await page.waitForTimeout(600);
+    assert.ok(started, "The screen capture started.");
+
+    const chapters: Chapter[] = [];
+    const elapsed = () => (Date.now() - started) / 1000;
+    const views: View[] = [];
+    const camera: Camera = (view) => {
+      const last = views.at(-1);
+      const same =
+        last &&
+        Math.abs(last.x - view.x) < 40 &&
+        Math.abs(last.y - view.y) < 30 &&
+        Math.abs(last.w - view.w) < 80;
+      if (!same) views.push({ at: elapsed(), ...view });
+    };
+    camera({
+      x: 0,
+      y: (VIEWPORT.height - VIEWPORT.width * SHAPE) / 2,
+      w: VIEWPORT.width,
+    });
+    const tools = scene(page, fx, camera);
+    const caption = async (step: Step, line: Narration) => {
+      await step.before?.(tools);
+      await loaded(page);
+      // Frames drawn while the page was loading were left out, so draw the loaded screen again.
+      await page.waitForTimeout(250);
+      await page.evaluate(REPAINT);
+      const subject = step.shows?.(page);
+      if (subject) await tools.reveal(subject);
+      await page.waitForTimeout(500);
+      if (subject)
+        assert.ok(
+          await inView(subject),
+          `${step.title}: its subject is on screen`,
+        );
+      assert.doesNotMatch(
+        await page.locator("body").innerText(),
+        /maryland/i,
+        "No recorded screen names Maryland.",
+      );
+      const at = elapsed();
+      await step.during?.(tools);
+      // With nothing to do, the picture moves in on what the caption is about.
+      if (!step.during && subject) {
+        await page.waitForTimeout(900);
+        await tools.look(subject);
+      }
+      const hold = Math.max(
+        SHORTEST_CAPTION,
+        line.seconds * 1000 + AFTER_NARRATION,
+      );
+      const left = at * 1000 + hold - elapsed() * 1000;
+      if (left > 0) await page.waitForTimeout(left);
+      chapters.push({
+        at,
+        until: elapsed(),
+        title: step.title,
+        detail: step.detail,
+        audio: line.file,
+      });
+      await outline(page, null);
+    };
+    try {
+      for (const [index, step] of clip.steps.entries())
+        await caption(step, lines[index]);
+    } catch (error) {
+      // The screen at the failed step, so the clip file can be corrected.
+      await page.screenshot({
+        path: join(out, `${clip.id}-failed.png`),
+        fullPage: true,
+      });
+      throw error;
+    }
+    await page.waitForTimeout(800);
+    const duration = elapsed();
+    await page.screencast.stop();
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+    await context.close();
+    assert.deepEqual(errors, [], `${clip.title}: browser errors`);
+
+    const shown = taken.filter(
+      ({ time }) => !spans.some(({ from, to }) => time >= from && time < to),
+    );
+    // Frames arrive only when the screen changes, so each one is held until the next.
+    const list = join(frames, "frames.txt");
+    writeFileSync(
+      list,
+      shown
+        .map(({ file, time }, i) => {
+          const next = shown[i + 1]?.time ?? started + duration * 1000;
+          return `file '${file}'\nduration ${Math.max(next - time, 1) / 1000}\n`;
+        })
+        .join("") + `file '${shown.at(-1)!.file}'\n`,
+    );
+    const source = join(out, "raw", `${clip.id}.mp4`);
+    execFileSync("ffmpeg", [
+      "-y",
+      "-v",
+      "error",
+      "-f",
+      "concat",
+      "-safe",
+      "0",
+      "-i",
+      list,
+      "-vf",
+      "fps=30",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "veryfast",
+      "-crf",
+      "16",
+      "-pix_fmt",
+      "yuv420p",
+      source,
+    ]);
+    rmSync(frames, { recursive: true, force: true });
+    console.log(`Recorded ${clip.id}: ${Math.round(duration)} seconds`);
+    return {
+      id: clip.id,
+      title: clip.title,
+      role: STAFF[clip.person].role,
+      source,
+      why: { text: clip.why, audio: why.file, seconds: why.seconds },
+      gain: { text: clip.gain, audio: gain.file, seconds: gain.seconds },
+      views,
+      chapters,
+      errors,
+      duration,
+      lead: 0,
+      recordedFrom: execFileSync("git", ["rev-parse", "HEAD"])
+        .toString()
+        .trim(),
+    };
+  } finally {
+    await fx.e.app.close();
+    await fx.e.db.close();
+  }
+}
+
+test("record the platform walkthroughs", { timeout: 1_800_000 }, async () => {
+  for (const key of [
+    "DATABASE_URL",
+    "DATABASE_URL_DIRECT",
+    "TEST_DATABASE_URL",
+    "TEST_DATABASE_URL_DIRECT",
+  ])
+    assert.equal(process.env[key], undefined, `Recording refuses ${key}`);
+  mkdirSync(out, { recursive: true });
+  cpSync("generated-artifacts/browser-build", WEB_ROOT, { recursive: true });
+  const selected = process.env.QCP_RECORDING_CLIPS?.split(",");
+  const chosen = CLIPS.filter((c) => !selected || selected.includes(c.id));
+  // Every line is narrated before the browser opens, so each caption's length is known.
+  const lines = chosen.flatMap((c) => [
+    c.why,
+    ...c.steps.map((s) => s.detail),
+    c.gain,
+  ]);
+  const voices = narrate(lines);
+  const manifest = join(out, "recordings.json");
+  // Re-recording some clips keeps the others already in the manifest.
+  const clips =
+    selected && existsSync(manifest)
+      ? (
+          JSON.parse(readFileSync(manifest, "utf8")) as {
+            clips: { id: string }[];
+          }
+        ).clips
+      : [];
+  const options = pdfBrowserOptions();
+  const browser = await chromium.launch({
+    ...options,
+    args: [`--force-device-scale-factor=${SCALE}`],
+  });
+  try {
+    let next = 0;
+    for (const clip of chosen) {
+      const recorded = await record(
+        browser,
+        clip,
+        voices.slice(next, (next += clip.steps.length + 2)),
+      );
+      const at = clips.findIndex((c) => c.id === clip.id);
+      if (at >= 0) clips.splice(at, 1, recorded);
+      else clips.push(recorded);
+      writeFileSync(manifest, JSON.stringify({ clips }, null, 2));
+    }
+  } finally {
+    await browser.close();
+  }
+});

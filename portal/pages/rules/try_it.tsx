@@ -22,6 +22,7 @@ import {
 } from "@/components/app/form";
 import { place, showValue, span, type RuleEvaluation } from "./rule_display";
 import { ApprovalChip } from "./approval_chip";
+import { personApproval } from "../../../server/rules/provenance";
 import { parseFacts } from "./parse_facts";
 
 /** What-if evaluation against the live rules, with the same trace the review screens use. Read-only. */
@@ -157,7 +158,7 @@ export function TryIt({ ids }: { ids: string[] }) {
         )}
         {out && (
           <>
-            {out.trace.some((t) => !t.verifiedBy?.trim()) && (
+            {out.trace.some((t) => !personApproval(t.verifiedBy)) && (
               <Banner tone="warn">
                 Some rules used here have no approver recorded. They are marked
                 below.

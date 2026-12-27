@@ -29,6 +29,7 @@ import {
   recheckTrip,
   ApiError,
   signOut,
+  pageTitle,
 } from "@/lib/api";
 import { StepUpProvider } from "@/lib/hooks";
 import { Auth, signinMessage } from "@/components/app/auth";
@@ -264,13 +265,12 @@ export default function App() {
   useEffect(() => {
     const k = route.split("/").find(Boolean);
     // The page heading names the tab when the page has one (PageHead also sets it once data loads); the route name is the fallback.
-    const brand = S.pub?.brand?.product || "QC Platform";
     const h1 = document.querySelector("#main h1")?.textContent?.trim();
     // Before the heading renders, the menu label from the page registry names the tab, never the route key.
     const menu = S.me?.pages?.find((p) => p.key === (k ?? ""))?.label;
-    document.title = `${h1 || menu || brand} · ${brand}`;
+    document.title = pageTitle(h1 || menu);
     document.getElementById("main")?.focus();
-  }, [route, brandVersion]);
+  }, [route, brandVersion, ready]);
   if (!ready) return <Loading />;
   if (bootErr && policyMissing)
     return (

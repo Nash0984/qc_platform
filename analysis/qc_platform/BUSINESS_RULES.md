@@ -24,20 +24,20 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Error findings and tolerance          | 12    | 9   | 3   | 0   | 10   | 2      | 0   |
 | Reporting to FNA                      | 18    | 12  | 6   | 0   | 6    | 0      | 12  |
 | Corrective action                     | 16    | 4   | 10  | 2   | 8    | 1      | 7   |
-| Liability and cost share              | 42    | 38  | 4   | 0   | 5    | 0      | 37  |
+| Liability and cost share              | 40    | 36  | 4   | 0   | 6    | 0      | 34  |
 | Arbitration and federal re-review     | 15    | 10  | 5   | 0   | 8    | 0      | 7   |
 | Error prediction guardrails           | 9     | 8   | 1   | 0   | 9    | 0      | 0   |
 | Consent and disclosure of income data | 6     | 6   | 0   | 0   | 1    | 1      | 4   |
 | Outside the requested groups          | 11    | 0   | 0   | 11  | 0    | 0      | 11  |
-| Total                                 | 177   | 123 | 41  | 13  | 85   | 4      | 88  |
+| Total                                 | 175   | 121 | 41  | 13  | 86   | 4      | 85  |
 
 ## P0 rules below High confidence
 
-51 P0 rules are below High. 2 are Medium and 49 are Low.
+48 P0 rules are below High. 2 are Medium and 46 are Low.
 
 - Error findings and tolerance: ERR-07.
 - Reporting to FNA: REP-07, REP-10, REP-11, REP-16, REP-17, REP-18.
-- Liability and cost share: LIA-06, LIA-07, LIA-08, LIA-09, LIA-10, LIA-16, LIA-17, LIA-18, LIA-20, LIA-21, LIA-22, LIA-24, LIA-25, LIA-26, LIA-27, LIA-28, LIA-29, LIA-30, LIA-31, LIA-32, LIA-33, LIA-34, LIA-35, LIA-36, LIA-39, LIA-40, LIA-41, LIA-42, LIA-43, LIA-44, LIA-47, LIA-48, LIA-49, LIA-50.
+- Liability and cost share: LIA-09, LIA-10, LIA-16, LIA-17, LIA-18, LIA-20, LIA-21, LIA-22, LIA-24, LIA-25, LIA-26, LIA-27, LIA-28, LIA-29, LIA-30, LIA-31, LIA-32, LIA-33, LIA-34, LIA-35, LIA-36, LIA-39, LIA-40, LIA-41, LIA-42, LIA-43, LIA-44, LIA-47, LIA-48, LIA-49, LIA-50.
 - Arbitration and federal re-review: ARB-10, ARB-11, ARB-12, ARB-13, ARB-14.
 - Consent and disclosure of income data: CON-01, CON-02, CON-03, CON-04, CON-05.
 
@@ -45,7 +45,7 @@ Values are not repeated here. Each rule names the rule record that holds its val
 
 - Corrective action triggers, 7 CFR 275.16(b): the payment, negative and not-complete trigger records have no code. The plan workflow exists without them.
 - Liability, 7 CFR 275.23(b) to (j): the regressed rate, the completion adjustment, liability amount, good cause, appeals, reinvestment, at-risk payment and interest. All records, no code.
-- Cost share: the year-of-rate elections, the FY2029 and FY2030 delays and the Alaska rule.
+- Cost share: picking the rate of the third preceding fiscal year, and the Alaska rule.
 - Federal re-review subsample, 7 CFR 275.3(d). The bonus awards in 7 CFR 275.24 need no code: P.L. 115-334 section 4013(d) ended them after fiscal year 2017 (OTH-12 to OTH-26).
 - Management evaluation, 7 CFR 275.5 to 275.9 and 275.20.
 - Reporting deadlines and record retention, 7 CFR 275.4 and 275.21(b) to (c), other than the disposition deadline.
@@ -73,7 +73,6 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Duplicate records break the one-source rule. `qc.sample.active.standard` and `qc.sample.active_min` hold the same formula; so do the three other size pairs and the two caseload-growth records. Code reads the tier 2 copies; the tier 0 copies are unread.
 - `qc.disposition_days`: the note says tier 1 and the tier field says 0 (`settings/rules/snap-qc-procedure.json`).
 - `server/domain/deadlines.ts:24` cites the October 2021 Handbook 310; `qc.disposition_days` and `qc.arbitration_days` cite the October 2026 edition.
-- `server/domain/costshare.ts:7` cites "H.R.1 section 10105"; the record cites 7 USC 2013(a)(2)(B) as added by P.L. 119-21. Use the statute cite.
 - The FNS-380-1 code list notes that its OMB approval expired 2026-09-30, with renewal noticed 2026-05-18 and not yet seen approved (`settings/data/fns-380-1-codes.json:2-8`).
 - Characterization tests pin behavior the code calls unverified: `test/findings.test.ts:212-219`. The two in `test/variance.test.ts` were settled by REV-05 on 2026-11-08.
 - JAWN harvest, rejected: the element registry at `fns310PolicyRules.service.ts:62-195` contradicts FNS-380-1. JAWN puts shelter at element 311 and unearned income at 130; FNS-380-1 has 311 as wages and salaries and 130 as citizenship. Its flag classifier (`:233-250`) matches substrings of flag names.
@@ -330,8 +329,9 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given a finding that records the 7 CFR 275.12(d)(2)(vii) exclusion, when the case is checked, then the window ends `qc.variance_exclusion.new_provision_days` days after the required implementation date, or after the State's early start when the agency setting `qcVarianceExclusion.earlyImplementation` records the State's written notice to the FNA Regional Office before it started. Source text: "The exclusion period would be adjusted to begin with this date and end on the 120th day that follows." "Absent such notification, the exclusionary period will commence with the required implementation date."
 - Citation: 7 CFR 275.12(d)(2)(vii)(A) and (D).
 - Source: record `qc.variance_exclusion.new_provision_days` (`settings/rules/snap-qc-procedure.json`); `server/config.ts` `qcVarianceExclusion` (default none); `server/domain/qc_rules.ts` `exclusionTest()`.
-- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-10 and REV-19: (d)(2)(vii) the window starts on the required date and ends on the 120th day after it, read from the day count record" (2025-07-04 plus 120 days is 2025-11-01, the end date both OBBB memos state; a 90-day record moves it) and "(vii)(A) an early start counts only with the agency setting"; `test/config.test.ts` "REV-10: no early start for the 120-day variance exclusion by default".
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-10 and REV-19: (d)(2)(vii) the window starts on the required date and ends on the 120th day after it, read from the day count record" (2025-07-04 plus 120 days is 2025-11-01; a 90-day record moves it) and "(vii)(A) an early start counts only with the agency setting"; `test/config.test.ts` "REV-10: no early start for the 120-day variance exclusion by default".
 - Decided 2026-11-08 (Graham O'Neill): the window starts at the required implementation date the regulation names, not the memo date (the batch C note on New York v. Rollins is not followed); the setting name `qcVarianceExclusion.earlyImplementation`.
+- Decided 2026-12-26 (Graham O'Neill), replacing that for the OBBB changes: the three `snap.qc.obbb_*_misapplication_exclusion_end` records end on 2027-04-02 and do not ask the day the agency put the change in effect (FNA memos of 2026-11-19, after New York v. Rollins). They apply unless that order is overturned on appeal.
 
 ### REV-11 A household terminated for refusing to cooperate with QC and reapplying after this many days from the end of the annual review period is not held ineligible for that refusal
 
@@ -897,12 +897,12 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Source: `server/domain/costshare.ts:31-57`; `server/domain/qc_rules.ts:132-146`; `server/routes/analytics.ts:157-180`; `server/domain/sample_service.ts:494-506`; record `snap.cost_share.tiers` (`settings/rules/snap-qc-liability.json:205`).
 - Test: `test/costshare.test.ts:16-40`, `test/cost_share.verify.test.ts:74`.
 
-### LIA-02 No cost share before FY2028
+### LIA-02 No cost share before FY2030
 
 - Priority P0. Confidence High.
-- Given a date before 2027-10-01, when tiers are asked for, then the platform answers `cost_share_not_in_effect` and names fiscal year 2028.
-- Citation: 7 USC 2013(a)(2)(B)(i).
-- Source: `server/domain/qc_rules.ts:133-146`.
+- Given a date before 2029-10-01, when tiers are asked for, then the platform answers `cost_share_not_in_effect` and names fiscal year 2030.
+- Citation: 7 USC 2013(a)(2)(B)(i), amended by H.R. 11270 section 4102.
+- Source: `server/domain/qc_rules.ts`.
 - Test: `test/costshare.test.ts:40`.
 
 ### LIA-03 Federal share of administrative costs
@@ -932,30 +932,16 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### LIA-06 Which year's error rate sets the share
 
-- Priority P0. Confidence Low.
-- Given FY2028, when the share is set, then the State elects its FY2025 or FY2026 rate. Given FY2029 or later, then the rate of the third preceding fiscal year is used.
-- Citation: 7 USC 2013(a)(2)(B)(ii).
-- Source: `settings/sources/usc-7-2013.txt:88-91`; `server/domain/costshare.ts:13-15` (NOT MODELLED).
-- Test: none.
-- Note: No code. `server/domain/sample_service.ts:485-500` shows a tier beside the same-year rate. SME: should that screen label the fiscal year the tier applies to?
+- Priority P0. Confidence High.
+- Given FY2030 or later, when the share is set, then the rate of the third preceding fiscal year is used. FY2030 uses FY2027.
+- Citation: 7 USC 2013(a)(2)(B)(ii), as amended by H.R. 11270 section 4102.
+- Source: `settings/sources/usc-7-2013.txt`; `server/domain/costshare.ts` (NOT MODELLED).
+- Test: `test/captured_federal_resolutions.test.ts`.
+- Note: The rate screen shows a tier beside the same-year rate.
 
-### LIA-07 Delayed start to FY2029
+### LIA-07 and LIA-08 Delayed start (repealed)
 
-- Priority P0. Confidence Low.
-- Given a State whose FY2025 payment error rate times 1.5 is 20 percent or more, when the share is set, then the cost share starts in FY2029.
-- Citation: 7 USC 2013(a)(2)(B)(iii)(I).
-- Source: `settings/sources/usc-7-2013.txt:92-93`.
-- Test: none.
-- Note: No code. The notes on `snap.cost_share.tiers` list it as not modelled.
-
-### LIA-08 Delayed start to FY2030
-
-- Priority P0. Confidence Low.
-- Given a State whose FY2026 payment error rate times 1.5 is 20 percent or more, when the share is set, then the cost share starts in FY2030.
-- Citation: 7 USC 2013(a)(2)(B)(iii)(II).
-- Source: `settings/sources/usc-7-2013.txt:94-95`.
-- Test: none.
-- Note: No code.
+- H.R. 11270 section 4102, signed December 23, 2026, struck the delays to FY2029 and FY2030.
 
 ### LIA-09 Alaska rule
 
@@ -964,7 +950,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: none found in the stored statute text.
 - Source: `settings/sources/usc-7-2013.txt:70-96`.
 - Test: none.
-- Note: The stored text of 7 USC 2013(a)(2) names no State. SME: which enacted text is the "Alaska rule"? If it is the 1.5 times delay clause, merge it with the two rules above.
+- Note: The stored text of 7 USC 2013(a)(2) names no State. SME: which enacted text is the "Alaska rule"?
 
 ### LIA-10 State must pay at-risk liability within this many days of the final billing or appeal decision
 

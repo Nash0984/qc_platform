@@ -3637,6 +3637,58 @@
         "security": [{ "session": [], "csrf": [] }, { "serviceKey": [] }]
       }
     },
+    "/api/admin/role-changes": {
+      "get": {
+        "operationId": "admin.listRoleChanges",
+        "summary": "List the latest role changes, with who made each one",
+        "tags": ["admin"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "at": {
+                        "type": "string",
+                        "description": "When the roles changed."
+                      },
+                      "account": {
+                        "type": "string",
+                        "description": "Whose roles changed."
+                      },
+                      "by": {
+                        "type": "string",
+                        "description": "Who changed them."
+                      },
+                      "added": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Roles added."
+                      },
+                      "removed": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Roles removed."
+                      }
+                    },
+                    "required": ["at", "account", "by", "added", "removed"],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        },
+        "security": [{ "session": [] }, { "serviceKey": [] }]
+      }
+    },
     "/api/admin/role-grants": {
       "get": {
         "operationId": "admin.listRoleGrants",

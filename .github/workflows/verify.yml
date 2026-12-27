@@ -1,0 +1,207 @@
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+name: verify
+
+# Runs npm run verify on every pull request, split the way scripts/verify.sh allows: one job runs every
+# step but the tests, four jobs each run one part of the tests on Postgres with coverage, and the
+# last job checks the coverage of changed lines. Three more jobs run the browser tests when a change can
+# alter a screen or who may open it. Owner decision 2026-12-25.
+# The repository is private, so runs use the account's included GitHub Actions minutes, about 80 a run.
+# To save them, a draft pull request does not run the checks, and a newer push cancels the older run.
+# Marking a draft ready for review starts them.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          # The cache step runs the runner's own npm in the repository, which devEngines refuses.
+          package-manager-cache: false
+      # Runs outside the repository for the same reason. npm is the one that comes with the pinned Node.
+      - &package-managers
+        name: pnpm at the pinned version
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install -g "pnpm@$(node -p 'require(process.env.GITHUB_WORKSPACE + "/portal/package.json").packageManager.split("@")[1]')"
+      - &packages
+        name: Packages
+        run: |
+          npm ci
+          pnpm --dir portal install --frozen-lockfile
+      - &python-tools
+        name: Python tools (hash-pinned)
+        run: |
+          npm run --silent tools:python
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+      - name: npm run verify -- checks
+        run: npm run verify -- checks
+      # Two tests need a real virus scanner. Its only signature is the harmless EICAR test text, so nothing is downloaded from ClamAV.
+      # This job has no TEST_DATABASE_URL, which both tests require. The count is checked, because a name that matches no test passes.
+      - name: Virus scanner tests on a real ClamAV
+        env:
+          SCANNER: 127.0.0.1:3310
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends clamav-daemon socat
+          sudo systemctl stop clamav-daemon || true
+          signature="$(printf 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE' | od -An -tx1 | tr -d ' \n')"
+          printf 'Eicar-Test:0:*:%s\n' "$signature" | sudo tee /var/lib/clamav/test.ndb >/dev/null
+          printf 'DatabaseDirectory /var/lib/clamav\nTCPSocket 3311\nTCPAddr 127.0.0.1\nUser clamav\n' | sudo tee /etc/clamav/clamd.conf >/dev/null
+          sudo clamd
+          cd "$RUNNER_TEMP"
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1
+          socat "OPENSSL-LISTEN:${SCANNER#*:},bind=${SCANNER%:*},fork,reuseaddr,cert=cert.pem,key=key.pem,verify=0" TCP:127.0.0.1:3311 &
+          cd "$GITHUB_WORKSPACE"
+          export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/cert.pem" QCP_PREVIEW_CLAMAV_URL="tls://$SCANNER" QCP_PREVIEW_CLAMAV_HOST="$SCANNER" QCP_MAILROOM_TEST_APPROVED_TLS_PORT="${SCANNER#*:}"
+          node --import tsx --test --test-reporter=tap --test-name-pattern="(live preview|approved) ClamAV" test/virus_scan.test.ts test/mailroom.test.ts | tee "$RUNNER_TEMP/scanner.tap"
+          grep -qx '# pass 2' "$RUNNER_TEMP/scanner.tap"
+
+  tests:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18-bookworm@sha256:c29f30688a9ad961691bdf0ec1650717cc132a5814619d80f80463d6e4c42e47
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      # Turns on the test that reads scanned mail with the packages installed below.
+      QCP_MAILROOM_TEST_OCR: "1"
+    steps:
+      - *checkout
+      - *node
+      - *package-managers
+      - *packages
+      # test/headers.test.ts runs reuse lint.
+      - *python-tools
+      # test/hosted_postgres_setup.test.ts starts its own server from the runner's Postgres, which comes without pgvector.
+      - name: OCR, PDF and pgvector packages
+        run: |
+          pg_major="$(pg_config --version | grep -oE '[0-9]+' | head -1)"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa "postgresql-${pg_major}-pgvector"
+      - name: Chromium for the letter PDF tests
+        run: npx --no-install playwright-core install --with-deps chromium
+      - name: npm run verify -- tests ${{ matrix.part }}/4
+        run: npm run verify -- tests "${{ matrix.part }}/4" "coverage/part-${{ matrix.part }}.lcov"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-part-${{ matrix.part }}
+          path: coverage/part-${{ matrix.part }}.lcov
+          retention-days: 1
+          if-no-files-found: error
+
+  # The browser tests open the web app in Chromium. They run when a change can alter a screen or who may open it.
+  changes:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      screens: ${{ steps.diff.outputs.screens }}
+    steps:
+      - *checkout
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          files="$(git diff --name-only "$BASE...HEAD")"
+          screens=false
+          if grep -qE '^(portal/|server/policy/|server/domain/page_registry\.ts|settings/policy/|test/.*browser|test/support\.ts|scripts/browser_tests\.sh|\.github/workflows/verify\.yml)' <<<"$files"; then screens=true; fi
+          echo "screens=$screens" | tee -a "$GITHUB_OUTPUT"
+
+  browser:
+    needs: changes
+    if: ${{ needs.changes.outputs.screens == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - *checkout
+      - *node
+      - *package-managers
+      - *packages
+      # The model training test runs the real Python training.
+      - *python-tools
+      - name: OCR and PDF packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa
+      - name: Chromium
+        run: npx --no-install playwright-core install --with-deps chromium
+      # Left out: the video files, because no video check may block a merge, and the two speed tests, because a shared runner's times vary.
+      - name: Browser tests, part ${{ matrix.part }} of 3
+        run: |
+          mapfile -t files < <(find test -maxdepth 1 -name '*.browser.ts' | grep -vE '/(platform_video_[a-z]+|workspace_performance|pdf_preview_performance)\.' | sort)
+          bash scripts/browser_tests.sh "--test-shard=${{ matrix.part }}/3" "${files[@]}"
+
+  # The one check a merge waits for. It runs even when a job before it failed, because GitHub counts
+  # a skipped job as passed, and then fails unless every job passed.
+  # A draft gets another name, because a skipped "verify" would let the draft's commit merge once it is marked ready.
+  verify:
+    name: ${{ github.event.pull_request.draft && 'draft, not checked' || 'verify' }}
+    if: ${{ always() && !github.event.pull_request.draft }}
+    needs: [checks, tests, changes, browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Every job passed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          TESTS: ${{ needs.tests.result }}
+          CHANGES: ${{ needs.changes.result }}
+          BROWSER: ${{ needs.browser.result }}
+          SCREENS: ${{ needs.changes.outputs.screens }}
+        run: |
+          echo "checks: $CHECKS, tests: $TESTS, changes: $CHANGES, browser: $BROWSER"
+          [ "$CHECKS" = success ] && [ "$TESTS" = success ] && [ "$CHANGES" = success ]
+          # Only a change that touches no screen may skip the browser tests.
+          [ "$BROWSER" = success ] || { [ "$BROWSER" = skipped ] && [ "$SCREENS" = false ]; }
+      - *checkout
+      - *node
+      - *package-managers
+      - *python-tools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-part-*
+          path: coverage
+          merge-multiple: true
+      # The same limit as the coverage-check step in scripts/verify.sh. A line counts as covered when any part covers it.
+      - name: Changed-line coverage
+        run: diff-cover coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov coverage/part-4.lcov --compare-branch=origin/main --fail-under=90

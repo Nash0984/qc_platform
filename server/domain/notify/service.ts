@@ -467,7 +467,9 @@ export class NotificationService {
     const currentTime = () =>
       now.getTime() + Math.max(0, Date.now() - startedAt);
     await this.recordAcceptedDeliveries();
-    if (now.getTime() < this.pausedUntil) return out;
+    // With no sender set up, scheduled notices stay queued and nothing is sent.
+    if (!this.cfg.messageProvider || now.getTime() < this.pausedUntil)
+      return out;
     const provider = resolveProvider(this.cfg.messageProvider);
     const due = await q<{
       id: string;

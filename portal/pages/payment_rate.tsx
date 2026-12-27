@@ -132,9 +132,11 @@ interface PaymentRateData {
 }
 
 function WhatIf({ fy }: { fy: string }) {
+  // The year this rate sets the benefit share for: 3 fiscal years later (7 USC 2013(a)(2)(B)(ii)).
+  const paid = String(Number(fy) + 3);
   const [rows, setRows] = useState<Row[]>([
-    blank("Current", String(Number(fy) + 1)),
-    blank("What if", String(Number(fy) + 1)),
+    blank("Current", paid),
+    blank("What if", paid),
   ]);
   const [out, setOut] = useState<Scenarios | null>(null);
   const set = (i: number, k: keyof Row, v: string) =>
@@ -182,7 +184,7 @@ function WhatIf({ fy }: { fy: string }) {
   return (
     <Panel
       title="What-if scenarios"
-      hint="Try a different error rate or caseload. Benefit sharing starts with fiscal year 2028. The jurisdiction pays 75% of administrative costs from fiscal year 2027. Type costs in dollars for the whole year."
+      hint="Try a different error rate or caseload. Benefit sharing starts with fiscal year 2030. Each year uses the error rate from 3 fiscal years before. The jurisdiction pays 75% of administrative costs from fiscal year 2027. Type costs in dollars for the whole year."
       className="mb-4"
     >
       <Form onSubmit={run} check={chk}>
@@ -406,7 +408,7 @@ function ActiveCaseCount({
         <TextField
           id={chk.id("count")}
           label="Active cases that month"
-          hint="The count of active cases the state had that month, as a whole number."
+          hint="The count of active cases the jurisdiction had that month, as a whole number."
           value={count}
           onChange={(e) => setCount(e.target.value)}
           inputMode="numeric"
@@ -438,7 +440,7 @@ const tierText = (t: TierResult) =>
     ? "No rate yet, so no tier applies."
     : !t.inForce
       ? "Cost sharing is not in force this year."
-      : `The jurisdiction pays ${t.sharePct}% of benefit costs (tier ${t.tier}).`;
+      : `A rate at this level means a ${t.sharePct}% share of benefit costs (tier ${t.tier}).`;
 /** Why no rate is shown: the months with no count of active cases, named, or no finished reviews at all. People who manage the sample are pointed to the form below; others are told who to ask. */
 const noRate = (missing: string[], canEnter: boolean) =>
   missing.length
@@ -578,7 +580,7 @@ export default function PaymentRate() {
       {rate.data && (
         <Panel
           title="Cost-share tier"
-          hint="Jurisdiction cost sharing of benefits starts in fiscal year 2028 (P.L. 119-21)."
+          hint="Jurisdiction cost sharing of benefits starts in fiscal year 2030 (October 1, 2029). Each year uses the error rate from 3 fiscal years before."
           className="mb-4"
         >
           {rate.data.costShare.computed?.inForce === false ? (

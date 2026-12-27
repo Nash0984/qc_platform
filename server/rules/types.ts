@@ -125,6 +125,13 @@ export interface RuleRecord {
   floorId?: string;
   /** A parameter that is a federal limit on what a jurisdiction below it may set: `min` means no lower value is allowed (a resource limit a State may not tighten), `max` means no higher value is allowed (a certification period a State may not lengthen). Leave out when the rule above sets a default a State may move either way. `compare` reports a lower rule on the wrong side as a breach. */
   limit?: "min" | "max";
+  /** A court case that could change this rule: the case, where it stands in plain words, the day a person last checked it, and a public page for it. It changes no result. */
+  courtCase?: {
+    name: string;
+    status: string;
+    checkedOn: string;
+    url: string;
+  };
   /** What a person needs to know to read the rule (rounding choice, scope, known limits). */
   notes?: string;
   changedBy?: string;

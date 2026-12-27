@@ -33,7 +33,7 @@ import {
 } from "../server/domain/codes.js";
 
 const BASE = {
-  fiscalYear: 2028,
+  fiscalYear: 2030,
   benefitCosts: 10_000_000_000,
   adminCosts: 2_000_000_000,
 };
@@ -91,11 +91,11 @@ test("X-7.5: scenarios export as a spreadsheet file with dollar values", async (
   );
   assert.equal(
     lines[1],
-    '"Base","2028","9","100000000.00","10","8% to below 10%","10000000.00","20000000.00","75","15000000.00","25000000.00","0.00"',
+    '"Base","2030","9","100000000.00","10","8% to below 10%","10000000.00","20000000.00","75","15000000.00","25000000.00","0.00"',
   );
   assert.equal(
     lines[2],
-    '"Higher rate","2028","11","100000000.00","15","10% or more","15000000.00","20000000.00","75","15000000.00","30000000.00","5000000.00"',
+    '"Higher rate","2030","11","100000000.00","15","10% or more","15000000.00","20000000.00","75","15000000.00","30000000.00","5000000.00"',
   );
   assert.equal(lines.length, 3);
 });
@@ -116,7 +116,7 @@ test("X-7.5: a negative dollar change stays a number the sheet can add up", asyn
 test("X-7.5: text that a sheet would run as a formula still gets a leading apostrophe", () => {
   const row = (name: string): ScenarioResult => ({
     name,
-    fiscalYear: 2028,
+    fiscalYear: 2030,
     perPercent: 9,
     benefitCosts: 0,
     benefitSharePct: 0,
@@ -296,4 +296,38 @@ test("X-8.2: the export takes only an FNS-380-1 item 7 code, and a review that i
   assert.deepEqual(one({ item8: null }), [
     "Review 100001: finding must be 1-4",
   ]);
+});
+
+test("DB-5.1: before October 1, 2029 the answer is that no cost share is in force, not that a rule is missing", async () => {
+  const { e, jar: dir } = await directorEnvironment();
+  // Fiscal year 2029 ends on September 30, 2029, the last day before the State share starts.
+  const one = await e.call(
+    dir,
+    "GET",
+    "/api/cost-share?per=9&benefitCosts=100&fiscalYear=2029",
+  );
+  const many = await e.call(dir, "POST", "/api/cost-share/scenarios", {
+    scenarios: [{ name: "Base", perPercent: 9, ...BASE, fiscalYear: 2029 }],
+  });
+  for (const r of [one, many]) {
+    assert.equal(r.status, 422, JSON.stringify(r.json));
+    const body = r.json as { error: string; message: string };
+    assert.equal(body.error, "cost_share_not_in_effect");
+    assert.match(body.message, /October 1, 2029/);
+  }
+});
+
+test("a person with no analytics access cannot run cost scenarios", async () => {
+  const { e } = await directorEnvironment();
+  const admin = await createTestActor(e, {
+    name: "Test system administrator",
+    roles: ["system_admin"],
+  });
+  const r = await e.call(
+    await admin.signIn(),
+    "POST",
+    "/api/cost-share/scenarios",
+    { scenarios: [{ name: "Base", perPercent: 9, ...BASE }] },
+  );
+  assert.equal(r.status, 403);
 });

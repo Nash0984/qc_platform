@@ -12,7 +12,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { q, type Db } from "../server/db/client.js";
-import { Audit, auditKeyFromEnv } from "../server/audit/chain.js";
+import { Audit, auditKeyFromEnv, hashRecord } from "../server/audit/chain.js";
 import { openTestDb } from "./support.js";
 
 test("two writers appending at once make one intact chain with every entry kept", async () => {
@@ -288,4 +288,30 @@ test("a detail is stored with its keys in UTF-16 code unit order, whatever the h
   );
   assert.equal(row.detail, '{"Zeta":1,"aB":3,"a_b":4,"alpha":2}');
   assert.equal((await a.verify()).ok, true);
+});
+
+test("a forged row with no key after keyed rows is found", async () => {
+  const db = await openTestDb();
+  const a = new Audit(db, "forged", false, undefined, KEY);
+  await a.append({ action: "k.one", outcome: "success" });
+  const prev = (await a.head())!.hash;
+  const ts = new Date().toISOString();
+  const row = {
+    agency: "forged",
+    ts,
+    actor: "",
+    roles: "",
+    action: "k.two",
+    rtype: "",
+    rid: "",
+    outcome: "success",
+    detail: "{}",
+  };
+  await db.query(
+    "INSERT INTO audit_log (agency_id, ts, actor_roles, action, outcome, detail, prev_hash, hash, hash_alg) VALUES ('forged',$1,'','k.two','success','{}',$2,$3,'sha256')",
+    [ts, prev, hashRecord(prev, row)],
+  );
+  const v = await a.verify();
+  assert.equal(v.ok, false);
+  assert.equal(v.reason, "an unkeyed row follows keyed rows");
 });

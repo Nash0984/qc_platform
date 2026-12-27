@@ -43,6 +43,7 @@ import {
   saveFile,
   cite,
   type ApiError,
+  pageTitle,
 } from "@/lib/api";
 import { useApi, useStepUp, useUrlTab } from "@/lib/hooks";
 import {
@@ -219,9 +220,9 @@ export default function CasePage({
   // Each case gets its own browser tab title, so two open cases can be told apart.
   useEffect(() => {
     if (!C?.summary) return;
-    const brand =
-      document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
-    document.title = `${C.summary.head}, review ${C.summary.reviewNo} · ${brand}`;
+    document.title = pageTitle(
+      `${C.summary.head}, review ${C.summary.reviewNo}`,
+    );
   }, [C]);
   if (loading && !C) return <Loading />;
   if (error && !C) return <ErrorBox e={error} />;
@@ -816,15 +817,17 @@ export default function CasePage({
                   <span>{l}</span>
                   {badge && (
                     <span
-                      aria-hidden="true"
                       className={cn(
-                        "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
+                        // "relative" keeps the hidden words inside the scrolling tab row; without it they widen the page on a phone.
+                        "relative inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
                         badge.warn
                           ? "bg-warn-soft text-warn"
                           : "bg-secondary text-foreground",
                       )}
                     >
+                      <span className="sr-only">, </span>
                       {badge.count}
+                      {badge.warn && <span className="sr-only"> to do</span>}
                     </span>
                   )}
                 </TabsTrigger>

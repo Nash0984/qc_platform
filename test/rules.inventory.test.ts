@@ -9,10 +9,13 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import type { RuleRecord } from "../server/rules/types.js";
 import {
   collectInventorySources,
@@ -23,6 +26,10 @@ import {
   projectCapturedRule,
   captureLocalRuleMetadata,
   canonicalProgramOf,
+  parseJsonBytes,
+  sharedName,
+  buildRulesInventory,
+  getCapturedRuleSourceDetail,
 } from "../server/rules/inventory.js";
 import {
   buildInventoryGlossary,
@@ -857,4 +864,115 @@ test("database-row metadata does not create false policy differences or hide cha
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("a large file read from its bytes gives what JSON.parse gives", () => {
+  const filler = "x".repeat(1_100_000);
+  for (const value of [
+    { filler, rules: [{ id: 'a "quoted" \\ name', n: [1, [2]] }, {}, []] },
+    [
+      filler,
+      null,
+      true,
+      -1.5e3,
+      "\u2014 \u00e9 \ud83d\ude00",
+      { a: { b: [] } },
+    ],
+    { filler, empty: {}, none: [], text: "]}," },
+  ])
+    for (const text of [JSON.stringify(value), JSON.stringify(value, null, 2)])
+      assert.deepEqual(parseJsonBytes(Buffer.from(text)), value);
+  for (const text of [
+    `{"a":"${filler}"`,
+    `{"a":"${filler}" "b":1}`,
+    `{"a" "${filler}"}`,
+    `{1:"${filler}"}`,
+    `["${filler}",]`,
+    `["${filler}"] x`,
+    `["${filler}"]\u0000`,
+    `[\f"${filler}"]`,
+    `%PDF-1.7 ${filler}`,
+    `plain ${filler}`,
+  ])
+    assert.throws(() => parseJsonBytes(Buffer.from(text)), SyntaxError);
+  assert.deepEqual(parseJsonBytes(Buffer.from('{"small":1}')), { small: 1 });
+  assert.equal(sharedName("main"), sharedName(["ma", "in"].join("")));
+});
+
+test("a captured record is read back from its file, and not after the file changes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "qcp-record-readback-"));
+  const catalogs = [
+    "research/rules-mining/neon-catalog.json",
+    "research/rules-mining/recovered-jawnarch/findings.json",
+    "research/rules-mining/github-census-summary.json",
+    "research/rules-mining/drive-census-summary.json",
+  ];
+  try {
+    for (const locator of catalogs) {
+      await mkdir(join(root, locator, ".."), { recursive: true });
+      await cp(
+        fileURLToPath(new URL(`../${locator}`, import.meta.url)),
+        join(root, locator),
+      );
+    }
+    const native = {
+      id: "synthetic.readback",
+      jurisdiction: "US",
+      program: "SNAP",
+      kind: "parameter",
+      status: "draft",
+      effective: { from: "2026-01-01" },
+      unit: "cents",
+      value: 100,
+      source: { citation: "Synthetic Code section 1", tier: 2 },
+    };
+    await mkdir(join(root, "settings"), { recursive: true });
+    const file = join(root, "settings/readback.json");
+    await writeFile(file, JSON.stringify({ rules: [native] }));
+    const inventory = await buildRulesInventory([], root);
+    const record = inventory.captured.records.find(
+      (item) => item.locator === "settings/readback.json",
+    );
+    assert.ok(record);
+    assert.deepEqual(
+      getCapturedRuleSourceDetail(record.occurrenceId)?.sourceRecord,
+      native,
+    );
+    assert.equal(getCapturedRuleSourceDetail("0".repeat(64)), null);
+    await writeFile(
+      file,
+      JSON.stringify({ rules: [{ ...native, value: 200 }] }),
+    );
+    assert.equal(getCapturedRuleSourceDetail(record.occurrenceId), null);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("the Coverage and gaps tab builds within a small server's memory", async () => {
+  // The heap a 512 MB server can give these builds. Before 2026-12-25 they ran out of memory here and restarted the site.
+  const build = `
+    const { buildRulesInventory } = await import("./server/rules/inventory.ts");
+    const { buildJawnarchCoverage } = await import("./server/rules/jawnarch_coverage.ts");
+    const both = await Promise.all([buildRulesInventory([]), buildRulesInventory([])]);
+    const coverage = buildJawnarchCoverage([]);
+    console.log(both.every((x) => x.sources.length > 0) && coverage.matrix.length > 0);`;
+  const {
+    NODE_OPTIONS: _options,
+    NODE_V8_COVERAGE: _coverage,
+    ...env
+  } = process.env;
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [
+      "--max-old-space-size=190",
+      "--import",
+      "tsx",
+      "--input-type=module",
+      "--eval",
+      build,
+    ],
+    { cwd: fileURLToPath(new URL("..", import.meta.url)), env },
+  );
+  assert.equal(stdout.trim(), "true");
 });

@@ -33,6 +33,7 @@ To pin a newer commit, clone rules jawn next to this repository as `../rules-jaw
 
 - `id`, `jurisdiction`, `program`, `kind` and `title`.
 - `effective`, a date range with `from` and, when the rule ends, `to`.
+- `courtCase`, only on a rule that a court case could change: `name`, `status` in plain words, `checkedOn` and `url`. The Rules page shows it. It changes no result.
 - `unit`, and either `value` (a parameter) or `expr` (anything else).
 - `status`: `active`, `draft` or `retired`.
 - `source`, with a `citation`, a quoted `snippet`, a `tier` (0 to 3) and an optional `url`.

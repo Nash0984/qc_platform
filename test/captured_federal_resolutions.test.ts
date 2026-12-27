@@ -76,12 +76,12 @@ const resolvedCorrectionIds = new Set([
 const corrected = pkg.rules.filter(
   (rule) =>
     resolvedCorrectionIds.has(rule.id) &&
-    rule.source.verifiedBy?.startsWith("Replit Agent"),
+    /^(Replit Agent|Claude Code session)/.test(rule.source.verifiedBy ?? ""),
 );
 const federalCorrected = pkg.rules.filter(
   (rule) =>
     federalCorrectionIds.has(rule.id) &&
-    rule.source.verifiedBy?.startsWith("Replit Agent"),
+    /^(Replit Agent|Claude Code session)/.test(rule.source.verifiedBy ?? ""),
 );
 const set = new RuleSet(corrected);
 const scope = { jurisdiction: "US", rulesInForceOn: "2027-01-01" };
@@ -717,14 +717,12 @@ test("benefit-cost matching selects the correct error-rate band and rejects the 
     [100000, 1500],
   ]) {
     const facts = {
-      snapBenefitFiscalYear: 2028,
-      snapPaymentErrorRateFiscalYear: 2025,
+      snapBenefitFiscalYear: 2030,
+      snapPaymentErrorRateFiscalYear: 2027,
       snapPaymentErrorRatePpm: rate,
-      snapPaymentErrorRateFy2025Ppm: rate,
-      snapPaymentErrorRateFy2026Ppm: 0,
       snapStateBenefitCostShareBps: share,
     };
-    const result = await check("SNAP", benefitCostId, facts, "2027-10-01");
+    const result = await check("SNAP", benefitCostId, facts, "2029-10-01");
     assert.equal(result?.status, "verified");
     assert.equal(result.result, true, `${rate} parts per million`);
     assert.ok(result.proof?.scriptSha256);
@@ -734,7 +732,7 @@ test("benefit-cost matching selects the correct error-rate band and rejects the 
           "SNAP",
           benefitCostId,
           { ...facts, snapStateBenefitCostShareBps: share + 1 },
-          "2027-10-01",
+          "2029-10-01",
         )
       )?.result,
       false,
@@ -744,48 +742,25 @@ test("benefit-cost matching selects the correct error-rate band and rejects the 
         await check(
           "SNAP",
           benefitCostId,
-          { ...facts, snapPaymentErrorRateFiscalYear: 2024 },
-          "2027-10-01",
+          { ...facts, snapPaymentErrorRateFiscalYear: 2028 },
+          "2029-10-01",
         )
       )?.result,
       false,
     );
   }
-  assert.equal(await check("SNAP", benefitCostId, {}, "2027-09-30"), undefined);
+  assert.equal(await check("SNAP", benefitCostId, {}, "2029-09-30"), undefined);
 });
 
-test("benefit-cost matching applies the statutory delays without rounding away their threshold", async () => {
-  const base = {
-    snapBenefitFiscalYear: 2028,
-    snapPaymentErrorRateFiscalYear: 2025,
-    snapPaymentErrorRatePpm: 133333,
-    snapPaymentErrorRateFy2025Ppm: 133333,
-    snapPaymentErrorRateFy2026Ppm: 0,
+test("benefit-cost matching uses the third preceding fiscal year and no delay for a high rate", async () => {
+  const facts = {
+    snapBenefitFiscalYear: 2030,
+    snapPaymentErrorRateFiscalYear: 2027,
+    snapPaymentErrorRatePpm: 140000,
     snapStateBenefitCostShareBps: 1500,
   };
   assert.equal(
-    (await check("SNAP", benefitCostId, base, "2027-10-01"))?.result,
-    true,
-  );
-  const delay2029 = {
-    ...base,
-    snapPaymentErrorRatePpm: 133334,
-    snapPaymentErrorRateFy2025Ppm: 133334,
-    snapStateBenefitCostShareBps: 0,
-  };
-  assert.equal(
-    (await check("SNAP", benefitCostId, delay2029, "2027-10-01"))?.result,
-    true,
-  );
-  const delay2030 = {
-    ...delay2029,
-    snapPaymentErrorRateFy2026Ppm: 140000,
-    snapBenefitFiscalYear: 2029,
-    snapPaymentErrorRateFiscalYear: 2026,
-    snapPaymentErrorRatePpm: 140000,
-  };
-  assert.equal(
-    (await check("SNAP", benefitCostId, delay2030, "2028-10-01"))?.result,
+    (await check("SNAP", benefitCostId, facts, "2029-10-01"))?.result,
     true,
   );
   assert.equal(
@@ -793,38 +768,16 @@ test("benefit-cost matching applies the statutory delays without rounding away t
       await check(
         "SNAP",
         benefitCostId,
-        { ...delay2030, snapStateBenefitCostShareBps: 1500 },
-        "2028-10-01",
-      )
-    )?.result,
-    false,
-  );
-  const implemented = {
-    ...delay2030,
-    snapBenefitFiscalYear: 2030,
-    snapPaymentErrorRateFiscalYear: 2027,
-    snapPaymentErrorRatePpm: 60000,
-    snapStateBenefitCostShareBps: 500,
-  };
-  assert.equal(
-    (await check("SNAP", benefitCostId, implemented, "2029-10-01"))?.result,
-    true,
-  );
-  assert.equal(
-    (
-      await check(
-        "SNAP",
-        benefitCostId,
-        { ...implemented, snapPaymentErrorRateFiscalYear: 2026 },
+        { ...facts, snapPaymentErrorRateFiscalYear: 2026 },
         "2029-10-01",
       )
     )?.result,
     false,
   );
-  const missing = { ...base };
-  delete (missing as Partial<typeof base>).snapPaymentErrorRateFiscalYear;
+  const missing = { ...facts };
+  delete (missing as Partial<typeof facts>).snapPaymentErrorRateFiscalYear;
   assert.equal(
-    (await check("SNAP", benefitCostId, missing, "2027-10-01"))?.status,
+    (await check("SNAP", benefitCostId, missing, "2029-10-01"))?.status,
     "facts_missing",
   );
 });

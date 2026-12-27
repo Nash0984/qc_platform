@@ -18,7 +18,8 @@ import {
 } from "../rules/jurisdictions.js";
 import { RuleSet } from "../rules/ruleset.js";
 import { lintRule, overlaps } from "../rules/lint.js";
-import { ruleKey } from "../rules/store.js";
+import { installedPayloadHash } from "../rules/inventory_installed.js";
+import { loadRuleHashes, ruleKey } from "../rules/store.js";
 import type { RuleRecord } from "../rules/types.js";
 import type { Jurisdiction } from "../rules/jurisdictions.js";
 import { DomainError } from "./errors.js";
@@ -55,27 +56,83 @@ export function validatedPolicyPackage(
   return { digest, rules, jurisdictions };
 }
 
+/** What a preview needs from a package: its digest, and the key and content hash of each rule. */
+export interface PackageContents {
+  digest: string;
+  rules: [key: string, sha256: string][];
+}
+
+export const packageContents = (pkg: {
+  digest: string;
+  rules: RuleRecord[];
+}): PackageContents => ({
+  digest: pkg.digest,
+  rules: pkg.rules.map((rule) => [ruleKey(rule), installedPayloadHash(rule)]),
+});
+
 export async function policyPackagePreview(
   db: Queryable,
-  pkg = deliveredPolicyPackage(),
+  pkg: PackageContents = packageContents(deliveredPolicyPackage()),
 ) {
-  const existing = (
-    await db.query<{ rule_key: string; record: RuleRecord }>(
-      "SELECT rule_key,record FROM rule_records",
-    )
-  ).rows;
-  const byKey = new Map(existing.map((row) => [row.rule_key, row.record]));
+  const stored = await loadRuleHashes(
+    db,
+    pkg.rules.map(([key]) => key),
+  );
   const conflicts = pkg.rules
-    .filter((rule) => {
-      const stored = byKey.get(ruleKey(rule));
-      return stored && !isDeepStrictEqual(stored, rule);
-    })
-    .map(ruleKey);
+    .filter(([key, sha256]) => stored.has(key) && stored.get(key) !== sha256)
+    .map(([key]) => key);
   return {
     digest: pkg.digest,
     total: pkg.rules.length,
-    missing: pkg.rules.filter((rule) => !byKey.has(ruleKey(rule))).length,
+    missing: pkg.rules.filter(([key]) => !stored.has(key)).length,
     conflicts,
+  };
+}
+
+/**
+ * For the named rule ids, the active stored versions the package replaces (`retire`) and the package
+ * versions not stored yet (`add`). A version is replaced when the package holds the same id for the same
+ * jurisdiction under another key, such as after a start date moved. Reads only.
+ */
+export async function checkRuleReplacement(
+  db: Queryable,
+  ids: string[],
+  pkg = deliveredPolicyPackage(),
+) {
+  const unknown = ids.filter((id) => !pkg.rules.some((rule) => rule.id === id));
+  if (unknown.length)
+    throw new DomainError(
+      "not_in_policy_package",
+      `The package has no rule named ${unknown.join(", ")}. Check the rule names and try again.`,
+      422,
+    );
+  const stored = (
+    await db.query<{ rule_key: string; record: RuleRecord }>(
+      "SELECT rule_key,record FROM rule_records WHERE id=ANY($1) ORDER BY id,effective_from",
+      [ids],
+    )
+  ).rows;
+  const incoming = pkg.rules.filter((rule) => ids.includes(rule.id));
+  const incomingKeys = new Set(incoming.map(ruleKey));
+  const storedKeys = new Set(stored.map((row) => row.rule_key));
+  const replaced = stored.filter(
+    ({ rule_key, record }) =>
+      record.status === "active" &&
+      !incomingKeys.has(rule_key) &&
+      incoming.some(
+        (rule) =>
+          rule.id === record.id && rule.jurisdiction === record.jurisdiction,
+      ),
+  );
+  return {
+    stored: stored.map(({ rule_key, record }) => ({
+      key: rule_key,
+      status: record.status,
+      effective: record.effective,
+    })),
+    retire: replaced.map((row) => row.rule_key),
+    add: [...incomingKeys].filter((key) => !storedKeys.has(key)),
+    replaced,
   };
 }
 
@@ -88,6 +145,7 @@ export async function installPolicyPackage(
   path: "deployment" | "owner",
   pkg = deliveredPolicyPackage(),
   source: "delivered" | "captured_corpus" = "delivered",
+  replaceRules: string[] = [],
 ): Promise<{ inserted: number; digest: string; notify: () => void }> {
   // Revalidate an internal supplied package too; a digest is not validation.
   const checked = validatedPolicyPackage(pkg.rules, pkg.jurisdictions);
@@ -106,7 +164,7 @@ export async function installPolicyPackage(
   await tx.query(
     "LOCK TABLE rule_records, jurisdictions IN SHARE ROW EXCLUSIVE MODE",
   );
-  const preview = await policyPackagePreview(tx, pkg);
+  const preview = await policyPackagePreview(tx, packageContents(pkg));
   if (preview.conflicts.length)
     throw new DomainError(
       "policy_package_conflict",
@@ -132,10 +190,15 @@ export async function installPolicyPackage(
         409,
       );
   }
+  const retired = replaceRules.length
+    ? (await checkRuleReplacement(tx, replaceRules, pkg)).replaced
+    : [];
   const existing = (
     await tx.query<{ record: RuleRecord }>("SELECT record FROM rule_records")
   ).rows.map((row) => row.record);
   const merged = new Map(existing.map((rule) => [ruleKey(rule), rule]));
+  for (const { rule_key, record } of retired)
+    merged.set(rule_key, { ...record, status: "retired" });
   for (const rule of pkg.rules) merged.set(ruleKey(rule), rule);
   const tree = new JurisdictionTree([
     ...current,
@@ -159,6 +222,13 @@ export async function installPolicyPackage(
      AS r(id text,name text,type text,parents text[])
      ON CONFLICT (id) DO NOTHING`,
     [JSON.stringify(pkg.jurisdictions)],
+  );
+  // The row stays as history. The audit entry below keeps the record as it was.
+  await tx.query(
+    `UPDATE rule_records SET status='retired',
+       record=jsonb_set(record,'{status}','"retired"'), updated_at=now()
+     WHERE rule_key=ANY($1)`,
+    [retired.map((row) => row.rule_key)],
   );
   const added = await tx.query(
     `INSERT INTO rule_records
@@ -197,6 +267,14 @@ export async function installPolicyPackage(
       source,
       inserted: added.rows.length,
       total: pkg.rules.length,
+      ...(retired.length
+        ? {
+            retired: retired.map((row) => ({
+              key: row.rule_key,
+              record: row.record,
+            })),
+          }
+        : {}),
     },
   });
   return {

@@ -219,3 +219,18 @@ test("X-14.3: a reviewer's report matches the feedback rows by reviewer and mont
   assert.deepEqual(later.groups, []);
   assert.deepEqual(later.rows, []);
 });
+
+test("nobody records a result for a review they did", async () => {
+  const w = await world();
+  await w.audits.setPercent(w.lead, "peer", 100);
+  await w.audits.draw(w.lead, "2026-09");
+  const [own] = (await rows(
+    w,
+    "UPDATE qa_audits a SET auditor_user_id=c.reviewer_id FROM cases c WHERE c.id=a.case_id AND c.reviewer_id=$1 RETURNING a.id",
+    [w.r1.id],
+  )) as { id: string }[];
+  await assert.rejects(
+    w.audits.record(w.r1, own.id, { score: 100, result: "Correct" }),
+    { code: "own_review" },
+  );
+});

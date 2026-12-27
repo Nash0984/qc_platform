@@ -24,13 +24,13 @@ async function assertPracticeAreaAccessible(page: Page): Promise<void> {
       globalThis as unknown as {
         axe: {
           run: (
-            root: object,
+            root: unknown,
             options: { runOnly: { type: "tag"; values: string[] } },
           ) => Promise<{
-            violations: Array<{
+            violations: {
               id: string;
-              nodes: Array<{ target: string[] }>;
-            }>;
+              nodes: { target: string[] }[];
+            }[];
           }>;
         };
       }
@@ -85,6 +85,13 @@ test(
         page.on("pageerror", (error) => errors.push(error.message));
         const password = randomPassword(email);
         await page.goto(BASE_URL);
+        // Before sign-in the tab shows the product's name once.
+        const product = await page.evaluate<string>(
+          `fetch("/api/config/public").then((r) => r.json()).then((p) => p.brand.product)`,
+        );
+        for (let i = 0; i < 100 && (await page.title()) !== product; i++)
+          await page.waitForTimeout(100);
+        assert.equal(await page.title(), product);
         await page
           .getByRole("button", { name: "Create a practice account" })
           .click();

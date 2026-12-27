@@ -55,7 +55,7 @@ interface SandboxCaseSeed {
   summary: string;
 }
 
-const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
+export const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
   {
     reviewNo: "PRAC-2601",
     caseNumber: "P-100101",
@@ -122,7 +122,7 @@ const SANDBOX_CASES: readonly SandboxCaseSeed[] = [
     caseNumber: "P-100103",
     caseType: "Active",
     sampleMonth: "2026-10",
-    dueDate: "2027-02-25",
+    dueDate: "2027-02-23",
     stage: "field_work",
     face: {
       head: "Practice Household C (Residency follow-up)",
@@ -335,7 +335,7 @@ export async function seedPracticeSandbox(
             await tx.query(
               `INSERT INTO disputes
                (id, agency_id, case_id, status, letter_received, finding, disposed_on, days_late, last_day, window_open, created_by)
-             VALUES ($1,$2,$3,'Informal resolution',current_date - 5,'$84 overissuance variance on earned income',current_date - 10,0,current_date + 25,true,$4)`,
+             VALUES ($1,$2,$3,'Informal resolution',current_date - 5,'Regional Office finds a $126 overissuance on earned income. The agency review found $84.',current_date - 10,0,current_date + 15,true,$4)`,
               [randomUUID(), sandboxAgencyId, clearedCaseId, userId],
             );
           }

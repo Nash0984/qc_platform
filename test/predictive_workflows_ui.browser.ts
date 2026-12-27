@@ -147,6 +147,8 @@ test("owner trains and approves models, a signed-in worker sees exact-model sugg
       (r) =>
         r.request().method() === "POST" &&
         new URL(r.url()).pathname === "/api/second-look/training",
+      // The request trains a real model, which takes longer than the default 30 s on a busy machine.
+      { timeout: 90_000 },
     );
     await page
       .getByRole("button", { name: "Request training", exact: true })

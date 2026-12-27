@@ -11,6 +11,7 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { personApproval } from "./provenance.js";
 import type { RuleRecord } from "./types.js";
 
 /** The folder that holds the pinned rules jawn records and their lock. */
@@ -142,10 +143,6 @@ export function pinnedFigureFor(
 
 const LAST_DAY = "9999-12-31";
 
-/** True when rules jawn names a person, not Claude, as the one who checked the quote. */
-const checkedByPerson = (verifiedBy?: string): boolean =>
-  Boolean(verifiedBy?.trim()) && !verifiedBy!.trim().startsWith("Claude");
-
 const overlaps = (
   a: { from?: string; to?: string },
   b: { from?: string; to?: string },
@@ -179,7 +176,7 @@ function recordFromPinnedVersion(
       snippetHash: basis?.quote_sha256,
       url: basis?.url,
       tier: 2,
-      ...(checkedByPerson(version.evidence?.verified_by)
+      ...(personApproval(version.evidence?.verified_by)
         ? {
             verifiedBy: version.evidence?.verified_by,
             verifiedAt: version.evidence?.verified_at,

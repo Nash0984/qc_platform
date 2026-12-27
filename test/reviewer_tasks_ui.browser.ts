@@ -135,8 +135,9 @@ test("a reviewer opens the next task and returns to the worklist across screen s
       await page
         .getByRole("button", { name: action.label, exact: true })
         .click();
+      // The count of open tasks is part of the tab's name, so a screen reader says it.
       await page
-        .getByRole("tab", { name: "Field investigation", exact: true })
+        .getByRole("tab", { name: /^Field investigation ?, ?\d+ to do$/ })
         .waitFor();
       await page.getByRole("tablist", { name: "Case sections" }).waitFor();
       if (width === 1280) {
@@ -148,7 +149,7 @@ test("a reviewer opens the next task and returns to the worklist across screen s
       }
       assert.equal(
         await page
-          .getByRole("tab", { name: "Field investigation", exact: true })
+          .getByRole("tab", { name: /^Field investigation/ })
           .getAttribute("aria-selected"),
         "true",
       );
@@ -205,12 +206,10 @@ test("a reviewer opens the next task and returns to the worklist across screen s
       await page.keyboard.press("Tab");
       assert.equal(await link.and(page.locator(":focus")).count(), 1);
       await page.keyboard.press("Enter");
-      await page
-        .getByRole("tab", { name: "Field investigation", exact: true })
-        .waitFor();
+      await page.getByRole("tab", { name: /^Field investigation/ }).waitFor();
       assert.equal(
         await page
-          .getByRole("tab", { name: "Field investigation", exact: true })
+          .getByRole("tab", { name: /^Field investigation/ })
           .getAttribute("aria-selected"),
         "true",
       );

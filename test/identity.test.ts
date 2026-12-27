@@ -271,11 +271,11 @@ test("person numbers: only a supervisor can confirm or undo, a reason is require
     hist.map((h) => `${h.event}:${h.method}`),
     ["link:new", "link:confirmed", "unlink:undone", "link:new"],
   );
-  const audit = await q<Record<string, unknown>>(
+  const confirmed = await q<{ action: string }>(
     w.db,
-    "SELECT action FROM audit_log WHERE action LIKE 'person.%' ORDER BY seq",
-  ).catch(() => []);
-  if (audit.length) assert.ok(audit.some((r) => r.action === "person.confirm"));
+    "SELECT action FROM audit_log WHERE action='person.confirm' AND outcome='success'",
+  );
+  assert.equal(confirmed.length, 1);
   for (const sql of [
     "UPDATE person_links SET reason='x'",
     "DELETE FROM household_members",

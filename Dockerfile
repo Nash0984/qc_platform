@@ -77,10 +77,16 @@ COPY --chown=node:node openapi.json ./openapi.json
 COPY --chown=node:node portal ./portal
 # Writes the web app into public/ (server/routes/web.ts serves it).
 RUN npm run build
+# Builds the reports made from the rule source files once. Building them on request keeps a small server busy for a minute, and its health check goes unanswered.
+ENV QCP_SOURCE_REPORTS=/app/source-reports
+RUN npm run build:source-reports -- "$QCP_SOURCE_REPORTS"
 
 # The server runs through tsx, which is a development dependency, so the install above keeps those.
 # Railway sets PORT. The server listens on 127.0.0.1 unless HOST is set, and Railway reaches the container from outside it.
+# npm start caps Node's heap at 45 percent of the container's memory. MALLOC_ARENA_MAX=2 keeps the C library from holding freed file buffers in one pool per thread.
+# With both, the Rules screens stay under 512 MB (measured 2026-12-25: 412 MB at most with the Coverage and gaps tab open).
 ENV NODE_ENV=production \
+  MALLOC_ARENA_MAX=2 \
   HOST=0.0.0.0
 EXPOSE 3000
 CMD ["npm", "start"]

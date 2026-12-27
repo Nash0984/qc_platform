@@ -10,6 +10,7 @@
  * Access: none - pure computation; the loader reads one local file, and the database copy is read in rules/store.
  */
 import { readFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 
 /** One governing unit. `type` is a label for people (federal, state, territory, tribal, county, city); no logic reads it, so a new kind of unit needs no code change. */
 export interface Jurisdiction {
@@ -158,6 +159,22 @@ let delivered: JurisdictionTree | undefined;
 /** The delivered tree, read once. */
 export function deliveredJurisdictions(): JurisdictionTree {
   return (delivered ??= loadJurisdictions());
+}
+
+/** Whether work done with the delivered tree also holds for `tree`: every delivered jurisdiction is there with the same parents, and none of `ids` was added to it. */
+export function matchesDelivered(
+  tree: JurisdictionTree,
+  ids: Iterable<string>,
+): boolean {
+  const start = deliveredJurisdictions();
+  return (
+    start
+      .all()
+      .every(
+        ({ id, parents }) =>
+          tree.has(id) && isDeepStrictEqual(tree.get(id).parents, parents),
+      ) && [...ids].every((id) => start.has(id) || !tree.has(id))
+  );
 }
 
 let current: JurisdictionTree | undefined;

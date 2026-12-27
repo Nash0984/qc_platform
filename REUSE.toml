@@ -99,7 +99,7 @@ SPDX-License-Identifier = "Apache-2.0 AND ISC"
 
 # Pinned development tooling requirements.
 [[annotations]]
-path = "requirements-dev.txt"
+path = ["requirements-dev.txt", "requirements-video.txt"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
 SPDX-License-Identifier = "LicenseRef-Proprietary"

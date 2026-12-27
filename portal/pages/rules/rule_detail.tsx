@@ -31,6 +31,7 @@ import {
   span,
 } from "./rule_display";
 import { ApprovalChip } from "./approval_chip";
+import { personApproval } from "../../../server/rules/provenance";
 import type { RuleVersion } from "./rule_display";
 
 function Version({
@@ -134,6 +135,25 @@ function Version({
             </dd>
           </>
         )}
+        {v.courtCase && (
+          <>
+            <dt className="text-muted-foreground">Court case</dt>
+            <dd>
+              <a
+                className="underline"
+                href={v.courtCase.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {v.courtCase.name}
+              </a>
+              <p>{v.courtCase.status}</p>
+              <p className="text-muted-foreground">
+                Last checked {fmtD(v.courtCase.checkedOn)}
+              </p>
+            </dd>
+          </>
+        )}
         {v.notes && (
           <>
             <dt className="text-muted-foreground">Notes</dt>
@@ -216,7 +236,7 @@ export function RuleDetail({
           {error && <ErrorBox e={error} />}
           {data &&
             data.versions.some(
-              (v) => !v.source.verifiedBy?.trim() && v.inForce,
+              (v) => !personApproval(v.source.verifiedBy) && v.inForce,
             ) && (
               <Banner tone="warn">
                 A version in force has no approver recorded. Ask the owner to

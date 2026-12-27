@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests reviewer reports computed from stored case history: activity, monthly submitted and returned counts with CSV, and the error-type report limited to the reviewer's own supervisor; and that no per-person report reads extra-check or pre-approval flags (X-16.35).
+ * @file Tests reviewer reports computed from stored case history: activity, monthly submitted and returned counts with CSV, and the error-type report limited to the reviewer's own supervisor; the coaching workload list, and that no per-person report reads extra-check or pre-approval flags (X-16.35).
  * @module reviewer_reports.test
  * @see DO-4; X-16.35
  * @remarks
@@ -84,9 +84,28 @@ async function world() {
     "normal",
     "2026-05-25T12:00:00Z",
   ); // after the due date
-  return { ...e, reports, P, k, S, mine, r1 };
+  return { ...e, reports, P, k, S, mine, r1, scenario };
 }
 
+test("coaching: supervisor and director see each reviewer's workload; a reviewer is refused", async () => {
+  const w = await world();
+  const { emails, password } = w.scenario;
+  for (const email of [emails.supervisor, emails.director]) {
+    const jar = await w.signin(email, password);
+    const res = await w.call(jar, "GET", "/api/coaching");
+    assert.equal(res.status, 200);
+    const me = (res.json as { id: string }[]).find((x) => x.id === w.r1);
+    assert.deepEqual(me, {
+      id: w.r1,
+      name: (me as unknown as { name: string }).name,
+      cases: 3,
+      submitted: 1,
+      returned: 0,
+    });
+  }
+  const reviewer = await w.signin(emails.reviewerOne, password);
+  assert.equal((await w.call(reviewer, "GET", "/api/coaching")).status, 403);
+});
 test("activity: counts, cycle time, time in stage, returns and overdue come from the history", async () => {
   const w = await world();
   const sup = await w.P("supervisor");

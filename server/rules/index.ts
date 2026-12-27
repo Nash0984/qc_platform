@@ -20,5 +20,10 @@ export {
   snippetProblems,
   assertSnippetsIntact,
 } from "./integrity.js";
-export { loadRuleRecords, readRuleFiles, ruleKey } from "./store.js";
+export {
+  loadRuleOutlines,
+  loadRuleRecords,
+  readRuleFiles,
+  ruleKey,
+} from "./store.js";
 export { GOVERNING_ROLES, governingProblems } from "./governing.js";

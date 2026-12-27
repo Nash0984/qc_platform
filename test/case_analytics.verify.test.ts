@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves DB-6 (error report by element, cause, office and month matches the case list), DB-7 (a contact of each source type is stored with its source and date and listed on the case) and DB-9 (a reviewer's task list holds every open item across their own cases and nothing else).
+ * @file Proves DB-6 (error report by element, cause, office and month matches the case list, including office names such as __proto__ and constructor without mutating Object.prototype), DB-7 (a contact of each source type is stored with its source and date and listed on the case) and DB-9 (a reviewer's task list holds every open item across their own cases and nothing else).
  * @module case_analytics.verify.test
  * @see DB-6; DB-7; DB-9
  * @remarks
@@ -215,6 +215,33 @@ test("DB-6.1: errors by element, cause, office and month add up to the case list
     undefined,
     "the Negative review is not in the report",
   );
+});
+
+test("DB-6: office names __proto__ and constructor stay own keys without mutating Object.prototype", async () => {
+  const w = await world();
+  const sup = await w.P("supervisor");
+  const rows = await byReviewNo(w.db);
+  for (const [index, office, errorAmount] of [
+    [0, "__proto__", 20000],
+    [1, "constructor", 9000],
+  ] as const)
+    await w.db.query(
+      "UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=$2, office=$3 WHERE id=$1",
+      [rows[index].id, errorAmount, office],
+    );
+  const a = await w.svc.analytics(sup);
+  assert.equal(Object.hasOwn(Object.prototype, "n"), false);
+  assert.equal(Object.hasOwn(Object.prototype, "err"), false);
+  assert.equal(Object.getPrototypeOf(a.byOffice), null);
+  const expected: [string, number][] = [
+    ["__proto__", 20000],
+    ["constructor", 9000],
+  ];
+  for (const [key, dollars] of expected) {
+    assert.equal(Object.hasOwn(a.byOffice, key), true);
+    assert.equal(a.byOffice[key].n, 1);
+    assert.equal(a.byOffice[key].dollars, dollars);
+  }
 });
 
 // ---------- DB-7 ----------

@@ -526,38 +526,11 @@ test("X-19.6: the figures given to the chat for a case are amounts and codes wit
     caseId: w.seeded.caseIds[0],
   });
   const given = JSON.stringify(p.seen);
-  const names = (
-    await w.db.query<{
-      id: string;
-      agency_id: string;
-      review_no: string;
-      case_number: string;
-      household_id: string | null;
-      client_id: string | null;
-      case_type: string;
-      sample_month: string;
-      office: string;
-      stage: number;
-      reviewer_id: string | null;
-      ew_ref: string | null;
-      assigned_date: unknown;
-      due_date: unknown;
-      data: string;
-      item8: number | null;
-      error_amount: number | null;
-      cleared_by: string | null;
-      cleared_at: Date | null;
-      transmitted_at: Date | null;
-      version: number;
-      created_at: Date;
-      stage_entered_at: Date;
-      kind: string;
-    }>("SELECT * FROM cases LIMIT 1")
-  ).rows[0];
-  for (const k of ["head_name", "name", "client_name"]) {
-    const v = (names as Record<string, unknown> | undefined)?.[k];
-    if (typeof v === "string") assert.ok(!given.includes(v));
-  }
+  const { head } = (
+    await w.svc.get(await w.P("reviewer1@demo.example"), w.seeded.caseIds[0])
+  ).data.face;
+  assert.ok(head.length > 3 && p.seen.length > 0);
+  assert.ok(!given.includes(head));
 });
 
 test("the living manual conversation quotes the same case-engine figures and streams sources before its answer", async () => {
@@ -643,11 +616,10 @@ test("the living manual conversation quotes the same case-engine figures and str
 test("X-19.6: a person who may not read the case cannot ask about it", async () => {
   const w = await world();
   const caseId = w.seeded.caseIds[0];
-  await assert.rejects(async () =>
-    w.chat.ask(await w.P("county@demo.example"), {
-      question: "Why is this case an error?",
-      caseId,
-    }),
+  const other = await w.P("reviewer2@demo.example");
+  await assert.rejects(
+    w.chat.ask(other, { question: "Why is this case an error?", caseId }),
+    { status: 403 },
   );
 });
 

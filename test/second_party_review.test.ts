@@ -842,3 +842,39 @@ test("access is enforced and refusals are audited", async () => {
   assert.equal(ev.rows.length, 1);
   assert.match(ev.rows[0].reason, /agrees with the findings. Findings match/);
 });
+
+test("a second-party review cannot change wages tied to evidence, or keep the acceptance of a computation it changed", async () => {
+  const w = await world();
+  const [a] = w.cases;
+  const g = await w.toReporting(a);
+  assert.ok(g.data.cmp2);
+  const send = (changes: object[]) =>
+    w.record(a, {
+      outcome: "changes",
+      version: g.summary.version,
+      reason: "The wage record differs",
+      changes,
+    });
+  const excluded = await send([
+    {
+      item: "findings",
+      from: g.data.findings,
+      to: g.data.findings.map((f) => ({
+        ...f,
+        exclusion: { rule: "qc.variance_excl.unverifiable_income", facts: {} },
+      })),
+    },
+  ]);
+  assert.match(
+    JSON.stringify(excluded.json.detail),
+    /Computation sheet reviewed/,
+  );
+  await w.env.db.query(
+    "UPDATE cases SET data=jsonb_set(data::jsonb,'{wageEvidenceReviewId}','\"r\"')::text WHERE id=$1",
+    [a],
+  );
+  const wage = await send([
+    { item: "sq", from: g.data.sq, to: { ...g.data.sq, earned: 60_000 } },
+  ]);
+  assert.equal(wage.json.error, "evidence_attached");
+});

@@ -1985,6 +1985,7 @@ export class CaseService {
         f.exclusion,
         s.sample_month,
         this.cfg.qcVarianceExclusion.earlyImplementation,
+        todayYmd(this.cfg.accountManagement.workHours.timeZone),
       );
       if (t.problem)
         items.push({ ok: false, text: `${n}: ${t.problem} (${t.citation})` });
@@ -2009,6 +2010,7 @@ export class CaseService {
                 f.exclusion,
                 s.sample_month,
                 this.cfg.qcVarianceExclusion.earlyImplementation,
+                todayYmd(this.cfg.accountManagement.workHours.timeZone),
               ),
             },
           ]
@@ -4615,23 +4617,35 @@ export class CaseService {
       over: 0,
       under: 0,
     });
-    const byOffice: Record<string, ReturnType<typeof blank>> = {};
+    const byOffice = Object.create(null) as Record<
+      string,
+      ReturnType<typeof blank>
+    >;
     /** Cumulative by federal fiscal year (October to September), the period the payment error rate is reported over. */
-    const byFiscalYear: Record<string, ReturnType<typeof blank>> = {};
+    const byFiscalYear = Object.create(null) as Record<
+      string,
+      ReturnType<typeof blank>
+    >;
     const fyKey = (sm: string) => String(fiscalYearOf(sm));
-    const byMonth: Record<string, ReturnType<typeof blank>> = {};
+    const byMonth = Object.create(null) as Record<
+      string,
+      ReturnType<typeof blank>
+    >;
     /** Sample month and office together, keyed `YYYY-MM|office`: the rows of the State review results report (X-15.1). */
-    const byMonthOffice: Record<string, ReturnType<typeof blank>> = {};
-    const byElem: Record<
+    const byMonthOffice = Object.create(null) as Record<
+      string,
+      ReturnType<typeof blank>
+    >;
+    const byElem = Object.create(null) as Record<
       string,
       { n: number; dollars: number; agency: number; client: number }
-    > = {};
-    const byCause: Record<
+    >;
+    const byCause = Object.create(null) as Record<
       string,
       { n: number; dollars: number; party: "agency" | "client" | "other" }
-    > = {};
+    >;
     /** Sample months with no published tolerance: those reviews are counted but cannot be classed as error or not. */
-    const unrated: Record<string, number> = {};
+    const unrated = Object.create(null) as Record<string, number>;
     let errors = 0,
       dollars = 0,
       issued = 0,

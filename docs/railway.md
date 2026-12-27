@@ -32,12 +32,12 @@ The image sets `HOST=0.0.0.0`. Without it the server listens on `127.0.0.1` and 
 
 These are names only. Never put a value in a file in this repository. Set them in the Railway service's Variables tab, and keep each key in a secret store. `.env.example` explains each one.
 
-The image sets these, so you do not add them: `NODE_ENV`, `HOST`, `TESSDATA_PREFIX`, `PLAYWRIGHT_BROWSERS_PATH`. Railway sets `PORT`.
+The image sets these, so you do not add them: `NODE_ENV`, `HOST`, `TESSDATA_PREFIX`, `PLAYWRIGHT_BROWSERS_PATH`, `QCP_SOURCE_REPORTS`. Railway sets `PORT`.
 
 | Group              | Names                                                                                                                 |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | Required           | `QCP_STATE`, `BASE_URL`, `DATABASE_URL`, `DATABASE_URL_DIRECT`, `QCP_DATA_KEY`                                        |
-| Server             | `PORT`, `HOST`, `NODE_ENV`, `TRUSTED_PROXIES`, `REDIRECT_HOSTS`, `QCP_WEB_DIR`, `QCP_SCHEDULER`                       |
+| Server             | `PORT`, `HOST`, `NODE_ENV`, `TRUSTED_PROXIES`, `REDIRECT_HOSTS`, `QCP_WEB_DIR`, `QCP_SCHEDULER`, `QCP_SOURCE_REPORTS` |
 | Database           | `DATABASE_POOL_MAX`, `DB_LOGIN_PASSWORD`, `QCP_DB_DIR` (embedded database only, unused when `DATABASE_URL` is set)    |
 | Keys               | `QCP_AUDIT_KEY`, `CALL_HASH_KEY`, `QCP_ALLOW_DEV_KEY` (developer machines only)                                       |
 | Letters and mail   | `QCP_PDF_BROWSER_EXECUTABLE`, `TESSDATA_PREFIX`                                                                       |
@@ -57,6 +57,14 @@ Notes:
 - `DATABASE_URL` is the app login at the pooled address. `DATABASE_URL_DIRECT` is the migration login at the direct address. See [Database](DATABASE.md).
 - Letters need about 300 MB of memory while Chromium runs. Size the service for it, or set `letters.pdfEnabled` to false in the State settings.
 - The `vector` extension must exist in the database before the first migration. See [Database](DATABASE.md).
+
+## Replace a rule after its dates change
+
+The policy import stops when a stored version and a new version of one rule cover the same dates. Run these inside the service (`railway ssh`):
+
+1. `npm run agency:configure -- --check-rules=snap.cost_share.tiers`. It reads only.
+2. If `retire` lists a version, take a backup. Then run `npm run agency:configure -- --install-policy --replace-rules=snap.cost_share.tiers`. This also loads every delivered rule the database does not have yet.
+3. Restart the service. The server reads rules when it starts.
 
 ## Observability, backups, and alerting
 

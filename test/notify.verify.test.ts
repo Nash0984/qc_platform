@@ -654,3 +654,21 @@ test("a role without contact permission rights is refused with who can record it
         `You do not have permission to record contact permission. Ask someone with the ${who} role to do it.`,
   );
 });
+
+test("with no sender set up, the delivery job sends nothing, keeps the notice queued and does not fail", async () => {
+  const w = await world();
+  const caseRef = w.caseRows[0].case_number;
+  await w.consent(caseRef, "sms", "+13025550100");
+  await w.n.schedule(w.admin, {
+    caseRef,
+    channel: "sms",
+    milestone: "no-sender",
+    action: "Send the papers we asked for",
+    template: "reminder",
+    sendAfter: "2026-10-14T15:00:00.000Z",
+  });
+  delete w.cfg.messageProvider;
+  const result = await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
+  assert.deepEqual(result, { sent: 0, failed: 0, blocked: 0, deferred: 0 });
+  assert.equal((await w.list(caseRef))[0].status, "scheduled");
+});

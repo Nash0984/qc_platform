@@ -695,3 +695,19 @@ test("an upload over the old 14 MB body still reaches the size check when the ag
   assert.equal(huge.status, 413);
   assert.match(hugeReply.message, /Make the file smaller/);
 });
+
+test("an item cannot be marked Filed on the strength of a rejected document", async () => {
+  const w = await world();
+  const r1 = await w.P("reviewerOne");
+  const caseId = (await w.svc.list(r1))[0].id;
+  const { documentId } = await upload(w, r1, caseId);
+  await w.db.query("UPDATE case_documents SET state='rejected' WHERE id=$1", [
+    documentId,
+  ]);
+  const g = await w.svc.get(r1, caseId);
+  const docs = g.data.docs.map((d) => ({ ...d, st: "Filed" as const }));
+  assert.ok(docs.length > 0);
+  await assert.rejects(w.svc.update(r1, caseId, { docs }, g.summary.version), {
+    code: "document_needed",
+  });
+});
