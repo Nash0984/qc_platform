@@ -202,6 +202,8 @@ export interface Forecast {
   method: MethodId | null;
   methodLabel: string | null;
   rate: number | null;
+  /** Number of closed cases in the pooled window the winning method used, or null when no forecast is made. */
+  windowCases: number | null;
   /** 95 percent Wilson range for the pooled window the method used. It reflects sample size only; month-to-month swings can be wider, see `observedMonthlyRange` and `predictionInterval`. */
   range: Interval | null;
   /** Empirical out-of-sample future prediction interval derived from the winning method's rolling-origin residuals, or null when fewer than 4 residuals exist. */
@@ -267,6 +269,7 @@ export function forecastErrorRate(
     method: null,
     methodLabel: null,
     rate: null,
+    windowCases: null,
     range: null,
     predictionInterval: null,
     observedMonthlyRange: null,
@@ -356,6 +359,7 @@ export function forecastErrorRate(
     method: best.method,
     methodLabel: best.label,
     rate: predictedRate,
+    windowCases: n,
     range,
     predictionInterval,
     observedMonthlyRange:

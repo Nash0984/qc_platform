@@ -35,9 +35,17 @@ import {
 export function registerAnalyticsRoutes(h: Hub): void {
   const { app, d, audit, auth, qc, svc, principalOf } = h;
   // ---------- analytics, coaching ----------
-  app.get("/api/analytics", async (req) =>
-    svc.analytics(await principalOf(req)),
-  );
+  app.get("/api/analytics", async (req) => {
+    const query = z
+      .object({
+        releasedOnly: z.enum(["true", "false"]).optional(),
+      })
+      .parse(req.query);
+    return svc.analytics(
+      await principalOf(req),
+      query.releasedOnly === "true" ? { releasedOnly: true } : undefined,
+    );
+  });
   app.get("/api/reports/review-intake-forecast", async (req) => {
     const p = await principalOf(req);
     const allowed =
