@@ -8,7 +8,10 @@
  * Access: rendered only for server-verified practice sessions; every read and write is owned by the visitor on the server.
  */
 import { useState } from "react";
-import type { PracticeCase, PracticeWorkspace as Workspace } from "../../../shared/practice.js";
+import type {
+  PracticeCase,
+  PracticeWorkspace as Workspace,
+} from "../../../shared/practice.js";
 import { PageHead, Loading, ErrorBox } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -23,8 +26,7 @@ const money = (cents: number) =>
   }).format(cents / 100);
 
 export function PracticeWorkspace() {
-  const { data, error, loading, setData } =
-    useApi<Workspace>("/api/practice");
+  const { data, error, loading, setData } = useApi<Workspace>("/api/practice");
   const [selectedId, setSelectedId] = useState("");
   const [drafts, setDrafts] = useState<Record<string, ReviewDraft>>({});
   const [busy, setBusy] = useState(false);
@@ -32,16 +34,16 @@ export function PracticeWorkspace() {
   const [status, setStatus] = useState("");
 
   const selected =
-    data?.cases.find((item) => item.id === selectedId) ?? data?.cases[0] ?? null;
-  const review = selected
-    ? (drafts[selected.id] ?? selected.review)
-    : null;
+    data?.cases.find((item) => item.id === selectedId) ??
+    data?.cases[0] ??
+    null;
+  const review = selected ? (drafts[selected.id] ?? selected.review) : null;
   const reviewChanged = Boolean(
     selected &&
-      review &&
-      (review.note !== selected.review.note ||
-        review.nextAction !== selected.review.nextAction ||
-        review.evidenceReviewed !== selected.review.evidenceReviewed),
+    review &&
+    (review.note !== selected.review.note ||
+      review.nextAction !== selected.review.nextAction ||
+      review.evidenceReviewed !== selected.review.evidenceReviewed),
   );
   const step = data?.steps[data.tour.step];
 
@@ -56,10 +58,7 @@ export function PracticeWorkspace() {
     try {
       const next = await action();
       setData(next);
-      if (
-        !selectedId ||
-        !next.cases.some((item) => item.id === selectedId)
-      )
+      if (!selectedId || !next.cases.some((item) => item.id === selectedId))
         setSelectedId(next.cases[0]?.id ?? "");
       if (success) setStatus(success);
     } catch (cause) {
@@ -112,7 +111,10 @@ export function PracticeWorkspace() {
     }
   };
 
-  const updateTour = (tourStep: number, tourStatus: "active" | "skipped" | "complete") =>
+  const updateTour = (
+    tourStep: number,
+    tourStatus: "active" | "skipped" | "complete",
+  ) =>
     performWorkspace(
       () =>
         api<Workspace>("PUT", "/api/practice/tour", {
@@ -142,12 +144,19 @@ export function PracticeWorkspace() {
       />
 
       {actionError && (
-        <p role="alert" className="mb-4 rounded-md border border-destructive p-3 text-sm">
+        <p
+          role="alert"
+          className="mb-4 rounded-md border border-destructive p-3 text-sm"
+        >
           {actionError}
         </p>
       )}
       {status && (
-        <p role="status" aria-live="polite" className="mb-4 rounded-md border border-border p-3 text-sm">
+        <p
+          role="status"
+          aria-live="polite"
+          className="mb-4 rounded-md border border-border p-3 text-sm"
+        >
           {status}
         </p>
       )}
@@ -158,7 +167,10 @@ export function PracticeWorkspace() {
       >
         {data.tour.status === "complete" ? (
           <>
-            <h2 id="practice-walkthrough-title" className="text-xl font-semibold">
+            <h2
+              id="practice-walkthrough-title"
+              className="text-xl font-semibold"
+            >
               Walkthrough complete
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -176,7 +188,10 @@ export function PracticeWorkspace() {
           </>
         ) : data.tour.status === "skipped" ? (
           <>
-            <h2 id="practice-walkthrough-title" className="text-xl font-semibold">
+            <h2
+              id="practice-walkthrough-title"
+              className="text-xl font-semibold"
+            >
               Walkthrough paused
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -196,7 +211,10 @@ export function PracticeWorkspace() {
             <p className="text-sm font-medium text-muted-foreground">
               Walkthrough step {data.tour.step + 1} of {data.steps.length}
             </p>
-            <h2 id="practice-walkthrough-title" className="mt-1 text-xl font-semibold">
+            <h2
+              id="practice-walkthrough-title"
+              className="mt-1 text-xl font-semibold"
+            >
               {step.title}
             </h2>
             <p className="mt-2 max-w-3xl text-sm leading-6">
@@ -208,9 +226,7 @@ export function PracticeWorkspace() {
                   type="button"
                   className="min-h-11"
                   disabled={busy}
-                  onClick={() =>
-                    void updateTour(data.tour.step + 1, "active")
-                  }
+                  onClick={() => void updateTour(data.tour.step + 1, "active")}
                 >
                   Continue
                 </Button>
@@ -219,9 +235,7 @@ export function PracticeWorkspace() {
                   type="button"
                   className="min-h-11"
                   disabled={busy}
-                  onClick={() =>
-                    void updateTour(data.tour.step, "complete")
-                  }
+                  onClick={() => void updateTour(data.tour.step, "complete")}
                 >
                   Finish walkthrough
                 </Button>
@@ -231,9 +245,7 @@ export function PracticeWorkspace() {
                 variant="outline"
                 className="min-h-11"
                 disabled={busy}
-                onClick={() =>
-                  void updateTour(data.tour.step, "skipped")
-                }
+                onClick={() => void updateTour(data.tour.step, "skipped")}
               >
                 Skip tour
               </Button>
@@ -241,12 +253,16 @@ export function PracticeWorkspace() {
           </>
         ) : (
           <>
-            <h2 id="practice-walkthrough-title" className="text-xl font-semibold">
+            <h2
+              id="practice-walkthrough-title"
+              className="text-xl font-semibold"
+            >
               Start a guided walkthrough
             </h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
               Review evidence, inspect policy calculations, record your own
-              findings, and prepare a practice handoff. Progress saves as you go.
+              findings, and prepare a practice handoff. Progress saves as you
+              go.
             </p>
             <Button
               type="button"
@@ -318,7 +334,10 @@ export function PracticeWorkspace() {
               <p className="text-sm text-muted-foreground">
                 Sample month: {selected.sampleMonth}
               </p>
-              <h2 id="practice-case-title" className="mt-1 text-2xl font-semibold">
+              <h2
+                id="practice-case-title"
+                className="mt-1 text-2xl font-semibold"
+              >
                 {selected.title}
               </h2>
               <p className="mt-3 leading-6">{selected.summary}</p>
@@ -326,13 +345,22 @@ export function PracticeWorkspace() {
                 {selected.objective}
               </p>
 
-              <section aria-labelledby="practice-evidence-title" className="mt-6">
-                <h3 id="practice-evidence-title" className="text-lg font-semibold">
+              <section
+                aria-labelledby="practice-evidence-title"
+                className="mt-6"
+              >
+                <h3
+                  id="practice-evidence-title"
+                  className="text-lg font-semibold"
+                >
                   Evidence provided
                 </h3>
                 <ul className="mt-2 grid gap-3">
                   {selected.evidence.map((item) => (
-                    <li key={item.title} className="rounded-md border border-border p-3">
+                    <li
+                      key={item.title}
+                      className="rounded-md border border-border p-3"
+                    >
                       <h4 className="font-medium">{item.title}</h4>
                       <p className="mt-1 text-sm leading-6">{item.text}</p>
                     </li>
@@ -340,8 +368,14 @@ export function PracticeWorkspace() {
                 </ul>
               </section>
 
-              <section aria-labelledby="practice-calculation-title" className="mt-6">
-                <h3 id="practice-calculation-title" className="text-lg font-semibold">
+              <section
+                aria-labelledby="practice-calculation-title"
+                className="mt-6"
+              >
+                <h3
+                  id="practice-calculation-title"
+                  className="text-lg font-semibold"
+                >
                   Reported-budget calculation
                 </h3>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -370,7 +404,8 @@ export function PracticeWorkspace() {
                 {selected.calculation && (
                   <div className="mt-4 rounded-md border border-border p-4">
                     <p className="font-semibold">
-                      Reported budget: {money(selected.calculation.allotmentCents)}
+                      Reported budget:{" "}
+                      {money(selected.calculation.allotmentCents)}
                     </p>
                     <p className="mt-2 text-sm leading-6">
                       {selected.calculation.reason}
@@ -399,12 +434,18 @@ export function PracticeWorkspace() {
               </section>
 
               <section aria-labelledby="practice-review-title" className="mt-6">
-                <h3 id="practice-review-title" className="text-lg font-semibold">
+                <h3
+                  id="practice-review-title"
+                  className="text-lg font-semibold"
+                >
                   Record your review
                 </h3>
                 <div className="mt-3 grid gap-4">
                   <div className="grid gap-1.5">
-                    <label htmlFor="practice-review-note" className="font-medium">
+                    <label
+                      htmlFor="practice-review-note"
+                      className="font-medium"
+                    >
                       Review note
                     </label>
                     <textarea
@@ -412,11 +453,16 @@ export function PracticeWorkspace() {
                       className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       maxLength={5000}
                       value={review.note}
-                      onChange={(event) => updateReview({ note: event.target.value })}
+                      onChange={(event) =>
+                        updateReview({ note: event.target.value })
+                      }
                     />
                   </div>
                   <div className="grid gap-1.5">
-                    <label htmlFor="practice-next-action" className="font-medium">
+                    <label
+                      htmlFor="practice-next-action"
+                      className="font-medium"
+                    >
                       Next action
                     </label>
                     <textarea
@@ -456,8 +502,8 @@ export function PracticeWorkspace() {
                                 ...review,
                               },
                             ),
-                      "Review saved.",
-                      true,
+                          "Review saved.",
+                          true,
                         )
                       }
                     >
@@ -480,7 +526,9 @@ export function PracticeWorkspace() {
                         )
                       }
                     >
-                      {selected.ready ? "Marked ready" : "Mark practice review ready"}
+                      {selected.ready
+                        ? "Marked ready"
+                        : "Mark practice review ready"}
                     </Button>
                   </div>
                 </div>

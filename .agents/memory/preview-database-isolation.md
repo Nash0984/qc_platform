@@ -51,6 +51,19 @@ clearly distinguish them from historical authorities, and make no agency-data
 effectiveness claim from their results. Resolve actual historical coverage
 separately before training on agency reviews.
 
+For predictive evaluation, the owner said there is not yet an agency-approved
+holdout set. Practice case data and QC reports exist in Google Drive, but the
+owner has not selected or supplied a dataset for this evaluation. The owner also
+said certified state inputs are not available to this project because it is not
+a state agency.
+
+**Why:** The owner may provide practice materials later, but their availability
+does not establish independent predictive performance or state certification.
+
+**How to apply:** Use current fixtures to verify functionality only. Do not
+claim predictive accuracy on agency cases until an approved evaluation dataset
+is supplied and evaluated.
+
 Do not assume a migration is unapplied merely because it was introduced during
 the current work and has not been published.
 

@@ -23,7 +23,7 @@ import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 import { installEligibilityExample } from "./case_eligibility_fixture.js";
 import { createTestActor } from "./actor_fixture.js";
 
-test("trainer manual access hides controls the server will refuse", async () => {
+test("trainer cannot open the policy manual", async () => {
   assert.ok(
     [
       "DATABASE_URL",
@@ -93,10 +93,21 @@ test("trainer manual access hides controls the server will refuse", async () => 
       const session = (await response.json()) as { stage?: string };
       return response.ok && session.stage === "full";
     });
+    const session = (await page.evaluate(async () =>
+      (await fetch("/api/auth/me")).json(),
+    )) as { pages: { key: string }[] };
+    assert.equal(
+      session.pages.some((page) => page.key === "manual"),
+      false,
+      "the trainer's server-granted pages do not include the policy manual",
+    );
     await page.goto(`${BASE_URL}/#/manual?tab=flags`);
     try {
       await page
-        .getByRole("heading", { name: "Living policy manual" })
+        .getByRole("heading", {
+          name: "You don’t have access to this page",
+          exact: true,
+        })
         .waitFor();
     } catch (cause) {
       const body = await page
@@ -104,31 +115,27 @@ test("trainer manual access hides controls the server will refuse", async () => 
         .innerText()
         .catch(() => "");
       throw new Error(
-        `Trainer manual route did not load at ${page.url()}: ${body.slice(0, 1200)}`,
-        { cause },
+        `Trainer manual denial did not render: ${body.slice(0, 1200)}`,
+        {
+          cause,
+        },
       );
     }
-    await page.getByLabel("Your question", { exact: true }).waitFor();
-    assert.equal(
-      await page
-        .getByRole("tab", { name: "Read and ask" })
-        .getAttribute("data-state"),
-      "active",
-      "a direct link to the restricted review tab returns to the allowed tab",
-    );
     assert.equal(
       await page.getByRole("tab", { name: "Flags and changes" }).count(),
       0,
-      "the trainer does not see the manual review queue",
+      "a direct link does not expose the manual review queue",
     );
     assert.equal(
       await page.getByRole("button", { name: "Open policy reader" }).count(),
       0,
-      "the trainer does not see the restricted policy reader",
+      "a direct link does not expose the policy reader",
     );
-    await page
-      .getByText("Reading loaded manual editions requires", { exact: false })
-      .waitFor();
+    assert.equal(
+      await page.getByLabel("Your question", { exact: true }).count(),
+      0,
+      "the trainer cannot use the manual question interface",
+    );
     assert.deepEqual(deniedRequests, []);
     assert.deepEqual(pageErrors, []);
     assert.equal(
