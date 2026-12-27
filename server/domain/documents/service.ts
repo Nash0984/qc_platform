@@ -89,7 +89,7 @@ const SCAN_SERVICE_PRINCIPAL: Principal = {
 /** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. Picture formats are checked from their file headers (`pictureHeader`). */
 const SIGNATURES = new Map<string, (b: Buffer) => boolean>([
   ["application/pdf", (b) => b.subarray(0, 5).toString("latin1") === "%PDF-"],
-  ["text/plain", (b) => !b.includes(0)],
+  ["text/plain", (b) => { if (b.includes(0)) return false; try { new TextDecoder("utf-8", { fatal: true }).decode(b); return true; } catch { return false; } }],
 ]);
 const MEDIA_TYPES = [...SIGNATURES.keys(), ...Object.keys(IMAGE_FORMATS)] as [
   string,
@@ -106,10 +106,7 @@ const UploadSchema = z
       .min(1)
       .max(200)
       .refine(
-        (s) =>
-          ![...s].some(
-            (ch) => ch === "\\" || ch === "/" || ch.charCodeAt(0) <= 0x1f,
-          ),
+       (s) => { const n = s.normalize("NFKC"); return !/^\.+$/.test(n) && ![...n].some((ch) => ch === "\\" || ch === "/" || ch.charCodeAt(0) <= 0x1f || ch.charCodeAt(0) === 0x7f); },
         "file name may not contain path or control characters",
       ),
     mediaType: z.enum(MEDIA_TYPES),
