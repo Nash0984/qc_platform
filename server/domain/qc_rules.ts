@@ -756,6 +756,81 @@ export class QcRules {
       ) === true
     );
   }
+  /** Rule trace for the negative-case decisions that evaluate stored rule records (SAVE exclusion and not-complete reasons). */
+  negativeDecisionTrace(
+    sampleMonth: string,
+    input: {
+      saveExclusion?: Record<string, boolean>;
+      notCompleteReason?: "record_not_found" | "late_with_fna_approval";
+    },
+  ): TraceEntry[] {
+    const at = rulesInForceOnForSampleMonth(sampleMonth);
+    const scope = { rulesInForceOn: at, jurisdiction: this.jurisdiction };
+    const entries: TraceEntry[] = [];
+    if (input.saveExclusion) {
+      const id = "qc.negative.save_variance_excluded";
+      const rule = this.record(id, at);
+      const f: Facts = Object.fromEntries(
+        (rule.inputs ?? [])
+          .filter((i) => i.startsWith("fact:"))
+          .map((i) => i.slice(5))
+          .map((k) => [
+            k,
+            Object.hasOwn(input.saveExclusion!, k) &&
+              input.saveExclusion![k] === true,
+          ]),
+      );
+      entries.push(
+        ...this.engine(() => evaluate(this.rules, f, scope, [id]).trace),
+      );
+    }
+    if (input.notCompleteReason) {
+      const id = "qc.negative.not_completed_no_late_reason";
+      const late = input.notCompleteReason === "late_with_fna_approval";
+      entries.push(
+        ...this.engine(
+          () =>
+            evaluate(
+              this.rules,
+              {
+                "v.record_not_located_after_reasonable_efforts": !late,
+                "v.late_only": late,
+                "v.fns_prior_approval": late,
+              },
+              scope,
+              [id],
+            ).trace,
+        ),
+      );
+    }
+    const seen = new Set<string>();
+    return entries.filter((t) => !seen.has(t.id) && !!seen.add(t.id));
+  }
+  /** Checks a frozen case rule trace against current rule records so transmission refuses unsigned tier 2 or 3 rules. */
+  unsignedWeakInFrozenTrace(
+    entries: readonly { id: string; tier: number; verifiedBy?: string }[],
+    sampleMonth: string,
+  ): string[] {
+    const at = rulesInForceOnForSampleMonth(sampleMonth);
+    const scope = { rulesInForceOn: at, jurisdiction: this.jurisdiction };
+    const checked = entries.map((t) => {
+      try {
+        const r = this.rules.resolve(t.id, scope).rule;
+        return {
+          id: r.id,
+          tier: r.source.tier,
+          verifiedBy: r.source.verifiedBy,
+        } as TraceEntry;
+      } catch {
+        return {
+          id: t.id,
+          tier: t.tier,
+          verifiedBy: t.verifiedBy,
+        } as TraceEntry;
+      }
+    });
+    return unsignedWeakRules(checked);
+  }
   caseloadChangeTolerancePct(rulesInForceOn: string): number {
     return this.valueAt<number>(
       "qc.sample.caseload_change_tolerance_pct",
