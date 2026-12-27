@@ -2831,7 +2831,7 @@ export class CaseService {
     });
     return cid;
   }
-  /** Draft only. Nothing is sent: no mail, email or text adapter exists. Wording is a placeholder; client-notice language must come from the state's approved letters. */
+  /** Draft only. Nothing is sent from this method; mail, email and text go through server/domain/letters.ts and server/domain/notify/. Uses an approved letter template when one exists for the task kind; otherwise returns placeholder text. */
   async draftLetter(p: Principal, id: string, taskKey: string) {
     const r = await this.row(id);
     const dec = this.policy.canWorkCase(p, this.ref(r));
@@ -2849,9 +2849,38 @@ export class CaseService {
     });
     const when = t.due ? t.due : "[date]";
     const label = t.label.split(":")[0];
-    const body = /interview/i.test(t.label)
-      ? `Re: SNAP quality control review, case ${s.review_no}\n\nDear household,\n\nYour SNAP case was selected for a routine quality control review of ${month}. A reviewer needs to speak with you to confirm your household's circumstances.\n\nInterview: ${when} at [time] by [phone / in person]\nIf this time does not work, call [QC office number] to reschedule.\n\nPlease have ready: ID, proof of income, rent and utility bills, medical bills (if any).\n\n[State letterhead / signature block]`
-      : `Re: SNAP quality control review, case ${s.review_no}\n\nDear household,\n\nTo complete your review we need the following by ${when}:\n  - ${label}\n  - Any pay stubs, benefit letters, lease, utility and medical bills for ${month}\n\nSend by mail, upload or drop off at [address]. Call [QC office number] with questions.\n\n[State letterhead / signature block]`;
+    const isInterview = /interview/i.test(t.label);
+    const kind = isInterview ? "interview_request" : "verification_request";
+    const tpl = await one<{ id: string; body: string }>(
+      this.db,
+      `SELECT id, body FROM letter_templates
+        WHERE kind = $1 AND language = 'en' AND status = 'approved'
+        ORDER BY version DESC LIMIT 1`,
+      [kind],
+    );
+    let body: string;
+    let placeholder = true;
+    let templateId: string | undefined;
+    if (tpl) {
+      const mergeValues: Record<string, string> = {
+        review_no: String(s.review_no),
+        sample_month: month,
+        response_due: when,
+        sent_on: new Date().toISOString().slice(0, 10),
+        household_head: s.data.face?.head ?? "",
+        agency_name: this.cfg.agencyId,
+      };
+      body = tpl.body.replace(
+        /\{\{([a-z_]+)\}\}/g,
+        (match, key: string) => mergeValues[key] ?? match,
+      );
+      placeholder = false;
+      templateId = tpl.id;
+    } else {
+      body = isInterview
+        ? `Re: SNAP quality control review, case ${s.review_no}\n\nDear household,\n\nYour SNAP case was selected for a routine quality control review of ${month}. A reviewer needs to speak with you to confirm your household's circumstances.\n\nInterview: ${when} at [time] by [phone / in person]\nIf this time does not work, call [QC office number] to reschedule.\n\nPlease have ready: ID, proof of income, rent and utility bills, medical bills (if any).\n\n[State letterhead / signature block]`
+        : `Re: SNAP quality control review, case ${s.review_no}\n\nDear household,\n\nTo complete your review we need the following by ${when}:\n  - ${label}\n  - Any pay stubs, benefit letters, lease, utility and medical bills for ${month}\n\nSend by mail, upload or drop off at [address]. Call [QC office number] with questions.\n\n[State letterhead / signature block]`;
+    }
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
@@ -2859,9 +2888,9 @@ export class CaseService {
       resourceType: "case",
       resourceId: id,
       outcome: "success",
-      detail: { task: taskKey },
+      detail: { task: taskKey, templateId },
     });
-    return { body, placeholder: true, sent: false };
+    return { body, placeholder, sent: false, ...(templateId ? { templateId } : {}) };
   }
 
   // ---------- proof script (X-10.3) ----------
