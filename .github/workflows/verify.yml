@@ -13,6 +13,8 @@ name: verify
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -127,7 +129,7 @@ jobs:
 
   # The browser tests open the web app in Chromium. They run when a change can alter a screen or who may open it.
   changes:
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -183,16 +185,20 @@ jobs:
     steps:
       - name: Every job passed
         env:
+          EVENT_NAME: ${{ github.event_name }}
           CHECKS: ${{ needs.checks.result }}
           TESTS: ${{ needs.tests.result }}
           CHANGES: ${{ needs.changes.result }}
           BROWSER: ${{ needs.browser.result }}
           SCREENS: ${{ needs.changes.outputs.screens }}
         run: |
-          echo "checks: $CHECKS, tests: $TESTS, changes: $CHANGES, browser: $BROWSER"
-          [ "$CHECKS" = success ] && [ "$TESTS" = success ] && [ "$CHANGES" = success ]
-          # Only a change that touches no screen may skip the browser tests.
-          [ "$BROWSER" = success ] || { [ "$BROWSER" = skipped ] && [ "$SCREENS" = false ]; }
+          echo "event: $EVENT_NAME, checks: $CHECKS, tests: $TESTS, changes: $CHANGES, browser: $BROWSER"
+          [ "$CHECKS" = success ] && [ "$TESTS" = success ]
+          if [ "$EVENT_NAME" = pull_request ]; then
+            [ "$CHANGES" = success ]
+            # Only a change that touches no screen may skip the browser tests.
+            [ "$BROWSER" = success ] || { [ "$BROWSER" = skipped ] && [ "$SCREENS" = false ]; }
+          fi
       - *checkout
       - *node
       - *package-managers
@@ -204,4 +210,5 @@ jobs:
           merge-multiple: true
       # The same limit as the coverage-check step in scripts/verify.sh. A line counts as covered when any part covers it.
       - name: Changed-line coverage
+        if: github.event_name == 'pull_request'
         run: diff-cover coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov coverage/part-4.lcov --compare-branch=origin/main --fail-under=90
