@@ -19,7 +19,7 @@ import { DomainError } from "./errors.js";
 import type { QcRules } from "./qc_rules.js";
 import type { OfficialRates } from "./official_rates.js";
 import type { DataDictionaryService } from "./data_dictionary.js";
-import { costShare } from "./costshare.js";
+import { costShare, costShareRateFiscalYear } from "./costshare.js";
 import {
   fiscalYearOf,
   monthsOfFiscalYear,
@@ -487,38 +487,74 @@ export class SampleService {
   async paymentErrorRate(p: Principal, fiscalYear: number) {
     if (p.kind !== "human")
       return this.deny(p, "sample.rate.read", "people only");
-    const facts = (await this.cases.paymentErrorFacts(p)).filter(
-      (f) => fiscalYearOf(f.sampleMonth) === fiscalYear,
-    );
-    const unrated = facts.filter((f) => !f.rated).length;
-    const frames = await q<{ sample_month: string; universe_size: number }>(
-      this.db,
-      "SELECT sample_month, universe_size FROM sample_frames WHERE agency_id=$1 AND case_type='Active' AND sample_month = ANY($2)",
-      [this.t, monthsOfFiscalYear(fiscalYear)],
-    );
-    const universe = Object.fromEntries(
-      frames.map((f) => [f.sample_month, Number(f.universe_size)]),
-    );
-    const computed = weightedRate(
-      facts.filter((f) => f.rated),
-      universe,
-    );
+    const allFacts = await this.cases.paymentErrorFacts(p);
+    const computeYear = async (fy: number) => {
+      const facts = allFacts.filter((f) => fiscalYearOf(f.sampleMonth) === fy);
+      const unrated = facts.filter((f) => !f.rated).length;
+      const frames = await q<{ sample_month: string; universe_size: number }>(
+        this.db,
+        "SELECT sample_month, universe_size FROM sample_frames WHERE agency_id=$1 AND case_type='Active' AND sample_month = ANY($2)",
+        [this.t, monthsOfFiscalYear(fy)],
+      );
+      const universe = Object.fromEntries(
+        frames.map((f) => [f.sample_month, Number(f.universe_size)]),
+      );
+      return {
+        unrated,
+        computed: weightedRate(
+          facts.filter((f) => f.rated),
+          universe,
+        ),
+      };
+    };
+    const { unrated, computed } = await computeYear(fiscalYear);
     const state = this.cfg.brand.jurisdictionId;
     const published = state ? this.official.forState(state, fiscalYear) : null;
     const national = this.official.forNation(fiscalYear);
     const rulesInForceOn = `${fiscalYear}-09-30`;
-    const tierOf = (rate: number | null) => {
-      if (rate === null) return null;
-      try {
-        const c = costShare(rate, 0, this.qc.costShareTiers(rulesInForceOn));
+    const rateFiscalYear = costShareRateFiscalYear(fiscalYear);
+    const computedPct = computed.rate === null ? null : computed.rate * 100;
+    let costShareResult: {
+      computed:
+        | { inForce: true; sharePct: number; tier: string }
+        | { inForce: false; code: string }
+        | null;
+      published:
+        | { inForce: true; sharePct: number; tier: string }
+        | { inForce: false; code: string }
+        | null;
+      rateYearMapping: string;
+    };
+    try {
+      const tiers = this.qc.costShareTiers(rulesInForceOn);
+      const rateYear = await computeYear(rateFiscalYear);
+      const rateComputedPct =
+        rateYear.computed.rate === null ? null : rateYear.computed.rate * 100;
+      const ratePublished = state
+        ? this.official.forState(state, rateFiscalYear)
+        : null;
+      const toTier = (rate: number | null) => {
+        if (rate === null) return null;
+        const c = costShare(rate, 0, tiers);
         return { inForce: true as const, sharePct: c.sharePct, tier: c.tier };
-      } catch (e) {
-        if (e instanceof DomainError && e.code === "cost_share_not_in_effect")
-          return { inForce: false as const, code: e.code };
+      };
+      costShareResult = {
+        computed: toTier(rateComputedPct),
+        published: toTier(ratePublished?.pct ?? null),
+        rateYearMapping: `FY${rateFiscalYear}`,
+      };
+    } catch (e) {
+      if (e instanceof DomainError && e.code === "cost_share_not_in_effect") {
+        const notInForce = { inForce: false as const, code: e.code };
+        costShareResult = {
+          computed: computedPct === null ? null : notInForce,
+          published: published === null ? null : notInForce,
+          rateYearMapping: `FY${rateFiscalYear}`,
+        };
+      } else {
         throw e;
       }
-    };
-    const computedPct = computed.rate === null ? null : computed.rate * 100;
+    }
     await this.log(p, "sample.rate.read", `FY${fiscalYear}`, {
       completed: computed.completed,
       missingFrames: computed.missingFrames,
@@ -554,11 +590,7 @@ export class SampleService {
             ? Math.round((published.pct / national.pct) * 10000) / 100
             : null,
       },
-      costShare: {
-        computed: tierOf(computedPct),
-        published: tierOf(published?.pct ?? null),
-        rateYearMapping: "not_modelled",
-      },
+      costShare: costShareResult,
     };
   }
   private rank(

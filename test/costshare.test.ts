@@ -10,7 +10,11 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costShare } from "../server/domain/costshare.js";
+import {
+  COST_SHARE_RATE_LAG_YEARS,
+  costShare,
+  costShareRateFiscalYear,
+} from "../server/domain/costshare.js";
 import { TIERS } from "./support.js";
 
 test("cost share tiers: boundaries fall in the higher tier at 6, 8 and 10", () => {
@@ -60,4 +64,13 @@ test("the stored statute tiers: none before fiscal year 2030, then 0/5/10/15 per
     P.rules.resolve("snap.admin.federal_share_pct", P.scope).rule.value,
     25,
   );
+});
+
+test("costShareRateFiscalYear picks the third preceding fiscal year and rejects bad years", () => {
+  assert.equal(COST_SHARE_RATE_LAG_YEARS, 3);
+  assert.equal(costShareRateFiscalYear(2030), 2027);
+  assert.equal(costShareRateFiscalYear(2031), 2028);
+  assert.throws(() => costShareRateFiscalYear(1999), RangeError);
+  assert.throws(() => costShareRateFiscalYear(2030.5), RangeError);
+  assert.throws(() => costShareRateFiscalYear(Number.NaN), RangeError);
 });
