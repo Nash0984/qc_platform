@@ -3751,6 +3751,18 @@ export class CaseService {
   ) {
     const nr = s.data.negativeReview ?? {};
     const complete = s.disposition === DISP_COMPLETE;
+    const used = this.qc.negativeDecisionTrace(s.sample_month, {
+      saveExclusion: nr.saveExclusion,
+      notCompleteReason:
+        s.disposition === DISP_INCOMPLETE ? nr.notCompleteReason : undefined,
+    });
+    const weak = unsignedWeakRules(used);
+    if (weak.length)
+      throw new DomainError(
+        "weak_evidence_rules",
+        `This case cannot be cleared yet. It uses rules no one has checked against their source: ${weak.join(", ")}. Ask the rules owner to check them, then clear the case again`,
+        409,
+      );
     const saveExcluded = this.saveExcluded(s);
     const inputHash = frozenInputHash(s, saveExcluded);
     const round = await this.frozenRound("negative_case_results", r.id, db);
@@ -3838,6 +3850,30 @@ export class CaseService {
       throw new DomainError(
         "no_local_agency_code",
         `These cases have no local agency code: ${noCode.join(", ")}. Give each case its three-digit local agency code, then make the upload file again.`,
+        409,
+      );
+    const weak = [
+      ...new Set(
+        rows.flatMap((r) => {
+          const s = this.shape(r);
+          const F = frozen.get(r.id)!;
+          const trace = Array.isArray(F.rule_trace)
+            ? F.rule_trace
+            : typeof F.rule_trace === "string"
+              ? (JSON.parse(F.rule_trace) as {
+                  id: string;
+                  tier: number;
+                  verifiedBy?: string;
+                }[])
+              : [];
+          return this.qc.unsignedWeakInFrozenTrace(trace, s.sample_month);
+        }),
+      ),
+    ];
+    if (weak.length)
+      throw new DomainError(
+        "weak_evidence_rules",
+        `The upload file cannot be made yet. Cleared reviews use rules no one has checked against their source: ${weak.join(", ")}. Ask the rules owner to check them, then make the file again.`,
         409,
       );
     const ref = await this.staffRefs(db, rows);
@@ -4008,6 +4044,29 @@ export class CaseService {
       let file: string;
       let rounds: number[];
       if (caseType === "Negative") {
+        const weak = [
+          ...new Set(
+            rows.flatMap((r) => {
+              const s = this.shape(r);
+              const nr = s.data.negativeReview ?? {};
+              return unsignedWeakRules(
+                this.qc.negativeDecisionTrace(s.sample_month, {
+                  saveExclusion: nr.saveExclusion,
+                  notCompleteReason:
+                    s.disposition === DISP_INCOMPLETE
+                      ? nr.notCompleteReason
+                      : undefined,
+                }),
+              );
+            }),
+          ),
+        ];
+        if (weak.length)
+          throw new DomainError(
+            "weak_evidence_rules",
+            `The upload file cannot be made yet. Cleared reviews use rules no one has checked against their source: ${weak.join(", ")}. Ask the rules owner to check them, then make the file again.`,
+            409,
+          );
         const result = await this.negativeExportRows(tx, rows);
         this.rejectExportProblems(
           validateNegativeExport(result.reports, options),

@@ -77,8 +77,8 @@ async function rateOf(month: string, overCents: number, fy: number) {
   return w.sample.paymentErrorRate(w.dir, fy);
 }
 
-test("DB-5.1: a test rate maps to the right cost-share tier, with each boundary in the higher tier", async () => {
-  // Fiscal year 2030 (October 2029 to September 2030) is the first the statute covers.
+test("DB-5.1: a test rate maps to the right cost-share tier using the third preceding fiscal year, with each boundary in the higher tier", async () => {
+  // Fiscal year 2030 (October 2029 to September 2030) is the first the statute covers, and uses the FY2027 rate.
   const cases: [number, number, string][] = [
     [0, 0, "0% to below 6%"],
     [5990, 0, "0% to below 6%"],
@@ -90,14 +90,20 @@ test("DB-5.1: a test rate maps to the right cost-share tier, with each boundary 
     [30000, 15, "10% or more"],
   ];
   for (const [over, share, tier] of cases) {
-    const r = await rateOf("2030-01", over, 2030);
-    assert.equal(r.computed.ratePct, over / 1000, `rate for ${over} cents`);
+    const r = await rateOf("2027-01", over, 2030);
+    assert.equal(r.computed.rate, null, "no FY2030 reviews are loaded");
+    assert.equal(r.costShare.rateYearMapping, "FY2027");
     assert.deepEqual(
       r.costShare.computed,
       { inForce: true, sharePct: share, tier },
-      `tier for a ${over / 1000}% rate`,
+      `tier for a ${over / 1000}% FY2027 rate`,
     );
   }
+  // A FY2030 review alone does not set FY2030's cost-share tier when FY2027 has no rate.
+  const sameYearOnly = await rateOf("2030-01", 10000, 2030);
+  assert.equal(sameYearOnly.computed.ratePct, 10);
+  assert.equal(sameYearOnly.costShare.rateYearMapping, "FY2027");
+  assert.equal(sameYearOnly.costShare.computed, null);
 });
 
 test("DB-5.3: the computed rate is compared with the published State rate and the national rate for the same year", async () => {
@@ -117,4 +123,5 @@ test("DB-5.3: the computed rate is compared with the published State rate and th
   assert.equal(high.comparison.computedMinusPublishedPoints, -4);
   // FY2025 is before the statute, so even the 16 percent published rate carries no tier.
   assert.equal(high.costShare.published!.inForce, false);
+  assert.equal(high.costShare.rateYearMapping, "FY2022");
 });

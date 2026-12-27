@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Works out the State share of SNAP benefit costs from a payment error rate and tier table, returning the share, tier and State cost in cents.
+ * @file Works out the State share of SNAP benefit costs from a payment error rate and tier table, picks the third preceding fiscal year whose rate governs a cost-share year, and returns the share, tier and State cost in cents.
  * @module domain/costshare
  * @see 7 USC 2013(a)(2)(B)
  * @remarks
@@ -11,8 +11,17 @@
  */
 /**
  * Tier cutoffs and shares come from the `costShareTiers` parameter (fiscal-year versioned).
- * NOT MODELLED: the caller passes the rate. The statute uses the rate of the third fiscal year before the year being shared (FY2030 uses FY2027).
+ * Under 7 U.S.C. 2013(a)(2)(B)(ii), a fiscal year's cost share uses the payment error rate of the third preceding fiscal year (FY2030 uses FY2027).
  */
+export const COST_SHARE_RATE_LAG_YEARS = 3;
+
+/** The fiscal year whose payment error rate sets the State cost share for `fiscalYear` (7 U.S.C. 2013(a)(2)(B)(ii)). */
+export function costShareRateFiscalYear(fiscalYear: number): number {
+  if (!Number.isInteger(fiscalYear) || fiscalYear < 2000)
+    throw new RangeError("Fiscal year must be an integer from 2000 onward");
+  return fiscalYear - COST_SHARE_RATE_LAG_YEARS;
+}
+
 export interface CostShare {
   per: number;
   sharePct: number;
