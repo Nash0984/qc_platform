@@ -4,10 +4,9 @@ description: "How qc-platform runs on Railway: the Docker image, railway.json co
 
 # Running on Railway
 
-`qc-platform` runs on Railway in two projects:
+`qc-platform` runs on Railway in one project:
 
-- **Production:** project `qc-platform-production` (`production` environment) serving `https://qc.appliedpolicysystems.com` (Railway service domain `https://qc-platform-production.up.railway.app`). Backed by private Railway PostgreSQL 18 (`postgres.railway.internal`, no public TCP proxy, `vector` extension installed) with separate migration (`DATABASE_URL_DIRECT`) and least-privilege app (`DATABASE_URL`, `qcp_app_training`) logins.
-- **Development:** project `qc_platform` (`development` environment at `https://qc-platform-development.up.railway.app`).
+- **Production:** project `qc-platform-production` (`production` environment) serves `https://qc.appliedpolicysystems.com` and `https://qc-platform-production.up.railway.app`. It uses private Railway PostgreSQL 18 (`postgres.railway.internal`, no public TCP proxy, `vector` extension installed). Separate logins handle migrations (`DATABASE_URL_DIRECT`) and least-privilege app access (`DATABASE_URL`, `qcp_app_training`).
 
 The service builds from `Nash0984/qc_platform` (`main`) using `railway.json` and `Dockerfile`.
 
@@ -70,7 +69,7 @@ The policy import stops when a stored version and a new version of one rule cove
 
 - **Edge tracing:** Enabled on `qc-platform` in Railway (`tracingEnabled: true`), recording edge spans and injecting OpenTelemetry exporter variables.
 - **Railway webhooks and uptime monitoring:** In `qc-platform-production`, a project webhook sends deploy, crash, OOM, failure, and volume alerts to `qc-platform-alerts` (`/webhook`, status at `/status`). Events are stored in the `qc-platform-backups` bucket. `qc-platform-uptime` checks `https://qc.appliedpolicysystems.com/api/health` every 5 minutes (`*/5 * * * *`) and forwards failures to `qc-platform-alerts`. Set `ALERT_WEBHOOK_URL` on `qc-platform-alerts` to forward events to Discord, Slack, or an email bridge.
-- **Scheduled backups and restore:** `Backup CRON` runs daily PostgreSQL 18 `pg_dump` backups to Railway Object Storage (`Bucket`, 05:00 UTC) over the private network. Restore drills pull a `.dump.gz` archive into an isolated temporary database, verify `schema_migrations`, `db_login_agency`, and `deployment_marker`, and drop the temporary database.
+- **Scheduled backups and restore:** `Backup CRON` runs daily PostgreSQL 18 `pg_dump` backups to Railway Object Storage (`Bucket`, 00:00 UTC) over the private network. Restore drills pull a `.dump.gz` archive into an isolated temporary database, verify `schema_migrations`, `db_login_agency`, and `deployment_marker`, and drop the temporary database.
 - **Alert monitors and built-in volume schedules:** Railway's threshold alert monitors and built-in volume backup schedules require a Pro workspace. The Hobby plan supports RailQL queries, tracing, webhooks, cron services, and object storage.
 
 ## Custom domain cutover
