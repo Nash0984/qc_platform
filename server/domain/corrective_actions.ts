@@ -399,6 +399,8 @@ export class CorrectiveActionService {
     const { fiscalYear, fnaNoticeDate, ...typed } = b;
     const activeSample = await this.sampleShare(fiscalYear, "Active");
     const negativeSample = await this.sampleShare(fiscalYear, "Negative");
+    const computedNegativeRate =
+      await this.computedNegativeErrorRate(fiscalYear);
     const figures: TriggerInput = {
       ...typed,
       active: activeSample.share,
@@ -457,6 +459,7 @@ export class CorrectiveActionService {
       figures,
       activeSample: activeSample.counts,
       negativeSample: negativeSample.counts,
+      computedNegativeRate,
       results: results.map((r) => ({ item: r.item, status: r.status })),
       proofs,
       planCreated: plan?.created ?? false,
@@ -465,9 +468,37 @@ export class CorrectiveActionService {
       fiscalYear,
       activeSample: activeSample.counts,
       negativeSample: negativeSample.counts,
+      computedNegativeRate,
       results,
       proofs,
       plan,
+    };
+  }
+
+  /** Computes the negative case error rate from frozen negative_case_results (invalid actions over completed reviews, 7 CFR 275.23) for the fiscal year. */
+  private async computedNegativeErrorRate(fy: number): Promise<{
+    completed: number;
+    invalid: number;
+    ratePct: number | null;
+  }> {
+    const months = monthsOfFiscalYear(fy);
+    const row = (await one<{ completed: string; invalid: string }>(
+      this.db,
+      `SELECT count(*) FILTER (WHERE r.finding IS NOT NULL) AS completed,
+              count(*) FILTER (WHERE r.finding = 'invalid') AS invalid
+         FROM negative_case_results r
+         JOIN cases c ON c.id = r.case_id
+        WHERE r.agency_id = $1
+          AND c.sample_month = ANY($2::text[])`,
+      [this.cfg.agencyId, months],
+    )) ?? { completed: "0", invalid: "0" };
+    const completed = Number(row.completed);
+    const invalid = Number(row.invalid);
+    return {
+      completed,
+      invalid,
+      ratePct:
+        completed > 0 ? Math.round((invalid / completed) * 10000) / 100 : null,
     };
   }
 
