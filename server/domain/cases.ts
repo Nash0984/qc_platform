@@ -2890,7 +2890,12 @@ export class CaseService {
       outcome: "success",
       detail: { task: taskKey, templateId },
     });
-    return { body, placeholder, sent: false, ...(templateId ? { templateId } : {}) };
+    return {
+      body,
+      placeholder,
+      sent: false,
+      ...(templateId ? { templateId } : {}),
+    };
   }
 
   // ---------- proof script (X-10.3) ----------
