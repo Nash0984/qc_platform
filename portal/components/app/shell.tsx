@@ -694,6 +694,9 @@ export function Shell({
               <a className="underline" href={PUBLIC_POLICY_GLOSSARY_PATH}>
                 Public benefits glossary
               </a>
+              <a className="underline" href="https://appliedpolicysystems.com/tools">
+                Applied Policy Systems tools  
+              </a>  
               {S.pub?.environment === "production" &&
                 S.pub?.brand?.webAddress && (
                   <a className="underline" href={S.pub.brand.webAddress}>
