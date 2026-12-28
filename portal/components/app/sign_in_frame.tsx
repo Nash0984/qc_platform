@@ -26,7 +26,16 @@ export function SignInFrame({
 }) {
   return (
     <div className="auth-frame grid min-h-[100dvh] grid-rows-[auto_1fr] lg:grid-cols-[1.04fr_1fr] lg:grid-rows-1">
-    <a href="#main-content" onClick={(e) => { e.preventDefault(); document.getElementById("main-content")?.focus(); }} className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring">Skip to main content</a>  
+      <a
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring"
+      >
+        Skip to main content
+      </a>
       <div className="auth-frame__mobile-brand flex min-h-14 items-center gap-2 px-5 text-sm font-semibold lg:hidden">
         {logoUrl ? (
           <img src={logoUrl} alt="" className="h-7 max-w-40 object-contain" />
@@ -81,7 +90,11 @@ export function SignInFrame({
           </a>
         </div>
       </aside>
-      <main id="main-content" tabIndex={-1} className="flex min-w-0 items-center px-3 lg:px-8 lg:py-10 xl:px-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-w-0 items-center px-3 lg:px-8 lg:py-10 xl:px-12"
+      >
         <div className="auth-frame__content">
           {children}
           <a
@@ -92,7 +105,14 @@ export function SignInFrame({
             <span className="min-w-0 flex-1">Public benefits glossary</span>
             <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
           </a>
-          <footer className="mt-6 border-t border-border pt-4 text-xs text-muted-foreground"><a className="underline" href="https://appliedpolicysystems.com/tools">Applied Policy Systems tools</a></footer>
+          <footer className="mt-6 border-t border-border pt-4 text-xs text-muted-foreground">
+            <a
+              className="underline"
+              href="https://appliedpolicysystems.com/tools"
+            >
+              Applied Policy Systems tools
+            </a>
+          </footer>
         </div>
       </main>
     </div>
