@@ -10,19 +10,19 @@ White-label SNAP Quality Control platform. Runs standalone as a sidecar (receive
 
 The repository keeps the application, policy configuration and supporting tools in separate directories:
 
-| Path                        | Purpose                                                                    |
-| --------------------------- | -------------------------------------------------------------------------- |
-| `server/`                   | Fastify API, authentication, domain services and database migrations       |
-| `portal/`                   | React application source and frontend dependencies                         |
-| `settings/`                 | Agency configuration, policy assets and attributed source material         |
-| `test/`                     | Automated regression and synthetic browser tests                           |
-| `scripts/`                  | Application administration, setup and quality checks                       |
-| `tools/`                    | Reusable developer and corpus-processing tools                             |
-| `ml_pipeline/`              | Machine-learning data preparation and validation                           |
-| `research/`, `analysis/`    | Source-backed research, inventory indexes and analysis code                |
-| `docs/`                     | Architecture, operating procedures and engineering conventions             |
-| `generated-artifacts/`      | Local corpus captures, exports and verification outputs; excluded from Git |
-| `data/`, `public/`          | Local database files and compiled frontend output; excluded from Git       |
+| Path                     | Purpose                                                                    |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `server/`                | Fastify API, authentication, domain services and database migrations       |
+| `portal/`                | React application source and frontend dependencies                         |
+| `settings/`              | Agency configuration, policy assets and attributed source material         |
+| `test/`                  | Automated regression and synthetic browser tests                           |
+| `scripts/`               | Application administration, setup and quality checks                       |
+| `tools/`                 | Reusable developer and corpus-processing tools                             |
+| `ml_pipeline/`           | Machine-learning data preparation and validation                           |
+| `research/`, `analysis/` | Source-backed research, inventory indexes and analysis code                |
+| `docs/`                  | Architecture, operating procedures and engineering conventions             |
+| `generated-artifacts/`   | Local corpus captures, exports and verification outputs; excluded from Git |
+| `data/`, `public/`       | Local database files and compiled frontend output; excluded from Git       |
 
 Keep source in these existing areas rather than creating parallel application roots. Follow [the engineering conventions](docs/CONVENTIONS.md) for file headers, naming, script registration and checks. Preserve third-party attribution through `REUSE.toml` and `LICENSES/`.
 
