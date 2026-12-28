@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { apiEnv } from "./support.js";
 import { stageMarks } from "../server/domain/stages.js";
 import { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
+import { reviewResultsCsv } from "../server/domain/state_review_report.js";
 
 /** Four synthetic reviews with known months, offices and error amounts (cents). The fourth is not finished, so no report may count it. */
 async function world() {
@@ -194,4 +195,32 @@ test("X-15.2: the federal agreement report matches the comparison data for a tes
   );
   assert.equal(lines[1], "2026-05,All elements,2,1,1,50,0,0,0,0,1");
   assert.equal(lines[3], "Total,All elements,2,1,1,50,0,0,0,0,1");
+});
+test("reviewResultsCsv neutralizes formula injection in string cells", () => {
+  const base = {
+    month: "2026-05",
+    cases: 1,
+    errorCases: 0,
+    caseErrorRatePct: -1,
+    issuedDollars: 10000,
+    overissuedDollars: 0,
+    underissuedDollars: 0,
+    errorDollars: 0,
+    dollarErrorRatePct: 0,
+  };
+  const csv = reviewResultsCsv({
+    rows: [
+      { ...base, office: "=cmd()" },
+      { ...base, office: "+1+1" },
+      { ...base, office: "-2" },
+      { ...base, office: "@sum(A1)" },
+    ],
+    total: { ...base, office: "All offices" },
+    unrated: [],
+  });
+  const lines = csv.split("\n");
+  assert.equal(lines[1], "2026-05,'=cmd(),1,0,-1,100.00,0.00,0.00,0.00,0");
+  assert.equal(lines[2], "2026-05,'+1+1,1,0,-1,100.00,0.00,0.00,0.00,0");
+  assert.equal(lines[3], "2026-05,'-2,1,0,-1,100.00,0.00,0.00,0.00,0");
+  assert.equal(lines[4], "2026-05,'@sum(A1),1,0,-1,100.00,0.00,0.00,0.00,0");
 });
