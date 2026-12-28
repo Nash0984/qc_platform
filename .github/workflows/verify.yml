@@ -193,7 +193,8 @@ jobs:
           SCREENS: ${{ needs.changes.outputs.screens }}
         run: |
           echo "event: $EVENT_NAME, checks: $CHECKS, tests: $TESTS, changes: $CHANGES, browser: $BROWSER"
-          [ "$CHECKS" = success ] && [ "$TESTS" = success ]
+          [ "$CHECKS" = success ]
+          [ "$TESTS" = success ]
           if [ "$EVENT_NAME" = pull_request ]; then
             [ "$CHANGES" = success ]
             # Only a change that touches no screen may skip the browser tests.
