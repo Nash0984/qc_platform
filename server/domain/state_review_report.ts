@@ -113,8 +113,7 @@ export function reviewResults(
 
 const cell = (v: unknown) => {
   const raw = v === null || v === undefined ? "" : String(v);
-  const s =
-    typeof v === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const s = typeof v === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const dollars = (n: number) => (n / 100).toFixed(2);
