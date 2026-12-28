@@ -139,6 +139,25 @@ test("documents: stored with a hash, versioned, case-gated, type-checked, and re
     upload(w, r1, mine[0], { fileName: "../etc/passwd" }),
     /path or control/,
   );
+  for (const badName of ["..", "a\uff0fb.pdf", "a\x7fb.pdf"]) {
+    await assert.rejects(
+      upload(w, r1, mine[0], { fileName: badName }),
+      /path or control/,
+    );
+  }
+  for (const badText of [
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from([0x61, 0x00]),
+  ]) {
+    await assert.rejects(
+      upload(w, r1, mine[0], {
+        fileName: "note.txt",
+        mediaType: "text/plain",
+        contentBase64: badText.toString("base64"),
+      }),
+      /do not match the declared type/,
+    );
+  }
   await assert.rejects(
     upload(w, r1, mine[0], {
       periodStart: "2026-10-05",
