@@ -4,6 +4,8 @@ White-label SNAP Quality Control platform. Runs standalone as a sidecar (receive
 
 **Development status:** this is the QC Platform application, developed with synthetic records and separate from sibling JAWN products. Development verification is not production certification. Inspect current code and source-specific review evidence before making claims about policy validity, coverage or release readiness; older reports are not authoritative for today's implementation.
 
+**Live site:** https://qc.appliedpolicysystems.com (hosted on Railway).
+
 ## Repository map
 
 The repository keeps the application, policy configuration and supporting tools in separate directories:
@@ -19,7 +21,6 @@ The repository keeps the application, policy configuration and supporting tools 
 | `ml_pipeline/`              | Machine-learning data preparation and validation                           |
 | `research/`, `analysis/`    | Source-backed research, inventory indexes and analysis code                |
 | `docs/`                     | Architecture, operating procedures and engineering conventions             |
-| `artifacts/mockup-sandbox/` | Separate design sandbox; not the application implementation                |
 | `generated-artifacts/`      | Local corpus captures, exports and verification outputs; excluded from Git |
 | `data/`, `public/`          | Local database files and compiled frontend output; excluded from Git       |
 
@@ -37,7 +38,7 @@ Claude Code cloud sessions run these steps on their own through `.claude/hooks/s
 
 ```
 nvm use                          # Node 26.13.1, as pinned in .nvmrc
-npm --version                   # npm 12.2.1, as required by package.json
+npm --version                   # npm enforced via devEngines.packageManager (Node >=26.13.0 in package.json, .nvmrc pinned to 26.13.1)
 npm ci
 pnpm --dir portal install --frozen-lockfile   # the web app's own packages
 npm run tools:python             # the hash-pinned lint and coverage tools in .venv, used by npm run verify
