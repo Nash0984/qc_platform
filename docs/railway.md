@@ -17,7 +17,11 @@ The service builds from `Nash0984/qc_platform` (`main`) using `railway.json` and
 | `railway.json` | Railway auto-detects this root config file; no separate `configFile` path is set. It tells Railway to build the `Dockerfile`, run `npm run deploy:predeploy` before deploys (`db:migrate`, plus `agency:configure -- --install-policy` when `QCP_INSTALL_DELIVERED_POLICY=1` is explicitly set on the service), start with `npm start`, and check `/api/health`. |
 | `Dockerfile`   | Node 26.13.1 (the `.nvmrc` version, which meets `engines` in `package.json`, >=26.13.0), then `npm ci` and `pnpm --dir portal install --frozen-lockfile` (both with `--ignore-scripts`) and `npm run build`. A separate Python 3.13 stage installs the hash-locked model runtime.                                                                                |
 
-The runtime tools installed in the image:
+## Moving between Replit and Railway
+
+`.replit` selects the Replit development runtimes; it does not add application packages. Keep application dependencies in the existing npm, pnpm, and hash-pinned Python manifests and lockfiles. Railway ignores `.replit` and builds the `Dockerfile` selected by `railway.json`. The runtime configuration test checks that Replit, CI, and the production image continue to agree on their Node and Python versions, and that Railway still uses the production start command. The current `.replit` file does not define a Run command or Preview port mapping, so the Replit preview startup path still needs a workspace-level configuration.
+
+## Runtime tools installed in the image
 
 - Letter PDFs need headless Chromium. `server/domain/letters_pdf.ts` starts it through `playwright-core`. The image installs Chromium into `/ms-playwright` with `playwright-core install --with-deps chromium`, and installs Noto fonts (`fonts-noto-core`, `fonts-noto-cjk`) for Latin, Arabic, and CJK letters.
 - Scanned mail reading needs `pdftoppm` (`poppler-utils`) and `tesseract` with the `eng` and `spa` language files, which `server/domain/mailroom/neural_reader.ts` calls. The image sets `TESSDATA_PREFIX` to `/usr/share/tesseract-ocr/5/tessdata`.
