@@ -31,7 +31,18 @@ for (const { id } of DESIGN_SYSTEMS) {
 export default defineConfig({
   plugins: [react(), tailwindcss({ optimize: false })],
   resolve: {
-    alias: { "@": path.resolve(import.meta.dirname, ".") },
+    alias: [
+      { find: "@", replacement: path.resolve(import.meta.dirname, ".") },
+      {
+        // React-PDF imports the package's readable entry, which produces a
+        // 600+ KB viewer chunk. Use the matching production build instead.
+        find: /^pdfjs-dist$/,
+        replacement: path.resolve(
+          import.meta.dirname,
+          "node_modules/pdfjs-dist/build/pdf.min.mjs",
+        ),
+      },
+    ],
     dedupe: ["react", "react-dom"],
   },
   css: {
@@ -51,6 +62,20 @@ export default defineConfig({
     outDir: "../public",
     emptyOutDir: true,
     target: ["chrome111", "edge111", "firefox128", "safari16.4"],
+    rolldownOptions: {
+      output: {
+        // Keep PDF.js's core separate from React-PDF's viewer integration.
+        // The combined lazy chunk crossed Vite's 500 KB warning threshold.
+        codeSplitting: {
+          groups: [
+            {
+              name: "pdfjs-core",
+              test: /pdfjs-dist[\\/]build[\\/]pdf\.min\.mjs$/,
+            },
+          ],
+        },
+      },
+    },
   },
   // Where `pnpm dev` sends /api calls. The `dev` script in portal/package.json sets it; with none set, the dev server has no API to call.
   server: {
