@@ -13,12 +13,12 @@
   $theme-image-path: "./node_modules/@uswds/uswds/dist/img",
   // These utility families are used by shared forms, tables and prose screens.
   $output-these-utilities: (
-      "margin",
-      "margin-vertical",
-      "color",
-      "font-weight",
-      "max-width",
-    )
+    "margin",
+    "margin-vertical",
+    "color",
+    "font-weight",
+    "max-width",
+  )
 );
 
 // Match index.css before registering the first layer, regardless of import order.
