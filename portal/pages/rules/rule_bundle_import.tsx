@@ -14,6 +14,8 @@ import { api, ApiError, S } from "@/lib/api";
 import { useStepUp } from "@/lib/hooks";
 import { Banner } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { AreaField, PickField } from "@/components/app/form";
 import {
   Dialog,
@@ -567,13 +569,13 @@ export function RuleBundleImport({
             </div>
             {canActivate && (
               <div className="space-y-3 rounded-md border p-3">
-                <label
+                <Label
                   htmlFor="captured-activation-reason"
                   className="block text-sm font-medium"
                 >
                   Reason for activating the captured rules
-                </label>
-                <textarea
+                </Label>
+                <Textarea
                   id="captured-activation-reason"
                   value={reason}
                   onChange={(event) => setReason(event.currentTarget.value)}
@@ -585,7 +587,7 @@ export function RuleBundleImport({
                   regardless of the filters below. Each usable version goes
                   through the existing proposal and owner approval checks.
                   Missing source details remain unresolved. Differing installed
-                  rules are never overwritten. Second-factor confirmation may be
+                  rules are never overwritten. A second sign-in step may be
                   required.
                 </p>
                 <Button

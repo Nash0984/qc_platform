@@ -73,7 +73,7 @@ spillover. Do not alter federal QC selection or randomize required help,
 benefits, notices, payments or processing deadlines.
 
 Measure independently reviewed post-intervention error outcomes, blinded
-where feasible, for the prespecified comparison population—not just cases
+where feasible, for the prespecified comparison population—not only cases
 staff chose to correct. Retain assignment and all eligible cases in the
 denominator. Predefine power, review capacity, baseline period, follow-up,
 missing outcomes, clustering, uncertainty and lawful subgroup analyses.

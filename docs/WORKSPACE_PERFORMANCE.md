@@ -456,7 +456,7 @@ are **outside** the readiness timing and resource snapshot.
 
 Times below are three-run medians, rounded to the nearest millisecond. Transfer
 is for the complete preview interaction through first-page readiness and network
-settling, not just the PDF. It includes the dialog module, renderer, worker, and
+settling, not only the PDF. It includes the dialog module, renderer, worker, and
 PDF; the full saved PDF is fetched before rendering.
 
 | Profile            | Viewport   | Short first page | Four-page letter first page | Encoded response-body bytes, short → long | Resource transfer bytes, short → long |

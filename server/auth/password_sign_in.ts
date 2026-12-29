@@ -117,7 +117,18 @@ export async function login(
     });
     throw generic;
   }
-  if (lockedUntil && lockedUntil.getTime() > Date.now()) {
+  const isLocked = Boolean(lockedUntil && lockedUntil.getTime() > Date.now());
+  if (!ok) {
+    const lock = isLocked ? false : await recordFailedAttempt(resources, u.id);
+    await resources.audit.append({
+      actorId: u.id,
+      action: "auth.login",
+      outcome: "failure",
+      detail: { why: "bad password", locked: isLocked || !!lock },
+    });
+    throw generic;
+  }
+  if (isLocked) {
     await resources.audit.append({
       actorId: u.id,
       action: "auth.login",
@@ -129,16 +140,6 @@ export async function login(
       "Account is temporarily locked. Try again later.",
       423,
     );
-  }
-  if (!ok) {
-    const lock = await recordFailedAttempt(resources, u.id);
-    await resources.audit.append({
-      actorId: u.id,
-      action: "auth.login",
-      outcome: "failure",
-      detail: { why: "bad password", locked: !!lock },
-    });
-    throw generic;
   }
   // A person with an authenticator app keeps the count until the app code is right, so password sign-in cannot reset the guesses against the code.
   await resources.db.query(

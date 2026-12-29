@@ -84,8 +84,8 @@ export function MailroomEvidence({
         </p>
       )}
       <ul className="divide-y">
-        {[...(a.data ?? [])]
-          .sort(
+        {(a.data ?? [])
+          .toSorted(
             (x, y) =>
               Number(y.documentId === target) - Number(x.documentId === target),
           )

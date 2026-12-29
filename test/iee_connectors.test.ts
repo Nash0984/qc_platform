@@ -354,3 +354,14 @@ test("the connector surface is read-only: no write, delete or acknowledge exists
   ])
     assert.deepEqual(Object.keys(c).sort(), ["kind", "label", "read"]);
 });
+
+test("pathConnector refuses a symlinked parent directory pointing outside root (SEC-122)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "iee-root-"));
+  const outside = mkdtempSync(join(tmpdir(), "iee-out-"));
+  writeFileSync(join(outside, "secret.csv"), "CASE_NO\n1\n");
+  symlinkSync(outside, join(root, "linked"));
+  assert.equal(
+    await code(pathConnector({ root, file: "linked/secret.csv" }).read(O)),
+    "path_escape",
+  );
+});

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Sheet,
   SheetContent,
@@ -770,7 +771,7 @@ export default function PolicyChat({
                 <li key={t.id}>
                   <button
                     type="button"
-                    onClick={() => openThread(t.id)}
+                    onClick={() => void openThread(t.id)}
                     disabled={busy}
                     aria-current={t.id === threadId ? "true" : undefined}
                     className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${t.id === threadId ? "bg-muted font-bold" : ""}`}
@@ -842,7 +843,7 @@ export default function PolicyChat({
                       variant={embedded ? "ghost" : "outline"}
                       size="sm"
                       disabled={off || busy || s.length > maxQuestion}
-                      onClick={() => send(s)}
+                      onClick={() => void send(s)}
                     >
                       {s}
                     </Button>
@@ -875,7 +876,7 @@ export default function PolicyChat({
                 Your question
               </label>
               <div className="pc-composer-input-row">
-                <textarea
+                <Textarea
                   id="chat-q"
                   ref={box}
                   rows={1}

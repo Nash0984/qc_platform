@@ -35,7 +35,24 @@ const Decision = z
   .strict();
 const Sample = z
   .object({
-    fileName: z.string().min(1).max(200),
+    fileName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .refine((s) => {
+        const n = s.normalize("NFKC");
+        return (
+          !/^\.+$/.test(n) &&
+          ![...n].some(
+            (ch) =>
+              ch === "\\" ||
+              ch === "/" ||
+              ch.charCodeAt(0) <= 0x1f ||
+              ch.charCodeAt(0) === 0x7f,
+          )
+        );
+      }, "file name may not contain path or control characters"),
     mediaType: z.enum([
       "application/pdf",
       ...(Object.keys(IMAGE_FORMATS) as [string, ...string[]]),
@@ -398,9 +415,24 @@ export class DocumentScreeningService {
       raised: string[];
     }[] = [];
     for (const s of samples) {
+      if (
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(s.contentBase64) ||
+        s.contentBase64.length % 4 !== 0
+      )
+        throw new DomainError(
+          "bad_content",
+          `${s.fileName} is not valid base64`,
+          400,
+        );
       const bytes = Buffer.from(s.contentBase64, "base64");
       if (!bytes.length)
         throw new DomainError("bad_content", `${s.fileName} is empty`, 400);
+      if (bytes.length > this.cfg.documents.maxUploadBytes)
+        throw new DomainError(
+          "too_large",
+          `${s.fileName} is larger than the ${this.cfg.documents.maxUploadBytes} byte limit.`,
+          413,
+        );
       const req = s.requirementCode
         ? await one<{
             title: string;

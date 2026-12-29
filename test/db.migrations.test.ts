@@ -17,7 +17,9 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import {
+  assertProductionPgTls,
   openLocalDb,
+  openPgDb,
   migrationChecksum,
   checkMigrationsCurrent,
   MigrationChangedError,
@@ -451,3 +453,31 @@ test("storing benefits in cents converts each dollar amount, keeps empty amounts
       await migrated.close();
     }
   }));
+
+test("production hosted Postgres rejects insecure sslmode before connecting (SEC-116)", async () => {
+  for (const mode of ["disable", "allow", "prefer", "no-verify"]) {
+    await assert.rejects(
+      openPgDb({
+        url: `postgres://user:pass@db.example/app?sslmode=${mode}`,
+        production: true,
+      }),
+      /must require TLS/,
+    );
+  }
+  assert.equal(
+    assertProductionPgTls(
+      "postgres://user:pass@db.example/app?sslmode=require",
+    ),
+    null,
+  );
+  assert.equal(
+    assertProductionPgTls(
+      "postgres://user:pass@db.example/app?sslmode=verify-full",
+    ),
+    null,
+  );
+  assert.deepEqual(
+    assertProductionPgTls("postgres://user:pass@db.example/app"),
+    { rejectUnauthorized: true },
+  );
+});

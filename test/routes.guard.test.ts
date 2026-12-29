@@ -58,15 +58,8 @@ function registeredRoutes(): { method: string; url: string }[] {
   return [...out.values()];
 }
 
-function probePayload(method: string, url: string) {
-  if (method === "GET") return undefined;
-  // These routes validate the body before checking the caller. Probe access
-  // with valid input rather than requiring a particular order of rejection.
-  if (method === "POST" && url === "/api/corrective-actions")
-    return { title: "Synthetic access check" };
-  if (method === "POST" && url === "/api/corrective-actions/x/move")
-    return { to: "submitted" };
-  return {};
+function probePayload(method: string) {
+  return method === "GET" ? undefined : {};
 }
 
 test("source-detail auth probes use syntactically valid occurrence identifiers", () => {
@@ -91,7 +84,7 @@ test("every non-public route refuses a caller who has not signed in", async () =
     const res = await app.inject({
       method: r.method as "GET",
       url: r.url,
-      payload: probePayload(r.method, r.url),
+      payload: probePayload(r.method),
     });
     if (res.statusCode !== 401)
       open.push(`${r.method} ${r.url} -> ${res.statusCode}`);
@@ -102,6 +95,17 @@ test("every non-public route refuses a caller who has not signed in", async () =
     "these routes answered a caller who is not signed in",
   );
 });
+test("unauthenticated large-body route rejects before JSON body parsing (CWE-770)", async () => {
+  const { app } = await bootWorld();
+  const res = await app.inject({
+    method: "POST",
+    url: "/api/second-look/evidence",
+    headers: { "content-type": "application/json" },
+    payload: "{not-valid-json",
+  });
+  assert.equal(res.statusCode, 401);
+  assert.equal(res.json<{ error?: string }>().error, "unauthenticated");
+});
 test("a made-up API key does not open any route", async () => {
   const { app } = await bootWorld();
   const open: string[] = [];
@@ -109,7 +113,7 @@ test("a made-up API key does not open any route", async () => {
     const res = await app.inject({
       method: r.method as "GET",
       url: r.url,
-      payload: probePayload(r.method, r.url),
+      payload: probePayload(r.method),
       headers: {
         authorization: "Bearer qcp_notarealkey0000000000000000000000",
       },

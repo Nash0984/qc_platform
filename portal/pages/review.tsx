@@ -61,7 +61,7 @@ export default function Review({ go }: { go: (t: string) => void }) {
   const [filter, setFilter] = useState<QueueFilter>("all");
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const rv = [...supervisoryReviewQueue(data ?? [], cs.data ?? [])].sort(
+  const rv = supervisoryReviewQueue(data ?? [], cs.data ?? []).toSorted(
     (a, b) => (a.due ?? "9999-12-31").localeCompare(b.due ?? "9999-12-31"),
   );
   const own = (data ?? []).filter(

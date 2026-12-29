@@ -39,11 +39,5 @@
       "docs/WORKSPACE_PERFORMANCE.md": 16
     }
   },
-  "wordToAvoidDoc": {
-    "count": 2,
-    "files": {
-      "docs/PREDICTIVE_ANALYTICS_EVIDENCE.md": 1,
-      "docs/WORKSPACE_PERFORMANCE.md": 1
-    }
-  }
+  "wordToAvoidDoc": { "count": 0, "files": {} }
 }

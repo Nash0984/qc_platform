@@ -1021,7 +1021,23 @@ export function validateInvariants(c: AgencyConfig): string[] {
     errs.push(
       "documents.virusScan: a production deployment must reach its ClamAV server over TLS (tls://host:port)",
     );
-  if (c.environment === "production")
+  if (c.environment === "production") {
+    if (
+      c.policyChat?.enabled &&
+      c.policyChat.baseUrl &&
+      !c.policyChat.baseUrl.startsWith("https://")
+    )
+      errs.push(
+        "policyChat.baseUrl: a production deployment must reach its language model over https",
+      );
+    if (
+      c.policyChat?.search?.enabled &&
+      c.policyChat.search.baseUrl &&
+      !c.policyChat.search.baseUrl.startsWith("https://")
+    )
+      errs.push(
+        "policyChat.search.baseUrl: a production deployment must reach its embedding server over https",
+      );
     for (const p of c.auth.oidc.providers as {
       id?: string;
       issuer?: string;
@@ -1031,6 +1047,7 @@ export function validateInvariants(c: AgencyConfig): string[] {
         errs.push(
           `auth.oidc provider ${p.id}: a production deployment must reach its identity provider over https`,
         );
+  }
   for (const g of c.humanGates) {
     if (g.systemMayDecide) errs.push(`${g.id}: systemMayDecide must be false`);
     const r = c.roles[g.requiredRole];

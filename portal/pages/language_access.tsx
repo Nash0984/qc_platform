@@ -278,15 +278,17 @@ function LanguageRow({
     <details className="rounded border p-3" open={!l.ready}>
       <summary className="cursor-pointer font-bold">
         {l.label}{" "}
-        {l.ready ? (
-          <Chip tone="ok">Ready</Chip>
+        {l.enabled && !l.ready ? (
+          <Chip tone="warn">On, not ready</Chip>
         ) : (
-          <Chip tone="warn">Not ready</Chip>
-        )}{" "}
-        {l.enabled ? (
-          <Chip tone={l.ready ? "ok" : "warn"}>On</Chip>
-        ) : (
-          <Chip>Off</Chip>
+          <>
+            {l.ready ? (
+              <Chip tone="ok">Ready</Chip>
+            ) : (
+              <Chip tone="warn">Not ready</Chip>
+            )}{" "}
+            {l.enabled ? <Chip tone="ok">On</Chip> : <Chip>Off</Chip>}
+          </>
         )}{" "}
         {l.rtl && <Chip tone="info">Right to left</Chip>}
       </summary>
@@ -323,7 +325,7 @@ function LanguageRow({
         )}
       </div>
       <div className="mt-4 border-t pt-3">
-        <h3 className="mb-2 text-lg font-bold">Language-help line</h3>
+        <h3 className="mb-2 text-lg font-bold">Language-help settings</h3>
         <Form check={canEdit ? chk : undefined} onSubmit={chk.submit(save)}>
           <AreaField
             id={chk.id("tagline")}

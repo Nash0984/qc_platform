@@ -65,6 +65,7 @@ async function world(today = "2026-10-14") {
     svc: e.svc,
     db: e.db,
     audit: e.audit,
+    cfg: e.cfg,
     P,
     agencyId: e.cfg.agencyId,
     setToday: (d: string) => {
@@ -729,4 +730,34 @@ test("an item cannot be marked Filed on the strength of a rejected document", as
   await assert.rejects(w.svc.update(r1, caseId, { docs }, g.summary.version), {
     code: "document_needed",
   });
+});
+
+test("a role with case:read:transmitted can list documents on a transmitted case via CASE_REF_SQL", async () => {
+  const w = await world();
+  const r1 = await w.P("reviewerOne");
+  const caseId = (await w.svc.list(r1))[0].id;
+  await upload(w, r1, caseId);
+  await w.db.query(
+    "UPDATE cases SET transmitted_at = now() WHERE id = $1 AND agency_id = $2",
+    [caseId, w.cfg.agencyId],
+  );
+  w.cfg.roles.transmitted_reader = {
+    kind: "human",
+    casework: false,
+    postTransmissionOnly: true,
+    permissions: ["case:read:transmitted"],
+    duties: [],
+  };
+  const viewer: Principal = {
+    id: "00000000-0000-4000-8000-000000000099",
+    kind: "human",
+    roles: ["transmitted_reader"],
+    office: null,
+    grade: null,
+    aal: 2,
+    mfaAt: new Date(),
+  };
+  const docs = new DocumentService(w.db, w.cfg, w.audit, () => "2026-10-14");
+  const listed = await docs.list(viewer, caseId);
+  assert.ok(listed.length >= 1);
 });

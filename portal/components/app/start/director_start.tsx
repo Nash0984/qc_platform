@@ -7,7 +7,7 @@
  * @see 7 CFR 275.23; 7 CFR 275.16
  * @remarks
  * Data handled: counts, rates and dollar totals by month, error element and plan status; household head names and review numbers only in the next step; role duty text from /api/how-it-works. No household detail is charted.
- * Access: shown for a role whose settings menu.start is "director". It reads GET /api/payment-error-rate, /api/reports/review-results, /api/reports/error-rate-forecast and /api/analytics (analytics:read:state), /api/corrective-actions (ca:read), /api/transmittals (transmit:create) and /api/cases (case:read:*). It adds no permission; the server limits each list and the page list comes from /api/auth/me.
+ * Access: shown for a role whose settings menu.start is "director". It reads GET /api/payment-error-rate, /api/reports/review-results, /api/reports/error-rate-forecast and /api/analytics (analytics:read:state), /api/corrective-actions (ca:read), /api/transmittals (transmit:create), /api/rule-changes?status=proposed and /api/cases (case:read:*). It adds no permission; the server limits each list and the page list comes from /api/auth/me.
  */
 import {
   S,

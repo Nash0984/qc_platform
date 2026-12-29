@@ -31,7 +31,7 @@ The review began on October 14, 2026. We rebuilt it from the code on October 23,
 
 ## Recalibration
 
-Not built. No rule decides when a list must be retrained. `ml_pipeline/PIPELINE.md` lists it as model M6.
+Not built. No rule decides when a list must be retrained.
 
 A live list changes in only one way:
 

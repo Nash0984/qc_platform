@@ -115,7 +115,7 @@ async function world() {
     mediaType: "text/plain",
     contentBase64: b64("hi"),
   });
-  return { db, P, screening, r1, caseId, docId: up.documentId };
+  return { db, cfg, P, screening, r1, caseId, docId: up.documentId };
 }
 
 test("X-5.2: a flag is advice; a person other than the uploader dismisses it with a reason and the flag shows who and when", async () => {
@@ -212,6 +212,35 @@ test("X-5.4: flags are not yet measured until a labelled sample is measured, and
     () => w.screening.measure(sup, { samples }),
     (e: { status?: number }) => e.status === 403,
   );
+  // SEC-124: reject traversal names, invalid base64, and files over maxUploadBytes.
+  await assert.rejects(() =>
+    w.screening.measure(dir, {
+      samples: samples.map((x, i) =>
+        i === 0 ? { ...x, fileName: "../escape.txt" } : x,
+      ),
+    }),
+  );
+  await assert.rejects(
+    () =>
+      w.screening.measure(dir, {
+        samples: samples.map((x, i) =>
+          i === 0 ? { ...x, contentBase64: "not-valid!" } : x,
+        ),
+      }),
+    (e: { code?: string; status?: number }) =>
+      e.code === "bad_content" && e.status === 400,
+  );
+  const oldMax = w.cfg.documents.maxUploadBytes;
+  w.cfg.documents.maxUploadBytes = 10;
+  try {
+    await assert.rejects(
+      () => w.screening.measure(dir, { samples }),
+      (e: { code?: string; status?: number }) =>
+        e.code === "too_large" && e.status === 413,
+    );
+  } finally {
+    w.cfg.documents.maxUploadBytes = oldMax;
+  }
 });
 
 test("a wrong kind is named in words, not by its code", async () => {

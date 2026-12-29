@@ -11,7 +11,12 @@
  */
 import { test, after, mock } from "node:test";
 import assert from "node:assert/strict";
-import { createServer, type Server } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import { randomUUID } from "node:crypto";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { apiEnv, BASE_URL } from "./support.js";
@@ -38,7 +43,7 @@ const codes = new Map<string, { nonce: string; sub: string }>();
 let alternateAuthorizationEndpoint: string | undefined;
 
 /** A stand-in OpenID provider: discovery, keys, an authorization endpoint that answers at once, and a token endpoint. */
-const idp: Server = createServer(async (req, res) => {
+async function handleIdpRequest(req: IncomingMessage, res: ServerResponse) {
   const base = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
   const u = new URL(req.url!, base);
   if (u.pathname === "/.well-known/openid-configuration") {
@@ -111,6 +116,12 @@ const idp: Server = createServer(async (req, res) => {
   }
   res.statusCode = 404;
   return res.end("{}");
+}
+const idp: Server = createServer((req, res) => {
+  void handleIdpRequest(req, res).catch((err) => {
+    if (!res.headersSent) res.statusCode = 500;
+    res.end(String(err));
+  });
 });
 await new Promise<void>((r) => idp.listen(0, "127.0.0.1", r));
 after(() => idp.close());

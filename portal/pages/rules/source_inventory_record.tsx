@@ -9,6 +9,8 @@
  * Access: the source-detail API independently requires sign-in and config:read.
  */
 import { useState, type FormEvent } from "react";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { api, errText, has } from "@/lib/api";
 import type {
   CapturedRecord,
@@ -813,13 +815,13 @@ export function SourceInventoryRecord({
                             {testInfo.rule.jsonPointer}
                             {"."}
                           </p>
-                          <label
+                          <Label
                             htmlFor={`${panelId}-proposal-reason`}
                             className="block font-semibold"
                           >
                             Why propose this rule?
-                          </label>
-                          <textarea
+                          </Label>
+                          <Textarea
                             id={`${panelId}-proposal-reason`}
                             required
                             minLength={5}

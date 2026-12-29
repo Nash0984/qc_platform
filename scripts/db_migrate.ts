@@ -22,7 +22,9 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? "")) {
     );
     process.exit(2);
   }
-  await runMigrations(url);
+  await runMigrations(url, {
+    production: process.env.NODE_ENV === "production",
+  });
   console.log(
     "The database schema is up to date. Start the server with DATABASE_URL (the app login).",
   );

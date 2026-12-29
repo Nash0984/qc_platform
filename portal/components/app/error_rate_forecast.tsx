@@ -36,7 +36,7 @@ export function ForecastNotes({ data }: { data: Forecast }) {
   return (
     <div className="space-y-2 text-sm">
       <p>
-        <b>{fmtM(data.forMonth)}:</b> planning estimate {formatRate(data.rate)}.
+        <b>{fmtM(data.forMonth)}:</b> forecast {formatRate(data.rate)}.
         Historical pooled sample 95% interval: {formatRate(data.range?.low)} to{" "}
         {formatRate(data.range?.high)}. This measures sample uncertainty, not
         the range of next month’s rate.

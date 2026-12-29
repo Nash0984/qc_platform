@@ -1188,8 +1188,7 @@ export class AccountWatch {
       );
     }
     if (decision === "remove") {
-      const win = this.cfg.auth.mfa.stepUpMinutes * 60_000;
-      if (p.aal < 2 || !p.mfaAt || Date.now() - p.mfaAt.getTime() > win) {
+      if (!this.auth.policy.hasFreshStepUp(p)) {
         await this.audit.append({
           actorId: p.id,
           actorRoles: p.roles,

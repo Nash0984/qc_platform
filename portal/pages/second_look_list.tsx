@@ -444,32 +444,37 @@ function Backtest({ b, label }: { b: Back; label: string }) {
         {b.errorDirections && (
           <div className="sm:col-span-2">
             <dt className="font-semibold">Error direction and dollars</dt>
-            <dd className="mt-1 overflow-x-auto">
-              <table className="w-full whitespace-nowrap text-left text-xs">
-                <thead>
-                  <tr>
-                    <th className="py-1 pr-3">Direction</th>
-                    <th className="pr-3">Errors flagged</th>
-                    <th className="pr-3">Error dollars</th>
-                    <th>Share of dollars caught</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <dd className="mt-1">
+              <Table
+                aria-label="Error direction and dollars"
+                className="whitespace-nowrap text-left text-xs"
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="py-1 pr-3">Direction</TableHead>
+                    <TableHead className="pr-3">Errors flagged</TableHead>
+                    <TableHead className="pr-3">Error dollars</TableHead>
+                    <TableHead>Share of dollars caught</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {Object.entries(b.errorDirections).map(([direction, row]) => (
-                    <tr key={direction} className="border-t">
-                      <td className="py-1 pr-3 capitalize">{direction}</td>
-                      <td className="pr-3">
+                    <TableRow key={direction} className="border-t">
+                      <TableCell className="py-1 pr-3 capitalize">
+                        {direction}
+                      </TableCell>
+                      <TableCell className="pr-3">
                         {row.flaggedErrors} / {row.errors}
-                      </td>
-                      <td className="pr-3">
+                      </TableCell>
+                      <TableCell className="pr-3">
                         ${row.flaggedErrorDollars.toLocaleString()} / $
                         {row.errorDollars.toLocaleString()}
-                      </td>
-                      <td>{pct(row.dollarRecall)}</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell>{pct(row.dollarRecall)}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </dd>
           </div>
         )}
@@ -518,43 +523,41 @@ function FairnessSummary({ fair }: { fair: Fair }) {
           Fewer than two groups had enough cases to compare.
         </p>
       )}
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label={`Groups by ${fair.groupName}: error-free cases flagged, errors found, flags and share of flags`}
-        className="mt-1 overflow-x-auto focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <table className="w-full whitespace-nowrap text-left text-xs">
-          <thead>
-            <tr>
-              <th className="py-1 pr-3">Group</th>
-              <th className="pr-3">Cases</th>
-              <th className="pr-3">Flagged with no error</th>
-              <th className="pr-3">Errors found</th>
-              <th className="pr-3">Flagged</th>
-              <th>Share of flags</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="mt-1">
+        <Table
+          aria-label={`Groups by ${fair.groupName}: error-free cases flagged, errors found, flags and share of flags`}
+          className="whitespace-nowrap text-left text-xs"
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead className="py-1 pr-3">Group</TableHead>
+              <TableHead className="pr-3">Cases</TableHead>
+              <TableHead className="pr-3">Flagged with no error</TableHead>
+              <TableHead className="pr-3">Errors found</TableHead>
+              <TableHead className="pr-3">Flagged</TableHead>
+              <TableHead>Share of flags</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {fair.rows.map((r) => (
-              <tr key={r.group} className="border-t">
-                <td className="py-1 pr-3">
+              <TableRow key={r.group} className="border-t">
+                <TableCell className="py-1 pr-3">
                   {r.group}
                   {r.status === "insufficient_data"
                     ? " (too few to compare)"
                     : ""}
-                </td>
-                <td className="pr-3">{r.n}</td>
-                <td className="pr-3">{ci(r.falseFlagRate)}</td>
-                <td className="pr-3">{ci(r.recall)}</td>
-                <td className="pr-3">
+                </TableCell>
+                <TableCell className="pr-3">{r.n}</TableCell>
+                <TableCell className="pr-3">{ci(r.falseFlagRate)}</TableCell>
+                <TableCell className="pr-3">{ci(r.recall)}</TableCell>
+                <TableCell className="pr-3">
                   {r.nFlagged} ({pct(r.flagRate.estimate)})
-                </td>
-                <td>{pct(r.burdenShare)}</td>
-              </tr>
+                </TableCell>
+                <TableCell>{pct(r.burdenShare)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {fair.findings.map((f) => (
         <p key={f} className="mt-1 text-xs">
@@ -706,6 +709,13 @@ function WorkTab() {
   const [reason, setReason] = useState<Record<string, string>>({});
   const [pick, setPick] = useState<Record<string, string>>({});
   const canAssign = has("second_look:work") && has("case:assign");
+  const canReadSettings =
+    has("second_look:run") &&
+    (has("second_look:read") || has("second_look:configure"));
+  const settings = useApi<SettingsView>(
+    canReadSettings ? "/api/second-look/settings" : null,
+  );
+  const listOff = Boolean(settings.data && !settings.data.current?.enabled);
   const reviewers = useApi<{ id: string; name: string }[]>(
     canAssign ? "/api/second-look/reviewers" : null,
   );
@@ -799,7 +809,14 @@ function WorkTab() {
               onChange={setMonth}
             />
             <Actions>
-              <Button type="submit">Start the run</Button>
+              <Button type="submit" disabled={listOff}>
+                Start the run
+              </Button>
+              {listOff && (
+                <span className="text-sm text-muted-foreground">
+                  The list is off. Turn it on in Settings first.
+                </span>
+              )}
             </Actions>
           </Form>
         </Panel>

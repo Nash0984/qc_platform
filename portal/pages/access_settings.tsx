@@ -309,8 +309,8 @@ export default function AccessSettings() {
                     >
                       <p className="wrap-break-word text-sm">
                         <Perms
-                          list={[...data.effective[r].permissions].sort(
-                            (a, b) => a.localeCompare(b),
+                          list={data.effective[r].permissions.toSorted((a, b) =>
+                            a.localeCompare(b),
                           )}
                         />
                       </p>

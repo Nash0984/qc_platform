@@ -127,6 +127,11 @@ test("lockout after repeated failures; unknown user looks the same as bad passwo
       (e: { code?: string }) => e.code === "invalid_credentials",
     );
   await assert.rejects(
+    () => auth.login("l@x.gov", "nope nope nope nope nope", {}),
+    (e: { code?: string; status?: number }) =>
+      e.code === "invalid_credentials" && e.status === 401,
+  );
+  await assert.rejects(
     () => auth.login("l@x.gov", PW, {}),
     (e: { code?: string }) => e.code === "locked",
   );

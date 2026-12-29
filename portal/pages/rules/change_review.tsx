@@ -16,6 +16,14 @@ import { api, fmtD } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Banner, Chip, ErrorBox, Loading } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { AreaField, useCheck } from "@/components/app/form";
 import {
   Sheet,
@@ -128,26 +136,30 @@ export function ChangeReview({
                     below.
                   </p>
                 ) : (
-                  <table className="mt-1 w-full text-sm">
-                    <thead className="text-left text-xs text-muted-foreground">
-                      <tr>
-                        <th className="py-1 pr-2">Field</th>
-                        <th className="pr-2">Now</th>
-                        <th>Proposed</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                  <Table aria-label="What changes" className="mt-1 text-sm">
+                    <TableHeader className="text-left text-xs text-muted-foreground">
+                      <TableRow>
+                        <TableHead className="py-1 pr-2">Field</TableHead>
+                        <TableHead className="pr-2">Now</TableHead>
+                        <TableHead>Proposed</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {c.changes.map((d) => (
-                        <tr key={d.field} className="border-t align-top">
-                          <td className="mono py-1 pr-2 text-xs">{d.field}</td>
-                          <td className="break-all pr-2 text-muted-foreground line-through decoration-1">
+                        <TableRow key={d.field} className="border-t align-top">
+                          <TableCell className="mono py-1 pr-2 text-xs">
+                            {d.field}
+                          </TableCell>
+                          <TableCell className="break-all pr-2 text-muted-foreground line-through decoration-1">
                             {show(d.from)}
-                          </td>
-                          <td className="break-all">{show(d.to)}</td>
-                        </tr>
+                          </TableCell>
+                          <TableCell className="break-all">
+                            {show(d.to)}
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 )}
                 {c.kind === "new" && (
                   <details className="mt-2">

@@ -99,6 +99,7 @@ const openProvider = openProviderFromEnv(
   process.env,
   cfg.outboundHosts,
   cfg.brand.emailSender,
+  cfg.environment === "production" || process.env.NODE_ENV === "production",
 );
 if (openProvider) registerProvider(openProvider);
 const { app } = await buildApp({

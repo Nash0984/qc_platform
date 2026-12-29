@@ -545,3 +545,69 @@ test("breaker: sending pauses after the set number of failures in a row", async 
   await w.n.dispatchDue(new Date("2026-10-14T15:20:00Z"));
   assert.equal(flaky.calls, 2);
 });
+
+test("SEC-104: staff consent revocation requires a human with notify:manage", async () => {
+  const e = await apiEnv((c) => {
+    c.messageProvider = "console";
+  });
+  const admin = await createTestActor(e, {
+    name: "Test notification admin",
+    roles: ["system_admin"],
+  });
+  const reader = await createTestActor(e, {
+    name: "Test policy reader",
+    roles: ["policy_staff"],
+  });
+  const n = new NotificationService(e.db, e.cfg, e.audit);
+  await n.grantConsent(admin.principal, consent());
+  await n.schedule(
+    admin.principal,
+    sched({ milestone: "sec-104", sendAfter: "2026-10-14T15:00:00Z" }),
+  );
+
+  // Unprivileged human is refused via HTTP route and service, with a deny audit entry.
+  const readerJar = await reader.signIn();
+  const deniedHttp = await e.call(
+    readerJar,
+    "POST",
+    "/api/notifications/consent/revoke",
+    {
+      caseRef: "260001",
+      channel: "sms",
+      source: "staff phone call",
+    },
+  );
+  assert.equal(deniedHttp.status, 403);
+  await assert.rejects(
+    () =>
+      n.revokeConsentAsStaff(
+        { ...admin.principal, kind: "service" },
+        "260001",
+        "sms",
+        "service call",
+      ),
+    (err: { status?: number; code?: string }) =>
+      err.status === 403 && err.code === "forbidden",
+  );
+  const denies = (
+    await e.db.query<{ action: string }>(
+      "SELECT action FROM audit_log WHERE action='notify.consent.revoke' AND outcome='deny'",
+    )
+  ).rows;
+  assert.equal(denies.length, 2);
+
+  // Authorized human with notify:manage succeeds and cancels waiting notices.
+  const adminJar = await admin.signIn();
+  const okHttp = await e.call(
+    adminJar,
+    "POST",
+    "/api/notifications/consent/revoke",
+    {
+      caseRef: "260001",
+      channel: "sms",
+      source: "household asked by phone",
+    },
+  );
+  assert.equal(okHttp.status, 200);
+  assert.equal((okHttp.json as { cancelled: number }).cancelled, 1);
+});
