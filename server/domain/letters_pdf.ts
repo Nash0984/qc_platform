@@ -16,15 +16,15 @@ import { DomainError } from "./errors.js";
 
 const HTTP_SERVICE_UNAVAILABLE = 503;
 
-/** Runs `fn` on each item one after another, in order, and returns the results in that order. */
-const inOrder = <T, R>(
-  items: T[],
+/** Runs `fn` serially and keeps results in input order without copying the growing result array. */
+async function inOrder<T, R>(
+  items: readonly T[],
   fn: (x: T, i: number) => Promise<R>,
-): Promise<R[]> =>
-  items.reduce<Promise<R[]>>(
-    async (done, x, i) => [...(await done), await fn(x, i)],
-    Promise.resolve([]),
-  );
+): Promise<R[]> {
+  const results: R[] = [];
+  for (const [i, item] of items.entries()) results.push(await fn(item, i));
+  return results;
+}
 
 /** What one letter page needs. The text is already merged and checked; nothing is looked up here. */
 export interface LetterPage {
