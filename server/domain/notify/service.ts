@@ -154,6 +154,27 @@ export class NotificationService {
     });
   }
 
+  /** Staff consent revocation: requires a signed-in person with notify:manage before cancelling waiting notices (SEC-104). */
+  async revokeConsentAsStaff(
+    p: Principal,
+    caseRef: string,
+    channel: z.infer<typeof Channel>,
+    source: string,
+  ): Promise<{ cancelled: number }> {
+    if (p.kind !== "human" || !this.policy.has(p, "notify:manage"))
+      return this.deny(
+        p,
+        "notify.consent.revoke",
+        this.askFor("revoke contact permission", "notify:manage"),
+      );
+    return this.revokeConsent(
+      { id: p.id, roles: p.roles },
+      caseRef,
+      channel,
+      source,
+    );
+  }
+
   /** Honoured at once: marks consent revoked and cancels everything still waiting on that channel. */
   async revokeConsent(
     actor: { id: string; roles: string[] },

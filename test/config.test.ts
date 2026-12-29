@@ -391,3 +391,34 @@ test("only the practice settings name the record-only message sender; a hosted i
   );
   assert.equal(loadStateConfig("training").messageProvider, "console");
 });
+
+test("production rejects plain http policyChat and embedding URLs (SEC-115)", () => {
+  const cfg = loadStateConfig();
+  cfg.environment = "production";
+  cfg.outboundHosts = ["llm.example.test", "embed.example.test"];
+  const policyChat: NonNullable<typeof cfg.policyChat> = {
+    enabled: true,
+    provider: "openai-compatible",
+    model: "test-model",
+    baseUrl: "http://llm.example.test/v1",
+    maxPassages: 6,
+    search: {
+      enabled: true,
+      baseUrl: "http://embed.example.test/v1",
+      model: "embed-model",
+      candidates: 20,
+      rrfK: 50,
+      minSimilarity: 0.5,
+    },
+  };
+  cfg.policyChat = policyChat;
+  const errs = validateInvariants(cfg);
+  assert.ok(errs.some((e) => e.includes("policyChat.baseUrl")));
+  assert.ok(errs.some((e) => e.includes("policyChat.search.baseUrl")));
+
+  policyChat.baseUrl = "https://llm.example.test/v1";
+  policyChat.search!.baseUrl = "https://embed.example.test/v1";
+  const errsHttps = validateInvariants(cfg);
+  assert.ok(!errsHttps.some((e) => e.includes("policyChat.baseUrl")));
+  assert.ok(!errsHttps.some((e) => e.includes("policyChat.search.baseUrl")));
+});

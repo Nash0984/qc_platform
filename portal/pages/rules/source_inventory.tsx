@@ -20,6 +20,14 @@ import {
 } from "@/components/app/bits";
 import { Field } from "@/components/app/form";
 import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { agencyZone, errText, saveFile, saveText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { SourceInventoryAssets } from "./source_inventory_assets";
@@ -589,38 +597,44 @@ export function SourceInventory() {
                   relying on this summary.
                 </Banner>
               )}
-              <div
-                tabIndex={0}
-                role="region"
-                aria-label="Canonical program coverage groups"
-                className="mt-3 overflow-x-auto focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <table className="w-full min-w-[1440px] text-left text-xs">
-                  <thead>
-                    <tr>
-                      <th className="py-2 pr-3">Canonical program</th>
-                      <th className="pr-3">Source occurrences</th>
-                      <th className="pr-3">Distinct payload hashes</th>
-                      <th className="pr-3">
+              <div className="mt-3">
+                <Table
+                  aria-label="Canonical program coverage groups"
+                  className="min-w-[1440px] text-left text-xs"
+                >
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="py-2 pr-3">
+                        Canonical program
+                      </TableHead>
+                      <TableHead className="pr-3">Source occurrences</TableHead>
+                      <TableHead className="pr-3">
+                        Distinct payload hashes
+                      </TableHead>
+                      <TableHead className="pr-3">
                         Jurisdiction labels / periods / tax years
-                      </th>
-                      <th className="pr-3">Rule shapes</th>
-                      <th className="pr-3">Installed records and statuses</th>
-                      <th>Exact source-payload matches</th>
-                      <th className="pr-3">Engine support</th>
-                      <th className="pr-3">Per-rule test trace</th>
-                      <th>Substantive body deduplication</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                      </TableHead>
+                      <TableHead className="pr-3">Rule shapes</TableHead>
+                      <TableHead className="pr-3">
+                        Installed records and statuses
+                      </TableHead>
+                      <TableHead>Exact source-payload matches</TableHead>
+                      <TableHead className="pr-3">Engine support</TableHead>
+                      <TableHead className="pr-3">
+                        Per-rule test trace
+                      </TableHead>
+                      <TableHead>Substantive body deduplication</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {canonicalProgramGroups
                       .slice(0, visibleProgramGroups)
                       .map((group) => (
-                        <tr
+                        <TableRow
                           key={group.canonicalProgram}
                           className="border-t align-top"
                         >
-                          <td className="py-2 pr-3">
+                          <TableCell className="py-2 pr-3">
                             <button
                               type="button"
                               className="min-h-11 text-left font-semibold underline underline-offset-2"
@@ -644,29 +658,29 @@ export function SourceInventory() {
                                 {group.rawAliases.join(", ")}
                               </p>
                             </details>
-                          </td>
-                          <td className="py-2 pr-3">
+                          </TableCell>
+                          <TableCell className="py-2 pr-3">
                             {group.occurrences.toLocaleString()}
-                          </td>
-                          <td className="py-2 pr-3">
+                          </TableCell>
+                          <TableCell className="py-2 pr-3">
                             {group.distinctPayloads.toLocaleString()}
-                          </td>
-                          <td className="py-2 pr-3">
+                          </TableCell>
+                          <TableCell className="py-2 pr-3">
                             {group.jurisdictions.length} jurisdictions
                             <br />
                             {group.effectivePeriods.length} effective periods
                             <br />
                             {group.taxYears.length} declared tax years
-                          </td>
-                          <td className="py-2 pr-3 whitespace-normal">
+                          </TableCell>
+                          <TableCell className="py-2 pr-3 whitespace-normal">
                             {Object.entries(group.ruleShapes)
                               .map(
                                 ([shape, count]) =>
                                   `${readable(shape)}: ${count}`,
                               )
                               .join("; ") || "None extracted"}
-                          </td>
-                          <td className="py-2 pr-3 whitespace-normal">
+                          </TableCell>
+                          <TableCell className="py-2 pr-3 whitespace-normal">
                             {group.installedRecords.toLocaleString()}
                             {Object.keys(group.installedStatuses).length >
                               0 && (
@@ -680,23 +694,23 @@ export function SourceInventory() {
                                   .join("; ")}
                               </>
                             )}
-                          </td>
-                          <td className="py-2">
+                          </TableCell>
+                          <TableCell className="py-2">
                             {group.exactInstalledPayloadMatches.toLocaleString()}
-                          </td>
-                          <td className="py-2 pr-3">
+                          </TableCell>
+                          <TableCell className="py-2 pr-3">
                             {readable(group.runtimeSupportStatus)}
-                          </td>
-                          <td className="py-2 pr-3">
+                          </TableCell>
+                          <TableCell className="py-2 pr-3">
                             {readable(group.exercisedTestTraceStatus)}
-                          </td>
-                          <td className="py-2">
+                          </TableCell>
+                          <TableCell className="py-2">
                             {readable(group.substantiveBodyStatus)}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               {canonicalProgramGroups.length > visibleProgramGroups && (
                 <button

@@ -1,7 +1,7 @@
 {
   "portal/app.tsx": {
     "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 3
+      "count": 1
     }
   },
   "portal/components/app/auth.tsx": {
@@ -87,9 +87,6 @@
     }
   },
   "portal/pages/case_page.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 9
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
@@ -143,11 +140,6 @@
       "count": 1
     }
   },
-  "portal/pages/policy_chat.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    }
-  },
   "portal/pages/rules/change_form.tsx": {
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
@@ -192,20 +184,6 @@
   },
   "server/auth/provisioning.ts": {
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
-  "server/auth/scim.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 13
-    },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
   },
@@ -903,9 +881,6 @@
     }
   },
   "test/idp_recheck.test.ts": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 4
     },

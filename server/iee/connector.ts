@@ -10,6 +10,7 @@
  * Access: none - the caller (a load run) checks iee:load; connectors only read.
  */
 import {
+  constants as fsConstants,
   lstatSync,
   realpathSync,
   openSync,
@@ -109,14 +110,35 @@ export function pathConnector(cfg: {
       }
       if (st.isSymbolicLink())
         fail("path_escape", "symbolic links are not followed");
+      let realTarget: string;
+      try {
+        realTarget = realpathSync(target);
+      } catch {
+        return fail("not_found", "file not found");
+      }
+      if (realTarget !== root && !realTarget.startsWith(root + sep))
+        fail("path_escape", "symbolic links are not followed");
       if (!st.isFile()) fail("not_found", "not a file");
       if (st.size > o.maxBytes)
         fail("too_large", "file is larger than the limit");
-      const fd = openSync(target, "r");
+      let fd: number;
       try {
-        if (fstatSync(fd).size > o.maxBytes)
+        fd = openSync(
+          realTarget,
+          fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW,
+        );
+      } catch (err) {
+        const code = (err as { code?: string }).code;
+        if (code === "ELOOP")
+          fail("path_escape", "symbolic links are not followed");
+        return fail("not_found", "file not found");
+      }
+      try {
+        const fst = fstatSync(fd);
+        if (!fst.isFile()) fail("not_found", "not a file");
+        if (fst.size > o.maxBytes)
           fail("too_large", "file is larger than the limit");
-        const buf = Buffer.alloc(fstatSync(fd).size);
+        const buf = Buffer.alloc(fst.size);
         let n = 0;
         while (n < buf.length) {
           const r = readSync(fd, buf, n, buf.length - n, n);

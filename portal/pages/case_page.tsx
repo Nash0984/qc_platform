@@ -242,9 +242,9 @@ export default function CasePage({
   const canClear = has("case:clear") && s.stage === marks().supervisory_review;
   // A released case is reopened only by a Regional Office return, so the button shows on a cleared case only.
   const canReopen = has("case:reopen") && s.stage === marks().cleared;
-  const clearedOn: string | undefined = [...(C.clearances ?? [])]
-    .reverse()
-    .find((c) => c.decision === "cleared")?.at;
+  const clearedOn: string | undefined = (C.clearances ?? []).findLast(
+    (c) => c.decision === "cleared",
+  )?.at;
   /** The newest version this page knows: the last save's answer, or the one on screen. */
   const latestVersion = () => {
     const last = savedVersion.current;
@@ -539,11 +539,9 @@ export default function CasePage({
         <Panel
           className="mb-4"
           title={
-            s.stage < marks().supervisory_review
+            s.stage <= marks().supervisory_review
               ? "To finish this step"
-              : s.stage === marks().supervisory_review
-                ? supervisoryReviewStage()
-                : "Status"
+              : "Status"
           }
           hint={
             gateTasks.length > 0
@@ -553,13 +551,13 @@ export default function CasePage({
           actions={
             editable && lbl ? (
               <Button
-                onClick={() =>
-                  C.gate.ok
-                    ? advance()
-                    : toast.error(
-                        "Finish the items marked To do, then move the case on.",
-                      )
-                }
+                onClick={() => {
+                  if (C.gate.ok) void advance();
+                  else
+                    toast.error(
+                      "Finish the items marked To do, then move the case on.",
+                    );
+                }}
               >
                 {lbl}
               </Button>
@@ -1019,7 +1017,7 @@ export default function CasePage({
                           <Select
                             value={t.st}
                             onValueChange={(v) =>
-                              patch({
+                              void patch({
                                 tasks: C.data.tasks.map((x, j) =>
                                   j === i ? { ...x, st: v } : x,
                                 ),
@@ -1050,7 +1048,7 @@ export default function CasePage({
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={async () => {
+                              onClick={safely(async () => {
                                 try {
                                   const r = await api<{ body: string }>(
                                     "GET",
@@ -1060,7 +1058,7 @@ export default function CasePage({
                                 } catch (e) {
                                   toast.error((e as ApiError).message);
                                 }
-                              }}
+                              })}
                             >
                               Draft letter
                             </Button>
@@ -1260,7 +1258,7 @@ export default function CasePage({
                           <Select
                             value={d.st}
                             onValueChange={(v) =>
-                              patch({
+                              void patch({
                                 docs: C.data.docs.map((x, j) =>
                                   j === i ? { ...x, st: v } : x,
                                 ),
@@ -1355,7 +1353,7 @@ export default function CasePage({
                   data={C.data}
                   V={V}
                   editable={editable}
-                  patch={patch}
+                  patch={(p) => void patch(p)}
                 />
                 <Panel
                   title="QC findings for the sample month"
@@ -1456,7 +1454,10 @@ export default function CasePage({
                                   aria-label={l}
                                   checked={!!sv}
                                   onCheckedChange={(c) =>
-                                    saveFigure(k, { ...C.data.sq, [k]: !!c })
+                                    void saveFigure(k, {
+                                      ...C.data.sq,
+                                      [k]: !!c,
+                                    })
                                   }
                                 />
                               ) : sv ? (
@@ -1476,7 +1477,7 @@ export default function CasePage({
                         className="mt-3 gap-2 text-sm"
                         checked={!!C.data.compReviewed}
                         disabled={copied.length > 0}
-                        onChange={(c) => patch({ compReviewed: c })}
+                        onChange={(c) => void patch({ compReviewed: c })}
                         label="I have reviewed this computation and accept it"
                       />
                       {copied.length > 0 && (
@@ -1507,7 +1508,7 @@ export default function CasePage({
                   data={C.data}
                   V={V}
                   editable={editable}
-                  patch={patch}
+                  patch={(p) => void patch(p)}
                 />
                 <UtilityCheck
                   id={id}
@@ -1793,13 +1794,16 @@ export default function CasePage({
                   defaultValue={C.data[k]}
                   readOnly={!editable}
                   className="min-h-40"
-                  onBlur={async (e) => {
-                    if (editable && e.target.value !== C.data[k]) {
-                      if (await patchOk({ [k]: e.target.value }))
-                        setSavedAt((x) => ({
-                          ...x,
-                          [k]: new Date().toISOString(),
-                        }));
+                  onBlur={(e) => {
+                    const val = e.target.value;
+                    if (editable && val !== C.data[k]) {
+                      void patchOk({ [k]: val }).then((ok) => {
+                        if (ok)
+                          setSavedAt((x) => ({
+                            ...x,
+                            [k]: new Date().toISOString(),
+                          }));
+                      });
                     }
                   }}
                 />

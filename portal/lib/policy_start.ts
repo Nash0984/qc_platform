@@ -66,7 +66,7 @@ const byText = (a: string, b: string): number =>
 export function citationsFirst<
   T extends Pick<RuleIn, "citation" | "title" | "jurisdiction">,
 >(rows: readonly T[]): T[] {
-  return [...rows].sort(
+  return rows.toSorted(
     (a, b) =>
       Number(citesCfr(b.citation)) - Number(citesCfr(a.citation)) ||
       byText(a.citation, b.citation) ||
@@ -272,7 +272,7 @@ export function moreChanges(more: number): string {
 
 /** The rule changes that wait for a decision, the longest wait first, and the first CHANGE_LIMIT of them. */
 export function changeView(changes: readonly ChangeIn[]): ChangeView {
-  const waiting = [...changes].sort((a, b) =>
+  const waiting = changes.toSorted((a, b) =>
     byText(a.proposedAt, b.proposedAt),
   );
   return {

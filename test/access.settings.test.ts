@@ -13,6 +13,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { loadStateConfig } from "../server/config.js";
 import {
+  applyChanges,
   checkLegalFloor,
   type RoleChange,
 } from "../server/policy/fixed_permission_limits.js";
@@ -672,4 +673,17 @@ test("a concurrence that read the change before a refusal committed gets 409 and
     )
   ).rows[0];
   assert.equal(status, "rejected");
+});
+
+test("applyChanges rejects prototype property names as unknown roles (SEC-123)", () => {
+  const cfg = loadStateConfig();
+  for (const role of ["constructor", "toString", "__proto__"]) {
+    const out = applyChanges(cfg.roles, [
+      { role, add: ["case:read:all"], remove: [] },
+    ]);
+    assert.ok(
+      out.problems.includes(`unknown role ${role}`),
+      `expected unknown role problem for ${role}, got ${out.problems.join(", ")}`,
+    );
+  }
 });

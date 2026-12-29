@@ -14,7 +14,12 @@ import type { Db, Queryable } from "../../db/client.js";
 import { one, q } from "../../db/client.js";
 import type { AgencyConfig } from "../../config.js";
 import type { Audit } from "../../audit/chain.js";
-import { Policy, type Principal } from "../../policy/permissions.js";
+import {
+  CASE_REF_SQL,
+  Policy,
+  type CaseRef,
+  type Principal,
+} from "../../policy/permissions.js";
 import { DomainError } from "../errors.js";
 import { CATEGORY, DOC_TYPES } from "./reference.js";
 import {
@@ -145,16 +150,6 @@ const UploadSchema = z
     (b) => !b.periodStart || !b.periodEnd || b.periodStart <= b.periodEnd,
     "period start is after period end",
   );
-interface CaseRow {
-  id: string;
-  reviewer_id: string | null;
-  office: string;
-  stage: number;
-  cleared_by: string | null;
-  reviewer_supervisor_id: string | null;
-  reviewer_grade: string | null;
-}
-
 export class DocumentService {
   readonly policy: Policy;
   private readonly injectedScanner: DocumentScanner | null | undefined;
@@ -370,10 +365,10 @@ export class DocumentService {
     caseId: string,
     action: string,
     opts: { review?: boolean } = {},
-  ): Promise<CaseRow> {
-    const c = await one<CaseRow>(
+  ): Promise<CaseRef> {
+    const c = await one<CaseRef>(
       this.db,
-      "SELECT c.id,c.reviewer_id,c.office,c.stage,c.cleared_by,u.supervisor_id AS reviewer_supervisor_id,u.grade AS reviewer_grade FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id WHERE c.id=$1 AND c.agency_id=$2",
+      `${CASE_REF_SQL} WHERE c.id=$1 AND c.agency_id=$2`,
       [caseId, this.t],
     );
     if (!c) throw new DomainError("not_found", "Case not found", 404);

@@ -5,7 +5,7 @@
  * @file The QC supervisor's start page: the next step, "Unit work" (the unit's cases that are unassigned, assigned or returned, with due dates), the cases waiting for supervisory review, the duties of the person's roles, and "More pages" with every page the account can open.
  * @module components/app/start/manager_start
  * @remarks
- * Data handled: household head names, review numbers, due dates, reviewer names and a supervisor's return comment for cases in the signed-in supervisor's unit, and role duty text from /api/how-it-works.
+ * Data handled: household head names, review numbers, due dates and a supervisor's return comment for cases in the signed-in supervisor's unit, reviewer names from the supervisory review list (/api/hitl), and role duty text from /api/how-it-works.
  * Access: shown for a role whose settings menu.start is "manager". It reads GET /api/cases (case:read:unit), /api/how-it-works and, only with the permission, /api/hitl (case:clear) and /api/rule-changes. It adds no permission; the server limits each list and the page list comes from /api/auth/me.
  */
 import {

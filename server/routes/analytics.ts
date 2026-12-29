@@ -77,7 +77,7 @@ export function registerAnalyticsRoutes(h: Hub): void {
     });
     return forecast;
   });
-  // X-16.7: a planning estimate of next month's case error rate with the method used and a range. Not the official rate. Same released-cases source and access rules as the review results report.
+  // X-16.7: a forecast of next month's case error rate with the method used and a range. Not the official rate. Same released-cases source and access rules as the review results report.
   app.get("/api/reports/error-rate-forecast", async (req) => {
     const p = await principalOf(req);
     const a = await svc.analytics(p, { releasedOnly: true });
@@ -107,7 +107,7 @@ export function registerAnalyticsRoutes(h: Hub): void {
       scope: a.scope,
       ...f,
       notOfficial:
-        "A planning estimate from past months. It is not the official payment error rate.",
+        "A forecast from past months. It is not the official payment error rate.",
     };
   });
   // State review results by month and county office, from finished Active reviews only (X-15.1). Same numbers and same access rules as /api/analytics.

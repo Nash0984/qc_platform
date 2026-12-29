@@ -10,6 +10,7 @@
  */
 import { useState, type FormEvent } from "react";
 import { Panel } from "@/components/app/bits";
+import { Textarea } from "@/components/ui/textarea";
 import { api, errText } from "@/lib/api";
 import { S } from "@/lib/api";
 import { applyAgencyAccent } from "@/design-systems/apply";
@@ -371,9 +372,8 @@ export function WhiteLabelSettings() {
               ) : field === "legalFooter" ||
                 field === "returnAddress" ||
                 field === "languageAccessNotice" ? (
-                <textarea
+                <Textarea
                   id={labelId}
-                  className="usa-textarea"
                   rows={field === "returnAddress" ? 4 : 3}
                   maxLength={field === "legalFooter" ? 600 : 300}
                   value={brandDraft[field]}

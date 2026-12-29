@@ -332,7 +332,7 @@ export function latestPublished(rates: readonly PaymentRateIn[]): {
   state: PublishedRate | null;
   national: PublishedRate | null;
 } {
-  const newest = [...rates].sort((a, b) => b.fiscalYear - a.fiscalYear);
+  const newest = rates.toSorted((a, b) => b.fiscalYear - a.fiscalYear);
   const pick = (kind: "state" | "national"): PublishedRate | null => {
     for (const r of newest) {
       const p = r.published[kind];

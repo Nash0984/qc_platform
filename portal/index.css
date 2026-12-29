@@ -459,10 +459,10 @@
     color: var(--color-text-muted);
     opacity: 1;
   }
-  /* USWDS focus indicator: 0.25rem solid focus color, no offset. */
+  /* USWDS focus indicator: 0.25rem solid focus color, offset 2px so rings stay visible on filled buttons whose accent matches --color-focus. */
   :focus-visible {
     outline: 0.25rem solid var(--color-focus);
-    outline-offset: 0;
+    outline-offset: 0.125rem;
   }
   /* uswds.min.css hard-codes #2491ff on its focus rules; this applies the theme focus color to the same elements. */
   html

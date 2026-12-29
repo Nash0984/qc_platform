@@ -471,7 +471,26 @@ export interface PgOptions {
   production?: boolean;
 }
 
-const newPool = (url: string, max: number): pg.Pool => {
+/** Production hosted Postgres must use verified TLS (SEC-116). */
+export function assertProductionPgTls(url: string): {
+  rejectUnauthorized?: true;
+} | null {
+  const parsed = new URL(url);
+  const sslmode = parsed.searchParams.get("sslmode")?.toLowerCase();
+  if (
+    sslmode === "disable" ||
+    sslmode === "allow" ||
+    sslmode === "prefer" ||
+    sslmode === "no-verify"
+  )
+    throw new Error(
+      `DATABASE_URL in production must require TLS (sslmode=require, verify-ca, or verify-full), not sslmode=${sslmode}.`,
+    );
+  return sslmode ? null : { rejectUnauthorized: true };
+}
+
+const newPool = (url: string, max: number, production = false): pg.Pool => {
+  const ssl = production ? assertProductionPgTls(url) : null;
   const pool = new pg.Pool({
     connectionString: url,
     max,
@@ -479,6 +498,7 @@ const newPool = (url: string, max: number): pg.Pool => {
     connectionTimeoutMillis: 10_000,
     query_timeout: 60_000,
     types,
+    ...(ssl ? { ssl } : {}),
   });
   // An idle connection dropped by the host must not crash the server; the pool replaces it.
   pool.on("error", (e) =>
@@ -494,8 +514,11 @@ const newPool = (url: string, max: number): pg.Pool => {
 function ignoreClientError(): void {}
 
 /** Brings a hosted schema up to date with the migration login, under an advisory lock. `npm run db:migrate` runs this at deploy. */
-export async function runMigrations(migrationUrl: string): Promise<void> {
-  const migrator = newPool(migrationUrl, 1);
+export async function runMigrations(
+  migrationUrl: string,
+  o: { production?: boolean } = {},
+): Promise<void> {
+  const migrator = newPool(migrationUrl, 1, o.production ?? false);
   const c = await migrator.connect();
   c.on("error", ignoreClientError);
   try {
@@ -521,7 +544,7 @@ export async function runMigrations(migrationUrl: string): Promise<void> {
  */
 export async function openPgDb(o: PgOptions): Promise<Db> {
   if (o.production) {
-    const db = new PgDb(newPool(o.url, o.max ?? 10));
+    const db = new PgDb(newPool(o.url, o.max ?? 10, true));
     try {
       await checkMigrationsCurrent(db);
     } catch (e) {

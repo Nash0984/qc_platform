@@ -10,6 +10,7 @@
  * Access: Enforced by the server; the tab is part of the Rules page.
  */
 import { useState } from "react";
+import jurisdictionFile from "../../../reference_data/jurisdictions.json";
 import { api, money, S, type ApiError, todayYmd } from "@/lib/api";
 import { Banner, Chip, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -101,12 +102,20 @@ export function TryIt({ ids }: { ids: string[] }) {
           <TextField
             optional
             label="Jurisdiction"
-            hint="Two letters."
-            maxLength={2}
-            className="max-w-32"
+            hint="Jurisdiction code, for example DE or NYC."
+            maxLength={12}
+            list="jurisdiction-codes"
+            className="max-w-40"
             value={state}
             onChange={(e) => setState(e.target.value)}
           />
+          <datalist id="jurisdiction-codes">
+            {jurisdictionFile.jurisdictions.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.name}
+              </option>
+            ))}
+          </datalist>
           <div className="field-mono">
             <TextField
               label="Rules to evaluate"

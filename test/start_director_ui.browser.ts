@@ -428,7 +428,7 @@ test("the director start page charts the payment error rate, error elements and 
           .waitFor();
         await payment
           .getByText(
-            `${monthLabel(forecast.forMonth!)}: planning estimate ${pct(forecast.rate)}.`,
+            `${monthLabel(forecast.forMonth!)}: forecast ${pct(forecast.rate)}.`,
             { exact: false },
           )
           .waitFor();

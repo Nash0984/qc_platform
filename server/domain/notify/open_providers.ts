@@ -28,6 +28,8 @@ export interface OpenProviderSettings {
   smsToken?: string;
   /** X-21.1: the deployment's outboundHosts. The mail server and the text gateway must both be on it. */
   outboundHosts: readonly string[];
+  /** Production: require TLS for SMTP and HTTPS for the text gateway (SEC-105, SEC-114). */
+  production?: boolean;
 }
 
 export class OpenSourceProvider implements Provider {
@@ -44,14 +46,26 @@ export class OpenSourceProvider implements Provider {
       checkOutbound(this.resendEndpoint, s.outboundHosts);
     } else if (s.smtpUrl) {
       checkOutbound(s.smtpUrl, s.outboundHosts);
+      if (s.production) {
+        const protocol = new URL(s.smtpUrl).protocol;
+        if (protocol !== "smtps:" && protocol !== "smtp:")
+          throw new Error(
+            "SMTP_URL in production must use smtps:// or smtp:// with TLS required.",
+          );
+      }
       // One pooled transporter for every email this server sends, as the Nodemailer docs advise (nodemailer.com/smtp/pooled).
       this.mail = nodemailer.createTransport({
         url: s.smtpUrl,
         pool: true,
         maxRequeues: 0, // A dropped SMTP connection may have accepted the message.
+        ...(s.production ? { requireTLS: true } : {}),
       });
     }
-    if (s.smsUrl) checkOutbound(s.smsUrl, s.outboundHosts);
+    if (s.smsUrl) {
+      if (s.production && !s.smsUrl.startsWith("https://"))
+        throw new Error("SMS_GATEWAY_URL in production must use https://.");
+      checkOutbound(s.smsUrl, s.outboundHosts);
+    }
   }
 
   async send(m: OutboundMessage): Promise<SendResult> {
@@ -141,6 +155,7 @@ export function openProviderFromEnv(
   env: NodeJS.ProcessEnv = process.env,
   outboundHosts: readonly string[] = [],
   from?: string,
+  production = env.NODE_ENV === "production",
 ): OpenSourceProvider | null {
   const s: OpenProviderSettings = {
     outboundHosts,
@@ -150,6 +165,7 @@ export function openProviderFromEnv(
     from,
     smsUrl: env.SMS_GATEWAY_URL,
     smsToken: env.SMS_GATEWAY_TOKEN,
+    production,
   };
   return s.resendApiKey || s.smtpUrl || s.smsUrl
     ? new OpenSourceProvider(s)

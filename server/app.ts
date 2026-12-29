@@ -316,8 +316,10 @@ async function createCoreServices(d: Deps) {
   /** Today in the agency's time zone; every service that needs today's date gets this one. */
   const today = () => todayYmd(d.cfg.accountManagement.workHours.timeZone);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
+  const isProduction =
+    d.cfg.environment === "production" || process.env.NODE_ENV === "production";
   await bindAgency(d.db, d.cfg.agencyId, {
-    allowMigrationLogin: process.env.NODE_ENV !== "production",
+    allowMigrationLogin: !isProduction,
   });
   useJurisdictions(await loadJurisdictionTree(d.db));
   await assertWorkflowMarksConfigured(d.db, d.cfg);

@@ -23,7 +23,7 @@ export interface ReviewerTask {
 
 /** Never change the caller's list; ties remain deterministic. */
 export const prioritizeReviewerTasks = (tasks: readonly ReviewerTask[]) =>
-  [...tasks].sort(
+  tasks.toSorted(
     (a, b) =>
       a.due.localeCompare(b.due) ||
       a.reviewNo.localeCompare(b.reviewNo) ||

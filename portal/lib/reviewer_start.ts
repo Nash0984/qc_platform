@@ -45,7 +45,7 @@ const byDue = (a: { due?: string }, b: { due?: string }): number =>
 export function earliestFirst<T extends { due?: string }>(
   rows: readonly T[],
 ): T[] {
-  return [...rows].sort(byDue);
+  return rows.toSorted(byDue);
 }
 
 /** "3 more cases not shown", or "1 more case not shown". */

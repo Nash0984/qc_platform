@@ -35,12 +35,7 @@ export function registerNotificationRoutes(
         source: z.string().max(100),
       })
       .parse(req.body);
-    return d.svc.revokeConsent(
-      { id: p.id, roles: p.roles },
-      b.caseRef,
-      b.channel,
-      b.source,
-    );
+    return d.svc.revokeConsentAsStaff(p, b.caseRef, b.channel, b.source);
   });
   // Called by the provider, not a person: the provider's signature is the credential.
   app.post(

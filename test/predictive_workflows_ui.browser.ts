@@ -451,7 +451,7 @@ test("both forecast screens show stored results and distinguish uncertainty at a
         exact: true,
       })
       .waitFor();
-    await page.getByText(/planning estimate 20/).waitFor();
+    await page.getByText(/forecast 20/).waitFor();
     await page
       .getByText(/This measures sample uncertainty, not the range/)
       .waitFor();

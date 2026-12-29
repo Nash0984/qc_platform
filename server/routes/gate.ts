@@ -182,8 +182,8 @@ export async function installGate(
 
   // Principals the gate has already resolved from a valid API key, so a route does not look the key up twice.
   const keyed = new WeakMap<object, Principal>();
-  // session + CSRF + stage enforcement
-  app.addHook("preValidation", async (req, reply) => {
+  // Run in onRequest (after @fastify/cookie populates req.cookies) so unauthenticated callers are rejected before Fastify buffers/parses large bodies or runs body schema validation.
+  app.addHook("onRequest", async (req, reply) => {
     req.sess = await auth.getSession(req.cookies[cookieName], {
       ip: req.ip,
       ua: req.headers["user-agent"],

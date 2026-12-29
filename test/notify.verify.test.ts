@@ -515,6 +515,48 @@ test("DE-5.6: the open-source provider is built only from the settings present, 
       ),
     (e: { code?: string }) => e.code === "OUTBOUND_HOST_BLOCKED",
   );
+  // SEC-105 & SEC-114: production requires TLS on SMTP and HTTPS on the text gateway.
+  assert.throws(
+    () =>
+      openProviderFromEnv(
+        { SMS_GATEWAY_URL: "http://gateway.test/send" },
+        hosts,
+        undefined,
+        true,
+      ),
+    /must use https:\/\//,
+  );
+  assert.throws(
+    () =>
+      openProviderFromEnv(
+        { SMTP_URL: "ftp://127.0.0.1:21" },
+        hosts,
+        "a@state.example",
+        true,
+      ),
+    /SMTP_URL in production must use smtps:\/\/ or smtp:\/\//,
+  );
+  assert.equal(
+    openProviderFromEnv(
+      {
+        SMTP_URL: "smtp://127.0.0.1:587",
+        SMS_GATEWAY_URL: "https://gateway.test/send",
+      },
+      hosts,
+      "a@state.example",
+      true,
+    )?.name,
+    "open-source",
+  );
+  assert.equal(
+    openProviderFromEnv(
+      { SMTP_URL: "smtps://127.0.0.1:465" },
+      hosts,
+      "a@state.example",
+      true,
+    )?.name,
+    "open-source",
+  );
   // Resend HTTPS API (port 443): allowed when api.resend.com:443 is listed, refused otherwise,
   // and takes precedence over SMTP_URL without requiring the unused SMTP host on outboundHosts.
   assert.throws(

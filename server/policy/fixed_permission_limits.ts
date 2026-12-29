@@ -85,7 +85,7 @@ export function applyChanges(
       problems.push(
         "Software ownership is reserved for trusted operator setup and cannot be changed through agency access settings.",
       );
-    const r = out[c.role];
+    const r = Object.hasOwn(out, c.role) ? out[c.role] : undefined;
     if (!r) {
       problems.push(`unknown role ${c.role}`);
       continue;

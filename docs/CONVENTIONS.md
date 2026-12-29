@@ -128,7 +128,7 @@ To add a setting:
 3. Record the value a run used in its audit entry `detail` or its model card, so a reviewer can rebuild the run.
 4. Name the rule the default comes from (CFR section, Handbook 310 section or the published source) in the doc comment on the field.
 5. Test three things: the default, a jurisdiction override and a refused value.
-6. Before launch, put schema changes for a setting in `server/db/schema.sql`. Edit it in place and rebuild (see [Database](DATABASE.md), "Schema files"). After the first database holds data that you must keep, put each change in a new numbered migration. Never edit an applied file.
+6. Put each schema change in a new numbered file in `server/db/` and add it to `MIGRATIONS` in `server/db/client.ts`. Never edit an applied file (see [Database](DATABASE.md), "Change the schema").
 
 ## Outbound calls
 

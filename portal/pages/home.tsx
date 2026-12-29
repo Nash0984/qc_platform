@@ -140,7 +140,7 @@ function TodayHome({ go }: { go: (t: string) => void }) {
   if (error) return <ErrorBox e={error} />;
   if (work.error) return <ErrorBox e={work.error} />;
   const open = (data ?? []).filter(isOpen);
-  const next = [...open].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
+  const next = open.toSorted((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   const late = open.filter(isLate).length;
   const soon = open.filter(isDueSoon).length;
   const waiting = supervisoryReviewQueue(tasks.data ?? [], data ?? []).length;
@@ -229,8 +229,8 @@ function TodayHome({ go }: { go: (t: string) => void }) {
               </Empty>
             ) : (
               <ul className="divide-y">
-                {[...deadlines]
-                  .sort((a, b) => a.when.localeCompare(b.when))
+                {deadlines
+                  .toSorted((a, b) => a.when.localeCompare(b.when))
                   .map((n) => (
                     <li
                       key={n.id}
