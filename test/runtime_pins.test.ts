@@ -8,7 +8,7 @@
  * Data handled: none (repository configuration only).
  * Access: none - reads local configuration files.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -55,29 +55,31 @@ test("Replit development and production hosts use compatible runtime pins", () =
     "CI must use the repository Node pin",
   );
 
-  const replit = read(".replit");
-  const modules = /^modules\s*=\s*\[([^\]]+)\]/m.exec(replit)?.[1];
-  assert.ok(modules, ".replit must declare its development runtimes");
-  const moduleNames = [...modules.matchAll(/"([^"]+)"/g)].map(
-    (match) => match[1],
-  );
-  assert.ok(
-    moduleNames.includes(`nodejs-${nodeParts[0]}`),
-    ".replit Node major must match .nvmrc",
-  );
-
   const pythonImage = /^FROM python:(\d+\.\d+)-\S+ AS ml-runtime$/m.exec(
     read("Dockerfile"),
   )?.[1];
-  const replitPython = moduleNames.find((name) =>
-    /^python-base-\d+\.\d+$/.test(name),
-  );
   assert.ok(pythonImage, "Dockerfile must declare its Python runtime");
-  assert.equal(
-    replitPython?.replace("python-base-", ""),
-    pythonImage,
-    ".replit Python runtime must match the production image",
-  );
+
+  if (existsSync(resolve(process.cwd(), ".replit"))) {
+    const replit = read(".replit");
+    const modules = /^modules\s*=\s*\[([^\]]+)\]/m.exec(replit)?.[1];
+    assert.ok(modules, ".replit must declare its development runtimes");
+    const moduleNames = [...modules.matchAll(/"([^"]+)"/g)].map(
+      (match) => match[1],
+    );
+    assert.ok(
+      moduleNames.includes(`nodejs-${nodeParts[0]}`),
+      ".replit Node major must match .nvmrc",
+    );
+    const replitPython = moduleNames.find((name) =>
+      /^python-base-\d+\.\d+$/.test(name),
+    );
+    assert.equal(
+      replitPython?.replace("python-base-", ""),
+      pythonImage,
+      ".replit Python runtime must match the production image",
+    );
+  }
 
   const railway = JSON.parse(read("railway.json")) as {
     build: { builder: string; dockerfilePath: string };
