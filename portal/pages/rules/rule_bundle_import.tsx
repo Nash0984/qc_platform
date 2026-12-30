@@ -503,12 +503,12 @@ export function RuleBundleImport({
         </DialogHeader>
 
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-          <label
+          <Label
             className="block text-sm font-medium"
             htmlFor="rule-bundle-file"
           >
             Rule bundle (.json)
-          </label>
+          </Label>
           <input
             ref={fileInput}
             id="rule-bundle-file"

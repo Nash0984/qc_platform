@@ -327,7 +327,7 @@ export class TrainingService {
       "SELECT l.*, m.agency_id FROM training_lessons l JOIN training_modules m ON m.id=l.module_id WHERE l.id=$1",
       [lessonId],
     );
-    if (!l || l.agency_id !== this.cfg.agencyId)
+    if (l?.agency_id !== this.cfg.agencyId)
       throw new DomainError("not_found", "Lesson not found", 404);
     if (l.authored_by === p.id)
       return this.deny(

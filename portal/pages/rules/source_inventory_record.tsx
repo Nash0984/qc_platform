@@ -9,7 +9,16 @@
  * Access: the source-detail API independently requires sign-in and config:read.
  */
 import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api, errText, has } from "@/lib/api";
 import type {
@@ -328,9 +337,10 @@ export function SourceInventoryRecord({
         expanded. The complete source record remains available even when its
         field names differ.
       </p>
-      <button
+      <Button
         type="button"
-        className="usa-button usa-button--outline mt-3 min-h-11"
+        variant="outline"
+        className="mt-3"
         aria-expanded={expanded}
         aria-controls={panelId}
         onClick={() => void toggleDetails()}
@@ -343,7 +353,7 @@ export function SourceInventoryRecord({
             : error
               ? "Retry source record"
               : "Show citation, logic, and full record"}
-      </button>
+      </Button>
       <section
         id={panelId}
         aria-label={`Full source details for ${record.id}`}
@@ -461,13 +471,13 @@ export function SourceInventoryRecord({
                   </p>
                 </div>
                 {!testInfoLoaded && !testInfoLoading && (
-                  <button
+                  <Button
                     type="button"
-                    className="usa-button usa-button--outline min-h-11"
+                    variant="outline"
                     onClick={() => void loadTestInfo()}
                   >
                     {testInfoError ? "Retry test details" : "Load test details"}
-                  </button>
+                  </Button>
                 )}
               </div>
               {testInfoLoading && (
@@ -486,13 +496,14 @@ export function SourceInventoryRecord({
                   >
                     {testInfoError}
                   </p>
-                  <button
+                  <Button
                     type="button"
-                    className="usa-button usa-button--outline mt-2 min-h-11"
+                    variant="outline"
+                    className="mt-2"
                     onClick={() => void loadTestInfo()}
                   >
                     Try loading test details again
-                  </button>
+                  </Button>
                 </div>
               )}
               {testInfo && !testInfo.testable && (
@@ -555,15 +566,15 @@ export function SourceInventoryRecord({
                   >
                     <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
-                        <label
+                        <Label
                           htmlFor={`${panelId}-test-date`}
                           className="mb-1 block font-semibold"
                         >
                           Rules in force on
-                        </label>
-                        <input
+                        </Label>
+                        <Input
                           id={`${panelId}-test-date`}
-                          className="usa-input min-h-11 w-full"
+                          className="min-h-11 w-full"
                           type="date"
                           required
                           value={testDate}
@@ -589,7 +600,7 @@ export function SourceInventoryRecord({
                           {Object.entries(testInfo.rule.inputTypes).map(
                             ([name, kind], index) => (
                               <div key={name} className="min-w-0">
-                                <label
+                                <Label
                                   htmlFor={`${panelId}-fact-${index}`}
                                   className="mb-1 block break-words font-medium"
                                 >
@@ -597,11 +608,11 @@ export function SourceInventoryRecord({
                                   <span className="font-normal text-muted-foreground">
                                     ({kind})
                                   </span>
-                                </label>
+                                </Label>
                                 {kind === "number" ? (
-                                  <input
+                                  <Input
                                     id={`${panelId}-fact-${index}`}
-                                    className="usa-input min-h-11 w-full"
+                                    className="min-h-11 w-full"
                                     type="number"
                                     step="1"
                                     required
@@ -614,22 +625,32 @@ export function SourceInventoryRecord({
                                     }
                                   />
                                 ) : (
-                                  <select
-                                    id={`${panelId}-fact-${index}`}
-                                    className="usa-select min-h-11 w-full"
-                                    required
+                                  <Select
                                     value={facts[name] ?? ""}
-                                    onChange={(event) =>
+                                    onValueChange={(next) =>
                                       setFacts((current) => ({
                                         ...current,
-                                        [name]: event.target.value,
+                                        [name]: next,
                                       }))
                                     }
                                   >
-                                    <option value="">Choose a value</option>
-                                    <option value="true">true</option>
-                                    <option value="false">false</option>
-                                  </select>
+                                    <SelectTrigger
+                                      id={`${panelId}-fact-${index}`}
+                                      className="min-h-11 w-full"
+                                      required
+                                    >
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="">
+                                        Choose a value
+                                      </SelectItem>
+                                      <SelectItem value="true">true</SelectItem>
+                                      <SelectItem value="false">
+                                        false
+                                      </SelectItem>
+                                    </SelectContent>
+                                  </Select>
                                 )}
                               </div>
                             ),
@@ -651,15 +672,15 @@ export function SourceInventoryRecord({
                         {testError}
                       </p>
                     )}
-                    <button
+                    <Button
                       type="submit"
-                      className="usa-button min-h-11 w-full sm:w-auto"
+                      className="w-full sm:w-auto"
                       disabled={testSubmitting}
                     >
                       {testSubmitting
                         ? "Evaluating captured rule…"
                         : "Run test only"}
-                    </button>
+                    </Button>
                   </form>
                   {testResult && testedInputs && (
                     <section
@@ -842,9 +863,8 @@ export function SourceInventoryRecord({
                               {proposalError}
                             </p>
                           )}
-                          <button
+                          <Button
                             type="submit"
-                            className="usa-button min-h-11"
                             disabled={
                               proposalSubmitting ||
                               proposalReason.trim().length < 5
@@ -853,7 +873,7 @@ export function SourceInventoryRecord({
                             {proposalSubmitting
                               ? "Creating proposal…"
                               : "Create rule proposal"}
-                          </button>
+                          </Button>
                         </form>
                       ) : (
                         <p role="status" className="mt-3 text-sm">

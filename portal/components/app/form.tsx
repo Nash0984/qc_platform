@@ -37,7 +37,7 @@ export function Field({
   }) => ReactNode;
 }) {
   const auto = useId();
-  const id = given || auto;
+  const id = given?.length ? given : auto;
   const hid = hint ? `${id}-h` : undefined;
   const eid = error ? `${id}-e` : undefined;
   const d = [hid, eid].filter(Boolean).join(" ") || undefined;

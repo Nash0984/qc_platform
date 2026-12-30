@@ -18,7 +18,7 @@ Open question for Graham: the `base.json` note says each default follows the Fed
 
 ## The watch must run
 
-The account watch runs every 5 minutes by default (`background.intervalSeconds.accountWatch` in `deployment.json`, 10 to 3600 seconds). With `SIEM_URL` set, the security event export also sends an `audit.chain_checkpoint` event (newest entry number and hash) every `background.intervalSeconds.auditCheckpoint` seconds (default 3600) while the log grows, so a rewrite of the log no longer matches the copy at the collector. Each background job takes a short database lease (`background.leaseSeconds`, default 900), so with more than one server only one runs a job at a time. A job that runs longer than the lease can start a second time on another server. It runs only on a server that starts with the environment variable `QCP_SCHEDULER=1`. Without it, nothing turns off inactive accounts, sends security notices or opens reviews. Break-glass expiry stops too.
+The account watch runs every 5 minutes by default (`background.intervalSeconds.accountWatch` in `deployment.json`, 10 to 3600 seconds). With `SIEM_URL` set, it also sends an `audit.chain_checkpoint` event (newest entry number and hash). That event runs every `background.intervalSeconds.auditCheckpoint` seconds (default 3600) while the log grows. A rewrite of the log then stops matching the collector copy. Each background job takes a short database lease (`background.leaseSeconds`, default 900), so with more than one server only one runs a job at a time. A job that runs longer than the lease can start a second time on another server. It runs only on a server that starts with the environment variable `QCP_SCHEDULER=1`. Without it, nothing turns off inactive accounts, sends security notices or opens reviews. Break-glass expiry stops too.
 
 - A production server without `QCP_SCHEDULER=1` logs a warning at start (`server/server.ts`).
 - The System health page shows whether any server runs the watch. A watch that has not run for more than 15 minutes shows as stopped.
@@ -104,7 +104,7 @@ The schema caps inactivity at 90 days, the privileged review at 3 months and the
 
 NIST notes that watching for unusual use can show how people behave. Use this list for the jurisdiction's privacy impact assessment.
 
-- **Kept for privileged accounts only:** the sign-in network (/24 or /48) and browser family, as keyed hashes in the table `sign_in_profiles`, with first and last seen dates. The key comes from the data key by HKDF and is used for nothing else.
+- **Kept for privileged accounts only:** the sign-in network (/24 or /48) and browser family. Stored as keyed hashes in `sign_in_profiles`, with first and last seen dates. The key comes from the data key by HKDF and is used for nothing else.
 - **Not stored:** counts of reads per day. The platform works them out from the audit log.
 - **In notice text:** a staff name and what happened. A new-browser notice names the browser family, for example "Chrome on Windows".
 - **Unchanged:** the sessions table keeps the raw address and browser string.

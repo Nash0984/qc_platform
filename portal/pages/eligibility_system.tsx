@@ -135,7 +135,7 @@ const sampleHref = `data:application/json;charset=utf-8,${encodeURIComponent(JSO
 const readText = (f: File) =>
   new Promise<string>((ok, bad) => {
     const r = new FileReader();
-    r.onload = () => ok(String(r.result ?? ""));
+    r.onload = () => ok(typeof r.result === "string" ? r.result : "");
     r.onerror = () => bad(new Error("That file could not be read"));
     r.readAsText(f);
   });

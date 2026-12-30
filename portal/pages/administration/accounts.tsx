@@ -541,11 +541,9 @@ export function Users() {
               onChange={set("password")}
             />
             {err && (
-              <div role="alert" className="usa-alert usa-alert--error">
-                <div className="usa-alert__body">
-                  <p className="usa-alert__text">{err}</p>
-                </div>
-              </div>
+              <Banner tone="bad" className="mb-0">
+                {err}
+              </Banner>
             )}
             <Actions>
               <Button type="submit">Create account</Button>

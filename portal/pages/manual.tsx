@@ -16,6 +16,7 @@ import { api, has, hasAny, fmtD, roleName } from "@/lib/api";
 import { useApi, useUrlParam, useUrlParamState, useUrlTab } from "@/lib/hooks";
 import { BookOpen, Copy, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import {
   Actions,
   AreaField,
@@ -360,10 +361,12 @@ function Reader({
         menu.
       </Empty>
     );
-  const cur =
-    selectedId ||
-    books.data.find((b) => b.status === "current")?.id ||
-    books.data[0].id;
+  const foundCurrent = books.data.find((b) => b.status === "current")?.id;
+  const cur = selectedId.length
+    ? selectedId
+    : foundCurrent?.length
+      ? foundCurrent
+      : books.data[0].id;
   const currentBook = books.data.find((b) => b.id === cur) ?? books.data[0];
   const editions = books.data.filter((b) => b.family === currentBook.family);
   return (
@@ -663,9 +666,9 @@ function Book({
               {pages.length} of {book.pages.length}
             </span>
           </div>
-          <label htmlFor="manual-search" className="sr-only">
+          <Label htmlFor="manual-search" className="sr-only">
             Search this manual
-          </label>
+          </Label>
           <div className="flex items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:ring-2 focus-within:ring-ring">
             <Search
               aria-hidden="true"

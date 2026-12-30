@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { api, money, cite } from "@/lib/api";
 import { Panel } from "@/components/app/bits";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { type Inputs } from "@/components/app/case/case_data";
 
@@ -105,8 +106,9 @@ export function UtilityCheck({
     <Panel title="Utility standard">
       <div className="space-y-2">
         {utilityFacts().map(([k, l, h]) => (
-          <label key={k} className="flex items-start gap-2 text-sm">
+          <div key={k} className="flex items-start gap-2 text-sm">
             <Checkbox
+              id={`uf-${id}-${k}`}
               disabled={!editable}
               checked={!!uf[k as keyof typeof uf]}
               onCheckedChange={safely((c) =>
@@ -115,11 +117,14 @@ export function UtilityCheck({
               aria-label={l}
               className="mt-0.5"
             />
-            <span>
+            <Label
+              htmlFor={`uf-${id}-${k}`}
+              className="font-normal leading-snug"
+            >
               {l}
               <span className="block text-xs text-muted-foreground">{h}</span>
-            </span>
-          </label>
+            </Label>
+          </div>
         ))}
       </div>
       <p className="mt-3 text-sm" role="status">

@@ -10,6 +10,16 @@
  */
 import { useState, type FormEvent } from "react";
 import { Panel } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api, errText } from "@/lib/api";
 import { S } from "@/lib/api";
@@ -146,13 +156,13 @@ export function WhiteLabelSettings() {
     return (
       <Panel title="Agency identity and services">
         <p role="alert">White-label settings could not be loaded.</p>
-        <button
+        <Button
           type="button"
-          className="usa-button usa-button--outline"
+          variant="outline"
           onClick={() => void state.reload()}
         >
           Try again
-        </button>
+        </Button>
       </Panel>
     );
 
@@ -346,29 +356,32 @@ export function WhiteLabelSettings() {
           const effective = data.branding.effective[field] ?? "";
           return (
             <div key={field} className="grid gap-1">
-              <label htmlFor={labelId} className="font-semibold">
+              <Label htmlFor={labelId} className="font-semibold">
                 {FIELD_LABELS[field]}
-              </label>
+              </Label>
               {field === "accent" ? (
-                <select
-                  id={labelId}
-                  className="usa-select mt-0"
+                <Select
                   value={brandDraft[field]}
                   disabled={!canEdit || busy !== null}
-                  onChange={(event) =>
+                  onValueChange={(value) =>
                     setBrandDraft({
                       ...brandDraft,
-                      [field]: event.currentTarget.value,
+                      [field]: value,
                     })
                   }
                 >
-                  <option value="">Use deployment color</option>
-                  {data.branding.allowedAccents.map((color) => (
-                    <option key={color} value={color}>
-                      {color}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id={labelId} className="mt-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Use deployment color</SelectItem>
+                    {data.branding.allowedAccents.map((color) => (
+                      <SelectItem key={color} value={color}>
+                        {color}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               ) : field === "legalFooter" ||
                 field === "returnAddress" ||
                 field === "languageAccessNotice" ? (
@@ -386,9 +399,8 @@ export function WhiteLabelSettings() {
                   }
                 />
               ) : (
-                <input
+                <Input
                   id={labelId}
-                  className="usa-input"
                   type={field === "helpEmail" ? "email" : "text"}
                   maxLength={
                     field === "agency"
@@ -422,13 +434,12 @@ export function WhiteLabelSettings() {
           );
         })}
         <div className="flex flex-wrap items-center gap-3">
-          <button
+          <Button
             type="submit"
-            className="usa-button"
             disabled={busy !== null || !data.branding.allowedFields.length}
           >
             {busy === "branding" ? "Saving…" : "Save agency identity"}
-          </button>
+          </Button>
           {message && (
             <p role="status" aria-live="polite">
               {message}
@@ -476,46 +487,61 @@ export function WhiteLabelSettings() {
                       : `Currently ${module.enabled ? "enabled" : "disabled"} · Source: ${module.source === "agency" ? "Agency setting" : "Deployment"}`}
                 </p>
               </div>
-              <label className="grid min-w-48 gap-1 font-semibold">
-                Service status
-                <select
-                  className="usa-select mt-0"
-                  aria-label={`${label} service status`}
+              <div className="grid min-w-48 gap-1">
+                <Label
+                  htmlFor={`white-label-module-${id}`}
+                  className="font-semibold"
+                >
+                  Service status
+                </Label>
+                <Select
                   value={choice}
                   disabled={
                     busy !== null ||
                     (!module.available && module.savedOverride === null) ||
                     (!module.editable && module.savedOverride === null)
                   }
-                  onChange={(event) =>
+                  onValueChange={(value) =>
                     setModuleDraft({
                       ...moduleDraft,
-                      [id]: event.currentTarget.value as ModuleChoice,
+                      [id]: value as ModuleChoice,
                     })
                   }
                 >
-                  <option value="inherit">
-                    Use deployment setting ({displayEnabled ? "on" : "off"})
-                  </option>
-                  {module.editable && (
-                    <>
-                      <option value="enabled">Enabled for this agency</option>
-                      <option value="disabled">Disabled for this agency</option>
-                    </>
-                  )}
-                </select>
-              </label>
+                  <SelectTrigger
+                    id={`white-label-module-${id}`}
+                    className="mt-0"
+                    aria-label={`${label} service status`}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="inherit">
+                      Use deployment setting ({displayEnabled ? "on" : "off"})
+                    </SelectItem>
+                    {module.editable && (
+                      <>
+                        <SelectItem value="enabled">
+                          Enabled for this agency
+                        </SelectItem>
+                        <SelectItem value="disabled">
+                          Disabled for this agency
+                        </SelectItem>
+                      </>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           );
         })}
         <div className="flex flex-wrap items-center gap-3">
-          <button
+          <Button
             type="submit"
-            className="usa-button"
             disabled={busy !== null || changedModules.length === 0}
           >
             {busy === "modules" ? "Saving…" : "Save service settings"}
-          </button>
+          </Button>
           {message && (
             <p role="status" aria-live="polite">
               {message}
@@ -541,14 +567,14 @@ export function WhiteLabelSettings() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button
+          <Button
             type="button"
-            className="usa-button usa-button--outline"
+            variant="outline"
             onClick={() => void scanQueue.reload()}
             disabled={retryingScan !== null}
           >
             Refresh scan status
-          </button>
+          </Button>
           {scanMessage && <p role="status">{scanMessage}</p>}
           {scanError && <p role="alert">{scanError}</p>}
         </div>
@@ -594,14 +620,14 @@ export function WhiteLabelSettings() {
                   )}
                 </div>
                 {job.status === "pending" && (
-                  <button
+                  <Button
                     type="button"
-                    className="usa-button usa-button--outline"
+                    variant="outline"
                     disabled={retryingScan !== null}
                     onClick={() => void retryScan(job.id)}
                   >
                     {retryingScan === job.id ? "Retrying…" : "Retry scan"}
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}

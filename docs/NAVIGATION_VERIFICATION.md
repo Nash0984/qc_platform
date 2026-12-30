@@ -26,14 +26,15 @@ has completed.
 
 - Type checking, production build, focused route/menu/work-area/permission tests,
   and site-map consistency checks.
-- A Chromium matrix signs in with passwords and passkeys through the application,
-  opens every registered screen for each configured human role, checks forbidden
-  destinations, and exercises selected local navigation and visible controls.
+- A Chromium matrix signs in with passwords and passkeys through the app.
+  It opens every registered screen for each configured human role. It checks
+  forbidden destinations, selected local navigation, and visible controls.
 - Owner-only browser checks cover registered screens and phone/tablet navigation,
   nested location labels, responsive overflow, and navigation contrast.
-- Dedicated browser journeys cover policy-document registration and independent
-  review, full authorized case discovery and failure feedback, case-return
-  context, manual navigation, public glossary, renewal review, and source coverage.
+- Dedicated browser journeys cover policy-document registration, independent
+  review, authorized case discovery, and failure feedback. They also cover
+  case-return context, manual navigation, public glossary, renewal review, and
+  source coverage.
 - Application preview is restarted and its unauthenticated entry is visually
   checked. Authenticated behavior is checked in isolated browser fixtures, not by
   bypassing sign-in in the preview.
@@ -60,9 +61,9 @@ has completed.
 - The 41 focused navigation, authorization, training, and rule-change checks
   passed; the case-search memory isolation and cleanup check also passed.
 - All seven dedicated connected-journey browser checks passed in their final
-  runs. Renewal review required correcting its test's sign-in configuration and
-  replacing a stale source-check date assertion with the actual installed rule
-  metadata; no eligibility rules were changed.
+  runs. Renewal review needed a sign-in configuration fix in its test. It also
+  needed a stale source-check date updated to the installed rule metadata. No
+  eligibility rules changed.
 - Type checking, production build, map consistency, and whitespace checks passed.
   The restarted preview's entry and application chunk matched the built files.
 - No known unresolved defect remains in the changed navigation journeys.

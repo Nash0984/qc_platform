@@ -22,10 +22,10 @@ The HTTP cache is disabled; repeat workspace switches reuse evaluated modules.
 Backend password hashing uses the existing test fixture settings, so these
 results do not benchmark deployment authentication capacity.
 
-Readiness is a custom task measurement: working sign-in input; signed-in Home
-with a working finder; Cases with a working search; or the destination heading
-for Account/Home, followed by two animation frames. Switch times include
-clicking the real navigation and opening the mobile menu where necessary.
+Readiness is a custom task measurement. It waits for a working sign-in input,
+signed-in Home finder, or Cases search, or the Account/Home heading. Two
+animation frames follow. Switch times include clicking the real navigation and
+opening the mobile menu where necessary.
 They do not measure completion of every action within a workspace.
 
 The historical baseline below used uncompressed assets. The current application
@@ -95,11 +95,11 @@ account features were removed during conflict resolution.
 - The routing table, permission checks, route aliases, query parameters, and
   history logic are unchanged.
 - All 18 measured samples completed without unexpected browser or HTTP errors.
-- The focused authenticated Chromium navigation test passed: nested case links,
-  tab query parameters, Back/Forward, retained route aliases, unknown routes,
-  denied routes without downloading their module, server-side denial, navigation
-  during a delayed download, failed-download recovery, and Home overflow checks
-  at 390/768/1365 pixels.
+- The focused authenticated Chromium navigation test passed. It checked nested
+  case links, tab query parameters, Back/Forward, route aliases, and unknown
+  routes. It verified denied routes skip module downloads, server-side denial,
+  delayed and failed download recovery, and Home overflow at 390, 768, and 1365
+  pixels.
 - Startup did not fetch Cases, Case, Admin, Rules, PDF viewer, or PDF worker
   modules; repeat Cases switches fetched no JavaScript.
 - Type checks, production build, formatting, screen-map consistency, and the
@@ -143,20 +143,20 @@ The executable values live in `test/workspace_performance_budgets.json`.
 | Return Home and repeat Cases JavaScript requests            | Zero            |
 
 Limits use decimal bytes and apply to **every sample**, not the median.
-Startup and sign-in also reject requests for unopened Cases, case detail,
-account administration, Rules, PDF viewer, and PDF worker modules, even when
-the recorded transfer is zero. These checks detect unwanted downloads
+Startup and sign-in reject requests for unopened modules, even with zero
+transfer. Rejected modules: Cases, case detail, account administration, Rules,
+PDF viewer, and PDF worker. These checks detect unwanted downloads
 separately from timing changes. First visits must contain JavaScript transfer
 evidence; missing, malformed, duplicated, or incomplete measurements fail.
 
-Readiness is **advisory**: for each profile and task, a three-run median above
-125% of the documented after-change median prints `READINESS WARNING` and is
-retained in the report. One slow sample does not determine the median.
+Readiness is **advisory**. For each profile and task, a three-run median above
+125% of the after-change median prints `READINESS WARNING` in the report.
+One slow sample does not determine the median.
 Warnings do not fail merging. The owner additionally approved including the
 tablet profile after the stylesheet work merged. Its advisory baseline uses
-the rounded after-change medians in the stylesheet comparison below: sign-in
-6,112 ms, Home 7,205 ms, first Cases 1,035 ms, first Account 1,535 ms,
-return Home 1,992 ms, and repeat Cases 411 ms. The original three profiles'
+the rounded after-change medians below: sign-in 6,112 ms, Home 7,205 ms, and
+first Cases 1,035 ms. Also: first Account 1,535 ms, return Home 1,992 ms, and
+repeat Cases 411 ms. The original three profiles'
 approved baselines and all download limits are unchanged.
 Machine scheduling, CPU performance, and browser
 changes can affect time without changing downloads; three local samples do not
@@ -249,9 +249,9 @@ shared CSS.
 
 The final build passed:
 
-- 23 theme/component checks, including every styled USWDS class referenced by
-  portal source and every upstream state selector for the used classes,
-  including print and forced-color selectors.
+- 23 theme/component checks covering every styled USWDS class in portal source.
+  They also checked every upstream state selector, including print and
+  forced-color selectors.
 - Four browser checks for high-contrast radio dots, disabled controls, button
   borders, links, alerts, focus rings, print radio marks, and invalid-field
   borders in both themes.
@@ -259,12 +259,12 @@ The final build passed:
   normal endpoints, followed by full server-session verification. Authentication
   responses were not mocked or intercepted.
 - Six signed-in screens in each installed theme at 390, 768, and 1365 pixels:
-  Home, Cases, My account, case field investigation, living policy manual/chat,
-  and jurisdiction configuration. Supervisor case access used an explicitly
+  Home, Cases, My account, case field investigation, policy manual/chat, and
+  jurisdiction configuration. Supervisor case access used an explicitly
   unassigned fixture case; configuration and manual checks used a separate
-  administrator account. The test exercised the finder by keyboard, checked
-  visible focus, searched cases, switched case tabs, and saved the other agency
-  theme through its real configuration form.
+  administrator account. The test exercised the finder by keyboard and checked
+  visible focus. It searched cases, switched case tabs, and saved the other
+  agency theme through its configuration form.
 - No document-level horizontal overflow in those 36 screen/width/theme
   combinations, and no unexpected browser or HTTP errors. Captured screenshots
   were inspected; capture disables animations so a closing dialog or loading
@@ -278,9 +278,9 @@ The final build passed:
 
 The owner also approved repairing the separate platform-recording helper after
 the completion check found browser-only code containing TypeScript syntax.
-That syntax was removed, and menu navigation now finds collapsed links by their
-registered route before opening their disclosure, rather than relying on a
-hidden accessible name or a label changed by a count badge. The repaired
+That syntax was removed. Menu navigation now finds collapsed links by
+registered route before opening their disclosure. It no longer relies on a
+hidden accessible name or count-badge label. The repaired
 11-chapter overview completed in 118 seconds, including asserted wheel
 scrolling in both directions, without browser errors. Its formatting, lint,
 and type checks passed. Other recording clips were not rerun for this repair.
@@ -401,10 +401,9 @@ worker, and PDF), encoded transfer fell from 1,922,824 bytes to 587,004 bytes
 (**69.5% less**). The two large JavaScript assets alone fell from 1,897,953
 bytes to 560,508 bytes. In the local HTTP run the browser negotiated gzip;
 Brotli is also enabled for clients that request it.
-Every candidate run confirmed that the PDF response remained uncompressed,
-both JavaScript assets were compressed, the page canvas and readable text were
-present, all six page/zoom/download/print buttons remained available, and
-there were no browser or HTTP errors. These results are controlled Chromium
+Every candidate run confirmed the PDF stayed uncompressed and both JavaScript
+assets were compressed. Canvas and readable text appeared, all six viewer
+buttons remained available, and no browser or HTTP errors occurred. These results are controlled Chromium
 measurements, not field-device or cross-browser certification.
 
 Run the authenticated comparison with:
@@ -418,9 +417,9 @@ profile. Raw reports are written under the ignored
 `generated-artifacts/pdf-preview-performance/` directory.
 
 Primary implementation reference: [Fastify compression plugin v9.3.0](https://github.com/fastify/fastify-compress/blob/v9.3.0/README.md).
-It supports Fastify 5, is MIT-licensed, and documents registering the compression
-hook before `@fastify/static`; the application scopes that hook to public web
-files rather than authenticated API or document responses.
+It supports Fastify 5, is MIT-licensed, and registers before `@fastify/static`.
+The application scopes compression to public web files, not authenticated API
+or document responses.
 
 ### Short and multi-page letter coverage
 
@@ -447,11 +446,10 @@ enrollment established a normal server session before measurement. No request
 or authentication response was intercepted. The build completed before the
 measurement run; no other build or test suite ran alongside it.
 
-First-page readiness starts immediately before clicking the saved letter's
-preview button and ends after the first-page canvas is visible, the household
-text can be selected using the browser's Selection API, all six toolbar buttons
-are present, download and print are enabled, the correct page count is shown,
-and two animation frames have elapsed. Later-page, zoom, and download actions
+First-page readiness starts right before clicking the saved letter's preview
+button. It ends once the canvas is visible and household text is selectable with
+the Selection API. All six toolbar buttons must appear, download and print must
+be enabled, and the page count must match, plus two animation frames. Later-page, zoom, and download actions
 are **outside** the readiness timing and resource snapshot.
 
 Times below are three-run medians, rounded to the nearest millisecond. Transfer
@@ -479,15 +477,14 @@ Individual readiness samples in run order, in milliseconds (one decimal place):
 | Tablet             | 4514.5 / 5101.3 / 4594.1 | 4918.4 / 4921.3 / 5178.6 |
 
 **Result:** all 18 samples completed without unexpected browser or HTTP errors.
-Every sample checked first-page selectable household text, rendered every page
-with nonempty text, reached the longer letter's closing marker, and verified
-the next/previous boundary states and backward navigation. Both zoom controls
+Every sample checked first-page selectable household text and nonempty text on
+every page. It reached the longer letter's closing marker and checked
+next/previous boundaries and backward navigation. Both zoom controls
 changed/restored canvas width. Downloads matched the saved PDF byte for byte.
 All six viewer controls remained visible, with print enabled. The separate,
-untimed repeat-preview check also passed: it opened the short letter followed
-by the four-page letter with cache enabled, observed no second transfer of
-the renderer or worker, and verified one active PDF worker while open and zero
-after each close.
+untimed repeat-preview check also passed. With cache enabled, it opened the
+short and four-page letters with no second renderer or worker transfer. One PDF
+worker stayed active while open, dropping to zero after each close.
 
 **Limits:** four-page first-page medians ranged from 4.46 to 4.92 seconds.
 Compared with the short letter, laptop and tablet medians were 118 ms and
@@ -495,18 +492,17 @@ Compared with the short letter, laptop and tablet medians were 118 ms and
 These three-run differences do not establish a statistically reliable
 improvement or non-regression guarantee. They establish neither a universal
 readiness limit nor performance on physical agency devices. No timing or
-byte-budget limits were added or changed. Print-button availability is checked,
-but the native print dialog and
-physical printing are **not verified**: headless Chromium's native PDF-frame
-navigation is not a reliable print test. Firefox and WebKit were not measured.
+byte-budget limits were added or changed. Print-button availability is checked.
+The native print dialog and physical printing are **not verified**, because
+headless Chromium's PDF-frame navigation is not a reliable print test. Firefox and WebKit were not measured.
 
 The existing `npm run test:pdf-preview-performance` command now runs all 18
 timed samples and the untimed repeat-preview check by default.
 `PDF_PREVIEW_PERF_PROFILES` selects comma-separated profiles
 for a partial run, and `PDF_PREVIEW_PERF_REPORT` selects a report path. Each raw
-report records document page counts and PDF sizes, per-document/per-profile
-medians, per-run resources and viewer checks, browser version, selected
-profiles, errors, and a completion flag for the selected profiles. A failed run
+report records page counts, PDF sizes, medians, resources, viewer checks, and
+browser version. It also records selected profiles, errors, and a completion
+flag. A failed run
 or missing sample cannot claim completion. Raw reports remain under ignored
 `generated-artifacts/pdf-preview-performance/`; the measurements above are
 retained here with the source.

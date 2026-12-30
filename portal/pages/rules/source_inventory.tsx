@@ -19,7 +19,16 @@ import {
   Stat,
 } from "@/components/app/bits";
 import { Field } from "@/components/app/form";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -258,17 +267,17 @@ export function SourceInventory() {
       hint={`Read-only inventory · Generated ${dateTime(data.generatedAt)}`}
       actions={
         <div className="flex flex-wrap gap-2">
-          <button
+          <Button
             type="button"
-            className="usa-button usa-button--outline"
+            variant="outline"
             onClick={() => void download()}
             disabled={downloading}
           >
             {downloading ? "Preparing JSON…" : "Download source register JSON"}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="usa-button usa-button--outline"
+            variant="outline"
             onClick={() =>
               saveText(
                 inventoryGlossaryCsv(data.glossary, data.generatedAt),
@@ -278,7 +287,7 @@ export function SourceInventory() {
             }
           >
             Download projection glossary CSV
-          </button>
+          </Button>
         </div>
       }
     >
@@ -416,14 +425,14 @@ export function SourceInventory() {
             </ul>
           </details>
           {data.limitations.length > 0 && (
-            <div className="border-l-4 border-warn bg-warn-soft p-3">
-              <h4 className="font-semibold">Known limitations</h4>
+            <Banner tone="warn" slim className="mb-0">
+              <p className="font-semibold">Known limitations</p>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
                 {data.limitations.map((item, index) => (
                   <li key={`${index}-${item}`}>{item}</li>
                 ))}
               </ul>
-            </div>
+            </Banner>
           )}
         </section>
 
@@ -713,82 +722,100 @@ export function SourceInventory() {
                 </Table>
               </div>
               {canonicalProgramGroups.length > visibleProgramGroups && (
-                <button
+                <Button
                   type="button"
-                  className="usa-button usa-button--outline mt-3"
+                  variant="outline"
+                  className="mt-3"
                   onClick={() => setVisibleProgramGroups((n) => n + 30)}
                 >
                   Show more program groups (
                   {canonicalProgramGroups.length - visibleProgramGroups}{" "}
                   remaining)
-                </button>
+                </Button>
               )}
             </details>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="block space-y-1 text-sm font-medium">
-                <span>Canonical program family</span>
-                <select
-                  className="block min-h-11 w-full rounded border bg-background px-3 py-2"
+              <div className="space-y-1">
+                <Label htmlFor="inventory-filter-program">
+                  Canonical program family
+                </Label>
+                <Select
                   value={selectedProgram}
-                  onChange={(event) => setSelectedProgram(event.target.value)}
+                  onValueChange={setSelectedProgram}
                 >
-                  <option value="">All program families</option>
-                  {programOptions.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block space-y-1 text-sm font-medium">
-                <span>Source jurisdiction label</span>
-                <select
-                  className="block min-h-11 w-full rounded border bg-background px-3 py-2"
+                  <SelectTrigger id="inventory-filter-program">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">All program families</SelectItem>
+                    {programOptions.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {value}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="inventory-filter-jurisdiction">
+                  Source jurisdiction label
+                </Label>
+                <Select
                   value={selectedJurisdiction}
-                  onChange={(event) =>
-                    setSelectedJurisdiction(event.target.value)
-                  }
+                  onValueChange={setSelectedJurisdiction}
                 >
-                  <option value="">All jurisdiction labels</option>
-                  {jurisdictionOptions.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block space-y-1 text-sm font-medium">
-                <span>Effective period or tax year</span>
-                <select
-                  className="block min-h-11 w-full rounded border bg-background px-3 py-2"
+                  <SelectTrigger id="inventory-filter-jurisdiction">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">All jurisdiction labels</SelectItem>
+                    {jurisdictionOptions.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {value}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="inventory-filter-period">
+                  Effective period or tax year
+                </Label>
+                <Select
                   value={selectedPeriod}
-                  onChange={(event) => setSelectedPeriod(event.target.value)}
+                  onValueChange={setSelectedPeriod}
                 >
-                  <option value="">All periods</option>
-                  {periodOptions.map((value) => (
-                    <option key={value} value={value}>
-                      {value
-                        .replace(/^effective:/, "Effective ")
-                        .replace(/^tax-year:/, "Tax year ")}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block space-y-1 text-sm font-medium">
-                <span>Rule shape</span>
-                <select
-                  className="block min-h-11 w-full rounded border bg-background px-3 py-2"
-                  value={selectedShape}
-                  onChange={(event) => setSelectedShape(event.target.value)}
-                >
-                  <option value="">All rule shapes</option>
-                  {shapeOptions.map((value) => (
-                    <option key={value} value={value}>
-                      {readable(value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <SelectTrigger id="inventory-filter-period">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">All periods</SelectItem>
+                    {periodOptions.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {value
+                          .replace(/^effective:/, "Effective ")
+                          .replace(/^tax-year:/, "Tax year ")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="inventory-filter-shape">Rule shape</Label>
+                <Select value={selectedShape} onValueChange={setSelectedShape}>
+                  <SelectTrigger id="inventory-filter-shape">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">All rule shapes</SelectItem>
+                    {shapeOptions.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {readable(value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <ul className="space-y-2">
               {capturedRecords.slice(0, visibleRecords).map((record) => (
@@ -806,14 +833,14 @@ export function SourceInventory() {
               </Empty>
             )}
             {capturedRecords.length > visibleRecords && (
-              <button
+              <Button
                 type="button"
-                className="usa-button usa-button--outline"
+                variant="outline"
                 onClick={() => setVisibleRecords((n) => n + 20)}
               >
                 Show more captured records (
                 {capturedRecords.length - visibleRecords} remaining)
-              </button>
+              </Button>
             )}
           </section>
           <SourceInventoryAssets data={data} search={search} />
@@ -936,13 +963,13 @@ export function SourceInventory() {
             </Empty>
           )}
           {sources.length > visibleSources && (
-            <button
+            <Button
               type="button"
-              className="usa-button usa-button--outline"
+              variant="outline"
               onClick={() => setVisibleSources((n) => n + 30)}
             >
               Show more sources ({sources.length - visibleSources} remaining)
-            </button>
+            </Button>
           )}
         </section>
 

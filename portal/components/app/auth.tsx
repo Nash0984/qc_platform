@@ -20,6 +20,7 @@ import {
   type Me,
   type PasswordRules,
 } from "@/lib/api";
+import { Banner } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { Form, Actions, TextField, useCheck } from "@/components/app/form";
 import { KeyRound } from "lucide-react";
@@ -195,11 +196,9 @@ export function Auth({ onDone }: { onDone: () => void }) {
   ]);
   const Err = () =>
     err ? (
-      <div role="alert" className="usa-alert usa-alert--error usa-alert--slim">
-        <div className="usa-alert__body">
-          <p className="usa-alert__text">{err}</p>
-        </div>
-      </div>
+      <Banner tone="bad" slim className="mb-0">
+        {err}
+      </Banner>
     ) : null;
   const Otp = () => (
     <TextField
@@ -292,14 +291,9 @@ export function Auth({ onDone }: { onDone: () => void }) {
       </Form>
     );
     const noProvider = providers.length === 0 && mode !== "demo" && (
-      <div className="usa-alert usa-alert--warning usa-alert--slim">
-        <div className="usa-alert__body">
-          <p className="usa-alert__text">
-            Your agency's sign-in is not set up yet. Ask your agency
-            administrator.
-          </p>
-        </div>
-      </div>
+      <Banner tone="warn" slim className="mb-0">
+        Your agency's sign-in is not set up yet. Ask your agency administrator.
+      </Banner>
     );
     return (
       <Frame>
@@ -311,7 +305,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
           />
         )}
         <h1 className="text-3xl font-semibold">
-          {S.pub?.brand?.product || "QC Platform"}
+          {S.pub?.brand?.product?.length ? S.pub.brand.product : "QC Platform"}
         </h1>
         <p className="mt-1 mb-6 text-muted-foreground">
           {mode === "demo"
@@ -319,14 +313,9 @@ export function Auth({ onDone }: { onDone: () => void }) {
             : "Sign in with your agency account."}
         </p>
         {providerErr && (
-          <div
-            role="alert"
-            className="usa-alert usa-alert--error usa-alert--slim mb-4"
-          >
-            <div className="usa-alert__body">
-              <p className="usa-alert__text">{providerErr}</p>
-            </div>
-          </div>
+          <Banner tone="bad" slim>
+            {providerErr}
+          </Banner>
         )}
         {providerButtons}
         {mode === "demo" && passwordForm}

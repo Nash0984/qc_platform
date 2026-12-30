@@ -12,7 +12,7 @@ This page waits for the owner's decision. The questions at the end need an answe
 
 The eligibility system, called the integrated eligibility and enrollment system (IEE) here, is where an agency certifies SNAP cases. The adapter layer reads case extracts from it, turns each case into one standard record, and recalculates the allotment with the platform's rules.
 
-The layer reads only. It never writes to the eligibility system. It never touches sample selection. Under [7 CFR 272.8(a)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-272/section-272.8) (checked October 23, 2026 on eCFR), an agency shall maintain and use an income and eligibility verification system, and by means of it may request wage and benefit information. The rule does not say the agency must use any one source.
+The layer reads only. It never writes to the eligibility system. It never touches sample selection. Under [7 CFR 272.8(a)(1)](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-272/section-272.8) (checked October 23, 2026), an agency must maintain an income and eligibility verification system. It may request wage and benefit information through it. The rule does not say the agency must use any one source.
 
 The recalculated allotment is a second opinion. A difference from the agency's allotment is a variance for a person to read. It is not an error finding.
 

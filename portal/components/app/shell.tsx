@@ -51,6 +51,7 @@ import { PUBLIC_POLICY_GLOSSARY_PATH } from "../../../shared/public_policy_gloss
 import { AccountNotices } from "@/components/app/account_notices";
 import { RecheckSignIn } from "@/components/app/recheck_sign_in";
 import { HelpButton, HelpDrawer, openHelp } from "@/components/app/help_drawer";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -125,13 +126,14 @@ function DesignSystemPreviewNotice() {
         tab only; the saved agency design is unchanged. Public and sign-in pages
         keep the saved design.
       </p>
-      <button
+      <Button
         type="button"
-        className="usa-button usa-button--outline m-0"
+        variant="outline"
+        className="m-0"
         onClick={() => previewDesignSystem()}
       >
         End preview
-      </button>
+      </Button>
     </div>
   );
 }

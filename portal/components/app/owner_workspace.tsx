@@ -15,6 +15,7 @@ import {
   LockKeyhole,
   ShieldAlert,
 } from "lucide-react";
+import { Chip } from "@/components/app/bits";
 import { soloApprovalLabel } from "@/lib/solo_approval";
 
 export interface OwnerWorkspaceProps {
@@ -131,11 +132,18 @@ export function OwnerWorkspace({
                       <Icon size={20} aria-hidden="true" />
                     </span>
                     {count && (
-                      <span
-                        className={`usa-tag whitespace-nowrap border text-sm font-bold ${status === "ready" && ((path === "/security-notices" ? pendingRoleRequests : pendingAccessChanges) ?? 0) > 0 ? "border-warn bg-warn-soft text-warn" : "border-border bg-secondary text-foreground"}`}
+                      <Chip
+                        tone={
+                          status === "ready" &&
+                          ((path === "/security-notices"
+                            ? pendingRoleRequests
+                            : pendingAccessChanges) ?? 0) > 0
+                            ? "warn"
+                            : "neutral"
+                        }
                       >
                         {count}
-                      </span>
+                      </Chip>
                     )}
                   </span>
                   <span className="text-lg font-bold text-foreground">

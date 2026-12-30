@@ -416,7 +416,7 @@ class ScriptWriter {
     const t = this.tableOf(e.table, o);
     const k = this.int(this.comp(e.key, o), o, "lookup key");
     const add = this.ensure(e.addl);
-    if (!add || add.s !== "Int")
+    if (add?.s !== "Int")
       throw new SmtUnsupported(o, `"${e.addl}" must be a whole number`);
     const base = t[String(e.from)];
     if (base === undefined)

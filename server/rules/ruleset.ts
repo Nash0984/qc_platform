@@ -206,7 +206,7 @@ export class RuleSet {
       const fid = own.floorId ?? id;
       const floor = this.floorOf(own, fid, s.rulesInForceOn);
       const sv = own.kind === "parameter" ? own.value : undefined,
-        fv = floor && floor.kind === "parameter" ? floor.value : undefined;
+        fv = floor?.kind === "parameter" ? floor.value : undefined;
       out.push({
         id,
         title: own.title,

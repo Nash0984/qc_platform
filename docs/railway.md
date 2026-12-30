@@ -47,6 +47,7 @@ The image sets these, so you do not add them: `NODE_ENV`, `HOST`, `TESSDATA_PREF
 | Messages           | `RESEND_API_KEY`, `SMTP_URL`, `SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`, `NOTIFY_INBOUND_SECRET`, `NOTIFY_ALLOW_CONSOLE` |
 | Policy chat models | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENAI_COMPATIBLE_API_KEY`, `GEMINI_API_KEY`, `POLICY_SEARCH_API_KEY`         |
 | Security log       | `SIEM_URL`, `SIEM_TOKEN`                                                                                              |
+| TLS trust          | `QCP_CA_BUNDLE_PEM` (optional PEM CA bundle merged with Node roots for internal Postgres and ClamAV TLS)              |
 | Eligibility loads  | `QCP_IEE_ROOT`, `QCP_IEE_HOSTS`, `QCP_IEE_HEADERS`                                                                    |
 | Software owner     | `QCP_SOFTWARE_OWNER_LOCAL`, `QCP_SOFTWARE_OWNER_SOLO`                                                                 |
 
@@ -58,6 +59,7 @@ Notes:
 - Set `QCP_SCHEDULER=1` on at least one running service. Each timer takes a short lease in the database, so more than one server can run it without overlap.
 - `QCP_DATA_KEY` and `QCP_AUDIT_KEY` must match the values the database already uses. A new key cannot read data the old key encrypted.
 - `DATABASE_URL` is the app login at the pooled address. `DATABASE_URL_DIRECT` is the migration login at the direct address. See [Database](DATABASE.md).
+- On Railway private Postgres (`*.railway.internal`), TLS verifies certificates when `NODE_EXTRA_CA_CERTS`, `PGSSLROOTCERT`, or `QCP_CA_BUNDLE_PEM` is set.
 - Letters need about 300 MB of memory while Chromium runs. Size the service for it, or set `letters.pdfEnabled` to false in the State settings.
 - The `vector` extension must exist in the database before the first migration. See [Database](DATABASE.md).
 
@@ -72,9 +74,10 @@ The policy import stops when a stored version and a new version of one rule cove
 ## Observability, backups, and alerting
 
 - **Edge tracing:** Enabled on `qc-platform` in Railway (`tracingEnabled: true`), recording edge spans and injecting OpenTelemetry exporter variables.
-- **Railway webhooks and uptime monitoring:** In `qc-platform-production`, a project webhook sends deploy, crash, OOM, failure, and volume alerts to `qc-platform-alerts` (`/webhook`, status at `/status`). Events are stored in the `qc-platform-backups` bucket. `qc-platform-uptime` checks `https://qc.appliedpolicysystems.com/api/health` every 5 minutes (`*/5 * * * *`) and forwards failures to `qc-platform-alerts`. Set `ALERT_WEBHOOK_URL` on `qc-platform-alerts` to forward events to Discord, Slack, or an email bridge.
+- **Railway webhooks and alerts:** A project webhook posts deploy, crash, OOM, failure, and volume events to `qc-platform-alerts` (`/webhook`). Events save in the `qc-platform-backups` bucket. Failure events also email the owner through Resend (`ALERT_EMAIL_TO`). `GET /status` requires `X-Alerts-Secret`. Set `REQUIRE_WEBHOOK_AUTH=true` after adding `X-Alerts-Secret` to the Railway webhook.
+- **Uptime checks:** `qc-platform-uptime` checks `https://qc.appliedpolicysystems.com/api/health` every 5 minutes (`*/5 * * * *`). It sends failures to `qc-platform-alerts` with `X-Alerts-Secret`.
 - **Scheduled backups and restore:** `Backup CRON` runs daily PostgreSQL 18 `pg_dump` backups to Railway Object Storage (`Bucket`, 00:00 UTC) over the private network. Restore drills pull a `.dump.gz` archive into an isolated temporary database, verify `schema_migrations`, `db_login_agency`, and `deployment_marker`, and drop the temporary database.
-- **Alert monitors and built-in volume schedules:** Railway's threshold alert monitors and built-in volume backup schedules require a Pro workspace. The Hobby plan supports RailQL queries, tracing, webhooks, cron services, and object storage.
+- **Alert monitors and built-in volume schedules:** Native volume backup schedules, PITR, and HA require a Pro workspace. The Hobby plan supports RailQL queries, tracing, webhooks, cron services, and object storage.
 
 ## Custom domain cutover
 

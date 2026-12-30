@@ -79,7 +79,7 @@ export function Unit() {
   >("/api/coaching");
   const cs = useApi<Case[]>("/api/cases");
   if (co.loading || cs.loading) return <Loading />;
-  if (co.error || cs.error) return <ErrorBox e={(co.error || cs.error)!} />;
+  if (co.error || cs.error) return <ErrorBox e={(co.error ?? cs.error)!} />;
   const cases = cs.data ?? [];
   const reviewers = co.data ?? [];
   const stages: string[] = S.ref!.stages;
@@ -293,15 +293,11 @@ export function Transmit() {
         title="Federal upload file"
         sub="This page makes one upload file of cleared cases for the SNAP Quality Control System (SNAP-QCS), the Federal office's system. You approve each file. You cannot approve a file that holds a case you cleared yourself."
       />
-      <div className="usa-alert usa-alert--warning usa-alert--slim mb-4">
-        <div className="usa-alert__body">
-          <p className="usa-alert__text">
-            This page does not send anything or check federal acceptance. Staff
-            upload the file separately in SNAP-QCS. The file format has not yet
-            been tested with SNAP-QCS.
-          </p>
-        </div>
-      </div>
+      <Banner tone="warn" slim>
+        This page does not send anything or check federal acceptance. Staff
+        upload the file separately in SNAP-QCS. The file format has not yet been
+        tested with SNAP-QCS.
+      </Banner>
       <Panel title="How it works" className="mb-4">
         <ol className="usa-list text-base">
           <li>

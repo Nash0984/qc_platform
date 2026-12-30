@@ -10,6 +10,15 @@
  */
 import { useEffect, useState, type FormEvent } from "react";
 import { Panel } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   getDesignSystemPreview,
   prepareDesignSystem,
@@ -111,13 +120,13 @@ export function DesignSystemPicker() {
       {selection.error && (
         <>
           <p role="alert">The agency’s design setting could not be loaded.</p>
-          <button
+          <Button
             type="button"
-            className="usa-button usa-button--outline"
+            variant="outline"
             onClick={() => void selection.reload()}
           >
             Try again
-          </button>
+          </Button>
         </>
       )}
       {current && chosen && (
@@ -149,17 +158,13 @@ export function DesignSystemPicker() {
                 : "Choose another package to preview the actual staff screens before saving."}
             </p>
           </div>
-          <label htmlFor="agency-design-system" className="font-semibold">
+          <Label htmlFor="agency-design-system" className="font-semibold">
             Agency design system
-          </label>
-          <select
-            id="agency-design-system"
-            aria-describedby="agency-design-summary"
-            className="usa-select mt-0"
+          </Label>
+          <Select
             value={chosen}
             disabled={busy}
-            onChange={(event) => {
-              const id = event.currentTarget.value;
+            onValueChange={(id) => {
               if (isDesignSystemId(id)) {
                 setPreview(id);
                 previewDesignSystem(id);
@@ -168,12 +173,21 @@ export function DesignSystemPicker() {
               setMessage("");
             }}
           >
-            {installedSystems.map((system) => (
-              <option key={system.id} value={system.id}>
-                {system.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              id="agency-design-system"
+              aria-describedby="agency-design-summary"
+              className="mt-0"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {installedSystems.map((system) => (
+                <SelectItem key={system.id} value={system.id}>
+                  {system.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <p id="agency-design-summary" className="max-w-prose">
             {selectedSystem?.description}
           </p>
@@ -244,9 +258,9 @@ export function DesignSystemPicker() {
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button
               type="submit"
-              className="usa-button m-0"
+              className="m-0"
               disabled={
                 busy ||
                 loaded !== chosen ||
@@ -254,11 +268,12 @@ export function DesignSystemPicker() {
               }
             >
               {busy ? "Saving…" : "Save for this agency"}
-            </button>
+            </Button>
             {previewing && (
-              <button
+              <Button
                 type="button"
-                className="usa-button usa-button--outline m-0"
+                variant="outline"
+                className="m-0"
                 disabled={busy}
                 onClick={() => {
                   setPreview(null);
@@ -268,7 +283,7 @@ export function DesignSystemPicker() {
                 }}
               >
                 Cancel preview
-              </button>
+              </Button>
             )}
           </div>
           <p aria-live="polite">

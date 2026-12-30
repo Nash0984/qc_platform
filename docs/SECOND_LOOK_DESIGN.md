@@ -59,9 +59,9 @@ remain unavailable, never zero-filled or labelled low risk.
 `PROTECTED_INPUTS` in `second_look_rules.ts` names the inputs no screen may
 read. It holds `elderly_disabled_i`, because 7 CFR 272.6(a) bars
 discrimination on age and disability in any aspect of program
-administration. The feature is still computed for display. A delivered rule
-that reads it is left out when the list loads, and `RuleList.withheld` holds
-the count (7, 16, 10 and 14 rules in the four shipped lists). The list file
+administration. The feature is still computed for display. Delivered rules
+that read it are left out at load time. `RuleList.withheld` holds the count (7, 16, 10 and
+14 rules in the four shipped lists). The list file
 and its digest stay as delivered. Rule mining never receives the feature.
 The setting cannot be turned off, since it is a federal floor. `children_i`,
 `married` and `percent_abawd` stay as inputs and are watched through the
@@ -80,11 +80,11 @@ Public financial outcomes are never reconstructed into operational inputs.
 
 ## Pipeline and identity
 
-The pinned BGL v2.7.0 methodology is adapted to Python forest/boosting
-libraries, normalization, text/coverage/dominance deduplication, local
-support and empirical false-discovery screening, confidence-bound ranking
-and overlap-aware capacity analysis. The BH screen is not a proven
-post-selection guarantee. See the
+The pinned BGL v2.7.0 method adapts to Python forest and boosting libraries.
+It handles normalization, text/coverage/dominance deduplication, and local
+support and empirical false-discovery screening. It also performs
+confidence-bound ranking and overlap-aware capacity analysis. The BH screen is
+not a proven post-selection guarantee. See the
 [full adaptation record](third_party/BETTER_GOVERNMENT_LAB_SNAP_QC.md)
 for exact versions and deliberate differences from upstream.
 

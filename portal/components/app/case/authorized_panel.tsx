@@ -12,6 +12,7 @@ import { money } from "@/lib/api";
 import { Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
@@ -62,9 +63,10 @@ export function AuthorizedPanel({
       </p>
       {editable ? (
         <div className="mt-3 flex flex-wrap gap-4">
-          <label className="grid gap-1 text-sm">
-            Amount authorized ($)
+          <div className="grid gap-1 text-sm">
+            <Label htmlFor="authorized-amount">Amount authorized ($)</Label>
             <Input
+              id="authorized-amount"
               key={`a:${a?.cents ?? ""}`}
               type="number"
               min={0}
@@ -77,10 +79,13 @@ export function AuthorizedPanel({
                 if (c !== a?.cents) save(c, a?.restoredCents ?? 0);
               }}
             />
-          </label>
-          <label className="grid gap-1 text-sm">
-            Restored or back benefits in it ($)
+          </div>
+          <div className="grid gap-1 text-sm">
+            <Label htmlFor="authorized-restored">
+              Restored or back benefits in it ($)
+            </Label>
             <Input
+              id="authorized-restored"
               key={`r:${a?.restoredCents ?? ""}`}
               type="number"
               min={0}
@@ -94,7 +99,7 @@ export function AuthorizedPanel({
                 if (r !== a.restoredCents) save(a.cents, r);
               }}
             />
-          </label>
+          </div>
         </div>
       ) : null}
       <p className="mt-2 text-sm">

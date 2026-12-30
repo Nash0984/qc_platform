@@ -60,7 +60,8 @@ const problem = (code: string) =>
 const b64 = (f: File) =>
   new Promise<string>((ok, no) => {
     const r = new FileReader();
-    r.onload = () => ok(String(r.result).split(",")[1] ?? "");
+    r.onload = () =>
+      ok(typeof r.result === "string" ? (r.result.split(",")[1] ?? "") : "");
     r.onerror = () =>
       no(r.error ?? new Error("The file could not be read. Choose it again."));
     r.readAsDataURL(f);
@@ -493,8 +494,8 @@ function Restricted() {
         <Chip tone={on ? "warn" : "neutral"}>{on ? "On" : "Off"}</Chip>
       </p>
       <p className="mb-2 text-base">
-        While it is off, that income cannot be entered or loaded. Turn it on
-        only after your agency confirms how it must protect this data under{" "}
+        While it is off, that income cannot be entered or loaded. First confirm
+        your agency's duties under{" "}
         <a
           className="usa-link"
           href="https://www.irs.gov/pub/irs-pdf/p1075.pdf"
@@ -504,7 +505,7 @@ function Restricted() {
           IRS Publication 1075, Tax Information Security Guidelines (opens in a
           new tab)
         </a>{" "}
-        and its data exchange agreement with SSA.
+        and its SSA agreement.
       </p>
       {s.data!.restrictedIncomeReason && (
         <p className="mb-2 text-sm text-muted-foreground">
