@@ -39,6 +39,27 @@ import {
 import { Policy, type Principal } from "../policy/permissions.js";
 import { SecondLookSettingsService } from "./second_look_settings.js";
 
+interface SecondLookRunRow {
+  id: string;
+  agency_id: string;
+  sample_month: string;
+  model_id: string;
+  model_version: string;
+  list_file: string;
+  list_sha256: string;
+  budget: "05" | "10" | "learned";
+  roles: string;
+  comparison_seed: string;
+  n_cases: number;
+  n_flagged: number;
+  n_not_flagged: number;
+  n_unavailable: number;
+  n_comparison: number;
+  run_by: string;
+  created_at: Date;
+  settings_version: number | null;
+}
+
 /** What was run: the list file, its trusted digest, the review budget and which rule roles were active. */
 export interface SecondLookModel {
   id: string;
@@ -1098,29 +1119,11 @@ export class SecondLookService {
         "second_look.report",
         "no permission to read screen reports",
       );
-    const run = await one<{
-      id: string;
-      agency_id: string;
-      sample_month: string;
-      model_id: string;
-      model_version: string;
-      list_file: string;
-      list_sha256: string;
-      budget: "05" | "10" | "learned";
-      roles: string;
-      comparison_seed: string;
-      n_cases: number;
-      n_flagged: number;
-      n_not_flagged: number;
-      n_unavailable: number;
-      n_comparison: number;
-      run_by: string;
-      created_at: Date;
-      settings_version: number | null;
-    }>(this.db, "SELECT * FROM second_look_runs WHERE id=$1 AND agency_id=$2", [
-      runId,
-      this.cfg.agencyId,
-    ]);
+    const run = await one<SecondLookRunRow>(
+      this.db,
+      "SELECT * FROM second_look_runs WHERE id=$1 AND agency_id=$2",
+      [runId, this.cfg.agencyId],
+    );
     if (!run) throw new DomainError("not_found", "Run not found", 404);
     const rows = await q<{
       arm: "flagged" | "comparison";
@@ -1179,26 +1182,7 @@ export class SecondLookService {
         "second_look.runs",
         "no permission to list screen runs",
       );
-    const rows = await q<{
-      id: string;
-      agency_id: string;
-      sample_month: string;
-      model_id: string;
-      model_version: string;
-      list_file: string;
-      list_sha256: string;
-      budget: "05" | "10" | "learned";
-      roles: string;
-      comparison_seed: string;
-      n_cases: number;
-      n_flagged: number;
-      n_not_flagged: number;
-      n_unavailable: number;
-      n_comparison: number;
-      run_by: string;
-      created_at: Date;
-      settings_version: number | null;
-    }>(
+    const rows = await q<SecondLookRunRow>(
       this.db,
       "SELECT * FROM second_look_runs WHERE agency_id=$1 ORDER BY created_at DESC, id LIMIT 100",
       [this.cfg.agencyId],

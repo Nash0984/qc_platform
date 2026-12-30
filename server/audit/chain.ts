@@ -15,6 +15,16 @@ import { q, one } from "../db/client.js";
 import { activePracticeAgencyId } from "../practice/sandbox_context.js";
 import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
+interface ChainFields {
+  ts: string;
+  actor: string;
+  roles: string;
+  action: string;
+  rtype: string;
+  rid: string;
+  outcome: string;
+}
+
 export interface AuditEntry {
   actorId?: string | null;
   actorRoles?: string[];
@@ -87,15 +97,7 @@ export function hashRecord(
 /** Append-only, hash-chained audit log. Each row commits to the previous row (SHA-256). A database trigger blocks UPDATE/DELETE. */
 export class Audit {
   private chain: Promise<unknown> = Promise.resolve();
-  private listeners: ((r: {
-    ts: string;
-    actor: string;
-    roles: string;
-    action: string;
-    rtype: string;
-    rid: string;
-    outcome: string;
-  }) => void)[] = [];
+  private listeners: ((r: ChainFields) => void)[] = [];
   private listenerFailureCount = 0;
   /**
    * @param onListenerError Called with the thrown value and the entry's action and outcome when an export listener throws after the entry is written. The server logs it. It never receives the actor or the detail.
@@ -116,17 +118,7 @@ export class Audit {
     return this.listenerFailureCount;
   }
   /** Called after each entry is safely written. A listener that throws never affects the audit write; the failure is counted (`listenerFailures`) and reported to `onListenerError`. */
-  subscribe(
-    fn: (r: {
-      ts: string;
-      actor: string;
-      roles: string;
-      action: string;
-      rtype: string;
-      rid: string;
-      outcome: string;
-    }) => void,
-  ): void {
+  subscribe(fn: (r: ChainFields) => void): void {
     this.listeners.push(fn);
   }
 

@@ -26,6 +26,7 @@ import {
   screenFile,
   type Flag,
 } from "./screen_file.js";
+import type { CaseDocumentRow } from "../../db/rows.js";
 
 const Decision = z
   .object({
@@ -243,33 +244,11 @@ export class DocumentScreeningService {
   }
   /** After an upload: the checks always run on their own. Until a measurement is on file the result says "not yet measured" (X-5.4). */
   async afterUpload(p: Principal, documentId: string, requirementCode: string) {
-    const doc = await one<{
-      id: string;
-      agency_id: string;
-      case_id: string;
-      doc_type: string;
-      category: string;
-      title: string;
-      period_start: Date | null;
-      period_end: Date | null;
-      state:
-        | "received"
-        | "under_review"
-        | "accepted"
-        | "rejected"
-        | "superseded"
-        | "disposed";
-      retention_category: string;
-      keep_until: Date | null;
-      hold: boolean;
-      hold_reason: string | null;
-      scheduled_for_disposal: boolean;
-      uploaded_by: string;
-      created_at: Date;
-    }>(this.db, "SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2", [
-      documentId,
-      this.t,
-    ]);
+    const doc = await one<CaseDocumentRow>(
+      this.db,
+      "SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2",
+      [documentId, this.t],
+    );
     if (!doc) return { measured: false, flags: [] as Flag[] };
     const r = await this.runOn(p, doc, requirementCode);
     return { measured: r.measured, flags: r.flags };

@@ -67,6 +67,7 @@ import {
   revokeSessions,
   sessionStillValid,
 } from "./sessions.js";
+import type { NewAccountInput, SessionUser } from "../db/rows.js";
 export {
   AuthError,
   LAST_WATCHERS,
@@ -93,31 +94,7 @@ export class AuthService {
     return createUser(this.resources, a);
   }
 
-  createAccount(input: {
-    email: string;
-    name: string;
-    password?: string;
-    roles: string[];
-    kind?: "human" | "service";
-    office?: string;
-    staffRef?: string;
-    mustChange?: boolean;
-    actorId?: string;
-    supervisorId?: string;
-    viaIdp?: boolean;
-    /** Where the account came from. "scim" and "sign_in" accounts belong to the agency's identity provider: no platform password, roles from provider groups. */
-    provisionedBy?: "admin" | "sign_in" | "scim";
-    givenName?: string;
-    familyName?: string;
-    /** True only where another two-person control already covers the grant: the break-glass account is turned on only after two other people approve (server/auth/break_glass.ts). */
-    twoPersonControl?: boolean;
-    /** Create the account turned off, in the same INSERT, so it is never active before its own approval flow turns it on (the break-glass account). */
-    disabled?: boolean;
-    /** Runs first inside the account's transaction, for a check that must hold when the row is written (scripts/create_admin.ts locks and counts here). Throwing rolls the account back. */
-    guard?: (tx: Queryable) => Promise<void>;
-    /** What the user.create audit row names as the way the account came, when it is not `provisionedBy` (scripts/create_admin.ts: "create_admin"). */
-    auditVia?: string;
-  }) {
+  createAccount(input: NewAccountInput) {
     return createAccount(this.resources, input);
   }
 
@@ -287,15 +264,7 @@ export class AuthService {
   ): Promise<
     | (SessionInfo & {
         principal: Principal;
-        user: {
-          id: string;
-          email: string;
-          display_name: string;
-          office: string | null;
-          status: "active" | "disabled" | "pending";
-          /** The person signed in with a password an administrator set and must choose their own before anything else. */
-          must_change_password: boolean;
-        };
+        user: SessionUser;
       })
     | null
   > {

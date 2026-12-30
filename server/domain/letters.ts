@@ -33,6 +33,58 @@ import {
   type LetterPage,
 } from "./letters_pdf.js";
 
+interface LetterTemplateRow {
+  id: string;
+  agency_id: string;
+  kind:
+    | "interview_request"
+    | "verification_request"
+    | "reminder"
+    | "adverse_action";
+  language: string;
+  version: number;
+  title: string;
+  summary: string;
+  body: string;
+  reading_grade: string | null;
+  status: "draft" | "approved" | "retired";
+  authored_by: string;
+  approved_by: string | null;
+  approved_at: Date | null;
+  translation_reviewed_by: string | null;
+  translation_reviewed_at: Date | null;
+  created_at: Date;
+}
+
+interface LetterRow {
+  id: string;
+  agency_id: string;
+  case_id: string;
+  template_id: string;
+  kind: string;
+  template_version: number;
+  rendered: string;
+  language: string;
+  address: string | null;
+  sent_on: Date;
+  response_due: Date;
+  status: "generated" | "batched" | "returned";
+  batch_id: string | null;
+  returned_on: Date | null;
+  return_reason: string | null;
+  address_check:
+    "not_checked" | "ok" | "moved" | "undeliverable" | "unavailable";
+  address_check_provider: string | null;
+  suggested_address: string | null;
+  address_reviewed_by: string | null;
+  address_reviewed_at: Date | null;
+  address_review_note: string | null;
+  created_by: string;
+  created_at: Date;
+  certified_tracking_number: string | null;
+  return_receipt_on: Date | null;
+}
+
 /** A date column comes back from the database as a Date; letters and files must show it as YYYY-MM-DD. */
 const ymd = (v: unknown): string =>
   v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
@@ -270,31 +322,11 @@ export class LetterService {
         "letter.template.edit",
         "You do not have permission to edit letter templates. Ask your agency administrator.",
       );
-    const t = await one<{
-      id: string;
-      agency_id: string;
-      kind:
-        | "interview_request"
-        | "verification_request"
-        | "reminder"
-        | "adverse_action";
-      language: string;
-      version: number;
-      title: string;
-      summary: string;
-      body: string;
-      reading_grade: string | null;
-      status: "draft" | "approved" | "retired";
-      authored_by: string;
-      approved_by: string | null;
-      approved_at: Date | null;
-      translation_reviewed_by: string | null;
-      translation_reviewed_at: Date | null;
-      created_at: Date;
-    }>(this.db, "SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2", [
-      id,
-      this.cfg.agencyId,
-    ]);
+    const t = await one<LetterTemplateRow>(
+      this.db,
+      "SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
+    );
     if (!t) throw new DomainError("not_found", "Template not found", 404);
     if (t.status !== "draft")
       throw new DomainError(
@@ -328,31 +360,11 @@ export class LetterService {
         "letter.template.approve",
         "You do not have permission to approve letter templates. Ask your agency administrator.",
       );
-    const t = await one<{
-      id: string;
-      agency_id: string;
-      kind:
-        | "interview_request"
-        | "verification_request"
-        | "reminder"
-        | "adverse_action";
-      language: string;
-      version: number;
-      title: string;
-      summary: string;
-      body: string;
-      reading_grade: string | null;
-      status: "draft" | "approved" | "retired";
-      authored_by: string;
-      approved_by: string | null;
-      approved_at: Date | null;
-      translation_reviewed_by: string | null;
-      translation_reviewed_at: Date | null;
-      created_at: Date;
-    }>(this.db, "SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2", [
-      id,
-      this.cfg.agencyId,
-    ]);
+    const t = await one<LetterTemplateRow>(
+      this.db,
+      "SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
+    );
     if (!t) throw new DomainError("not_found", "Template not found", 404);
     if (t.status !== "draft")
       throw new DomainError("wrong_state", "Only a draft can be approved", 409);
@@ -412,31 +424,11 @@ export class LetterService {
         "letter.template.review",
         "You do not have permission to review translations. Ask your agency administrator.",
       );
-    const t = await one<{
-      id: string;
-      agency_id: string;
-      kind:
-        | "interview_request"
-        | "verification_request"
-        | "reminder"
-        | "adverse_action";
-      language: string;
-      version: number;
-      title: string;
-      summary: string;
-      body: string;
-      reading_grade: string | null;
-      status: "draft" | "approved" | "retired";
-      authored_by: string;
-      approved_by: string | null;
-      approved_at: Date | null;
-      translation_reviewed_by: string | null;
-      translation_reviewed_at: Date | null;
-      created_at: Date;
-    }>(this.db, "SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2", [
-      id,
-      this.cfg.agencyId,
-    ]);
+    const t = await one<LetterTemplateRow>(
+      this.db,
+      "SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
+    );
     if (!t) throw new DomainError("not_found", "Template not found", 404);
     if (t.status !== "draft")
       throw new DomainError("wrong_state", "Only a draft can be reviewed", 409);
@@ -553,28 +545,7 @@ export class LetterService {
     return { due, text: `${text}\n\n${await this.lang.footer(tpl.language)}` };
   }
   private async approvedTemplate(kind: Kind, language: string) {
-    const t = await one<{
-      id: string;
-      agency_id: string;
-      kind:
-        | "interview_request"
-        | "verification_request"
-        | "reminder"
-        | "adverse_action";
-      language: string;
-      version: number;
-      title: string;
-      summary: string;
-      body: string;
-      reading_grade: string | null;
-      status: "draft" | "approved" | "retired";
-      authored_by: string;
-      approved_by: string | null;
-      approved_at: Date | null;
-      translation_reviewed_by: string | null;
-      translation_reviewed_at: Date | null;
-      created_at: Date;
-    }>(
+    const t = await one<LetterTemplateRow>(
       this.db,
       "SELECT * FROM letter_templates WHERE agency_id=$1 AND kind=$2 AND language=$3 AND status='approved'",
       [this.cfg.agencyId, kind, language],
@@ -1148,37 +1119,11 @@ export class LetterService {
       })
       .strict()
       .parse(input);
-    const l = await one<{
-      id: string;
-      agency_id: string;
-      case_id: string;
-      template_id: string;
-      kind: string;
-      template_version: number;
-      rendered: string;
-      language: string;
-      address: string | null;
-      sent_on: Date;
-      response_due: Date;
-      status: "generated" | "batched" | "returned";
-      batch_id: string | null;
-      returned_on: Date | null;
-      return_reason: string | null;
-      address_check:
-        "not_checked" | "ok" | "moved" | "undeliverable" | "unavailable";
-      address_check_provider: string | null;
-      suggested_address: string | null;
-      address_reviewed_by: string | null;
-      address_reviewed_at: Date | null;
-      address_review_note: string | null;
-      created_by: string;
-      created_at: Date;
-      certified_tracking_number: string | null;
-      return_receipt_on: Date | null;
-    }>(this.db, "SELECT * FROM letters WHERE id=$1 AND agency_id=$2", [
-      letterId,
-      this.cfg.agencyId,
-    ]);
+    const l = await one<LetterRow>(
+      this.db,
+      "SELECT * FROM letters WHERE id=$1 AND agency_id=$2",
+      [letterId, this.cfg.agencyId],
+    );
     if (!l) throw new DomainError("not_found", "Letter not found", 404);
     await this.caseFor(p, l.case_id);
     if (l.status !== "generated")
@@ -1320,37 +1265,11 @@ export class LetterService {
         message: "Give a tracking number, a return receipt date, or both",
       })
       .parse(input);
-    const l = await one<{
-      id: string;
-      agency_id: string;
-      case_id: string;
-      template_id: string;
-      kind: string;
-      template_version: number;
-      rendered: string;
-      language: string;
-      address: string | null;
-      sent_on: Date;
-      response_due: Date;
-      status: "generated" | "batched" | "returned";
-      batch_id: string | null;
-      returned_on: Date | null;
-      return_reason: string | null;
-      address_check:
-        "not_checked" | "ok" | "moved" | "undeliverable" | "unavailable";
-      address_check_provider: string | null;
-      suggested_address: string | null;
-      address_reviewed_by: string | null;
-      address_reviewed_at: Date | null;
-      address_review_note: string | null;
-      created_by: string;
-      created_at: Date;
-      certified_tracking_number: string | null;
-      return_receipt_on: Date | null;
-    }>(this.db, "SELECT * FROM letters WHERE id=$1 AND agency_id=$2", [
-      letterId,
-      this.cfg.agencyId,
-    ]);
+    const l = await one<LetterRow>(
+      this.db,
+      "SELECT * FROM letters WHERE id=$1 AND agency_id=$2",
+      [letterId, this.cfg.agencyId],
+    );
     if (!l) throw new DomainError("not_found", "Letter not found", 404);
     if (l.status !== "batched")
       throw new DomainError(
@@ -1398,37 +1317,11 @@ export class LetterService {
         reason: z.string().trim().min(3).max(200),
       })
       .parse(input);
-    const l = await one<{
-      id: string;
-      agency_id: string;
-      case_id: string;
-      template_id: string;
-      kind: string;
-      template_version: number;
-      rendered: string;
-      language: string;
-      address: string | null;
-      sent_on: Date;
-      response_due: Date;
-      status: "generated" | "batched" | "returned";
-      batch_id: string | null;
-      returned_on: Date | null;
-      return_reason: string | null;
-      address_check:
-        "not_checked" | "ok" | "moved" | "undeliverable" | "unavailable";
-      address_check_provider: string | null;
-      suggested_address: string | null;
-      address_reviewed_by: string | null;
-      address_reviewed_at: Date | null;
-      address_review_note: string | null;
-      created_by: string;
-      created_at: Date;
-      certified_tracking_number: string | null;
-      return_receipt_on: Date | null;
-    }>(this.db, "SELECT * FROM letters WHERE id=$1 AND agency_id=$2", [
-      letterId,
-      this.cfg.agencyId,
-    ]);
+    const l = await one<LetterRow>(
+      this.db,
+      "SELECT * FROM letters WHERE id=$1 AND agency_id=$2",
+      [letterId, this.cfg.agencyId],
+    );
     if (!l) throw new DomainError("not_found", "Letter not found", 404);
     if (l.status !== "batched")
       throw new DomainError(

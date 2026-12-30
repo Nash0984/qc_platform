@@ -19,6 +19,7 @@ import {
 } from "./auth_context.js";
 import { sha256, token } from "./crypto.js";
 import { principalOf } from "./principals.js";
+import type { SessionUser } from "../db/rows.js";
 
 export async function newSession(
   resources: AuthResources,
@@ -185,15 +186,7 @@ export async function getSession(
 ): Promise<
   | (SessionInfo & {
       principal: Principal;
-      user: {
-        id: string;
-        email: string;
-        display_name: string;
-        office: string | null;
-        status: "active" | "disabled" | "pending";
-        /** The person signed in with a password an administrator set and must choose their own before anything else. */
-        must_change_password: boolean;
-      };
+      user: SessionUser;
     })
   | null
 > {
@@ -270,14 +263,7 @@ export async function getSession(
         );
     }
   }
-  const user = await one<{
-    id: string;
-    email: string;
-    display_name: string;
-    office: string | null;
-    status: "active" | "disabled" | "pending";
-    must_change_password: boolean;
-  }>(
+  const user = await one<SessionUser>(
     resources.db,
     "SELECT id, email, display_name, office, status, must_change_password FROM users WHERE id=$1 AND agency_id=$2",
     [s.user_id, resources.cfg.agencyId],

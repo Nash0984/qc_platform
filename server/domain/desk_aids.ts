@@ -22,6 +22,20 @@ import { citedPages, type ManualPage } from "../manual/pages.js";
 import { DomainError } from "./errors.js";
 import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
+interface DeskAidRow {
+  id: string;
+  agency_id: string;
+  kind: "desk_aid" | "handout";
+  title: string;
+  rule_ids: string;
+  module_id: string | null;
+  edition: string;
+  rule_editions: string;
+  created_by: string;
+  created_at: Date;
+  generated_at: Date;
+}
+
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** A page of a current manual edition, with the book it belongs to. */
@@ -377,22 +391,11 @@ export class DeskAidService {
   /** Generates the aid from the rule store as it is now. If its edition changed since it was last generated, the new edition is kept and its module is flagged. */
   async get(p: Principal, id: string) {
     if (p.kind !== "human") await this.deny(p, "desk_aid.read", id);
-    const row = await one<{
-      id: string;
-      agency_id: string;
-      kind: "desk_aid" | "handout";
-      title: string;
-      rule_ids: string;
-      module_id: string | null;
-      edition: string;
-      rule_editions: string;
-      created_by: string;
-      created_at: Date;
-      generated_at: Date;
-    }>(this.db, "SELECT * FROM desk_aids WHERE id=$1 AND agency_id=$2", [
-      id,
-      this.cfg.agencyId,
-    ]);
+    const row = await one<DeskAidRow>(
+      this.db,
+      "SELECT * FROM desk_aids WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
+    );
     if (!row) throw new DomainError("not_found", "Desk aid not found", 404);
     const aid = await this.build(row);
     const flag = await this.recordEdition(row, aid, p.id);
@@ -401,19 +404,7 @@ export class DeskAidService {
 
   /** Called after a rule change is approved: regenerates every aid that prints the rule, so its module is flagged without waiting for someone to open the aid. */
   async ruleChanged(ruleId: string, actorId: string) {
-    const rows = await q<{
-      id: string;
-      agency_id: string;
-      kind: "desk_aid" | "handout";
-      title: string;
-      rule_ids: string;
-      module_id: string | null;
-      edition: string;
-      rule_editions: string;
-      created_by: string;
-      created_at: Date;
-      generated_at: Date;
-    }>(
+    const rows = await q<DeskAidRow>(
       this.db,
       "SELECT * FROM desk_aids WHERE agency_id=$1 AND rule_ids::jsonb ? $2",
       [this.cfg.agencyId, ruleId],

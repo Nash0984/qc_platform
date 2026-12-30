@@ -19,6 +19,22 @@ import { loadSourceManifest, documentText } from "../../rules/sources.js";
 import { DomainError } from "../errors.js";
 import { DOC_TYPES } from "./reference.js";
 import type { DocumentService } from "./service.js";
+import type { DocumentRequirementRow } from "../../db/rows.js";
+
+interface VerificationSourceRow {
+  agency_id: string;
+  source_id: string;
+  display_name: string;
+  regulatory_basis: string;
+  degradation: string;
+  activation_path: string;
+  readiness: "unconfigured" | "sandbox" | "live";
+  readiness_reason: string | null;
+  changed_by: string | null;
+  changed_at: Date | null;
+  basis_source_id: string | null;
+  basis_quote: string | null;
+}
 
 const norm = (s: string) =>
   s.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
@@ -58,33 +74,7 @@ export class DocumentRequirementService {
   async listRequirements(p: Principal) {
     if (p.kind !== "human")
       return this.docs.deny(p, "document.requirement.list", "people only");
-    const rows = await q<{
-      id: string;
-      agency_id: string;
-      code: string;
-      kind:
-        | "exemption"
-        | "income"
-        | "identity"
-        | "residence"
-        | "expense"
-        | "resource"
-        | "other";
-      title: string;
-      plain_language: string;
-      accepted_types: string[];
-      max_age_days: number | null;
-      basis: string | null;
-      basis_source_id: string | null;
-      basis_quote: string | null;
-      rule_id: string | null;
-      status: "candidate" | "approved" | "retired";
-      origin: string;
-      authored_by: string;
-      approved_by: string | null;
-      approved_at: Date | null;
-      created_at: Date;
-    }>(
+    const rows = await q<DocumentRequirementRow>(
       this.db,
       "SELECT * FROM document_requirements WHERE agency_id=$1 ORDER BY code",
       [this.t],
@@ -216,33 +206,7 @@ export class DocumentRequirementService {
       })
       .strict()
       .parse(input);
-    const r = await one<{
-      id: string;
-      agency_id: string;
-      code: string;
-      kind:
-        | "exemption"
-        | "income"
-        | "identity"
-        | "residence"
-        | "expense"
-        | "resource"
-        | "other";
-      title: string;
-      plain_language: string;
-      accepted_types: string[];
-      max_age_days: number | null;
-      basis: string | null;
-      basis_source_id: string | null;
-      basis_quote: string | null;
-      rule_id: string | null;
-      status: "candidate" | "approved" | "retired";
-      origin: string;
-      authored_by: string;
-      approved_by: string | null;
-      approved_at: Date | null;
-      created_at: Date;
-    }>(
+    const r = await one<DocumentRequirementRow>(
       this.db,
       "SELECT * FROM document_requirements WHERE id=$1 AND agency_id=$2",
       [id, this.t],
@@ -295,20 +259,7 @@ export class DocumentRequirementService {
   async listSources(p: Principal) {
     if (p.kind !== "human")
       return this.docs.deny(p, "document.source.list", "people only");
-    const rows = await q<{
-      agency_id: string;
-      source_id: string;
-      display_name: string;
-      regulatory_basis: string;
-      degradation: string;
-      activation_path: string;
-      readiness: "unconfigured" | "sandbox" | "live";
-      readiness_reason: string | null;
-      changed_by: string | null;
-      changed_at: Date | null;
-      basis_source_id: string | null;
-      basis_quote: string | null;
-    }>(
+    const rows = await q<VerificationSourceRow>(
       this.db,
       "SELECT * FROM verification_sources WHERE agency_id=$1 ORDER BY source_id",
       [this.t],
@@ -364,20 +315,7 @@ export class DocumentRequirementService {
       })
       .strict()
       .parse(input);
-    const s = await one<{
-      agency_id: string;
-      source_id: string;
-      display_name: string;
-      regulatory_basis: string;
-      degradation: string;
-      activation_path: string;
-      readiness: "unconfigured" | "sandbox" | "live";
-      readiness_reason: string | null;
-      changed_by: string | null;
-      changed_at: Date | null;
-      basis_source_id: string | null;
-      basis_quote: string | null;
-    }>(
+    const s = await one<VerificationSourceRow>(
       this.db,
       "SELECT * FROM verification_sources WHERE agency_id=$1 AND source_id=$2",
       [this.t, sourceId],

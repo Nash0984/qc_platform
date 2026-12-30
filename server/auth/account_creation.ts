@@ -11,7 +11,6 @@
 
 import { randomUUID } from "node:crypto";
 import { roleName, rolesFor } from "../config.js";
-import type { Queryable } from "../db/client.js";
 import { one } from "../db/client.js";
 import { newlyPrivileged, refuseIeeRoles } from "./account_roles.js";
 import { type AuthResources, AuthError } from "./auth_context.js";
@@ -19,6 +18,7 @@ import { checkPasswordPolicy, hashPassword } from "./crypto.js";
 import { currentPasswordMinimum } from "./password_minimum.js";
 import { requestGrant } from "./role_grants.js";
 import type { AuthService } from "./service.js";
+import type { NewAccountInput } from "../db/rows.js";
 
 // ---------- accounts ----------
 /** Creates an account and returns its id. createAccount also returns any privileged role request it made. */
@@ -32,31 +32,7 @@ export async function createUser(
 /** Creates an account. A privileged role an administrator gives by hand waits in a role request, which the result names (SEC-101(c)). */
 export async function createAccount(
   resources: AuthResources,
-  input: {
-    email: string;
-    name: string;
-    password?: string;
-    roles: string[];
-    kind?: "human" | "service";
-    office?: string;
-    staffRef?: string;
-    mustChange?: boolean;
-    actorId?: string;
-    supervisorId?: string;
-    viaIdp?: boolean;
-    /** Where the account came from. "scim" and "sign_in" accounts belong to the agency's identity provider: no platform password, roles from provider groups. */
-    provisionedBy?: "admin" | "sign_in" | "scim";
-    givenName?: string;
-    familyName?: string;
-    /** True only where another two-person control already covers the grant: the break-glass account is turned on only after two other people approve (server/auth/break_glass.ts). */
-    twoPersonControl?: boolean;
-    /** Create the account turned off, in the same INSERT, so it is never active before its own approval flow turns it on (the break-glass account). */
-    disabled?: boolean;
-    /** Runs first inside the account's transaction, for a check that must hold when the row is written (scripts/create_admin.ts locks and counts here). Throwing rolls the account back. */
-    guard?: (tx: Queryable) => Promise<void>;
-    /** What the user.create audit row names as the way the account came, when it is not `provisionedBy` (scripts/create_admin.ts: "create_admin"). */
-    auditVia?: string;
-  },
+  input: NewAccountInput,
 ) {
   // The same role sent twice is one role.
   const a = { ...input, roles: [...new Set(input.roles)] };

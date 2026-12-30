@@ -16,6 +16,7 @@ import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { AuthError, type AuthService } from "./service.js";
 import { comparePaths } from "../reference_data_storage/reference_manifest.js";
+import type { UserRow } from "../db/rows.js";
 
 /** A sign-in provider as the account model sees it. */
 export interface ProviderRef {
@@ -287,32 +288,7 @@ export class Provisioning {
    */
   async resolveAtSignIn(p: ProviderRef, a: Asserted) {
     const scim = this.scimManages(p.id);
-    let u = await one<{
-      id: string;
-      agency_id: string;
-      email: string;
-      display_name: string;
-      kind: "human" | "service";
-      password_hash: string | null;
-      status: "active" | "disabled" | "pending";
-      failed_attempts: number;
-      locked_until: Date | null;
-      must_change_password: boolean;
-      idp_issuer: string | null;
-      idp_subject: string | null;
-      office: string | null;
-      staff_ref: string | null;
-      staff_manager_ref: string | null;
-      supervisor_id: string | null;
-      grade: string | null;
-      given_name: string | null;
-      family_name: string | null;
-      provisioned_by: "admin" | "sign_in" | "scim" | "seed";
-      scim_external_id: string | null;
-      last_active_at: Date | null;
-      updated_at: Date;
-      created_at: Date;
-    }>(
+    let u = await one<UserRow>(
       this.db,
       "SELECT * FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3",
       [this.cfg.agencyId, p.issuer, a.sub],
@@ -324,32 +300,7 @@ export class Provisioning {
       a.emailVerified
     ) {
       const bg = this.cfg.breakGlass?.email.toLowerCase() ?? "";
-      const cand = await one<{
-        id: string;
-        agency_id: string;
-        email: string;
-        display_name: string;
-        kind: "human" | "service";
-        password_hash: string | null;
-        status: "active" | "disabled" | "pending";
-        failed_attempts: number;
-        locked_until: Date | null;
-        must_change_password: boolean;
-        idp_issuer: string | null;
-        idp_subject: string | null;
-        office: string | null;
-        staff_ref: string | null;
-        staff_manager_ref: string | null;
-        supervisor_id: string | null;
-        grade: string | null;
-        given_name: string | null;
-        family_name: string | null;
-        provisioned_by: "admin" | "sign_in" | "scim" | "seed";
-        scim_external_id: string | null;
-        last_active_at: Date | null;
-        updated_at: Date;
-        created_at: Date;
-      }>(
+      const cand = await one<UserRow>(
         this.db,
         "SELECT * FROM users WHERE agency_id=$1 AND lower(email)=lower($2) AND lower(email)<>$3 AND kind='human' AND idp_subject IS NULL AND status='active' AND NOT EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id=users.id AND ur.role_id='software_owner')",
         [this.cfg.agencyId, a.email, bg],
@@ -406,32 +357,9 @@ export class Provisioning {
           provisionedBy: "sign_in",
         });
         await this.bind(id, p.issuer, a.sub);
-        u = await one<{
-          id: string;
-          agency_id: string;
-          email: string;
-          display_name: string;
-          kind: "human" | "service";
-          password_hash: string | null;
-          status: "active" | "disabled" | "pending";
-          failed_attempts: number;
-          locked_until: Date | null;
-          must_change_password: boolean;
-          idp_issuer: string | null;
-          idp_subject: string | null;
-          office: string | null;
-          staff_ref: string | null;
-          staff_manager_ref: string | null;
-          supervisor_id: string | null;
-          grade: string | null;
-          given_name: string | null;
-          family_name: string | null;
-          provisioned_by: "admin" | "sign_in" | "scim" | "seed";
-          scim_external_id: string | null;
-          last_active_at: Date | null;
-          updated_at: Date;
-          created_at: Date;
-        }>(this.db, "SELECT * FROM users WHERE id=$1", [id]);
+        u = await one<UserRow>(this.db, "SELECT * FROM users WHERE id=$1", [
+          id,
+        ]);
       }
     }
     if (!u) {

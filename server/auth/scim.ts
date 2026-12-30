@@ -17,6 +17,16 @@ import type { Audit } from "../audit/chain.js";
 import { Policy } from "../policy/permissions.js";
 import { AuthError, type AuthService } from "./service.js";
 import type { Provisioning } from "./provisioning.js";
+import type { UserRow } from "../db/rows.js";
+
+interface ScimGroupRow {
+  id: string;
+  agency_id: string;
+  display_name: string;
+  external_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
 
 export const S_USER = "urn:ietf:params:scim:schemas:core:2.0:User";
 export const S_GROUP = "urn:ietf:params:scim:schemas:core:2.0:Group";
@@ -249,35 +259,11 @@ export class ScimService {
   }
   private async userRow(id: string) {
     const v = this.visible();
-    const u = await one<{
-      id: string;
-      agency_id: string;
-      email: string;
-      display_name: string;
-      kind: "human" | "service";
-      password_hash: string | null;
-      status: "active" | "disabled" | "pending";
-      failed_attempts: number;
-      locked_until: Date | null;
-      must_change_password: boolean;
-      idp_issuer: string | null;
-      idp_subject: string | null;
-      office: string | null;
-      staff_ref: string | null;
-      staff_manager_ref: string | null;
-      supervisor_id: string | null;
-      grade: string | null;
-      given_name: string | null;
-      family_name: string | null;
-      provisioned_by: "admin" | "sign_in" | "scim" | "seed";
-      scim_external_id: string | null;
-      last_active_at: Date | null;
-      updated_at: Date;
-      created_at: Date;
-    }>(this.db, `SELECT * FROM users u WHERE ${v.sql} AND u.id=$3`, [
-      ...v.params,
-      id,
-    ]);
+    const u = await one<UserRow>(
+      this.db,
+      `SELECT * FROM users u WHERE ${v.sql} AND u.id=$3`,
+      [...v.params, id],
+    );
     if (!u) throw notFound("User");
     return u;
   }
@@ -380,32 +366,7 @@ export class ScimService {
     const rows =
       pg.count === 0 && pg.countGiven
         ? []
-        : await q<{
-            id: string;
-            agency_id: string;
-            email: string;
-            display_name: string;
-            kind: "human" | "service";
-            password_hash: string | null;
-            status: "active" | "disabled" | "pending";
-            failed_attempts: number;
-            locked_until: Date | null;
-            must_change_password: boolean;
-            idp_issuer: string | null;
-            idp_subject: string | null;
-            office: string | null;
-            staff_ref: string | null;
-            staff_manager_ref: string | null;
-            supervisor_id: string | null;
-            grade: string | null;
-            given_name: string | null;
-            family_name: string | null;
-            provisioned_by: "admin" | "sign_in" | "scim" | "seed";
-            scim_external_id: string | null;
-            last_active_at: Date | null;
-            updated_at: Date;
-            created_at: Date;
-          }>(
+        : await q<UserRow>(
             this.db,
             `SELECT * FROM users u WHERE ${where} ORDER BY u.created_at, u.id LIMIT ${pg.count || 100} OFFSET ${pg.startIndex - 1}`,
             params,
@@ -636,17 +597,11 @@ export class ScimService {
   // ---------- groups ----------
 
   private async groupRow(id: string) {
-    const g = await one<{
-      id: string;
-      agency_id: string;
-      display_name: string;
-      external_id: string | null;
-      created_at: Date;
-      updated_at: Date;
-    }>(this.db, "SELECT * FROM scim_groups WHERE id=$1 AND agency_id=$2", [
-      id,
-      this.cfg.agencyId,
-    ]);
+    const g = await one<ScimGroupRow>(
+      this.db,
+      "SELECT * FROM scim_groups WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
+    );
     if (!g) throw notFound("Group");
     return g;
   }
@@ -734,14 +689,7 @@ export class ScimService {
     const rows =
       pg.count === 0 && pg.countGiven
         ? []
-        : await q<{
-            id: string;
-            agency_id: string;
-            display_name: string;
-            external_id: string | null;
-            created_at: Date;
-            updated_at: Date;
-          }>(
+        : await q<ScimGroupRow>(
             this.db,
             `SELECT * FROM scim_groups WHERE ${where} ORDER BY created_at, id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
             [...params, pg.count || 100, pg.startIndex - 1],

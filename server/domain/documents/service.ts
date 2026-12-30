@@ -34,6 +34,7 @@ import {
   type DocumentScanner,
   type ScanResult,
 } from "./virus_scan.js";
+import type { CaseDocumentRow, DocumentRequirementRow } from "../../db/rows.js";
 
 const ymd = (v: unknown): string | null =>
   v === null || v === undefined
@@ -382,30 +383,7 @@ export class DocumentService {
     action: string,
     opts: { review?: boolean; retention?: boolean } = {},
   ) {
-    const d = await one<{
-      id: string;
-      agency_id: string;
-      case_id: string;
-      doc_type: string;
-      category: string;
-      title: string;
-      period_start: Date | null;
-      period_end: Date | null;
-      state:
-        | "received"
-        | "under_review"
-        | "accepted"
-        | "rejected"
-        | "superseded"
-        | "disposed";
-      retention_category: string;
-      keep_until: Date | null;
-      hold: boolean;
-      hold_reason: string | null;
-      scheduled_for_disposal: boolean;
-      uploaded_by: string;
-      created_at: Date;
-    }>(
+    const d = await one<CaseDocumentRow>(
       this.db,
       `SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2
       AND ($3::boolean OR mailroom_withdrawn_at IS NULL)`,
@@ -594,30 +572,7 @@ export class DocumentService {
       let docId = b.documentId;
       let version = 1;
       if (docId) {
-        const d = await one<{
-          id: string;
-          agency_id: string;
-          case_id: string;
-          doc_type: string;
-          category: string;
-          title: string;
-          period_start: Date | null;
-          period_end: Date | null;
-          state:
-            | "received"
-            | "under_review"
-            | "accepted"
-            | "rejected"
-            | "superseded"
-            | "disposed";
-          retention_category: string;
-          keep_until: Date | null;
-          hold: boolean;
-          hold_reason: string | null;
-          scheduled_for_disposal: boolean;
-          uploaded_by: string;
-          created_at: Date;
-        }>(
+        const d = await one<CaseDocumentRow>(
           tx,
           "SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3 AND mailroom_withdrawn_at IS NULL FOR UPDATE",
           [docId, this.t, caseId],
@@ -1153,33 +1108,7 @@ export class DocumentService {
       })
       .strict()
       .parse(input);
-    const req = await one<{
-      id: string;
-      agency_id: string;
-      code: string;
-      kind:
-        | "exemption"
-        | "income"
-        | "identity"
-        | "residence"
-        | "expense"
-        | "resource"
-        | "other";
-      title: string;
-      plain_language: string;
-      accepted_types: string[];
-      max_age_days: number | null;
-      basis: string | null;
-      basis_source_id: string | null;
-      basis_quote: string | null;
-      rule_id: string | null;
-      status: "candidate" | "approved" | "retired";
-      origin: string;
-      authored_by: string;
-      approved_by: string | null;
-      approved_at: Date | null;
-      created_at: Date;
-    }>(
+    const req = await one<DocumentRequirementRow>(
       this.db,
       "SELECT * FROM document_requirements WHERE agency_id=$1 AND code=$2 AND status='approved'",
       [this.t, b.requirementCode],
@@ -1281,33 +1210,7 @@ export class DocumentService {
     const rulesInForceOn = opts.rulesInForceOn
       ? DATE.parse(opts.rulesInForceOn)
       : this.today();
-    const all = await q<{
-      id: string;
-      agency_id: string;
-      code: string;
-      kind:
-        | "exemption"
-        | "income"
-        | "identity"
-        | "residence"
-        | "expense"
-        | "resource"
-        | "other";
-      title: string;
-      plain_language: string;
-      accepted_types: string[];
-      max_age_days: number | null;
-      basis: string | null;
-      basis_source_id: string | null;
-      basis_quote: string | null;
-      rule_id: string | null;
-      status: "candidate" | "approved" | "retired";
-      origin: string;
-      authored_by: string;
-      approved_by: string | null;
-      approved_at: Date | null;
-      created_at: Date;
-    }>(
+    const all = await q<DocumentRequirementRow>(
       this.db,
       "SELECT * FROM document_requirements WHERE agency_id=$1 AND status IN ('approved','candidate') ORDER BY code",
       [this.t],

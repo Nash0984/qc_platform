@@ -27,6 +27,23 @@ import {
 import { callerHash } from "../call_hash.js";
 import { todayYmd } from "../deadlines.js";
 
+interface ContactPreferenceRow {
+  agency_id: string;
+  case_ref: string;
+  channel: "sms" | "email" | "voice" | "mail";
+  address: string;
+  consent: "granted" | "revoked" | "none";
+  consented_at: Date | null;
+  revoked_at: Date | null;
+  source: string;
+  language: string;
+  timezone: string;
+  quiet_start: string | null;
+  quiet_end: string | null;
+  address_hash: string | null;
+  updated_at: Date;
+}
+
 const Channel = z.enum(["sms", "email", "voice", "mail"]);
 const UNCONFIRMED_DELIVERY =
   "Delivery unconfirmed. Check with the message provider before sending again.";
@@ -227,22 +244,7 @@ export class NotificationService {
       );
     const n = this.settings();
     const b = ScheduleSchema.parse(input);
-    const pref = await one<{
-      agency_id: string;
-      case_ref: string;
-      channel: "sms" | "email" | "voice" | "mail";
-      address: string;
-      consent: "granted" | "revoked" | "none";
-      consented_at: Date | null;
-      revoked_at: Date | null;
-      source: string;
-      language: string;
-      timezone: string;
-      quiet_start: string | null;
-      quiet_end: string | null;
-      address_hash: string | null;
-      updated_at: Date;
-    }>(
+    const pref = await one<ContactPreferenceRow>(
       this.db,
       "SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel=$3",
       [this.cfg.agencyId, b.caseRef, b.channel],
@@ -339,22 +341,7 @@ export class NotificationService {
         [this.cfg.agencyId, r.letterKinds, today],
       );
       for (const l of letters) {
-        const prefs = await q<{
-          agency_id: string;
-          case_ref: string;
-          channel: "sms" | "email" | "voice" | "mail";
-          address: string;
-          consent: "granted" | "revoked" | "none";
-          consented_at: Date | null;
-          revoked_at: Date | null;
-          source: string;
-          language: string;
-          timezone: string;
-          quiet_start: string | null;
-          quiet_end: string | null;
-          address_hash: string | null;
-          updated_at: Date;
-        }>(
+        const prefs = await q<ContactPreferenceRow>(
           this.db,
           "SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND consent='granted'",
           [this.cfg.agencyId, l.case_number],
@@ -514,22 +501,7 @@ export class NotificationService {
       ],
     );
     for (const m of due) {
-      const pref = await one<{
-        agency_id: string;
-        case_ref: string;
-        channel: "sms" | "email" | "voice" | "mail";
-        address: string;
-        consent: "granted" | "revoked" | "none";
-        consented_at: Date | null;
-        revoked_at: Date | null;
-        source: string;
-        language: string;
-        timezone: string;
-        quiet_start: string | null;
-        quiet_end: string | null;
-        address_hash: string | null;
-        updated_at: Date;
-      }>(
+      const pref = await one<ContactPreferenceRow>(
         this.db,
         "SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel=$3",
         [this.cfg.agencyId, m.case_ref, m.channel],

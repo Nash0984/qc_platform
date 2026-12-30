@@ -26,6 +26,7 @@ import {
 import { currentPasswordMinimum } from "./password_minimum.js";
 import { newSession } from "./sessions.js";
 import { recordFailedAttempt, refuseIfLocked } from "./sign_in_attempts.js";
+import type { UserRow } from "../db/rows.js";
 
 /** Why a platform-held password may not be used for this email, or null when it may. Decided from configuration alone, so the answer says nothing about which accounts exist. */
 export function localSignInRefusal(
@@ -58,35 +59,11 @@ export async function login(
     });
     throw new AuthError("local_signin_off", why, 403);
   }
-  const u = await one<{
-    id: string;
-    agency_id: string;
-    email: string;
-    display_name: string;
-    kind: "human" | "service";
-    password_hash: string | null;
-    status: "active" | "disabled" | "pending";
-    failed_attempts: number;
-    locked_until: Date | null;
-    must_change_password: boolean;
-    idp_issuer: string | null;
-    idp_subject: string | null;
-    office: string | null;
-    staff_ref: string | null;
-    staff_manager_ref: string | null;
-    supervisor_id: string | null;
-    grade: string | null;
-    given_name: string | null;
-    family_name: string | null;
-    provisioned_by: "admin" | "sign_in" | "scim" | "seed";
-    scim_external_id: string | null;
-    last_active_at: Date | null;
-    updated_at: Date;
-    created_at: Date;
-  }>(resources.db, "SELECT * FROM users WHERE agency_id=$1 AND email=$2", [
-    resources.cfg.agencyId,
-    email,
-  ]);
+  const u = await one<UserRow>(
+    resources.db,
+    "SELECT * FROM users WHERE agency_id=$1 AND email=$2",
+    [resources.cfg.agencyId, email],
+  );
   const lockedUntil = u?.locked_until ? new Date(u.locked_until) : null;
   const ok = await verifyPassword(
     password,

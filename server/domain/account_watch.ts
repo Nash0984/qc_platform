@@ -20,6 +20,16 @@ import { resolveProvider } from "./notify/providers.js";
 import { DomainError } from "./cases.js";
 import { todayYmd } from "./deadlines.js";
 
+interface AuditEventRow {
+  seq: number;
+  ts: Date;
+  actor_id: string | null;
+  action: string;
+  resource_id: string | null;
+  outcome: string;
+  detail: string;
+}
+
 const DAY = 86_400_000;
 type Kind = "account_change" | "unusual_use" | "inactivity" | "access_review";
 
@@ -650,23 +660,7 @@ export class AccountWatch {
     // Audit entries are numbered inside the audit lock, so numbers commit in order and a cursor on them misses nothing.
     // Up to 50 batches a run (250,000 entries); anything left is reported as a lag, and the next run carries on.
     for (let batch = 0; batch < 50; batch++) {
-      const rows: {
-        seq: number;
-        ts: Date;
-        actor_id: string | null;
-        action: string;
-        resource_id: string | null;
-        outcome: string;
-        detail: string;
-      }[] = await q<{
-        seq: number;
-        ts: Date;
-        actor_id: string | null;
-        action: string;
-        resource_id: string | null;
-        outcome: string;
-        detail: string;
-      }>(
+      const rows: AuditEventRow[] = await q<AuditEventRow>(
         this.db,
         "SELECT seq, ts, actor_id, action, resource_id, outcome, detail FROM audit_log WHERE agency_id=$1 AND seq > $2 ORDER BY seq LIMIT 5000",
         [this.cfg.agencyId, cursor],
@@ -693,15 +687,7 @@ export class AccountWatch {
   }
 
   private async auditBatch(
-    rows: {
-      seq: number;
-      ts: Date;
-      actor_id: string | null;
-      action: string;
-      resource_id: string | null;
-      outcome: string;
-      detail: string;
-    }[],
+    rows: AuditEventRow[],
     privileged: Set<string>,
   ): Promise<void> {
     const privRoles = new Set(this.am.privilegedRoles);

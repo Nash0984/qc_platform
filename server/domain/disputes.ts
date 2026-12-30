@@ -27,6 +27,7 @@ import {
   parseYmd,
   todayYmd,
 } from "./deadlines.js";
+import type { StoredCaseRow } from "../db/rows.js";
 
 /** Documents the arbitration request should carry, from Handbook 310 s.1421. */
 export const PACKET_ITEMS = [
@@ -207,35 +208,11 @@ export class DisputeService {
   ) {
     if (!this.can(p))
       return this.deny(p, "dispute.open", caseId, "no dispute permission");
-    const c = await one<{
-      id: string;
-      agency_id: string;
-      review_no: string;
-      case_number: string;
-      household_id: string | null;
-      client_id: string | null;
-      case_type: "Active" | "Negative";
-      sample_month: string;
-      office: string;
-      stage: number;
-      reviewer_id: string | null;
-      ew_ref: string | null;
-      assigned_date: Date | null;
-      due_date: Date;
-      data: string;
-      item8: number | null;
-      error_amount: string | null;
-      cleared_by: string | null;
-      cleared_at: Date | null;
-      transmitted_at: Date | null;
-      version: number;
-      created_at: Date;
-      stage_entered_at: Date;
-      kind: "qc" | "qa";
-    }>(this.db, "SELECT * FROM cases WHERE id=$1 AND agency_id=$2", [
-      caseId,
-      this.cfg.agencyId,
-    ]);
+    const c = await one<StoredCaseRow>(
+      this.db,
+      "SELECT * FROM cases WHERE id=$1 AND agency_id=$2",
+      [caseId, this.cfg.agencyId],
+    );
     if (!c) throw new DomainError("not_found", "Case not found", 404);
     if (c.stage < stageMarks(this.cfg).cleared)
       throw new DomainError(

@@ -21,6 +21,112 @@ import { diffDays, toYmd, todayYmd } from "./deadlines.js";
 import { resolveProvider } from "./notify/providers.js";
 import { localMinutes, toMin } from "./notify/quiet.js";
 
+interface AlertRuleRecord {
+  id: string;
+  agency_id: string;
+  name: string;
+  trigger:
+    | "days_to_deadline"
+    | "days_in_stage"
+    | "item_missing"
+    | "federal_return"
+    | "returned_mail"
+    | "plan_due_soon"
+    | "plan_overdue"
+    | "office_case_error_rate"
+    | "office_dollar_error_rate"
+    | "manual_changed"
+    | "hearing_decision_due"
+    | "hearing_compliance_due"
+    | "qa_correction_due"
+    | "qa_flag_list"
+    | "training_refresher"
+    | "model_accuracy"
+    | "ai_governance_action"
+    | "dispute_arbitration_due"
+    | "regional_records_due";
+  threshold: number | null;
+  recipients: string[];
+  channels: string[];
+  cooldown_hours: number;
+  escalate_after_hours: number | null;
+  drafts_plan: boolean;
+  enabled: boolean;
+  is_default: boolean;
+  created_by: string | null;
+  created_at: Date;
+}
+
+interface AlertRuleRow {
+  id: string;
+  agency_id: string;
+  name: string;
+  trigger:
+    | "days_to_deadline"
+    | "days_in_stage"
+    | "item_missing"
+    | "federal_return"
+    | "returned_mail"
+    | "plan_due_soon"
+    | "plan_overdue"
+    | "office_case_error_rate"
+    | "office_dollar_error_rate"
+    | "manual_changed"
+    | "hearing_decision_due"
+    | "hearing_compliance_due"
+    | "qa_correction_due"
+    | "qa_flag_list"
+    | "training_refresher"
+    | "model_accuracy"
+    | "dispute_arbitration_due"
+    | "regional_records_due";
+  threshold: number;
+  recipients: string[];
+  channels: string[];
+  cooldown_hours: number;
+  escalate_after_hours: number | null;
+  drafts_plan: boolean;
+  enabled: boolean;
+  is_default: boolean;
+  created_by: string | null;
+  created_at: Date;
+}
+
+interface AlertRuleStored {
+  id: string;
+  agency_id: string;
+  name: string;
+  trigger:
+    | "days_to_deadline"
+    | "days_in_stage"
+    | "item_missing"
+    | "federal_return"
+    | "returned_mail"
+    | "plan_due_soon"
+    | "plan_overdue"
+    | "office_case_error_rate"
+    | "office_dollar_error_rate"
+    | "manual_changed"
+    | "hearing_decision_due"
+    | "hearing_compliance_due"
+    | "qa_correction_due"
+    | "qa_flag_list"
+    | "training_refresher"
+    | "model_accuracy"
+    | "dispute_arbitration_due"
+    | "regional_records_due";
+  threshold: number | null;
+  recipients: string[];
+  channels: string[];
+  cooldown_hours: number;
+  escalate_after_hours: number | null;
+  drafts_plan: boolean;
+  enabled: boolean;
+  is_default: boolean;
+  created_by: string | null;
+  created_at: Date;
+}
+
 /** How a person gets alert email: each alert as it happens, or "One summary a day". The database checks the same two values. */
 export const ALERT_EMAIL_MODES = ["individual", "summary"] as const;
 export type AlertEmailMode = (typeof ALERT_EMAIL_MODES)[number];
@@ -261,44 +367,11 @@ export class AlertService {
         "alert.rule.update",
         "no permission to define alert rules",
       );
-    const r = await one<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "ai_governance_action"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number | null;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(this.db, "SELECT * FROM alert_rules WHERE id=$1 AND agency_id=$2", [
-      id,
-      this.cfg.agencyId,
-    ]);
+    const r = await one<AlertRuleRecord>(
+      this.db,
+      "SELECT * FROM alert_rules WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
+    );
     if (!r) throw new DomainError("not_found", "Rule not found", 404);
     const threshold = b.threshold === undefined ? r.threshold : b.threshold;
     const enabled = b.enabled ?? r.enabled;
@@ -561,40 +634,7 @@ export class AlertService {
   ): Promise<{ created: number; resolved: number; woken: number }> {
     const today = todayYmd(this.cfg.accountManagement.workHours.timeZone, now);
     let created = 0;
-    const rules = await q<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(
+    const rules = await q<AlertRuleRow>(
       this.db,
       "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger IN ('days_to_deadline','days_in_stage') AND threshold IS NOT NULL",
       [this.cfg.agencyId],
@@ -727,40 +767,7 @@ export class AlertService {
 
   /** X-18.2: a plan due within the rule's days, or past its date, alerts its owner, the owner's supervisor and managers as the rule names. Closed and withdrawn plans never alert. */
   private async evaluatePlans(today: string): Promise<number> {
-    const rules = await q<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number | null;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(
+    const rules = await q<AlertRuleStored>(
       this.db,
       "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger IN ('plan_due_soon','plan_overdue')",
       [this.cfg.agencyId],
@@ -812,40 +819,7 @@ export class AlertService {
 
   /** X-2.4: a QA correction due within the rule's days, or past its date, alerts the worker, the supervisor and managers as the rule names. A corrected error stops its alert. */
   private async evaluateQaCorrections(today: string): Promise<number> {
-    const rules = await q<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(
+    const rules = await q<AlertRuleRow>(
       this.db,
       "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND threshold IS NOT NULL AND trigger='qa_correction_due'",
       [this.cfg.agencyId],
@@ -892,40 +866,7 @@ export class AlertService {
     listDate: string,
     count: number,
   ): Promise<number> {
-    const rules = await q<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number | null;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(
+    const rules = await q<AlertRuleStored>(
       this.db,
       "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger='qa_flag_list'",
       [this.cfg.agencyId],
@@ -944,40 +885,7 @@ export class AlertService {
   /** A fair hearing decision, or the carrying out of an order after a reversal or remand, that is due within the rule's days or already late alerts the case's reviewer, supervisor and managers as the rule names.
    *  A decided or withdrawn hearing stops its decision alert; a recorded compliance date stops the compliance alert. The dates come from the hearing record, which takes them from the State's notice clocks. */
   private async evaluateHearings(today: string): Promise<number> {
-    const rules = await q<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(
+    const rules = await q<AlertRuleRow>(
       this.db,
       "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND threshold IS NOT NULL AND trigger IN ('hearing_decision_due','hearing_compliance_due')",
       [this.cfg.agencyId],
@@ -1182,40 +1090,7 @@ export class AlertService {
   /** X-18.3: an office whose error rate over transmitted sampled cases passes a rule's line is flagged to the people the rule names.
    *  The rate is the same one the analytics report gives. The line is in tenths of a percent (60 means 6.0%). A rate over no cases is never flagged. */
   private async evaluateOffices(): Promise<number> {
-    const rules = await q<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(
+    const rules = await q<AlertRuleRow>(
       this.db,
       "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND threshold IS NOT NULL AND trigger IN ('office_case_error_rate','office_dollar_error_rate')",
       [this.cfg.agencyId],
@@ -1272,41 +1147,7 @@ export class AlertService {
       [caseId, this.cfg.agencyId],
     );
     if (!c) throw new DomainError("not_found", "Case not found", 404);
-    const rules = await q<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "ai_governance_action"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number | null;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(
+    const rules = await q<AlertRuleRecord>(
       this.db,
       "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger=$2",
       [this.cfg.agencyId, trigger],
@@ -1323,40 +1164,7 @@ export class AlertService {
     ref: string,
     detail: string,
   ): Promise<number> {
-    const rules = await q<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number | null;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(
+    const rules = await q<AlertRuleStored>(
       this.db,
       "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger='manual_changed'",
       [this.cfg.agencyId],
@@ -1379,40 +1187,7 @@ export class AlertService {
     userId: string,
     detail: string,
   ): Promise<number> {
-    const rules = await q<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number | null;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(
+    const rules = await q<AlertRuleStored>(
       this.db,
       "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger='training_refresher'",
       [this.cfg.agencyId],
@@ -1433,40 +1208,7 @@ export class AlertService {
     ref: string,
     detail: string,
   ): Promise<number> {
-    const rules = await q<{
-      id: string;
-      agency_id: string;
-      name: string;
-      trigger:
-        | "days_to_deadline"
-        | "days_in_stage"
-        | "item_missing"
-        | "federal_return"
-        | "returned_mail"
-        | "plan_due_soon"
-        | "plan_overdue"
-        | "office_case_error_rate"
-        | "office_dollar_error_rate"
-        | "manual_changed"
-        | "hearing_decision_due"
-        | "hearing_compliance_due"
-        | "qa_correction_due"
-        | "qa_flag_list"
-        | "training_refresher"
-        | "model_accuracy"
-        | "dispute_arbitration_due"
-        | "regional_records_due";
-      threshold: number | null;
-      recipients: string[];
-      channels: string[];
-      cooldown_hours: number;
-      escalate_after_hours: number | null;
-      drafts_plan: boolean;
-      enabled: boolean;
-      is_default: boolean;
-      created_by: string | null;
-      created_at: Date;
-    }>(
+    const rules = await q<AlertRuleStored>(
       this.db,
       "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger='model_accuracy'",
       [this.cfg.agencyId],
