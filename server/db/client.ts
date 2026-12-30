@@ -471,10 +471,11 @@ export interface PgOptions {
   production?: boolean;
 }
 
-/** Production hosted Postgres must use verified TLS (SEC-116). */
-export function assertProductionPgTls(url: string): {
-  rejectUnauthorized?: true;
-} | null {
+/** Production hosted Postgres must use TLS; public hosts and CA-configured private hosts verify certificates (SEC-116). */
+export function assertProductionPgTls(
+  url: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { rejectUnauthorized: boolean } | null {
   const parsed = new URL(url);
   const sslmode = parsed.searchParams.get("sslmode")?.toLowerCase();
   if (
@@ -486,7 +487,15 @@ export function assertProductionPgTls(url: string): {
     throw new Error(
       `DATABASE_URL in production must require TLS (sslmode=require, verify-ca, or verify-full), not sslmode=${sslmode}.`,
     );
-  return sslmode ? null : { rejectUnauthorized: true };
+  if (sslmode) return null;
+  // Railway's official postgres-ssl image uses a self-signed cert on the private WireGuard mesh.
+  const isRailwayInternal = parsed.hostname
+    .toLowerCase()
+    .endsWith(".railway.internal");
+  const hasCustomCa =
+    Boolean(env.NODE_EXTRA_CA_CERTS) || Boolean(env.PGSSLROOTCERT);
+  if (isRailwayInternal && !hasCustomCa) return { rejectUnauthorized: false };
+  return { rejectUnauthorized: true };
 }
 
 const newPool = (url: string, max: number, production = false): pg.Pool => {
