@@ -19,7 +19,7 @@ The service builds from `Nash0984/qc_platform` (`main`) using `railway.json` and
 
 ## Moving between Replit and Railway
 
-`.replit` selects the Replit development runtimes; it does not add application packages. Keep application dependencies in the existing npm, pnpm, and hash-pinned Python manifests and lockfiles. Railway ignores `.replit` and builds the `Dockerfile` selected by `railway.json`. The runtime configuration test checks that Replit, CI, and the production image continue to agree on their Node and Python versions, and that Railway still uses the production start command. The current `.replit` file does not define a Run command or Preview port mapping, so the Replit preview startup path still needs a workspace-level configuration.
+This repository no longer commits `.replit`. Keep application dependencies in the existing npm, pnpm, and hash-pinned Python manifests and lockfiles. Railway builds the `Dockerfile` selected by `railway.json`. The runtime configuration test checks CI and the production image agree on Node and Python versions. It also checks that Railway uses `npm start`. If a local `.replit` file exists, the test checks its runtime versions too.
 
 ## Runtime tools installed in the image
 
