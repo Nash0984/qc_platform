@@ -482,30 +482,25 @@ test("production hosted Postgres rejects insecure sslmode before connecting (SEC
   );
   // Railway private Postgres uses a self-signed cert over WireGuard unless a custom CA is supplied.
   assert.deepEqual(
-    assertProductionPgTls(
-      "postgres://user:pass@postgres.railway.internal/railway",
-      {},
-    ),
+    assertProductionPgTls("postgres://postgres.railway.internal/railway", {}),
     { rejectUnauthorized: false },
   );
   assert.deepEqual(
-    assertProductionPgTls(
-      "postgres://user:pass@postgres.railway.internal/railway",
-      { NODE_EXTRA_CA_CERTS: "/etc/ssl/railway-pg-ca.pem" },
-    ),
+    assertProductionPgTls("postgres://postgres.railway.internal/railway", {
+      NODE_EXTRA_CA_CERTS: "/etc/ssl/railway-pg-ca.pem",
+    }),
     { rejectUnauthorized: true },
   );
   assert.deepEqual(
-    assertProductionPgTls(
-      "postgres://user:pass@postgres.railway.internal/railway",
-      { PGSSLROOTCERT: "/etc/ssl/railway-pg-ca.pem" },
-    ),
+    assertProductionPgTls("postgres://postgres.railway.internal/railway", {
+      PGSSLROOTCERT: "/etc/ssl/railway-pg-ca.pem",
+    }),
     { rejectUnauthorized: true },
   );
   assert.throws(
     () =>
       assertProductionPgTls(
-        "postgres://user:pass@postgres.railway.internal/railway?sslmode=disable",
+        "postgres://postgres.railway.internal/railway?sslmode=disable",
         {},
       ),
     /must require TLS/,
