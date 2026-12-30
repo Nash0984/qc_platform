@@ -20,6 +20,17 @@ import { DomainError } from "./errors.js";
 import type { ModelMonitoringService } from "./model_monitoring.js";
 import { todayYmd } from "./deadlines.js";
 
+interface DeterminationRow {
+  id: string;
+  assessment_id: string | null;
+  status: string;
+  nist_applicability: string;
+  omb_m2521_applicability: string;
+  rationale: string;
+  decided_by: string;
+  decided_at: Date | string;
+}
+
 const text = (max: number) => z.string().trim().max(max);
 const ymd = z
   .string()
@@ -1094,16 +1105,7 @@ export class AiGovernanceService {
        WHERE agency_id=$1 AND use_case_id=$2 ORDER BY reviewed_at DESC`,
       [this.cfg.agencyId, useCaseId],
     );
-    const determinations = await q<{
-      id: string;
-      assessment_id: string | null;
-      status: string;
-      nist_applicability: string;
-      omb_m2521_applicability: string;
-      rationale: string;
-      decided_by: string;
-      decided_at: Date | string;
-    }>(
+    const determinations = await q<DeterminationRow>(
       this.db,
       `SELECT id,assessment_id,status,nist_applicability,omb_m2521_applicability,
               rationale,decided_by,decided_at
@@ -1504,16 +1506,7 @@ export class AiGovernanceService {
   }
 
   private async getStatus(useCaseId: string, lifecycleStatus?: string) {
-    const decisions = await q<{
-      id: string;
-      assessment_id: string | null;
-      status: string;
-      nist_applicability: string;
-      omb_m2521_applicability: string;
-      rationale: string;
-      decided_by: string;
-      decided_at: Date | string;
-    }>(
+    const decisions = await q<DeterminationRow>(
       this.db,
       `SELECT id,assessment_id,status,nist_applicability,omb_m2521_applicability,
               rationale,decided_by,decided_at

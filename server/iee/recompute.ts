@@ -24,6 +24,17 @@ import { caseSchema } from "./canonical.js";
 import { compareAllotment } from "./case_for_recompute.js";
 import { withStateParameters } from "./parameters.js";
 
+interface RecomputeRunRow {
+  id: string;
+  agency_id: string;
+  extract_id: string;
+  state_code: string;
+  sample_month: string;
+  n_cases: number;
+  run_by: string;
+  run_at: Date;
+}
+
 export interface RunRow {
   id: string;
   extractId: string;
@@ -206,16 +217,7 @@ export class IeeRecompute {
   async resume(p: Principal, runId: string): Promise<RunRow> {
     if (!this.canRun(p))
       return this.deny(p, "iee.recompute", "no permission to run a recompute");
-    const run = await one<{
-      id: string;
-      agency_id: string;
-      extract_id: string;
-      state_code: string;
-      sample_month: string;
-      n_cases: number;
-      run_by: string;
-      run_at: Date;
-    }>(
+    const run = await one<RecomputeRunRow>(
       this.db,
       "SELECT * FROM iee_recompute_runs WHERE id=$1 AND agency_id=$2",
       [runId, this.cfg.agencyId],
@@ -308,16 +310,7 @@ export class IeeRecompute {
         "iee.recompute.read",
         "no permission to read recompute runs",
       );
-    const rows = await q<{
-      id: string;
-      agency_id: string;
-      extract_id: string;
-      state_code: string;
-      sample_month: string;
-      n_cases: number;
-      run_by: string;
-      run_at: Date;
-    }>(
+    const rows = await q<RecomputeRunRow>(
       this.db,
       "SELECT * FROM iee_recompute_runs WHERE extract_id=$1 AND agency_id=$2 ORDER BY run_at DESC, id",
       [extractId, this.cfg.agencyId],

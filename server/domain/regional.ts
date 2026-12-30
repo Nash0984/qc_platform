@@ -21,6 +21,7 @@ import { stageMarks } from "./stages.js";
 import { ELNAME } from "./codes.js";
 import type { DisputeService } from "./disputes.js";
 import { todayYmd } from "./deadlines.js";
+import type { StoredCaseRow } from "../db/rows.js";
 
 export class RegionalService {
   readonly policy: Policy;
@@ -87,35 +88,11 @@ export class RegionalService {
         "The letter date cannot be in the future",
         400,
       );
-    const c = await one<{
-      id: string;
-      agency_id: string;
-      review_no: string;
-      case_number: string;
-      household_id: string | null;
-      client_id: string | null;
-      case_type: "Active" | "Negative";
-      sample_month: string;
-      office: string;
-      stage: number;
-      reviewer_id: string | null;
-      ew_ref: string | null;
-      assigned_date: Date | null;
-      due_date: Date;
-      data: string;
-      item8: number | null;
-      error_amount: string | null;
-      cleared_by: string | null;
-      cleared_at: Date | null;
-      transmitted_at: Date | null;
-      version: number;
-      created_at: Date;
-      stage_entered_at: Date;
-      kind: "qc" | "qa";
-    }>(this.db, "SELECT * FROM cases WHERE id=$1 AND agency_id=$2", [
-      caseId,
-      this.cfg.agencyId,
-    ]);
+    const c = await one<StoredCaseRow>(
+      this.db,
+      "SELECT * FROM cases WHERE id=$1 AND agency_id=$2",
+      [caseId, this.cfg.agencyId],
+    );
     if (!c) throw new DomainError("not_found", "Case not found", 404);
     const marks = stageMarks(this.cfg);
     if (c.stage !== marks.released)

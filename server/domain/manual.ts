@@ -39,6 +39,15 @@ import { Bm25, type Chunk } from "./policy_chat/retrieval.js";
 import type { AlertService } from "./alerts.js";
 import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
+interface ManualPageRow {
+  id: string;
+  book_id: string;
+  section: string;
+  title: string;
+  body: string;
+  hash: string;
+}
+
 const text = (max: number) => z.string().trim().max(max);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const LoadSchema = z
@@ -295,14 +304,7 @@ export class ManualService {
 
   private async pagesOf(bookId: string): Promise<ManualPage[]> {
     return (
-      await q<{
-        id: string;
-        book_id: string;
-        section: string;
-        title: string;
-        body: string;
-        hash: string;
-      }>(
+      await q<ManualPageRow>(
         this.db,
         "SELECT id, book_id, section, title, body, hash FROM manual_pages WHERE book_id=$1 AND agency_id=$2 ORDER BY ordinal",
         [bookId, this.cfg.agencyId],
@@ -354,14 +356,7 @@ export class ManualService {
     const rules = await loadRuleRecords(this.db);
     const { byPage } = linkRules(rules, pages);
     // A rule is "not placed" only when no current manual cites it, so a book is not blamed for rules that belong to another manual.
-    const current = await q<{
-      id: string;
-      book_id: string;
-      section: string;
-      title: string;
-      body: string;
-      hash: string;
-    }>(
+    const current = await q<ManualPageRow>(
       this.db,
       "SELECT g.id, g.book_id, g.section, g.title, g.body, g.hash FROM manual_pages g JOIN manual_books k ON k.id=g.book_id WHERE k.agency_id=$1 AND k.status='current'",
       [this.cfg.agencyId],

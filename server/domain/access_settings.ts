@@ -25,6 +25,36 @@ import {
 } from "../policy/fixed_permission_limits.js";
 import { comparePaths } from "../reference_data_storage/reference_manifest.js";
 
+interface AccessChangeRow {
+  id: string;
+  agency_id: string;
+  version: number | null;
+  changes: string;
+  reason: string;
+  basis_kind: "legal" | "operational";
+  basis_text: string;
+  effective_at: Date;
+  status:
+    | "proposed"
+    | "approved"
+    | "scheduled"
+    | "active"
+    | "rejected"
+    | "withdrawn"
+    | "superseded";
+  rollback_of: string | null;
+  proposed_by: string;
+  proposed_at: Date;
+  approved_by: string | null;
+  approved_at: Date | null;
+  concurred_by: string | null;
+  concurred_at: Date | null;
+  rejected_by: string | null;
+  rejected_at: Date | null;
+  decision_note: string | null;
+  activated_at: Date | null;
+}
+
 /** What a decider is told when another decision on the same change committed first. */
 const DECIDED_MEANWHILE =
   "Someone else decided this change while you were looking at it. Refresh the list of changes, then decide again if it still waits.";
@@ -107,38 +137,11 @@ export class AccessSettingsService {
     return r.data;
   }
   private async row(id: string) {
-    const r = await one<{
-      id: string;
-      agency_id: string;
-      version: number | null;
-      changes: string;
-      reason: string;
-      basis_kind: "legal" | "operational";
-      basis_text: string;
-      effective_at: Date;
-      status:
-        | "proposed"
-        | "approved"
-        | "scheduled"
-        | "active"
-        | "rejected"
-        | "withdrawn"
-        | "superseded";
-      rollback_of: string | null;
-      proposed_by: string;
-      proposed_at: Date;
-      approved_by: string | null;
-      approved_at: Date | null;
-      concurred_by: string | null;
-      concurred_at: Date | null;
-      rejected_by: string | null;
-      rejected_at: Date | null;
-      decision_note: string | null;
-      activated_at: Date | null;
-    }>(this.db, "SELECT * FROM access_changes WHERE id=$1 AND agency_id=$2", [
-      id,
-      this.cfg.agencyId,
-    ]);
+    const r = await one<AccessChangeRow>(
+      this.db,
+      "SELECT * FROM access_changes WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
+    );
     if (!r) throw new DomainError("not_found", "Access change not found", 404);
     return r;
   }
@@ -172,35 +175,7 @@ export class AccessSettingsService {
   async view(p: Principal) {
     if (p.kind !== "human" || !this.policy.has(p, "access:read"))
       return this.deny(p, "access.view", "requires access:read");
-    const changes = await q<{
-      id: string;
-      agency_id: string;
-      version: number | null;
-      changes: string;
-      reason: string;
-      basis_kind: "legal" | "operational";
-      basis_text: string;
-      effective_at: Date;
-      status:
-        | "proposed"
-        | "approved"
-        | "scheduled"
-        | "active"
-        | "rejected"
-        | "withdrawn"
-        | "superseded";
-      rollback_of: string | null;
-      proposed_by: string;
-      proposed_at: Date;
-      approved_by: string | null;
-      approved_at: Date | null;
-      concurred_by: string | null;
-      concurred_at: Date | null;
-      rejected_by: string | null;
-      rejected_at: Date | null;
-      decision_note: string | null;
-      activated_at: Date | null;
-    }>(
+    const changes = await q<AccessChangeRow>(
       this.db,
       "SELECT * FROM access_changes WHERE agency_id=$1 ORDER BY proposed_at DESC",
       [this.cfg.agencyId],

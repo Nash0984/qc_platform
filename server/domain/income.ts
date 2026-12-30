@@ -22,6 +22,24 @@ import type { DocumentService } from "./documents/service.js";
 import { caseKeyOf } from "../iee/mapping.js";
 import { irsConsentWording } from "./employer_verification.js";
 
+interface IncomeSettingsRow {
+  agency_id: string;
+  self_attestation_allowed: boolean;
+  default_window_days: number | null;
+  conflict_tolerance_cents: number;
+  consent_verification_offered: boolean;
+  consent_letter_wording: string;
+  consent_use_wording: string;
+  consent_disclose_wording: string;
+  wage_threshold_cents: number | null;
+  restricted_income_allowed: boolean;
+  restricted_income_reason: string | null;
+  restricted_income_changed_by: string | null;
+  restricted_income_changed_at: Date | null;
+  updated_by: string | null;
+  updated_at: Date;
+}
+
 export const METHODS = [
   "document",
   "employer_payroll",
@@ -129,23 +147,11 @@ export class IncomeService {
       p.kind === "human" && this.docs.policy.has(p, "doc:requirements:approve")
     ))
       await this.need(p, "doc:verify", "income.settings.read");
-    const s = await one<{
-      agency_id: string;
-      self_attestation_allowed: boolean;
-      default_window_days: number | null;
-      conflict_tolerance_cents: number;
-      consent_verification_offered: boolean;
-      consent_letter_wording: string;
-      consent_use_wording: string;
-      consent_disclose_wording: string;
-      wage_threshold_cents: number | null;
-      restricted_income_allowed: boolean;
-      restricted_income_reason: string | null;
-      restricted_income_changed_by: string | null;
-      restricted_income_changed_at: Date | null;
-      updated_by: string | null;
-      updated_at: Date;
-    }>(this.db, "SELECT * FROM income_settings WHERE agency_id=$1", [this.t]);
+    const s = await one<IncomeSettingsRow>(
+      this.db,
+      "SELECT * FROM income_settings WHERE agency_id=$1",
+      [this.t],
+    );
     return {
       selfAttestationAllowed: s?.self_attestation_allowed ?? true,
       defaultWindowDays: s?.default_window_days ?? null,
@@ -428,23 +434,11 @@ export class IncomeService {
     const rulesInForceOn = rulesInForceOnInput
       ? Ymd.parse(rulesInForceOnInput)
       : this.today();
-    const s = await one<{
-      agency_id: string;
-      self_attestation_allowed: boolean;
-      default_window_days: number | null;
-      conflict_tolerance_cents: number;
-      consent_verification_offered: boolean;
-      consent_letter_wording: string;
-      consent_use_wording: string;
-      consent_disclose_wording: string;
-      wage_threshold_cents: number | null;
-      restricted_income_allowed: boolean;
-      restricted_income_reason: string | null;
-      restricted_income_changed_by: string | null;
-      restricted_income_changed_at: Date | null;
-      updated_by: string | null;
-      updated_at: Date;
-    }>(this.db, "SELECT * FROM income_settings WHERE agency_id=$1", [this.t]);
+    const s = await one<IncomeSettingsRow>(
+      this.db,
+      "SELECT * FROM income_settings WHERE agency_id=$1",
+      [this.t],
+    );
     const allowSelf = s?.self_attestation_allowed ?? true;
     const defWindow: number | null = s?.default_window_days ?? null;
     const tol: number = s?.conflict_tolerance_cents ?? 0;

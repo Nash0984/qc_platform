@@ -96,6 +96,29 @@ import { kindAt, stageMarks, type StageMarks } from "./stages.js";
 import { secondPartyDecision } from "./second_party_selection.js";
 import { currentWageFact } from "./documents/evidence_rules.js";
 import { proposalDigest } from "./rule_changes.js";
+
+interface DisputedCaseInput {
+  reviewNo: string;
+  caseNumber: string;
+  type: "Active" | "Negative";
+  sampleMonth: string;
+  office: string;
+  localAgencyCode?: string | null;
+  ewRef?: string | null;
+  face: CaseData["face"];
+  ew: Inputs;
+  authorized?: { cents: number; restoredCents?: number };
+}
+
+interface CaseKeyRow {
+  id: string;
+  review_no: string;
+  case_number: string;
+  sample_month: string;
+  office: string;
+  ew_ref: string;
+  data: string;
+}
 export { DomainError };
 
 export interface CaseData {
@@ -859,21 +882,7 @@ export class CaseService {
   }
 
   // ---------- intake (sidecar adapters / extracts) ----------
-  async intake(
-    p: Principal,
-    c: {
-      reviewNo: string;
-      caseNumber: string;
-      type: "Active" | "Negative";
-      sampleMonth: string;
-      office: string;
-      localAgencyCode?: string | null;
-      ewRef?: string | null;
-      face: CaseData["face"];
-      ew: Inputs;
-      authorized?: { cents: number; restoredCents?: number };
-    },
-  ) {
+  async intake(p: Principal, c: DisputedCaseInput) {
     if (!this.policy.has(p, "intake:write"))
       return this.deny(p, "case.intake", undefined, "no intake permission");
     const issues = this.intakeIssues(c);
@@ -1001,18 +1010,7 @@ export class CaseService {
   /** Builds the case record and tasks for either kind and inserts it. */
   private async create(
     p: Principal,
-    c: {
-      reviewNo: string;
-      caseNumber: string;
-      type: "Active" | "Negative";
-      sampleMonth: string;
-      office: string;
-      localAgencyCode?: string | null;
-      ewRef?: string | null;
-      face: CaseData["face"];
-      ew: Inputs;
-      authorized?: { cents: number; restoredCents?: number };
-    },
+    c: DisputedCaseInput,
     kind: "qc" | "qa",
     received: string,
   ): Promise<string> {
@@ -4602,42 +4600,18 @@ export class CaseService {
       );
     const rows =
       scope === "all"
-        ? await q<{
-            id: string;
-            review_no: string;
-            case_number: string;
-            sample_month: string;
-            office: string;
-            ew_ref: string;
-            data: string;
-          }>(
+        ? await q<CaseKeyRow>(
             this.db,
             "SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE agency_id=$1 AND transmitted_at IS NOT NULL ORDER BY sample_month DESC, review_no",
             [this.cfg.agencyId],
           )
         : scope === "self"
-          ? await q<{
-              id: string;
-              review_no: string;
-              case_number: string;
-              sample_month: string;
-              office: string;
-              ew_ref: string;
-              data: string;
-            }>(
+          ? await q<CaseKeyRow>(
               this.db,
               "SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE agency_id=$1 AND transmitted_at IS NOT NULL AND ew_ref=$2 ORDER BY sample_month DESC, review_no",
               [this.cfg.agencyId, p.staffRef],
             )
-          : await q<{
-              id: string;
-              review_no: string;
-              case_number: string;
-              sample_month: string;
-              office: string;
-              ew_ref: string;
-              data: string;
-            }>(
+          : await q<CaseKeyRow>(
               this.db,
               "SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE agency_id=$1 AND transmitted_at IS NOT NULL AND ew_ref IN (SELECT staff_ref FROM users WHERE agency_id=$1 AND staff_manager_ref=$2 AND staff_ref IS NOT NULL) ORDER BY sample_month DESC, review_no",
               [this.cfg.agencyId, p.staffRef],
