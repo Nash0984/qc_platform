@@ -336,6 +336,7 @@ const REPLY_COMPONENT = {
   "400": "BadRequest",
   "401": "Unauthenticated",
   "403": "Forbidden",
+  "404": "NotFound",
   "429": "RateLimited",
   "500": "ServerError",
 } as const;
@@ -345,14 +346,34 @@ type OperationKind = "protected" | "public" | "scim";
 
 /**
  * The replies the gate and the error handler send to every operation of a kind (routes/gate.ts): a protected route is refused with 401 (no session, or a
- * key or provider check failed) or 403 (CSRF header, second sign-in step), and any route can fail with 500. A SCIM route answers in SCIM's own error format
- * (RFC 7644 sec. 3.12), which the shared replies do not describe, so it gets none here.
+ * key or provider check failed) or 403 (CSRF header, second sign-in step); a public route can still return 400 for malformed input or URLs; any route can
+ * fail with 500. SCIM routes answer in SCIM's own error format (RFC 7644 sec. 3.12), attached separately below.
  */
 const GATE_REPLIES = {
   protected: ["401", "403", "500"],
-  public: ["500"],
+  public: ["400", "500"],
   scim: [],
 } as const satisfies Record<OperationKind, readonly ReplyCode[]>;
+
+const SCIM_ERROR_SCHEMA = {
+  type: "object",
+  required: ["schemas", "status", "detail"],
+  properties: {
+    schemas: { type: "array", items: { type: "string" } },
+    status: { type: "string" },
+    scimType: { type: "string" },
+    detail: { type: "string" },
+  },
+} as const;
+
+const scimReply = (description: string) => ({
+  description,
+  content: {
+    "application/scim+json": {
+      schema: SCIM_ERROR_SCHEMA,
+    },
+  },
+});
 
 const SAFE_METHODS = new Set(["get", "head", "options"]);
 const HTTP_METHODS: readonly string[] = [
@@ -366,7 +387,20 @@ const HTTP_METHODS: readonly string[] = [
 ];
 const SCIM_PREFIX = "/scim/";
 
+const METHOD_VERB: Record<string, string> = {
+  get: "Read",
+  head: "Check",
+  options: "Describe",
+  post: "Run",
+  put: "Replace",
+  patch: "Update",
+  delete: "Delete",
+};
+
 interface Operation {
+  readonly operationId?: string;
+  readonly summary?: string;
+  readonly tags?: readonly string[];
   readonly responses?: Readonly<Record<string, unknown>>;
   readonly security?: readonly unknown[];
   readonly parameters?: readonly unknown[];
@@ -384,14 +418,79 @@ const kindOf = (path: string, op: Operation): OperationKind => {
 const takesInput = (op: Operation): boolean =>
   Boolean(op.requestBody) || Boolean(op.parameters?.length);
 
-/** Adds the gate's shared replies to an operation, keeping any reply the route already declares. */
+const toCamel = (raw: string): string =>
+  raw
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((part, i) => {
+      const lower = part.toLowerCase();
+      return i === 0 ? lower : lower[0].toUpperCase() + lower.slice(1);
+    })
+    .join("");
+
+const toWords = (raw: string): string =>
+  raw
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((w) => w.toLowerCase())
+    .join(" ");
+
+function deriveOperationId(
+  path: string,
+  method: string,
+  op: Operation,
+  used: Set<string>,
+): string {
+  const area = (op.tags?.[0] ?? tagFor(path) ?? "api").replace(
+    /[^a-zA-Z0-9]/g,
+    "",
+  );
+  const trimmed = path
+    .replace(/^\/api\//, "")
+    .replace(/^\/scim\/v2\//, "scim/")
+    .split("/")
+    .filter(Boolean)
+    .map((seg) =>
+      seg.startsWith("{") && seg.endsWith("}") ? `by_${seg.slice(1, -1)}` : seg,
+    );
+  const actionBase = toCamel([method.toLowerCase(), ...trimmed].join("_"));
+  let candidate = `${area}.${actionBase || method.toLowerCase()}`;
+  let suffix = 2;
+  while (used.has(candidate)) {
+    candidate = `${area}.${actionBase}${suffix}`;
+    suffix += 1;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
+function deriveSummary(path: string, method: string): string {
+  const verb = METHOD_VERB[method.toLowerCase()] ?? "Call";
+  const parts = path
+    .replace(/^\/api\//, "")
+    .replace(/^\/scim\/v2\//, "SCIM ")
+    .split("/")
+    .filter(Boolean)
+    .filter((seg) => !(seg.startsWith("{") && seg.endsWith("}")))
+    .map((seg) => toWords(seg));
+  const phrase = parts.join(" ").trim() || "resource";
+  const words = `${verb} ${phrase}`.split(/\s+/).slice(0, 18);
+  return `${words.join(" ")}.`;
+}
+
+/** Adds the gate's shared replies, operationId, and plain-language summary to an operation. */
 function withGateReplies(
   path: string,
   method: string,
   op: Operation,
+  usedIds: Set<string>,
 ): Operation {
   const kind = kindOf(path, op);
   const upperMethod = method.toLowerCase();
+  const operationId =
+    op.operationId ?? deriveOperationId(path, upperMethod, op, usedIds);
+  const summary = op.summary ?? deriveSummary(path, upperMethod);
   let security: readonly unknown[];
   if (kind === "public") security = [];
   else if (kind === "scim") security = [{ scimToken: [] }];
@@ -403,9 +502,30 @@ function withGateReplies(
       ? [session]
       : [session, { serviceKey: [] }];
   }
-  if (kind === "scim") return { ...op, security };
+  if (kind === "scim") {
+    const scimAdded = Object.fromEntries(
+      (
+        [
+          ["400", "The SCIM request is not valid."],
+          ["401", "A valid SCIM bearer token is required."],
+          ["404", "The SCIM resource was not found."],
+          ["500", "Something went wrong on our side."],
+        ] as const
+      )
+        .filter(([code]) => !(code in (op.responses ?? {})))
+        .map(([code, desc]) => [code, scimReply(desc)]),
+    );
+    return {
+      ...op,
+      operationId,
+      summary,
+      security,
+      responses: { ...op.responses, ...scimAdded },
+    };
+  }
   const codes: ReplyCode[] = [...GATE_REPLIES[kind]];
-  if (takesInput(op)) codes.push("400");
+  if (takesInput(op) && !codes.includes("400")) codes.push("400");
+  if (path.includes("{")) codes.push("404");
   if (rateLimited.has(operationKey(method, path))) codes.push("429");
   const added = Object.fromEntries(
     codes
@@ -415,21 +535,37 @@ function withGateReplies(
         { $ref: `#/components/responses/${REPLY_COMPONENT[code]}` },
       ]),
   );
-  return { ...op, security, responses: { ...op.responses, ...added } };
+  return {
+    ...op,
+    operationId,
+    summary,
+    security,
+    responses: { ...op.responses, ...added },
+  };
 }
 
 /**
- * Wraps the document transform so every operation lists the error replies the gate and the error handler send, as references to the shared replies.
+ * Wraps the document transform so every operation lists the error replies the gate and the error handler send, as references to the shared replies,
+ * carries a unique operationId and summary, and drops unused ErrorInput schemas generated by the zod provider.
  * It runs on the finished document (the swagger plugin's `transformObject`) because a route's own `response` map cannot point at `components.responses`.
  */
 export function withContractReplies(
   transformObject: SwaggerTransformObject,
 ): SwaggerTransformObject {
   return (arg) => {
-    // The swagger plugin hands back a plain OpenAPI document; only its paths are read here.
+    // The swagger plugin hands back a plain OpenAPI document; only its paths and component schemas are adjusted here.
     const doc = transformObject(arg) as {
       paths?: Record<string, Record<string, unknown>>;
+      components?: { schemas?: Record<string, unknown> };
     };
+    const usedIds = new Set<string>();
+    for (const item of Object.values(doc.paths ?? {})) {
+      for (const [method, op] of Object.entries(item)) {
+        if (!HTTP_METHODS.includes(method)) continue;
+        const id = (op as Operation).operationId;
+        if (id) usedIds.add(id);
+      }
+    }
     const paths = Object.fromEntries(
       Object.entries(doc.paths ?? {}).map(([path, item]) => [
         path,
@@ -437,12 +573,25 @@ export function withContractReplies(
           Object.entries(item).map(([method, op]) => [
             method,
             HTTP_METHODS.includes(method)
-              ? withGateReplies(path, method, op as Operation)
+              ? withGateReplies(path, method, op as Operation, usedIds)
               : op,
           ]),
         ),
       ]),
     );
-    return { ...doc, paths };
+    const out = { ...doc, paths };
+    const schemas = out.components?.schemas;
+    if (schemas && "ErrorInput" in schemas) {
+      const serialized = JSON.stringify(paths);
+      if (!serialized.includes("#/components/schemas/ErrorInput")) {
+        const rest = { ...schemas };
+        delete rest.ErrorInput;
+        return {
+          ...out,
+          components: { ...out.components, schemas: rest },
+        };
+      }
+    }
+    return out;
   };
 }

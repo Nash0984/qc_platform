@@ -221,7 +221,15 @@ export function registerRuleRoutes(
         response: {
           200: z.object({
             asset: z.record(z.string(), z.unknown()),
-            sourceRecord: z.unknown().nullable(),
+            sourceRecord: z
+              .object({
+                sourceId: z.string(),
+                locator: z.string(),
+                sourceSha256: z.string().nullable(),
+                jsonPointer: z.string(),
+                sourceRecord: z.record(z.string(), z.unknown()),
+              })
+              .nullable(),
             sourceDocumentMetadata: z.record(z.string(), z.unknown()),
             fieldDefinitions: z.array(
               z.object({

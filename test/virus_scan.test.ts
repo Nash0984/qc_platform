@@ -275,13 +275,18 @@ test("over TLS the scanner gets the host name (SNI), an untrusted certificate st
     };
     const names: string[] = [];
     let handshakes = 0;
-    const server = createTlsServer({
-      ...ctx,
-      SNICallback: (name, cb) => {
-        names.push(name);
-        cb(null, createSecureContext(ctx));
+    const server = createTlsServer(
+      {
+        ...ctx,
+        SNICallback: (name, cb) => {
+          names.push(name);
+          cb(null, createSecureContext(ctx));
+        },
       },
-    });
+      (sock) => {
+        sock.once("data", () => sock.end("stream: OK\0"));
+      },
+    );
     server.on("secureConnection", () => (handshakes += 1));
     server.on("tlsClientError", () => undefined);
     server.listen(0, "127.0.0.1");
@@ -314,6 +319,22 @@ test("over TLS the scanner gets the host name (SNI), an untrusted certificate st
         0,
         "the client refused the untrusted certificate",
       );
+      const prevCa = process.env.QCP_CA_BUNDLE_PEM;
+      process.env.QCP_CA_BUNDLE_PEM = ctx.cert.toString("utf8");
+      try {
+        assert.deepEqual(
+          await scanForViruses(
+            Buffer.from("a"),
+            { url: `tls://localhost:${port}`, timeoutMs: SHORT_MS },
+            [`localhost:${port}`],
+          ),
+          { outcome: "clean" },
+        );
+      } finally {
+        if (prevCa === undefined) delete process.env.QCP_CA_BUNDLE_PEM;
+        else process.env.QCP_CA_BUNDLE_PEM = prevCa;
+      }
+      assert.equal(handshakes, 1, "the client verified the pinned CA bundle");
     } finally {
       await new Promise<void>((r) => server.close(() => r()));
     }
