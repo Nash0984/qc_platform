@@ -163,3 +163,25 @@ test("a request without a session gets the 401 the contract declares", async () 
   }
   assert.ok(n > 100, `expected many routes, found ${n}`);
 });
+
+test("every operation has a unique URL-safe operationId and a summary", async () => {
+  const doc = await built;
+  const ids = new Set<string>();
+  for (const [path, item] of Object.entries(doc.paths)) {
+    for (const m of METHODS) {
+      const op = item[m] as
+        { operationId?: string; summary?: string } | undefined;
+      if (!op) continue;
+      assert.ok(op.operationId, `${m} ${path} lacks operationId`);
+      assert.match(
+        op.operationId,
+        /^[A-Za-z0-9._-]+$/,
+        `${m} ${path} operationId ${op.operationId}`,
+      );
+      assert.ok(!ids.has(op.operationId), `duplicate ${op.operationId}`);
+      ids.add(op.operationId);
+      assert.ok(op.summary?.trim(), `${m} ${path} lacks summary`);
+    }
+  }
+  assert.ok(ids.size > 400, `expected full operation table, got ${ids.size}`);
+});

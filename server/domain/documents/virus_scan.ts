@@ -10,7 +10,7 @@
  * Access: none of its own; the document service runs it inside an upload the caller may already make.
  */
 import { connect as tcpConnect, isIP, type Socket } from "node:net";
-import { connect as tlsConnect } from "node:tls";
+import { connect as tlsConnect, rootCertificates } from "node:tls";
 import { checkOutbound } from "../../outbound.js";
 
 /** The jurisdiction's `documents.virusScan` setting. */
@@ -75,7 +75,7 @@ export function readReply(reply: string): ScanResult {
 /**
  * Sends one file's bytes to the jurisdiction's ClamAV server with the clamd INSTREAM command and says whether it is clean.
  * The address must be on outboundHosts (X-21.1). A tls: address sends the host name (SNI) and checks the certificate
- * against Node's trusted certificates plus any in NODE_EXTRA_CA_CERTS, where an agency puts its own certificate authority.
+ * against Node's trusted certificates plus any in NODE_EXTRA_CA_CERTS or QCP_CA_BUNDLE_PEM, where an agency puts its own certificate authority.
  * An error, a closed connection, an unclear reply or no reply within `timeoutMs` is "unavailable", so the caller refuses
  * the upload: nothing unscanned is stored. The cause (an error code, never file content) goes to the server log.
  * Written here because clamscan 2.4.0, the most used npm client, does not end a started scan at its timeout, sends no SNI,
@@ -90,16 +90,15 @@ export async function scanForViruses(
   checkOutbound(setting.url, outboundHosts, { allowInPractice: true });
   const u = new URL(setting.url);
   const where = { host: u.hostname, port: Number(u.port) };
+  const caBundle = process.env.QCP_CA_BUNDLE_PEM?.trim();
+  const tlsOptions = {
+    ...(isIP(u.hostname) === 0 ? { ...where, servername: u.hostname } : where),
+    ...(caBundle ? { ca: [...rootCertificates, caBundle] } : {}),
+  };
   return new Promise((resolve) => {
     // SNI takes a host name only; Node refuses an IP address there (ERR_INVALID_ARG_VALUE).
     const socket: Socket =
-      u.protocol === "tls:"
-        ? tlsConnect(
-            isIP(u.hostname) === 0
-              ? { ...where, servername: u.hostname }
-              : where,
-          )
-        : tcpConnect(where);
+      u.protocol === "tls:" ? tlsConnect(tlsOptions) : tcpConnect(where);
     const parts: Buffer[] = [];
     let settled = false;
     const finish = (r: ScanResult) => {

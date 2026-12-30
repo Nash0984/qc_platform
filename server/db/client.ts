@@ -13,6 +13,7 @@ import { vector } from "@electric-sql/pglite-pgvector";
 import pg from "pg";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { rootCertificates } from "node:tls";
 import { activePracticeAgencyId } from "../practice/sandbox_context.js";
 
 /** What every query runner offers: the database itself and the transaction handed to a `transaction()` callback. */
@@ -79,6 +80,7 @@ const MIGRATIONS = [
   "041_practice_sandbox.sql",
   "042_practice_sandbox_epoch.sql",
   "043_password_minimum_length.sql",
+  "044_foreign_key_indexes.sql",
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
@@ -475,7 +477,7 @@ export interface PgOptions {
 export function assertProductionPgTls(
   url: string,
   env: NodeJS.ProcessEnv = process.env,
-): { rejectUnauthorized: boolean } | null {
+): { rejectUnauthorized: boolean; ca?: string[] } | null {
   const parsed = new URL(url);
   const sslmode = parsed.searchParams.get("sslmode")?.toLowerCase();
   if (
@@ -488,6 +490,9 @@ export function assertProductionPgTls(
       `DATABASE_URL in production must require TLS (sslmode=require, verify-ca, or verify-full), not sslmode=${sslmode}.`,
     );
   if (sslmode) return null;
+  const caBundle = env.QCP_CA_BUNDLE_PEM?.trim();
+  if (caBundle)
+    return { rejectUnauthorized: true, ca: [...rootCertificates, caBundle] };
   // Railway's official postgres-ssl image uses a self-signed cert on the private WireGuard mesh.
   const isRailwayInternal = parsed.hostname
     .toLowerCase()

@@ -497,6 +497,13 @@ test("production hosted Postgres rejects insecure sslmode before connecting (SEC
     }),
     { rejectUnauthorized: true },
   );
+  const caPem = "-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----";
+  const bundled = assertProductionPgTls(
+    "postgres://postgres.railway.internal/railway",
+    { QCP_CA_BUNDLE_PEM: caPem },
+  );
+  assert.equal(bundled?.rejectUnauthorized, true);
+  assert.ok(Array.isArray(bundled?.ca) && bundled.ca.includes(caPem));
   assert.throws(
     () =>
       assertProductionPgTls(
@@ -506,3 +513,35 @@ test("production hosted Postgres rejects insecure sslmode before connecting (SEC
     /must require TLS/,
   );
 });
+
+test("every foreign key constraint in public schema has a valid leading index", async () =>
+  withDir(async (dir) => {
+    const db = await openLocalDb(dir);
+    try {
+      const { rows } = await db.query<{
+        table_name: string;
+        conname: string;
+      }>(`
+        SELECT t.relname AS table_name, c.conname
+        FROM pg_constraint c
+        JOIN pg_class t ON t.oid = c.conrelid
+        JOIN pg_namespace n ON n.oid = t.relnamespace AND n.nspname = 'public'
+        WHERE c.contype = 'f'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM pg_index i
+            JOIN pg_class ic ON ic.oid = i.indexrelid
+            JOIN pg_am am ON am.oid = ic.relam
+            WHERE i.indrelid = c.conrelid
+              AND am.amname = 'btree'
+              AND i.indisvalid
+              AND i.indpred IS NULL
+              AND (string_to_array(i.indkey::text, ' ')::smallint[])[1:cardinality(c.conkey)] = c.conkey
+          )
+        ORDER BY t.relname, c.conname;
+      `);
+      assert.deepEqual(rows, []);
+    } finally {
+      await db.close();
+    }
+  }));
