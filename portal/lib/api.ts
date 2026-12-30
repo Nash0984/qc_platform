@@ -253,21 +253,28 @@ async function request<T>(
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  let j: { message?: string; error?: string; detail?: unknown } | null = null;
+  let raw: unknown = null;
   try {
-    j = await res.json();
+    raw = await res.json();
   } catch {
     /* empty */
   }
-  announceSignIn(res.status, j?.error, url);
+  const j =
+    typeof raw === "object" && raw !== null
+      ? (raw as { message?: unknown; error?: unknown; detail?: unknown })
+      : null;
+  const msg =
+    typeof j?.message === "string" && j.message.length ? j.message : undefined;
+  const errCode = typeof j?.error === "string" ? j.error : undefined;
+  announceSignIn(res.status, errCode, url);
   if (!res.ok)
     throw new ApiError(
-      j?.message || noMessage(res.status),
+      msg ?? noMessage(res.status),
       res.status,
-      j?.error,
+      errCode,
       j?.detail,
     );
-  return j as T;
+  return raw as T;
 }
 /** Words for a failed request that came back without a message: never the raw HTTP status text. */
 const noMessage = (status: number): string =>
@@ -294,12 +301,19 @@ export async function saveFile(
   if (!res.ok) {
     let j: { message?: string; error?: string } | null = null;
     try {
-      j = await res.json();
+      const raw: unknown = await res.json();
+      if (typeof raw === "object" && raw !== null) {
+        const obj = raw as { message?: unknown; error?: unknown };
+        j = {
+          message: typeof obj.message === "string" ? obj.message : undefined,
+          error: typeof obj.error === "string" ? obj.error : undefined,
+        };
+      }
     } catch {
       /* empty */
     }
     throw new ApiError(
-      j?.message || noMessage(res.status),
+      j?.message?.length ? j.message : noMessage(res.status),
       res.status,
       j?.error,
     );

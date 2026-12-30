@@ -179,7 +179,7 @@ export default function Board({ go }: { go: (to: string) => void }) {
                               go(`/case/${c.id}`);
                             }}
                           >
-                            {c.head || `Review ${num}`}
+                            {c.head?.length ? c.head : `Review ${num}`}
                           </a>
                         </h3>
                         {c.head && (

@@ -67,9 +67,15 @@ export default function CallCenter({ go }: { go: (t: string) => void }) {
     es.onerror = () => setLive(false);
     es.onmessage = (m) => {
       try {
-        const e = JSON.parse(m.data);
-        if (e.type === "screen_pop")
-          setCalls((c) => [e, ...c.filter((x) => x.callId !== e.callId)]);
+        const raw: unknown = JSON.parse(String(m.data));
+        if (
+          typeof raw === "object" &&
+          raw !== null &&
+          (raw as { type?: unknown }).type === "screen_pop"
+        ) {
+          const pop = raw as Pop;
+          setCalls((c) => [pop, ...c.filter((x) => x.callId !== pop.callId)]);
+        }
       } catch {
         /* ignore */
       }

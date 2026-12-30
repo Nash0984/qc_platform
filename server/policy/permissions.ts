@@ -355,11 +355,7 @@ export class Policy {
     for (const r of this.cfg.separationOfDuties.filter(
       (x) => x.action === action,
     )) {
-      if (
-        r.rule === "actor-is-not-case-reviewer" &&
-        c &&
-        c.reviewer_id === p.id
-      )
+      if (r.rule === "actor-is-not-case-reviewer" && c?.reviewer_id === p.id)
         return { allow: false, reason: r.text, rule: r.id };
       if (
         r.rule === "actor-is-not-proposer" &&

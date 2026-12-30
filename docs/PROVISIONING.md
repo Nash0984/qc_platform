@@ -97,7 +97,7 @@ Rules for the SCIM server:
 - The server allows 600 requests a minute.
 - Without `auth.scim`, every route answers 404. A wrong or missing token gets 401.
 - Filters accept `eq` only.
-- The platform keeps these user fields: `userName` (the email), given and family name, `displayName`, `externalId`, `active`, and the enterprise fields `employeeNumber` (staff ID), `department` (office) and `manager.value`. It ignores the password and every other field.
+- The platform keeps these user fields: `userName` (the email), given and family name, `displayName`, `externalId`, and `active`. It also keeps `employeeNumber` (staff ID), `department` (office), and `manager.value`. It ignores the password and every other field.
 - The software owner, break-glass account and service accounts are invisible to SCIM.
 - Every create, change, turn-on, turn-off, role change, withheld role and group change goes to the audit log. A `user.update` entry lists the changed `fields`.
 
@@ -122,7 +122,7 @@ The person sees these notices at the next sign-in:
 
 For inactivity turn-off, notices to the security manager, access reviews and unusual-use alerts, read [Account management](ACCOUNT_MANAGEMENT.md). An account turned off for inactivity keeps its link, so it can be turned on again.
 
-An account from the provider gets a privileged role straight from its groups, with no role request at gate HG-14. The provider's group membership is the agency's own approval step, and the platform cannot edit those roles (`role_from_idp`). The last-decider rule also does not apply there: when the provider removes HG-14's role from its last active holder, or turns that account off, the change applies. The provider is the record of who works for the agency. A turn-off by the provider writes `lastDecider: true` on its audit row, and the security role's notice names the recovery step ([Authentication](AUTH_DESIGN.md#the-first-security-manager)).
+An account from the provider gets a privileged role straight from its groups, with no role request at gate HG-14. The provider's group membership is the agency's own approval step, and the platform cannot edit those roles (`role_from_idp`). The last-decider rule also does not apply there. When the provider removes HG-14's role from its last active holder, or turns that account off, the change applies. The provider is the record of who works for the agency. A turn-off by the provider writes `lastDecider: true` on its audit row, and the security role's notice names the recovery step ([Authentication](AUTH_DESIGN.md#the-first-security-manager)).
 
 ## Not built
 

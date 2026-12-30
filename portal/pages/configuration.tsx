@@ -73,9 +73,12 @@ const show = (v: unknown, unit: string) =>
     ? "not set"
     : unit === "cents" && typeof v === "number"
       ? `$${(v / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-      : typeof v === "object"
-        ? JSON.stringify(v)
-        : `${v}${unit === "percent" ? "%" : unit === "days" || unit === "months" ? " " + unit : ""}`;
+      : typeof v === "string" ||
+          typeof v === "number" ||
+          typeof v === "boolean" ||
+          typeof v === "bigint"
+        ? `${v}${unit === "percent" ? "%" : unit === "days" || unit === "months" ? " " + unit : ""}`
+        : JSON.stringify(v);
 
 /** What this deployment is, what its jurisdiction still has to decide, and the jurisdiction's rules beside the Federal rules they stand in for. */
 export default function Configuration() {

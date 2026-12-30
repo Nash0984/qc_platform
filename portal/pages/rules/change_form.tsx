@@ -99,7 +99,11 @@ export function ChangeForm({
     url: base.source.url ?? "",
     snippet: base.source.snippet ?? "",
     verifiedBy:
-      (mode === "revise" && base.source.verifiedBy) || S.me?.user?.email || "",
+      mode === "revise" && base.source.verifiedBy
+        ? base.source.verifiedBy
+        : S.me?.user?.email?.length
+          ? S.me.user.email
+          : "",
     verifiedAt: todayYmd(),
     notes: base.notes ?? "",
     why: "",
@@ -434,19 +438,20 @@ export function ChangeForm({
             onChange={text("why")}
           />
           {fail && (
-            <div role="alert" className="usa-alert usa-alert--error">
-              <div className="usa-alert__body">
-                <h2 className="usa-alert__heading">The change was not sent</h2>
-                <p className="usa-alert__text">{fail.message}</p>
-                {fail.problems && (
-                  <ul className="usa-list">
-                    {fail.problems.map((p) => (
-                      <li key={p}>{p}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
+            <Banner
+              tone="bad"
+              heading="The change was not sent"
+              className="mb-0"
+            >
+              <p>{fail.message}</p>
+              {fail.problems && (
+                <ul className="usa-list">
+                  {fail.problems.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              )}
+            </Banner>
           )}
           <Actions>
             <Button type="submit" disabled={busy}>

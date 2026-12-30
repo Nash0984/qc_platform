@@ -379,10 +379,9 @@ function ReviewerGuidance() {
       <b>Reviewer guidance.</b> Consult the evidence for the list used when
       considering a flag. A flag is a prompt for extra review, not a finding
       about a household. It does not change which cases are sampled or what a
-      household receives. Some cases are included by chance in a blinded
-      comparison so the QC team can see whether the list identifies more
-      problems than chance; you will not be told which cases are in that
-      comparison until you record your decision.
+      household receives. Some cases join a blinded comparison by chance so the
+      QC team can check whether the list finds more problems. You will not learn
+      which cases are in it until you record your decision.
     </Banner>
   );
 }
@@ -1725,11 +1724,10 @@ function TrainingTab({
               onChange={setIncludePublicReference}
             />
             <p className="text-sm text-muted-foreground">
-              Off by default. Public conditions are vocabulary for exploring
-              hypotheses only: public rows are never mixed into training,
-              validation, or evaluation, and public performance is not evidence
-              for this agency. Training remains limited to eligible local,
-              closed random SNAP QC records.
+              Off by default. Public conditions only suggest hypotheses to
+              explore. Public rows never enter training, validation, or
+              evaluation, and public results are not agency evidence. Training
+              remains limited to eligible local, closed random SNAP QC records.
             </p>
             {reference.loading ? (
               <p className="text-sm text-muted-foreground" role="status">

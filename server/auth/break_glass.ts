@@ -458,10 +458,7 @@ export class BreakGlassService {
   }
   /** Every sign-in by the account is recorded as a use of break-glass access. */
   async recordUse(email: string, ip: string): Promise<void> {
-    if (
-      this.cfg.breakGlass &&
-      email.trim().toLowerCase() === this.cfg.breakGlass.email.toLowerCase()
-    )
+    if (email.trim().toLowerCase() === this.cfg.breakGlass?.email.toLowerCase())
       await this.log(null, "breakglass.use", undefined, { ip });
   }
   /** Whether the agency has set up emergency access and created the account, and how long it may stay on. Same readers as the request list. */

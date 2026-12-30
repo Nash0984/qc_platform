@@ -1,174 +1,4 @@
 {
-  "portal/app.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/components/app/auth.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/components/app/case_chat_facts.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/components/app/documents/document_upload.tsx": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    }
-  },
-  "portal/components/app/error_rate_forecast.tsx": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
-  "portal/components/app/form.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/components/app/help_drawer.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
-  "portal/components/app/manual_setup.tsx": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    }
-  },
-  "portal/components/app/month_field.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/components/pdf_viewer.tsx": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    }
-  },
-  "portal/components/ui/toggle_group.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
-  "portal/lib/api.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
-  "portal/lib/hooks.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/pages/board.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/pages/call_center.tsx": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
-  "portal/pages/case_page.tsx": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 1
-    }
-  },
-  "portal/pages/configuration.tsx": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    }
-  },
-  "portal/pages/corrective_actions.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/pages/document_checks.tsx": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    }
-  },
-  "portal/pages/eligibility_system.tsx": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    }
-  },
-  "portal/pages/hearings.tsx": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    }
-  },
-  "portal/pages/manage.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/pages/manual.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/pages/notifications.tsx": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 2
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "portal/pages/rules/change_form.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
-  "portal/pages/rules/change_review.tsx": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "scripts/backfill_snippet_hashes.ts": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 7
-    }
-  },
-  "scripts/check_copy.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "server/app.ts": {
     "@typescript-eslint/require-await": {
       "count": 1
@@ -176,14 +6,6 @@
   },
   "server/auth/break_glass.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
-  "server/auth/provisioning.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     }
   },
@@ -320,11 +142,6 @@
       "count": 1
     }
   },
-  "server/domain/hearings.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "server/domain/identity.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -378,16 +195,8 @@
       "count": 1
     }
   },
-  "server/domain/notify/service.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 2
-    }
-  },
   "server/domain/official_rates.ts": {
     "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     }
   },
@@ -408,9 +217,6 @@
   },
   "server/domain/policy_chat/service.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    },
-    "@typescript-eslint/prefer-optional-chain": {
       "count": 2
     }
   },
@@ -433,9 +239,6 @@
       "count": 1
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     }
   },
@@ -514,9 +317,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
     }
   },
   "server/domain/validation.ts": {
@@ -536,11 +336,6 @@
   },
   "server/iee/readers.ts": {
     "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    }
-  },
-  "server/iee/saved_extracts.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     }
   },
@@ -567,20 +362,12 @@
       "count": 1
     }
   },
-  "server/policy/permissions.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "server/routes/account_watch.ts": {
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
   },
   "server/routes/auth_routes.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 2
-    },
     "@typescript-eslint/require-await": {
       "count": 3
     }
@@ -601,9 +388,6 @@
     }
   },
   "server/routes/gate.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
       "count": 1
     }
@@ -678,16 +462,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 2
-    }
-  },
-  "server/rules/ruleset.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
-  "server/rules/smt.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
     }
   },
   "server/rules/sources.ts": {

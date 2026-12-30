@@ -77,7 +77,7 @@ export function renderControlMap(): string {
       ([k, v]) => `| ${STATUS_WORDS[k] ?? k} | ${v} | ${count(k)} |`,
     ),
     "",
-    'In the evidence column, "code" is a source file, "test" is an automated test, "page" is a page in `docs/`, and "operations record" is a kind of record the platform keeps for the security review.',
+    'In the evidence column, "code" is a source file, "test" is an automated test, and "page" is a `docs/` page. An "operations record" is a record kept for security review.',
     "",
   ];
   for (const fam of [...new Set(controls.map((c) => c.family))]) {

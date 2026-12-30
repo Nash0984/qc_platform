@@ -8,7 +8,7 @@
  * Data handled: captured schema/table/column metadata and source hashes only; no database contents are shown.
  * Access: receives the capture through the protected Rules inventory response.
  */
-import { Empty, Stat } from "@/components/app/bits";
+import { Banner, Empty, Stat } from "@/components/app/bits";
 import type { Inventory } from "./source_inventory_types";
 
 const format = (value: number) => value.toLocaleString();
@@ -89,24 +89,23 @@ export function HistoricalDatabaseSchema({
       ) : (
         <div className="space-y-4">
           {!capture.matchesSourceBytes && (
-            <div
-              role="status"
-              className="border-l-4 border-warn bg-warn-soft p-3 text-sm"
-            >
-              <strong>Source-byte freshness warning:</strong> the historical
-              capture SHA does not match the available source bytes. Treat this
-              as stale or unmatched metadata, not a current database
-              observation.
+            <div role="status">
+              <Banner tone="warn" slim className="mb-0">
+                <strong>Source-byte freshness warning:</strong> the historical
+                capture SHA does not match the available source bytes. Treat
+                this as stale or unmatched metadata, not a current database
+                observation.
+              </Banner>
             </div>
           )}
           {capture.matchesSourceBytes && (
-            <p
-              role="status"
-              className="border-l-4 border-ok bg-ok-soft p-3 text-sm"
-            >
-              The capture SHA matches the inventoried source file. This verifies
-              source-file identity only, not freshness of any database.
-            </p>
+            <div role="status">
+              <Banner tone="ok" slim className="mb-0">
+                The capture SHA matches the inventoried source file. This
+                verifies source-file identity only, not freshness of any
+                database.
+              </Banner>
+            </div>
           )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

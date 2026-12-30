@@ -16,7 +16,7 @@ Not built: a check against a live Okta organization. The steps below follow the 
 
 ## Plan for two Okta apps
 
-Okta does not support SCIM provisioning on a custom OIDC app integration (Okta Support, "Configure SCIM for a Custom Okta OIDC App Integration", July 3, 2026). You create two app integrations in Okta:
+Okta does not support SCIM provisioning on custom OIDC apps (Okta Support, "Configure SCIM for a Custom Okta OIDC App Integration", July 3, 2026). You create two app integrations in Okta:
 
 | App                  | Type                       | Job                                      | Platform setting      |
 | -------------------- | -------------------------- | ---------------------------------------- | --------------------- |

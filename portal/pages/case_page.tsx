@@ -41,6 +41,7 @@ import {
   fmtM,
   marks,
   saveFile,
+  errText,
   cite,
   type ApiError,
   pageTitle,
@@ -432,7 +433,7 @@ export default function CasePage({
               variant="outline"
               onClick={safely(() =>
                 saveFile(`/api/cases/${id}/file.pdf`, "case-file.pdf").catch(
-                  (e) => toast.error(e.message),
+                  (e: unknown) => toast.error(errText(e)),
                 ),
               )}
             >

@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { format, resolveConfig } from "prettier";
 import ts from "typescript";
 import { runGuard } from "./ratchet.js";
+import { comparePaths } from "../server/reference_data_storage/reference_manifest.js";
 import {
   MAX_SENTENCE_WORDS,
   sentences,
@@ -140,7 +141,7 @@ function walk(root: string, dir: string, keep: (name: string) => boolean) {
     }
   };
   visit(dir);
-  return out.sort((a, b) => a.localeCompare(b));
+  return out.sort(comparePaths);
 }
 
 /** True for a string written as a JSX child, such as <p>{'Text.'}</p>. `readChildren` reads it with the text around it, so the generic string check skips it. */

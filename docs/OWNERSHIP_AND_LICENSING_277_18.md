@@ -82,7 +82,7 @@ B. Configuration. The jurisdiction owns the configuration it creates. This inclu
 
 C. Product license. The vendor keeps ownership of the product. The jurisdiction receives a non-exclusive license to use it for as long as the contract runs. This includes use by its contractors for the jurisdiction's SNAP work.
 
-D. Developed software. Software, modifications and documentation designed, developed or installed with federal funds under this contract, apart from the product, belong to the jurisdiction. The jurisdiction and the vendor acknowledge that FNS keeps a royalty-free, nonexclusive and irrevocable license to reproduce, publish or otherwise use that software, and to authorize others to use it for federal government purposes (7 CFR 277.18(l)(1)).
+D. Developed software. Software, modifications and documentation designed, developed or installed with federal funds under this contract, apart from the product, belong to the jurisdiction. FNS keeps a royalty-free, nonexclusive, irrevocable license to reproduce, publish, or use that software. FNS may also authorize others to use it for federal purposes (7 CFR 277.18(l)(1)).
 
 E. Commercial software representation. The vendor represents that the product is ready-made and offered to the general public at published prices. It also represents that the vendor is not the sole party able to implement or integrate it. This clause is true only after the actions below are done.
 

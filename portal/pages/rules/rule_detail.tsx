@@ -186,14 +186,16 @@ function Version({
         </div>
       )}
       {v.problems.length > 0 && (
-        <ul
-          className="mt-3 list-disc space-y-0.5 rounded-sm bg-bad-soft p-2 pl-6 text-sm text-bad"
-          aria-label="Problems with this rule"
-        >
-          {v.problems.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
+        <Banner tone="bad" slim className="mt-3 mb-0">
+          <ul
+            className="list-disc space-y-0.5 pl-5 text-sm"
+            aria-label="Problems with this rule"
+          >
+            {v.problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </Banner>
       )}
     </section>
   );
@@ -220,10 +222,10 @@ export function RuleDetail({
             {data?.versions?.[0]?.title ?? "Rule"}
           </SheetTitle>
           <SheetDescription>
-            Every version of this rule. When several apply on a date, the one
-            from the nearest jurisdiction is used: a city before the
-            jurisdiction that holds it, and any jurisdiction before Federal.
-            Within one jurisdiction the latest start date wins.
+            Every version of this rule. When several apply on a date, the
+            nearest jurisdiction wins. A city comes before its parent
+            jurisdiction, and any jurisdiction comes before Federal. Within one
+            jurisdiction the latest start date wins.
           </SheetDescription>
           {id && (
             <p className="text-sm text-muted-foreground">

@@ -62,13 +62,17 @@ async function fetchPdf(url: string, signal: AbortSignal): Promise<Blob> {
     signal,
   });
   if (res.ok) return res.blob();
-  const body: { message?: string; error?: string } | null = await res
-    .json()
-    .catch(() => null);
+  const raw: unknown = await res.json().catch(() => null);
+  const body =
+    typeof raw === "object" && raw !== null
+      ? (raw as { message?: unknown; error?: unknown })
+      : null;
   throw new ApiError(
-    body?.message ?? "The letter could not be shown. Try again.",
+    typeof body?.message === "string"
+      ? body.message
+      : "The letter could not be shown. Try again.",
     res.status,
-    body?.error,
+    typeof body?.error === "string" ? body.error : undefined,
   );
 }
 

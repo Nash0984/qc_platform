@@ -37,7 +37,8 @@ import { RadioGroup } from "@/components/ui/radio_group";
 import { cn } from "@/lib/utils";
 
 const err = (e: unknown) => toast.error((e as Error).message);
-const d10 = (v: unknown) => (v ? fmtD(String(v).slice(0, 10)) : "");
+const d10 = (v: unknown) =>
+  typeof v === "string" && v ? fmtD(v.slice(0, 10)) : "";
 const KIND: Record<string, string> = {
   adverse_action: "Notice of change to benefits",
   interview_request: "Interview request",

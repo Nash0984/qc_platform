@@ -133,16 +133,17 @@ function RouteNotice({
           ? "Your account is not allowed to open this page. Your access has not changed. Contact your agency administrator if you think you need access."
           : "We could not find a page at this address. Check the link or return to Home."}
       </p>
-      <a
-        className="usa-button"
-        href="#/"
-        onClick={(event) => {
-          event.preventDefault();
-          go("/");
-        }}
-      >
-        Return to Home
-      </a>
+      <Button asChild>
+        <a
+          href="#/"
+          onClick={(event) => {
+            event.preventDefault();
+            go("/");
+          }}
+        >
+          Return to Home
+        </a>
+      </Button>
     </section>
   );
 }
@@ -268,7 +269,7 @@ export default function App() {
     const h1 = document.querySelector("#main h1")?.textContent?.trim();
     // Before the heading renders, the menu label from the page registry names the tab, never the route key.
     const menu = S.me?.pages?.find((p) => p.key === (k ?? ""))?.label;
-    document.title = pageTitle(h1 || menu);
+    document.title = pageTitle(h1?.length ? h1 : menu);
     document.getElementById("main")?.focus();
   }, [route, brandVersion, ready]);
   if (!ready) return <Loading />;

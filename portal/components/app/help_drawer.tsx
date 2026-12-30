@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from "react";
 import { LifeBuoy, Mail, MessageSquare, Phone } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -40,14 +41,15 @@ export const openHelp = () => window.dispatchEvent(new Event(EVENT));
 /** A button that opens the help panel. */
 export function HelpButton({ className }: { className?: string }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       onClick={openHelp}
-      className={className ?? "usa-button usa-button--unstyled"}
+      className={className}
     >
       <LifeBuoy className="mr-1 inline h-4 w-4" aria-hidden="true" />
       Help and contacts
-    </button>
+    </Button>
   );
 }
 
@@ -76,14 +78,15 @@ export function HelpDrawer() {
         {data && (
           <div className="mt-4 flex flex-col gap-6 text-sm">
             {data.policyChat && (
-              <a
-                href="#/manual"
-                onClick={() => setOpen(false)}
-                className="usa-button margin-0 flex items-center justify-center gap-2"
+              <Button
+                asChild
+                className="margin-0 flex items-center justify-center"
               >
-                <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                Ask Policy chat
-              </a>
+                <a href="#/manual" onClick={() => setOpen(false)}>
+                  <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                  Ask Policy chat
+                </a>
+              </Button>
             )}
             <section aria-labelledby="help-contacts">
               <h3 id="help-contacts" className="mb-2 font-bold">
@@ -151,9 +154,9 @@ export function HelpDrawer() {
                 </ul>
               </section>
             )}
-            {(b?.languageAccessNotice ||
-              b?.accessibilityUrl ||
-              b?.privacyUrl) && (
+            {(Boolean(b?.languageAccessNotice) ||
+              Boolean(b?.accessibilityUrl) ||
+              Boolean(b?.privacyUrl)) && (
               <section aria-labelledby="help-more" className="border-t pt-4">
                 <h3 id="help-more" className="sr-only">
                   More help

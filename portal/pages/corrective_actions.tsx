@@ -25,6 +25,7 @@ import {
 } from "@/components/app/form";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   PageHead,
   Panel,
@@ -286,14 +287,20 @@ export default function CorrectiveActions() {
               error={chk.err("review")}
             />
             <div>
-              <label className="flex items-center gap-2 text-sm font-medium">
+              <div className="flex items-center gap-2">
                 <Checkbox
+                  id="snap-payment-plan-check"
                   aria-describedby="snap-payment-plan-hint"
                   checked={f.trackSnapPayment}
                   onCheckedChange={(v) => setF({ ...f, trackSnapPayment: v })}
                 />
-                Verify a SNAP payment correction or recovery
-              </label>
+                <Label
+                  htmlFor="snap-payment-plan-check"
+                  className="text-sm font-medium"
+                >
+                  Verify a SNAP payment correction or recovery
+                </Label>
+              </div>
               <p
                 id="snap-payment-plan-hint"
                 className="text-sm text-muted-foreground"
@@ -489,7 +496,9 @@ export default function CorrectiveActions() {
                   </TableCell>
                   <TableCell>{p.office}</TableCell>
                   <TableCell>{elName(p.element)}</TableCell>
-                  <TableCell>{p.owner || "No owner named"}</TableCell>
+                  <TableCell>
+                    {p.owner?.length ? p.owner : "No owner named"}
+                  </TableCell>
                   <TableCell>
                     {p.due ? fmtD(p.due) : ""}{" "}
                     {p.flag === "overdue" && (
@@ -764,7 +773,7 @@ function MovePlan({
                   error={chk.err("claimReference")}
                 />
                 <div>
-                  <label className="flex items-center gap-2 text-sm font-medium">
+                  <div className="flex items-center gap-2">
                     <Checkbox
                       id={chk.id("posted")}
                       checked={posted}
@@ -776,8 +785,13 @@ function MovePlan({
                           : undefined
                       }
                     />
-                    I verified that the agency posted this recovery
-                  </label>
+                    <Label
+                      htmlFor={chk.id("posted")}
+                      className="text-sm font-medium"
+                    >
+                      I verified that the agency posted this recovery
+                    </Label>
+                  </div>
                   {chk.err("posted") && (
                     <p
                       id={`${chk.id("posted")}-error`}

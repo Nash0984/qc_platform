@@ -171,7 +171,7 @@ export class QaFlagService {
       "SELECT id, extract_id, n_items FROM qa_flag_lists WHERE agency_id=$1 AND list_date=$2",
       [this.cfg.agencyId, today],
     );
-    if (had && had.extract_id === ex.id)
+    if (had?.extract_id === ex.id)
       return { listId: had.id, items: had.n_items, created: false };
     const rules = await q<{
       name: string;

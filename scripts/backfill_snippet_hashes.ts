@@ -18,12 +18,28 @@ const write = process.argv.includes("--write"); // without it, only report what 
 let added = 0;
 for (const f of readdirSync(dir).filter((n) => n.endsWith(".json"))) {
   const path = join(dir, f);
-  const doc = JSON.parse(readFileSync(path, "utf8"));
+  const doc: unknown = JSON.parse(readFileSync(path, "utf8"));
+  if (typeof doc !== "object" || doc === null) continue;
+  const rules = (doc as { rules?: unknown }).rules;
+  if (!Array.isArray(rules)) continue;
   let touched = false;
-  for (const r of doc.rules ?? []) {
-    const s = r.source;
-    if (s && s.tier <= 1 && s.snippet && !s.snippetHash) {
-      s.snippetHash = hashSnippet(s.snippet);
+  for (const r of rules) {
+    if (typeof r !== "object" || r === null) continue;
+    const s = (r as { source?: unknown }).source;
+    if (typeof s !== "object" || s === null) continue;
+    const src = s as {
+      tier?: unknown;
+      snippet?: unknown;
+      snippetHash?: unknown;
+    };
+    if (
+      typeof src.tier === "number" &&
+      src.tier <= 1 &&
+      typeof src.snippet === "string" &&
+      src.snippet.length > 0 &&
+      !src.snippetHash
+    ) {
+      src.snippetHash = hashSnippet(src.snippet);
       added++;
       touched = true;
     }

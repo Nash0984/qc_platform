@@ -123,7 +123,7 @@ export class IeeExtractStore {
         this.cfg,
         this.audit,
       ).active(input.mapping.state.toUpperCase());
-      if (!active || active.sha256 !== mappingSha(input.mapping))
+      if (active?.sha256 !== mappingSha(input.mapping))
         return this.deny(
           p,
           "iee.load",

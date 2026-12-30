@@ -165,12 +165,11 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
       return await fn();
     } catch (e) {
       if ((e as ApiError).code !== "step_up_required") throw e;
-      if (!waiting.current)
-        waiting.current = new Promise<void>((resolve, reject) =>
-          setPending({ resolve, reject }),
-        ).finally(() => {
-          waiting.current = null;
-        });
+      waiting.current ??= new Promise<void>((resolve, reject) =>
+        setPending({ resolve, reject }),
+      ).finally(() => {
+        waiting.current = null;
+      });
       await waiting.current;
       return fn();
     }

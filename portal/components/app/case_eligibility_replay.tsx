@@ -16,6 +16,13 @@ import { Banner, ErrorBox, Loading, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ProgramRuleFacts } from "./program_rule_facts";
 
 interface RecordSummary {
@@ -281,24 +288,27 @@ export function CaseEligibilityReplay({
               <Label htmlFor="eligibility-replay">
                 Replay a saved calculation
               </Label>
-              <select
-                id="eligibility-replay"
-                className="ml-2 max-w-full rounded border p-1"
-                value={selected}
-                onChange={(e) => setSelected(e.target.value)}
-              >
-                <option value="">Choose a calculation</option>
-                {list.data.records.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {fmtDateTime(r.at)} · version {r.caseVersion} ·{" "}
-                    {r.eligible === null
-                      ? "individual rule checks"
-                      : r.eligible
-                        ? "meets evaluated requirements"
-                        : "does not meet evaluated requirements"}
-                  </option>
-                ))}
-              </select>
+              <Select value={selected} onValueChange={setSelected}>
+                <SelectTrigger
+                  id="eligibility-replay"
+                  className="ml-2 max-w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Choose a calculation</SelectItem>
+                  {list.data.records.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {fmtDateTime(r.at)} · version {r.caseVersion} ·{" "}
+                      {r.eligible === null
+                        ? "individual rule checks"
+                        : r.eligible
+                          ? "meets evaluated requirements"
+                          : "does not meet evaluated requirements"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           ) : (
             <p>No advisory calculation has been saved for this case.</p>

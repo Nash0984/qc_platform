@@ -292,9 +292,9 @@ function Status({ onRecord }: { onRecord?: () => void }) {
                           : show(v)}
                       {s === "missing" && onRecord && (
                         <div>
-                          <button
+                          <Button
                             type="button"
-                            className="usa-button usa-button--unstyled"
+                            variant="ghost"
                             onClick={onRecord}
                           >
                             Record a check
@@ -302,7 +302,7 @@ function Status({ onRecord }: { onRecord?: () => void }) {
                               {" "}
                               for {STATUS[k] ?? k}
                             </span>
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </TableCell>

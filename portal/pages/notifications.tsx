@@ -52,7 +52,12 @@ export interface Note {
 const key = () => `read:${S.me?.user?.id}`;
 const readSet = (): Set<string> => {
   try {
-    return new Set(JSON.parse(localStorage.getItem(key()) || "[]"));
+    const raw: unknown = JSON.parse(localStorage.getItem(key()) ?? "[]");
+    return new Set(
+      Array.isArray(raw)
+        ? raw.filter((item): item is string => typeof item === "string")
+        : [],
+    );
   } catch {
     return new Set();
   }
@@ -239,7 +244,11 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
   useEffect(() => {
     loadNotes()
       .then(setNotes)
-      .catch((e) => setLoadErr(e));
+      .catch((e: unknown) =>
+        setLoadErr(
+          e instanceof Error ? e : new Error("Could not load notifications."),
+        ),
+      );
   }, []);
   const mark = (ids: string[]) => {
     const r = new Set(read);

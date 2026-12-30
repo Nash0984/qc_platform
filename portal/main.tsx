@@ -13,6 +13,7 @@ import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { PUBLIC_POLICY_GLOSSARY_PATH } from "../shared/public_policy_glossary.js";
 import { ErrorBoundary } from "./components/app/error_boundary";
+import { Button } from "./components/ui/button";
 import "./uswds.scss";
 import "./index.css";
 import { loadDesignSystem } from "./design-systems/apply";
@@ -36,13 +37,9 @@ function renderApp() {
           <main className="usa-prose mx-auto max-w-3xl px-5 py-8">
             <h1>This page could not be loaded</h1>
             <p>Reload the page to try again.</p>
-            <button
-              type="button"
-              className="usa-button"
-              onClick={() => location.reload()}
-            >
+            <Button type="button" onClick={() => location.reload()}>
               Reload the page
-            </button>
+            </Button>
           </main>
         }
       >

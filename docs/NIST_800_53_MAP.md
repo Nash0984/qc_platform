@@ -10,7 +10,7 @@ This page is generated. Do not edit it by hand. To change it, edit `settings/com
 
 Baseline: NIST SP 800-53 Rev. 5, moderate. We checked it on October 23, 2026 against the [NIST publication page](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final). It lists Revision 5, release 5.2.0 (August 27, 2025) as the latest.
 
-Controls the product itself addresses or inherits. This is not the full baseline: controls that are only organizational (policy, personnel, facilities) are listed where the product supplies evidence or the jurisdiction must supply it.
+Controls the product itself addresses or inherits. This is not the full baseline. Controls that are only organizational (policy, personnel, facilities) appear where the product or jurisdiction supplies evidence.
 
 The map lists 54 controls.
 
@@ -22,7 +22,7 @@ The map lists 54 controls.
 | Organizational | the jurisdiction's own process | 1 |
 | Not built | nothing built | 1 |
 
-In the evidence column, "code" is a source file, "test" is an automated test, "page" is a page in `docs/`, and "operations record" is a kind of record the platform keeps for the security review.
+In the evidence column, "code" is a source file, "test" is an automated test, and "page" is a `docs/` page. An "operations record" is a record kept for security review.
 
 ## AC: Access control
 

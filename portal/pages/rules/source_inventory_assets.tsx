@@ -10,6 +10,15 @@
  */
 import { useMemo, useState } from "react";
 import { Chip, Empty } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { HistoricalDatabaseSchema } from "./source_inventory_database_schema";
 import { InventoryTerm } from "./source_inventory_glossary";
 import { SourceInventoryAssetDetail } from "./source_inventory_asset_detail";
@@ -51,22 +60,22 @@ function PageControls({
         Showing {first}–{last} of {total.toLocaleString()}
       </p>
       <div className="flex gap-2">
-        <button
+        <Button
           type="button"
-          className="usa-button usa-button--outline"
+          variant="outline"
           disabled={page === 0}
           onClick={() => onPage(Math.max(0, page - 1))}
         >
           Previous
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="usa-button usa-button--outline"
+          variant="outline"
           disabled={page + 1 >= pages}
           onClick={() => onPage(Math.min(pages - 1, page + 1))}
         >
           Next
-        </button>
+        </Button>
       </div>
     </nav>
   );
@@ -231,9 +240,9 @@ function SourceInventoryAssetsContent({
           <p className="mt-1 text-sm text-muted-foreground">
             Conservative aliases group obvious jurisdiction-prefixed labels;
             original source labels remain attached to every occurrence.
-            Unresolved labels stay visible. Payload hashes are not a count of
-            unique legal rules, and an exact match to an installed record does
-            not prove it is active or exercised by tests.
+            Unresolved labels stay visible. Payload hashes do not count unique
+            legal rules. An exact match to an installed record does not prove it
+            is active or tested.
           </p>
         </div>
         {canonicalRows.length ? (
@@ -399,30 +408,30 @@ function SourceInventoryAssetsContent({
             )}
           </p>
         </div>
-        <label
-          className="block space-y-1 text-sm font-medium"
-          htmlFor="supplement-kind"
-        >
-          <span>Supplemental asset type</span>
-          <select
-            id="supplement-kind"
+        <div className="space-y-1">
+          <Label htmlFor="supplement-kind">Supplemental asset type</Label>
+          <Select
             value={supplementKind}
-            className="block min-h-11 w-full rounded border bg-background px-3 py-2 text-base sm:max-w-sm"
-            onChange={(event) => {
-              setSupplementKind(event.target.value);
+            onValueChange={(next) => {
+              setSupplementKind(next);
               setSupplementPage(0);
             }}
           >
-            <option value="all">All asset types</option>
-            {Object.keys(data.supplemental.byKind)
-              .sort((a, b) => a.localeCompare(b))
-              .map((kind) => (
-                <option key={kind} value={kind}>
-                  {readable(kind)}
-                </option>
-              ))}
-          </select>
-        </label>
+            <SelectTrigger id="supplement-kind" className="sm:max-w-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All asset types</SelectItem>
+              {Object.keys(data.supplemental.byKind)
+                .sort((a, b) => a.localeCompare(b))
+                .map((kind) => (
+                  <SelectItem key={kind} value={kind}>
+                    {readable(kind)}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
         {supplementRows.length ? (
           <ul className="space-y-3">
             {supplementRows.map((item) => (

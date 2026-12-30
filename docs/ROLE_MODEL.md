@@ -80,7 +80,7 @@ What the flags mean:
 | `qa_contractor`        | `assurance:read`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `qa_vendor`            | `audit:work:assigned`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
-Corrective action is work (`ca:read`, `ca:write`), not a role. The shared file gives `ca:write` to `policy_staff` and `qc_director`, so a plan written by one policy staff member can be approved by the State QC director (nobody approves a plan they wrote, returned to draft or submitted, because those moves can change its due date and owner). Owner decision 2026-11-09, after an in-use walkthrough found that an agency with one policy staff member could never get a plan approved.
+Corrective action is work (`ca:read`, `ca:write`), not a role. The shared file gives `ca:write` to `policy_staff` and `qc_director`. That lets the State QC director approve a plan written by one policy staff member. Nobody approves a plan they wrote, returned to draft, or submitted, because those moves change its due date and owner. Owner decision 2026-11-09, after an in-use walkthrough found that an agency with one policy staff member could never get a plan approved.
 
 The permission `case:read:transmitted` is held by no role in the shared file. A jurisdiction can add it through an access change (see "Changing who sees what"). It lets a `postTransmissionOnly` role read a case after transmission, never change it. For `county_staff` it covers the person's own office only. No other role may hold it.
 
@@ -96,7 +96,7 @@ Read the file for the full list. The test is `test/policy.test.ts`.
 
 ### Separation of duties
 
-`separationOfDuties` in `settings/policy/base.json` lists eight rules, SOD-1 to SOD-8. For example, a supervisor cannot clear a case they reviewed (SOD-1) or reopen it (SOD-8), and the person who proposes a policy parameter change cannot decide it (SOD-4). The gates that need a second-step check (`stepUp`) are in `humanGates`.
+`separationOfDuties` in `settings/policy/base.json` lists eight rules, SOD-1 to SOD-8. A supervisor cannot clear a case they reviewed (SOD-1) or reopen it (SOD-8). The person who proposes a policy parameter change cannot decide it (SOD-4). The gates that need a second-step check (`stepUp`) are in `humanGates`.
 
 ### Break-glass approval
 
@@ -179,7 +179,7 @@ The four roles that set a menu:
 
 ### Reviewer (`qc_reviewer`)
 
-- **Start page.** "Your next step", then "My cases": the reviewer's own open cases, earliest due date first, 10 at most with a "more cases not shown" line, three counts (open, due soon, late), and a "Returned" chip with the supervisor's comment on a returned case.
+- **Start page.** "Your next step", then "My cases". It shows the reviewer's own open cases, earliest due date first, up to 10 with a "more cases not shown" line. It also shows three counts (open, due soon, late) and a "Returned" chip with the supervisor's comment on a returned case.
 - **Reads.** `GET /api/cases` (`case:read:assigned`), `GET /api/my-tasks` (`case:work:assigned`), `GET /api/how-it-works` (any signed-in user). With the permission only: `GET /api/hitl` (`case:clear`) and `GET /api/rule-changes?status=proposed` (`config:read` or `param:propose`). A reviewer holds neither by default.
 - **Code.** `portal/components/app/start/reviewer_start.tsx`, `portal/components/app/start/case_row.tsx`, `portal/lib/reviewer_start.ts`.
 - **Tests.** `test/reviewer_start.test.ts`; in the browser `test/start_reviewer_ui.browser.ts` (`npm run test:reviewer-ui`).
@@ -192,7 +192,7 @@ The four roles that set a menu:
 
 ### Manager (`qc_supervisor`)
 
-- **Start page.** "Your next step", then "Unit work": the unit's open cases in the groups "Unassigned", "Assigned" and "Returned", earliest due date first, 5 per group with a "more cases not shown" line, and three counts (open, due soon, late). The open count equals the three groups plus the cases at supervisory review. Then, with `case:clear`, "Waiting for supervisory review".
+- **Start page.** "Your next step", then "Unit work". It groups the unit's open cases into "Unassigned", "Assigned", and "Returned", earliest due date first. Each group shows up to 5 with a "more cases not shown" line, plus three counts (open, due soon, late). The open count equals the three groups plus the cases at supervisory review. Then, with `case:clear`, "Waiting for supervisory review".
 - **Shared pool.** "Unassigned" is the pool of cases with no reviewer. `case:read:unit` includes that pool (`server/policy/permissions.ts`), so every supervisor sees the same unassigned cases. A case with no reviewer shows no stage name.
 - **Reads.** `GET /api/cases` (`case:read:unit`), `GET /api/how-it-works`. With the permission only: `GET /api/hitl` (`case:clear`) and `GET /api/rule-changes?status=proposed` (`config:read` or `param:propose`). A supervisor holds `case:clear` by default, but not `config:read` or `param:propose`. The server limits the list to the unit; the case summary has no unit field, so the page cannot filter by unit itself.
 - **Code.** `portal/components/app/start/manager_start.tsx`, `portal/components/app/start/case_row.tsx`, sorting in `portal/lib/manager_start.ts` (with `portal/lib/reviewer_start.ts`).
@@ -208,7 +208,7 @@ The four roles that set a menu:
 
 ### Director (`qc_director`)
 
-- **Start page.** In this order: "Your next step", "Payment error rate", "Error elements", "Corrective actions", "Federal upload file", the role duties, "More pages". The rate section has two numbers (the jurisdiction's own rate and the published rate), the chart "Finished reviews with an error, by month" with each month's range, and a forecast for next month. Each chart has a "Show as table" section with the same numbers.
+- **Start page.** In this order: "Your next step", "Payment error rate", "Error elements", "Corrective actions", "Federal upload file", the role duties, "More pages". The rate section shows the jurisdiction's own rate and the published rate. It also shows "Finished reviews with an error, by month" with each month's range, plus next month's forecast. Each chart has a "Show as table" section with the same numbers.
 - **Reads.** `GET /api/payment-error-rate`, `/api/reports/review-results`, `/api/reports/error-rate-forecast` and `/api/analytics` (the sections show with `analytics:read:state`), `/api/corrective-actions` (`ca:read`), `/api/transmittals` (`transmit:create`), `/api/cases` (any case read permission), `/api/rule-changes?status=proposed` (`config:read` or `param:propose`) and `/api/how-it-works`. The page asks `/api/payment-error-rate` for up to 3 earlier years when the year has no published rate.
 - **Code.** `portal/components/app/start/director_start.tsx`, `portal/lib/director_start.ts`, `portal/lib/rates.ts` (fiscal year and rate words), `portal/components/app/charts/` (plain SVG charts), `portal/components/app/error_rate_forecast.tsx`.
 - **Tests.** `test/director_start.test.ts`, `test/chart_colors.test.ts`; in the browser `test/start_director_ui.browser.ts` (`npm run test:director-ui`).
@@ -238,7 +238,7 @@ The four roles that set a menu:
 
 The other 14 roles in `settings/policy/base.json` set no `menu`: `software_owner`, `trainer`, `iee_supervisor`, `iee_worker`, `county_staff`, `call_center_staff`, `fna_reviewer`, `system_admin`, `security_auditor`, `scan_center_transfer`, `service_adapter`, `security_manager`, `qa_contractor` and `qa_vendor`. `/api/auth/me` returns `menu: null` for them. They get:
 
-- **The Home page** (`TodayHome` in `portal/pages/home.tsx`): "Your next step", the duties of their roles, case counts and the "Due next" list when they may read cases, the deadline panel when they hold a hearing or dispute permission, and the owner workspace for the software owner.
+- **The Home page** (`TodayHome` in `portal/pages/home.tsx`). It shows "Your next step" and role duties. With case read access it adds case counts and "Due next". Hearing or dispute permissions add the deadline panel. The software owner sees the owner workspace.
 - **"Your work areas"**, the list of every page they may open, grouped as in the page registry.
 - **The full side menu**, grouped as in the page registry, with no "More".
 

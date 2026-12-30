@@ -21,6 +21,13 @@ import {
 import { Field, PickField } from "@/components/app/form";
 import { Table } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useApi, useUrlParam } from "@/lib/hooks";
 import { has } from "@/lib/api";
 import { SourceInventory } from "./source_inventory";
@@ -329,20 +336,21 @@ export function CoverageTab() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Captured source program" className="w-full">
                   {(attrs) => (
-                    <select
-                      {...attrs}
-                      className="usa-select"
+                    <Select
                       value={selectedSourceProgram}
-                      onChange={(event) =>
-                        setSourceProgram(event.currentTarget.value)
-                      }
+                      onValueChange={setSourceProgram}
                     >
-                      {sourceCoverage.programs.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger {...attrs}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sourceCoverage.programs.map((item) => (
+                          <SelectItem key={item} value={item}>
+                            {item}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   )}
                 </Field>
                 <p className="self-end text-sm text-muted-foreground">

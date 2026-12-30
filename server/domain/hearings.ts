@@ -447,7 +447,7 @@ export class HearingService {
       new_date: Date | null;
       created_at: Date;
     }>(this.db, "SELECT * FROM hearing_continuances WHERE id=$1", [contId]);
-    if (!k || k.status !== "requested")
+    if (k?.status !== "requested")
       throw new DomainError(
         "not_found",
         "Open continuance request not found",

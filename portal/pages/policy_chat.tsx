@@ -18,6 +18,13 @@ import { PageHead, Banner, Chip, Loading } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -872,9 +879,9 @@ export default function PolicyChat({
             className="pc-composer sticky bottom-0 -mx-1 border-t px-1 pb-3 pt-3"
           >
             <div className="pc-composer-box">
-              <label htmlFor="chat-q" className="sr-only">
+              <Label htmlFor="chat-q" className="sr-only">
                 Your question
-              </label>
+              </Label>
               <div className="pc-composer-input-row">
                 <Textarea
                   id="chat-q"
@@ -950,26 +957,32 @@ export default function PolicyChat({
                   </summary>
                   <div className="pc-composer-context-body">
                     <div className="flex items-center gap-2 text-sm">
-                      <label
+                      <Label
                         htmlFor="chat-case"
                         className="text-muted-foreground"
                       >
                         About case
-                      </label>
-                      <select
-                        id="chat-case"
+                      </Label>
+                      <Select
                         value={caseId}
-                        onChange={(e) => setCaseId(e.target.value)}
+                        onValueChange={setCaseId}
                         disabled={!!threadId || off || busy || !!contextCaseId}
-                        className="pc-case-select w-full rounded-md border px-2 py-1 sm:max-w-48"
                       >
-                        <option value="">None</option>
-                        {caseList.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.reviewNo}
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger
+                          id="chat-case"
+                          className="pc-case-select mt-0 sm:max-w-48"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">None</SelectItem>
+                          {caseList.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.reviewNo}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     {!caseId && (
                       <div className="pc-date-control">

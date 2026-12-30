@@ -18,10 +18,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
-const controlClass =
-  "w-full rounded border border-input bg-background px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 const EMPTY: Fns245Report = {};
 const natureOptions = Object.assign(
   {},
@@ -106,19 +111,22 @@ export function Fns245ReportingForm({
                     : "Not recorded"}
                 </p>
               ) : spec.choices ? (
-                <select
-                  id={fieldId}
+                <Select
                   value={answers[key] ?? ""}
-                  className={controlClass}
-                  onChange={(e) => setField(key, e.target.value)}
+                  onValueChange={(next) => setField(key, next)}
                 >
-                  <option value="">Choose one</option>
-                  {Object.entries(spec.choices).map(([code, label]) => (
-                    <option key={code} value={code}>
-                      {code} · {label}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id={fieldId}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Choose one</SelectItem>
+                    {Object.entries(spec.choices).map(([code, label]) => (
+                      <SelectItem key={code} value={code}>
+                        {code} · {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               ) : spec.kind === "narrative" ? (
                 <Textarea
                   id={fieldId}
@@ -166,23 +174,26 @@ export function Fns245ReportingForm({
                     Variance {i + 1} element
                   </Label>
                   {editable ? (
-                    <select
-                      id={`${id}-element-${i}`}
-                      className={controlClass}
+                    <Select
                       value={row.element}
-                      onChange={(e) =>
-                        update({ ...row, element: e.target.value })
+                      onValueChange={(next) =>
+                        update({ ...row, element: next })
                       }
                     >
-                      <option value="">Choose an element</option>
-                      {Object.entries(FNS245_VARIANCES).map(
-                        ([code, { name }]) => (
-                          <option key={code} value={code}>
-                            {code} · {name}
-                          </option>
-                        ),
-                      )}
-                    </select>
+                      <SelectTrigger id={`${id}-element-${i}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">Choose an element</SelectItem>
+                        {Object.entries(FNS245_VARIANCES).map(
+                          ([code, { name }]) => (
+                            <SelectItem key={code} value={code}>
+                              {code} · {name}
+                            </SelectItem>
+                          ),
+                        )}
+                      </SelectContent>
+                    </Select>
                   ) : (
                     <p id={`${id}-element-${i}`}>
                       {row.element} · {FNS245_VARIANCES[row.element]?.name}
@@ -194,23 +205,24 @@ export function Fns245ReportingForm({
                     Variance {i + 1} nature
                   </Label>
                   {editable ? (
-                    <select
-                      id={`${id}-nature-${i}`}
-                      className={controlClass}
+                    <Select
                       value={row.nature}
-                      onChange={(e) =>
-                        update({ ...row, nature: e.target.value })
-                      }
+                      onValueChange={(next) => update({ ...row, nature: next })}
                     >
-                      <option value="">Choose a nature</option>
-                      {Object.entries(natures)
-                        .sort(([a], [b]) => a.localeCompare(b))
-                        .map(([code, label]) => (
-                          <option key={code} value={code}>
-                            {code} · {label}
-                          </option>
-                        ))}
-                    </select>
+                      <SelectTrigger id={`${id}-nature-${i}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">Choose a nature</SelectItem>
+                        {Object.entries(natures)
+                          .sort(([a], [b]) => a.localeCompare(b))
+                          .map(([code, label]) => (
+                            <SelectItem key={code} value={code}>
+                              {code} · {label}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
                   ) : (
                     <p id={`${id}-nature-${i}`}>
                       {row.nature} · {natures[row.nature]}

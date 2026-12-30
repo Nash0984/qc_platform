@@ -10,6 +10,15 @@
  * Access: none - presentation only.
  */
 import { useId, useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 const MONTHS = [
@@ -46,7 +55,7 @@ export function MonthField({
   className?: string;
 }) {
   const auto = useId();
-  const id = given || auto;
+  const id = given?.length ? given : auto;
   // Each part keeps what the person typed, so a half-typed year is not wiped; the page only gets a full month.
   const [y, setY] = useState(() =>
     /^\d{4}-\d{2}$/.test(value) ? value.slice(0, 4) : "",
@@ -82,31 +91,28 @@ export function MonthField({
       )}
       <div className="usa-memorable-date">
         <div className="usa-form-group usa-form-group--month usa-form-group--select">
-          <label className="usa-label" htmlFor={`${id}-m`}>
-            Month
-          </label>
-          <select
-            id={`${id}-m`}
-            className="usa-select"
-            aria-describedby={hint ? `${id}-h` : undefined}
-            value={m}
-            onChange={(e) => put(y, e.target.value)}
-          >
-            <option value="">- Choose a month -</option>
-            {MONTHS.map((n, i) => (
-              <option key={n} value={String(i + 1).padStart(2, "0")}>
-                {n}
-              </option>
-            ))}
-          </select>
+          <Label htmlFor={`${id}-m`}>Month</Label>
+          <Select value={m} onValueChange={(next) => put(y, next)}>
+            <SelectTrigger
+              id={`${id}-m`}
+              aria-describedby={hint ? `${id}-h` : undefined}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">- Choose a month -</SelectItem>
+              {MONTHS.map((n, i) => (
+                <SelectItem key={n} value={String(i + 1).padStart(2, "0")}>
+                  {n}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="usa-form-group usa-form-group--year">
-          <label className="usa-label" htmlFor={`${id}-y`}>
-            Year
-          </label>
-          <input
+          <Label htmlFor={`${id}-y`}>Year</Label>
+          <Input
             id={`${id}-y`}
-            className="usa-input"
             inputMode="numeric"
             maxLength={4}
             value={y}

@@ -5,7 +5,7 @@
     "checkedOn": "October 23, 2026",
     "source": "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final"
   },
-  "scope": "Controls the product itself addresses or inherits. This is not the full baseline: controls that are only organizational (policy, personnel, facilities) are listed where the product supplies evidence or the jurisdiction must supply it.",
+  "scope": "Controls the product itself addresses or inherits. This is not the full baseline. Controls that are only organizational (policy, personnel, facilities) appear where the product or jurisdiction supplies evidence.",
   "statuses": {
     "implemented": "built and covered by code and a test",
     "partial": "some of the control is built; the note says what is missing",

@@ -247,7 +247,7 @@ export class NotificationService {
       "SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel=$3",
       [this.cfg.agencyId, b.caseRef, b.channel],
     );
-    if (!pref || pref.consent !== "granted")
+    if (pref?.consent !== "granted")
       throw new DomainError(
         "NO_CONSENT",
         "The household has not agreed to messages on this channel. Record their agreement on the Contact permission tab in Letters first, or use another channel.",
@@ -534,7 +534,7 @@ export class NotificationService {
         "SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel=$3",
         [this.cfg.agencyId, m.case_ref, m.channel],
       );
-      if (!pref || pref.consent !== "granted") {
+      if (pref?.consent !== "granted") {
         const blocked = await this.db.query(
           "UPDATE notification_messages SET status='blocked', block_reason='no consent at send time' WHERE id=$1 AND status='scheduled' AND next_attempt_at=$2",
           [m.id, m.next_attempt_at],

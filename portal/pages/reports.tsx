@@ -254,12 +254,11 @@ function Monthly({ q }: { q: string }) {
     <Panel
       title="Review time and returns by month"
       actions={
-        <a
-          className="usa-button usa-button--outline"
-          href={`/api/reports/monthly?${q}&format=csv`}
-        >
-          Download spreadsheet (CSV)
-        </a>
+        <Button asChild variant="outline">
+          <a href={`/api/reports/monthly?${q}&format=csv`}>
+            Download spreadsheet (CSV)
+          </a>
+        </Button>
       }
     >
       {!data.months.length ? (

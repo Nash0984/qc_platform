@@ -31,9 +31,9 @@ An exact retry is safe. A different file must not replace an accepted
 original. An authorized staff member can add a uniquely named rescan and
 correct an item's page selection without re-entering receipt evidence. Do not
 resend a blocked scan as a workaround; resolve the refusal or scanner outage
-and use the authorized path. Whole-batch originals stay within the mailroom:
-the case receives only the reviewed page selection, under the mail item's
-document ID, with the original PDF and envelope evidence still traceable.
+and use the authorized path. Whole-batch originals stay within the mailroom.
+The case receives only the reviewed page selection under the mail item's
+document ID. The original PDF and envelope evidence stay traceable.
 
 ## Work the queue
 
@@ -60,8 +60,8 @@ document ID, with the original PDF and envelope evidence still traceable.
   requires the agency's applicable business calendar; no calendar is inferred.
   The rule applies seven calendar days to the confirmed filing date when the
   agency identifies expedited service. A documented failed prescreen followed
-  by later discovery can start the expedited delivery calculation at discovery,
-  but keeps the filing date and the delay to the first completed prescreen.
+  by later discovery can start the expedited calculation at discovery. It still
+  keeps the filing date and delay to the first completed prescreen.
   A carrier event, scan, or upload alone establishes neither filing nor late
   discovery. Mail can be marked SNAP, Medicaid or another program. Medicaid
   and other programs get no SNAP filing date or expedited timeline; their
@@ -78,9 +78,9 @@ document ID, with the original PDF and envelope evidence still traceable.
    **Withdraw wrong-case scan** and record why. Staff with read-only access
    see the resulting notice. It does not identify the destination household,
    show the scan, or disclose the correction reason.
-2. In the mailroom escalation queue, a supervisor who has access to the prior
-   case and may upload to the destination can inspect the withdrawn page
-   selection. Confirm it against the original and the correct case, then
+2. In the mailroom escalation queue, a supervisor needs access to the prior
+   case and upload rights to the destination. That supervisor inspects the
+   withdrawn page selection. Confirm it against the original and the correct case, then
    choose **Refile to verified case**. No file is uploaded again. The new
    case gets the same reviewed pages, receipt and screening history, but none
    of the wrong case's evidence decisions.
@@ -91,8 +91,8 @@ document ID, with the original PDF and envelope evidence still traceable.
 
 Pending corrections pause case-document disposal. Refiling carries forward
 the retention date and any hold. If the case copy was already disposed of,
-the supervisor can close the correction without refiling; the workflow does
-not reconstruct a disposed record from the preserved batch.
+the supervisor can close the correction without refiling. The workflow never
+reconstructs a disposed record from the preserved batch.
 
 ## References and verification
 
@@ -119,7 +119,7 @@ With isolated local ClamAV, set `QCP_MAILROOM_TEST_APPROVED_TLS_PORT` to the
 local TLS listener and use the test CA through `NODE_EXTRA_CA_CERTS` to
 include the real scanner test.
 For reading tests, install Tesseract 5 with `eng` and `spa` models and Poppler
-(`pdftoppm`) on the server `PATH`, then set `QCP_MAILROOM_TEST_OCR=1` for both
+(`pdftoppm`) on the server `PATH`. Then set `QCP_MAILROOM_TEST_OCR=1` for both
 the API and browser exercises. The development workflow includes both tools;
 without them, the product reports that local reading is unavailable and
 preserves the manual queue.

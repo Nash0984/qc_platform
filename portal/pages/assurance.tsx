@@ -19,6 +19,7 @@ import {
   Panel,
 } from "@/components/app/bits";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface Configuration {
@@ -205,12 +206,12 @@ function RuleSection() {
             title="Rule editions and source citations"
             hint={`${health.inForce} of ${health.total} recorded editions in force on ${fmtD(health.rulesInForceOn)}.`}
           >
-            <label
+            <Label
               htmlFor="assurance-rule-search"
               className="mb-1 block font-medium"
             >
               Filter by rule, program, jurisdiction or citation
-            </label>
+            </Label>
             <Input
               id="assurance-rule-search"
               type="search"

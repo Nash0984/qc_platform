@@ -569,7 +569,7 @@ export class PolicyChatService {
       "SELECT id, user_id, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2",
       [threadId, this.cfg.agencyId],
     );
-    if (!t || t.user_id !== p.id)
+    if (t?.user_id !== p.id)
       throw new DomainError("not_found", "Conversation not found", 404);
     if (t.case_id) await this.cases.requireCaseRead(p, t.case_id);
     const earlier = (
@@ -850,7 +850,7 @@ export class PolicyChatService {
       "SELECT id, asked_by, case_id FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2",
       [exchangeId, this.cfg.agencyId],
     );
-    if (p.kind !== "human" || !ex || ex.asked_by !== p.id)
+    if (p.kind !== "human" || ex?.asked_by !== p.id)
       throw new DomainError("not_found", "Answer not found", 404);
     if (ex.case_id) await this.cases.requireCaseRead(p, ex.case_id);
     const id = randomUUID();

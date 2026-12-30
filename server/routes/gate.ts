@@ -320,7 +320,7 @@ export async function installGate(
   });
 
   const need = (req: FastifyRequest) => {
-    if (!req.sess || req.sess.stage !== "full" || req.sess.recheckDue)
+    if (req.sess?.stage !== "full" || req.sess.recheckDue)
       throw new AuthError("unauthenticated", "Sign in required", 401);
     return req.sess;
   };

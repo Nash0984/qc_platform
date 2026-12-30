@@ -47,16 +47,16 @@ Sources fetched on the assessment date:
   all five numbers matched in extracted publication text, but neither a current
   plan nor its FNS approval was established.
 - Arizona DES's earlier [utility allowance publication](https://DBMEFAAPolicy.azdes.gov/FAA6/Utility_Allowance_Current_Amount.html)
-  returned only manual navigation in the page fetch, so the current rule
-  citations now use the official FAQ below instead.
+  returned only manual navigation when fetched. Current rule citations now use
+  the official FAQ below instead.
 - [Arizona DES Nutrition Assistance FAQ](https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked):
   its official page lists the five amounts and effective date directly. The
   household bands and telephone-only condition also match the rule scope.
 
 All 16 recorded amounts match primary-source text. The source checks and date
-are recorded on each rule. This confirms the cited figures, not every rule's
-current applicability: in particular, Kansas's figures cite an FY 2025 plan,
-and no later plan or its FNS approval was found.
+are recorded on each rule. This confirms the cited figures, not current
+applicability of every rule. Kansas's figures cite an FY 2025 plan, and no
+later plan or FNS approval was found.
 
 ## Upload scanner
 

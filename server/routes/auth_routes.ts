@@ -311,7 +311,7 @@ export function registerAuthRoutes(h: Hub): void {
   });
   app.post("/api/auth/notices/:id/read", async (req) => {
     const s = req.sess;
-    if (!s || s.stage !== "full")
+    if (s?.stage !== "full")
       throw new AuthError("unauthenticated", "Sign in first", 401);
     await auth.markNoticeRead(s.userId, (req.params as { id: string }).id);
     return { ok: true };
@@ -408,8 +408,7 @@ export function registerAuthRoutes(h: Hub): void {
     returnTo: (req.query as { return?: unknown } | undefined)?.return as
       string | undefined,
     sessionHash:
-      req.sess &&
-      req.sess.idpProvider === (req.params as { id: string }).id &&
+      req.sess?.idpProvider === (req.params as { id: string }).id &&
       req.sess.stage === "full"
         ? req.sess.idHash
         : undefined,

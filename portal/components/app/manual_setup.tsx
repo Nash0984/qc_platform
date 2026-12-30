@@ -85,7 +85,7 @@ function Profiles() {
           await api<{ id: string }>("PUT", "/api/manual/profiles", {
             id,
             name,
-            profile: JSON.parse(json),
+            profile: JSON.parse(json) as unknown,
           })
         ).id,
       );

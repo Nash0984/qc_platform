@@ -45,9 +45,12 @@ import { ChangeTest } from "./change_test";
 const show = (v: unknown) =>
   v === null || v === undefined
     ? "(none)"
-    : typeof v === "object"
-      ? JSON.stringify(v)
-      : String(v);
+    : typeof v === "string" ||
+        typeof v === "number" ||
+        typeof v === "boolean" ||
+        typeof v === "bigint"
+      ? String(v)
+      : JSON.stringify(v);
 
 /** One proposal: who asked for what and why, exactly what differs, current problems, and the decision controls. */
 export function ChangeReview({
@@ -394,7 +397,9 @@ export function ChangeReview({
                       />
                       <div className="flex flex-wrap gap-2">
                         <Button
-                          disabled={busy || c.stale || c.problems.length > 0}
+                          disabled={
+                            busy || Boolean(c.stale) || c.problems.length > 0
+                          }
                           onClick={safely(() => decide(true))}
                         >
                           Approve and apply

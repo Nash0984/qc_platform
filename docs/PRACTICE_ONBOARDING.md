@@ -67,9 +67,10 @@ env -u DATABASE_URL -u DATABASE_URL_DIRECT \
   node --import tsx --test test/practice_registration.test.ts
 ```
 
-The browser test signs up two visitors, confirms ownership through the isolated
-mailbox, signs in with passwords, enrolls real WebAuthn test credentials, saves
-and reopens work, completes the tour, and checks phone/tablet/desktop widths.
+The browser test signs up two visitors and confirms ownership through the isolated
+mailbox. It signs in with passwords, enrolls real WebAuthn test credentials,
+saves and reopens work, and completes the tour. It also checks phone, tablet,
+and desktop widths.
 It verifies denial of cross-visitor and agency access. The API tests additionally
 cover expiry, replay, cooldown, existing-account preservation, CSRF, stale
 updates, incomplete reviews and a mistaken software-owner grant.

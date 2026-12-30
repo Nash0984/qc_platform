@@ -214,7 +214,8 @@ export default function CaseChatFacts({
           {list.data.map((f) => (
             <li key={f.id} className="border-b pb-2">
               <b>
-                {about(f.factKey)?.label ?? (f.factKey || "Note")}
+                {about(f.factKey)?.label ??
+                  (f.factKey?.length ? f.factKey : "Note")}
                 {f.memberId ? ` (${f.memberId})` : ""}:
               </b>{" "}
               {shown(f)}{" "}

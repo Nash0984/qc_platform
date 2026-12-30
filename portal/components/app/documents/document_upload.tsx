@@ -28,7 +28,8 @@ const err = (e: unknown) => toast.error(errText(e));
 const b64 = (f: File) =>
   new Promise<string>((ok, no) => {
     const r = new FileReader();
-    r.onload = () => ok(String(r.result).split(",")[1] ?? "");
+    r.onload = () =>
+      ok(typeof r.result === "string" ? (r.result.split(",")[1] ?? "") : "");
     r.onerror = () =>
       no(r.error ?? new Error("The file could not be read. Choose it again."));
     r.readAsDataURL(f);

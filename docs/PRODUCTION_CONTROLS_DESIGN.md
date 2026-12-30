@@ -4,7 +4,7 @@ description: "How qc_platform meets its Phase 4 production controls: role grants
 
 # Designing the qc_platform production controls (Phase 4)
 
-Written November 7, 2026 with `engineering:system-design`, from main at 5e1eb87. Scope is Phase 4 in `analysis/qc_platform/MODERNIZATION_BRIEF.md`, with the November 6, 2026 additions. This is a design for review. No new file, table, setting or permission name below is approved yet; each one marked "name needed" goes to the owner, one at a time, before its unit starts.
+Written November 7, 2026 with `engineering:system-design`, from main at 5e1eb87. Scope is Phase 4 in `analysis/qc_platform/MODERNIZATION_BRIEF.md`, with the November 6, 2026 additions. This is a design for review. No new file, table, setting or permission name below is approved yet. Each one marked "name needed" goes to the owner before its unit starts.
 
 ## 1. Defining the requirements
 
@@ -83,8 +83,8 @@ Data flow for a security event: a service calls `audit.append()` inside its tran
 
 - Keep `audit_log` as the queue and read it from a cursor. A second in-memory copy is what loses events today.
 - Store the cursor (last sent audit id) in one small table. Name needed.
-- Each batch: at most 500 rows (setting), `AbortSignal.timeout` 10 s (setting), one flush at a time (a lease, the pattern already used in `server/domain/account_watch.ts`), and the audit id as the event id so the SIEM can drop repeats.
-- On failure: back off and retry (1 s, 2 s, 4 s, up to 5 min), log each failure, and raise an ops alert after 15 minutes behind (setting).
+- Each batch holds at most 500 rows (setting) with a 10 s `AbortSignal.timeout` (setting). A lease (as in `server/domain/account_watch.ts`) allows one flush at a time. Each event uses the audit id so the SIEM can drop repeats.
+- On failure, back off and retry (1 s, 2 s, 4 s, up to 5 min) and log each failure. Raise an ops alert after 15 minutes behind (setting).
 - On stop: one final flush with a time limit.
 - Trade-off: at-least-once delivery means the SIEM can see a repeat after a crash between "SIEM accepted" and "cursor saved". The event id makes repeats safe. Exactly-once would need a SIEM-side transaction, which no common SIEM offers.
 
