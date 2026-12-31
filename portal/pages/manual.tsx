@@ -684,7 +684,7 @@ function Book({
                 if (event.key === "Escape") setQuery("");
               }}
               placeholder="Search sections and rules"
-              className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+              className="float-none! min-h-11 min-w-0 flex-1 bg-transparent text-base outline-hidden! placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
               aria-describedby="manual-search-count"
             />
             {query && (

@@ -834,7 +834,7 @@ function WorkTab() {
             label="Run"
             value={id}
             onChange={setRunId}
-            className="max-w-md"
+            className="mb-4 max-w-md"
             options={runs.data.map((r) => ({
               value: r.id,
               label: `${fmtM(r.sampleMonth)} · run ${fmtD(r.createdAt)}`,
@@ -957,7 +957,7 @@ function WorkTab() {
                             })
                           }
                         />
-                        <div className="flex flex-wrap gap-2">
+                        <div className="mt-2 flex flex-wrap gap-2">
                           <Button
                             size="sm"
                             onClick={() => void decide(it, "reviewed_no_issue")}
@@ -1701,7 +1701,8 @@ function TrainingTab({
               : "Not enough reviews yet to train a list for all errors."}{" "}
             {readiness.data.totalEligibleCases} eligible closed reviews (
             {readiness.data.totalErrors} errors) across{" "}
-            {readiness.data.years.length} sample year(s);{" "}
+            {readiness.data.years.length} sample
+            {readiness.data.years.length === 1 ? " year" : " years"};{" "}
             {readiness.data.elementsWithKnownErrors} of{" "}
             {readiness.data.elementsTotal} FNS-380-1 elements have recorded
             errors.

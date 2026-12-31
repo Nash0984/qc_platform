@@ -273,18 +273,26 @@ Style: Line,Public Sans,70,&H002EBEFF,&H002EBEFF,&H00512E16,&H00512E16,0,0,0,0,1
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     why, gain = clip["why"], clip["gain"]
-    intro = why["seconds"] + CARD_LEAD + CARD_TAIL
-    outro = gain["seconds"] + CARD_LEAD + CARD_TAIL
+    # A silent clip is for people who already know why they are watching: no cards and no sound.
+    silent = clip.get("silent", False)
+    intro = 0 if silent else why["seconds"] + CARD_LEAD + CARD_TAIL
+    outro = 0 if silent else gain["seconds"] + CARD_LEAD + CARD_TAIL
     total = intro + duration + outro
-    events = [
-        *card_events(0, intro, clip["title"], why["text"]),
-        *card_events(intro + duration, total, "Done", gain["text"]),
-    ]
-    cues = [
-        "WEBVTT\n",
-        f"{vtt_time(CARD_LEAD)} --> {vtt_time(intro)}\n{why['text']}\n",
-    ]
-    transcript = [clip["title"], "", why["text"], ""]
+    events = (
+        []
+        if silent
+        else [
+            *card_events(0, intro, clip["title"], why["text"]),
+            *card_events(intro + duration, total, "Done", gain["text"]),
+        ]
+    )
+    cues = ["WEBVTT\n"]
+    transcript = [clip["title"], ""]
+    if not silent:
+        cues.append(
+            f"{vtt_time(CARD_LEAD)} --> {vtt_time(intro)}\n{why['text']}\n"
+        )
+        transcript.extend([why["text"], ""])
     for index, chapter in enumerate(chapters):
         start = chapter["at"]
         following = (
@@ -303,10 +311,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             f"{chapter['title']}\n{chapter['detail']}\n"
         )
         transcript.extend([chapter["title"], chapter["detail"], ""])
-    cues.append(
-        f"{vtt_time(intro + duration + CARD_LEAD)} --> {vtt_time(total)}\n{gain['text']}\n"
-    )
-    transcript.extend([gain["text"], ""])
+    if not silent:
+        cues.append(
+            f"{vtt_time(intro + duration + CARD_LEAD)} --> {vtt_time(total)}\n{gain['text']}\n"
+        )
+        transcript.extend([gain["text"], ""])
     output_base = OUTPUT.resolve()
     subtitle_resolved = subtitle.resolve()
     try:
@@ -327,14 +336,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         raise ValueError("Invalid file path") from None
     txt_path.write_text("\n".join(transcript))
     target = OUTPUT / f"{clip['id']}.mp4"
-    audio_inputs, audio_graph = narration_inputs(
-        [
-            (why["audio"], CARD_LEAD),
-            *((c["audio"], c["at"] + intro) for c in chapters),
-            (gain["audio"], intro + duration + CARD_LEAD),
-        ]
-    )
-    audio_graph = leveled_audio(audio_inputs, audio_graph)
+    audio_inputs: list[str] = []
+    audio_graph = ""
+    audio_output = ["-an"]
+    if not silent:
+        audio_inputs, audio_graph = narration_inputs(
+            [
+                (why["audio"], CARD_LEAD),
+                *((c["audio"], c["at"] + intro) for c in chapters),
+                (gain["audio"], intro + duration + CARD_LEAD),
+            ]
+        )
+        audio_graph = ";" + leveled_audio(audio_inputs, audio_graph)
+        audio_output = ["-map", "[voice]", "-c:a", "aac", "-b:a", "160k"]
     # The close-ups, a caption band under them, then a card before and after.
     cards = f"lt(t,{intro:.3f})+gt(t,{intro + duration:.3f})"
     video_graph = (
@@ -356,15 +370,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         str(source),
         *audio_inputs,
         "-filter_complex",
-        f"{video_graph};{audio_graph}",
+        f"{video_graph}{audio_graph}",
         "-map",
         "[video]",
-        "-map",
-        "[voice]",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "160k",
+        *audio_output,
         "-t",
         f"{total:.3f}",
         "-c:v",
