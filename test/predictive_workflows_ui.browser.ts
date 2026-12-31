@@ -138,7 +138,7 @@ test("owner trains and approves models, a signed-in worker sees exact-model sugg
       .getByRole("heading", { name: "Available public reference", exact: true })
       .waitFor();
     const referenceOption = page.getByRole("checkbox", {
-      name: /Include public SNAP reference conditions/,
+      name: /Also use public SNAP data/,
     });
     assert.equal(await referenceOption.isChecked(), false);
     await referenceOption.check();
