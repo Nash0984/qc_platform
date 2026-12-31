@@ -20,6 +20,7 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 - Measure with the tools' own output, such as `node --test` durations or `npm run verify`. Throwaway timing or test scripts stay out of the repo.
 - No ADR (architecture decision record) files. Decisions go in the commit message and in `docs/CONVENTIONS.md` when they set a rule.
 - JAWN (`jawnarch`, owner's own code) may be copied in. Bring only the parts that work, cut the broken parts, then fix each piece to this repo's conventions: names approved, headers, tests (equivalence tests for any behavior carried over), and an outside standard checked. Name the JAWN source file and commit in the commit message.
+- The project is greenfield. Build each thing for its exact audience and purpose, and fix causes. No shortcuts or workarounds.
 
 ## Git
 
