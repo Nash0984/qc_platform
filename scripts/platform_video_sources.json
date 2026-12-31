@@ -48,6 +48,67 @@
     "06-reviewer-access": [
       "portal/pages/home.tsx",
       "portal/pages/administration/accounts.tsx"
+    ],
+    "07-extra-check": [
+      "portal/pages/home.tsx",
+      "portal/pages/second_look*",
+      "portal/pages/case_page.tsx",
+      "portal/components/app/case/*"
+    ],
+    "08-training": [
+      "portal/pages/second_look*",
+      "portal/components/app/element_training_results.tsx"
+    ],
+    "cut-training": [
+      "portal/components/app/case/*",
+      "portal/components/app/case_documents.tsx",
+      "portal/components/app/element_training_results.tsx",
+      "portal/components/app/review_results.tsx",
+      "portal/pages/administration/accounts.tsx",
+      "portal/pages/case_page.tsx",
+      "portal/pages/cases.tsx",
+      "portal/pages/corrective_actions.tsx",
+      "portal/pages/disputes.tsx",
+      "portal/pages/home.tsx",
+      "portal/pages/manual.tsx",
+      "portal/pages/my_tasks.tsx",
+      "portal/pages/payment_rate.tsx",
+      "portal/pages/review.tsx",
+      "portal/pages/second_look*"
+    ],
+    "cut-buyer": [
+      "portal/components/app/case/*",
+      "portal/components/app/case_documents.tsx",
+      "portal/components/app/element_training_results.tsx",
+      "portal/components/app/review_results.tsx",
+      "portal/pages/administration/accounts.tsx",
+      "portal/pages/case_page.tsx",
+      "portal/pages/cases.tsx",
+      "portal/pages/corrective_actions.tsx",
+      "portal/pages/disputes.tsx",
+      "portal/pages/home.tsx",
+      "portal/pages/manual.tsx",
+      "portal/pages/my_tasks.tsx",
+      "portal/pages/payment_rate.tsx",
+      "portal/pages/review.tsx",
+      "portal/pages/second_look*"
+    ],
+    "cut-internal": [
+      "portal/components/app/case/*",
+      "portal/components/app/case_documents.tsx",
+      "portal/components/app/element_training_results.tsx",
+      "portal/components/app/review_results.tsx",
+      "portal/pages/administration/accounts.tsx",
+      "portal/pages/case_page.tsx",
+      "portal/pages/cases.tsx",
+      "portal/pages/corrective_actions.tsx",
+      "portal/pages/disputes.tsx",
+      "portal/pages/home.tsx",
+      "portal/pages/manual.tsx",
+      "portal/pages/my_tasks.tsx",
+      "portal/pages/payment_rate.tsx",
+      "portal/pages/review.tsx",
+      "portal/pages/second_look*"
     ]
   }
 }

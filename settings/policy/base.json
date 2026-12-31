@@ -542,7 +542,7 @@
       "id": "SOD-5",
       "action": "second_look:configure",
       "rule": "actor-is-not-proposer",
-      "text": "The person who proposes a change to the extra check settings cannot approve it"
+      "text": "The person who proposes a change to the recheck settings cannot approve it"
     },
     {
       "id": "SOD-6",
@@ -648,8 +648,8 @@
     },
     {
       "id": "HG-10",
-      "name": "Extra check list settings",
-      "decides": "switch the extra check list on or off, or change its rule list or rule roles",
+      "name": "Recheck flagged cases list settings",
+      "decides": "switch the Recheck flagged cases list on or off, or change its rule list or rule roles",
       "requiredRole": "qc_director",
       "stepUp": true,
       "reasonRequired": true,

@@ -65,7 +65,7 @@ Status words: **Built** means code and tests exist. **Partly built** means some 
 | Sampling (7 CFR 275.11)                   | Partly built | `server/domain/sampling.ts` does the sample-size math. `server/domain/sample_service.ts` stores frames, plans and sample lists. The platform loads the list that the agency draws. A platform-run seeded draw is not built.                   |
 | Corrective action plans                   | Partly built | `server/domain/corrective_actions.ts` has the state machine and routes. The trigger from the agency PER is not built.                                                                                                                         |
 | FNS-245 and FNS-74A/B forms               | Not built    | The form layouts are not supplied.                                                                                                                                                                                                            |
-| Extra check list                          | Partly built | 18 routes in `server/routes/second_look.ts`, two screens, a back-test, fairness code and publish code. Training on real labelled data is not confirmed. See [Extra check list design](SECOND_LOOK_DESIGN.md).                                 |
+| Recheck flagged cases list                | Partly built | 18 routes in `server/routes/second_look.ts`, two screens, a back-test, fairness code and publish code. Training on real labelled data is not confirmed. See [Recheck flagged cases list design](SECOND_LOOK_DESIGN.md).                       |
 | SNAP-QCS export                           | Partly built | Built from a layout that is not verified against a SNAP-QCS test upload.                                                                                                                                                                      |
 | Accessibility audit (WCAG 2.2 AA)         | Not built    | No audit report is in the repository.                                                                                                                                                                                                         |
 | Seeded, reproducible platform draw        | Not built    | See Sampling above.                                                                                                                                                                                                                           |
@@ -91,13 +91,13 @@ Open question for Graham: the old page said a rule with no primary source blocks
 
 ## Predictive analytics
 
-The extra check list is a prioritization aid for reviewer attention. It is never a finding.
+The Recheck flagged cases list is a prioritization aid for reviewer attention. It is never a finding.
 
 - No score appears in a determination.
 - A prediction that fails or has too little data returns `unavailable`, never a low score. The result type is in `server/domain/second_look_service.ts`.
 - Predictions carry the label `unvalidated_prior` until labelled data supports another label.
 - Labels come from the agency's own closed QC reviews that have no open dispute. `server/domain/labelled_cases.ts` holds that logic. A label does not come from a queue flag.
-- A person other than the trainer approves a model change, under the gate for extra check list settings (HG-10).
+- A person other than the trainer approves a model change, under the gate for Recheck flagged cases list settings (HG-10).
 
 Not built: a back-test against QC outcomes with real data. The formula for PER sampling variance is unverified.
 

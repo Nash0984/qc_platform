@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves X-16.40 and X-16.49: training labels come from closed reviews of the random QC sample of one agency only, never from a case the extra check list flagged onto a work list, from the latest frozen result, and features read certified figures and refuse any other input.
+ * @file Proves X-16.40 and X-16.49: training labels come from closed reviews of the random QC sample of one agency only, never from a case the Recheck flagged cases list flagged onto a work list, from the latest frozen result, and features read certified figures and refuse any other input.
  * @module labelled_cases.verify.test
  * @see X-16.40; X-16.49
  * @remarks
@@ -304,7 +304,7 @@ test("X-16.40: a QC-verified value handed in as a feature input is refused", () 
   );
 });
 
-test("X-16.40: a case the extra check list flagged onto a work list never gives a label; a comparison case still does", async () => {
+test("X-16.40: a case the Recheck flagged cases list flagged onto a work list never gives a label; a comparison case still does", async () => {
   const w = await clearedWorld(6);
   const months = await q<{ m: string }>(
     w.db,

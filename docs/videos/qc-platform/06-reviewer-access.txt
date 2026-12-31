@@ -1,7 +1,9 @@
 An administrator gives a new reviewer access
 
+A new reviewer needs access on day one. Watch Elena give it.
+
 Elena runs the accounts
-A new reviewer, Jordan, starts today.
+A new reviewer starts today and needs access.
 
 Find the new hire
 Jordan Avery has an account and no role yet.
@@ -14,3 +16,5 @@ Jordan now has the access a QC reviewer needs.
 
 The change is recorded
 Role changes shows what changed, when, and who did it.
+
+Jordan has the right access, and the change is on record.

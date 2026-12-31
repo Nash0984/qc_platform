@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file SNAP QC Review Prioritization: human review of flagged sampled cases and a blind comparison group, run reports, governed model settings and evidence, fairness reporting, model monitoring, and agency-authorized pilot-impact evaluation.
+ * @file Recheck flagged cases: human review of flagged sampled cases and a blind comparison group, run reports, governed model settings and evidence, fairness reporting, model monitoring, and agency-authorized pilot-impact evaluation.
  * @module pages/second_look_list
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8); HG-10
  * @remarks
@@ -834,7 +834,7 @@ function WorkTab() {
             label="Run"
             value={id}
             onChange={setRunId}
-            className="max-w-md"
+            className="mb-4 max-w-md"
             options={runs.data.map((r) => ({
               value: r.id,
               label: `${fmtM(r.sampleMonth)} · run ${fmtD(r.createdAt)}`,
@@ -957,7 +957,7 @@ function WorkTab() {
                             })
                           }
                         />
-                        <div className="flex flex-wrap gap-2">
+                        <div className="mt-2 flex flex-wrap gap-2">
                           <Button
                             size="sm"
                             onClick={() => void decide(it, "reviewed_no_issue")}
@@ -1197,7 +1197,7 @@ function SettingsTab({
           elementCode: elementCode || null,
         }),
       );
-      toast.success("SNAP QC review prioritization is off");
+      toast.success("Recheck flagged cases is off");
       setOffReason("");
       void view.reload();
     } catch (e) {
@@ -1274,13 +1274,12 @@ function SettingsTab({
       <Banner tone={cur?.enabled ? "ok" : "warn"}>
         {cur?.enabled ? (
           <>
-            SNAP QC review prioritization is <b>on</b> (version {cur.version}){" "}
-            using{" "}
+            Recheck flagged cases is <b>on</b> (version {cur.version}) using{" "}
             <span className="wrap-anywhere">{listLabel(cur.listFile)}</span>.
           </>
         ) : (
           <>
-            SNAP QC review prioritization is <b>off</b>.{" "}
+            Recheck flagged cases is <b>off</b>.{" "}
             {cur
               ? `Version ${cur.version} switched it off.`
               : "Nothing has been approved yet."}
@@ -1399,8 +1398,8 @@ function SettingsTab({
                     onChange={setAttest}
                   />
                   <p className="usa-hint margin-top-0">
-                    No case was sent for extra review because the extra check
-                    list flagged it.
+                    No case was sent for extra review because the recheck list
+                    flagged it.
                   </p>
                 </div>
                 <Actions>
@@ -1466,7 +1465,7 @@ function SettingsTab({
                   </p>
                 </div>
                 <PickField
-                  label="SNAP QC review prioritization"
+                  label="Recheck flagged cases"
                   value={enabled}
                   onChange={setEnabled}
                   className="max-w-xs"
@@ -1702,7 +1701,8 @@ function TrainingTab({
               : "Not enough reviews yet to train a list for all errors."}{" "}
             {readiness.data.totalEligibleCases} eligible closed reviews (
             {readiness.data.totalErrors} errors) across{" "}
-            {readiness.data.years.length} sample year(s);{" "}
+            {readiness.data.years.length} sample
+            {readiness.data.years.length === 1 ? " year" : " years"};{" "}
             {readiness.data.elementsWithKnownErrors} of{" "}
             {readiness.data.elementsTotal} FNS-380-1 elements have recorded
             errors.
@@ -1756,66 +1756,72 @@ function TrainingTab({
             ) : reference.data ? (
               <div className="rounded-md border p-3 text-sm">
                 <h3 className="font-semibold">Available public reference</h3>
-                <dl className="mt-2 grid min-w-0 gap-x-5 gap-y-2 sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <dt className="font-semibold">Source version</dt>
-                    <dd className="break-words">{reference.data.id}</dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-semibold">Source file</dt>
-                    <dd className="break-all font-mono text-xs">
-                      {reference.data.file}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-semibold">
-                      Reference artifact SHA-256
-                    </dt>
-                    <dd className="break-all font-mono text-xs">
-                      {reference.data.sha256}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-semibold">Dataset SHA-256</dt>
-                    <dd className="break-all font-mono text-xs">
-                      {reference.data.datasetSha256}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-semibold">Protocol SHA-256</dt>
-                    <dd className="break-all font-mono text-xs">
-                      {reference.data.protocolSha256}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-semibold">Condition templates</dt>
-                    <dd>{reference.data.nTemplates}</dd>
-                  </div>
-                  <div className="min-w-0 sm:col-span-2">
-                    <dt className="font-semibold">Features</dt>
-                    <dd className="break-words">
-                      {reference.data.features.join(", ") || "Not recorded"}
-                    </dd>
-                  </div>
-                  <div className="min-w-0 sm:col-span-2">
-                    <dt className="font-semibold">Scope and use</dt>
-                    <dd className="break-words">
-                      {reference.data.scope} {reference.data.use}
-                    </dd>
-                  </div>
-                  <div className="min-w-0 sm:col-span-2">
-                    <dt className="font-semibold">Target limitations</dt>
-                    <dd className="break-words">
-                      {reference.data.targetLimitations}
-                    </dd>
-                  </div>
-                </dl>
-                <p className="mt-3 text-sm">
+                <p className="mt-2">
                   These conditions come from edited public data and may not
                   represent this agency’s cases or target. Any draft list needs
                   its own check using local QC records and the existing evidence
                   and approval process.
                 </p>
+                {/* One block that only some users need: a details disclosure (GOV.UK Design System, "Details"). */}
+                <details className="mt-2">
+                  <summary className="cursor-pointer py-2 font-semibold">
+                    Technical details
+                  </summary>
+                  <dl className="mt-2 grid min-w-0 gap-x-5 gap-y-2 sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Source version</dt>
+                      <dd className="break-words">{reference.data.id}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Source file</dt>
+                      <dd className="break-all font-mono text-xs">
+                        {reference.data.file}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">
+                        Reference artifact SHA-256
+                      </dt>
+                      <dd className="break-all font-mono text-xs">
+                        {reference.data.sha256}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Dataset SHA-256</dt>
+                      <dd className="break-all font-mono text-xs">
+                        {reference.data.datasetSha256}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Protocol SHA-256</dt>
+                      <dd className="break-all font-mono text-xs">
+                        {reference.data.protocolSha256}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Condition templates</dt>
+                      <dd>{reference.data.nTemplates}</dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2">
+                      <dt className="font-semibold">Features</dt>
+                      <dd className="break-words">
+                        {reference.data.features.join(", ") || "Not recorded"}
+                      </dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2">
+                      <dt className="font-semibold">Scope and use</dt>
+                      <dd className="break-words">
+                        {reference.data.scope} {reference.data.use}
+                      </dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2">
+                      <dt className="font-semibold">Target limitations</dt>
+                      <dd className="break-words">
+                        {reference.data.targetLimitations}
+                      </dd>
+                    </div>
+                  </dl>
+                </details>
               </div>
             ) : null}
           </div>
@@ -2062,7 +2068,7 @@ function TrainingTab({
   );
 }
 
-/** SNAP QC Review Prioritization: the review list for staff, plus the settings and evidence for its approvers. */
+/** Recheck flagged cases: the review list for staff, plus the settings and evidence for its approvers. */
 export default function SecondLookList() {
   const mayWork =
     has("second_look:work") ||
@@ -2081,7 +2087,7 @@ export default function SecondLookList() {
   return (
     <>
       <PageHead
-        title="SNAP QC Review Prioritization"
+        title="Recheck flagged cases"
         sub="Applies approved rules to cases already selected in the random SNAP QC sample. The work list contains every flagged case plus an equal-sized blind random comparison group for human review. It does not change sample selection, eligibility, benefits, or official payment-error rates."
       />
       <Tabs value={tab} onValueChange={setTab}>

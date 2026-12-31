@@ -34,6 +34,8 @@ export interface Step {
   detail: string;
   /** Navigation that happens between captions. */
   before?: (scene: Scene) => Promise<void>;
+  /** Who is signed in for this step, when it is not the clip's person. */
+  person?: Person;
   /** The thing the caption is about. It is on screen before the caption appears. */
   shows?: (page: Page) => Locator;
   /** What the person does while the caption is up. */
@@ -48,6 +50,8 @@ export interface ClipData {
   /** Said on the last card: what the person gained. */
   gain: string;
   person: Person;
+  /** No voice and no title or closing card; each caption stays up long enough to read. */
+  silent?: boolean;
   /** Recording starts on the sign-in screen; other clips start signed in on Home. */
   fromSignIn?: boolean;
   /** Other staff whose second sign-in step is set up off camera, so account lists look like a working agency's. */

@@ -16,16 +16,16 @@ QC clearance is not approval of a federal upload file. The QC director approves 
 
 ## Duties
 
-| Duty                                                                                                         | Permission                                         | Public source                                                  |
-| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- | -------------------------------------------------------------- |
-| Assign cases to reviewers                                                                                    | `case:assign`                                      | NYC HRA QC Case Review Supervisor posting                      |
-| Review and correct subordinate work                                                                          | `case:read:unit`, `case:return`, `case:amend:unit` | NYC HRA posting                                                |
-| Verify that workbooks are complete and follow Food and Nutrition Administration (FNA, formerly FNS) guidance | Supervisory review step                            | NYC HRA posting                                                |
-| Second-party review of error and non-error cases, then clear them                                            | `case:clear`                                       | QC Policy Memo 16-02; SNAP-QCS 380 schema                      |
-| Reopen a cleared case before it is released to FNA, with a reason, and clear it again                        | `case:reopen`                                      | Handbook 310 section 1240; owner decision 2026-11-08           |
-| Coach and train reviewers, without incentives to undercount                                                  | `coaching:read:unit`, `coaching:errors:unit`       | Minnesota QC Lead Worker posting; Memo 16-02                   |
-| Answer agency disputes on the unit's cases                                                                   | `dispute:respond`                                  | FNS Handbook 310                                               |
-| Review prioritized SNAP QC cases                                                                             | `second_look:work`                                 | [SNAP QC Review Prioritization: design](SECOND_LOOK_DESIGN.md) |
+| Duty                                                                                                         | Permission                                         | Public source                                          |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------ |
+| Assign cases to reviewers                                                                                    | `case:assign`                                      | NYC HRA QC Case Review Supervisor posting              |
+| Review and correct subordinate work                                                                          | `case:read:unit`, `case:return`, `case:amend:unit` | NYC HRA posting                                        |
+| Verify that workbooks are complete and follow Food and Nutrition Administration (FNA, formerly FNS) guidance | Supervisory review step                            | NYC HRA posting                                        |
+| Second-party review of error and non-error cases, then clear them                                            | `case:clear`                                       | QC Policy Memo 16-02; SNAP-QCS 380 schema              |
+| Reopen a cleared case before it is released to FNA, with a reason, and clear it again                        | `case:reopen`                                      | Handbook 310 section 1240; owner decision 2026-11-08   |
+| Coach and train reviewers, without incentives to undercount                                                  | `coaching:read:unit`, `coaching:errors:unit`       | Minnesota QC Lead Worker posting; Memo 16-02           |
+| Answer agency disputes on the unit's cases                                                                   | `dispute:respond`                                  | FNS Handbook 310                                       |
+| Review prioritized SNAP QC cases                                                                             | `second_look:work`                                 | [Recheck flagged cases: design](SECOND_LOOK_DESIGN.md) |
 
 The file lists a duty for supervising error causation analysis and fiscal impact summaries. The role holds no `ca:*` permission. The permissions `ca:*` belong to policy staff, eligibility supervisors, eligibility workers and local office leads. See the first open question below.
 

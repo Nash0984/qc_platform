@@ -29,9 +29,9 @@ const route = (key: string) =>
 const app = readFileSync("portal/app.tsx", "utf8");
 const table = /const P: Record[\s\S]*?= \{([\s\S]*?)\n {2}\};/.exec(app);
 if (!table) throw new Error("Cannot identify the application screen table");
-const keys = [...table[1].matchAll(/^[ \t]+(?:'([^'\r\n]*)'|([\w-]+)):/gm)].map(
-  (m) => m[1] ?? m[2],
-);
+const keys = [
+  ...table[1].matchAll(/^[ \t]+(?:["']([^"'\r\n]*)["']|([\w-]+)):/gm),
+].map((m) => m[1] ?? m[2]);
 const actual = new Set([...keys, "case"]);
 if (
   PAGES.some((p) => !actual.has(p.key)) ||
@@ -114,7 +114,7 @@ const model = {
     "Chat and manual render the same living policy manual. Chat is hidden from the menu when manual is available, but its direct route remains.",
     "Configuration is open as a screen to authenticated users; configuration changes require their own server permissions.",
     "The shell moves owner administration links into Owner workspace; all other groups follow the registry.",
-    "Global search lists nested workspace tabs and sections only when their parent page and existing permission checks allow them; the screen and its APIs remain authoritative.",
+    "Global search lists nested workspace tabs and sections only when parent page and permission checks allow them. The screen and its APIs remain authoritative.",
     "Manual-section search uses the current loaded edition and preserves that edition in the direct link. Other editions remain browsable in the manual reader.",
     "QA error-rate and corrections-due sections are searchable only when QA errors exist or the availability check fails; the page itself explains a failed request.",
   ],

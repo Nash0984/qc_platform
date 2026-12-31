@@ -543,3 +543,15 @@
 [data-sonner-toast] * {
   font-family: var(--design-font-body);
 }
+
+/* USWDS styles every [type="search"] as the left half of its .usa-search bar (no right border, floated, 2rem high). A search box used as an ordinary field keeps the look of every other text input. Unlayered, because uswds.min.css is unlayered. */
+.usa-input[type="search"] {
+  float: none;
+  height: 2.5rem;
+  margin-top: 0.5rem;
+  border-right: 1px solid var(--color-border-input);
+}
+/* USWDS fixes text areas at 10rem high; a text area that states its rows is that many rows high. */
+.usa-textarea[rows] {
+  height: auto;
+}

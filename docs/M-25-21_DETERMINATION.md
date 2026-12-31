@@ -1,8 +1,8 @@
 ---
-description: "Sets out whether the extra check list is a high-impact use of AI under OMB memorandum M-25-21. Gives the proposed answer and the practices in place."
+description: "Sets out whether the Recheck flagged cases list is a high-impact use of AI under OMB memorandum M-25-21. Gives the proposed answer and the practices in place."
 ---
 
-# OMB M-25-21 determination for the extra check list
+# OMB M-25-21 determination for the Recheck flagged cases list
 
 {% hint style="warning" %}
 Nobody has signed this determination. The page waits for the owner's decision. It was prepared on October 14, 2026, corrected on October 21, 2026, and rebuilt from the code on October 23, 2026.
@@ -14,7 +14,7 @@ This page records facts and sources. It is not legal advice. The Office of Manag
 
 ## What was asked
 
-Is the extra check list a "high-impact" use of artificial intelligence (AI) under OMB memorandum M-25-21? And what follows either way? The memorandum is dated April 3, 2025. It replaced memorandum M-24-10.
+Is the Recheck flagged cases list a "high-impact" use of artificial intelligence (AI) under OMB memorandum M-25-21? And what follows either way? The memorandum is dated April 3, 2025. It replaced memorandum M-24-10.
 
 ## The test, from the memorandum
 
@@ -43,7 +43,7 @@ Is the extra check list a "high-impact" use of artificial intelligence (AI) unde
 
 ## Determination proposed
 
-The extra check list is not a principal basis for any decision about a household. The code supports each reason:
+The Recheck flagged cases list is not a principal basis for any decision about a household. The code supports each reason:
 
 1. **It ranks cases for a human.** A flagged sampled case opens one suggestion for its reviewer. The reviewer accepts or rejects it and must give a reason. The decision gate is HG-2. Test: `test/second_look_service.test.ts`, "a flagged sampled case opens exactly one HG-2 suggestion for its reviewer...".
 2. **The federal QC sample stays random.** The screen modules never name the sample tables or the sampling code. Scoring every case leaves the sample frames, plans and drawn list unchanged. Tests: the two "PROOF" tests in `test/second_look_service.test.ts`. The rule is 7 CFR 275.11 to 275.12.
@@ -79,7 +79,7 @@ Each row maps to one of the seven minimum practices.
 | Pre-deployment testing        | Back-test and promotion gates (`server/domain/second_look_backtest.ts`, `evaluatePromotion` in `server/domain/second_look_fairness.ts`). `server/domain/second_look_evidence.ts` prepares the evidence. | No written test plan                                                                  |
 | Impact assessment             | None                                                                                                                                                                                                    | Write one before production use                                                       |
 | Ongoing monitoring            | Monthly precision check (`server/domain/model_monitoring.ts`). A fairness report by group (`server/domain/second_look_fairness.ts`).                                                                    | A person can start the check, and the scheduler runs it daily when `QCP_SCHEDULER=1`. |
-| Human training                | Staff training with pass marks (`server/domain/training.ts`)                                                                                                                                            | No module covers the extra check list                                                 |
+| Human training                | Staff training with pass marks (`server/domain/training.ts`)                                                                                                                                            | No module covers the Recheck flagged cases list                                       |
 | Human oversight and fail-safe | The reviewer records a decision with a reason (HG-2). One director can turn the list off at once with a reason (`server/domain/second_look_settings.ts`). The unavailable path is tested.               | None                                                                                  |
 | Remedies or appeals           | The list changes no household outcome                                                                                                                                                                   | Not applicable while the proposed determination holds                                 |
 | Feedback                      | None                                                                                                                                                                                                    | Add a way for reviewers to send feedback                                              |

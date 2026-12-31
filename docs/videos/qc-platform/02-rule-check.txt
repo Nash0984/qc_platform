@@ -1,5 +1,7 @@
 A reviewer checks the rule
 
+A reviewer has to apply the right rule. Watch Dana find it without leaving the system.
+
 Dana has a question about shelter costs
 The answer is in the federal rules, inside the system.
 
@@ -10,7 +12,9 @@ Search for shelter
 The search finds each section that mentions shelter.
 
 Income and deductions, 7 CFR 273.9
-Paragraph (d)(6)(ii) gives the shelter rule. This year's limit, $769, is published separately.
+Paragraph (d)(6)(ii) gives the shelter rule. This year's dollar limit is published separately.
 
 Rules linked to this section
 Each linked rule shows how the text is applied to a case.
+
+Dana found the shelter rule and the rules linked to it.

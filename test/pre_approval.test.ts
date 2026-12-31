@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests extra checks before approval: a run needs the extra check list settings on, and for each element list its own approved setting on and passing evidence, an emergency off stops runs and hides flags, a run flags cases against published element lists and leaves out cases in the QC sample, each role sees only its own scope, answers are append-only and carry to the next run, QC roles see nothing, and a run and an answer change no other table.
+ * @file Tests extra checks before approval: a run needs the Recheck flagged cases list settings on, and for each element list its own approved setting on and passing evidence, an emergency off stops runs and hides flags, a run flags cases against published element lists and leaves out cases in the QC sample, each role sees only its own scope, answers are append-only and carry to the next run, QC roles see nothing, and a run and an answer change no other table.
  * @module pre_approval.test
  * @see docs/PRE_APPROVAL_CHECKS.md
  * @remarks
@@ -182,7 +182,7 @@ async function world(opts: { on?: boolean; approved?: boolean } = {}) {
       );
     return id;
   };
-  // The extra check list settings are on (HG-10) and the 311 list has passing evidence, unless the test says otherwise.
+  // The Recheck flagged cases list settings are on (HG-10) and the 311 list has passing evidence, unless the test says otherwise.
   if (opts.approved ?? true) {
     const evId = await insertEvidence(
       e.db,

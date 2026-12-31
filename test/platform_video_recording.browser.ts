@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Records the six platform walkthroughs from the clip files in platform_video_clips: it narrates the captions, builds fresh sample data for each clip, signs the person in with a password and a virtual passkey, performs the steps and captures 3200x2000 frames with each caption's time and the close-up the export should show.
+ * @file Records the platform walkthroughs from the clip files in platform_video_clips: it narrates the captions, builds fresh sample data for each clip, signs the person in with a password and a virtual passkey, performs the steps and captures 3200x2000 frames with each caption's time and the close-up the export should show.
  * @module platform_video_recording.browser
  * @see https://chromedevtools.github.io/devtools-protocol/tot/WebAuthn/
  * @remarks
@@ -32,12 +32,16 @@ import { attachApplication } from "./browser_transport.js";
 import { STAFF, emailOf, recordingFixture } from "./platform_video_fixture.js";
 import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
 import type { ClipData, Scene, Step } from "./platform_video_clips/scene.js";
+import type { Person } from "./platform_video_fixture.js";
+import { CUTS } from "./platform_video_clips/cuts.js";
 import { rentVariance } from "./platform_video_clips/rent_variance.js";
 import { ruleCheck } from "./platform_video_clips/rule_check.js";
 import { supervisoryClearance } from "./platform_video_clips/supervisory_clearance.js";
 import { monthlyRate } from "./platform_video_clips/monthly_rate.js";
 import { errorActions } from "./platform_video_clips/error_actions.js";
 import { reviewerAccess } from "./platform_video_clips/reviewer_access.js";
+import { extraCheck } from "./platform_video_clips/extra_check.js";
+import { training } from "./platform_video_clips/training.js";
 
 const CLIPS: ClipData[] = [
   rentVariance,
@@ -46,6 +50,9 @@ const CLIPS: ClipData[] = [
   monthlyRate,
   errorActions,
   reviewerAccess,
+  extraCheck,
+  training,
+  ...CUTS,
 ];
 const out = "generated-artifacts/platform-videos";
 const VIEWPORT = { width: 1280, height: 800 };
@@ -56,6 +63,10 @@ const SHAPE = 864 / 1920;
 /** The narrowest close-up after a click, and on a figure being discussed, in page pixels. */
 const CLICK_WIDTH = 960;
 const LOOK_WIDTH = 900;
+
+type Cookies = Awaited<
+  ReturnType<import("playwright-core").BrowserContext["cookies"]>
+>;
 
 interface View {
   at: number;
@@ -116,6 +127,8 @@ const LOADING = `(() => {
     const now = /Loading(\\.\\.\\.|…)/.test(document.body?.innerText ?? '');
     if (now !== last) { last = now; window.qcpLoading(now, Date.now()); }
   };
+  // A new document starts loaded, whatever the last one was doing when it was left.
+  window.qcpLoading(false, Date.now());
   new MutationObserver(check).observe(document, { subtree: true, childList: true, characterData: true });
 })();`;
 
@@ -343,7 +356,7 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
           (now: boolean, at: number) => {
             loading = now;
             if (now) spans.push({ from: at, to: Infinity });
-            else if (spans.length) spans.at(-1)!.to = at + 150;
+            else if (spans.at(-1)?.to === Infinity) spans.at(-1)!.to = at + 150;
           },
         );
         await context.addInitScript(LOADING);
@@ -378,10 +391,17 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
         .getByRole("navigation", { name: "Main", exact: true })
         .waitFor();
     };
-    // Off camera: register the second sign-in step of anyone else the clip lists as set up.
-    for (const who of clip.registered ?? []) {
+    // Off camera: register the second sign-in step of anyone else the clip lists as set up or changes to, and keep their sessions.
+    const others = new Set([
+      ...(clip.registered ?? []),
+      ...clip.steps.flatMap((s) => (s.person ? [s.person] : [])),
+    ]);
+    others.delete(clip.person);
+    const sessions = new Map<Person, Cookies>();
+    for (const who of others) {
       const other = await open(false);
       await signIn(other.page, REGISTER, emailOf(who));
+      sessions.set(who, await other.context.cookies());
       await other.context.unrouteAll({ behavior: "ignoreErrors" });
       await other.context.close();
     }
@@ -453,7 +473,27 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
       w: VIEWPORT.width,
     });
     const tools = scene(page, fx, camera);
+    let current = clip.person;
+    const become = async (who: Person) => {
+      if (who === current) return;
+      // The first person's session is the one the recording itself signed in with.
+      sessions.set(current, await context.cookies());
+      const session = sessions.get(who);
+      assert.ok(session, `${who} has a session`);
+      await context.clearCookies();
+      await context.addCookies(session);
+      await page.goto(`${BASE_URL}/#/`);
+      await page.reload();
+      await page
+        .getByRole("navigation", { name: "Main", exact: true })
+        .getByText(STAFF[who].name)
+        .or(page.getByText(STAFF[who].name))
+        .first()
+        .waitFor();
+      current = who;
+    };
     const caption = async (step: Step, line: Narration) => {
+      await become(step.person ?? clip.person);
       await step.before?.(tools);
       await loaded(page);
       // Frames drawn while the page was loading were left out, so draw the loaded screen again.
@@ -554,6 +594,7 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
     return {
       id: clip.id,
       title: clip.title,
+      silent: clip.silent ?? false,
       role: STAFF[clip.person].role,
       source,
       why: { text: clip.why, audio: why.file, seconds: why.seconds },
@@ -586,12 +627,14 @@ test("record the platform walkthroughs", { timeout: 1_800_000 }, async () => {
   const selected = process.env.QCP_RECORDING_CLIPS?.split(",");
   const chosen = CLIPS.filter((c) => !selected || selected.includes(c.id));
   // Every line is narrated before the browser opens, so each caption's length is known.
-  const lines = chosen.flatMap((c) => [
+  // A silent clip has no voice: each caption is held for the time it takes to read.
+  const linesOf = (c: ClipData) => [
     c.why,
     ...c.steps.map((s) => s.detail),
     c.gain,
-  ]);
-  const voices = narrate(lines);
+  ];
+  const spoken = chosen.filter((c) => !c.silent).flatMap(linesOf);
+  const voices = spoken.length ? narrate(spoken) : [];
   const manifest = join(out, "recordings.json");
   // Re-recording some clips keeps the others already in the manifest.
   const clips =
@@ -613,7 +656,9 @@ test("record the platform walkthroughs", { timeout: 1_800_000 }, async () => {
       const recorded = await record(
         browser,
         clip,
-        voices.slice(next, (next += clip.steps.length + 2)),
+        clip.silent
+          ? linesOf(clip).map(() => ({ file: "", seconds: 0 }))
+          : voices.slice(next, (next += clip.steps.length + 2)),
       );
       const at = clips.findIndex((c) => c.id === clip.id);
       if (at >= 0) clips.splice(at, 1, recorded);

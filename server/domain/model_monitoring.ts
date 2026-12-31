@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tracks how the extra check list does on real cases, month by month, against the precision its approval evidence stated, and raises an alert when it falls short. Both figures are the same measure: the share of flagged cases whose final QC result is an error, for the exact list file (name and digest) the approval evidence scored. Rates carry a Wilson 95% range, and months under 20 judged cases are labelled thin and never judged.
+ * @file Tracks how the Recheck flagged cases list does on real cases, month by month, against the precision its approval evidence stated, and raises an alert when it falls short. Both figures are the same measure: the share of flagged cases whose final QC result is an error, for the exact list file (name and digest) the approval evidence scored. Rates carry a Wilson 95% range, and months under 20 judged cases are labelled thin and never judged.
  * @module domain/model_monitoring
  * @see X-16.2; docs/SECOND_LOOK_DESIGN.md; HG-10
  * @remarks
@@ -199,7 +199,7 @@ export class ModelMonitoringService {
         statedPrecision: null,
         months: [],
         latest: null,
-        note: "SNAP QC review prioritization is off, or has no approval evidence. Nothing to track.",
+        note: "Recheck flagged cases is off, or has no approval evidence. Nothing to track.",
         models,
       };
     const months: MonthHealth[] = (
@@ -428,7 +428,7 @@ export class ModelMonitoringService {
       return this.deny(
         p,
         "second_look.monitoring.read",
-        "no permission to read extra check monitoring",
+        "no permission to read recheck monitoring",
       );
     return this.report();
   }
@@ -461,7 +461,7 @@ export class ModelMonitoringService {
       return this.deny(
         p,
         "second_look.monitoring.check",
-        "no permission to run extra check monitoring",
+        "no permission to run recheck monitoring",
       );
     return this.runCheck(p.id, p.roles);
   }

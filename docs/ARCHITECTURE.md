@@ -22,7 +22,7 @@ qc-platform is one codebase. Each agency gets its own settings, its own database
 | `server/config.ts`             | Reads an agency's settings with a zod schema. At start it checks the rules in the next section and refuses to boot when one fails.                                                                            |
 | `server/auth/`                 | Password hashing (PBKDF2-HMAC-SHA-512), one-time codes (TOTP), WebAuthn, OpenID Connect (OIDC), SAML, SCIM, break-glass access, sessions and API keys.                                                        |
 | `server/policy/permissions.ts` | One place that answers "may this person do this to this case". It covers permissions, case reading scope, human decision gates, step-up sign-in and separation of duties.                                     |
-| `server/domain/`               | The business logic. Examples: the FNS-380 worksheet (`calc.ts`), findings, case stages, deadlines, disputes, corrective actions, letters, the extra check list and the policy chat.                           |
+| `server/domain/`               | The business logic. Examples: the FNS-380 worksheet (`calc.ts`), findings, case stages, deadlines, disputes, corrective actions, letters, the Recheck flagged cases list and the policy chat.                 |
 | `server/rules/`                | The rules engine. It loads dated rule records, picks the rule in force for a date and jurisdiction, and evaluates it. See [Rule file layout](rules-layout.md).                                                |
 | `server/iee/`                  | Read-only loads of eligibility-system extracts.                                                                                                                                                               |
 | `server/manual/`               | Splits policy documents into manual pages.                                                                                                                                                                    |
@@ -72,7 +72,7 @@ A gate names who may decide, whether a recent multi-factor sign-in is needed (st
 | HG-1 to HG-6  | Findings, model suggestions, supervisory review, intake exceptions, transmittal and disputes.              |
 | HG-7          | A change to a rule value, source or verified status.                                                       |
 | HG-8 and HG-9 | A change to what a role may do. The director approves. The security manager concurs.                       |
-| HG-10         | The extra check list settings.                                                                             |
+| HG-10         | The Recheck flagged cases list settings.                                                                   |
 | HG-11         | An eligibility-system field mapping.                                                                       |
 | HG-12         | The help contacts and help topics each role sees.                                                          |
 | HG-13         | A sign-in reset after a lost passkey or security key. The security manager decides.                        |
@@ -87,7 +87,7 @@ Every gate needs a person signed in with multi-factor sign-in. The system can su
 - SOD-1: a supervisor cannot clear a case they reviewed.
 - SOD-2: someone other than the original reviewer makes an amendment during supervisory review, and the amendment is recorded.
 - SOD-3: the transmittal approver did not clear any case in the batch.
-- SOD-4 to SOD-7: the person who proposes a change cannot decide it. The changes are a rule value, the extra check settings, an eligibility-system mapping and the help contacts.
+- SOD-4 to SOD-7: the person who proposes a change cannot decide it. The changes are a rule value, the recheck settings, an eligibility-system mapping and the help contacts.
 - SOD-8: a supervisor cannot reopen a case they reviewed.
 
 Role pairs in `roleExclusions` are checked when you assign roles. For example, an agency administrator cannot also hold a reviewer role.
@@ -120,6 +120,6 @@ Pages are stored when the document loads. A changed profile does not re-cut a lo
 
 Not built: embeddings. The vector index in `server/domain/policy_chat/retrieval.ts` is a placeholder with no caller.
 
-## Extra check list
+## Recheck flagged cases list
 
-The extra check list has 18 routes in `server/routes/second_look.ts` and two screens, `portal/pages/second_look_list.tsx` and `portal/pages/second_look_case_panel.tsx`. It only suggests. It never decides. See [Extra check list design](SECOND_LOOK_DESIGN.md) for how it works and what is not built.
+The Recheck flagged cases list has 18 routes in `server/routes/second_look.ts` and two screens, `portal/pages/second_look_list.tsx` and `portal/pages/second_look_case_panel.tsx`. It only suggests. It never decides. See [Recheck flagged cases list design](SECOND_LOOK_DESIGN.md) for how it works and what is not built.

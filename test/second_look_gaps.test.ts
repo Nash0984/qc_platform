@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests for the extra check list's production health figure (the share of flagged cases with a QC error in their final result, for the exact list digest, never taken from the caller while a list is live), the supervisor's reviewer list, the case history that only screen readers may see, and names on proposals and evidence.
+ * @file Tests for the Recheck flagged cases list's production health figure (the share of flagged cases with a QC error in their final result, for the exact list digest, never taken from the caller while a list is live), the supervisor's reviewer list, the case history that only screen readers may see, and names on proposals and evidence.
  * @module second_look_gaps.test
  * @see docs/SECOND_LOOK_DESIGN.md (slices 7 and 8)
  * @remarks

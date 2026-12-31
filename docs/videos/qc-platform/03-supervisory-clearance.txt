@@ -1,5 +1,7 @@
 A supervisor clears the review
 
+A second person checks the review. Watch Marcus check one.
+
 Marcus supervises the reviewers
 One review is waiting for Marcus to check.
 
@@ -13,7 +15,9 @@ Dana's narrative
 Marcus reads what Dana checked and found.
 
 Marcus clears the case
-The finding is sound.
+The finding is sound, so Marcus clears the case.
 
 Cleared
 The review is ready for the Federal upload file.
+
+The rent finding is checked, and the review is cleared.

@@ -1,10 +1,10 @@
 ---
-description: "Reviews the extra check list, the accuracy monitor and the error-rate forecast against the machine learning pipeline rules. Lists what is met and what is open."
+description: "Reviews the Recheck flagged cases list, the accuracy monitor and the error-rate forecast against the machine learning pipeline rules. Lists what is met and what is open."
 ---
 
 # Review of the predictive modules against the ML pipeline rules
 
-The review began on October 14, 2026. We rebuilt it from the code on October 23, 2026. It covers the extra check list, the accuracy monitor and the error-rate forecast. The pipeline rules and the status of every model are in `ml_pipeline/PIPELINE.md`.
+The review began on October 14, 2026. We rebuilt it from the code on October 23, 2026. It covers the Recheck flagged cases list, the accuracy monitor and the error-rate forecast. The pipeline rules and the status of every model are in `ml_pipeline/PIPELINE.md`.
 
 ## What the system trains
 

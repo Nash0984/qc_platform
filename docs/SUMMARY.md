@@ -24,7 +24,7 @@
 ## Case review
 
 - [Extra checks before approval](PRE_APPROVAL_CHECKS.md)
-- [Extra check list design](SECOND_LOOK_DESIGN.md)
+- [Recheck flagged cases list design](SECOND_LOOK_DESIGN.md)
 - [OMB M-25-21 determination](M-25-21_DETERMINATION.md)
 - [Eligibility system adapters](IEE_ADAPTERS_DESIGN.md)
 - [Review of the predictive modules](ML_PIPELINE_REVIEW_2026-10-14.md)

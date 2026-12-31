@@ -746,9 +746,7 @@ test("a delivered list whose recorded scoring code differs from the running code
       err.message.startsWith(
         `The rule list "${FILE}" cannot be used, so no case was scored:`,
       ) &&
-      err.message.endsWith(
-        "Until then, turn SNAP QC review prioritization off",
-      ),
+      err.message.endsWith("Until then, turn Recheck flagged cases off"),
   );
   await assertRefusedRun(e, svc, agency, month, "bad_list", ev);
 });
@@ -875,7 +873,7 @@ test("evidence scored by other scoring code is refused at proposal, at approval 
   await assert.rejects(
     svc.runJob(month, "job:second_look"),
     isCodeChanged(
-      "Turn SNAP QC review prioritization off, prepare new evidence for the list with the code running now, then propose and approve the change again",
+      "Turn Recheck flagged cases off, prepare new evidence for the list with the code running now, then propose and approve the change again",
     ),
   );
   await assertRefusedRun(e, svc, agency, month, "list_changed", ev);

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns an agency's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49), never a case the list flagged for extra review; a variance excluded under 7 CFR 275.12(d)(2) is not an error element; each case carries fairness groups for household size, office and the four household-makeup inputs.
+ * @file Turns an agency's own closed QC reviews into labelled cases for the Recheck flagged cases list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49), never a case the list flagged for extra review; a variance excluded under 7 CFR 275.12(d)(2) is not an error element; each case carries fairness groups for household size, office and the four household-makeup inputs.
  * @module domain/labelled_cases
  * @see X-16.1; X-16.4; X-16.49; docs/SECOND_LOOK_DESIGN.md; ml_pipeline/PIPELINE.md; 7 CFR 275.11; Handbook 310 s.620-622
  * @remarks
- * Data handled: certified household figures (income, expenses, size), yes/no household facts used as fairness groups (elderly or disabled member, children, married couple, ABAWD share) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Reads the extra check work list only to leave flagged cases out. Labels are aggregate inputs to training only.
+ * Data handled: certified household figures (income, expenses, size), yes/no household facts used as fairness groups (elderly or disabled member, children, married couple, ABAWD share) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Reads the recheck work list only to leave flagged cases out. Labels are aggregate inputs to training only.
  * Access: none of its own. The caller authorises the read; the training route checks the agency's second_look:train or second_look:configure permission before calling it.
  */
 import type { Db } from "../db/client.js";
@@ -198,7 +198,7 @@ interface ClosedReviewRow {
  * finding stands (closed, regional finding upheld, alternate finding) the frozen result is no longer the final one, so the case waits for
  * X-16.52 to store the Federal finding (D-63). The cleared stage is read in SQL from stage_mark('cleared'), the same mark the
  * database protections use. A cleared case with no frozen result stops the load with 'no_frozen_result', as the export does.
- * A case the extra check list flagged onto a work list (arm 'flagged') never gives a label: its extra review would let the list judge itself.
+ * A case the Recheck flagged cases list flagged onto a work list (arm 'flagged') never gives a label: its extra review would let the list judge itself.
  * @public The authorized training service calls this for agency-local, cleared random SNAP QC labels.
  */
 export async function loadLabelledCases(

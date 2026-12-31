@@ -1,0 +1,17 @@
+A director checks training
+
+Your agency can train a draft list from its own reviews. Watch Priya check.
+
+Training
+Priya opens Extra check model training.
+
+Can you train now?
+The screen counts the closed reviews that can be used.
+
+Your own reviews
+Training uses only your agency's closed, random reviews.
+
+Stays off
+A new list stays off until a person approves it.
+
+Priya knows what training needs.

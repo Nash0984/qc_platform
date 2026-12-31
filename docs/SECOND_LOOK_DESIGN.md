@@ -2,7 +2,7 @@
 description: "Current SNAP advisory training, local approval, extra review, pre-approval and outcome-monitoring lifecycle."
 ---
 
-# SNAP QC Review Prioritization in qc_platform
+# Recheck flagged cases in qc_platform
 
 ## Purpose and governing boundary
 
@@ -20,7 +20,7 @@ not applied to them.
 
 ## Staff journey
 
-1. An authorized agency user opens **Extra check model training** in SNAP QC Review
+1. An authorized agency user opens **Draft new flagging rules** in SNAP QC Review
    Prioritization. The application loads that agency's eligible closed random-QC
    reviews, original certified inputs and independent frozen QC outcomes.
    It excludes open disputes and cases selected by extra-check targeting.
