@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Reads the agency's chosen design system for everyone, and lets an agency administrator change it to one the deployment profile allows. Each change is saved per agency and written to the audit log.

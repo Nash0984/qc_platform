@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Management screens: unit workload, the Federal upload file of cleared reviews (made and approved here, saved once approved and sent to SNAP-QCS by staff; a draft is withdrawn when a case in it is reopened), results for the person's area (state, office, unit or own), with the sample months and review count behind the sample rate, and a cost-share calculator.

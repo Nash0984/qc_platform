@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Synthetic current FNS-245 answers for workflow and upload tests.

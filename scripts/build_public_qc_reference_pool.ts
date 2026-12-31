@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds a non-deployable national SNAP hypothesis pool from a verified public reference release.

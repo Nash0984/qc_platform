@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Loads the delivered second-look rule lists (Giannella snap_qc, public-data prior) into typed conditions with no eval, refuses a file, or a learned list's model card, whose SHA-256 differs from the manifest, refuses a learned list published by, or a delivered list checked against, scoring code other than the code running now (`codeSha256`, from the one list `SCORING_CODE_FILES`), and screens one case: flagged, not flagged, or unavailable with the inputs it lacked.

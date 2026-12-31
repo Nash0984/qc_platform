@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Governed changes to rule records: anyone with permission may propose, a director with a fresh second factor approves (never their own proposal), and approval re-checks the rule and writes it in one statement, then has the desk aids that print the rule regenerated.

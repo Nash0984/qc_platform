@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that the Medicaid and CHIP renewal review has Z3 answer every rule question the review asks, under the date each check used, and returns the same results the rule steps give.

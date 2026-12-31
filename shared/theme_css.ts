@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Reads the token declarations of a design theme file or of the default block in portal/index.css, follows var() references between tokens, reads a token as a hex color, lists the tokens of THEME_TOKENS that a theme file does not define, and words the problem for a build or test failure. It also lists the rules of any style sheet with their selectors and declarations. The build check in portal/vite.config.ts and the theme and USWDS bridge tests share it.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M) with the SAVE facts of 7 CFR 275.13(c)(2), the reason a negative review is not complete (7 CFR 275.13(e)(1)), error findings with the 7 CFR 275.12(d)(2) variance exclusion each may record, the FNS-380-1 household schedule (item 11 and sections 3 to 5) with its entry panel on the Findings tab, the household's language and interpreter need, narratives, supervisory review (clear or return), reopening a cleared case that is not yet released, and a record preview that shows the schedule items and what is still missing.

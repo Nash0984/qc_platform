@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The interpreter booking call: the provider interface a State's approved interpreter service plugs into, a registry that picks it by configuration, and a call that never loses a request when the service is down, slow or says no. A provider is handed a fetch that refuses any host not on outboundHosts (X-21.1).

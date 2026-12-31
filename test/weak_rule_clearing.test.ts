@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Shows that clearing a case (active or negative) and making a Federal upload file are refused when they rest on a tier 2 or 3 rule with no named verifier, and pass once a person has checked the rules.

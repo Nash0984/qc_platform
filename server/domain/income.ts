@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Income verification review: a case's income lines (typed by a reviewer or read from the eligibility extract), how each was verified, when, and against which document standard, with flags for a line that is unverified, out of date, in conflict with a data match, or resting on the household's own statement where the agency does not allow that.

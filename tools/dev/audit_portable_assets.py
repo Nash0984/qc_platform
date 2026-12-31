@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Audits excluded project assets against the existing corpus manifest.
 # @module tools/dev/audit_portable_assets
 # Data handled: file paths, sizes and source-artifact digests; no account data.

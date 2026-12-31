@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves X-17.1, X-17.4, X-17.5 and X-17.7: cited lessons, server-side scoring and attempt limits, certificates with refresher reminders, and the unchecked-lesson flag.

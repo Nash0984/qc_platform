@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The QC director's start page: the next step, the payment error rate (the jurisdiction's own rate, the published rate and a chart of finished reviews with an error by month with each month's range and next month's forecast), the error elements ranked, the corrective action plans by status, the Federal upload file status, the duties of the person's roles, and "More pages". Each chart has a "Show as table" section with the same numbers.

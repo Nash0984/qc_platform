@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file One case in a start-page list, shared by the reviewer and manager start pages: head name, review number, stage (only when a reviewer has the case), due date, a "Returned" chip, the due chip and the supervisor's comment. It opens the case.

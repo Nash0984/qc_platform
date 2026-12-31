@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 --
 -- @file Stores element candidate outcomes with their parent training request and permits immutable element filenames.
 -- @module db/027_predictive_model_scopes

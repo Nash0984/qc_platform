@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Home-page links to the screens the signed-in human may open, grouped by the server's page registry. For a role with a short menu the section is titled "More pages".

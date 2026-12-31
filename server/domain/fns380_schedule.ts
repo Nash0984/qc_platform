@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The FNS-380-1 household schedule a reviewer enters on an active case: section 1 item 11, section 3 (items 20 to 45), section 4 (up to 16 household members, items 46 to 58) and section 5 (income by member, items 59 to 67). It checks each entry against the code lists and rules in the form instructions (leave blank when not applicable, fill every box with 9 when an amount is unknown, no zero for no information), lists what is missing or does not fit, and builds the case record preview keys. Items 48, 50 and 51 (relationship to the head of household, sex, race) are entered by the reviewer only, are never filled in or inferred, and are not read by any score or model. Items 6, 33 and 68 to 76 are not collected.

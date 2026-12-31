@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Plain-language names for audit log actions (setting up a second sign-in step is named by its kind), a short plain summary of an entry's detail and its named fields (decision and roles in the agency's role names), for display only. The stored entries are never changed.

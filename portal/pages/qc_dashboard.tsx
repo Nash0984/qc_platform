@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file QC summary: counts of in-progress, awaiting-review, late and cleared cases, flagged cases, error concentration by element, team workload, and the FNA error element list.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Deterministic generator for the composite example eligibility system used in tests: invented households as a pipe-delimited case file and a JSON-lines member file, the same for the same seed.

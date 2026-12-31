@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests household members and the person index number: the same person links across cases, near matches are proposals only, only a supervisor confirms or undoes, lookup respects case visibility, and only intake adds members.

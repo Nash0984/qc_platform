@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for SCIM 2.0 under /scim/v2 (RFC 7644): Users, Groups and the three discovery documents, with the bearer-token check, SCIM content type and SCIM error bodies. The work is done in auth/scim.

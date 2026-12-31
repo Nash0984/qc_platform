@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Independent characterization tests for the second-look rule parsers (parseRule, parseCsv and the rule list loader on corrupted and short rows), written only from the upstream Giannella lists, README, data dictionary and manifest, so they catch places where the implementation misreads upstream.

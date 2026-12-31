@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves the FNS-380-1 household schedule (item 11 and sections 3 to 5): every code list, limit and fixed value equals the stored form text; the blank, nine-fill and no-zero rules; items required when item 7 is 2, 3 or 4; sections 4 and 5 refused when item 8 is 4; person number rules; items 48, 50 and 51 (relationship, sex, race) entered by the reviewer only, with item 48 code 1 on person 1 only; the section 5 person must be in section 4; item 24 and item 44(b) stay blank when the form says so; a save needs the current version and the case work permission; the case record preview shows what was entered and a blank as not recorded; and the audit log holds field names, never values.

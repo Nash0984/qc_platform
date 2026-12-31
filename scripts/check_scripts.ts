@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks that package.json is the one list of runnable scripts: every shell, Python, TypeScript or JavaScript file under scripts/, tools/, design/, ml_pipeline/ or analysis/ must be named by a package.json script, be imported by a file that is, or be a helper module listed in HELPERS below. Every package.json script that names a file must name one that exists. Every `check:*` package.json script must be run by the merge gate (the file the `verify` script runs, scripts/verify.sh) or be listed in NOT_IN_VERIFY below with where it runs instead, so a new check cannot be left out of the gate unseen.

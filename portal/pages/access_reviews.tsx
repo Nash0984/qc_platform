@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Access reviews: privileged accounts every 3 months and all other accounts every 12. The security manager marks each account "Keep" or "Remove"; Remove switches the account off at once.

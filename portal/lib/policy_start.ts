@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Shapes the policy staff start page from the rule list the Rules page already reads: rules in force grouped by program with the rules that cite the Code of Federal Regulations first, rules that end soon, rules that ended with no later version, and the rule changes that wait for a decision.

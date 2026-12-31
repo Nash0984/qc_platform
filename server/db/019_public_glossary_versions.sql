@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 
 CREATE TABLE IF NOT EXISTS public_glossary_versions (
   id uuid PRIMARY KEY,

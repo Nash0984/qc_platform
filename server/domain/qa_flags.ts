@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The daily list of cases flagged for likely errors before they reach QC: cases the recompute found different from the agency's amount, plus cases that match a flag rule the State set.

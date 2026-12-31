@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Enforces installed theme tokens and WCAG contrast for default and agency-accent colors without exceptions; checks shared token declarations and invalid theme diagnostics.

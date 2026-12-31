@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why, and applies only if the plan has not moved since it was read. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input. The trigger check asks Z3 the same questions, takes the fiscal year's FNA-published rates from a person, counts the active and negative "not complete" shares from the disposition stored on each case (FNS-380-1 item 7 and FNS-245 item N), and makes one draft plan for the year when an item is met (adapted from JAWN checkThresholdAndAutoFlag).

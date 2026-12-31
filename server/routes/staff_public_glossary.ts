@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Registers the staff routes for the public glossary: list, save a draft, send for review, approve and retire. Each route passes the caller to `PublicGlossaryService` and returns its result.

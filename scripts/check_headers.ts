@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks that every source file carries the project's top matter (REUSE license lines, then @file, @module, and an @remarks block with "Data handled" and "Access"), and that it still matches the code: every permission the code checks is named, every @see spec or gate id exists, and every kind of personal data the code touches (SSN, date of birth, address, name, income) is named on the "Data handled" line. With --fix it adds missing license lines, corrects @module, and inserts a stub that fails the check until a person fills it in.
@@ -34,8 +34,9 @@ const COMMENT: Record<string, Syntax> = {
 };
 // Built from parts so the REUSE tool does not mistake these constants for this file's own license tags.
 const TAG = "SPDX-";
-const OWN_LICENSE = `LicenseRef-${"Proprietary"}`;
-const COPYRIGHT = `${TAG}FileCopyrightText: 2026 Applied Policy Systems LLC`;
+const OWN_HOLDER = "Applied Policy Systems LLC";
+const OWN_LICENSE = "MIT";
+const COPYRIGHT = `${TAG}FileCopyrightText: 2026 ${OWN_HOLDER}`;
 const LICENSE = `${TAG}License-Identifier: ${OWN_LICENSE}`;
 
 /** The comment syntax of a file: by extension, or "#" for a file with no extension that starts with a shebang. */
@@ -50,16 +51,21 @@ interface Licensing {
   value: string;
   source_type: string;
 }
+interface FileLicensing {
+  licenses: Licensing[];
+  copyrights: Licensing[];
+}
 interface ReuseFile {
   path: string;
   spdx_expressions: Licensing[];
+  copyrights: Licensing[];
 }
-let reuseCache: Map<string, Licensing[]> | undefined;
+let reuseCache: Map<string, FileLicensing> | undefined;
 /**
- * Each file's license expressions and where each was found (its own header or REUSE.toml), from `reuse lint --json`.
+ * Each file's license expressions and copyrights, and where each was found (its own header or REUSE.toml), from `reuse lint --json`.
  * The REUSE tool reads REUSE.toml with the spec's own path rules, so this script never re-implements them.
  */
-export function licensing(): Map<string, Licensing[]> {
+export function licensing(): Map<string, FileLicensing> {
   if (reuseCache) return reuseCache;
   // reuse lint exits 1 when a file lacks license lines; the JSON report is complete either way.
   const run = spawnSync("reuse", ["lint", "--json"], {
@@ -73,14 +79,17 @@ export function licensing(): Map<string, Licensing[]> {
   reuseCache ??= new Map(
     (JSON.parse(run.stdout) as { files: ReuseFile[] }).files.map((f) => [
       f.path,
-      f.spdx_expressions,
+      { licenses: f.spdx_expressions, copyrights: f.copyrights },
     ]),
   );
   return reuseCache;
 }
-/** Third-party: REUSE gives the file a license other than this project's. Such files keep their own top matter, if any. */
-const thirdParty = (lic: Licensing[] | undefined) =>
-  !!lic?.length && !lic.some((l) => l.value === OWN_LICENSE);
+/** Third-party: REUSE gives the file a license or copyright holder other than this project's. Such files keep their own top matter, if any. */
+const thirdParty = (lic: FileLicensing | undefined) =>
+  !!lic?.licenses.length &&
+  (!lic.licenses.some((l) => l.value === OWN_LICENSE) ||
+    (lic.copyrights.length > 0 &&
+      !lic.copyrights.some((c) => c.value.includes(OWN_HOLDER))));
 
 export interface Problem {
   file: string;
@@ -206,7 +215,7 @@ export function reuseOverlaps(files = sourceFiles()): Problem[] {
     .filter((f) =>
       lic
         .get(f)
-        ?.some(
+        ?.licenses.some(
           (l) => l.value === OWN_LICENSE && l.source_type === "reuse-toml",
         ),
     )

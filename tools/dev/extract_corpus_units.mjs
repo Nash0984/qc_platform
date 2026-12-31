@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 /**
  * @file Extracts complete syntactic units from saved source bodies without executing them.
  * @module tools/dev/extract_corpus_units

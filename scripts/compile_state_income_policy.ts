@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Compiles the state Medicaid and CHIP income-limit batch in reference_data into versioned rule records in settings/rules/state-income-policy.json.

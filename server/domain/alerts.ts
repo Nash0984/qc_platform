@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Alert rules and delivery: defines time-based, event, corrective-action-plan and office error-rate fair-hearing, arbitration deadline and Regional Office records request rules, raises alerts to reviewers, supervisors and managers, and handles acknowledge, snooze, escalate, email and the daily summary email. Emails go through the deployment's one message sender with staff subject lines; household rules (consent, quiet hours, STOP) never apply to them. All actions are logged.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Eligibility system: each jurisdiction's approved extract mapping, proposals waiting for the QC director (the qc_director role), loading an extract under the approved mapping, and what was loaded and rejected.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds the user's notification list from notices about their own account (such as a role request decision), live cases (late, due soon, waiting for supervisory review, returned by a supervisor with the comment), the decision queue, fair hearing deadlines and arbitration deadlines, with read marks and filters. Home shows the hearing and arbitration deadlines too.

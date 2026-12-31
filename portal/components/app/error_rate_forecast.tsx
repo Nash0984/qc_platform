@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file A forecast of next month's case error rate: the number, the range, the method that backtested best on past months, and how much past data stands behind it. Its hint says it is not the official rate. The words of the forecast (`ForecastNotes`) are also used by the director start page.

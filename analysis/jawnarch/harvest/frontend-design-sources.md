@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-SPDX-License-Identifier: LicenseRef-Proprietary
+SPDX-License-Identifier: MIT
 -->
 
 # JAWN front end: design sources outside the route code (read 2026-11-04)

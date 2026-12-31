@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Top-level screen: boots the session, shows the sign-in flow until the user is fully authenticated, then routes hash URLs to the right page inside the shell.

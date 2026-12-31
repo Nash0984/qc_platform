@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Names the permissions that let a person open the policy manuals, read their pages and follow cited rules, so the routes, the page list and the tests share one list.

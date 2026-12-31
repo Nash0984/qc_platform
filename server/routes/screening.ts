@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for document screening: run a check, list a case's flags, confirm or dismiss a flag, and record or read a measurement against a State-labelled sample.

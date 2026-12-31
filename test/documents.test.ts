@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests case documents end to end: hashed and versioned storage, requirements as reviewed data, human verification, period-based staleness, and the retention lifecycle with hold and two-person disposal.

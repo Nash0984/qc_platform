@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for pre-sample QA: the number of reviews per worker, the uploaded list, the monthly draw, the drawn reviews, and starting a review.

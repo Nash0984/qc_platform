@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 
 ALTER TABLE public_glossary_versions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY qcp_tenant_isolation ON public_glossary_versions

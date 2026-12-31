@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests for the Recheck flagged cases list's production health figure (the share of flagged cases with a QC error in their final result, for the exact list digest, never taken from the caller while a list is live), the supervisor's reviewer list, the case history that only screen readers may see, and names on proposals and evidence.

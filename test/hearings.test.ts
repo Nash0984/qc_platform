@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file API tests for fair hearings: the compliance clock, the benefit-cut guard, and benefits continued only at a stored earlier amount.

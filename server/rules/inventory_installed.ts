@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The parts of the rules inventory that depend on the rules in the database. The rest of the inventory comes from source files alone, so it can be built once and stored (rules/source_reports).

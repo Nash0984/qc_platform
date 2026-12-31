@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Sorts the QC supervisor's unit cases for the start page: cases still in the reviewer's hands in three groups (unassigned, assigned, returned), earliest due date first, a short list per group, and the "more cases not shown" line.

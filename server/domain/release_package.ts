@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds the manifest of a release package (X-21.3): app version, commit, change notes, and every rule edition in settings/rules with its effective dates, source hash and record hash, plus a hash of each rule file. The same input always gives the same manifest.

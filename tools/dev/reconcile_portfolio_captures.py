@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Reconciles existing immutable source captures into the application's source register without activating policy.
 # @module tools/dev/reconcile_portfolio_captures

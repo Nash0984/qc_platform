@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds and validates the SNAP-QCS "380 variable length format" upload file for one case type, fiscal year and state. Each case carries its stored FNS-380-1 item 7 disposition; a case coded other than complete carries no finding or error amount. Validation lists every problem, including an unknown disposition and text fields longer than their field, so the caller can refuse with the list before a file is built.

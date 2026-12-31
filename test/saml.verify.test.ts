@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves S-1 for SAML 2.0: a signed assertion from a test identity provider signs a new person in, creates the account on first sign-in and maps the provider group to a role, while forged, replayed, unrequested and unmapped-group responses are refused. A SAML sign-in never stands in for the local passkey, even with trustIdpMfa.

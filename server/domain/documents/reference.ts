@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Reference data recovered from the earlier system: a document-type to category map, the written name of each document type, an exemption-to-document requirement map, and the electronic verification sources. Every row is a candidate for review, never approved law, and no source starts live.

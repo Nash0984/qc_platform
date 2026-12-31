@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters from the shipped rules, boots the app and API environment on a fresh database (embedded, or a copy of one migrated template on the Postgres server in TEST_DATABASE_URL), plays a software passkey so test sign-ins use the default second factor, gives a copy of a database whose matching queries fail as an outage would, and waits by the clock for a background result.

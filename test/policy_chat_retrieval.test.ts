@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests of how the policy chat finds passages: section references stay whole, passages are cut at sentence ends and never run past the limit, a set of real questions each find the regulation, handbook page or rule that answers them, and, for the meaning-based search, how passages group into sections and how the embedding client batches, orders and checks answers.

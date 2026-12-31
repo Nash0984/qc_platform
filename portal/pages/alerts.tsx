@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Deadline and attention alerts: the user's own inbox (acknowledge, snooze, pass to supervisor), delivery preferences, and the alert rules editor.

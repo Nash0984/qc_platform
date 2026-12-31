@@ -1,6 +1,0 @@
-Copyright (c) 2026 Applied Policy Systems LLC. All rights reserved.
-
-This software and its documentation are proprietary and confidential.
-No license is granted to copy, modify, distribute, host, or use it,
-in whole or in part, except under a written agreement signed by
-Applied Policy Systems LLC.

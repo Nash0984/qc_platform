@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Defines the notification provider interface, an in-memory console provider for tests, and a registry that picks the State-approved provider by configuration. The console provider also checks an HMAC signature on inbound messages.

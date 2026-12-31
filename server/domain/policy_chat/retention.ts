@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Retention for filed policy chat exchanges: places and releases a hold, and runs the sweep that removes exchanges past the State's retention date, off hold, with no case, appeal or audit open, and logs each removal in the audit chain.

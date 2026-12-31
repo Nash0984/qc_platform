@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Application tests for Delaware's reminders and alerts to staff: rule definition and firing, default rules off, email with no client details and a staff subject line, the daily summary at the agency's set local time, staff email with household notifications switched off, and acknowledge/snooze/escalate. Time is moved by handing the engine a later 'now'.

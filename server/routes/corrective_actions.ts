@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for corrective action plans: list, create, move to another status, read a plan's history, and run the 7 CFR 275.16(b) trigger check on the year's FNA figures.

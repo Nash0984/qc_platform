@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Recheck flagged cases: human review of flagged sampled cases and a blind comparison group, run reports, governed model settings and evidence, fairness reporting, model monitoring, and agency-authorized pilot-impact evaluation.

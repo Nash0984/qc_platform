@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The single home of the notice day counts (appeal window, aid paid pending, advance notice, final action, compliance, continuance cap), editable by the State with federal defaults, and of the notice anchor that starts those clocks. Letters, hearings and other channels all use it.

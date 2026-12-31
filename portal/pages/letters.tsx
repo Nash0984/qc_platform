@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Letters to sampled households: choose cases and prepare letters or a print batch (a warning names who writes and approves a missing template; the result message gives the same counts as the panel and why cases were skipped; another language than the household's needs a reason), list mailed letters (record certified mail proof, mark a letter returned), view each letter and each batch as a PDF in a dialog, manage approved templates (non-English ones need a translation review), and record a household's consent to be contacted.

@@ -12,7 +12,7 @@ Every source file that git tracks starts with the same block. This covers TypeSc
 
 ```ts
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file One or two plain-language sentences on what the file is for.

@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-SPDX-License-Identifier: LicenseRef-Proprietary
+SPDX-License-Identifier: MIT
 -->
 
 # Other repos map: JAWNmono1, og2, ogqc1 (read 2026-11-04, read only)

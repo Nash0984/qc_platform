@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests extra checks before approval: a run needs the Recheck flagged cases list settings on, and for each element list its own approved setting on and passing evidence, an emergency off stops runs and hides flags, a run flags cases against published element lists and leaves out cases in the QC sample, each role sees only its own scope, answers are append-only and carry to the next run, QC roles see nothing, and a run and an answer change no other table.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The outbound host check (X-21.1): the shape of an outboundHosts entry, a test of an address against the deployment's list (an entry with the scheme's default port, such as :443 for https, matches an address that leaves the port out), and a fetch wrapper that refuses any host not on it. Model providers, the mail server and text gateway, the security log collector, the sign-in provider, interpreter booking and extract loads all call out through it.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the USWDS bridge (portal/uswds_bridge.css): the classes the portal code uses are read from the code, each class that the installed USWDS 3 style sheet paints with a fixed color, a serif font, a radius or a focus ring has a bridge rule (the failure lists the classes), every class the bridge names exists in USWDS, the bridge holds no color value and reads only tokens that every theme defines, index.css loads it into the components layer, and the text, link and ring colors of the bridged parts keep their WCAG 2.2 contrast in each installed theme.

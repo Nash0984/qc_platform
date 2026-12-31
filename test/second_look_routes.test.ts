@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the second-look HTTP routes end to end with signed-in test users: who may read settings, evidence and runs, propose and approve a change with evidence, upload labelled cases, run the screen, and that the run list never carries the comparison seed.

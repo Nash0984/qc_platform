@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds the reports made from the rule source files into the folder named on the command line. The container image runs it once, and the server reads the folder named in QCP_SOURCE_REPORTS.

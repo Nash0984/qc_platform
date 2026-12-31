@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Governed settings for the Recheck flagged cases list: whether it is on, which delivered rule list it uses and which rule roles are active. A change that turns the screen on must rest on passing evidence. A change is proposed by the administrator, approved by the State QC Director (gate HG-10, fresh second factor, never on their own proposal), versioned, and refused if the active settings moved since it was proposed. Each published FNS 380-1 element list has the same approval on its own, with its own versions (element_code), separate from the work list. One QC Director can switch the screen, or one element's list, off at once with a reason (emergency off); switching it back on takes the full path. With no approved settings the screen is off.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for letter templates (draft, edit, approve), translation review, merged letters for a case, letter batches and files, letter and batch PDFs, the list of mailed letters, returned mail, and certified mail records.

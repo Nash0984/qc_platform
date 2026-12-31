@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves X-16.40 and X-16.49: training labels come from closed reviews of the random QC sample of one agency only, never from a case the Recheck flagged cases list flagged onto a work list, from the latest frozen result, and features read certified figures and refuse any other input.

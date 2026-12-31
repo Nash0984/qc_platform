@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Creates the first agency administrator or security manager under a per-agency advisory lock. Existing active holders prevent duplicate bootstrap accounts. The CLI requires a securely supplied initial password, never prints it, and requires password change and second-factor enrollment at first sign-in. Creation is audited.

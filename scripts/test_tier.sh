@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Runs one tier of the tests: "fast" is every test that does not start the whole application, plus the access matrix and the every-route guard; "slow" is the tests that start the whole application; "all" is both.
 # @module scripts/test_tier

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The one list of legal and handbook citations that screens quote beside a figure or a rule. A screen asks for a citation by id and never types the citation itself.

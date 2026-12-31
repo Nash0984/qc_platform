@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the homeless shelter deduction in the SNAP budget: the standard amount for the year, that it replaces excess shelter costs instead of adding to them, that it cannot push net income below zero, and that a household that is not homeless gets none of it.

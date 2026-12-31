@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Puts the reference data on disk: reuses a verified copy in the cache folder, or downloads the archive, unpacks it, checks every file against the manifest, and moves it into place in one step.

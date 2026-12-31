@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests finding validation, the 7 CFR 275.12(d)(2) variance exclusions run on their rule records (REV-06, 07, 10, 12 to 21) with expected results taken from the regulation, Handbook 310 s.753.2 and the stored OBBB memos, and the FNS-380-1 code tables; expected code lists are transcribed from the Handbook text, not from codes.json. The item 7 disposition codes are read from the stored FNS-380-1 instructions, and the FNS-245 item N codes from the stored Handbook 310 Appendix D, and both are checked against the code files and the database CHECK list.

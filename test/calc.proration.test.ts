@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks initial-month proration: the benefit is prorated from the application day to the end of the month, the minimum for an initial month applies to the prorated amount, and an application day outside the month is refused.

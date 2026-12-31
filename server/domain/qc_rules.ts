@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Reads QC parameters (disposition days, the days to answer a Regional Office records request, error tolerance, arbitration period and holidays, cost-share tiers, sample-size bands, line-label values) from rule records as of a sample month. Reads the sampling yes-or-no records (no substitution, reselected cases reviewed each time, FNA approval for an alternative design, undersampling made up within the fiscal year) and refuses a record that says what the regulation does not allow. Reads the 7 CFR 275.16(b) corrective action test record, its items and its percent thresholds, and runs it one item at a time through the rule engine. Runs the 7 CFR 275.12(d)(2) variance exclusion test records on a reviewer's facts (the 120-day window from the day-count record or the OBBB end dates, the agency's early-start setting, real calendar dates only), the 7 CFR 275.13(c)(2) SAVE test and the 7 CFR 275.13(e)(1) not-complete test of a negative case, and lists the exclusions with their titles and citations. Turns a missing, ambiguous or out-of-range rule, or an unknown jurisdiction, into a domain error that says what to fix. Also lists rules used below the minimum evidence tier as provisional.

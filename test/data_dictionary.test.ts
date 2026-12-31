@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the data dictionary for case identifiers: a State sets the format, a sample list that breaks it is refused whole, and household and client identifiers are kept exactly as supplied, leading zeros included.

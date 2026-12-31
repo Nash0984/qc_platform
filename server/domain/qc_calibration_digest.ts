@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Produces an HMAC-authenticated SHA-256 aggregate digest of confirmed FNS-380-1 error clusters for closed-loop intake/document-review calibration (PercepLog contract).

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Turns an agency's own closed QC reviews into labelled cases for the Recheck flagged cases list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49), never a case the list flagged for extra review; a variance excluded under 7 CFR 275.12(d)(2) is not an error element; each case carries fairness groups for household size, office and the four household-makeup inputs.

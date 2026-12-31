@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Language access for letters and the other channels: the State's languages and their taglines, titled legal wording sections (each with a source), the reading-grade limit, an editable plain-language word list (empty until the State enters it), household language choices with where each came from, and interpreter requests (found by review number or case number, booked through the State's service when one is set; otherwise recorded for a person to book) with the State's own editable lists of help types, places and steps.

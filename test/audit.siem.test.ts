@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves the security event export never loses an event without a trace: a full buffer counts each dropped event, a refused batch is counted with its reason and kept for the next try, and a failing report callback does not stop the export.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file One account model for everyone who comes from the agency's identity provider, whether by sign-in (OIDC or SAML) or by SCIM: how provider groups become roles, how an account is found or bound at sign-in, how it is switched off and on, and the notices the person gets.

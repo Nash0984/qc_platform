@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Writes a learned second-look rule list into a delivery folder as a CSV, a model card and a manifest entry with SHA-256 digests of the list, the card and the scoring code that runs it (`codeSha256`), so the same loader, back-test and promotion gates that handle delivered lists handle it.

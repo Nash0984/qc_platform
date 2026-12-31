@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file A month-and-year picker in the USWDS memorable-date look: a month dropdown beside a 4-digit year box. It hands back the month as YYYY-MM so pages never show a number-only date.

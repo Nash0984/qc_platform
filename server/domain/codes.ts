@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Loads the FNS-380-1 code tables (elements, natures, causes, discovery, occurrence, findings) from codes.json and builds an element-name lookup. Finds the Item 14 cause whose variance is excluded from the error determination from its label. Reads the disposition codes from the code files in settings/data: FNS-380-1 item 7 for an active case and FNS-245 item N for a negative case, and names the codes for a completed and a not complete review. Reads the item 11 case classification codes, and the code lists, limits and fixed values of FNS-380-1 sections 3 to 5 (household schedule), from the code files in settings/data.

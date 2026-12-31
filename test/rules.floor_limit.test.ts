@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks that a State rule on the wrong side of a federal limit is reported as a breach, that a value inside the limit is not, and that no saved State rule breaks a limit above it.

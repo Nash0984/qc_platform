@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Draws a case file as a printable PDF: the case summary and result, findings, contacts, supervisory review decisions, narratives and the document list, with page numbers and a stamp saying whether the case is complete.

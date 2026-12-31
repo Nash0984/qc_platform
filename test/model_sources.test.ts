@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the model source register: a license or written permission is recorded with its proof, a record cannot be edited or deleted, and only people with the proposing permission can record or end one.

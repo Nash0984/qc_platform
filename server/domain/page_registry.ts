@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The one list of screens: each page's key, menu group, menu label and the abilities that unlock it. The menu, the route guard and the page inventory all read this list.

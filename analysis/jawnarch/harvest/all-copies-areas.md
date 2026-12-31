@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-SPDX-License-Identifier: LicenseRef-Proprietary
+SPDX-License-Identifier: MIT
 -->
 
 # Every path ever committed, by area and copy (git, 2026-11-04)

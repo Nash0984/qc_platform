@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the reference data loader: the manifest rules, the file check, the signed download from a bucket, and the install step that unpacks and verifies the archive before it moves into place.

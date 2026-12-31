@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that the number of reverse proxies in front of the server (network.proxyHops) decides whether the 20 sign-ins a minute per address limit counts each forwarded client address or the one socket address.

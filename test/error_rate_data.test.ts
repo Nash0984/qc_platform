@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the shipped jurisdiction and national payment error rate data files: 53 jurisdictions per year, over plus under within rounding of the rate, national splits, every storedSource naming a manifest document, and every FY2022 to FY2025 row (jurisdiction name, over, under and rate) matching the stored FNS or FNA table. Names come from reference_data/jurisdictions.json.

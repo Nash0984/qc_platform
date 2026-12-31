@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks a case's findings against the Handbook code tables and the computed variance (an excluded variance does not count toward the Item 8 match), and classifies a cause as agency or client.

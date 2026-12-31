@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The canonical case model (version 1) every eligibility-system (IEE) extract is mapped into: each fact is a value or unavailable with a reason, money is whole cents, and each field records whether its layout was seen (S), seen only in JAWN's schema (J) or required with no layout seen (R).

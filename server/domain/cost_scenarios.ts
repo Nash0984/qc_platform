@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Works out what-if budget scenarios: for each scenario (a payment error rate, benefit costs and administrative costs for a fiscal year) the State's benefit cost share and its share of administrative costs, with the difference from the first scenario, and a spreadsheet file of the result for budget staff.

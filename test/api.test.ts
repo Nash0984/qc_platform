@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file End-to-end tests of the HTTP API through the real app: session stages and CSRF, API keys, step-up re-confirmation, the variance exclusion and negative case fields with the 409 exclusion_not_met reply, and OIDC sign-in with a mock identity provider.

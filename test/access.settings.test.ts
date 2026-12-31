@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests editable access settings: the legal floor refuses changes below it, and a change runs propose (administrator), approve (director), concur (security manager) with the roles in force changing only at the end.

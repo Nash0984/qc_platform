@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests for the eligibility-system (IEE) adapter layer: readers, mapping, the recompute, the append-only store, permissions, the screen's use of the case record, and static proofs that the layer cannot touch sample selection or write files.

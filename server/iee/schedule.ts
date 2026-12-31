@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Scheduled loads of eligibility-system extracts: a State sets a daily time and where the two extract files are (a folder the deployment names, or an https address on its allowed list). Each run reads both files, loads them under the approved mapping, records the result, and logs it. A source that keeps failing is paused, and a failed load never changes data already loaded.

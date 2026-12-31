@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The FNS 380-1 element codes a case can be flagged for, read from the code dictionary, and a per-code learner that builds one rule list for each code with enough cases and says plainly which codes have none yet and why.

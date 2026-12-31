@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Case document service: stores uploaded files as hashed, versioned content after type and virus checks, lists and downloads them, records human verification against each requirement, and builds the per-case checklist. It also holds the case and document visibility checks and the audit helpers that `DocumentRequirementService` (requirements.ts) and `DocumentRetentionService` (retention.ts) use.

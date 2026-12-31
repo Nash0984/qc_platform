@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Lets an agency administrator set the agency name, product name, letter return address, brand color, legal footer, help phone and email and language access notice, turn optional modules on or off, and retry stuck document scans.

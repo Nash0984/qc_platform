@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The instructions and message layout every hosted model provider shares, and the reader of the JSON a model must return, so each provider differs only in how it calls its service.

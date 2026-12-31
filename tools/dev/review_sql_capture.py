@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Binds bounded technical SQL-definition reviews to their complete captured texts.
 # @module tools/dev/review_sql_capture
 # Data handled: saved SQL definition captures, hashes and review descriptions.

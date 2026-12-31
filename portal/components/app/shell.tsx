@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Page frame: side navigation (the role's main tasks first and the other pages under "More", or groups by task for a role with no short menu), environment notice, the hourly State sign-in check notice, account notices, header, footer, and the badge counts for open, late, review and unread items.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Shapes the QC director's start page numbers from lists the page already reads: cases with an error by month with a Wilson range and next month's forecast, the payment error rate or the reason there is none, error elements ranked with count and share, corrective action plans by status, and the Federal upload file status for the fiscal year. Each chart comes with the rows of its table, made from the same numbers.

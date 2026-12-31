@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Stress tests for the FNS-380 computation and the second-look features: 20,000 seeded random households must keep the allotment whole, non-negative and no higher than the maximum, earned income and rent must move the allotment the right way, and hostile figures must not produce NaN.

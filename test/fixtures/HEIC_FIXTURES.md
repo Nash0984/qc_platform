@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC -->
-<!-- SPDX-License-Identifier: LicenseRef-Proprietary -->
+<!-- SPDX-License-Identifier: MIT -->
 
 These three HEIC files are public-domain test charts from
 https://heic.fyi/heic-sample-files, released under CC0 1.0.

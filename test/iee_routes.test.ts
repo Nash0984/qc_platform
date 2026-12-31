@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file API tests for the eligibility-system routes: the mapping lifecycle by role, loading an extract only under the approved mapping, a refused file loading nothing, and reject reasons without row content.

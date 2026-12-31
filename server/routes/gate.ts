@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The gate in front of every request: security headers (@fastify/helmet), the Fetch Metadata check that refuses changes started by another site, the error handler, the session, CSRF and sign-in stage checks, and the helpers that say who is calling.

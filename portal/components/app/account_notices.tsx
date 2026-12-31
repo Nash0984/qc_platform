@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Shows the signed-in person any unread notices about their own account (for example, that their State sign-in was linked or removed), each with a "Got it" button that marks it read.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the white-label settings API under the shared and dedicated deployment profiles: an administrator changes agency labels and optional modules, reviewers and signed-out users are refused, and policy and deployment limits stay unchanged.

@@ -6,7 +6,7 @@
     "summary": "The API for agency quality-control workflows across configured programs.",
     "description": "Every route except the health check, the sign-in routes and this contract needs a signed-in session or a service key. A session also needs the CSRF header on every change.",
     "contact": { "name": "Applied Policy Systems LLC" },
-    "license": { "name": "Proprietary", "identifier": "LicenseRef-Proprietary" }
+    "license": { "name": "MIT License", "identifier": "MIT" }
   },
   "components": {
     "securitySchemes": {

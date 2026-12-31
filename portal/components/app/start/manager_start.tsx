@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The QC supervisor's start page: the next step, "Unit work" (the unit's cases that are unassigned, assigned or returned, with due dates), the cases waiting for supervisory review, the duties of the person's roles, and "More pages" with every page the account can open.

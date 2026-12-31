@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Routes for the optional second-party review (FNS Handbook 310 section 154.6): read a case's second-party status and record, record a review, and read the period report.

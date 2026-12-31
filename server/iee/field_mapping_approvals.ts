@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The governed registry of each State's eligibility-system mapping: an agency administrator proposes one, the State QC Director approves or rejects it (gate HG-11, step-up, never the proposer), the approved version with the highest number is the one in force, and a State with none approved has none.

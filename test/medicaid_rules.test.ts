@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the first Virginia Medicaid rules-as-code slice: source locks, dates, jurisdiction, every supported monthly activity route, and the explicit boundary between this subtest and a full eligibility decision.

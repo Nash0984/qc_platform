@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Back-test of a second-look rule list against cases whose final QC result is known: how many it flags, precision, recall, lift over the base error rate and share of error dollars caught, each with a Wilson interval, plus a held-out latest year and a side-by-side comparison of two lists. Pure functions; cases the screen could not score are counted apart and never read as correct or incorrect.

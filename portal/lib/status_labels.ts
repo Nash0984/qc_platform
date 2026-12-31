@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The plain name of each corrective action plan status and each Federal upload file status, in the order a plan or file moves through them, read by the corrective action plans page, the Federal upload file page and the director start page.

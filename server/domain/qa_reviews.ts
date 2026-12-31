@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Starts a drawn QA review: checks the case number is the drawn case, creates a QA case that runs through the QC stages, and assigns it to a reviewer.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Records requests from the FNS Regional Office for case records, with the date received and the due date, and records the day the agency supplied them. The due date is the date received plus the days in rule `qc.report.records_to_regional_office_days`; with no such rule loaded the request is refused, never given a default. Each request lists as open, supplied, supplied late or overdue. Every write is audited and added to the case history as a 'regional_office' event.

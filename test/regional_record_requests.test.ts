@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves the Regional Office records request clock (7 CFR 275.21(b)(3)): the due date comes from the rule record and follows a change to it, recording and answering need the permission, a request takes one answer, the list gives each status, the alert opens near the due date and closes on the answer, and a missing rule record is refused.

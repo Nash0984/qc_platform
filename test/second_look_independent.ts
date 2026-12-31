@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Shared helpers for the independent second-look rule tests: the upstream list paths and MANIFEST digests, an RFC-4180 CSV reader and raw-row reader written apart from the implementation, and builders for rule rows, small rule lists and feature sets.

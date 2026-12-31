@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Calibrated error-probability estimation and Inductive Conformal Prediction (ICP) uncertainty gating for SNAP QC rule lists.

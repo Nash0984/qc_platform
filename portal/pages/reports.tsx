@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Reviewer reports for a chosen period: activity, cycle times, Regional Office outcomes, monthly review time with CSV download, and error types by reviewer.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for post-QA audits and reviewer feedback: audit shares, the monthly draw, assigning an auditor, recording a result, and feedback with its report.

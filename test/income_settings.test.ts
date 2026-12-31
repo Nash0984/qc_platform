@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the income verification settings: who may read them (a person who may change them, a document verifier; a role with neither is refused) and that a failed audit write leaves the restricted-income setting unchanged.

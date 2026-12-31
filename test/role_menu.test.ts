@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the per-role start page and short menu setting (`menu.start`, `menu.main`): the four configured roles, a role without a menu, a person with two roles, filtering of pages the person cannot open, and refusal of unknown page keys at start.

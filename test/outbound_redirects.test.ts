@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that guardFetch does not follow a redirect to a host nobody checked: the call fails by default, and a caller that sets redirect itself keeps its choice.

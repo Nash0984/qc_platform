@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests for the mapping registry: per-State separation, who may propose and decide, stale and rejected proposals, loading only under the approved mapping, and append-only storage.

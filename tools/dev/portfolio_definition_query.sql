@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 -- @file Reads bounded SQL definitions from an authorized source database without executing business routines.
 -- @module tools/dev/portfolio_definition_query
 -- @remarks

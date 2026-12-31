@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Security notices for the security manager: privileged role requests waiting for a decision (approve or refuse, with a reason and a fresh second factor, gate HG-14), account changes (turned off, roles removed, moved to another office), unusual use of privileged accounts, inactivity and access-review events, each marked done once looked at, and a warning when the automatic account checks are off.

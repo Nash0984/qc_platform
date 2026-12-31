@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests password hashing: new hashes use PBKDF2-HMAC-SHA-512 with a random salt, wrong passwords and damaged hashes are refused, an earlier scrypt hash still signs in and is replaced at that sign-in, and a raised iteration count is applied the same way. Also tests sealing: a sealed value opens with its full 16-byte tag, and a value whose tag is cut short is refused on every Node version. Also tests that the generated developer key is refused in production.

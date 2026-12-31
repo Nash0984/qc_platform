@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Consent-based employer or payroll verification: a reviewer records the household member's consent (to use or to disclose, kept as separate consents), with the exact consent wording the person agreed to copied onto the record, drafts the request from the agency's own wording, logs that it was sent, and logs the answer. An answer with an amount is also kept as an employer-or-payroll verification on the income line. Nothing is sent from here.

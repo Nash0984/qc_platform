@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Runs the second-look evidence path from start to finish on invented but realistic labelled cases: prepare evidence with the delivered rule list, read the gates, record the list's source in the model source register, have a second person approve, turn the list on, and check that the accuracy monitor sees the list. The invented errors are tied to the list, so this proves the machinery, not the list's accuracy on a State's cases.

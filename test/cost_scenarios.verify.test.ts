@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the budget scenarios (hand-worked State shares from the stored rules), their spreadsheet export (negative dollars stay numbers, formula text is guarded), and the SNAP-QCS export validation that names the review and field, including the FNS-380-1 item 7 disposition.

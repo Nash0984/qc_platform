@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Failure-injection tests for the eligibility-system connectors and readers: refused connection, 5xx, no body, slow start, stalled or oversize body (also through Node's own fetch against a local server), path escape, symlink, truncated or wrongly encoded file, credential leaks, and the circuit breaker.

@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 [project]
 name = "qc-platform-dev-tools"
 version = "0.1.0"
 description = "Local SNAP candidate mining and development checks for QC Platform."
+license = "MIT"
 requires-python = ">=3.12"
 
 [dependency-groups]

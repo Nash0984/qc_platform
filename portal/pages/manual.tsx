@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The living policy manual: source text and linked rules alongside one persistent streaming conversation, with section context, case-engine figures, flags, edition changes and setup.

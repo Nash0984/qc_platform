@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Turns a canonical IEE case into the shapes the platform's own engine reads (calc inputs, the Recheck flagged cases list's certified facts, the agency's figures) and compares the engine's recompute with the agency's allotment. Missing facts are listed, never defaulted, and the agency's figure never feeds the recompute.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Exercises the policy staff start page in the built app: the sections in order, the rules in force by program with the rules that cite the Code of Federal Regulations first and each citation as the rule record gives it, the counts and what stands behind them, the rules that end soon and the rules that ended with no later version, the rule changes that wait, the next step, "More pages", a read-only account that sees no rule change and makes no request for one, and no horizontal scroll on a phone, in the QC Standard and Harbor designs.

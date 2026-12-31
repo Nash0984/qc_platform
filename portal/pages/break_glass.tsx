@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Emergency access: says which roles may ask and approve (from the settings), sets up the emergency account first when it is missing, then requests it with a reason, approves requests (two other people) and switches the account off.

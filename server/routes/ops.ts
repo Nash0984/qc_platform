@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for operating-requirement records: agreed and provisional targets, scan and test evidence, security incidents, releases and rollbacks, and a scan for production identifiers.

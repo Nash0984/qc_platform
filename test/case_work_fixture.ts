@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Takes a case through the review stages in tests: to Determination with every gate met (each QC figure confirmed, an active case is coded complete unless the test names another FNS-380-1 item 7 disposition), and on to supervisory review.

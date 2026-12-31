@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Verifies protocol authorization, three-person separation, blinded QC-only attestation, matching analysis input, agency scoping, and aggregate-only persistence through the signed-in API.

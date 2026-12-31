@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Application tests for Delaware's client reminders: consent per channel, STOP reply, quiet hours, content limits, delivery status with retries, provider chosen by configuration, and each message sent once when send runs overlap.

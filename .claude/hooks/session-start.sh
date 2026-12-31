@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Claude Code SessionStart hook for cloud sessions: saves the session environment as soon as Node is in place, then installs Node from .nvmrc (checksum checked), npm from devEngines, pnpm from packageManager in portal/package.json, the hash-pinned Python lint tools from requirements-dev.txt into .venv, the npm and portal packages (only when a lockfile changed), the Chromium build the locked playwright-core needs, and the tesseract and poppler packages the scanned-document tests call and, when the Postgres server software is present, its pgvector package (apt, not version-pinned; a failed install is noted in the summary line); puts Node, PLAYWRIGHT_BROWSERS_PATH and LANG in the session environment. Its stdout is one line for Claude: the tool versions it set up, or the line where it failed.
 # @module .claude/hooks/session-start

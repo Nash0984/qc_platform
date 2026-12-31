@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tracks disagreements with Regional Office findings: the 20-day arbitration clock, who may request arbitration (shown to people who cannot), the document packet, revised letters, arbitration request, accepting the finding, and the arbitrator's decision, which starts with no choice.

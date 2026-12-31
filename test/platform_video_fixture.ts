@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds the demonstration agency the walkthrough clips are recorded in: six staff accounts with invented names, Practice Household A to F from the practice sandbox, ten more cleared reviews and their upload file, the sample list, a finding with its dispute and corrective action plan, October 2026's active case count and the 7 CFR 273 manual.

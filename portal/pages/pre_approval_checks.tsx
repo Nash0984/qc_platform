@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Extra checks before approval: the cases a pattern suggests may have an error in one element, why, and a place to record what was done. Workers look up a case by number, supervisors see their team's cases and a count per element.

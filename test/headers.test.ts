@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Fails the test run if any source file lacks its top matter, declares the wrong @module, leaves a TODO, has an Access line that no longer names the permissions its code checks, names an @see spec or gate id that does not exist, or touches personal data its "Data handled" line does not name; and tests those checks on small sample files, including a loud failure when the reuse tool is missing and a clean REUSE.toml message when --fix receives Markdown or YAML.
@@ -106,7 +106,7 @@ test("@module is the path below the source root, without extension", () => {
 const dir = mkdtempSync(join(tmpdir(), "headers-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const head = (see: string, data: string) =>
-  `// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n// SPDX-License-Identifier: LicenseRef-Proprietary\n\n/**\n * @file Sample.\n * @module sample\n${see ? ` * @see ${see}\n` : ""} * @remarks\n * Data handled: ${data}\n * Access: none - pure computation.\n */\n`;
+  `// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n// SPDX-License-Identifier: MIT\n\n/**\n * @file Sample.\n * @module sample\n${see ? ` * @see ${see}\n` : ""} * @remarks\n * Data handled: ${data}\n * Access: none - pure computation.\n */\n`;
 const problems = (name: string, text: string) => {
   const f = join(dir, name);
   writeFileSync(f, text);
@@ -118,7 +118,7 @@ const problems = (name: string, text: string) => {
 test("immutable migration metadata stays hash-bound and automatic fixes never rewrite SQL", () => {
   const file = join(dir, "001_synthetic.sql");
   const text =
-    "-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n-- SPDX-License-Identifier: LicenseRef-Proprietary\n\nSELECT 'case:read';\n";
+    "-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n-- SPDX-License-Identifier: MIT\n\nSELECT 'case:read';\n";
   const metadata = {
     schemaVersion: 1,
     sourceSha256: createHash("sha256").update(text).digest("hex"),
@@ -230,7 +230,7 @@ test("personal data in code must be named; words in comments, JSX text and sente
 
 test("a CSS or HTML file carries its top matter in one block comment", () => {
   const body = (open: string, close: string) =>
-    `${open}\n * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n * SPDX-License-Identifier: LicenseRef-Proprietary\n *\n * @file Sample.\n * @module sample\n * @remarks\n * Data handled: none.\n * Access: none - styles only.\n ${close}\n`;
+    `${open}\n * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n * SPDX-License-Identifier: MIT\n *\n * @file Sample.\n * @module sample\n * @remarks\n * Data handled: none.\n * Access: none - styles only.\n ${close}\n`;
   assert.deepEqual(
     problems("a.css", `${body("/*", "*/")}a { color: red; }\n`),
     [],

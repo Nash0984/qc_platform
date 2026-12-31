@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests for the per-language words of household messages: the English default equals the text sent before the setting existed, a language with its own words gets them, a language with none gets English and an audit row, and a setting with no English entry, a bad language code or words too long are refused.

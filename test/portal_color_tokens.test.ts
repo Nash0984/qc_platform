@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks that every color in the portal comes from a theme token: no hex color or Tailwind palette class in portal code, no hex or rgb() value in a style file outside portal/index.css and portal/design-systems, every var(--color-...) names a token that exists and Tailwind's default color palette is switched off.

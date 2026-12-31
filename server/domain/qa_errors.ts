@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file QA errors: records an error a QA review found, tags its cause from the State's list, sends it to the worker and supervisor with a due date, and keeps it open until a correction is logged.

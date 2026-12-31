@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for the training library: modules and lessons, taking a module, assignments, error-trend link, badges, certificates with their refresher reminder, and desk aids and handouts generated from the rule store with the module flags they raise.

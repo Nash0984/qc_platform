@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The form for a completed negative review (Form FNS-245 items H to M): the finding, the 7 CFR 275.12(d)(2) variance exclusion with its SAVE facts, the reason a review is not complete and the disposition.

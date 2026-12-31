@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Evaluates normalized ensemble-mined SNAP rule candidates using training coverage, independent later validation, confidence bounds and readable ranking.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Edge, boundary and property tests for the FNS-380 computation (lines 1-34) with FY2027 parameters; expected values are worked by hand, not copied from calc(). Cases without a primary-source answer are named CHARACTERIZATION (unverified rule).

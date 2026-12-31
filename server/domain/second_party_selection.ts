@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Decides which cases get a second-party review when the agency turns that review on, and keeps the decision. The draw takes only the case id and the agency's settings, so a finding, disposition or error amount cannot reach it. The decision is written once, when the case enters Determination, and never changes.

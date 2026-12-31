@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests income verification end to end through the API: method, date and standard per line, the four flags, consent-based employer requests and answers, the consent rules (use and disclose kept apart, the consent wording copied onto each consent from the agency's text or the IRS default, the end date and its one-year default, and which consents allow an employer request, including the employer matching the recipient), the wage-data threshold flag, and the IRS and SSA gate.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves that the household schedule's relationship, sex and race (FNS-380-1 items 48, 50 and 51) are never an input to the Recheck flagged cases list or any other model. The owner decided that race and sex never feed a model. The test reads the source of every model input path and fails when a feature name, an import of the schedule or a read of the schedule's member fields appears there. It shows the scan catches a new feature name and a new read, and it checks that the case page says the items are reported to FNS and not used to score or rank cases.

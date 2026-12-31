@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Writes settings/reference_data_manifest.json: the size and SHA-256 of every tracked reference file in the working tree, and of the archive that holds them. With --check it compares the file on disk with what the tree and the archive give now.

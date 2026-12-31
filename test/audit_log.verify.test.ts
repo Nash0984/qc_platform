@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves S-6: the case service writes an audit entry for each list, read, change and refused read of case data, with who, when and what (a change also holds each field's value before and after), and the chain check names a row that is altered afterwards.

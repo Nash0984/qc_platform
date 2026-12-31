@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 
 -- Preserve independent access review by default. An explicitly authorized
 -- solo software owner records a truthful, distinguishable self-review.

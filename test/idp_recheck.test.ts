@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the hourly check with the State's sign-in (DE-7.4): a session from a provider is refused once its check is due, a trip back to the same provider keeps it (same second factor, same end time, new token), and a refusal, another person or a planted return ends it. An open event stream sends a ping every 25 seconds while its session holds and closes on the first check after the session ends.

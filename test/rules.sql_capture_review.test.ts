@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 /**
  * @file Verifies bounded SQL/workbook review provenance, changed-body rejection and byte-exact master delivery.
  * @module rules.sql_capture_review.test

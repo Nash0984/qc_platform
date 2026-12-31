@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that Z3 decides a case: for 60 invented households Z3's worksheet values equal the evaluator's steps, and a second query proves no other values fit; a case with facts left out lists every one and gets no answer; an over-income household's denial names the gross income rules and facts; a disagreement between Z3 and the steps stops the case; Real comparisons and equality (including Int beside Real and missing Real facts) compile and match the evaluator; and every expression rule compiles in every jurisdiction but one, which is named with its reason. Also tests the proof script an outside solver can check (X-10.3): a wrong allotment is answered `sat`, and the rule set hash changes when a rule changes. Z3 runs inside the test process through the npm `z3-solver` package (WebAssembly).

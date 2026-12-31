@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Application tests for Delaware's mailings: templates are approved by someone other than the author, merged into letters, batched into print and mail-house files, written to each case's contact record, and returned mail is logged.

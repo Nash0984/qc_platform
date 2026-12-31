@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Language access: the agency's languages and the language-help line for each, turning a language on for letters once its wording is in, ordered legal wording sections of fixed kinds with a source, the reading limit, the plain-language word list, interpreter requests, and a short report.

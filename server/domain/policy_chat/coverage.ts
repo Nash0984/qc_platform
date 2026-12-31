@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Splits a policy question into its parts and names each part that no stored rule, source or manual passage covers, so a half-covered question is answered with the gap named.

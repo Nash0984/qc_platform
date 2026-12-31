@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests for the second-look fairness report and promotion gates: normal and two-proportion statistics, minimum group size and insufficient_data, disparity detection with correction, sample-size basis, and every promotion gate including preparer and approver separation.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The command line shared by the guards that hold a count at or below a committed baseline (scripts/check_portal_ui.ts and scripts/check_copy.ts): it reads --root, --baseline and --write-baseline, scans the tree, writes the baseline when asked, and otherwise compares the counts with the baseline file, printing each failure, a reminder when a count fell, and a one-line summary, and exiting 1 when a count rose or the baseline is missing.

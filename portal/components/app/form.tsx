@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Shared form building blocks (text, textarea and dropdown fields, error summary, submit-time validation that ignores a second submit while the first is sending, checkboxes, field groups) in USWDS markup.

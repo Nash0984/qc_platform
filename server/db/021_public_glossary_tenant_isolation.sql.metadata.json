@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceSha256": "795edadd799d149eaa52abc757cb0ede32a62e7da56ee9cf878bef8b81260f1c",
+  "sourceSha256": "cc0db14b8584d306a9ce0b7877c85fba83829833e4b9a6916dda6a8bfc49c87c",
   "description": "Enforces agency isolation on public glossary versions and their audit events.",
   "module": "db/021_public_glossary_tenant_isolation",
   "dataHandled": "Agency-owned glossary versions and glossary audit events.",

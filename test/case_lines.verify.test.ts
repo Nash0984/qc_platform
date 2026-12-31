@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves the case data behind the side-by-side computation sheet: lines 1 to 34 carry a worker figure and a QC figure, and a known income change shows on the lines it moves.

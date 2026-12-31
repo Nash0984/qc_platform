@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves that a fact proposed from the case chat changes no figure on the case until the reviewer confirms it, and that a rejected or unknown fact changes nothing.

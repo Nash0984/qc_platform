@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Makes a database login with SQL (so it does not join neon_superuser and gain more rights than its purpose), maps it to an agency and a purpose (app, reporting or audit read), and grants it that purpose's group role, all in one transaction. The password from DB_LOGIN_PASSWORD is turned into a SCRAM-SHA-256 verifier on this computer, so the plain password never reaches the database or its logs, and it is never printed. A host that refuses verifiers (Neon) needs --plaintext-password, which sends the password itself so the host hashes it.

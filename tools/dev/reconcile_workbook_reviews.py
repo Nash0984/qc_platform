@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Reconciles full captured-record review proposals into the existing SHA-bound ledger.
 # @module tools/dev/reconcile_workbook_reviews
 # Data handled: saved workbook-derived rule records, proposals, evidence pointers and review metadata.

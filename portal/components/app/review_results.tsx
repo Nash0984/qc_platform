@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The agency review results report: finished Active reviews by sample month and county office, with an agency total, an optional month range, and a spreadsheet download. Its hint says these are sample results and not the official rate; the page above says so in full once.

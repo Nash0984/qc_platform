@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Case page panel for the FNS-380-1 household schedule of an active case: item 11 of section 1, the household items of section 3, up to 16 household members in section 4 and income by member in section 5. The reviewer chooses every code. Figures from the QC computation appear only as suggestions that the reviewer uses on purpose. Code lists come from the reference data. A person with no right to edit sees what was recorded.

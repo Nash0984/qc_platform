@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 #
 # @file Speaks each walkthrough caption with the Kokoro voice on this machine and reports how long each line lasts, so the recording can hold its screen that long.

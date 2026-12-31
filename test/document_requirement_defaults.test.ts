@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the default document requirements every agency starts with: each default is backed by a quote found word for word in a stored source, the federal income default leaves maxAgeDays unset (7 CFR 273.10(c)(1)(ii) defines a 30-day lookback period, not a hard document-expiration cutoff), seeding adds each default once as an unapproved candidate, and a second person approves it.

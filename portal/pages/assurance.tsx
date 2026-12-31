@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Read-only page for the independent QA contractor. It shows the deployment configuration, rule editions, test and scan evidence, and change history, and no case records.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Draws pre-sample QA reviews: cases not chosen for the QC sample, a set number per eligibility worker each month, kept apart from QC counts and exports.

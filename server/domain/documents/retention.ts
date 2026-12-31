@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Case document lifecycle: sets a document's retention category and keep-until date, places and releases holds, marks documents past their date in a sweep, and runs two-person disposal that removes stored content and keeps the hashes.

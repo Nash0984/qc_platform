@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Mines readable candidate predicates using CPU-only XGBoost and random forests.
 # @module ml_pipeline/bgl_candidate_mining
 # @remarks

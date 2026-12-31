@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file SCIM 2.0 service provider (RFC 7643, RFC 7644) shaped to what Okta sends (Okta SCIM 2.0 reference): Users and Groups with search, paging, create, replace, patch, and the discovery documents. Every account and role change goes through the shared account model in auth/provisioning.

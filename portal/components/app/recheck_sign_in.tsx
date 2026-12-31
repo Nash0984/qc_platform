@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The hourly check with the State's sign-in: a notice from 10 minutes before it is due with a "Check now" button, announced to screen readers through a status region, and a dialog when the server has started refusing requests until the check is done.

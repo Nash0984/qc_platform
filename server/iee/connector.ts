@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Read-only connectors to a State's eligibility-system extract (an uploaded file, a file under one configured folder, an https GET, an SFTP read through a read-only client): every read has a timeout and a size limit, a missing setting fails closed, errors have their own codes with credentials removed, and a circuit breaker pauses a source that keeps failing.

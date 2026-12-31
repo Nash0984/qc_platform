@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The Wilson score interval for a share of cases (k of n, 95 percent), moved here from server/domain/second_look_backtest.ts so the server and the web app count a range one way.

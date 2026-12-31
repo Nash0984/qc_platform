@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Document requirements and electronic verification sources as reviewed data: lists, creates, seeds the federal defaults (`documents.requirementDefaults`) as unapproved candidates, approves and retires requirements, checks a source's legal basis, and sets a source's readiness. Approval and basis quotes must appear word for word in a stored source text.

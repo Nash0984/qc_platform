@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceSha256": "be90ec5183d171c879d99cac65888a9b96776d07e482e21cdc75afe8879c2325",
+  "sourceSha256": "21dd5625e704efe9c4ed2c129a27059cdb72984c28bdadd07000201625eef388",
   "description": "Adds a return_address column to agency_branding_overrides for the agency's mailing address on letters.",
   "module": "db/018_white_label_return_address",
   "dataHandled": "Agency mailing address text. No applicant data.",

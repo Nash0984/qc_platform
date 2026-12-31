@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Scores how hard a piece of English text is to read, as a US school grade (Flesch-Kincaid), so a letter can be checked against the reading level the State sets, and splits text into sentences so the copy gate (scripts/check_copy.ts) can hold each one to the copy standard's 25 word limit.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Append-only audit log in which every row commits to the previous one by SHA-256, or by HMAC-SHA-256 when a key from the environment (QCP_AUDIT_KEY) is set, with a verifier that recomputes the chain. A failed audit write reaches the caller as a rejection; a failed export listener never stops the write, but is counted and reported through an optional callback.

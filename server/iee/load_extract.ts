@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Turns the two text files of an extract into a load: reads each with the layout its approved mapping declares, maps them to canonical cases, and returns what the extract store records. A refused file refuses the whole load.

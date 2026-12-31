@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Loads and validates a jurisdiction's configuration (deployment.json and policy.json, merged over the shared base policy) and checks invariants such as human-only decision gates and that every host the deployment file names for an outbound call is on its outboundHosts list (X-21.1).

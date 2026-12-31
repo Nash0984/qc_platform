@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Generates desk aids and training handouts from the rule store: each prints the rules in force with their values, sources and rule editions, the manual section that cites each rule, and the training module that uses the aid. When a rule changes, the aid gets a new edition and its module is flagged for review.

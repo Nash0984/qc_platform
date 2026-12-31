@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Summarizes the rule records the engine can resolve by program and jurisdiction, without treating a non-empty set as proof of complete policy coverage.

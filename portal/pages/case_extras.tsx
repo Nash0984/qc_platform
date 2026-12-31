@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Parts of the case page: one case history that merges stage and assignment moves with the work log, the Regional Office outcome panel, and the dialog that asks for a reason when a case is reassigned.

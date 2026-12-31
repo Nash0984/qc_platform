@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Groups the keyword-search passages of each stored source document into sections of about 500 to 1,500 tokens, cut at regulation section headings where it can, for the policy chat's meaning-based search. Each section keeps the ids of the passages it covers.

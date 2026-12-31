@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file npm run chunks:ingest: cuts the stored policy sources into sections, embeds each section with new text with the agency's embedding server (policyChat.search), copies the embedding of a stored section with the same text, and writes them to policy_chunks; unchanged sections are kept with their passage ids brought up to date, and removed ones deleted. It changes nothing when a source file cannot be read.

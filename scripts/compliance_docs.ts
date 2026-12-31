@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Writes docs/NIST_800_53_MAP.md from settings/compliance/nist-800-53-moderate.json so the readable control matrix never drifts from the data the security review package uses. Run with --check to fail when the document is out of date.

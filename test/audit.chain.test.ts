@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves the audit log stays one unbroken chain when two servers write to it at the same time: every entry is kept, none is lost to a collision, and the verifier finds the chain intact. Also proves a failed write reaches the caller and a failing export listener is counted and reported without stopping the write.

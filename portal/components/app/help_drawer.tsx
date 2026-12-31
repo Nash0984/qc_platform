@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The "Help and contacts" panel: who this user contacts for help, what they can ask about, a link to Policy chat, and the agency's accessibility, privacy and language-access lines. Opens from the menu and from the footer.

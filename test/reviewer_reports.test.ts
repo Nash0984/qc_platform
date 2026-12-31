@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests reviewer reports computed from stored case history: activity, monthly submitted and returned counts with CSV, and the error-type report limited to the reviewer's own supervisor; the coaching workload list, and that no per-person report reads extra-check or pre-approval flags (X-16.35).

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests of desk aids and handouts generated from the rule store (X-19.13): the aid prints each rule's edition and the manual section that cites it and links its training module; changing a rule changes the aid's edition and flags the module.

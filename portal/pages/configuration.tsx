@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Jurisdiction configuration: decisions still open before go-live with who decides and how each is set, case stages, and the agency rules beside the Federal rules they replace.

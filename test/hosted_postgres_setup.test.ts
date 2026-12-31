@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Runs the hosted-Postgres setup commands (db:migrate, agency:configure, db:login) as the logins a hosted provider gives, on a throwaway Postgres server: a migration login with CREATEROLE and CREATEDB but no superuser rights, then the agency's app, reporting and audit logins. It proves each command works without superuser rights and that db:login can send a plaintext password to a host that refuses SCRAM verifiers (Neon).

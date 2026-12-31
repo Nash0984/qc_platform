@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Cryptographic helpers: the data-encryption key, AES-256-GCM seal and open, SHA-256 and random tokens, the password policy check, and PBKDF2-HMAC-SHA-512 password hashing (with checking of earlier scrypt hashes).

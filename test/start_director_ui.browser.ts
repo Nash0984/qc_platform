@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Exercises the QC director start page in the built app: the sections in order, the payment error rate with "No rate yet" and the reason when no count of active cases is loaded, the chart of finished reviews with an error by month with each month's Wilson range and the forecast, the ranked error elements, the corrective action plans by status, the Federal upload file status before and after a file is made, the next step for a file that waits for approval, every chart beside its table with the same values (reachable from the keyboard), the chart colors coming from each design's tokens, and no horizontal scroll on a phone, in the QC Standard and Harbor designs.

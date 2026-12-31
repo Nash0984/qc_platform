@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests phishing-resistant second factors: by default every staff account, and always the break-glass administrator, can only use a passkey or security key; authenticator app codes are refused and logged; an app already set up does not count; a role the agency lists in auth.mfa.appCodeRoles, with a reason, may use app codes; the settings check refuses roles without a reason and unknown roles. A security manager resets another person's lost key with a reason and a fresh second factor, never their own; other roles cannot.

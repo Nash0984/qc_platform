@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Verification tests for the incident response record (notice clock and drill evidence) and for the training environment, which holds synthetic data only and cannot share a database with production.

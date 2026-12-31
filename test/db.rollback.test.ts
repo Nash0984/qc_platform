@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves a failed ROLLBACK is never hidden: the error that started the rollback is still the one thrown, the rollback failure rides on it as its cause or goes to the injected report, and a pooled connection is closed instead of returning to the pool. The real-pool test runs only when TEST_DATABASE_URL is set.

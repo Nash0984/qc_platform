@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file DQ-1: a reviewer of one grade reads the cases of reviewers of a lower grade in the same supervisor's unit, read only.

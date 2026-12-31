@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Tests the ml-pipeline guard: small classes keep a test row, label conflicts stop a split, each extra final test needs its own signed override line, the leakage check flags coded and outlier-hidden label columns without flagging a rare outcome, a split after the final test is refused, the time and group splits (no timestamp or group in two splits, missing times refused, missing groups kept whole) and the single-use test set (a line that says no override was agreed blocks a second final test).
 # @module ml_pipeline/test_guard

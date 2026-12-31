@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Public deployment settings and every sign-in route: password, setting your own password (first after a password an administrator set), passkeys and security keys, authenticator app codes for the roles allowed them, step-up, and the OIDC and SAML hand-offs.

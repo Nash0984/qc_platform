@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Reads text and word positions from captured images and raster-bearing PDF pages.
 # @module tools/dev/corpus_ocr
 # @remarks

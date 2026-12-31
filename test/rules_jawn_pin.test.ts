@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that settings/rules parameters take their figures from the pinned rules jawn records: every pinned file matches its SHA-256 in the lock, every pinned figure and quote equals the settings/rules copy, rule loading uses the pinned figure, and a changed pinned file is refused.

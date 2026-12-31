@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Case routes: load cases (one or a batch), read, assign, edit (including the disposition: FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case, and the FNS-380-1 household schedule of an active case), move through stages, clear, reopen a cleared case, add contacts, preview the record and letters, the board and its live stream, and the human-review queue.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests variance(): the Item 8 code and error amount from EW and State QC figures, including ties, the $59 tolerance, minimum benefit and ineligible cases.

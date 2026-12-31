@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the rules API: session requirement, rule listing with health and versions, the Applies to words the Rules and sources page shows for each row, evaluation with a trace, input validation, the utility-standard check, and the case utility comparison.

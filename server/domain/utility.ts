@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Looks up the State standard utility allowance for a household from the State rules as of a date, returning the figure and the rule that gave it, or saying why it cannot. It never guesses or falls back to another State or year; all money is whole cents.

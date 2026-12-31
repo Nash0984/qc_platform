@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that a stored extra-check score names its model and inputs and can be rerun to the same result (X-3.2), and that a score only advises: it changes no case by itself and an open suggestion holds the case until a person decides (X-3.3).

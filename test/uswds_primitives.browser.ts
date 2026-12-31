@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Opens the built app and checks the shared parts in portal/components/ui that draw U.S. Web Design System markup: the checkbox (usa-checkbox) keeps its name, role, 24px box, Space key and 4px focus ring; the radio group (usa-radio) moves with the arrow keys inside one named group; the segmented choice on Cases (usa-button-group--segmented) keeps its radiogroup name and pressed state; the Find a page dialog (usa-modal) keeps its dialog role, a 44px Close button and Escape; and no page scrolls sideways on a phone.

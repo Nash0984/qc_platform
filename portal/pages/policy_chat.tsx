@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Policy chat screen: a threaded conversation with follow-up questions, sources first and checked answer text progressively after filing, numbered citations that open the quoted source beside the chat, an optional case in view, uncovered question parts, refusal on answer-service failure, dropped-stream handling, shared sign-in handling, and recorded feedback.

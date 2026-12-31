@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Exercises the signed-in practice visitor journey in a real browser: auto-populated 6-case real QC Platform, role switching in the Practice agency bar, navigating cases and letters, and resetting the sandbox.

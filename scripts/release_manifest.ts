@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Writes the release package manifest (X-21.3) for the current commit: reads the package.json version, the git commit, settings/rules and docs/CHANGELOG.md, and prints the manifest or writes it to the file after --out. Warns when server or settings/rules has uncommitted changes.

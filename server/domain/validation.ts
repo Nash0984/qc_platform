@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks a free-text reason or decision note: trims it, keeps the first 2,000 characters, and rejects it with a reason_required error when it is shorter than the minimum.

@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 --
 -- @file Withdraws an incorrect case filing without changing its stored evidence or decisions.
 -- @module db/011_mailroom_filing_corrections

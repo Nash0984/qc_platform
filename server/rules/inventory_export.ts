@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Streams inventory JSON without constructing a second full serialized copy. A stored report leaves a gap for each value that depends on the database, and the gaps are filled when the report is sent.

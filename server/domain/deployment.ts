@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Lists the decisions a State has not yet made for this deployment (state code, identity provider, holidays, and so on), with who decides and how each is set, read from the agency configuration; the emergency account names its roles from the settings. Used to show what still blocks go-live.

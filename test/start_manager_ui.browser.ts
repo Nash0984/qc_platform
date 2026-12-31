@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Exercises the QC supervisor start page in the built app: next step, "Unit work" with the unit's unassigned, assigned and returned cases (earliest due date first, a short list with a "more cases not shown" line), the cases waiting for supervisory review, "More pages", only the supervisor's own unit, and no horizontal scroll on a phone, in the QC Standard and Harbor designs.

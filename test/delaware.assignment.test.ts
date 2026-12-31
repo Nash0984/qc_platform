@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Application tests for Delaware's case assignment and stage tracking: active/negative must be stated, supervisor reassignment needs a reason, and stage skips are recorded. Each test runs a supervisor's real job on a fresh database.

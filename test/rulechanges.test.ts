@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the rule-change workflow: policy staff propose, the director approves, proposals are checked, stale ones are refused, and step-up and separation of duties are enforced and audited.

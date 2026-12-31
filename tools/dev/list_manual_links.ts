@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Lists the tests and screens whose `@see` lines name a manual or regulation section, as a JSON file a person with the right permission can send to the manual link import. Run it from the project folder.

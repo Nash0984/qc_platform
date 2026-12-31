@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file States the required behavior of rows whose code is missing or differs (X-19.12, X-19.13, X-19.14, X-21.1, X-21.3). A case still marked todo reports as failing without breaking the run. X-21.1 (outbound host list, an entry with the default port matching an address without one, checked through a full review cycle, the outbound.blocked audit row for each refused call, written only by the app whose call it was, and an interpreter service that times out leaving the request unavailable) and X-21.3 (release package manifest) are built and run as plain tests.

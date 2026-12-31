@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the recompute of every loaded case: every case gets a result, runs are append-only and a rerun adds a new run, the agency figure is only compared and never feeds the recompute, and only the QC director may run it.

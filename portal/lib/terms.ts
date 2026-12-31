@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The chosen name for each thing that screens name in more than one place, plus jurisdiction names by code (from reference_data/jurisdictions.json) and helpers for counts with the right plural, day counts and long dates. docs/COPY_STANDARD.md lists the same names.

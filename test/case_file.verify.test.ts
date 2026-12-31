@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves DB-10: the printable case file is a real PDF that holds the case's findings, contacts and document list, says when the case is not complete, and is refused to a reviewer who does not hold the case.

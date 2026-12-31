@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 -- @file Adds a short lease per background job, so only one server runs a job at a time when the service runs on more than one server.
 -- @module db/038_background_job_leases
 -- @remarks Data handled: job names, a server run id and an expiry time; no personal data.

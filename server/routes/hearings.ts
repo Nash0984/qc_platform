@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for fair hearings and notice clocks: notices, hearing requests, scheduling, continuances, interpreter requests, decisions, and the day counts the State sets.

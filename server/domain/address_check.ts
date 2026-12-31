@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The change-of-address check that runs before a letter is mailed: the provider interface a State's approved address service plugs into, a registry that picks it by configuration, and a call that never blocks the mailing when the service is down or slow.
