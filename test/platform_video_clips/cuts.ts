@@ -14,7 +14,6 @@ import { OfficialRates } from "../../server/domain/official_rates.js";
 import { NOVEMBER_CASES, type Fixture } from "../platform_video_fixture.js";
 import { errorActions } from "./error_actions.js";
 import { extraCheck } from "./extra_check.js";
-import { monthlyRate } from "./monthly_rate.js";
 import { rentVariance } from "./rent_variance.js";
 import type { ClipData, Scene, Step } from "./scene.js";
 import { supervisoryClearance } from "./supervisory_clearance.js";
