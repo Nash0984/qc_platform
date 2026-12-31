@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Proves a ZIP has exactly the captured Git tree's file bytes.
 # @module tools/dev/corpus_archive_alias
 # Data handled: saved archive bytes, member paths and captured Git metadata.

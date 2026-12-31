@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks one uploaded file and says in plain words what looks wrong: cut off or damaged, too many pixels to open, blank, too small to read, blurry, wrong kind of document for the item, or too old. Pictures (PNG, JPEG, WebP, TIFF, HEIC/HEIF) are checked locally under the jurisdiction's pixel limit; unsupported profiles go to manual review, and nothing leaves the system.

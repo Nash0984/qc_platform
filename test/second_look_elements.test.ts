@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that the per-code learner lists every FNS 380-1 element code, finds a rule for a code tied to an input, and reports a code with no link to any input as having no rule yet.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Signs in as each role over HTTP and checks who may see and change which cases, against what the specification and design documents say, not against what the code happens to do. Two supervisors with their own reviewers and an unassigned case make the unit boundaries real.

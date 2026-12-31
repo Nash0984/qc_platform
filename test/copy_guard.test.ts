@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the copy guard (scripts/check_copy.ts) and the sentence helpers in server/domain/reading_level.ts: sentence splitting, word counts, web addresses left out of the grade, the docs paragraph reader, each count on temporary trees (25 words pass, 26 fail, class lists, components/ui, the changelog, task history and quoted words are skipped), the committed baseline passing, a rise failing with the file and the first words, and a fall passing with a reminder.

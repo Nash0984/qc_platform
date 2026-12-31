@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the learning path end to end on seeded labels: learn rules, publish them with digests of the list, the card and the scoring code, load them through the same loader as delivered lists, refuse a tampered list or model card, or a list published by other scoring code, at load and at approval, refuse approval when the list was published again after its evidence was prepared, refuse a delivered list checked against other scoring code at approval and at the next run, check that a refused run records every case of the month as unavailable with the reason and that a refused run for a month with no cases is still audited, and score them with the evidence service and its promotion gates.

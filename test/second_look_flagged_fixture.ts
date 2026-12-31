@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Test helper for the second-look service: a rule list that flags every household, and a service whose case-record facts are all present, so the flagged path runs without invented case data.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The frame every start-page chart sits in: a title, one sentence on what the chart shows, an optional note and key, the chart, and a "Show as table" section that holds the same numbers as a table for screen readers and keyboard users.

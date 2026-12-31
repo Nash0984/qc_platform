@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for alert rules (administrator) and a person's own alert inbox: acknowledge, snooze, escalate and delivery preference.

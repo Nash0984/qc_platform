@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 --
 -- @file Adds the optional second-party review (FNS Handbook 310 section 154.6): the decision of which cases are selected, made once from the case id and the agency seed, and the review records with their changes. Adds the case history kind for a second-party review.
 -- @module db/024_second_party_review

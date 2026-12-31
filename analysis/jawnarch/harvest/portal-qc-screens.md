@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-SPDX-License-Identifier: LicenseRef-Proprietary
+SPDX-License-Identifier: MIT
 -->
 
 # JAWN portal QC screens and the QC workflow they make

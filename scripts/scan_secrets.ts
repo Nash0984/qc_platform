@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Scans tracked and non-ignored text files, including Python, XML, CSV, config files and credential dotfiles at any depth, for private keys, API tokens (GitHub, Google, npm, JSON web tokens), password-bearing connection strings and hard-coded secret assignments; a text file over 64 MB is reported, not skipped. Prints file, line and kind of each hit and exits 1 if any are found; plainly marked examples and the captured fixture folder named in CAPTURED_FIXTURES are allowed.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Holds facts proposed from the case chat and applies each to the case record only after the reviewer confirms it. Lists the facts the rules read with plain names and marks the money facts, which must be whole cents.

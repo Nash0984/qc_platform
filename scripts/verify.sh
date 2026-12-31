@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file The single check gate for the project: checks locked packages for known vulnerabilities and licenses (osv-scanner), typechecks the server, typechecks and builds the web app into public/, runs every test with coverage and fails when the lines a branch adds or changes are under 90 percent covered (diff-cover against origin/main), stopping at the first failure and naming the step. Each step has a time limit, and the test counts are checked as well as the exit code. With no argument it runs everything; "checks" runs every step but the tests; "tests 2/3" runs one part of the test files (Node's --test-shard), so CI can run the parts on separate machines at once; a third argument, a file path, also writes an lcov coverage report of the server and script code there. When TEST_RESULTS_FILE is set, the tests also write a JUnit report there for CI.
 # @module scripts/verify

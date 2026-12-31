@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 --
 -- @file Retires only the unapproved Virginia Medicaid sample versions once seeded automatically.
 -- @module db/006_retire_unapproved_medicaid_example

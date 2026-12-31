@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for the living policy manual: split profiles, books, the book view, search, edition comparison, page flags, and the tests and screens linked to a section.

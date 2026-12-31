@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Replays Alabama Medicaid and ALL Kids renewal reviews with corrected agency records. It checks that each correction changes the result as the rules say, that one member's correction leaves other members alone, and that no case record is written.

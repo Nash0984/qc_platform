@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that closed QC reviews become labelled cases with certified-side features, the final QC result as label, fairness groups for the household-makeup inputs, and every skip counted.

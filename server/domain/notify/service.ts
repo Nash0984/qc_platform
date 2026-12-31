@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Client notification service: records and revokes per-channel consent, queues messages only where consent is granted and outside quiet hours, queues the State's configured reminders counted back from each open letter's response due date, claims each due message before sending it so overlapping runs send it once, sends through the configured provider with retry and a circuit breaker, writes each message in the household's language when the State has written its words, and honours inbound STOP replies. Every decision is audited.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 /**
  * @file Captures known workbooks through injected official connector proxies with hashes and version checks.
  * @module tools/dev/capture_known_sheets

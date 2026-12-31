@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Admin panel where the State edits its interpreter lists: kinds of help, places an interpreter is used, and the steps a request moves through. Each choice can be renamed, reordered, switched off or added.

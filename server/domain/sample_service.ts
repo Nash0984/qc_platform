@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Sampling and the payment error rate: sets the monthly sampling frame and annual plan (a formula, or an alternative design with the FNA approval reference), loads the sample list of drawn records and refuses a row that would replace a drawn household, reads the plan with the cases drawn so far, the year's reviews that are not on the sample list, and a notice when the list falls further behind the plan than the agency's undersampling limit, and computes the agency-weighted payment error rate beside the FNA-published rate with the cost-share tier it implies.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Flags shown to the worker on a case: an EBT account with no use for longer than the State's set number of days, and a decision the State has frozen. A flag is advice; it never changes a finding or a deadline.

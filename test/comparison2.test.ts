@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests Comparison I and Comparison II and the FNS-380-1 Item 71 code, including which figures are used and how the Item 8 code follows them.

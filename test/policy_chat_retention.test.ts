@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests of retention for filed policy chat exchanges (X-19.14, S-11): each exchange carries the State's retention date; a held exchange survives the sweep; an expired one is removed and the removal is logged; an open case keeps it; the database refuses any other change or removal; the period is the State's setting with no default.

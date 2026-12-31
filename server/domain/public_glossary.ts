@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Keeps the public glossary: versioned plain-language definitions of program terms for an agency. Staff draft an entry, send it for review, a second person approves it, and an approved entry can be retired. Each step writes an event row and an audit entry.

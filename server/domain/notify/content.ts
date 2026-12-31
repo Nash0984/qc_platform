@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds the text of a client notification: case reference, action needed and a contact number only, in the household's language when the State has written its words, with the SMS opt-out line and a 160-character limit. A language with no words gets English and a note the caller audits.

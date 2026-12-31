@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceSha256": "058df9fc5bb7fd61c69909d6185e96eec7b5252655dbf7952ecc294144cf2d56",
+  "sourceSha256": "112c9dd9bfd34d8cd68128e520fd509734b9a260b5635e1b53f75c6708525547",
   "description": "Drops the seeded_from column from rule_records and drops the rule_start_corrections table, which held only import bookkeeping. Rule records and the approved change history stay.",
   "module": "db/020_remove_legacy_rule_import_metadata",
   "dataHandled": "Rule import bookkeeping only (seed file names and start-date corrections). No personal data.",

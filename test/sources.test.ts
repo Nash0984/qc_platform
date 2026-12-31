@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the source checks: stored copies match their digests, tier 0 and 1 rules name governing sources and quote passages found in a stored copy, edits are caught, and read-online sources need an address and reviewer.

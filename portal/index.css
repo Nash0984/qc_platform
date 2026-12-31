@@ -1,6 +1,6 @@
 /*
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
- * SPDX-License-Identifier: LicenseRef-Proprietary
+ * SPDX-License-Identifier: MIT
  *
  * @file The web app's Tailwind styles and shared theme tokens, layered with separately compiled USWDS: color, size and motion names, raw USWDS values, their meanings, and workspace chrome colors, with QC Standard first-paint values (docs/DESIGN_TOKENS.md, docs/CONVENTIONS.md). Tailwind's default color palette is off.
  * @module index

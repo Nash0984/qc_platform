@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests utility-standard lookup from State rules: California, Arizona, Virginia and Illinois figures, date-effective versions, regional variants, drafts never used, and no borrowing across States or years.

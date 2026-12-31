@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceSha256": "915699fb9ca980d15f3175b01b2febc82509171baff576a4ce80b53d36e0ded7",
+  "sourceSha256": "51f1f98da44d98b608b2fad0a0580b03800cd41406764db70308c5bbb7e07999",
   "description": "Removes the sample reset tables and database functions.",
   "module": "db/026_remove_sample_data_reset",
   "dataHandled": "Deletes saved sample-reset snapshots and reset counters only.",

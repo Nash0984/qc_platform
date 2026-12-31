@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Vite settings for the web app: React and Tailwind plugins, USWDS Sass package resolution, the @ import alias, installed theme validation, browser targets, build output and local API proxy.

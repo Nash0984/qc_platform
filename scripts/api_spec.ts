@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds the platform's OpenAPI contract from the route schemas and writes it to openapi.json, formatted by Prettier so the format check agrees. With --check it builds the contract in memory and fails when the checked-in file differs. It always prints how many operations have request and reply schemas, by tag.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves the part of DB-1 and DQ-6 that does not depend on the machine: twice the spec's monthly review volume is loaded through intake, twice the spec's staff sign in, and a paced window of list and open-case calls from all of them finishes with no failure and each reviewer sees exactly their own cases. The 95th-percentile times are reported, not asserted, because npm run perf:load checks the pass line (docs/LOAD_TEST.md).

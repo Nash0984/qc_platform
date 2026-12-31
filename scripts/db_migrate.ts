@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Runs the schema migrations on a hosted database with the migration login, at deploy and before the server starts in production. The server in production only checks that they ran.

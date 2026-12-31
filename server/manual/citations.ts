@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Reads the manual and regulation sections that a test or screen names in its `@see` line, so each can be proposed as a link to the manual page with that section number.

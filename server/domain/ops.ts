@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Operating-requirement checks: refuses to start if the database belongs to another environment or agency, scans non-production databases for real-looking identifiers, records agreed targets, test evidence, releases and security incidents, then reports status against the targets. Until the State agrees a target, a provisional value stands in and is labelled provisional.

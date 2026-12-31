@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The waterfall chart that shows how the agency's authorized allotment and the reviewer's computed allotment differ, step by step, and the list of computation inputs it draws.

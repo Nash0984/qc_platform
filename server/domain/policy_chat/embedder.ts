@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Turns policy text into embeddings for the policy chat's meaning-based search. One interface, so the model can change; one client for any server that speaks the OpenAI embeddings API (the agency's own server or a hosted one).

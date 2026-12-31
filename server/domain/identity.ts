@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Household members and the person index number: stores each member, links the same person across cases, and proposes (never auto-applies) near matches for a supervisor to confirm.

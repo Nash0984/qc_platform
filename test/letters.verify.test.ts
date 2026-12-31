@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves X-13.1, X-13.2, X-13.3 and X-13.5: letter summary first and reading grade, language tagline and fair hearing text, address check outcomes, and interpreter booking on the contact log. Also proves the PDF browser is shut in: a letter that names an outside picture still prints and makes no outside request, and the browser process holds no secret from the server's environment. Language choices, interpreter requests and call-center callbacks follow the case's own access, and their lists leave out other cases before the row limit and never show a case from another agency.

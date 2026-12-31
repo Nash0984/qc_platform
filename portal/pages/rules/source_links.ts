@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds the web address of a saved source file or revision in its GitHub repository, and refuses a record whose owner, repository, revision or path could point somewhere else.

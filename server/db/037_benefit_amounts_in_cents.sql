@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 -- @file Stores the monthly benefit before a notice of change, and the benefit a hearing holds, as whole cents like every other money column.
 -- @module db/037_benefit_amounts_in_cents
 -- @see https://www.ecfr.gov/current/title-7/section-273.15 (7 CFR 273.15(k)(1), benefit continues at the earlier amount while a hearing is pending)

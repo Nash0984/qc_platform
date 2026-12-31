@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that rules resolve through the jurisdiction tree: the nearest jurisdiction's rule wins, a comparison shows each rule beside the rule above it, floorId links are linted, two equally near jurisdictions are refused, an unknown jurisdiction fails, the Delaware pairing, and the comparison API.

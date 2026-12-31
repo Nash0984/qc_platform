@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file System health records: status against targets (agreed, or provisional until agreed), setting targets, recording checks (scans, backups, restore tests, drills), the incident register with the clock for telling the agency, release history, and a scan for real-looking identifiers.

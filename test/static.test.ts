@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests how the server serves the built web app: a file added after the server started is served without a restart, hashed assets are cached while pages and API replies are not, a missing asset is a real 404 (not the app's HTML page), and page addresses still fall back to the app.

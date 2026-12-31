@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 #
 # @file Verifies isolated QC training, governance, scoring, monitoring and both forecasts, then runs real-session browser journeys serially.
 # @module scripts/test_predictive_workflows

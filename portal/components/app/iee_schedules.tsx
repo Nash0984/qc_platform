@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Scheduled loads of eligibility-system extracts: the list with the last result, a form to set one up, and buttons to turn one on or off or run it now.

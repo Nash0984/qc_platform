@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Finds the best rule and source-text passages for a policy question using plain keyword (BM25) ranking, with section references such as 273.9(d)(6) kept whole, over the rules in force on a date and the stored source documents. Every hit carries the id the answer must cite; no vector index is configured, and unknown ids from one are dropped.

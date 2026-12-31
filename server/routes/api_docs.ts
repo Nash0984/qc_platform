@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Serves the published API contract: the checked-in openapi.json, with this State's name, contact and address filled in, at /api/openapi.json, and a Swagger UI reference page at /api/docs that reads the same document. Neither builds the contract from the routes at runtime. When the State sets apiDocs.public to false, neither is served.

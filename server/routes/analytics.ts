@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Analytics, the State review results report, the State and Regional Office agreement report, cost-share, what-if budget scenarios with a spreadsheet file, and the reviewer coaching view.

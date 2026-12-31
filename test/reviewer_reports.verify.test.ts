@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Verification tests that the reviewer reports match a hand-built case history: closed counts, hours in each stage, cycle time, returns, overdue work and Regional Office outcomes; error types grouped by element and cause; and the monthly trend with its CSV export.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that QA reviews stay apart from the QC sample, counts and Federal export (X-2.1), that a case in the QC sample list in any month is never uploaded or drawn even when it was sampled after the upload, and that the per-worker QA count sets the next draw (X-2.2).

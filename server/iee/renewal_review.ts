@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Evaluates Medicaid and CHIP renewal facts against published rules without making a determination, and has the Z3 solver confirm every rule answer the review gives.

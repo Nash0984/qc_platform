@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests for the second-look back-test: Wilson intervals, no-data nulls, unavailable cases counted apart, precision, recall, lift and dollar recall, the latest-year hold-out and the two-list comparison.

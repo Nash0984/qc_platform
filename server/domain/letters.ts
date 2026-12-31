@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Manages letter templates (versioned, translation-reviewed for non-English, approved by someone other than the author) and generates merged letters for cases (in the household's recorded written language unless staff give a reason, which is logged; dated today or later; a notice of a cut needs its effective date and the benefit before the change), batches that refuse a letter on a case the person cannot read or a letter whose date has passed, print and mail-house files that leave out cases the person cannot read and log each read, a saved check record and delivered language for each letter, a contact record entry for each letter, a tagged PDF of each letter saved when its print batch is made (and a joined PDF of the whole batch for printing), returned-mail tracking (a returned letter raises an alert to the case owners), and certified mail records (tracking number and return receipt date).

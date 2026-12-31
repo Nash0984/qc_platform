@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the SCIM 2.0 server and the shared account model against Okta's documented requests (create, match by userName, deactivate by PATCH and by PUT, group push) and RFC 7644 rules (paging, filters, errors, uniqueness), plus role rules, separation of duties, agency isolation and how a provisioned account meets its first sign-in.

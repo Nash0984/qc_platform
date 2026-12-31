@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Verification tests for the configured client reminders (queued from a letter's response date, sent at their time) and for swapping the email and text provider by configuration, including the open-source SMTP and text-gateway path.

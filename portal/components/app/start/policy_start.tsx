@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The policy staff start page: the next step, "Rules and sources" (rules in force with their citations, rules that cite the Code of Federal Regulations first, grouped by program, the rules that end soon, the rules that ended with no later version, and the rule changes that wait for a decision), the duties of the person's roles, and "More pages".

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that a jurisdiction is a deployment file plus a policy file extending the shared one, that Delaware starts from its own files with no code change, how configuration is merged and open decisions are listed, that the settings check keeps gate HG-14 for privileged role grants and keeps account power in privileged roles, that the early start of the 120-day variance exclusion is off by default and needs written notice first (7 CFR 275.12(d)(2)(vii)(A)), and the policy chat's meaning-based search settings.

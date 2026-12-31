@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the scripts check: the real repo passes, an unlisted script file fails, a script that names a missing file fails, a file imported by a listed script passes, and a check script the merge gate does not run fails unless the exclusion list names it, with a stale exclusion reported.

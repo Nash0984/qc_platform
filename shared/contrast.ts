@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file WCAG 2 color contrast math on six-digit hex colors: relative luminance, contrast ratio, and the choice of light or dark text on an agency accent color. The web app and, later, the server both read it.

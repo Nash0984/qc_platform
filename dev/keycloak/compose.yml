@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # Development identity provider for the dev-keycloak State. Plain http on localhost and a known admin password: never for a real deployment.
 services:
   keycloak:

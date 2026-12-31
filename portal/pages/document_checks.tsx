@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Document checks settings, one tab per job: measure the document checks against sample files the agency has labeled and read past measurements; set the agency's income verification settings (household statements, the age limit, data match difference, employer request wording, the consent wording for a consent to use and a consent to disclose with the IRS wording shown when it is empty, wage data threshold); turn IRS and SSA income on or off with a reason; and load wage data from a file.

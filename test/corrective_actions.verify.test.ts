@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, one winner when two moves race, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test against the qc.cap.* rule records: items and their order from the test record, met at and above each threshold, a (b)(2) rate below its threshold left to a person, "unavailable" for missing or bad figures, active and negative samples apart, both "not complete" shares counted from the dispositions stored on the cases (FNS-380-1 item 7 and FNS-245 item N) with typed counts refused, facts with no threshold left to a person, agreement with the record itself, EngineMismatch when Z3 and the evaluator disagree, a change to the record changing the result, missing and expired records, effective-date precedence, jurisdiction depth and ties, and refused threshold records.

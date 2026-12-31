@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Report half of the topology map: the four persona flows checked
 # against the node ids extract_topology.py found, the seven observation

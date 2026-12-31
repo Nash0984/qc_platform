@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 /**
  * @file Tests source extraction, review freshness, and runtime/source separation.
  * @module rules.inventory.test

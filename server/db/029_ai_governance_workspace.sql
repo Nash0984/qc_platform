@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 --
 -- @file Stores agency-owned AI use-case versions, human assessments and decisions, and monitoring events.
 -- @module db/029_ai_governance_workspace

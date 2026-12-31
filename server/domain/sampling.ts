@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Computes the minimum annual QC sample size from caseload bands and the agency-computed weighted payment error rate by sample month. Also maps a sample month to its federal fiscal year.

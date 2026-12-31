@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Verifies secret scanning covers repository source (Python, CSV, nested dotfiles, GitHub, Google and web token shapes, files over the size limit) without reading Git-ignored local state.

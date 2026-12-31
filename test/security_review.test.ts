@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests of the S-9 control matrix (every control points to evidence that exists) and the S-19 security review package (areas, live evidence, gaps, audit chain check, permission, audit of each export).

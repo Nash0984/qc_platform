@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 --
 -- @file Records explicitly authorized solo software-owner decisions on role grants.
 -- @module db/003_software_owner_role_grants

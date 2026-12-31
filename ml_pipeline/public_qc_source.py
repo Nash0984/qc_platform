@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Validates pinned public SNAP quality-control source archives, release manifests and expected months.
 # @module ml_pipeline/public_qc_source

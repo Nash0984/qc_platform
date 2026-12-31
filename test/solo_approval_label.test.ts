@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the on-screen label for the software owner's approval mode: the hosted demonstration says outright that the owner can approve their own requests and that a production agency does not, and the label matches the demonstration's real settings.

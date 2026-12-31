@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Unit tests for grade reads (DQ-1): a Level II reviewer reads, and only reads, a Level I reviewer's cases in the same unit; the settings that would let peers, other roles or the administrator read by grade are refused.

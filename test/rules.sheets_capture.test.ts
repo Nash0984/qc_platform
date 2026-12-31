@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 /**
  * @file Verifies resumable, hash-bound native workbook capture using isolated synthetic connector fixtures.
  * @module rules.sheets_capture.test

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The fair hearing workflow: a notice found by review number or case number, a request tied to the notice that started the clocks and dated the day it was received (window, duplicate and aid-paid-pending checks, a late request logged as refused), scheduling, continuances with a count cap, a day cap from the postponement rule record, a record of who asked (household or agency) so that only a household postponement moves the final-action date, and separation of duties, dates that cannot run ahead of the hearing, an interpreter request, the hearing record, a decision that a second person must approve, and the compliance deadline after a reversal or remand.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Sends the lcov coverage reports named on the command line to Codacy, so Codacy's pull request gate can check the coverage of changed lines. It downloads the pinned Codacy coverage reporter release, checks its SHA-512, and runs its report command once with every file. On x86_64 it runs the native Linux build; on any other CPU it runs the Java build, because the release publishes no checksum for its ARM build. With CODACY_PROJECT_TOKEN unset or empty, or when github.com or Codacy cannot be reached or refuses the report, it prints a notice and exits 0, so an outside service cannot fail the merge gate; a checksum mismatch still fails. Usage: npm run ci:codacy-coverage -- coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov.
 # @module scripts/codacy_coverage

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Reviewer activity reports computed from stored case history: cases submitted and cleared, time in each stage, cycle time, rework, overdue work, Regional Office outcomes, a monthly trend, and error types per reviewer for supervisors' coaching. Not for ranking or disciplining reviewers. A variance excluded under 7 CFR 275.12(d)(2) is not counted by element or cause.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the whole-file Recheck flagged cases list: scoring a month, the supervisor's work list with its blind random comparison group, recorded decisions (only a reviewed one unblinds, and it is final), work refused after an emergency off, the run report, and proof that none of it touches QC sample selection.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Counts the ways the portal builds its own buttons, tables, alerts, form fields and colors instead of using the one design system (USWDS 3 through the components in portal/components/ui), and fails when any count is above the committed baseline in scripts/portal_ui_baseline.json. It parses portal TypeScript and TSX with the TypeScript compiler API and reads portal CSS as text with comments removed. A count that fell prints a reminder to lower the baseline; --write-baseline rewrites the baseline from the current counts.

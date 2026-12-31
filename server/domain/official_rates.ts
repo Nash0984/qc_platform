@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Reads the payment error rates published by FNS (named FNA since June 1, 2026), by jurisdiction and fiscal year and national, from settings/data and answers lookups and rankings. A malformed file fails loudly.

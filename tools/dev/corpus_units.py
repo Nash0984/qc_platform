@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Adds whole-body structural code/data extraction to the existing shared corpus.
 # @module tools/dev/corpus_units
 # @remarks

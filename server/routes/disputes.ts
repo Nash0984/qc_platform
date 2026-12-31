@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Disputes and arbitration routes (Handbook 310, chapter 14) and the regional office outcomes recorded on a case, and the Regional Office requests for case records.

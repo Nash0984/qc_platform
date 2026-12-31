@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the governed recheck settings: off until approved, turned on only while the list's source has an open model source record, proposed by the administrator, approved by a director with a fresh second factor who did not propose it, versioned, refused when stale, append-only, and the gate every screen run passes through.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The one list of colors the charts use, each a theme token with the token it sits on and the lowest contrast ratio it must keep (WCAG 2.2 1.4.3 for text, 1.4.11 for lines and bars). The chart parts read the token names here; test/chart_colors.test.ts checks every pair in every installed design.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the jurisdiction tree: the delivered file loads, chains run nearest first, a jurisdiction with two parents is handled, and a broken tree is refused.

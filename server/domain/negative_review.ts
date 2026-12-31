@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The FNS-245 findings of a negative case review: the codes a reviewer may save for items H, J, K, L and M, the up to three variances of items O and P (required when item L is code 2 and item M is not completed, or item M is code 3), the SAVE facts of 7 CFR 275.13(c)(2), the reason a review is not complete (7 CFR 275.13(e)(1)), item M(b) "00" (not applicable), required with item M codes 1 and 3, the items a completed review still lacks, and whether the sampled action was valid under Handbook 310 (2026) s.1350.2.

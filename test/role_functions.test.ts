@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that a agency can name its own reviewer role in roleFunctions and the product follows it: account creation, case assignment and the supervisor's reviewer list.

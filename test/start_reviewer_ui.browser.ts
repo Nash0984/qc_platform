@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Exercises the QC reviewer start page in the built app: next step, "My cases" with only the reviewer's own open cases and the returned flag, "More pages", and no horizontal scroll on a phone, in the QC Standard and Harbor designs.

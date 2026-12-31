@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Prepares and keeps the evidence a second-look rule list needs before it goes live: reads a file of labelled past cases, scores the delivered list against it (back-test, latest-year hold-out, fairness by a named group), records the aggregate results with the policy they are judged by, re-checks the promotion gates at approval with the approver in place, and finds the newest passing evidence for a published list that is applied without its own settings change (element lists before approval), and measures a list on real cases the same way the back-test does (share of flagged cases whose final QC result is an error).

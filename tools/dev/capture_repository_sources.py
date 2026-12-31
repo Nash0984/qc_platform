@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Captures every blob from the saved repository census or all explicitly requested branch tips, preserving source identities without claiming semantic review.
 # @module tools/dev/capture_repository_sources

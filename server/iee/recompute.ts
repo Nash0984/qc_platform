@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Recomputes every case in a loaded extract with the platform's own engine and State rules (the Z3 solver decides each allotment, and the evaluator's steps must agree), compares it with the agency's certified allotment, and keeps each run as append-only rows; a run can be resumed, and a rerun adds a new run rather than replacing an old one.

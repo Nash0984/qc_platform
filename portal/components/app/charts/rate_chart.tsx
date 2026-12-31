@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file A line chart drawn in plain SVG, no chart library: the rate for each month as a dot joined by a line that breaks where a month has no rate, the 95 percent Wilson range for each month as a vertical line, and next month's forecast as a hollow dot on a dashed line with its likely range as a shaded band. The last month and the forecast carry their values as text. It is drawn at the width of its box, at least 240 pixels, so text stays 14 pixels on a phone.

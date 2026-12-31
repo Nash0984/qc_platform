@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 #
 # @file Exports recorded platform walkthroughs as 1920x1080 captioned videos with close-ups, a title card, a closing card, level-set narration, chapters and posters.

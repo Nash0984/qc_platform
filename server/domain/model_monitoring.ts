@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tracks how the Recheck flagged cases list does on real cases, month by month, against the precision its approval evidence stated, and raises an alert when it falls short. Both figures are the same measure: the share of flagged cases whose final QC result is an error, for the exact list file (name and digest) the approval evidence scored. Rates carry a Wilson 95% range, and months under 20 judged cases are labelled thin and never judged.

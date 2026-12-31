@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Set up the policy manual: edit the split profiles that say how a kind of document is cut into pages, load a new edition from a stored source or pasted text, and compare two editions to see which sections, rules and open cases it touches.

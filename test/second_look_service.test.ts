@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the second-look service end to end on the real Delaware list: unavailable cases (and that the case page words every unavailable reason in plain words), flagged cases opening exactly one HG-2 task, reviewer-only decisions, the append-only prediction table, and proof the screen cannot touch QC sample selection.

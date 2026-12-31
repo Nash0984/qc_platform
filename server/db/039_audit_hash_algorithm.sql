@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 -- @file Marks how each audit row was hashed, so the log can move from plain SHA-256 to HMAC-SHA-256 with a key held outside the database.
 -- @module db/039_audit_hash_algorithm
 -- @remarks Data handled: a short method name per audit row; no personal data. Every existing row is marked sha256, which is how it was hashed.

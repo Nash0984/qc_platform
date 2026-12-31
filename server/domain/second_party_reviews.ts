@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The optional second-party review (FNS Handbook 310 section 154.6), off unless the agency sets `workflow.secondPartyReview.enabled`. Records the second-party reviewer's outcome on a selected case, applies any change to the review through the case service so the Determination checks and the evaluator and Z3 agreement run again, writes the change to the review record and the case history, and reports selected cases, reviews, changes and the error split of reviewed cases against all cases. A report counts cases, never people.

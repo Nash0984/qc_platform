@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the director start page helpers: monthly case error rates with a Wilson range, the forecast passed through unchanged, the y-axis steps, the payment error rate or the reason there is none, error elements ranked with count and share, corrective action plans by status, the Federal upload file status, the fiscal year, and the next step for an upload file that waits for approval. Each chart's table is checked against the same numbers as its bars.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that the daily flag list never lists a case that is in the QC sample and records how many it left out, the State's sample window, and the FNS-safe defaults and limits of the QC safeguard settings.

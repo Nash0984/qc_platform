@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Sends email through any SMTP server (Nodemailer, open source, one pooled connection set for the whole server) and text messages through any self-hosted HTTP text gateway, as one provider named "open-source". Household notifications and staff email (alerts, security notices) both send through it; each sets its own subject line. A State runs its own mail server and gateway, so no vendor sees the messages. Both must be on the deployment's outboundHosts list (X-21.1).

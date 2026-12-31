@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The living policy manual: any policy document is cut into pages by a split profile kept in the database, read as a book with the rules built from each section shown beside its text, searched by passage, compared edition to edition, flagged by staff when a page is unclear or wrong, and linked to the tests and screens built from each section.

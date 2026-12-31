@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests OpenID Connect Back-Channel Logout: a logout token signed by the provider ends every session of that person; tokens with the wrong audience, issuer or signature, a nonce, no logout event, or a repeated token id are refused and logged; a token for someone unknown is accepted and changes nothing.

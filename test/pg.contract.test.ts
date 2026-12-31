@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves the hosted-Postgres adapter behaves like the embedded one: migrations run once under a lock, the schema installs as an operator with no superuser rights (as on managed Postgres such as Neon or RDS) once the host administrator has added pgvector, and start-up stops with that instruction before then, transactions commit and roll back, row counts are reported, and numbers and dates come back as the same JavaScript values. Runs only when TEST_DATABASE_URL is set (a throwaway database, such as a Neon test branch); otherwise it is skipped.

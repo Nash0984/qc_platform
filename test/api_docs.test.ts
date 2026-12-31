@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the published contract routes: /api/openapi.json and /api/docs answer without sign-in, the served contract is the checked-in one with this State's name and address filled in, and with the State setting off neither route is registered.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves DB-5: the State payment error rate is set beside the national and published rates, and the cost-share tier that follows from it is the right one at each boundary, none before the statute starts, and none when no rate exists.

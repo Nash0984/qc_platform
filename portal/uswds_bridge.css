@@ -1,6 +1,6 @@
 /*
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
- * SPDX-License-Identifier: LicenseRef-Proprietary
+ * SPDX-License-Identifier: MIT
  *
  * @file The USWDS bridge: for every U.S. Web Design System (USWDS) class the portal uses, the colors, borders, focus ring, corner radius and heading font of that class, read from the theme tokens in shared/design_systems.ts. USWDS 3.14.0 paints its parts with fixed Sass colors and offers no CSS custom properties, so this file repeats each USWDS state rule it changes with a token in place of the color. Every design system gets the same rules, because every theme defines every token.
  * @module uswds_bridge

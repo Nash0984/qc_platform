@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Jump-to box (Ctrl+K or Cmd+K): opens any page the user may use (the same pages as the side menu, with the pages outside the role's main tasks under "More"), or any case by review number, head of household or office.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves X-14.2 and X-14.3: the post-QA audit draw, auditor assignment, recorded score and escalation, and the reviewer feedback report. Months are counted on the agency's own calendar, whatever time zone the database or computer uses.

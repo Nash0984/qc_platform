@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the independent QA contractor view: the role reads configuration, rule editions, test results and change history, cannot write or read cases, other roles are refused, and every read and refusal is in the audit log.

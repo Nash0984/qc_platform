@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests linking tests and screens to manual pages from the sections their headers name (X-19.1), and that a memo-changed rule gives the old value for old months and the new value for new months while a frozen case result cannot be changed (X-19.3).

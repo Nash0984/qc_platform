@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Post-QA audits and reviewer feedback: the share of finished reviews each kind of auditor checks, the monthly draw, naming an auditor, recording a result, and feedback on reviewers with a monthly report. Vendors and peers see only the audits assigned to them.

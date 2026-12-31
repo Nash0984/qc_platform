@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Training library and learner progress: modules and lessons are authored as drafts, verified by someone other than the author, then published; learners take quizzes, supervisors push assignments, and error-finding trends point to modules for each element. Also awards badges. A variance excluded under 7 CFR 275.12(d)(2) is not counted as an error on an element.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Turns the analytics numbers into the State review results report: finished Active reviews by sample month and county office, with a State total and a spreadsheet file. It adds no numbers of its own, so the report total always equals the analytics total.

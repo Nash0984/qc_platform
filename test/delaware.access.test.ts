@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Application tests for Delaware's account and security rules: disabling an account needs a reason and ends its sessions, the access report matches the user table, role changes are logged, a privileged role given by hand waits for the role of gate HG-14 (security manager), who holds no user:admin, is neither the requester nor the person and has a fresh second factor, approval is refused when the account's roles changed since the request, a turned-off account with a privileged role turns back on only through an approved request, break-glass needs two other people and approvals or a close at the same moment take turns, security events leave without case content, and a masked test copy has no real names.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Turns merged letter text into tagged US Letter PDFs with a shared headless Chromium (playwright-core), joins PDFs into one file (pdf-lib), and fingerprints a PDF with SHA-256. Also holds the HTML for one letter (return address, letter date, household head name and mailing address, then the text), shared with the mail-house print file.

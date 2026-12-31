@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-SPDX-License-Identifier: LicenseRef-Proprietary
+SPDX-License-Identifier: MIT
 -->
 
 # JAWN front end: stack per version (read 2026-11-04)

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for the eligibility-system (IEE) layer: view mappings and extracts, propose, approve, reject and withdraw a State's mapping, load an extract under the approved mapping, set up and run scheduled loads, and read why rows were rejected.

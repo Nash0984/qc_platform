@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Builds the checksummed public SNAP quality-control reference release without losing source columns.
 # @module ml_pipeline/build_public_qc

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Date arithmetic for QC clocks in calendar days on dates held as UTC midnight, plus today's date in the agency's time zone (todayYmd): the 115-day disposition deadline, the 20-day arbitration window (with late-disposition reduction and weekend/holiday extension), and days remaining.

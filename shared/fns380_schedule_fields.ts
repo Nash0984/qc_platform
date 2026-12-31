@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Names the FNS-380-1 items a reviewer enters on the household schedule (sections 1, 3, 4 and 5): the item number, the plain label, the kind of entry, the code list it uses and the key it has in the case record preview. The server and the web app both read it, so a label or a key changes in one place.

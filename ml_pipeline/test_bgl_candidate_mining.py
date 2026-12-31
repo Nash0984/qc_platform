@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Tests candidate-rule extraction from isolated training-only model fixtures, including the refusal of unknown strata and of strata that lose too many rows to missing inputs.
 # @module ml_pipeline/test_bgl_candidate_mining
 # @remarks

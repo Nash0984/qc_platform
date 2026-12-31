@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Shared display pieces: status chips, due-date chip, page heading, panel, statistic tile, banner, summary box, disclosure, progress bar, and loading, error and empty states.

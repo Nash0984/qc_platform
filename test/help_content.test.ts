@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests help contacts: each role sees its own contacts and topics, a reviewer sees their own supervisor, a change is proposed by one person and approved by a different State QC Director with a reason, bad content and stale approvals are refused, and only the proposer can withdraw.

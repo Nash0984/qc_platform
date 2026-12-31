@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # SEC-101 (part a): refuse a hand-made change to the actor's own roles (CWE-269). Step-up and a second approver for grants to other accounts need a new gate id; see the remediation log.
 --- a/server/auth/service.ts	2026-11-01 20:41:56.845730032 +0000
 +++ b/server/auth/service.ts	2026-11-01 20:43:44.350078266 +0000

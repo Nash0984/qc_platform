@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 /**
  * @file Exercises private-practice password recovery with one-time email links, account privacy, lockout clearing and session revocation.
  * @module practice_password_reset.test

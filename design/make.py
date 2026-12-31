@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Draws the sign-in page's background image with Pillow from a fixed stream of SHA-256 numbers, so every run gives the same picture. The font and the output file come from the command line (npm run design:login-plate passes them).
 # @module design/make

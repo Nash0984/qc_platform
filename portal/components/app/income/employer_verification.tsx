@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Case panel for consent-based employer or payroll verification: record a consent to use or a consent to disclose, with its purpose, its recipient and the consent wording that is saved with it; draft the request from the agency's wording; log that it was sent; and log the answer. Only a consent to disclose can back a request to an employer.

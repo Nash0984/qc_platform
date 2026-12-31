@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The checklist of items the agency asks for on a case, showing which have a document and which do not, with a verify or "not acceptable" choice for a person who did not upload the file.

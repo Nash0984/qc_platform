@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Dialog for proposing a change to a rule, or a new version of one, with evidence tier, citation and reason. It carries the version's governing sources into the proposal and shows them read-only. Nothing takes effect until the proposal is approved.

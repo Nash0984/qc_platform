@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Records the platform walkthroughs from the clip files in platform_video_clips: it narrates the captions, builds fresh sample data for each clip, signs the person in with a password and a virtual passkey, performs the steps and captures 3200x2000 frames with each caption's time and the close-up the export should show.

@@ -1,6 +1,6 @@
 /*
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
- * SPDX-License-Identifier: LicenseRef-Proprietary
+ * SPDX-License-Identifier: MIT
  *
  * @file QC Standard design theme: the default colors, fonts and corner radius of the staff workspace, the public benefits glossary and the sign-in screens, as one value for every token in THEME_TOKENS (shared/design_systems.ts). It applies when the page sets data-design-system to qc-standard.
  * @module design-systems/qc-standard

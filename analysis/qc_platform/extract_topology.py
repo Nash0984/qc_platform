@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Builds the code-modernization topology map: TypeScript imports, Fastify
 # route wiring, the portal route table, SQL table reads and writes, entry

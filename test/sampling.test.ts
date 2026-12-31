@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests sampling and the payment error rate: the sample-size formulas from stored rules, the alternative design with its FNA approval, the drawn-case list intake checks (no substitution, a reselected case reviewed each time), the undersampling shortfall and notice against the plan with the agency's limit, fiscal-year months, and the weighted rate beside the figures FNS and FNA published.

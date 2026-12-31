@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that the policy chat stream shows a reader a written message for a known error and a fixed sentence for any other error, so a provider failure never reaches the screen.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Document screening: runs the file checks on a case document, keeps each flag as advice, lets a person confirm or dismiss it (who and when are kept), and measures the checks against a sample the State has labelled. Every upload is checked on its own; until a measurement is on file, flags are marked "not yet measured".

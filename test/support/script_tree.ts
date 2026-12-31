@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Test helpers for the guard scripts that read a source tree: it builds a temporary folder holding the given files and removes every folder it made when the test file ends, and it runs a TypeScript script in a child process from the repository root.

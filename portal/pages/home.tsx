@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Landing page: for a role whose settings name a start page (menu.start), that start page, else the user's next step (first a case a supervisor returned, with the comment), the open, due-soon, late and awaiting-review counts, fair hearing and arbitration deadlines that are late or due soon, the next cases due, and for the role that decides gate HG-14 (from the settings) the privileged role requests that wait.

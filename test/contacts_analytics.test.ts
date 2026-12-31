@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the contact log, placeholder letter drafts, dollar error-rate analytics, agency-scoped queries, database refusal of audit-chain forks and TRUNCATE, and supervisor-unit scoping.

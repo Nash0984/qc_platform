@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that a model suggestion never changes a finding, that each frozen result stores a rule-set hash that changes with a rule for later cases only, and that a rule lookup returns text, source passage, dates and verification level.

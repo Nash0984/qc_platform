@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Optional call-center module: records inbound calls matched to a case by keyed phone hash, pushes a masked screen-pop to staff, tracks answer/complete and recording consent, and runs a consent-gated callback queue. Off unless the State enables it.

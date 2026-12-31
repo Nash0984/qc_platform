@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the second-look accuracy monitor, including its scheduled run as the system: it measures the share of flagged cases with a QC error in their final result (the back-test's measure, not the recheck decision) for the approved list digest only; month classes (thin, ok, warning, alert), a seeded bad month that raises one alert for QA leads and no repeat on a second run, a thin month that is never judged, and the refusal of people without permission.

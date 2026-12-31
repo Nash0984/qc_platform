@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests QA error handling: error rates by office, unit and worker with a trend (X-2.3), correction by a due date that keeps an error open until logged (X-2.4), the cause list and its report (X-2.5), and the owner and age view of open actions (X-2.7).

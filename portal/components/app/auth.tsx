@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Sign-in screens, which send one sign-in step at a time: the agency sign-in buttons and the message when a return from the agency's sign-in fails, email and password, setting your own password first when an agency administrator set the one you signed in with (with the agency's password rules), passkey or security key registration and use, and the authenticator app code for the roles the agency allows it. A person who lost their key is told to ask their security manager for a sign-in reset.

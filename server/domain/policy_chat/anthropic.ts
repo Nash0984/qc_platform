@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Policy-chat adapter: supplies evidence-constrained prompts to the shared white-label LLM provider layer and parses its untrusted reply.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for the Recheck flagged cases list: sampled-case runs, supervisor decisions, governed settings and evidence, monthly model monitoring, and authorized pilot-impact studies.

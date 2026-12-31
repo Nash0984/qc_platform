@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the three-way save merge a case page uses: changes to different fields both survive, the same field changed two ways is refused, and findings added or removed on one side survive the other side's edit.

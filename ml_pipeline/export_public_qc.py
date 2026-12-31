@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Streams only the verified public SNAP reference fields to the local candidate builder.
 # @module ml_pipeline/export_public_qc

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that turning the Recheck flagged cases list on needs passing, stored evidence: none, failing, wrong-list, old, or self-prepared evidence is refused; turning it off needs none; the evidence table is append-only; uploaded labelled cases are checked field by field and only aggregates are stored.

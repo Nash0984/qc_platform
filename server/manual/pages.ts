@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Splits any policy document into manual pages by a split profile (a setting kept in the database, never a document type in code), cuts pages into retrieval passages, links rules to the pages their citations name, and compares two editions page by page.

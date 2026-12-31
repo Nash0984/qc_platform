@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The case page panel where the reviewer proposes, confirms or rejects facts from the case chat before they reach the case record. Each fact shows its plain name, and money facts are typed and shown in dollars.

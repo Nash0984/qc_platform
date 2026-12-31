@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests password policy, MFA enrolment and authenticator app (TOTP) login for a role the agency allows app codes (including replay and lockout), tamper detection on the audit chain, and the rule that service accounts never hold decision permissions.

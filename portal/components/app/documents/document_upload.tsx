@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Upload form for a case document: type, title, period covered, the checklist item it supports, or a new version of a document already on the case. Shows the file checks that ran on the upload, in plain words.

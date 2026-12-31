@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file One-off maintenance script that adds a snippetHash to every checked (tier 0 and 1) rule in settings/rules/*.json that quotes a source but has no hash. Lower tiers are left alone because their quotes are unchecked and a hash would imply assurance they lack.

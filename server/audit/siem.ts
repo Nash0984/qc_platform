@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Forwards security events, including privileged role requests and break-glass use, to the agency's logging collector as JSON lines over HTTPS, retrying failed batches up to a cap, and counting and reporting every dropped event and failed batch. The collector must be on the deployment's outboundHosts list (X-21.1).

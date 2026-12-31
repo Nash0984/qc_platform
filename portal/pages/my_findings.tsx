@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Findings for my work: the QC findings on cases the signed-in eligibility staff member handled (or, for an eligibility supervisor, cases their team handled).

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the FNS-245 findings of a negative case review: the item H, J, L and M codes against the stored instructions, the variances of items O and P (when they are required, and the natures each element takes), the item K reason codes against Handbook 310 (2026) Figure 3, the items a completed review still lacks, the valid or invalid finding under s.1350.2 and the three outcomes of 7 CFR 275.13(c)(1) as stored, the SAVE exclusion of 7 CFR 275.13(c)(2) and the two reasons 7 CFR 275.13(e)(1) allows for a review not complete, run on their rule records, and that only FNS-245 codes can be saved.

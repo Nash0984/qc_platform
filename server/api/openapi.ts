@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The OpenAPI 3.2.1 document head for the platform's API: version, title, contact, license, servers, tags, the ways a caller proves who it is, the shared error replies the gate sends, and the step that lists those replies on every operation. It imports no routes, services or database, so the contract generator can load it without starting the platform.
@@ -144,7 +144,7 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
         ...(cfg.brand.helpEmail ? { email: cfg.brand.helpEmail } : {}),
         ...(cfg.brand.webAddress ? { url: cfg.brand.webAddress } : {}),
       },
-      license: { name: "Proprietary", identifier: "LicenseRef-Proprietary" },
+      license: { name: "MIT License", identifier: "MIT" },
     },
     servers: [
       { url: new URL(baseUrl).origin, description: cfg.brand.jurisdictionName },

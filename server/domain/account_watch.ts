@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Account management under NIST 800-53 AC-2 with the FedRAMP Moderate values: switches off accounts unused for 90 days after warning the person, and revokes service keys unused as long; tells the security role about account changes (AC-2(h)) and unusual use of privileged accounts (AC-2(12)); opens and records access reviews (AC-2(j)). When the account turned off was the last active holder of gate HG-14's role, the notice says so and names the recovery step (npm run admin:create -- --security-manager).

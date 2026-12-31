@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Maps extract rows into canonical cases using a declarative per-State mapping: money needs a declared unit, an unmapped code is unavailable with a reason, duplicates and orphans are rejected, the case number is replaced by a keyed digest, a mapping may fill only the fact fields of the canonical case, and a mapping column that is not in the file reads as missing.

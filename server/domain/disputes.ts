@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tracks disputes of regional findings and arbitration requests: records the findings letter, computes the arbitration window, keeps the document packet checklist, names the roles that may request arbitration, and records the request, the arbitrator's decision (one of three, never a default) or closure. It records the State's side only; nothing is sent from here.

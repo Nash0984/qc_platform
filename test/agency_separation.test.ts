@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves agency-bound database logins isolate shared-database rows, restrict reporting and audit access, protect the audit log and login map, and reject attempts to switch agencies. It also checks initial-account setup, login creation, and database grant validation.

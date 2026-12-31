@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds the evidence package a State needs for its biennial review of the security of the systems that administer SNAP (7 CFR 277.18(m)): each area of the review, the controls that map to it, the live evidence on file, and the gaps. It reads only operating records and settings; it changes nothing.

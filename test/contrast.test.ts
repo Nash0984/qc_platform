@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the color contrast math in shared/contrast.ts against known WCAG 2 pairs, invalid input, and the light or dark text choice on accent colors.

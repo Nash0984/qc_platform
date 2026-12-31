@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the rules engine core: explicit rounding, dependency order and trace, typed errors, effective dates and resolution through the jurisdiction tree, retired/draft rules, evidence tiers, lint, and flip-point search.

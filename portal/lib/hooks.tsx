@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Data-loading hook (useApi), the open-tab hook (useUrlTab, which keeps the tab in the address) and the step-up provider that asks for a fresh second sign-in step when the server says a decision needs one, then retries.

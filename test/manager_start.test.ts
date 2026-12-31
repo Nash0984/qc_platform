@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the manager start page helpers: the unit's open cases in three groups (unassigned, assigned, returned), earliest due date first, cleared and review-stage cases left out, the short list with its "more cases not shown" line, and the next step for cases with no reviewer.

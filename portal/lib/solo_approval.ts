@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The words that label the software owner's approval mode on screen: the hosted demonstration says plainly that the owner can approve their own requests there and that a production agency does not.

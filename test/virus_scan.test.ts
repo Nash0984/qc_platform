@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests uploads against a stand-in ClamAV server and, during the verified preview startup, the real loopback ClamAV TLS scanner: clean files are stored, EICAR is refused before storage, unavailable scanners fail closed, and production must name a TLS scanner on outboundHosts.

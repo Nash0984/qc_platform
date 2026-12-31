@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Timeliness screen: counts of open cases past due, due soon and on track, and of cases finished late, then each group as a list of linked cases (on track folded by default). A finished case shows the day it was cleared and how many days late.

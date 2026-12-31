@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The case page's "Documents and income" tab: adding documents, the checklist, the documents with retention and holds, income lines with how each was verified, employer or payroll requests, wage data and what looks wrong, and the checks on the case's documents with a confirm or dismiss choice for each flag.

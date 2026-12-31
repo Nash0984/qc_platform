@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Fills a canonical case's State utility standard from the platform's own State rules for the case's State and sample month, never from an amount the eligibility system supplied; with no rule in force, or without the facts to choose one, it stays unavailable with the reason.

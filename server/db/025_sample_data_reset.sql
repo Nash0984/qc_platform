@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 --
 -- @file Adds the two tables behind the scheduled reset of sample data and the two functions that write them. The tables hold the rows the sample case loader made, kept as the state to restore, and the time and result of the last reset. Only the functions write them, so the app login cannot forge a row, set the reset time itself or overflow the reset count.
 -- @module db/025_sample_data_reset

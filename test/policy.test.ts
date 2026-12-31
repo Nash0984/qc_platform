@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the policy engine: permissions, deny by default, which roles read every case, the next step a case refusal gives, human gates HG-1 to HG-6, separation of duties, role compatibility, that service accounts never hold decision permissions, and that the access rules header names the last gate and separation rule in settings/policy/base.json. Step-up window is auth.mfa.stepUpMinutes (5 minutes).

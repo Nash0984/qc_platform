@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Records the Regional Office outcome for a released case, with the elements it found differently from the State. Approved is recorded, a disagreement opens a dispute, and a return reopens the case at the stage the State named. Every outcome is also written to the case history as a 'regional_office' event.

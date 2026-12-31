@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Register of where each model or rule list comes from and the license or written permission that lets the State use it. A source is recorded before any list built on it can be approved, and a record is ended, never edited.

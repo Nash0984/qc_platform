@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Trains and evaluates an agency-local Recheck flagged cases list candidate from cleared random SNAP QC reviews. Training, validation and final evaluation are separated by sample year; the final year is never passed to the learner. A candidate is evidence-bearing but is never activated here.

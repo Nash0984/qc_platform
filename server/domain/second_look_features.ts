@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Turns one certified case (the agency's own figures and its computed FNS-380 lines) into the 19 numeric features the second-look rule lists read, in dollars, and returns each as a number or as unavailable with the inputs it needed. Any input other than the certified figures, their calc result and the case facts is refused (X-16.40). Nothing is defaulted: a missing fact never becomes zero or "low".

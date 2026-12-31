@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves X-18.3: an office whose error rate over released sampled cases passes the State's line is flagged, the rate is the analytics rate, an office on the line is not flagged, and a rule can start a draft corrective action plan.

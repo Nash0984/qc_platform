@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, makes the owner and group roles, creates the vector extension as the migration login (or says to ask the host administrator), runs the numbered SQL migrations as qcp_owner under an advisory lock (npm run db:migrate runs them at deploy), in production only checks that every file ran and none changed, and refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface. A failed ROLLBACK is added to the error that caused it (a pooled connection is closed) instead of being hidden, and a connection the server ends while it is checked out fails its query instead of ending the process.

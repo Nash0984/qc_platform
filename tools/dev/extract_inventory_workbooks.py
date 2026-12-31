@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Captures full workbook grids and reconstructs segmented JSON payloads.
 # @module tools/dev/extract_inventory_workbooks

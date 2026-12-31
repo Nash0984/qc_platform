@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Recovers exact revision-bound source bytes without changing remote sources or installing rules.
 # @module tools/dev/recover_prior_inventory

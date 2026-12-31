@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the policy staff start page helpers: rules in force grouped by program with the rules that cite the Code of Federal Regulations first, the rules that end soon and the rules that ended with no later version (checked against the server's own rule lookup on the delivered rule files), the empty states, the rule changes that wait, and the next step for rules that ended.

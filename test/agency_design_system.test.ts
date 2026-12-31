@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the design system API: an administrator picks an installed design, other agencies are unchanged, signed-out and reviewer requests are refused, and the database role cannot read or change another agency's saved design.

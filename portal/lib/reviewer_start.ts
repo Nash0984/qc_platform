@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Picks and orders the QC reviewer's own open cases for the start page: assigned to this person, not yet cleared, earliest due date first, a returned flag, and the first ten. Also the helpers both start pages share: the earliest-due sort, the "more cases not shown" line and the case line.

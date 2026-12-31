@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that the rule learner finds a planted pattern through one false-discovery pass, ranks kept rules by their lower bound, drops a pattern that does not hold on later cases, finds nothing in noise, and marks seeded runs as unable to support an accuracy claim; also checks the exact binomial tail and the Benjamini-Hochberg step against hand-worked values.

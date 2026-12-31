@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Defines the model-provider interface behind the policy chat, a placeholder provider that is never configured, and the check a model's answer must pass: cite only what it was given, cite something, and state no number not in the supplied material.

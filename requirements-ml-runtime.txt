@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # Hash-pinned production model runtime exported from uv.lock.
 # Regenerate with `uv export --locked --only-group ml-runtime --no-default-groups --no-emit-project --no-annotate --no-header --format requirements.txt -o requirements-ml-runtime.txt`.
 cloudpickle==3.1.3 \

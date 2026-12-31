@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Types and display helpers for rules: evidence tier and plain labels for the quote lock, issuing jurisdiction and date-span text, value formatting, plain words for units, kinds and statuses, and change-status colors.

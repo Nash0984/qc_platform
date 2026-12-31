@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Shows the jurisdiction's own weighted payment error rate, marked as not the official rate, beside the published jurisdiction and national rates; the agency review results by month and county office; how often agency findings match Regional Office results; the cost-share tier; what-if budget scenarios with a spreadsheet download; and the sample plan, with the cases drawn so far, the year's reviews not on the sample list (with a warning that they do not count as drawn) and a warning when the sample list is too far behind the plan (7 CFR 275.11(c)(2)). When the rate is blocked because a month has no active case count, people who manage the sample can enter that count here.

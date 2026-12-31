@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the chart colors: every chart color is a theme token that every installed design defines, every pair of line, bar, axis and text color against its background keeps its WCAG 2.2 AA ratio (4.5 for text, 3 for lines and bars) in each design, the check fails on a design whose line color is too light, and the chart parts name no color of their own.

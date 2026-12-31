@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file How often the agency's findings match the Regional Office's results, by sample month and element, with arbitration decisions and a spreadsheet download. Cases with no Regional Office result are counted apart and never treated as agreeing.

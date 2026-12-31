@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the minimum password length: the default of 8, the 6 and 64 limits, the owner-only save, the audit entry, and that a change never locks out an existing person.

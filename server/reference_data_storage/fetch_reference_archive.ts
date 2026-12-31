@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Downloads the reference data archive from the S3 compatible bucket (Neon object storage) with a signed GET, and checks its size and SHA-256 before it is kept.

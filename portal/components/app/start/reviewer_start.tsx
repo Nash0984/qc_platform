@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The QC reviewer's start page: the next step, the reviewer's own open cases with a "Returned" chip and the supervisor's comment, the duties of the person's roles, and "More pages" with every page the account can open.

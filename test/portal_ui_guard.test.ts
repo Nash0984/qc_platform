@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the portal UI guard (scripts/check_portal_ui.ts): it passes on the committed baseline, fails with a plain message when a temporary portal tree gains a raw button, passes and prints a reminder when a count falls, counts each category in a sample tree, and skips components/ui for the categories where it is the allowed home.

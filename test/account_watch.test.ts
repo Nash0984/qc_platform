@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests account management under NIST 800-53 AC-2: inactivity warnings and switch-off at 90 days, notices to the security manager about account changes, access reviews (keep, remove, nobody reviews themselves, late), and the unusual-use signals for privileged accounts.

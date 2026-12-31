@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Verifies the agency impact evaluator keeps assignment denominators, reports missingness and capacity outcomes, suppresses unsupported groups, and never treats unavailable assistance as a valid effect study.

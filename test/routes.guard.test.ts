@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Calls every route the server registers with no sign-in, and again with a made-up API key, and fails if any route other than the few public ones answers with anything but "sign in required". A new route that forgets to check who is calling fails here. Also checks the gate's security headers (each one, and HSTS only over https) and the Fetch Metadata rule: a change sent by another site is refused, except the SAML return. Also checks that the server logs errors as JSON lines with their stack, says "database error <code>" in place of a database error's message (in the stack too), removes the row values a database error carries, and writes no line per request.

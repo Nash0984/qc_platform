@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves that swapping in a second State's deployment brand changes the public config and the API contract labels, and that the vendor name stays off unless the State keeps it.

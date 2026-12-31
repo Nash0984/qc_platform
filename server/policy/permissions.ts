@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Access rules: what each role may do, the agency names of the roles that hold a permission, turning a typed review number or case number into the case id, who can see or work a case and what a refused person is told to do, the base for services that act on cases, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.

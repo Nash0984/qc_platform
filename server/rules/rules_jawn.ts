@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Reads the rules jawn records pinned in settings/rules-jawn/release-lock.json, checks each file against its SHA-256, and sets the figure of every matching settings/rules parameter from the pinned record, so rules jawn is the one source of each shared figure.

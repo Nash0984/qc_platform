@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Independent characterization tests for the second-look rule loader and evaluator (the four upstream lists, strata, roles, missing inputs, a differential check and the digest check), written only from the upstream Giannella lists, README, data dictionary and manifest, so they catch places where the implementation misreads upstream.

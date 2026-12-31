@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Two small helpers for rates: a fraction as a percent in words ("No data" when there is none), and the federal fiscal year (October to September) a date falls in. The director start page and the forecast panel read them, so a rate is written one way.

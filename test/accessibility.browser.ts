@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Scans every staff screen that each role can open with axe-core (WCAG 2.1 A and AA rules), writes the findings to generated-artifacts/reports/accessibility.json, and fails when a rule fails on a screen that test/data/accessibility_known.json does not list.

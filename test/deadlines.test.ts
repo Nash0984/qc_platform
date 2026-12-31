@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the disposal deadline, days late, and the request-window rules using the Handbook chapter 14 examples (the Handbook gives no year; 2025 is used because the example dates fall on work days), and that today's date is the agency's (todayYmd at 9 pm in New York, and each service's default in a zone on a different date from UTC).

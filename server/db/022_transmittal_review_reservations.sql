@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 --
 -- @file Reserves a frozen review round for one SNAP-QCS upload file at a time, so the same review round cannot be in two files.
 -- @module db/022_transmittal_review_reservations

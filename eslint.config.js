@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-FileCopyrightText: 2019 Google LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary AND Apache-2.0
+// SPDX-License-Identifier: MIT AND Apache-2.0
 
 /**
  * @file The code style rules for every TypeScript and JavaScript file: Google's gts rules, unchanged, run by ESLint with Prettier, for the server, tests, scripts and web app. The web app's .tsx files also run React's hooks rules (eslint-plugin-react-hooks) and the accessibility rules of eslint-plugin-jsx-a11y-x, the ESLint 10 fork of eslint-plugin-jsx-a11y, and ESLint's no-restricted-syntax rule fails the words docs/COPY_STANDARD.md bans from the web app's shown text. The gts rules are copied from gts 7.0.0 (build/src/index.js, Apache-2.0, Google LLC), because gts 7.0.0 declares ESLint 9, which reached end of life on 2026-08-06, and its ESLint 10 update (google/gts PR #959) is not released. Go back to `import gts from 'gts'` once a gts release supports ESLint 10.

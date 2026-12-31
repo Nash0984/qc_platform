@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Start-up step for the reference data: with `referenceDataStorage.source` set to `repo` it changes nothing. With `bucket` it installs the verified copy from the bucket and points the readers at it.

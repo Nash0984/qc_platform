@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Runs the role and permission matrix against every State's merged policy (shared base plus that State's file), so one State cannot drift below the legal floor or give a role the wrong case access.

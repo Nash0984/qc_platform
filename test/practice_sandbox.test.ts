@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file End-to-end verification of the whole-system practice sandbox: per-visitor RLS isolation, simulated role switching, on-demand seeding/reset, and external side-effect blocking.

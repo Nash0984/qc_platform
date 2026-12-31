@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Sends one uploaded file to the jurisdiction's ClamAV server (clamd INSTREAM) before it is saved and answers clean, virus found or unavailable. The server address comes from documents.virusScan and must be on outboundHosts.

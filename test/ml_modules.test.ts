@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the checks around the Recheck flagged cases list's evidence and the error-rate forecast: a too-perfect back-test draws a leakage warning and an honest one does not, the forecast gives a range and says when evidence is weak or missing.

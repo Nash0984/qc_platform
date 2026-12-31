@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Starts and stops a throwaway Postgres server for tests that need a login without superuser rights, as a hosted provider gives, and a proxy that refuses SCRAM verifiers in CREATE ROLE and ALTER ROLE, as Neon does.

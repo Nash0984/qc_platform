@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests of the policy chat against the spec rows X-9.2 (answers only from cited rule passages, no answer when nothing applies), X-10.1 (each exchange records provider, inputs, output, asker and time, and can be replayed), X-19.6 (asking from a case never changes the case), S-15 (the answer is labelled, a person asks, a model answer that breaks the checks is dropped, the chat can be switched off) and X-19.12 (a half-covered question names the gap; an engine error is a refusal with nothing shown in its place), plus loading policy text sections for the meaning-based search into policy_chunks.

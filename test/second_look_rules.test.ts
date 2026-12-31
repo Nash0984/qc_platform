@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests for the rule-list loader's hardening: file size and type limits, digest checks, the delivered manifest's scoring code digest (equal to the running code, refused when missing or different), strict CSV and number reading, that a list with nothing for a household band reads as unavailable, and that every split threshold in the delivered lists sends one step below, the threshold and one step above to the side its operator defines.

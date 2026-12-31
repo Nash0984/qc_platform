@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves X-14.1: a State-set trigger flags a test case, and an overdue corrective action plan alerts its owner, supervisor and a manager and escalates.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file QA follow-up: errors and corrections, QA error rates, who owes what, and the State's list of causes. Workers see only the corrections they owe.

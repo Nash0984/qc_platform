@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Wage data the State supplies, loaded three ways (a file a person uploads, an electronic feed from a State system, or one amount typed by a reviewer), kept by case, employer and month, and compared with the earned income on the case. A difference above the State's dollar threshold is flagged. Rows that cannot be loaded come back in a reject report.

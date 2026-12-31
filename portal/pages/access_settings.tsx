@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Access settings: what each role may do now and what the agency has changed from its policy files, plus propose, approve, concur, reject, withdraw and roll back a change. A configured software-owner solo approval is identified as a single-owner exception, not an independent review.

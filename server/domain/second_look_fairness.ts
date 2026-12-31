@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Fairness report and promotion gates for the Recheck flagged cases list, as pure evaluators. The report, per group the State names (aggregate only, minimum group size, insufficient_data state): the false-flag rate first (error-free households pulled for extra review), then recall, precision and the unavailable rate, each tested against the rest with Fisher's exact test, corrected with Holm over every test run, and counted only when the difference is at least 5 points. Cases with no group value are shown and never compared. Then the gate check a rule list must pass before it goes live (sample size, accuracy floor, availability, hold-out, health on labelled results, and an approver who is not the preparer). The fairness report is shown to the approver and never blocks.

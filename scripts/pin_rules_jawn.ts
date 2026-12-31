@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Pins the rules jawn commit checked out in ../rules-jawn, the folder next to this repository: copies every rules jawn record that gives a settings/rules parameter its figure into settings/rules-jawn/rules, and writes settings/rules-jawn/release-lock.json with the commit and each file's SHA-256. A record whose figure or quote differs from the settings/rules parameter is left out and listed, so a difference is reviewed before it changes a figure.

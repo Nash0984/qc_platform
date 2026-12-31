@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 /**
  * @file Checks broad static extraction, full-body provenance, cache reuse and fail-closed parsing.
  * @module rules.corpus_units.test

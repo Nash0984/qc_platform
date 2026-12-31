@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that both QC comparisons measure against the allotment the State authorized, not a recomputation of the worker's figures (also when those figures recompute to ineligible), that a case cannot be cleared without it, that an ineligibility variance with basis of issuance variances is an eligibility error, and that the restored or retroactive part is left out of both the basis of issuance and an ineligible case's error.

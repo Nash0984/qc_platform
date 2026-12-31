@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks that a hosted database has exactly the schema the code expects: it builds a fresh embedded database from the schema files, fingerprints both (columns, constraints, indexes, triggers, functions (not those an extension such as pgvector installs, whose version the host sets), views, sequences, row-level security policies, which tables have row-level security turned on and forced, and the grants to the qcp_app, qcp_reporting and qcp_audit_read group roles), and prints any part that differs or exists on only one side. Exits 1 on a difference.

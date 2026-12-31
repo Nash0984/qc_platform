@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Exercises candidate evidence, owner decisions, exact-version monitoring, both forecast screens and a director adding the active case count that blocks the payment error rate, with real application sessions.

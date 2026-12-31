@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Runs sampled case intake, review, supervisory clearance, frozen results, transmittals, reopening and QC analytics. Saves the reviewer's FNS-380-1 household schedule (item 11 and sections 3 to 5) on an active case and carries it, with the disposition, into the case record preview. When the agency turns on the optional second-party review, it makes the draw as a case enters Determination, holds a chosen case at the reporting stage until its review is recorded, applies the changes that review records after the Determination checks and the evaluator and Z3 agreement run again, and refuses to let the second-party reviewer clear the case.

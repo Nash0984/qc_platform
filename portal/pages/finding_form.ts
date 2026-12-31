@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The rules of the Add a finding form: which natures an element allows, that changing the element clears a nature that no longer fits, and which of items 12, 13, 14, 17, 18 and 19 the reviewer still has to choose before a finding can be saved.

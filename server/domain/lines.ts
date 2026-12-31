@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds the worksheet line labels for one sample month from that month's rule values, so a label cannot disagree with the calculation. Also holds `usd`, the one place server text turns whole cents into dollars.

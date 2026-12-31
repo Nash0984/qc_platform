@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Case panel for the wage data the agency supplies: the rows on file, one amount a reviewer can type in, and the comparison with the case's earned income against the agency's dollar threshold.

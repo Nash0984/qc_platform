@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 /**
  * @file Proves real email signup, password/passkey sign-in, private work and tour persistence on phone and desktop.
  * @module practice_registration_ui.browser

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Administration routes: accounts, roles, the list and decision of privileged role requests, service keys, the sign-in reset after a lost passkey or security key, the configuration view, and the audit log and its check.

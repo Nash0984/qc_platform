@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Extra checks before approval: while the Recheck flagged cases list settings approved at gate HG-10 are on, runs each published per-element rule list whose own approved setting is on and that has passing evidence over the extract of cases still waiting for approval, keeps one flag per case and FNS 380-1 element, shows the note to the people who work, support or answer calls about those cases, and records what the worker did about each flag.

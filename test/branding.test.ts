@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests that the State's name, logo, web address, email sender, legal footer and vendor credit come from the deployment file: bad values are refused, the vendor shows only when the State keeps it, and the public config never carries the email sender.

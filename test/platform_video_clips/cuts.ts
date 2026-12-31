@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The three tour videos, each scripted for one audience: a two-minute staff training video, a one-minute buyer demo and a half-minute silent clip for colleagues. They reuse the walkthroughs' on-screen actions with their own captions.

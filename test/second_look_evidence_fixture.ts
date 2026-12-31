@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Test helper that stores a piece of second-look evidence directly in the test database: by default one that passes every promotion gate, or a variant that fails one, without needing a labelled file scored against a real delivered list. The evidence records the digest of the named list as it loads from the delivery folder now, and the running scoring code digest unless the test names another. It also records the folder's source in the model source register, as turning a list on needs.

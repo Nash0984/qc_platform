@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Builds the printable case file (DB-10): reads the case the way the case page does, adds its stored documents, and has the PDF drawn. A case that is not yet cleared prints with a banner saying it is not complete.

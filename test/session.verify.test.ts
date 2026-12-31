@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Verification tests that the idle timeout and the longest session length are State settings: a shorter setting ends a session sooner, use keeps an idle session alive, and values outside 1 to 60 minutes idle or 1 to 24 hours overall do not load.

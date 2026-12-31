@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Works out how often the State's findings match the Regional Office's results, by sample month and by element. Only released Active cases that have a recorded Regional Office result count as compared; released cases with no result are counted apart and never treated as agreeing. A variance excluded under 7 CFR 275.12(d)(2) is not a State finding element.

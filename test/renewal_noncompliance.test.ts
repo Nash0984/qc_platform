@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks the Medicaid community engagement noncompliance steps in 42 CFR 435.557(c)(1) and 435.558: the data check before any notice, the 30 calendar day response period, and other eligibility bases before a denial.

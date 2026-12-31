@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file A horizontal bar chart with plain markup, no chart library: one row for each item with its name, its value in words at the end of the row, and a bar from a single baseline that is as long as the value against the largest value. Colors come from the chart color tokens. Each bar is 12 pixels thick with a 4 pixel rounded end.

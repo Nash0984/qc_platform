@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Exercises the notifications page in the built app when the hearing list does not load: the page says it did not load and offers Try again, instead of showing an empty list that reads as "nothing is due".

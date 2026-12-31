@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Fair hearings: record a notice by review number or case number, take a hearing request dated the day it was received, schedule, handle continuances and interpreters, mark held, write and approve the decision, and set the deadlines (day counts) the agency uses.

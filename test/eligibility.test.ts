@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests non-financial eligibility wired into calc(): resource limits, vehicles, derived categorical eligibility, and the case with no block supplied. Expected values are worked from the statute and regulation text, not engine output.

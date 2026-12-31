@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Opens the built style sheets in a browser to check the USWDS bridge where a style sheet test cannot see: under forced colors a checked radio dot, a disabled label, a disabled field, a button border, a link, an alert and a focus ring keep the system colors USWDS gives them; in print a checked radio prints filled with the action color; and an invalid field edge shows the error color in each installed theme.

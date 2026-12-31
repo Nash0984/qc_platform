@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The wall between the QC sample and every tool that flags cases for local staff: returns the keyed digests of every case the agency has in its QC sample list, so flag lists and pre-approval checks can leave them out.

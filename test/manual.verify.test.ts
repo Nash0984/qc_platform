@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves the policy manual: loading a book stores its pages and passages with one insert each, rules and pages link both ways, a new edition lists what it changes and alerts directors, and staff flags reach the approval queue with page and case.

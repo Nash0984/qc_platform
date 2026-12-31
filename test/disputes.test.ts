@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the dispute and arbitration flow: the 20-day window from the day after receipt, late-disposition reductions, one open dispute per case, director-only arbitration requests with step-up, and the arbitrator decision.

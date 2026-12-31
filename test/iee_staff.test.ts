@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the eligibility-system staff roles (iee_worker, iee_supervisor) and the trainer: scoping to own or team cases, nothing before transmission, no hand-granted staff roles, SCIM provisioning through the shared account model (roles from pushed groups, held back until the staff id arrives), and the trainer's limits.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Records each loaded extract (file digests, mapping version, canonical cases, rejects by reason) in append-only tables, recognises a repeat load of the same bytes, refuses test-only mappings in production, and audits every load and refusal.

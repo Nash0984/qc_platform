@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves the optional second-party review (FNS Handbook 310 section 154.6): it is off by default and changes no flow; the draw uses only the case id and the agency seed, so a finding cannot reach it, and it meets its percent without following error status; a chosen case cannot go to supervisory review without its record; the reviewer must be someone other than the first reviewer and cannot clear the case; a change needs items and a reason, is written to the review record and the case history, and runs the Determination checks again; the report gives both error splits; access is enforced; every write is audited.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Pure checklist logic that works out each requirement's status (verified, awaiting verification, reverify, stale, needs period, not acceptable, missing) from the documents and human verifications on file. It produces no wording.

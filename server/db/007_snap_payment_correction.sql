@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 --
 -- @file Links a SNAP payment correction plan to its frozen review and stores the evidence entered at closure.
 -- @module db/007_snap_payment_correction

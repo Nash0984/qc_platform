@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the state cost-share tiers: boundaries fall in the higher tier, dollars are the tier percentage of benefit costs, bad input is rejected, and the stored statute tiers.

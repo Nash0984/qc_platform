@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves the hosted test helper reports no server software when the folder lacks initdb and pg_ctl, so the hosted tests skip. CircleCI has pg_config and the client tools but runs its Postgres in Docker, and the hosted tests used to fail there.

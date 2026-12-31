@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Editable access settings: the administrator proposes a change to what a role may do, the State QC director approves it, the security manager concurs, and it takes effect on its date. Every step is audited in the same transaction as the change; each decision locks the change row and checks the status it read, so two decisions at once never overwrite each other.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file What-if evaluator: runs chosen rules on a date and state with typed-in facts and shows the result and trace. Read-only; nothing is saved.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests for the second-look features: dollars not cents, the $10 utility band, the $100 multiple count, benefit ratios, and that each missing input makes only its own feature unavailable.

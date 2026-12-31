@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The State's data dictionary for case identifiers: for the case number, household identifier and client identifier it lists the format and the field in the State's own system. Loading a sample list checks each identifier against it.

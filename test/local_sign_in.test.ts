@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests the per-deployment local sign-in setting: demo lets any local account use a password, break_glass_only lets only the break-glass administrator, off lets nobody, refusals are logged, and a production deployment cannot choose demo.

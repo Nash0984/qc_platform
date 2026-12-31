@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Time-based one-time password helpers: create a secret, check a code with replay information, and make a QR image. Used only by the roles in auth.mfa.appCodeRoles.

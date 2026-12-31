@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Post-QA audits and reviewer feedback: each month a State-set share of finished QC reviews is drawn for audit by a State QA lead, an independent vendor, a federal reviewer or a peer. The auditor records a score, a result and any escalation. Feedback on a reviewer carries a score and an escalation flag and is reported by reviewer and month.

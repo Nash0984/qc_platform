@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file A pick-list of language codes and names for the State to choose letter languages from. Names only: no tagline, notice or fair hearing wording is held here, because required wording comes from the State's approved notices.

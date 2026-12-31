@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Loads the theme file of the design that the agency chose (QC Standard included), applies it and the agency brand color to the staff app, and supports a preview before saving.

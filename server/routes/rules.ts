@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file HTTP routes for the read-only rules workspace: list rules with lint and hash status, versions, comparison with the rules above a jurisdiction, which rule applies on a date, what-if evaluation with its trace, and the state utility allowance.

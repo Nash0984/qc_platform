@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Help contacts and help topics for each role, kept in the database. One person proposes a whole new version; a State QC Director who did not propose it approves or rejects it (gate HG-12). Approval is refused if the version in force moved since the proposal. Until a State approves its own version, every role sees the built-in default contacts, which name teams but carry no numbers except the State's help line from the deployment file.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Tests document screening: a blurred test picture is flagged with a plain reason and a wrong document type is flagged for its item (X-5.1); PNG, JPEG, WebP, TIFF and HEIC pictures get the blank, blurry, too-small and damaged checks, and unsupported HEIC profiles go to manual review; a PNG decompression bomb and any picture over `documents.maxImagePixels` are refused from the header, on screening and on upload; a flag is advice that a non-uploader confirms or dismisses with who and when kept (X-5.2), and the checks are measured against a labelled sample whose result is on file (X-5.4).

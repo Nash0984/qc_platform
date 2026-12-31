@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Proves DB-6 (error report by element, cause, office and month matches the case list, including office names such as __proto__ and constructor without mutating Object.prototype), DB-7 (a contact of each source type is stored with its source and date and listed on the case) and DB-9 (a reviewer's task list holds every open item across their own cases and nothing else).

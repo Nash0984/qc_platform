@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file The three-way merge a case page uses when a save meets a newer record: it keeps each side's change where the two sides changed different parts, and refuses where both changed the same part differently.

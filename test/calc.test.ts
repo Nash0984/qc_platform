@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Golden-case tests for the FNS-380 computation (lines 1-34) using FY2027 parameters; expected values are worked by hand, not produced by calc().

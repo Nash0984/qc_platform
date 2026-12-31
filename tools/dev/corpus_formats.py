@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Safely reads saved archive members and PDF page text into the shared evidence graph.
 # @module tools/dev/corpus_formats
 # @remarks

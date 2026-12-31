@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Runs browser requests against the real Fastify application without a TCP listener, and lets a browser sign in through a local OIDC server. Redirects of page loads are handed on as a page that opens the next address, because this Chromium sends a redirect that a route handler answered straight to the network, past every route.

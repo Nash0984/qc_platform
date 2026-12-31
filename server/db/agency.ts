@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Checks at start that the database login belongs to the agency this server is configured for. Each agency has its own database; this check stops a server that was given another agency's login, or the migration login in production.

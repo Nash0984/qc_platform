@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Forecasts the State's next-month case error rate from finished monthly results: three plain methods are tried on the State's own past months (back-test), the one with the smallest average miss is used, and the forecast comes with the method, the evidence behind it and a range. Pure functions; every rate shows how many cases stand behind it.

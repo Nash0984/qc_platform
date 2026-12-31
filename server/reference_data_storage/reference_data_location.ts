@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Says where the reference data folders are right now: the repository, or the verified copy that start-up put in the cache folder. Readers ask it for a path each time they read, so a change at start-up reaches them.

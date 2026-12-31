@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Starts the background work, where each timer skips a tick while its last run is still going or another server holds the job: the security-log export; staff timers for expiries, access changes, the account watch, alerts, the daily alert summary, the flagged-case list, the model monitoring check, extra checks before approval and training refreshers; and, only when the agency has set up household notifications, the timers that send them and queue reminders.

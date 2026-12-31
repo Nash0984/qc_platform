@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Case page panel for the optional second-party review. It shows only for a case the agency chose for that review. It tells the reviewer who is next, lists the review once it is recorded, and lets a person with permission record that they agree with the findings or change the case narrative, the worksheet narrative or the disposition, with a reason.

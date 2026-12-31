@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Intake of policy documents (memos, transmittals, regulations) that may change a rule: someone registers one with its link and hash, and a director decides whether it applies and links the rule changes it led to. A document never changes a rule by itself.

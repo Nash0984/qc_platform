@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-License-Identifier: MIT
 
 /**
  * @file Reads extract files from an eligibility system (delimited, fixed-width, JSON lines) into rows: a bad header, a wrong trailer count, an empty or binary file refuses the whole file, and a bad row is rejected by line number alone.

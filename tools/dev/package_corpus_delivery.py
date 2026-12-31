@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Makes verified download parts of an already built master corpus.
 # @module tools/dev/package_corpus_delivery
 # Data handled: master archive bytes, provenance hashes and delivery instructions.

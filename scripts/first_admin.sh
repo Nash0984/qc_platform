@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 
 # @file Creates the first agency administrator, or with --security-manager the first security manager (gate HG-14), in a hosted Postgres (Neon) database. When qcp-secrets.env (in the repository root) does not exist yet, it asks for the connection string without echoing it, refuses an empty or non-Postgres one, and saves only the connection string to that file with mode 600. It requires QCP_DATA_KEY (64 hex characters, the key the server uses) in the environment and never writes it to disk. It explicitly configures agency metadata before creating the account. Production schema migrations must be run separately with npm run db:migrate. Usage: bash scripts/first_admin.sh "Full Name" you@example.com [--security-manager]
 # @module scripts/first_admin

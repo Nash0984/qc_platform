@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: LicenseRef-Proprietary
+-- SPDX-License-Identifier: MIT
 -- @file Adds sandbox_epoch to practice_accounts so sandbox resets advance cleanly to a fresh RLS-isolated tenant without deleting append-only child tables.
 -- @module db/042_practice_sandbox_epoch
 -- @remarks Data handled: per-visitor sandbox epoch counter only; no real agency data.

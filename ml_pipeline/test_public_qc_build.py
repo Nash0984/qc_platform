@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-# SPDX-License-Identifier: LicenseRef-Proprietary
+# SPDX-License-Identifier: MIT
 # @file Tests public SNAP source validation, lossless ingestion and checksummed local output.
 # @module ml_pipeline/test_public_qc_build
 # @remarks
