@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Trains and evaluates an agency-local Extra check list candidate from cleared random SNAP QC reviews. Training, validation and final evaluation are separated by sample year; the final year is never passed to the learner. A candidate is evidence-bearing but is never activated here.
+ * @file Trains and evaluates an agency-local Recheck flagged cases list candidate from cleared random SNAP QC reviews. Training, validation and final evaluation are separated by sample year; the final year is never passed to the learner. A candidate is evidence-bearing but is never activated here.
  * @module domain/second_look_training
  * @see 7 CFR 275.11; docs/SECOND_LOOK_DESIGN.md; X-16.49
  * @remarks

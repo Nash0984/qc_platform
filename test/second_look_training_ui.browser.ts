@@ -56,7 +56,7 @@ test("QC Director training tab is reachable and responsive", async (t) => {
     page.on("pageerror", (error) => pageErrors.push(error.message));
     await page.goto(BASE_URL + "/#/second-look");
     const trainingTab = page.getByRole("tab", {
-      name: "Extra check model training",
+      name: "Draft new flagging rules",
     });
     await trainingTab
       .waitFor({ timeout: 30_000 })

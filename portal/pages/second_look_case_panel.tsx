@@ -88,7 +88,7 @@ export function SecondLookCasePanel({ id }: { id: string }) {
   if (!allowed) return null;
   return (
     <Panel
-      title="SNAP QC Review Prioritization"
+      title="Recheck flagged cases"
       hint="Why this case was flagged for additional human review, was not flagged, or could not be scored. This is review guidance, not an official QC finding; it does not change sample selection, eligibility, or benefits."
     >
       {loading ? (

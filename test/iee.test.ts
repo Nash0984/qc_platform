@@ -495,7 +495,7 @@ test("a test-only mapping is refused in a production deployment", async () => {
   await assert.rejects(prod.record(dir, input(generate("t", 2))), /test-only/);
 });
 
-test("the extra check list reads the case record: facts the IEE supplied are used, facts it did not stay unavailable", async () => {
+test("the Recheck flagged cases list reads the case record: facts the IEE supplied are used, facts it did not stay unavailable", async () => {
   const { e } = await world();
   const scenario = await createCaseEligibilityScenario(e, { caseCount: 1 });
   const t = (

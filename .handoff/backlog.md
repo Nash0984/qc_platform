@@ -68,7 +68,6 @@ _Ordered by priority as of 2026-12-12. Tiers run P2 to P7, then unprioritized, t
 
 ## P3: Extra check list (49)
 
-- [P6] Owner decision: `CLAUDE.md` names the list screen "Extra check list", but `portal/pages/second_look_list.tsx:2084`, `portal/pages/second_look_case_panel.tsx:91`, `portal/lib/permission_labels.ts:149` and `docs/COPY_STANDARD.md:144` say "SNAP QC Review Prioritization". The videos `docs/videos/qc-platform/07-extra-check.mp4` narrate the first and show the second.
 - [P3] `second_look_service.ts:262`: `scoreSampledCase` has no caller outside tests, so no HG-2 suggestion opens. _(from: Docs and copy)_
 - [P3] `server/domain/second_look_features.ts:217-220`: `homeless` reads `ew.homeless` directly; the coding matches upstream (closed 2026-10-24 in `.handoff/closed_questions.md`). No dollar-year adjustment of the 2026-dollar thresholds, and no guard on `unc_rawben_rel_max` for ineligible households. _(from: Docs and copy)_
 - [P3] `server/domain/labelled_cases.ts`: `loadLabelledCases` has no caller. The scoring job (`runJob`) and `POST /monitoring/check` have no timer. _(from: Docs and copy)_

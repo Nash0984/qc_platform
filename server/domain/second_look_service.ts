@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Runs the extra check list: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
+ * @file Runs the Recheck flagged cases list: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
  * @module domain/second_look_service
  * @remarks
  * A month run under the approved settings is refused when the list file's digest is not the one its approval evidence scored (`second_look_evidence.rules_sha256`, reason `list_changed`), when the running scoring code is not the code that scored that evidence (`second_look_evidence.code_sha256`, reason `list_changed`), or when the list does not load (reason `bad_list`), for example because it was published by, or checked against, other scoring code (see second_look_rules.ts). A refused run still records every case of the month as unavailable with that reason, then reports the refusal. When there is no approved digest or no case in the month it writes one second_look.file_run failure audit entry instead.
@@ -252,7 +252,7 @@ const featureValues = (f: FeatureSet): Record<string, number | null> =>
   );
 
 /**
- * The extra check list as it touches cases. It records what it saw and, for a flagged sampled case, opens one human decision (HG-2).
+ * The Recheck flagged cases list as it touches cases. It records what it saw and, for a flagged sampled case, opens one human decision (HG-2).
  * It reads cases and writes only second_look_predictions, hitl_tasks and the audit log. It has no access to the sample tables or to
  * sample selection, by construction (test/second_look_service.test.ts reads this file and the migration to prove it).
  */
@@ -720,7 +720,7 @@ export class SecondLookService {
     );
   }
   private static OFF =
-    "SNAP QC review prioritization is switched off, so work on this list has stopped. It starts again only when the State QC Director turns it back on.";
+    "Recheck flagged cases is switched off, so work on this list has stopped. It starts again only when the State QC Director turns it back on.";
 
   /**
    * The supervisor's list, in its random order. For the person working the list each item is only a case number and whether a decision has
@@ -993,7 +993,7 @@ export class SecondLookService {
     if (!cur?.enabled)
       throw new DomainError(
         "second_look_off",
-        "SNAP QC review prioritization is off. Settings must be approved and enabled before it can run",
+        "Recheck flagged cases is off. Settings must be approved and enabled before it can run",
         409,
       );
     // The approval rests on evidence that scored one exact file. A list published again since then is not the approved list.
@@ -1017,7 +1017,7 @@ export class SecondLookService {
         approved,
         runBy,
         "bad_list",
-        `The rule list ${name} cannot be used, so no case was scored: ${e.message}. Until then, turn SNAP QC review prioritization off`,
+        `The rule list ${name} cannot be used, so no case was scored: ${e.message}. Until then, turn Recheck flagged cases off`,
       );
     }
     if (approved !== model.list.fileSha256)
@@ -1027,7 +1027,7 @@ export class SecondLookService {
         approved,
         runBy,
         "list_changed",
-        `The rule list ${name} is not the file that was approved: it was published again after its evidence was prepared. Turn SNAP QC review prioritization off, prepare new evidence for the list as it is now, then propose and approve the change again.`,
+        `The rule list ${name} is not the file that was approved: it was published again after its evidence was prepared. Turn Recheck flagged cases off, prepare new evidence for the list as it is now, then propose and approve the change again.`,
       );
     // The approval also rests on the scoring code that scored the evidence. Other code running now is not the approved model.
     if (ev?.code_sha256 !== runningCodeSha256())
@@ -1037,7 +1037,7 @@ export class SecondLookService {
         approved,
         runBy,
         "list_changed",
-        `The scoring code changed after the evidence for ${name} was prepared, so the approval does not cover the code running now. Turn SNAP QC review prioritization off, prepare new evidence for the list with the code running now, then propose and approve the change again`,
+        `The scoring code changed after the evidence for ${name} was prepared, so the approval does not cover the code running now. Turn Recheck flagged cases off, prepare new evidence for the list with the code running now, then propose and approve the change again`,
       );
     return this.scoreFile(sampleMonth, model, runBy, cur.version);
   }

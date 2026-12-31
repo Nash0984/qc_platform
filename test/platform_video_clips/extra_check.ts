@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Clip 7: a QC reviewer opens a flagged case from the Extra check list and records what the second look found.
+ * @file Clip 7: a QC reviewer opens a flagged case from the Recheck flagged cases list and records what the second look found.
  * @module platform_video_clips/extra_check
  * @remarks
  * Data handled: invented people and households from the recording fixture; narration text.
@@ -31,7 +31,7 @@ const HOUSEHOLD = {
 export const extraCheck: ClipData = {
   id: "07-extra-check",
   title: "A reviewer checks a flagged case",
-  why: "The Extra check list names cases to look at again. Watch Dana check one.",
+  why: "The Recheck flagged cases list names cases to look at again. Watch Dana check one.",
   gain: "The second look is on record.",
   person: "reviewer",
   // The list is switched on with sample evidence, one month is run and its cases go to Dana.

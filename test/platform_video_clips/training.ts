@@ -19,15 +19,15 @@ export const training: ClipData = {
   steps: [
     {
       title: "Training",
-      detail: "Priya opens Extra check model training.",
+      detail: "Priya opens Draft new flagging rules.",
       before: async ({ menu, page, click }) => {
         await menu("second-look");
         await click(
-          page.getByRole("tab", { name: "Extra check model training" }),
+          page.getByRole("tab", { name: "Draft new flagging rules" }),
         );
       },
       shows: (page) =>
-        page.getByRole("tab", { name: "Extra check model training" }),
+        page.getByRole("tab", { name: "Draft new flagging rules" }),
     },
     {
       title: "Can you train now?",

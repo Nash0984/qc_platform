@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Extra checks before approval: while the extra check list settings approved at gate HG-10 are on, runs each published per-element rule list whose own approved setting is on and that has passing evidence over the extract of cases still waiting for approval, keeps one flag per case and FNS 380-1 element, shows the note to the people who work, support or answer calls about those cases, and records what the worker did about each flag.
+ * @file Extra checks before approval: while the Recheck flagged cases list settings approved at gate HG-10 are on, runs each published per-element rule list whose own approved setting is on and that has passing evidence over the extract of cases still waiting for approval, keeps one flag per case and FNS 380-1 element, shows the note to the people who work, support or answer calls about those cases, and records what the worker did about each flag.
  * @module domain/pre_approval
  * @see docs/PRE_APPROVAL_CHECKS.md; 7 CFR 273.2; docs/M-25-21_DETERMINATION.md
  * @remarks
  * Data handled: keyed case digests, worker references, offices and element codes from the eligibility-system extract; never names, case numbers, addresses or figures. A case number typed for a lookup is turned into its digest and not kept.
- * Access: preapproval:read (a worker sees flags on their own cases, a supervisor on their team's, county and call center staff on their office's) and preapproval:record (a worker or supervisor records what was done). The run is started by a job. No QC role holds either permission. This file reads the QC sample list only through domain/sampleWall, to leave sampled cases out of every run, and never writes it. It reads the extra check list settings in force and the stored evidence for each element list through domain/second_look_settings and domain/second_look_evidence, and writes neither; an emergency off stops every run and hides earlier flags. It never reads case due dates, documents, letters or the review queue. A flag is advice: nothing here can hold up an approval or move the 30-day clock.
+ * Access: preapproval:read (a worker sees flags on their own cases, a supervisor on their team's, county and call center staff on their office's) and preapproval:record (a worker or supervisor records what was done). The run is started by a job. No QC role holds either permission. This file reads the QC sample list only through domain/sampleWall, to leave sampled cases out of every run, and never writes it. It reads the Recheck flagged cases list settings in force and the stored evidence for each element list through domain/second_look_settings and domain/second_look_evidence, and writes neither; an emergency off stops every run and hides earlier flags. It never reads case due dates, documents, letters or the review queue. A flag is advice: nothing here can hold up an approval or move the 30-day clock.
  */
 import { sampledCaseKeys } from "./sample_wall.js";
 import { createHash, randomUUID } from "node:crypto";
@@ -199,7 +199,7 @@ export class PreApprovalService {
 
   /**
    * Checks the newest extract that holds cases waiting for approval against every published element list. Runs as a job.
-   * Does nothing unless the State turned it on and named the extract, the extra check list settings approved at gate HG-10 are on (an emergency off stops every run), and at least one published element list has passing evidence.
+   * Does nothing unless the State turned it on and named the extract, the Recheck flagged cases list settings approved at gate HG-10 are on (an emergency off stops every run), and at least one published element list has passing evidence.
    * An element list is used only when stored evidence (back-test, hold-out and fairness) for that file passes every promotion gate, scored the file's current digest with the running scoring code, and is not too old. A list without it is left out.
    * The same extract with the same lists is checked once. A case the lists cannot be applied to is counted as unchecked, never as clear.
    */

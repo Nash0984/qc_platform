@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns a canonical IEE case into the shapes the platform's own engine reads (calc inputs, the extra check list's certified facts, the agency's figures) and compares the engine's recompute with the agency's allotment. Missing facts are listed, never defaulted, and the agency's figure never feeds the recompute.
+ * @file Turns a canonical IEE case into the shapes the platform's own engine reads (calc inputs, the Recheck flagged cases list's certified facts, the agency's figures) and compares the engine's recompute with the agency's allotment. Missing facts are listed, never defaulted, and the agency's figure never feeds the recompute.
  * @module iee/case_for_recompute
  * @see docs/IEE_ADAPTERS_DESIGN.md; 7 CFR 273.9
  * @remarks

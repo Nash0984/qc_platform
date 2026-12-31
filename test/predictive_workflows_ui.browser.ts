@@ -133,7 +133,7 @@ test("owner trains and approves models, a signed-in worker sees exact-model sugg
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`${BASE_URL}/#/second-look`);
-    await page.getByRole("tab", { name: "Extra check model training" }).click();
+    await page.getByRole("tab", { name: "Draft new flagging rules" }).click();
     await page
       .getByRole("heading", { name: "Available public reference", exact: true })
       .waitFor();
@@ -238,7 +238,7 @@ test("owner trains and approves models, a signed-in worker sees exact-model sugg
       .waitFor();
     await dimensions(page, "approved-element");
     await page
-      .getByRole("tab", { name: "Extra check model training", exact: true })
+      .getByRole("tab", { name: "Draft new flagging rules", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Review in settings", exact: true })

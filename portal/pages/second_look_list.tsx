@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file SNAP QC Review Prioritization: human review of flagged sampled cases and a blind comparison group, run reports, governed model settings and evidence, fairness reporting, model monitoring, and agency-authorized pilot-impact evaluation.
+ * @file Recheck flagged cases: human review of flagged sampled cases and a blind comparison group, run reports, governed model settings and evidence, fairness reporting, model monitoring, and agency-authorized pilot-impact evaluation.
  * @module pages/second_look_list
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8); HG-10
  * @remarks
@@ -1197,7 +1197,7 @@ function SettingsTab({
           elementCode: elementCode || null,
         }),
       );
-      toast.success("SNAP QC review prioritization is off");
+      toast.success("Recheck flagged cases is off");
       setOffReason("");
       void view.reload();
     } catch (e) {
@@ -1274,13 +1274,12 @@ function SettingsTab({
       <Banner tone={cur?.enabled ? "ok" : "warn"}>
         {cur?.enabled ? (
           <>
-            SNAP QC review prioritization is <b>on</b> (version {cur.version}){" "}
-            using{" "}
+            Recheck flagged cases is <b>on</b> (version {cur.version}) using{" "}
             <span className="wrap-anywhere">{listLabel(cur.listFile)}</span>.
           </>
         ) : (
           <>
-            SNAP QC review prioritization is <b>off</b>.{" "}
+            Recheck flagged cases is <b>off</b>.{" "}
             {cur
               ? `Version ${cur.version} switched it off.`
               : "Nothing has been approved yet."}
@@ -1399,8 +1398,8 @@ function SettingsTab({
                     onChange={setAttest}
                   />
                   <p className="usa-hint margin-top-0">
-                    No case was sent for extra review because the extra check
-                    list flagged it.
+                    No case was sent for extra review because the recheck list
+                    flagged it.
                   </p>
                 </div>
                 <Actions>
@@ -1466,7 +1465,7 @@ function SettingsTab({
                   </p>
                 </div>
                 <PickField
-                  label="SNAP QC review prioritization"
+                  label="Recheck flagged cases"
                   value={enabled}
                   onChange={setEnabled}
                   className="max-w-xs"
@@ -2062,7 +2061,7 @@ function TrainingTab({
   );
 }
 
-/** SNAP QC Review Prioritization: the review list for staff, plus the settings and evidence for its approvers. */
+/** Recheck flagged cases: the review list for staff, plus the settings and evidence for its approvers. */
 export default function SecondLookList() {
   const mayWork =
     has("second_look:work") ||
@@ -2081,7 +2080,7 @@ export default function SecondLookList() {
   return (
     <>
       <PageHead
-        title="SNAP QC Review Prioritization"
+        title="Recheck flagged cases"
         sub="Applies approved rules to cases already selected in the random SNAP QC sample. The work list contains every flagged case plus an equal-sized blind random comparison group for human review. It does not change sample selection, eligibility, benefits, or official payment-error rates."
       />
       <Tabs value={tab} onValueChange={setTab}>

@@ -85,7 +85,7 @@ test("reviewers and supervisors cannot navigate into governed settings, includin
         );
         await page
           .getByRole("heading", {
-            name: "SNAP QC Review Prioritization",
+            name: "Recheck flagged cases",
             exact: true,
           })
           .waitFor();

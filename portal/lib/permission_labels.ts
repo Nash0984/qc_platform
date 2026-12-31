@@ -100,7 +100,7 @@ const LABELS: Record<string, string> = {
   "sample:manage": "Manage the sample",
   "second_look:configure": "Manage SNAP QC review-prioritization settings",
   "second_look:read": "See SNAP QC review-prioritization results",
-  "second_look:run": "Run SNAP QC review prioritization",
+  "second_look:run": "Run Recheck flagged cases",
   "second_look:work": "Review prioritized SNAP QC cases",
   "suggestion:decide:assigned":
     "Accept or reject suggested changes on cases assigned to them",
@@ -146,7 +146,7 @@ const GROUPS: Record<string, string> = {
   preapproval: "Extra checks before approval",
   regional: "Regional Office results",
   sample: "Sample",
-  second_look: "SNAP QC Review Prioritization",
+  second_look: "Recheck flagged cases",
   suggestion: "Suggested changes",
   training: "Training",
   transmit: "Federal upload file",

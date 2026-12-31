@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for the extra check list: sampled-case runs, supervisor decisions, governed settings and evidence, monthly model monitoring, and authorized pilot-impact studies.
+ * @file HTTP routes for the Recheck flagged cases list: sampled-case runs, supervisor decisions, governed settings and evidence, monthly model monitoring, and authorized pilot-impact studies.
  * @module routes/second_look
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8); HG-10
  * @remarks

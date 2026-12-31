@@ -44,7 +44,7 @@ The learner builds one rule list for each FNS-380-1 element code that has enough
 
 The agency sets `preApproval.enabled` and `preApproval.sourceLabel` in `server/config.ts`. The label names the extract that lists pending cases. With either setting missing, no run happens.
 
-A run also needs the extra check list settings to be on (approved at gate HG-10). An emergency off stops every run and hides the flags already shown. Each element list is used only when stored evidence for that list passes every promotion gate. The evidence must have scored the list's current file with the running scoring code in the last 180 days. A list without it is left out.
+A run also needs the Recheck flagged cases list settings to be on (approved at gate HG-10). An emergency off stops every run and hides the flags already shown. Each element list is used only when stored evidence for that list passes every promotion gate. The evidence must have scored the list's current file with the running scoring code in the last 180 days. A list without it is left out.
 {% endstep %}
 
 {% step %}
@@ -66,7 +66,7 @@ The worker picks one of three answers. A new answer replaces the old one on scre
 {% endstep %}
 {% endstepper %}
 
-Cases in the QC sample are left out of every run. This follows the sample wall in `server/domain/sample_wall.ts`. With no value for `qcSafeguards.sampleWallMonths` in `server/config.ts`, every case that was ever in the QC sample is left out. A value limits the wall to that many months. The check never touches sample selection. See [Extra check list: design](SECOND_LOOK_DESIGN.md#proof-that-the-list-cannot-reach-the-sample).
+Cases in the QC sample are left out of every run. This follows the sample wall in `server/domain/sample_wall.ts`. With no value for `qcSafeguards.sampleWallMonths` in `server/config.ts`, every case that was ever in the QC sample is left out. A value limits the wall to that many months. The check never touches sample selection. See [Recheck flagged cases list: design](SECOND_LOOK_DESIGN.md#proof-that-the-list-cannot-reach-the-sample).
 
 ## Answers
 

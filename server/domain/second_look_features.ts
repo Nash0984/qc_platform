@@ -13,7 +13,7 @@ import type { CalcResult, Inputs } from "./calc.js";
 import { DomainError } from "./errors.js";
 
 /**
- * Evidence contract for the extra check list (design: docs/SECOND_LOOK_DESIGN.md).
+ * Evidence contract for the Recheck flagged cases list (design: docs/SECOND_LOOK_DESIGN.md).
  * A feature is either a number or `unavailable` with the inputs it needed. Nothing is ever defaulted to zero or "low":
  * a missing input never looks like a real value. Only the agency's certified figures feed these features, never the
  * reviewer's, and never a field that interviews often correct.
@@ -156,7 +156,7 @@ export function secondLookFeatures(inp: SecondLookInput): FeatureSet {
   if (extra.length)
     throw new DomainError(
       "not_certified_figures",
-      `The extra check reads the agency's certified figures only. Remove: ${extra.join(", ")}.`,
+      `The recheck reads the agency's certified figures only. Remove: ${extra.join(", ")}.`,
       400,
     );
   const { ew, result: r, cert } = inp;

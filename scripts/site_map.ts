@@ -29,7 +29,7 @@ const route = (key: string) =>
 const app = readFileSync("portal/app.tsx", "utf8");
 const table = /const P: Record[\s\S]*?= \{([\s\S]*?)\n {2}\};/.exec(app);
 if (!table) throw new Error("Cannot identify the application screen table");
-const keys = [...table[1].matchAll(/^[ \t]+(?:'([^'\r\n]*)'|([\w-]+)):/gm)].map(
+const keys = [...table[1].matchAll(/^[ \t]+(?:["']([^"'\r\n]*)["']|([\w-]+)):/gm)].map(
   (m) => m[1] ?? m[2],
 );
 const actual = new Set([...keys, "case"]);

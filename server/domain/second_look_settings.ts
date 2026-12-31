@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Governed settings for the extra check list: whether it is on, which delivered rule list it uses and which rule roles are active. A change that turns the screen on must rest on passing evidence. A change is proposed by the administrator, approved by the State QC Director (gate HG-10, fresh second factor, never on their own proposal), versioned, and refused if the active settings moved since it was proposed. Each published FNS 380-1 element list has the same approval on its own, with its own versions (element_code), separate from the work list. One QC Director can switch the screen, or one element's list, off at once with a reason (emergency off); switching it back on takes the full path. With no approved settings the screen is off.
+ * @file Governed settings for the Recheck flagged cases list: whether it is on, which delivered rule list it uses and which rule roles are active. A change that turns the screen on must rest on passing evidence. A change is proposed by the administrator, approved by the State QC Director (gate HG-10, fresh second factor, never on their own proposal), versioned, and refused if the active settings moved since it was proposed. Each published FNS 380-1 element list has the same approval on its own, with its own versions (element_code), separate from the work list. One QC Director can switch the screen, or one element's list, off at once with a reason (emergency off); switching it back on takes the full path. With no approved settings the screen is off.
  * @module domain/second_look_settings
  * @see docs/SECOND_LOOK_DESIGN.md; HG-10; SOD-5; 7 CFR 275.11 to 275.12
  * @remarks
@@ -376,7 +376,7 @@ export class SecondLookSettingsService {
     if (typeof input.enabled !== "boolean")
       throw new DomainError(
         "bad_settings",
-        "Say whether SNAP QC review prioritization is on or off",
+        "Say whether Recheck flagged cases is on or off",
         400,
       );
     const el = this.elementList(
@@ -430,7 +430,7 @@ export class SecondLookSettingsService {
       if (!input.evidenceId)
         throw new DomainError(
           "evidence_required",
-          "Turning SNAP QC review prioritization on needs evidence: run the back-test on labelled cases first and name it",
+          "Turning Recheck flagged cases on needs evidence: run the back-test on labelled cases first and name it",
           400,
         );
       const ev = await this.evidence.assertFits(
@@ -506,7 +506,7 @@ export class SecondLookSettingsService {
         p,
         "second_look.settings.read",
         undefined,
-        "no permission to read extra check settings",
+        "no permission to read recheck settings",
       );
     const rows = await q<SettingsRow & { proposed_by_name: string }>(
       this.db,
@@ -593,7 +593,7 @@ export class SecondLookSettingsService {
           "already_off",
           scope
             ? `The rule list for element ${scope} is already off`
-            : "SNAP QC review prioritization is already off",
+            : "Recheck flagged cases is already off",
           409,
         );
       const id = randomUUID();
@@ -712,7 +712,7 @@ export class SecondLookSettingsService {
       if (!r.evidence_id)
         throw new DomainError(
           "evidence_required",
-          "This change turns SNAP QC review prioritization on but names no evidence",
+          "This change turns Recheck flagged cases on but names no evidence",
           409,
         );
       ev = await this.evidence.assertFits(r.evidence_id, r.list_file, r.roles);

@@ -1202,7 +1202,7 @@ export class AlertService {
       );
     return n;
   }
-  /** X-16.2: the extra check list is doing worse on real cases than its evidence said. One alert per QA lead; the text carries the level, the month and the rates only. */
+  /** X-16.2: the Recheck flagged cases list is doing worse on real cases than its evidence said. One alert per QA lead; the text carries the level, the month and the rates only. */
   async raiseModel(
     subjectId: string,
     ref: string,

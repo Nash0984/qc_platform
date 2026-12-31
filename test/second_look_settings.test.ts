@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the governed extra check settings: off until approved, turned on only while the list's source has an open model source record, proposed by the administrator, approved by a director with a fresh second factor who did not propose it, versioned, refused when stale, append-only, and the gate every screen run passes through.
+ * @file Tests the governed recheck settings: off until approved, turned on only while the list's source has an open model source record, proposed by the administrator, approved by a director with a fresh second factor who did not propose it, versioned, refused when stale, append-only, and the gate every screen run passes through.
  * @module second_look_settings.test
  * @see docs/SECOND_LOOK_DESIGN.md; HG-10; SOD-5
  * @remarks
@@ -146,7 +146,7 @@ test("with nothing approved the screen is off, and neither a person nor the job 
       x.status === 409 &&
       x.code === "second_look_off" &&
       x.message ===
-        "SNAP QC review prioritization is off. Settings must be approved and enabled before it can run",
+        "Recheck flagged cases is off. Settings must be approved and enabled before it can run",
   );
   await assert.rejects(
     () => svc.runJob(MONTH, "job:second_look"),
@@ -448,7 +448,7 @@ test("concurrent approvals based on one version cannot activate two settings", a
       enabled: false,
       listFile: FILE,
       roles: "core",
-      reason: "Keep the extra check list off",
+      reason: "Keep the Recheck flagged cases list off",
     });
   const [first, second] = await Promise.all([propose(), propose()]);
   const outcomes = await Promise.allSettled([

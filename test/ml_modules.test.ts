@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the checks around the extra check list's evidence and the error-rate forecast: a too-perfect back-test draws a leakage warning and an honest one does not, the forecast gives a range and says when evidence is weak or missing.
+ * @file Tests the checks around the Recheck flagged cases list's evidence and the error-rate forecast: a too-perfect back-test draws a leakage warning and an honest one does not, the forecast gives a range and says when evidence is weak or missing.
  * @module ml_modules.test
  * @see X-16.5; X-16.7
  * @remarks
