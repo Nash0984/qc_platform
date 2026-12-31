@@ -356,8 +356,7 @@ async function record(browser: Browser, clip: ClipData, voice: Narration[]) {
           (now: boolean, at: number) => {
             loading = now;
             if (now) spans.push({ from: at, to: Infinity });
-            else if (spans.at(-1)?.to === Infinity)
-              spans.at(-1)!.to = at + 150;
+            else if (spans.at(-1)?.to === Infinity) spans.at(-1)!.to = at + 150;
           },
         );
         await context.addInitScript(LOADING);
