@@ -52,6 +52,7 @@ import {
 import type { ElementTrainingResult } from "@/lib/predictive_contracts";
 import { ModelMonitoring } from "@/components/app/model_monitoring";
 import { PilotImpact } from "@/components/app/pilot_impact";
+import { NESTED_DESTINATIONS } from "@/lib/nested_destinations";
 
 interface Interval {
   estimate: number | null;
@@ -1626,6 +1627,11 @@ function SettingsTab({
   );
 }
 
+/** The tab and the menu show one name, read from the menu list. */
+const TRAINING_LABEL = NESTED_DESTINATIONS.find(
+  (d) => d.key === "second-look-training",
+)!.label;
+
 function TrainingTab({
   onUseCandidate,
 }: {
@@ -1659,14 +1665,14 @@ function TrainingTab({
       if (result.status === "evidence_failed")
         toast.error(
           result.candidateFile
-            ? "Candidate saved, but its evidence did not pass. It is not active."
-            : "Training saved as failed; no general candidate was published or activated.",
+            ? "The draft list did not pass its checks, so it is off. Open its results to see why."
+            : "Training failed, and no list was made. Check the reason below, then train again.",
         );
       else
         toast.success(
           result.status === "no_result"
-            ? "General model returned no candidate. Review the separate element outcomes."
-            : "Candidate and held-out evaluation are ready; nothing was activated.",
+            ? "No draft list was made for all errors. Open Element outcomes to see each one."
+            : "Your draft list and test results are ready. The list is not turned on.",
         );
       void runs.reload();
     } catch (e) {
@@ -1681,21 +1687,19 @@ function TrainingTab({
   return (
     <div className="space-y-4">
       <Banner tone="info">
-        Training uses only this agency’s eligible, closed random SNAP QC
-        reviews. Training, validation, and the final evaluation are separated by
-        sample year. A candidate is never activated by training; it needs the
-        existing evidence and human approval process.
+        Training uses only your agency’s closed, random SNAP QC reviews. It
+        never turns on a new list. A person must approve it first.
       </Banner>
       {readiness.data && (
         <Panel
-          title="Pre-flight training readiness"
+          title="Can you train now?"
           hint="Checks eligible closed random SNAP QC reviews by sample year and error element before starting a training run."
         >
           <p className="text-sm">
             <b>Status:</b>{" "}
             {readiness.data.ready
-              ? "Ready to train a local candidate."
-              : "Not yet ready for a general candidate."}{" "}
+              ? "You can train a draft list now."
+              : "Not enough reviews yet to train a list for all errors."}{" "}
             {readiness.data.totalEligibleCases} eligible closed reviews (
             {readiness.data.totalErrors} errors) across{" "}
             {readiness.data.years.length} sample year(s);{" "}
@@ -1714,12 +1718,12 @@ function TrainingTab({
       )}
       {mayTrain && (
         <Panel
-          title="Train from completed reviews"
+          title="Train from closed reviews"
           hint="The request uses frozen QC findings as labels and excludes cases previously flagged by the list. Only aggregate run details are retained."
         >
           <div className="mb-4 max-w-3xl space-y-3">
             <CheckRow
-              label="Include public SNAP reference conditions as hypothesis vocabulary (optional)"
+              label="Also use public SNAP data to suggest patterns to check (optional)"
               checked={includePublicReference}
               onChange={setIncludePublicReference}
             />
@@ -1808,15 +1812,15 @@ function TrainingTab({
                 </dl>
                 <p className="mt-3 text-sm">
                   These conditions come from edited public data and may not
-                  represent this agency’s cases or target. Any resulting
-                  candidate requires independent validation using local QC
-                  records and the existing evidence and approval process.
+                  represent this agency’s cases or target. Any draft list needs
+                  its own check using local QC records and the existing evidence
+                  and approval process.
                 </p>
               </div>
             ) : null}
           </div>
           <Button disabled={busy} onClick={() => void request()}>
-            {busy ? "Training…" : "Request training"}
+            {busy ? "Training…" : "Train a draft list"}
           </Button>
         </Panel>
       )}
@@ -1827,16 +1831,16 @@ function TrainingTab({
             title={
               !run.candidateFile
                 ? run.status === "evidence_failed"
-                  ? "Training failed; no candidate published"
-                  : "No candidate created"
-                : "General model candidate"
+                  ? "Training failed; no draft list"
+                  : "No draft list was made"
+                : "Draft list for all errors"
             }
-            hint={`${fmtD(run.createdAt)} · ${run.status === "candidate" ? "Not active" : run.status === "evidence_failed" ? "Evidence failed; not active" : "No result"}`}
+            hint={`${fmtD(run.createdAt)} · ${run.status === "candidate" ? "Not active" : run.status === "evidence_failed" ? "Checks failed; not active" : "No result"}`}
           >
             {!run.candidateFile ? (
               <Banner tone="warn">
                 {run.noResultReason ??
-                  "The available reviews did not support a reliable candidate."}
+                  "There were too few reviews to make a reliable draft list."}
               </Banner>
             ) : (
               <div className="space-y-3">
@@ -2031,7 +2035,7 @@ function TrainingTab({
                   </dd>
                 </div>
                 <div className="min-w-0">
-                  <dt className="font-semibold">Candidate scoring code</dt>
+                  <dt className="font-semibold">Draft list scoring code</dt>
                   <dd className="break-all font-mono">
                     {run.scoringCodeSha256 ??
                       "Not recorded for this earlier run"}
@@ -2039,7 +2043,7 @@ function TrainingTab({
                 </div>
                 {run.candidateSha256 && (
                   <div className="min-w-0">
-                    <dt className="font-semibold">Candidate list</dt>
+                    <dt className="font-semibold">Draft list</dt>
                     <dd className="break-all font-mono">
                       {run.candidateSha256}
                     </dd>
@@ -2050,7 +2054,9 @@ function TrainingTab({
           </Panel>
         ))
       ) : (
-        <Empty>No training requests have been recorded.</Empty>
+        <Empty>
+          No training runs yet. Choose “Train a draft list” to start one.
+        </Empty>
       )}
     </div>
   );
@@ -2085,7 +2091,7 @@ export default function SecondLookList() {
             <TabsTrigger value="settings">Settings and evidence</TabsTrigger>
           )}
           {mayTrain && (
-            <TabsTrigger value="training">Model training</TabsTrigger>
+            <TabsTrigger value="training">{TRAINING_LABEL}</TabsTrigger>
           )}
           {mayGovern && (
             <TabsTrigger value="monitoring">Model monitoring</TabsTrigger>
