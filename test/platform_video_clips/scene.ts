@@ -60,3 +60,7 @@ export interface ClipData {
   prepare?: (fx: Fixture) => Promise<void>;
   steps: Step[];
 }
+
+/** The whole tile with the agency's own payment error rate, so the outline holds the label and its figure. */
+export const ownRate = (page: Page): Locator =>
+  page.locator(".workspace-stat").filter({ hasText: /own rate/i });

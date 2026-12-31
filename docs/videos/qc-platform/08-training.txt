@@ -3,7 +3,7 @@ A director checks training
 Your agency can train a draft list from its own reviews. Watch Priya check.
 
 Training
-Priya opens Extra check model training.
+Priya opens Draft new flagging rules.
 
 Can you train now?
 The screen counts the closed reviews that can be used.

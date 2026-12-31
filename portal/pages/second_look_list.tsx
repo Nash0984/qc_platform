@@ -36,6 +36,7 @@ import {
 import {
   Banner,
   Chip,
+  Disclosure,
   Empty,
   ErrorBox,
   Loading,
@@ -1762,11 +1763,7 @@ function TrainingTab({
                   its own check using local QC records and the existing evidence
                   and approval process.
                 </p>
-                {/* One block that only some users need: a details disclosure (GOV.UK Design System, "Details"). */}
-                <details className="mt-2">
-                  <summary className="cursor-pointer py-2 font-semibold">
-                    Technical details
-                  </summary>
+                <Disclosure summary="Technical details">
                   <dl className="mt-2 grid min-w-0 gap-x-5 gap-y-2 sm:grid-cols-2">
                     <div className="min-w-0">
                       <dt className="font-semibold">Source version</dt>
@@ -1821,7 +1818,7 @@ function TrainingTab({
                       </dd>
                     </div>
                   </dl>
-                </details>
+                </Disclosure>
               </div>
             ) : null}
           </div>

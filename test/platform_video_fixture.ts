@@ -19,6 +19,8 @@ import { randomPassword } from "./actor_fixture.js";
 import { workCase } from "./case_work_fixture.js";
 import { SANDBOX_CASES } from "../server/practice/sandbox_seed.js";
 import { readRuleFiles } from "../server/rules/store.js";
+import { personApproval } from "../server/rules/provenance.js";
+import type { RuleRecord } from "../server/rules/types.js";
 import { CorrectiveActionService } from "../server/domain/corrective_actions.js";
 import { SampleService } from "../server/domain/sample_service.js";
 import { OfficialRates } from "../server/domain/official_rates.js";
@@ -86,6 +88,22 @@ const cleanScanner: DocumentScanner = {
   poll: () => Promise.resolve({ outcome: "clean" }),
 };
 
+/** The rules with the sample policy analyst in place of each real person who approved one, because a video shows sample people only. */
+export function withSampleApprover(rules: RuleRecord[]): RuleRecord[] {
+  const approvers = new Set(
+    rules.flatMap(({ source }) => {
+      const entry = personApproval(source.verifiedBy) ?? "";
+      const name =
+        /^([^,;]+), (?:signed off|approved)\b/.exec(entry) ??
+        /\b(?:signed off|approved) by (.+?)(?= \d{4}-|[,;]|$)/i.exec(entry);
+      return name ? [name[1]] : [];
+    }),
+  );
+  let text = JSON.stringify(rules);
+  for (const name of approvers) text = text.replaceAll(name, STAFF.policy.name);
+  return JSON.parse(text) as RuleRecord[];
+}
+
 export async function recordingFixture() {
   const e = await apiEnv(
     (cfg) => {
@@ -100,7 +118,7 @@ export async function recordingFixture() {
   );
   await installRuleFixture(
     e,
-    readRuleFiles().map(({ rule }) => rule),
+    withSampleApprover(readRuleFiles().map(({ rule }) => rule)),
   );
   const password = randomPassword(emailOf("reviewer"));
   const ids = {} as Record<Person, string>;

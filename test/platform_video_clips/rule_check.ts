@@ -32,7 +32,9 @@ export const ruleCheck: ClipData = {
       detail: "The answer is in the federal rules, inside the system.",
       before: async ({ menu }) => menu("manual"),
       shows: (page) =>
-        page.getByRole("heading", { name: "Living policy manual" }),
+        page
+          .getByRole("heading", { name: "Living policy manual" })
+          .locator("xpath=.."),
     },
     {
       title: "The living policy manual",
