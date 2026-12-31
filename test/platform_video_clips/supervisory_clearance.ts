@@ -95,7 +95,7 @@ export const supervisoryClearance: ClipData = {
         // The queue stays drawn until the case page arrives, so wait for it.
         await page.getByRole("tab", { name: /^Computation/ }).waitFor();
       },
-      shows: (page) => page.locator(".usa-step-indicator__segment--current"),
+      shows: (page) => page.locator(".usa-step-indicator__heading"),
     },
   ],
 };

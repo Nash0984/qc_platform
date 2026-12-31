@@ -120,11 +120,13 @@ const narrate = (lines: string[]): Narration[] =>
     }).toString(),
   ) as Narration[];
 
-/** Tells the recorder while the page shows its loading text. */
+/** The gray placeholder shapes the portal draws while a page or panel loads. */
+const PLACEHOLDER = ".animate-pulse";
+/** Tells the recorder while the page shows its loading text or placeholder shapes. */
 const LOADING = `(() => {
   let last = false;
   const check = () => {
-    const now = /Loading(\\.\\.\\.|…)/.test(document.body?.innerText ?? '');
+    const now = !!document.querySelector('${PLACEHOLDER}') || /Loading(\\.\\.\\.|…)/.test(document.body?.innerText ?? '');
     if (now !== last) { last = now; window.qcpLoading(now, Date.now()); }
   };
   // A new document starts loaded, whatever the last one was doing when it was left.
@@ -171,7 +173,8 @@ const inView = async (target: Locator) => {
 
 const loaded = (page: Page) =>
   page
-    .getByText("Loading...", { exact: true })
+    .locator(PLACEHOLDER)
+    .or(page.getByText("Loading...", { exact: true }))
     .first()
     .waitFor({ state: "hidden", timeout: 20_000 });
 
