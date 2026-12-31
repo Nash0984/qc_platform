@@ -1756,66 +1756,72 @@ function TrainingTab({
             ) : reference.data ? (
               <div className="rounded-md border p-3 text-sm">
                 <h3 className="font-semibold">Available public reference</h3>
-                <dl className="mt-2 grid min-w-0 gap-x-5 gap-y-2 sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <dt className="font-semibold">Source version</dt>
-                    <dd className="break-words">{reference.data.id}</dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-semibold">Source file</dt>
-                    <dd className="break-all font-mono text-xs">
-                      {reference.data.file}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-semibold">
-                      Reference artifact SHA-256
-                    </dt>
-                    <dd className="break-all font-mono text-xs">
-                      {reference.data.sha256}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-semibold">Dataset SHA-256</dt>
-                    <dd className="break-all font-mono text-xs">
-                      {reference.data.datasetSha256}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-semibold">Protocol SHA-256</dt>
-                    <dd className="break-all font-mono text-xs">
-                      {reference.data.protocolSha256}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-semibold">Condition templates</dt>
-                    <dd>{reference.data.nTemplates}</dd>
-                  </div>
-                  <div className="min-w-0 sm:col-span-2">
-                    <dt className="font-semibold">Features</dt>
-                    <dd className="break-words">
-                      {reference.data.features.join(", ") || "Not recorded"}
-                    </dd>
-                  </div>
-                  <div className="min-w-0 sm:col-span-2">
-                    <dt className="font-semibold">Scope and use</dt>
-                    <dd className="break-words">
-                      {reference.data.scope} {reference.data.use}
-                    </dd>
-                  </div>
-                  <div className="min-w-0 sm:col-span-2">
-                    <dt className="font-semibold">Target limitations</dt>
-                    <dd className="break-words">
-                      {reference.data.targetLimitations}
-                    </dd>
-                  </div>
-                </dl>
-                <p className="mt-3 text-sm">
+                <p className="mt-2">
                   These conditions come from edited public data and may not
                   represent this agency’s cases or target. Any draft list needs
                   its own check using local QC records and the existing evidence
                   and approval process.
                 </p>
+                {/* One block that only some users need: a details disclosure (GOV.UK Design System, "Details"). */}
+                <details className="mt-2">
+                  <summary className="cursor-pointer py-2 font-semibold">
+                    Technical details
+                  </summary>
+                  <dl className="mt-2 grid min-w-0 gap-x-5 gap-y-2 sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Source version</dt>
+                      <dd className="break-words">{reference.data.id}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Source file</dt>
+                      <dd className="break-all font-mono text-xs">
+                        {reference.data.file}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">
+                        Reference artifact SHA-256
+                      </dt>
+                      <dd className="break-all font-mono text-xs">
+                        {reference.data.sha256}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Dataset SHA-256</dt>
+                      <dd className="break-all font-mono text-xs">
+                        {reference.data.datasetSha256}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Protocol SHA-256</dt>
+                      <dd className="break-all font-mono text-xs">
+                        {reference.data.protocolSha256}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Condition templates</dt>
+                      <dd>{reference.data.nTemplates}</dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2">
+                      <dt className="font-semibold">Features</dt>
+                      <dd className="break-words">
+                        {reference.data.features.join(", ") || "Not recorded"}
+                      </dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2">
+                      <dt className="font-semibold">Scope and use</dt>
+                      <dd className="break-words">
+                        {reference.data.scope} {reference.data.use}
+                      </dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2">
+                      <dt className="font-semibold">Target limitations</dt>
+                      <dd className="break-words">
+                        {reference.data.targetLimitations}
+                      </dd>
+                    </div>
+                  </dl>
+                </details>
               </div>
             ) : null}
           </div>
