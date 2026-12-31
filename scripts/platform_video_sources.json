@@ -48,6 +48,16 @@
     "06-reviewer-access": [
       "portal/pages/home.tsx",
       "portal/pages/administration/accounts.tsx"
+    ],
+    "07-extra-check": [
+      "portal/pages/home.tsx",
+      "portal/pages/second_look*",
+      "portal/pages/case_page.tsx",
+      "portal/components/app/case/*"
+    ],
+    "08-training": [
+      "portal/pages/second_look*",
+      "portal/components/app/element_training_results.tsx"
     ]
   }
 }

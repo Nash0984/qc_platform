@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Records the six platform walkthroughs from the clip files in platform_video_clips: it narrates the captions, builds fresh sample data for each clip, signs the person in with a password and a virtual passkey, performs the steps and captures 3200x2000 frames with each caption's time and the close-up the export should show.
+ * @file Records the platform walkthroughs from the clip files in platform_video_clips: it narrates the captions, builds fresh sample data for each clip, signs the person in with a password and a virtual passkey, performs the steps and captures 3200x2000 frames with each caption's time and the close-up the export should show.
  * @module platform_video_recording.browser
  * @see https://chromedevtools.github.io/devtools-protocol/tot/WebAuthn/
  * @remarks
@@ -38,6 +38,8 @@ import { supervisoryClearance } from "./platform_video_clips/supervisory_clearan
 import { monthlyRate } from "./platform_video_clips/monthly_rate.js";
 import { errorActions } from "./platform_video_clips/error_actions.js";
 import { reviewerAccess } from "./platform_video_clips/reviewer_access.js";
+import { extraCheck } from "./platform_video_clips/extra_check.js";
+import { training } from "./platform_video_clips/training.js";
 
 const CLIPS: ClipData[] = [
   rentVariance,
@@ -46,6 +48,8 @@ const CLIPS: ClipData[] = [
   monthlyRate,
   errorActions,
   reviewerAccess,
+  extraCheck,
+  training,
 ];
 const out = "generated-artifacts/platform-videos";
 const VIEWPORT = { width: 1280, height: 800 };
