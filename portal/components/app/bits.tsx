@@ -290,8 +290,15 @@ export const Bar = ({
 );
 
 export const Loading = () => (
-  <div role="status" className="p-6 text-base text-muted-foreground">
-    Loading…
+  <div role="status" aria-label="Loading content" className="space-y-4 p-6">
+    <div className="h-7 w-56 animate-pulse rounded bg-muted" />
+    <div className="h-4 w-80 max-w-full animate-pulse rounded bg-muted" />
+    <div className="grid gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="h-28 animate-pulse rounded-lg border border-border bg-card" />
+      <div className="h-28 animate-pulse rounded-lg border border-border bg-card" />
+      <div className="h-28 animate-pulse rounded-lg border border-border bg-card" />
+    </div>
+    <span className="sr-only">Loading</span>
   </div>
 );
 export const ErrorBox = ({

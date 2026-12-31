@@ -15,7 +15,7 @@ import type {
 import { PageHead, Loading, ErrorBox } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { AreaField, CheckRow } from "@/components/app/form";
-import { api } from "@/lib/api";
+import { S, api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 
 type ReviewDraft = PracticeCase["review"];
@@ -141,7 +141,7 @@ export function PracticeWorkspace() {
     <>
       <PageHead
         title="Practice workspace"
-        sub="Explore the QC Platform with isolated example cases. Do not enter real household information."
+        sub={`Explore ${S.pub?.brand?.product ?? "this workspace"} with isolated example cases. Do not enter real household information.`}
       />
 
       {actionError && (
