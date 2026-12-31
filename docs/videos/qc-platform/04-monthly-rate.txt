@@ -1,5 +1,7 @@
 A director gets the month's rate
 
+The payment error rate can raise costs in a later year. Watch Priya check it.
+
 Priya directs quality control
 Priya wants this year's payment error rate.
 
@@ -23,3 +25,5 @@ Fiscal year 2030 uses the fiscal year 2027 rate. Priya tries 8.08%, the rate so 
 
 What the law would charge
 A 2027 rate from 8% to less than 10% means a 10% share of 2030 benefit costs.
+
+Priya has an estimated rate and can see what it could cost in 2030.
