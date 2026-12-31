@@ -42,8 +42,7 @@ export const supervisoryClearance: ClipData = {
     {
       title: "Marcus supervises the reviewers",
       detail: "One review is waiting for Marcus to check.",
-      shows: (page) =>
-        page.getByText("1 case is waiting for supervisory review").first(),
+      shows: (page) => page.getByRole("region", { name: "Your next step" }),
     },
     {
       title: "Supervisory review",
@@ -96,11 +95,7 @@ export const supervisoryClearance: ClipData = {
         // The queue stays drawn until the case page arrives, so wait for it.
         await page.getByRole("tab", { name: /^Computation/ }).waitFor();
       },
-      shows: (page) =>
-        page
-          .getByText("6 of 7")
-          .or(page.getByText("Cleared", { exact: true }))
-          .first(),
+      shows: (page) => page.locator(".usa-step-indicator__heading"),
     },
   ],
 };

@@ -63,7 +63,10 @@ export const rentVariance: ClipData = {
       title: "Today's work is on My tasks",
       detail: "Practice Household D is waiting. Dana opens that review.",
       before: async ({ menu }) => menu("my-tasks"),
-      shows: (page) => page.getByText("Practice Household D").first(),
+      shows: (page) =>
+        page
+          .locator("article > header")
+          .filter({ hasText: "Practice Household D" }),
     },
     {
       title: "The budgeted rent",

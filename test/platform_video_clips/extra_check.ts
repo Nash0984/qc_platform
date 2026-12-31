@@ -118,12 +118,17 @@ export const extraCheck: ClipData = {
       detail: "These sampled cases need one more look.",
       before: async ({ menu }) => menu("second-look"),
       shows: (page) =>
-        page.getByRole("heading", { name: "Cases to look at again" }),
+        page
+          .locator("section > header")
+          .filter({ hasText: "Cases to look at again" }),
     },
     {
       title: "No ranking",
       detail: "The order is random. It says nothing about risk.",
-      shows: (page) => page.getByText("In random order.", { exact: false }),
+      shows: (page) =>
+        page
+          .locator("section > header")
+          .filter({ hasText: "In random order." }),
     },
     {
       title: "Open a case",
@@ -148,7 +153,8 @@ export const extraCheck: ClipData = {
     {
       title: "A prompt only",
       detail: "A flag is not a finding.",
-      shows: (page) => page.getByText("Reviewer guidance.", { exact: true }),
+      shows: (page) =>
+        page.locator(".usa-alert").filter({ hasText: "Reviewer guidance." }),
     },
   ],
 };

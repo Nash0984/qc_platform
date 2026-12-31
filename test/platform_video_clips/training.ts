@@ -33,7 +33,12 @@ export const training: ClipData = {
       title: "Can you train now?",
       detail: "The screen counts the closed reviews that can be used.",
       shows: (page) =>
-        page.getByRole("heading", { name: "Can you train now?" }),
+        page
+          .locator("section")
+          .filter({
+            has: page.getByRole("heading", { name: "Can you train now?" }),
+          })
+          .last(),
     },
     {
       title: "Your own reviews",

@@ -15,7 +15,7 @@ import { NOVEMBER_CASES, type Fixture } from "../platform_video_fixture.js";
 import { errorActions } from "./error_actions.js";
 import { extraCheck } from "./extra_check.js";
 import { rentVariance } from "./rent_variance.js";
-import type { ClipData, Scene, Step } from "./scene.js";
+import { ownRate, type ClipData, type Scene, type Step } from "./scene.js";
 import { supervisoryClearance } from "./supervisory_clearance.js";
 import { training } from "./training.js";
 
@@ -76,7 +76,7 @@ async function enterNovember(fx: Fixture): Promise<void> {
 }
 const rate: Pick<Step, "before" | "shows"> = {
   before: async ({ menu }) => menu("payment-error-rate"),
-  shows: (page) => page.getByText(/own rate/i).first(),
+  shows: ownRate,
 };
 
 const trainingCut: ClipData = {
@@ -99,7 +99,7 @@ const trainingCut: ClipData = {
     {
       title: "Home",
       detail: "Home shows your next step.",
-      shows: (page) => page.getByText("Your next step").first(),
+      shows: (page) => page.getByRole("region", { name: "Your next step" }),
     },
     {
       title: "Your case",

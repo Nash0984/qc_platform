@@ -9,7 +9,7 @@
  * Access: test-only; acts through the application's own screens and permission checks.
  */
 import { NOVEMBER_CASES } from "../platform_video_fixture.js";
-import type { ClipData } from "./scene.js";
+import { ownRate, type ClipData } from "./scene.js";
 
 /** The rate the fixture's reviews give once November's count is saved. */
 const RATE = "8.08";
@@ -54,23 +54,20 @@ export const monthlyRate: ClipData = {
       title: "The payment error rate",
       detail: "Over and under payments are added together.",
       before: async ({ page, reveal }) => {
-        await reveal(page.getByText(/own rate/i).first());
+        await reveal(ownRate(page));
       },
-      shows: (page) => page.getByText(/own rate/i).first(),
-      during: async ({ page, look }) => {
-        await look(page.getByText(`${RATE}%`).first());
-      },
+      shows: ownRate,
     },
     {
       title: "This is an estimate",
       detail: "The Food and Nutrition Administration sets the official rate.",
       before: async ({ page, reveal }) => {
         await reveal(
-          page.getByText("Not the official rate", { exact: true }).first(),
+          page.getByRole("region", { name: "Not the official rate" }),
         );
       },
       shows: (page) =>
-        page.getByText("Not the official rate", { exact: true }).first(),
+        page.getByRole("region", { name: "Not the official rate" }),
     },
     {
       title: "Cost-share tier",

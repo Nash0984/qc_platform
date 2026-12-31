@@ -24,7 +24,11 @@ export const errorActions: ClipData = {
         // Scroll past the trend chart, so the error list sits in the middle of the screen.
         await reveal(page.getByText("Draft", { exact: true }).first());
       },
-      shows: (page) => page.getByText("311 Wages and salaries").first(),
+      shows: (page) =>
+        page
+          .getByRole("figure")
+          .filter({ hasText: "311 Wages and salaries" })
+          .first(),
     },
     {
       title: "One finding is open to dispute",
@@ -59,7 +63,11 @@ export const errorActions: ClipData = {
         await menu("corrective-actions");
       },
       shows: (page) =>
-        page.getByText("Refresh wage-averaging verification checklist").first(),
+        page
+          .getByRole("cell", {
+            name: /Refresh wage-averaging verification checklist/,
+          })
+          .first(),
     },
     {
       title: "An owner and a due date",
