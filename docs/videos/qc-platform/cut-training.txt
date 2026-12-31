@@ -1,0 +1,50 @@
+Your first review
+
+Follow one review from sign-in to the director's report.
+
+Meet Dana, a QC reviewer
+Sign in with your password and passkey.
+
+Home
+Home shows your next step.
+
+Your case
+Open your case.
+
+Dana enters the verified rent
+Enter the rent you verified.
+
+Your finding
+Explain what you found.
+
+Send the review
+Send it to your supervisor.
+
+Supervisory review
+Your supervisor compares both rent figures.
+
+Marcus clears the case
+The supervisor clears the case, or returns it.
+
+The list
+These cases need one more look.
+
+A prompt only
+A flag is not a finding.
+
+Record the result
+Record what you found.
+
+Training
+Training uses only your agency's closed, random reviews.
+
+Stays off
+A new list stays off until approved.
+
+Payment error rate
+Check the payment error rate.
+
+Fixing the cause
+Act on the most common errors.
+
+You know each step and who does it.

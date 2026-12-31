@@ -1,6 +1,6 @@
 A reviewer checks a flagged case
 
-The Extra check list names cases to look at again. Watch Dana check one.
+The Recheck flagged cases list names cases to look at again. Watch Dana check one.
 
 The list
 These sampled cases need one more look.
