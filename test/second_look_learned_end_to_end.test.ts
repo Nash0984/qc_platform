@@ -35,7 +35,11 @@ import {
   learnedCsv,
   publishLearned,
 } from "../server/domain/second_look_publish.js";
-import { SecondLookService } from "../server/domain/second_look_service.js";
+import {
+  loadSecondLookModel,
+  SecondLookService,
+} from "../server/domain/second_look_service.js";
+import { createTestActor } from "./actor_fixture.js";
 import { SecondLookSettingsService } from "../server/domain/second_look_settings.js";
 import {
   loadDeliveredList,
@@ -903,4 +907,168 @@ test("the scoring code is found from the package root, however deep the running 
     () => packageRoot(pathToFileURL(join(bare, "x.js"))),
     RuleListError,
   );
+});
+
+test("a published learned list loads its verified model card and writes live conformal and expected-error-dollar scores", async () => {
+  const { dir, res } = await published();
+  try {
+    assert.ok(res.card.calibrator, "model card includes conformal calibrator");
+    assert.ok(
+      res.card.voteScorer,
+      "model card includes BGL v2.8.1 vote scorer",
+    );
+    const e = await apiEnv();
+    try {
+      await createCaseEligibilityScenario(e, {
+        caseCount: 2,
+        sampleMonth: "2026-09",
+        authorizedCents: 25000,
+      });
+      const caseRows = (
+        await e.db.query<{
+          id: string;
+          data: string | Record<string, unknown>;
+        }>(
+          "SELECT id, data FROM cases WHERE agency_id=$1 ORDER BY case_number",
+          [e.cfg.agencyId],
+        )
+      ).rows;
+      for (let i = 0; i < caseRows.length; i++) {
+        const raw = caseRows[i].data;
+        const parsed = (typeof raw === "string" ? JSON.parse(raw) : raw) as {
+          face: Record<string, unknown>;
+          ew: Record<string, unknown>;
+        };
+        parsed.face = { ...parsed.face, hh: 2 };
+        parsed.ew = { ...parsed.ew, hh: 2, earned: i === 0 ? 240000 : 0 };
+        await e.db.query("UPDATE cases SET data=$1 WHERE id=$2", [
+          JSON.stringify(parsed),
+          caseRows[i].id,
+        ]);
+      }
+      const caseRow = caseRows[0];
+      const model = loadSecondLookModel("learned_test.csv", dir, ["core"]);
+      assert.ok(model.card?.calibrator);
+      assert.ok(model.card?.voteScorer);
+      const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc, dir);
+      const pred = await svc.scoreSampledCase(
+        caseRow.id,
+        model,
+        "job:second_look",
+      );
+      assert.equal(pred.result, "flagged");
+      assert.equal(typeof pred.errorProbability, "number");
+      assert.ok(
+        pred.errorProbability! >= 0 && pred.errorProbability! <= 1,
+        "errorProbability in [0, 1]",
+      );
+      assert.ok(
+        [
+          "confident_error",
+          "confident_clean",
+          "uncertain",
+          "unavailable",
+        ].includes(pred.conformalUncertainty ?? ""),
+      );
+      assert.equal(typeof pred.voteCount, "number");
+      assert.ok(pred.voteCount! >= 1);
+      assert.equal(typeof pred.expectedErrorDollars, "number");
+      assert.ok(pred.expectedErrorDollars! > 0);
+
+      const stored = (
+        await e.db.query<{
+          error_probability: number | null;
+          conformal_uncertainty: string | null;
+          vote_count: number | null;
+          expected_error_dollars: number | null;
+        }>(
+          "SELECT error_probability, conformal_uncertainty, vote_count, expected_error_dollars FROM second_look_predictions WHERE id=$1",
+          [pred.id],
+        )
+      ).rows[0];
+      assert.equal(stored.error_probability, pred.errorProbability);
+      assert.equal(stored.conformal_uncertainty, pred.conformalUncertainty);
+      assert.equal(stored.vote_count, pred.voteCount);
+      assert.equal(stored.expected_error_dollars, pred.expectedErrorDollars);
+
+      const director = await createTestActor(e, {
+        name: "Score Director",
+        roles: ["qc_director"],
+      });
+      const dirJar = await director.signIn();
+      const apiRes = await e.call(
+        dirJar,
+        "GET",
+        `/api/second-look/cases/${caseRow.id}`,
+      );
+      assert.equal(apiRes.status, 200, JSON.stringify(apiRes.json));
+      const rows = apiRes.json as {
+        errorProbability: number | null;
+        conformalUncertainty: string | null;
+        voteCount: number | null;
+        expectedErrorDollars: number | null;
+      }[];
+      assert.equal(rows[0].errorProbability, pred.errorProbability);
+      assert.equal(rows[0].conformalUncertainty, pred.conformalUncertainty);
+      assert.equal(rows[0].voteCount, pred.voteCount);
+      assert.equal(rows[0].expectedErrorDollars, pred.expectedErrorDollars);
+
+      // Activate the learned list and verify writeRun() batch-inserts live scores for both cases.
+      const admin = await createTestActor(e, {
+        name: "Score Admin",
+        roles: ["system_admin"],
+      });
+      const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit, dir);
+      const evidenceId = await insertEvidence(
+        e.db,
+        e.cfg.agencyId,
+        "learned_test.csv",
+        "core",
+        admin.id,
+        { dir },
+      );
+      const proposal = await settings.propose(
+        { ...admin.principal, aal: 2, mfaAt: new Date() },
+        {
+          enabled: true,
+          listFile: "learned_test.csv",
+          roles: "core",
+          reason: "Activate learned list with live scores",
+          evidenceId,
+        },
+      );
+      await settings.decide(
+        { ...director.principal, aal: 2, mfaAt: new Date() },
+        proposal.id,
+        { approve: true, note: "Approved for live scoring check" },
+      );
+      const run = await svc.runJob("2026-09", "job:second_look");
+      assert.equal(run.budget, "learned");
+      const batchRows = (
+        await e.db.query<{
+          case_id: string;
+          result: string;
+          error_probability: number | null;
+          conformal_uncertainty: string | null;
+          vote_count: number | null;
+          expected_error_dollars: number | null;
+        }>(
+          "SELECT case_id, result, error_probability, conformal_uncertainty, vote_count, expected_error_dollars FROM second_look_predictions WHERE agency_id=$1 AND run_kind='file_run' AND sample_month='2026-09' ORDER BY case_id",
+          [e.cfg.agencyId],
+        )
+      ).rows;
+      assert.equal(batchRows.length, 2);
+      for (const row of batchRows) {
+        assert.notEqual(row.result, "unavailable");
+        assert.equal(typeof row.error_probability, "number");
+        assert.ok(row.conformal_uncertainty !== null);
+        assert.equal(typeof row.vote_count, "number");
+        assert.equal(typeof row.expected_error_dollars, "number");
+      }
+    } finally {
+      await e.app.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

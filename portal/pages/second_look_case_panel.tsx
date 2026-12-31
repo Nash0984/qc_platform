@@ -22,9 +22,27 @@ interface Look {
   result: string;
   unavailableReason: string | null;
   firedRanks: number[];
+  errorProbability?: number | null;
+  conformalUncertainty?: string | null;
+  voteCount?: number | null;
+  expectedErrorDollars?: number | null;
   provenance: string;
   runBy: string;
   createdAt: string;
+}
+const REVIEW_BAND_WORDS: Record<string, string> = {
+  confident_error: "High chance of an error",
+  confident_clean: "Low chance of an error",
+  uncertain: "Uncertain, check by hand",
+  unavailable: "Not scored",
+};
+function fmtDollars(value: number): string {
+  return value.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 /** A rule list's plain name from its file name, for example "blended_delivery_Delaware_2022_2024_budget05.csv" becomes "Blended, Delaware 2022 to 2024, flags about 5% of cases". The file name stays in the value sent to the server only. */
 export function listLabel(file: string): string {
@@ -106,6 +124,11 @@ export function SecondLookCasePanel({ id }: { id: string }) {
               word: l.result,
               tone: "neutral" as const,
             };
+            const bandWord =
+              l.conformalUncertainty &&
+              Object.hasOwn(REVIEW_BAND_WORDS, l.conformalUncertainty)
+                ? REVIEW_BAND_WORDS[l.conformalUncertainty]
+                : null;
             return (
               <li key={l.id} className="min-w-0 py-2 wrap-anywhere">
                 <Chip tone={r.tone}>{r.word}</Chip>{" "}
@@ -117,6 +140,31 @@ export function SecondLookCasePanel({ id }: { id: string }) {
                     Rules that fired: {l.firedRanks.join(", ")}
                   </div>
                 )}
+                {(l.errorProbability !== null &&
+                  l.errorProbability !== undefined) ||
+                bandWord ||
+                (l.voteCount !== null && l.voteCount !== undefined) ||
+                (l.expectedErrorDollars !== null &&
+                  l.expectedErrorDollars !== undefined) ? (
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {[
+                      l.errorProbability !== null &&
+                      l.errorProbability !== undefined
+                        ? `Estimated error chance: ${(l.errorProbability * 100).toFixed(0)}%`
+                        : null,
+                      bandWord ? `Review band: ${bandWord}` : null,
+                      l.voteCount !== null && l.voteCount !== undefined
+                        ? `Matching rule votes: ${l.voteCount}`
+                        : null,
+                      l.expectedErrorDollars !== null &&
+                      l.expectedErrorDollars !== undefined
+                        ? `Expected error dollars: ${fmtDollars(l.expectedErrorDollars)}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </div>
+                ) : null}
                 {l.unavailableReason && (
                   <div className="mt-1">
                     {unavailableWords(l.unavailableReason)}

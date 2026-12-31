@@ -18,6 +18,12 @@ import {
   type MiningResult,
 } from "./bgl_candidate_mining.js";
 import {
+  fitConformalCalibrator,
+  type Calibrator,
+} from "./conformal_calibration.js";
+import { fitVoteScorer, type VoteScorer } from "./second_look_voting.js";
+import {
+  indexRules,
   STRATA,
   type Condition,
   type RuleList,
@@ -88,6 +94,8 @@ export interface ModelCard {
   fdr: { q: number; tests: number; cutoffP: number | null };
   rules: LearnedRuleEvidence[];
   warnings: string[];
+  calibrator?: Calibrator;
+  voteScorer?: VoteScorer;
   mining?: Omit<MiningResult, "candidates"> & {
     generated: number;
     normalized: number;
@@ -398,6 +406,23 @@ export async function learnRules(o: TrainOptions): Promise<TrainResult> {
   const sha = createHash("sha256")
     .update(JSON.stringify(rules.map((r) => [r.stratum, r.text])))
     .digest("hex");
+  const coreIdx = rules.length
+    ? indexRules({ fileSha256: sha, rules }, ["core"])
+    : null;
+  const calibrator = coreIdx
+    ? fitConformalCalibrator(o.train, o.validation, coreIdx)
+    : undefined;
+  const voteScorer = coreIdx
+    ? fitVoteScorer(
+        o.train,
+        coreIdx,
+        tried.map((t) => ({
+          stratum: t.stratum,
+          conditions: t.conds,
+          precisionTrainLcb: t.tp.low ?? 0,
+        })),
+      )
+    : undefined;
   const card: ModelCard = {
     kind: "second_look_learned_rules",
     provenance: o.provenance,
@@ -418,6 +443,8 @@ export async function learnRules(o: TrainOptions): Promise<TrainResult> {
     },
     fdr: { q: TRAIN_LIMITS.fdrQ, tests: tried.length, cutoffP: fdr.cutoffP },
     rules: evidence,
+    ...(calibrator ? { calibrator } : {}),
+    ...(voteScorer ? { voteScorer } : {}),
     mining: {
       ...(Object.fromEntries(
         Object.entries(mining).filter(([key]) => key !== "candidates"),
