@@ -562,7 +562,7 @@ export function evaluateRetrainingTrigger(input: {
       : "none";
   const note =
     recommendation === "retrain_recommended"
-      ? "Retraining recommended: collect recent closed QC cases, run Model training, and route any new candidate through separated human approval. No automatic retraining occurs."
+      ? "Retraining recommended: collect recent closed QC cases, run Extra check model training, and route any new candidate through separated human approval. No automatic retraining occurs."
       : recommendation === "review"
         ? "Human review recommended before next review cycle. No automatic model change occurs."
         : "No retraining trigger active.";

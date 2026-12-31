@@ -55,7 +55,9 @@ test("QC Director training tab is reachable and responsive", async (t) => {
     const page = await context.newPage();
     page.on("pageerror", (error) => pageErrors.push(error.message));
     await page.goto(BASE_URL + "/#/second-look");
-    const trainingTab = page.getByRole("tab", { name: "Model training" });
+    const trainingTab = page.getByRole("tab", {
+      name: "Extra check model training",
+    });
     await trainingTab
       .waitFor({ timeout: 30_000 })
       .catch(async (error: unknown) => {
@@ -89,7 +91,7 @@ test("QC Director training tab is reachable and responsive", async (t) => {
     await trainingTab.click();
     await page
       .getByText(
-        /Training uses only this agency’s eligible, closed random SNAP QC reviews/,
+        /Training uses only your agency’s closed, random SNAP QC reviews/,
       )
       .waitFor({ timeout: 30_000 });
     const requested = page.waitForResponse(
@@ -98,7 +100,7 @@ test("QC Director training tab is reachable and responsive", async (t) => {
         new URL(response.url()).pathname === "/api/second-look/training",
     );
     await page
-      .getByRole("button", { name: "Request training", exact: true })
+      .getByRole("button", { name: "Train a draft list", exact: true })
       .click();
     const response = await requested;
     const responseBody = await response.text();
@@ -116,7 +118,7 @@ test("QC Director training tab is reachable and responsive", async (t) => {
     assert.equal(run.training.nCases, 0);
     assert.match(run.noResultReason ?? "", /three distinct sample years/);
     await page
-      .getByRole("heading", { name: "No candidate created", exact: true })
+      .getByRole("heading", { name: "No draft list was made", exact: true })
       .waitFor();
     const saved = (
       await e.db.query<{
@@ -149,10 +151,12 @@ test("QC Director training tab is reachable and responsive", async (t) => {
         await page.keyboard.press("Enter");
         await page
           .getByText(
-            /Training uses only this agency’s eligible, closed random SNAP QC reviews/,
+            /Training uses only your agency’s closed, random SNAP QC reviews/,
           )
           .waitFor({ timeout: 30_000 });
-        await page.getByRole("button", { name: "Request training" }).waitFor();
+        await page
+          .getByRole("button", { name: "Train a draft list" })
+          .waitFor();
         const noOverflow = await page.evaluate<boolean>(
           "document.documentElement.scrollWidth <= innerWidth + 1",
         );
