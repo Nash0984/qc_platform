@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shows candidate evidence and explicit no-results for every QC element.
+ * @file Shows draft list evidence and explicit no-results for every QC element.
  * @module components/app/element_training_results
  * @remarks Data handled: aggregate counts and model references only.
  * Access: shown to authorized model trainers; settings routes enforce decisions.
@@ -44,10 +44,10 @@ export function ElementTrainingResults({
             </h3>
             <p>
               {r.status === "no_result"
-                ? "No candidate"
+                ? "No draft list"
                 : r.status === "evidence_failed"
-                  ? "Candidate verification failed; not active"
-                  : "Candidate; not active"}
+                  ? "Draft list checks failed; not active"
+                  : "Draft list; not active"}
               : {r.reason}
             </p>
             <p>
