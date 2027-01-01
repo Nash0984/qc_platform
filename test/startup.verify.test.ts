@@ -19,12 +19,16 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-/** A copy of the demonstration State folder with the brand block changed. */
-function stateFolder(brand: Record<string, unknown>): string {
+/** A copy of the demonstration State folder with the brand block and optional deployment fields changed. */
+function stateFolder(
+  brand: Record<string, unknown>,
+  over: Record<string, unknown> = {},
+): string {
   const dir = mkdtempSync(join(tmpdir(), "state-"));
   cpSync(join(ROOT, "settings/agencies/demo"), dir, { recursive: true });
   const f = join(dir, "deployment.json");
   const dep = JSON.parse(readFileSync(f, "utf8"));
+  Object.assign(dep, over);
   dep.brand = {
     ...dep.brand,
     federalOnly: undefined,
@@ -62,4 +66,17 @@ test("X-1.2: production start with no State code and no Federal-only setting exi
     r.stderr,
     /Refusing to start: brand\.jurisdictionId is not set in the state configuration \(set brand\.federalOnly to run on Federal rules alone, on purpose\)/,
   );
+});
+
+test("SEC-109: cfg.environment=production enforces https BASE_URL even when NODE_ENV=development", () => {
+  const r = start({
+    NODE_ENV: "development",
+    BASE_URL: "http://localhost:3000",
+    QCP_STATE: stateFolder(
+      { federalOnly: true },
+      { environment: "production", auth: { localSignIn: "off" } },
+    ),
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Refusing to start: BASE_URL must be https:\/\//);
 });
