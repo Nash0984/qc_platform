@@ -130,7 +130,7 @@ test(
       scenario.emails.reviewerTwo,
       scenario.password,
     );
-    const approval = await proposeWageRule(e, scenario);
+    const approval = await proposeWageRule(e);
     assert.deepEqual(
       (await okay<EvidenceSheet>(reviewer, "GET", path)).requirements,
       [],

@@ -7,7 +7,7 @@
  * @see HG-7; SOD-4; X-19.13
  * @remarks
  * Data handled: rule records and reasons only (policy data, not personal data); proposers and deciders are recorded by user id; every step is audited.
- * Access: `param:propose` to propose; `config:read` or `param:propose` to view; the proposer to withdraw; HG-7 gate (director, step-up, separation of duties) to approve or reject.
+ * Access: `param:propose` to propose; `config:read` or `param:propose` to view; the proposer to withdraw; HG-7 gate (director, step-up, separation of duties) to approve or reject. Only the software owner proposes or approves a change to a federal rule; others stay within the agency's jurisdiction.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -418,6 +418,31 @@ export class RuleChangeService {
     );
   }
 
+  /** Everyone but the software owner may change rules only for the agency's jurisdiction and those under it. Top (federal) rules are the software owner's alone. */
+  private requireRuleScope(p: Principal, jurisdictionId: string) {
+    if (this.policy.isSoftwareOwner(p)) return;
+    const tree = currentJurisdictions();
+    if (!tree.get(jurisdictionId).parents.length)
+      throw new DomainError(
+        "bad_scope",
+        "Only the software owner can change federal rules. Ask the software owner to make this change.",
+        403,
+      );
+    const own = this.cfg.brand.jurisdictionId;
+    if (!own)
+      throw new DomainError(
+        "no_state_configured",
+        "This installation has no jurisdiction set, so rules below the top cannot be changed here",
+        409,
+      );
+    if (!isRuleJurisdictionInAgencyScope(tree, jurisdictionId, own))
+      throw new DomainError(
+        "bad_scope",
+        `Rules here can only be changed for ${own} and the jurisdictions under it`,
+        403,
+      );
+  }
+
   /** Problems that would stop this record from being approved, checked against a rule set with the record applied. */
   private problemsWith(rec: RuleRecord, others: RuleRecord[]): string[] {
     const key = ruleKey(rec);
@@ -531,8 +556,8 @@ export class RuleChangeService {
       );
     const pending = await one<{ id: string; proposed: RuleRecord }>(
       this.db,
-      "SELECT id, proposed FROM rule_changes WHERE rule_key=$1 AND status='proposed'",
-      [key],
+      "SELECT id, proposed FROM rule_changes WHERE agency_id=$1 AND rule_key=$2 AND status='proposed'",
+      [this.cfg.agencyId, key],
     );
     if (pending && !sameRecord(pending.proposed))
       throw new DomainError(
@@ -575,21 +600,7 @@ export class RuleChangeService {
         400,
       );
     const portfolioOwner = this.policy.isSoftwareOwner(p);
-    if (tree.get(parsed.jurisdiction).parents.length && !portfolioOwner) {
-      const own = this.cfg.brand.jurisdictionId;
-      if (!own)
-        throw new DomainError(
-          "no_state_configured",
-          "This installation has no jurisdiction set, so rules below the top cannot be changed here",
-          409,
-        );
-      if (!isRuleJurisdictionInAgencyScope(tree, parsed.jurisdiction, own))
-        throw new DomainError(
-          "bad_scope",
-          `Rules here can only be changed for ${own} and the jurisdictions under it`,
-          403,
-        );
-    }
+    this.requireRuleScope(p, parsed.jurisdiction);
     const s = parsed.source;
     if (s.tier <= 1) {
       const missing = [
@@ -662,8 +673,8 @@ export class RuleChangeService {
     if (
       await one(
         this.db,
-        "SELECT 1 FROM rule_changes WHERE rule_key=$1 AND status='proposed'",
-        [key],
+        "SELECT 1 FROM rule_changes WHERE agency_id=$1 AND rule_key=$2 AND status='proposed'",
+        [this.cfg.agencyId, key],
       )
     )
       throw new DomainError(
@@ -937,6 +948,8 @@ export class RuleChangeService {
       return { status: "rejected" };
     }
 
+    // Checked again here: a stored proposal may predate the scope check, or the decider may have less scope than the proposer.
+    this.requireRuleScope(p, r.proposed.jurisdiction);
     if (r.proposed_digest && proposalDigest(r.proposed) !== r.proposed_digest)
       throw new DomainError(
         "proposal_altered",

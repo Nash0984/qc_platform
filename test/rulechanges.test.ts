@@ -20,8 +20,10 @@ import { todayYmd } from "../server/domain/deadlines.js";
 import { z } from "zod";
 import {
   ProposedRuleSchema,
+  RuleChangeService,
   diffRules,
 } from "../server/domain/rule_changes.js";
+import { claimSoftwareOwner } from "../server/auth/software_owner.js";
 import type { Evaluation } from "../server/rules/types.js";
 import { jsonArray, jsonObject, jsonString } from "./support.js";
 
@@ -146,8 +148,13 @@ test("rule proposal API accepts 80-character names and returns its normal valida
   assert.match(String(field(rejected.json, "message")), /program/i);
 });
 
+// Agency staff change rules for their own state, so the fixture rule and the installation are both in this one.
+const STATE = "MD";
 async function withFixture(mut?: Parameters<typeof apiEnv>[0]) {
-  const e = await apiEnv(mut);
+  const e = await apiEnv((c) => {
+    c.brand.jurisdictionId = STATE;
+    mut?.(c);
+  });
   const base = readRuleFiles().find(
     ({ rule }) => rule.id === "snap.param.shelter_threshold_pct",
   )?.rule;
@@ -155,6 +162,7 @@ async function withFixture(mut?: Parameters<typeof apiEnv>[0]) {
   const rec = {
     ...base,
     id: TOL,
+    jurisdiction: STATE,
     title: "Test fixture threshold",
     value: 50,
     effective: { from: FY27 },
@@ -486,9 +494,7 @@ test("reject needs a reason and leaves the rule alone", async () => {
 });
 
 test("proposals are checked: lint, evidence, overlap, no-op and scope", async () => {
-  const e = await withFixture((c) => {
-    c.brand.jurisdictionId = "MD";
-  });
+  const e = await withFixture();
   const pol = await e.policy.signIn();
   const cur = await version(e, pol, TOL, FY27);
   const post = (record: object) =>
@@ -587,7 +593,9 @@ test("proposals are checked: lint, evidence, overlap, no-op and scope", async ()
 });
 
 test("no jurisdiction configured: rules below the top cannot be proposed", async () => {
-  const e = await withFixture();
+  const e = await withFixture((c) => {
+    c.brand.jurisdictionId = undefined;
+  });
   const pol = await e.policy.signIn();
   const cur = await version(e, pol, TOL, FY27);
   const r = await e.call(pol, "POST", "/api/rule-changes", {
@@ -949,4 +957,77 @@ test("policy documents: registered by policy staff, reviewed by the director wit
   const list = await e.call(dir, "GET", "/api/policy-documents?status=applies");
   assert.equal(jsonArray(list.json).length, 1);
   assert.equal(field(jsonArray(list.json)[0], "identifier"), "AT 26-05");
+});
+
+test("only the software owner can propose or approve a change to a federal rule", async () => {
+  const e = await withFixture((c) => {
+    c.softwareOwnership.soloApproval = true;
+  });
+  const pol = await e.policy.signIn();
+  const dir = await e.director.signIn();
+  const account = await createTestActor(e, {
+    name: "Test Software Owner",
+    roles: ["policy_staff"],
+  });
+  await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, account.email);
+  const owner = await account.signIn();
+  const federal = {
+    ...(await version(e, pol, TOL, FY27)),
+    id: "test.param.federal_threshold",
+    jurisdiction: "US",
+  };
+  const body = { record: federal, reason: "the federal notice changed it" };
+
+  const refused = await e.call(pol, "POST", "/api/rule-changes", body);
+  assert.equal(refused.status, 403, JSON.stringify(refused.json));
+  assert.equal(field(refused.json, "error"), "bad_scope");
+
+  const accepted = await e.call(owner, "POST", "/api/rule-changes", body);
+  assert.equal(accepted.status, 200, JSON.stringify(accepted.json));
+  const id = stringField(accepted.json, "id");
+
+  // A proposal already stored outside the decider's scope is refused at the decision too.
+  const decided = await e.call(dir, "POST", `/api/rule-changes/${id}/decide`, {
+    approve: true,
+    note: "checked",
+  });
+  assert.equal(decided.status, 403, JSON.stringify(decided.json));
+  assert.equal(field(decided.json, "error"), "bad_scope");
+  const stored = await e.db.query("SELECT 1 FROM rule_records WHERE id=$1", [
+    federal.id,
+  ]);
+  assert.equal(stored.rows.length, 0, "the refused decision wrote no rule");
+
+  const approved = await e.call(
+    owner,
+    "POST",
+    `/api/rule-changes/${id}/decide`,
+    { approve: true, note: "checked" },
+  );
+  assert.equal(approved.status, 200, JSON.stringify(approved.json));
+});
+
+test("each agency can hold its own open proposal for the same rule version", async () => {
+  const e = await withFixture();
+  const pol = await e.policy.signIn();
+  const cur = await version(e, pol, TOL, FY27);
+  const record = { ...cur, value: 55 };
+  const reason = "the source changed";
+  const first = await e.call(pol, "POST", "/api/rule-changes", {
+    record,
+    reason,
+  });
+  assert.equal(first.status, 200, JSON.stringify(first.json));
+  const other = new RuleChangeService(
+    e.db,
+    { ...e.cfg, agencyId: "other-agency" },
+    e.audit,
+    e.qc,
+  );
+  const second = await other.propose(e.policy.principal, { record, reason });
+  assert.notEqual(second.id, stringField(first.json, "id"));
+  await assert.rejects(
+    other.propose(e.policy.principal, { record, reason }),
+    /already has a change waiting/,
+  );
 });

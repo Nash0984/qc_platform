@@ -74,7 +74,10 @@ function fixture(today: string): RuleRecord[] {
   });
   return [
     // Seven rules in force with no end: four cite a CFR section.
-    make("a", "Standard deduction", "7 CFR 273.9(d)(1)"),
+    // Virginia's own rule: the policy staff here may propose a change to it.
+    make("a", "Standard deduction", "7 CFR 273.9(d)(1)", {
+      jurisdiction: "VA",
+    }),
     make("b", "Verification limit", "7 CFR 273.2(f)"),
     make("c", "Income test", "7 CFR 273.10(e)"),
     make("d", "Variance exclusion", "7 CFR 275.12(d)"),

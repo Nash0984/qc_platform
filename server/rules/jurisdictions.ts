@@ -122,14 +122,14 @@ export class JurisdictionTree {
   }
 }
 
-/** Whether a rule jurisdiction is in the tenant's editable scope (the tenant unit and its descendants). */
+/** Whether a rule jurisdiction is in the tenant's editable scope (the tenant unit and its descendants). A top jurisdiction is never in it: only the software owner changes those rules. */
 export function isRuleJurisdictionInAgencyScope(
   tree: JurisdictionTree,
   ruleJurisdictionId: string,
   agencyJurisdictionId?: string | null,
 ): boolean {
   const target = tree.get(ruleJurisdictionId);
-  if (!target.parents.length) return true;
+  if (!target.parents.length) return false;
   return Boolean(
     agencyJurisdictionId &&
     tree
