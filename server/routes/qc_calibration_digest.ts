@@ -11,57 +11,114 @@
 import { z } from "zod";
 import { type Hub } from "./hub.js";
 import { AuthError } from "../auth/service.js";
-import { generateAgencyQcCalibrationDigest } from "../domain/qc_calibration_digest.js";
+import { DomainError } from "../domain/errors.js";
+import {
+  generateAgencyQcCalibrationDigest,
+  SignedQcCalibrationDigestSchema,
+  SignedQcDigestAttestationSchema,
+  toSignedQcDigestAttestation,
+} from "../domain/qc_calibration_digest.js";
+
+const CalibrationQuerySchema = z.object({
+  from: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional(),
+  to: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional(),
+  strict: z.enum(["true", "false"]).optional(),
+});
 
 export function registerQcCalibrationDigestRoutes(h: Hub): void {
   const { app, d, audit, auth, qc, principalOf } = h;
-  // Aggregate FNS-380-1 closed-QC error-cluster digest (optional HMAC-SHA256 attestation for downstream intake calibration).
-  app.get("/api/reports/qc-calibration-digest", async (req) => {
-    const p = await principalOf(req);
-    const allowed =
-      p.kind === "human" &&
-      (auth.policy.has(p, "analytics:read:state") ||
-        auth.policy.has(p, "second_look:configure"));
-    if (!allowed) {
+  // Aggregate FNS-380-1 closed-QC error-cluster digest with optional strict 8-field attestation output.
+  app.get(
+    "/api/reports/qc-calibration-digest",
+    {
+      schema: {
+        tags: ["reports"],
+        operationId: "reports.qcCalibrationDigest",
+        summary: "Read the closed-QC error-cluster calibration digest.",
+        querystring: CalibrationQuerySchema,
+        response: {
+          200: z.union([
+            SignedQcCalibrationDigestSchema,
+            SignedQcDigestAttestationSchema,
+          ]),
+        },
+      },
+    },
+    async (req) => {
+      const p = await principalOf(req);
+      const allowed =
+        p.kind === "human" &&
+        (auth.policy.has(p, "analytics:read:state") ||
+          auth.policy.has(p, "second_look:configure"));
+      if (!allowed) {
+        await audit.append({
+          actorId: p.id,
+          actorRoles: p.roles,
+          action: "report.qc_calibration_digest",
+          resourceType: "report",
+          outcome: "deny",
+        });
+        throw new AuthError("forbidden", "Not permitted", 403);
+      }
+      const params = CalibrationQuerySchema.parse(req.query ?? {});
+      const signingKey = process.env.QC_CALIBRATION_SIGNING_KEY ?? null;
+      const digest = await generateAgencyQcCalibrationDigest(d.db, d.cfg, qc, {
+        fromMonth: params.from,
+        toMonth: params.to,
+        signingKey,
+        releasedOnly: auth.policy.postTransmissionOnly(p),
+      });
+      if (params.strict === "true") {
+        const trimmedKey = signingKey?.trim() ?? "";
+        if (
+          !digest.signed ||
+          !digest.window_start ||
+          !digest.window_end ||
+          !trimmedKey
+        ) {
+          throw new DomainError(
+            "calibration_attestation_unavailable",
+            "Cannot create a signed QC digest attestation yet. Finish at least one closed QC review in this date window and set QC_CALIBRATION_SIGNING_KEY.",
+            409,
+          );
+        }
+        const attestation = toSignedQcDigestAttestation(digest, trimmedKey);
+        await audit.append({
+          actorId: p.id,
+          actorRoles: p.roles,
+          action: "report.qc_calibration_digest",
+          resourceType: "report",
+          outcome: "success",
+          detail: {
+            strict: true,
+            clusters: attestation.clusters.length,
+            total_closed_reviews: digest.total_closed_reviews,
+            signed: true,
+            clusters_sha256: attestation.clusters_sha256,
+          },
+        });
+        return attestation;
+      }
       await audit.append({
         actorId: p.id,
         actorRoles: p.roles,
         action: "report.qc_calibration_digest",
         resourceType: "report",
-        outcome: "deny",
+        outcome: "success",
+        detail: {
+          clusters: digest.clusters.length,
+          total_closed_reviews: digest.total_closed_reviews,
+          signed: digest.signed,
+          clusters_sha256: digest.clusters_sha256,
+        },
       });
-      throw new AuthError("forbidden", "Not permitted", 403);
-    }
-    const params = z
-      .object({
-        from: z
-          .string()
-          .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-          .optional(),
-        to: z
-          .string()
-          .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-          .optional(),
-      })
-      .parse(req.query ?? {});
-    const digest = await generateAgencyQcCalibrationDigest(d.db, d.cfg, qc, {
-      fromMonth: params.from,
-      toMonth: params.to,
-      releasedOnly: auth.policy.postTransmissionOnly(p),
-    });
-    await audit.append({
-      actorId: p.id,
-      actorRoles: p.roles,
-      action: "report.qc_calibration_digest",
-      resourceType: "report",
-      outcome: "success",
-      detail: {
-        clusters: digest.clusters.length,
-        totalClosedReviews: digest.totalClosedReviews,
-        signed: digest.signed,
-        clustersSha256: digest.clustersSha256,
-      },
-    });
-    return digest;
-  });
+      return digest;
+    },
+  );
 }

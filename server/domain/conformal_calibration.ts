@@ -12,6 +12,7 @@
  * Access: none - pure computation; callers enforce agency-scoped model training and monitoring permissions.
  */
 import type { LabelledCase } from "./second_look_backtest.js";
+import type { FeatureSet } from "./second_look_features.js";
 import { secondLookIndexed, type RuleIndex } from "./second_look_rules.js";
 
 export const CONFORMAL_ALPHA_DEFAULT = 0.1;
@@ -65,20 +66,6 @@ export interface CalibrationEvaluation {
   note: string;
 }
 
-function stratumOf(c: LabelledCase): string {
-  const hh = c.features.HH_size_n;
-  if (!hh?.ok) return "unknown";
-  return hh.value <= 1 ? "1" : hh.value <= 3 ? "2-3" : "4+";
-}
-
-function bucketKeyOf(c: LabelledCase, idx: RuleIndex): string | null {
-  const scored = secondLookIndexed(idx, c.features);
-  if (scored.status === "unavailable") return null;
-  const st = stratumOf(c);
-  if (scored.status === "flagged") return `${st}:r${scored.topRank}`;
-  return `${st}:unflagged`;
-}
-
 /**
  * Fits bucket probabilities on model-fit cases, then calibrates the fixed score
  * function on a disjoint cohort. Evaluation must use a third, untouched cohort.
@@ -112,9 +99,9 @@ export function fitConformalCalibrator(
   const modelScored: { c: LabelledCase; stratum: string; bucket: string }[] =
     [];
   for (const c of modelCases) {
-    const bucket = bucketKeyOf(c, idx);
+    const bucket = bucketKeyOfFeatures(c.features, idx);
     if (!bucket) continue;
-    modelScored.push({ c, stratum: stratumOf(c), bucket });
+    modelScored.push({ c, stratum: stratumOfFeatures(c.features), bucket });
   }
 
   const calibrationScored: {
@@ -123,9 +110,13 @@ export function fitConformalCalibrator(
     bucket: string;
   }[] = [];
   for (const c of calibrationCases) {
-    const bucket = bucketKeyOf(c, idx);
+    const bucket = bucketKeyOfFeatures(c.features, idx);
     if (!bucket) continue;
-    calibrationScored.push({ c, stratum: stratumOf(c), bucket });
+    calibrationScored.push({
+      c,
+      stratum: stratumOfFeatures(c.features),
+      bucket,
+    });
   }
 
   const totalErrors = modelScored.filter((x) => x.c.error).length;
@@ -189,13 +180,32 @@ export function fitConformalCalibrator(
   };
 }
 
-/** Scores a single case with calibrated error probability and conformal prediction set. */
-export function scoreCalibratedCase(
+/** Returns the stratum key for a FeatureSet based on household size. */
+function stratumOfFeatures(features: FeatureSet): string {
+  const hh = features.HH_size_n;
+  if (!hh?.ok) return "unknown";
+  return hh.value <= 1 ? "1" : hh.value <= 3 ? "2-3" : "4+";
+}
+
+/** Returns the calibrated bucket key for a FeatureSet, or null when unscoreable. */
+function bucketKeyOfFeatures(
+  features: FeatureSet,
+  idx: RuleIndex,
+): string | null {
+  const scored = secondLookIndexed(idx, features);
+  if (scored.status === "unavailable") return null;
+  const st = stratumOfFeatures(features);
+  if (scored.status === "flagged") return `${st}:r${scored.topRank}`;
+  return `${st}:unflagged`;
+}
+
+/** Scores a live FeatureSet with an error probability estimate and conformal prediction set. */
+export function scoreCalibratedFeatures(
   calibrator: Calibrator,
   idx: RuleIndex,
-  c: LabelledCase,
+  features: FeatureSet,
 ): CalibratedScore {
-  const bucket = bucketKeyOf(c, idx);
+  const bucket = bucketKeyOfFeatures(features, idx);
   if (!bucket) {
     return {
       status: "unavailable",
@@ -204,7 +214,7 @@ export function scoreCalibratedCase(
       uncertainty: "unavailable",
     };
   }
-  const st = stratumOf(c);
+  const st = stratumOfFeatures(features);
   const pError =
     calibrator.bucketProbabilities[bucket] ??
     calibrator.stratumBaseRates[st] ??
@@ -230,6 +240,15 @@ export function scoreCalibratedCase(
         ? "confident_error"
         : "confident_clean";
   return { status: "scored", pError, predictionSet: set, uncertainty };
+}
+
+/** Scores a single case with calibrated error probability and conformal prediction set. */
+export function scoreCalibratedCase(
+  calibrator: Calibrator,
+  idx: RuleIndex,
+  c: LabelledCase,
+): CalibratedScore {
+  return scoreCalibratedFeatures(calibrator, idx, c.features);
 }
 
 /** Evaluates calibration quality (Brier, ECE) and conformal empirical coverage on an untouched evaluation cohort. */

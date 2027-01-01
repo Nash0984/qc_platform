@@ -39,6 +39,10 @@ import {
   type ModelCard,
 } from "./second_look_train.js";
 import { capacityAnalysis } from "./second_look_capacity.js";
+import {
+  voteCapacitySweep,
+  type VoteCapacitySweepRow,
+} from "./second_look_voting.js";
 import { publishLearned } from "./second_look_publish.js";
 import {
   indexRules,
@@ -65,6 +69,8 @@ export const TRAINING_PIPELINE_FILES = [
   "server/domain/labelled_cases.ts",
   "server/domain/second_look_features.ts",
   "server/domain/second_look_train.ts",
+  "server/domain/conformal_calibration.ts",
+  "server/domain/second_look_voting.ts",
   "server/domain/public_qc_hypotheses.ts",
   "server/domain/bgl_candidate_mining.ts",
   "server/domain/bgl_rule_normalization.ts",
@@ -196,6 +202,7 @@ export interface TrainingRun {
     fairnessAll?: FairnessReport[];
     calibration?: CalibrationEvaluation;
     capacity?: ReturnType<typeof capacityAnalysis>;
+    voteCapacity?: VoteCapacitySweepRow[];
   };
   skipped: LabelledSet["skipped"];
   noResultReason: string | null;
@@ -729,6 +736,9 @@ export class SecondLookTrainingService {
       conformalCohorts.evaluation,
       evalIndex,
     );
+    const voteCapacity = trained.card.voteScorer
+      ? voteCapacitySweep(split.evaluation, trained.card.voteScorer, evalIndex)
+      : undefined;
     const evaluation = {
       year: split.evaluationYear!,
       nCases: split.evaluation.length,
@@ -739,6 +749,7 @@ export class SecondLookTrainingService {
       fairnessAll,
       calibration,
       capacity: capacityAnalysis(split.evaluation, list),
+      ...(voteCapacity ? { voteCapacity } : {}),
     };
     await this.db.query(
       "INSERT INTO second_look_training_runs (id, agency_id, requested_by, status, candidate_file, candidate_sha256, input_sha256, training_code_sha256, scoring_code_sha256, evidence_id, evidence_passed, training, validation, evaluation, skipped, model_card, evidence_failure, elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)",
