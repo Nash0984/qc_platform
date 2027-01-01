@@ -11,6 +11,7 @@
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import type { MenuEntry, MenuSection } from "@/lib/menu_groups";
 
 export function SectionTabs({
@@ -33,8 +34,10 @@ export function SectionTabs({
       aria-label={`${section.name} pages`}
       className="workspace-tabs px-4 sm:px-6 lg:px-8"
     >
-      <button
+      <Button
         type="button"
+        variant="plain"
+        size="none"
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
@@ -48,7 +51,7 @@ export function SectionTabs({
           size={18}
           className={cn("shrink-0", open && "rotate-180")}
         />
-      </button>
+      </Button>
       <ul
         id={listId}
         className={cn(

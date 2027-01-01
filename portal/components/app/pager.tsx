@@ -10,6 +10,7 @@
  */
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 /** Splits a list into pages of `size`. Goes back to page 1 whenever `reset` changes (for example when a filter changes). */
 export function usePages<T>(rows: T[], size: number, reset: unknown) {
@@ -70,14 +71,16 @@ export function Pager({
       <ul className="usa-pagination__list">
         {page > 1 && (
           <li className="usa-pagination__item usa-pagination__arrow">
-            <button
+            <Button
               type="button"
+              variant="plain"
+              size="none"
               className="usa-pagination__link usa-pagination__previous-page cursor-pointer border-0 bg-transparent"
               onClick={() => go(page - 1)}
               aria-label="Previous page"
             >
               <span className="usa-pagination__link-text">Previous</span>
-            </button>
+            </Button>
           </li>
         )}
         {slots(page, pages).map((n, i) =>
@@ -94,28 +97,32 @@ export function Pager({
               key={n}
               className="usa-pagination__item usa-pagination__page-no"
             >
-              <button
+              <Button
                 type="button"
+                variant="plain"
+                size="none"
                 className={cn(btn, n === page && "usa-current")}
                 aria-label={n === pages ? `Last page, page ${n}` : `Page ${n}`}
                 aria-current={n === page ? "page" : undefined}
                 onClick={() => go(n)}
               >
                 {n}
-              </button>
+              </Button>
             </li>
           ),
         )}
         {page < pages && (
           <li className="usa-pagination__item usa-pagination__arrow">
-            <button
+            <Button
               type="button"
+              variant="plain"
+              size="none"
               className="usa-pagination__link usa-pagination__next-page cursor-pointer border-0 bg-transparent"
               onClick={() => go(page + 1)}
               aria-label="Next page"
             >
               <span className="usa-pagination__link-text">Next</span>
-            </button>
+            </Button>
           </li>
         )}
       </ul>

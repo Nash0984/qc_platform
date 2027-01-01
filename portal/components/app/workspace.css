@@ -185,4 +185,12 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.025em;
   }
+
+  .workspace-task-overdue {
+    background-color: color-mix(
+      in srgb,
+      var(--color-error-bg) 50%,
+      transparent
+    );
+  }
 }

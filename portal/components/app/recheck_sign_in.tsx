@@ -11,6 +11,7 @@
  */
 import { useEffect, useState } from "react";
 import { recheck, recheckSoon, recheckTrip } from "@/lib/api";
+import { Banner } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -66,17 +67,12 @@ export function RecheckSignIn() {
       <div role="status">
         {recheckSoon() && (
           <section aria-label="Sign-in check" className="mb-6">
-            <div className="usa-alert usa-alert--warning usa-alert--slim">
-              <div className="usa-alert__body flex flex-wrap items-center justify-between gap-3">
-                <p className="usa-alert__text">
-                  Once an hour, {r.label} checks that your account is still
-                  active.{" "}
-                  {now >= Date.parse(r.dueAt)
-                    ? "The check is due now."
-                    : `The next check is at ${time(r.dueAt)}.`}{" "}
-                  Save your work, then select Check now. It takes a few seconds
-                  and brings you back here.
-                </p>
+            <Banner
+              tone="warn"
+              slim
+              className="mb-0"
+              bodyClassName="flex flex-wrap items-center justify-between gap-3"
+              actions={
                 <Button
                   variant="outline"
                   size="sm"
@@ -84,8 +80,15 @@ export function RecheckSignIn() {
                 >
                   Check now
                 </Button>
-              </div>
-            </div>
+              }
+            >
+              Once an hour, {r.label} checks that your account is still active.{" "}
+              {now >= Date.parse(r.dueAt)
+                ? "The check is due now."
+                : `The next check is at ${time(r.dueAt)}.`}{" "}
+              Save your work, then select Check now. It takes a few seconds and
+              brings you back here.
+            </Banner>
           </section>
         )}
       </div>

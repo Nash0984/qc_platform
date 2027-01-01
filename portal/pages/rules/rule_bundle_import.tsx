@@ -16,7 +16,7 @@ import { Banner } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { AreaField, PickField } from "@/components/app/form";
+import { AreaField, FileField, PickField } from "@/components/app/form";
 import {
   Dialog,
   DialogContent,
@@ -503,25 +503,16 @@ export function RuleBundleImport({
         </DialogHeader>
 
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-          <Label
-            className="block text-sm font-medium"
-            htmlFor="rule-bundle-file"
-          >
-            Rule bundle (.json)
-          </Label>
-          <input
-            ref={fileInput}
+          <FileField
             id="rule-bundle-file"
-            type="file"
+            label="Rule bundle (.json)"
+            hint={`Files are limited to 2 MB and ${MAX_RULES} rules. The app checks each record with its existing rule validation before it can be approved.`}
             accept=".json,application/json"
             disabled={busy}
-            onChange={(event) => void loadFile(event.currentTarget.files?.[0])}
-            className="block min-h-11 w-full max-w-full rounded-sm border p-2 text-sm file:mr-3 file:min-h-9 file:rounded-sm file:border-0 file:bg-secondary file:px-3 file:font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            inputRef={fileInput}
+            className="max-w-full"
+            onFile={(f) => void loadFile(f ?? undefined)}
           />
-          <p className="text-sm text-muted-foreground">
-            Files are limited to 2 MB and {MAX_RULES} rules. The app checks each
-            record with its existing rule validation before it can be approved.
-          </p>
           <div className="space-y-2 rounded-md border p-3">
             <p className="text-sm text-muted-foreground">
               Or load the reviewed corrections for federal and state tax rules.
