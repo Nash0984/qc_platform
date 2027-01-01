@@ -37,6 +37,81 @@ export interface ReviewerTask {
   /** For a document: the date on the latest request letter printed for the case, if any, so the page does not ask for a second one. */
   letterOn?: string | null;
 }
+interface CaseTaskEntry {
+  k: string;
+  label: string;
+  st?: string;
+  due?: unknown;
+}
+
+interface CaseDocEntry {
+  elem: string;
+  label: string;
+  st?: string;
+}
+
+interface CaseTaskData {
+  face?: { head?: string };
+  tasks?: CaseTaskEntry[];
+  docs?: CaseDocEntry[];
+}
+
+function asRecord(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
+}
+
+function parseCaseTaskData(raw: unknown): CaseTaskData {
+  let parsed: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  const rec = asRecord(parsed);
+  if (!rec) return {};
+  const faceRec = asRecord(rec.face);
+  const face =
+    typeof faceRec?.head === "string" ? { head: faceRec.head } : undefined;
+  const tasks = Array.isArray(rec.tasks)
+    ? rec.tasks.flatMap((item): CaseTaskEntry[] => {
+        const t = asRecord(item);
+        if (!t) return [];
+        return [
+          {
+            k:
+              typeof t.k === "string" || typeof t.k === "number"
+                ? String(t.k)
+                : "",
+            label: typeof t.label === "string" ? t.label : "",
+            st: typeof t.st === "string" ? t.st : undefined,
+            due: t.due,
+          },
+        ];
+      })
+    : undefined;
+  const docs = Array.isArray(rec.docs)
+    ? rec.docs.flatMap((item): CaseDocEntry[] => {
+        const x = asRecord(item);
+        if (!x) return [];
+        return [
+          {
+            elem:
+              typeof x.elem === "string" || typeof x.elem === "number"
+                ? String(x.elem)
+                : "",
+            label: typeof x.label === "string" ? x.label : "",
+            st: typeof x.st === "string" ? x.st : undefined,
+          },
+        ];
+      })
+    : undefined;
+  return { face, tasks, docs };
+}
+
 const ymd = (d: unknown) =>
   (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10);
 
@@ -70,7 +145,7 @@ export class ReviewerTaskService {
       id: string;
       review_no: string;
       due_date: Date;
-      data: string;
+      data: unknown;
     }>(
       this.db,
       "SELECT id, review_no, due_date, data FROM cases WHERE agency_id=$1 AND reviewer_id=$2 AND transmitted_at IS NULL",
@@ -86,7 +161,7 @@ export class ReviewerTaskService {
     const letterOn = new Map(letters.map((l) => [l.case_id, ymd(l.sent_on)]));
     const out: ReviewerTask[] = [];
     for (const c of cases) {
-      const d = typeof c.data === "string" ? JSON.parse(c.data) : c.data;
+      const d = parseCaseTaskData(c.data);
       const base = {
         caseId: c.id,
         reviewNo: c.review_no,
@@ -130,7 +205,7 @@ export class ReviewerTaskService {
     for (const w of waiting) {
       const c = byId.get(w.case_id);
       if (!c) continue;
-      const d = typeof c.data === "string" ? JSON.parse(c.data) : c.data;
+      const d = parseCaseTaskData(c.data);
       out.push({
         caseId: c.id,
         reviewNo: c.review_no,
