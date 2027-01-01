@@ -133,8 +133,9 @@ _Ordered by priority as of 2026-12-12. Tiers run P2 to P7, then unprioritized, t
 - [P3] `server/domain/second_look_fairness.ts`: no four-fifths ratio and no income strata. Group counts and minimum group sizes already exist. Add both, with tests. _(from: qc_platform review, 2026-12-12)_
 - [P3] A household-burden flag on each sampled case. No code found. Needs a spec from the owner before build. Idea from the comparison document. _(from: qc_platform review, 2026-12-12)_
 
-## P4: Production controls (86)
+## P4: Production controls (87)
 
+- [P4] 2027-01-01: `server/db/schema.sql`, tables `rule_records` (`rule_key`) and `jurisdictions` (`id`): each primary key is unique across agencies, so two agencies sharing one database cannot each store the same rule version or jurisdiction. `server/domain/rule_changes.ts` `decide` (`ON CONFLICT (rule_key)`) would fail for the second agency. Needs a new migration that adds `agency_id` to both keys. _(from: Security fixes (2027-01-01))_
 - Replit app `qc_platform` (replId `28f5b2dc-f89a-414c-aa06-63ba88302227`), `data/.devkey`: a key file sits in the app folder. Found 2026-12-12 by listing the folder; the file was not read. Check whether it is a live key and rotate it if so.
 
 - Stale census pointers (found 2026-12-12, from the reference-data handoff). `analysis/jawnarch/harvest/portfolio-analytics-roadmap.json` lines 93, 94, 442, 447, 452, 457, 462 name `research/rules-inventory/repository-census/`, removed by PR #260. The file is harvested JAWN data, so change it under the JAWN rule in CLAUDE.md: point each path at the live source or mark it removed. Also `research/rules-mining/outside-name-removals-2026-12-06.json` line 429 names `research/rules-inventory/repository-census/external-references.json`. Mark that entry removed.

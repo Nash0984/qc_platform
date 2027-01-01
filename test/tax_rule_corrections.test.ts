@@ -70,7 +70,11 @@ test("tax correction imports stay inside the agency's rule-changing scope", () =
   assert.deepEqual(
     scoped.map(ruleKey).sort(),
     expected.map(ruleKey).sort(),
-    "a state agency sees top-level rules and rules in its own jurisdiction tree",
+    "a state agency is offered only rules in its own jurisdiction tree",
+  );
+  assert.ok(
+    expected.length && !scoped.some((rule) => rule.jurisdiction === "US"),
+    "only the software owner may change federal rules",
   );
   assert.deepEqual(
     taxRuleCorrectionBundle(captured, {

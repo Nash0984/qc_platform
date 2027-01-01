@@ -35,6 +35,7 @@ const WRITE_BLOCKED_PREFIXES = [
   "/api/language-access/public-glossary",
   "/api/public-glossary",
   "/api/model-sources",
+  "/api/rule-changes",
   "/api/config",
 ] as const;
 
@@ -58,7 +59,7 @@ export function practiceBlockedReason(
     }
     for (const prefix of WRITE_BLOCKED_PREFIXES) {
       if (path === prefix || path.startsWith(`${prefix}/`)) {
-        return "This action is blocked in the practice sandbox because it sends external communications, creates federal filings, or changes live platform settings.";
+        return "This action is blocked in the practice sandbox because it sends external communications, creates federal filings, or changes live rules or platform settings.";
       }
     }
   }

@@ -185,6 +185,20 @@ test(
         ["practice_visitor"],
       );
 
+      // Simulated rule authors cannot open a proposal for the real agency's rules.
+      for (const role of ["qc_director", "policy_staff"]) {
+        const switched = await e.call(a.jar, "PUT", "/api/practice/role", {
+          role,
+        });
+        assert.equal(switched.status, 200);
+        const refused = await e.call(a.jar, "POST", "/api/rule-changes", {
+          record: {},
+          reason: "practice attempt",
+        });
+        assert.equal(refused.status, 403, `${role} must be refused`);
+        assert.match(JSON.stringify(refused.json), /practice sandbox/);
+      }
+
       // Switch to agency administrator perspective: still blocked from live admin/config/operator/disk/external mutations.
       assert.equal(
         (

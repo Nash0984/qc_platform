@@ -82,6 +82,8 @@ export const MIGRATIONS = [
   "043_password_minimum_length.sql",
   "044_foreign_key_indexes.sql",
   "045_second_look_prediction_scores.sql",
+  "046_rule_changes_one_open_per_agency.sql",
+  "047_disable_sample_accounts.sql",
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
