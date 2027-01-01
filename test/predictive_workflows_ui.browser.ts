@@ -491,21 +491,21 @@ test("a director adds the active case count that blocks the payment error rate",
       .waitFor();
     // The stored reviews have no count of active cases, so the page names the months and takes the count.
     await page
-      .getByText("Add the number of active cases", { exact: true })
+      .getByRole("heading", { name: /^How many active cases were there in / })
       .waitFor();
     const months = page.getByLabel("Sample month");
     const offered = await months.locator("option").allInnerTexts();
     assert.ok(offered.length > 0, "the form offers the months with no count");
-    await page.getByLabel("Active cases that month").fill("0");
-    await page.getByRole("button", { name: "Save the count" }).click();
+    await page.getByLabel("Number of active cases").fill("0");
+    await page.getByRole("button", { name: "Save the number" }).click();
     await page
       .getByText(
         "Enter the number of active cases as a whole number from 1 to 5,000,000",
       )
       .first()
       .waitFor();
-    await page.getByLabel("Active cases that month").fill("12000");
-    await page.getByRole("button", { name: "Save the count" }).click();
+    await page.getByLabel("Number of active cases").fill("12000");
+    await page.getByRole("button", { name: "Save the number" }).click();
     await page
       .getByText(`Saved the count for ${offered[0]}.`, { exact: true })
       .waitFor();
@@ -520,7 +520,7 @@ test("a director adds the active case count that blocks the payment error rate",
       );
     } else
       await page
-        .getByText("Add the number of active cases", { exact: true })
+        .getByRole("heading", { name: /^How many active cases were there in / })
         .waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
   } finally {

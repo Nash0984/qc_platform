@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Corrective action plans: add a plan with what it will do, see its description, status, due date and history, and move it through draft, submitted, approved, in progress and closed, or withdraw it with a reason. Late plans are marked.
+ * @file Corrective action plans: add a plan with what it will do, see its description, status, due date and history, and move it through draft, submitted, approved, in progress and closed, or withdraw it with a reason. Late plans are marked, and a chart counts the plans by status.
  * @module pages/corrective_actions
  * @see X-18
  * @remarks
@@ -11,7 +11,10 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, dollarsToCents, has, fmtD, money, S } from "@/lib/api";
+import { api, dollarsToCents, has, fmtD, fmtM, money, S } from "@/lib/api";
+import { ChartFigure } from "@/components/app/charts/chart_frame";
+import { BarChartGraphic } from "@/components/app/charts/bar_chart";
+import { planChart } from "@/lib/director_start";
 import { useApi } from "@/lib/hooks";
 import {
   TextField,
@@ -53,7 +56,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { daysText } from "@/lib/terms";
+import { daysText, plural } from "@/lib/terms";
 import { PLAN_STATUS } from "@/lib/status_labels";
 import type {
   SnapPaymentEvidence,
@@ -155,6 +158,7 @@ export default function CorrectiveActions() {
   const elName = (code?: string | null) =>
     code ? `${code} ${S.ref?.ELNAME?.[code] ?? ""}`.trim() : "";
   const allPlans = data ?? [];
+  const chart = planChart(allPlans, { plural, month: fmtM });
   const isOpenPlan = (p: Plan) =>
     p.status !== "closed" && p.status !== "withdrawn";
   const openCount = allPlans.filter(isOpenPlan).length;
@@ -555,6 +559,21 @@ export default function CorrectiveActions() {
         />
       )}
       {seeing && <History p={seeing} onClose={() => setSeeing(null)} />}
+      {chart.total > 0 && (
+        <Panel title="Plans by status" className="mt-6">
+          <ChartFigure
+            title="Corrective action plans by status"
+            summary={chart.summary}
+            table={chart.table}
+          >
+            <BarChartGraphic
+              rows={chart.bars}
+              max={chart.max}
+              label="Corrective action plans by status. The same values are in the table below."
+            />
+          </ChartFigure>
+        </Panel>
+      )}
     </>
   );
 }

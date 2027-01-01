@@ -6,7 +6,7 @@
  * @module pages/home
  * @remarks
  * Data handled: The user's first name, household head names in the due-next list, and a supervisor's return comment.
- * Access: Any signed-in user; the start page kind comes from /api/auth/me and adds no permission (the reviewer, manager, director and policy staff pages are in components/app/start); the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. The role request count needs access:notices and the role of gate HG-14; the server checks the list. Start-here links show only pages the server lists for this person.
+ * Access: Any signed-in user; the start page kind comes from /api/auth/me and adds no permission (the reviewer, manager, director and policy staff pages are in components/app/start); the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. The role request count needs access:notices and the role of gate HG-14; the server checks the list.
  */
 import {
   dueSoonDays,
@@ -34,10 +34,9 @@ import {
   Empty,
   CaseRow,
 } from "@/components/app/bits";
-import { canCases } from "@/components/app/shell";
+import { canCases, navSections } from "@/components/app/shell";
+import { FactLink } from "@/components/app/start/fact_link";
 import { OwnerWorkspace } from "@/components/app/owner_workspace";
-import { RoleWorkAreas } from "@/components/app/role_work_areas";
-import { RoleResponsibilities } from "@/components/app/role_responsibilities";
 import { useEffect, useState } from "react";
 import { deadlineNotes, type Note } from "@/pages/notifications";
 import type { ReviewerTask } from "@/lib/reviewer_tasks";
@@ -109,14 +108,6 @@ function TodayHome({ go }: { go: (t: string) => void }) {
   }, [seesDeadlines, deadlineTry]);
   // Privileged role requests wait for the required role of gate HG-14, read from the settings.
   const how = useApi<{
-    roles: Record<
-      string,
-      {
-        kind: string;
-        label: string;
-        duties: { text: string; source: string }[];
-      }
-    >;
     gates: { id: string; requiredRole: string }[];
   }>("/api/how-it-works");
   const decider = how.data?.gates.find((g) => g.id === "HG-14")?.requiredRole;
@@ -159,11 +150,7 @@ function TodayHome({ go }: { go: (t: string) => void }) {
   );
   return (
     <>
-      <PageHead
-        featured
-        title="Home"
-        sub={`Welcome, ${S.me!.user!.name.split(" ")[0]}`}
-      />
+      <PageHead title="Home" />
       {isOwner && (
         <OwnerWorkspace
           soloApproval={S.me?.softwareOwner?.soloApproval === true}
@@ -179,11 +166,23 @@ function TodayHome({ go }: { go: (t: string) => void }) {
         />
       )}
       <NextStepCard step={step} go={go} />
-      <RoleResponsibilities
-        roleIds={S.me?.user?.roles}
-        definitions={how.data?.roles}
-        jobFunctions={S.me?.jobFunctions}
-      />
+      {!canCases() && !isOwner && (
+        <ul
+          aria-label="Your pages"
+          className="m-0 mb-6 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2"
+        >
+          {navSections({})
+            .filter((section) => section.to !== "/")
+            .map((section) => (
+              <FactLink
+                key={section.name}
+                label={section.name}
+                to={section.to}
+                note={section.items.map((page) => page.label).join(", ")}
+              />
+            ))}
+        </ul>
+      )}
       {canCases() && (
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />
@@ -205,11 +204,6 @@ function TodayHome({ go }: { go: (t: string) => void }) {
           )}
         </div>
       )}
-      <RoleWorkAreas
-        kind={S.me?.user?.kind}
-        pages={S.me?.pages}
-        shortMenu={!!S.me?.menu}
-      />
       <div className="grid gap-4">
         {seesDeadlines && (
           <Panel

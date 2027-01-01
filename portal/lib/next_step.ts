@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Picks the one next step for the signed-in person: first a case a supervisor returned, then the reviewer's most urgent task, the open case to continue, privileged role requests, Federal upload files waiting for approval, supervisory review, cases with no reviewer, late cases, the agency-assigned quality assurance lead's reviews, rule changes, rules that ended with no later version, and cases due soon.
+ * @file Picks the one next step for the signed-in person: first a case a supervisor returned, then a document that several cases are missing, the reviewer's most urgent task, the open case to continue, privileged role requests, Federal upload files waiting for approval, supervisory review, cases with no reviewer, late cases, a missing count of active cases that blocks the error rate, the agency-assigned quality assurance lead's reviews, rule changes, rules that ended with no later version, and cases due soon.
  * @module lib/next_step
  * @remarks
  * Data handled: a household head name, review number and a supervisor's return comment, as already sent to the signed-in person.
@@ -11,6 +11,7 @@
 import {
   prioritizeReviewerTasks,
   reviewerTaskAction,
+  sameDocument,
   type ReviewerTask,
 } from "./reviewer_tasks.js";
 import { isReturned, myOpenCases } from "./reviewer_start.js";
@@ -71,7 +72,12 @@ export interface NextStepData {
   uploadWaiting?: number;
   /** Rules that ended with no later version (lib/policy_start `lapsedRules`). Leave it out where the page does not read the rule list. */
   rulesLapsed?: number;
+  /** Months, in words, with finished reviews and no count of active cases, so the error rate cannot be worked out. Leave it out where the page does not read the rate. */
+  countsMissing?: string[];
 }
+
+/** Where a missing count of active cases is entered. A start page may show that form in place of the step. */
+export const ENTER_ACTIVE_CASES = "/payment-error-rate";
 
 export interface Step {
   text: string;
@@ -98,6 +104,14 @@ export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
       to: `/case/${back.id}?from=workspace`,
     };
   const task = prioritizeReviewerTasks(work)[0];
+  const shared = task && has("letter:send") ? sameDocument(task, work) : [];
+  if (task && shared.length > 1)
+    return {
+      text: `${shared.length} cases need the same document: ${task.label}`,
+      why: "Write all the request letters together. Check them before you print or mail them.",
+      label: `Write ${shared.length} letters`,
+      to: `/letters?letter=verification_request&cases=${shared.map(encodeURIComponent).join(",")}`,
+    };
   if (task) {
     const days = daysLeft(task.due);
     const action = reviewerTaskAction(task);
@@ -157,6 +171,13 @@ export function nextStep(d: NextStepData, env: NextStepEnv): Step | null {
       why: "Late cases are counted against timeliness.",
       label: "See late cases",
       to: "/timeliness",
+    };
+  if (has("sample:manage") && d.countsMissing?.length)
+    return {
+      text: `The error rate needs the number of active cases for ${d.countsMissing.join(", ")}`,
+      why: "Each month with finished reviews needs this number.",
+      label: "Enter the number",
+      to: ENTER_ACTIVE_CASES,
     };
   if (env.isQaLead)
     return {

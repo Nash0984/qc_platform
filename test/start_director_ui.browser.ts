@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Exercises the QC director start page in the built app: the sections in order, the payment error rate with "No rate yet" and the reason when no count of active cases is loaded, the chart of finished reviews with an error by month with each month's Wilson range and the forecast, the ranked error elements, the corrective action plans by status, the Federal upload file status before and after a file is made, the next step for a file that waits for approval, every chart beside its table with the same values (reachable from the keyboard), the chart colors coming from each design's tokens, and no horizontal scroll on a phone, in the QC Standard and Harbor designs.
+ * @file Exercises the QC director start page in the built app: the four facts and the pages they open, the form for a missing count of active cases, and the charts on the Payment error rate, Error results and Corrective actions pages, each with a table that matches it, in the QC Standard and Harbor designs on a wide screen and a phone.
  * @module start_director_ui.browser
  * @remarks
  * Data handled: isolated test records only - made-up review counts, months, error elements and plan statuses.
@@ -74,7 +74,7 @@ const PLANS = [
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
-test("the director start page charts the payment error rate, error elements and corrective actions, shows the Federal upload file status and gives every chart a table", async () => {
+test("the director Home shows four facts and takes a missing active case count, and each chart sits on its own page with a table", async () => {
   assert.ok(
     [
       "DATABASE_URL",
@@ -213,10 +213,6 @@ test("the director start page charts the payment error rate, error elements and 
 
     const figure = (name: string) =>
       page.getByRole("figure", { name, exact: true });
-    const section = (name: string) =>
-      page.locator("section.workspace-panel", {
-        has: page.getByRole("heading", { name, exact: true, level: 2 }),
-      });
     /** The table of a chart, opened from the keyboard: focus "Show as table" and press Enter. Returns its body rows as text. */
     const tableOf = async (chart: Locator) => {
       const summary = chart.locator("summary");
@@ -258,7 +254,6 @@ test("the director start page charts the payment error rate, error elements and 
         return {token, line: getComputedStyle(path).stroke};
       })()`);
 
-    const lines = ["Active reviews", "Negative reviews"];
     for (const design of ["qc-standard", "harbor"]) {
       await e.db.query(
         `INSERT INTO agency_design_system (agency_id, design_system_id) VALUES ($1, $2)
@@ -273,61 +268,53 @@ test("the director start page charts the payment error rate, error elements and 
         await page.goto(`${BASE_URL}/#/`);
         await page.reload();
         await page.locator(`html[data-design-system="${design}"]`).waitFor();
-        const rate = figure("Finished reviews with an error, by month");
-        await rate.waitFor();
-        await figure("Error elements, most often found first").waitFor();
-        await figure("Corrective action plans by status").waitFor();
-        await page
-          .getByRole("heading", { name: "More pages", exact: true })
-          .waitFor();
 
-        // The headings come in the owner's order.
-        const headings = await page
-          .getByRole("heading", { level: 2 })
-          .allInnerTexts();
-        const order = [
-          "Your next step",
-          "Payment error rate",
-          "Error elements",
-          "Corrective actions",
-          "Federal upload file",
-          "Responsibilities configured for your roles",
-          "More pages",
-        ].map((h) => headings.indexOf(h));
-        assert.ok(
-          order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])),
-          `sections in order, found: ${headings.join(" | ")}`,
-        );
-
-        // No count of active cases is loaded, so there is no rate and the page says why. It never shows 0%.
-        const payment = section("Payment error rate");
-        const own = payment.locator(".workspace-stat", {
-          hasText: "Jurisdiction's own rate",
-        });
-        const ownText = (await own.innerText()).replace(/\s+/g, " ");
-        assert.match(ownText, /^Jurisdiction's own rate No rate yet /);
-        // The server names the months of this fiscal year that have reviews and no count.
+        // Home: four facts, each a link to its page.
+        const facts = page.getByRole("list", { name: "Results at a glance" });
+        await facts.waitFor();
+        const factText = async (name: string) =>
+          (
+            await facts
+              .getByRole("listitem")
+              .filter({ hasText: name })
+              .innerText()
+          ).replace(/\s+/g, " ");
         const missing = MONTHS.filter((m) => fiscalYearOf(m.month) === fy).map(
           (m) => m.label,
         );
-        assert.equal(
-          ownText,
-          missing.length
-            ? `Jurisdiction's own rate No rate yet The count of active cases is missing for ${missing.join(", ")}. A person who manages the sample can add it on the Payment error rate page.`
-            : "Jurisdiction's own rate No rate yet No finished reviews with benefits issued are on file for this fiscal year.",
-        );
-        assert.doesNotMatch(ownText, /0\.00%/);
-        // The sandbox has no published jurisdiction rate in any year looked at. The page names what it looked at and the year of any national rate it found.
-        const published = payment.locator(".workspace-stat", {
-          hasText: "Published jurisdiction rate",
-        });
-        await published.getByText("Not published", { exact: true }).waitFor();
-        assert.match(
-          (await published.innerText()).replace(/\s+/g, " "),
-          new RegExp(
-            `Published jurisdiction rate Not published None for fiscal year ${fy} or the 3 years before it\\. National (not published|\\d+(\\.\\d+)?% \\(fiscal year \\d{4}\\))$`,
+        // No count of active cases is loaded, so there is no rate and Home says why. It never shows 0%.
+        const own = await factText("Payment error rate");
+        assert.ok(
+          own.startsWith(
+            missing.length
+              ? `Payment error rate No rate yet Needs the number of active cases for ${missing.join(", ")}.`
+              : "Payment error rate No rate yet No finished reviews with benefits issued are on file for this fiscal year.",
           ),
+          own,
         );
+        assert.doesNotMatch(own, /0\.00%/);
+        assert.equal(
+          await factText("Most common error"),
+          `Most common error ${ELNAME["311"]} 12 (55%) of the errors found`,
+        );
+        assert.equal(
+          await factText("Corrective action plans"),
+          "Corrective action plans 6 open 1 past the due date",
+        );
+        assert.equal(
+          await factText("Federal upload file"),
+          "Federal upload file Active reviews: no file yet Negative reviews: no file yet",
+        );
+        await noOverflow(`Home at ${width}px in ${design}`);
+        await page.screenshot({
+          path: `${screenshots}/start-director-${design}-${width}.png`,
+          fullPage: true,
+        });
+
+        // Payment error rate page: the chart by month.
+        await page.goto(`${BASE_URL}/#/payment-error-rate`);
+        const rate = figure("Finished reviews with an error, by month");
+        await rate.waitFor();
 
         // The chart: one mark for each month and one for the forecast, each with its own range.
         const gs = rate.locator("svg g[data-month]");
@@ -422,26 +409,28 @@ test("the director start page charts the payment error rate, error elements and 
             { exact: false },
           )
           .waitFor();
-        // The forecast says what the existing forecast says: method and range; weak evidence is named.
-        await payment
-          .getByText(`Method: ${forecast.methodLabel}.`, { exact: false })
-          .waitFor();
-        await payment
-          .getByText(
-            `${monthLabel(forecast.forMonth!)}: forecast ${pct(forecast.rate)}.`,
-            { exact: false },
-          )
-          .waitFor();
-        await payment
-          .getByText(`The months in the chart hold ${total} finished reviews`, {
-            exact: false,
-          })
-          .waitFor();
         const box = await rate.locator('svg[role="img"]').boundingBox();
         assert.ok(box && box.x + box.width <= width, "the chart fits the page");
 
+        // The chart colors come from the theme tokens: the line wears the action color the page itself resolves.
+        const color = await seriesColor(page);
+        assert.ok(color.token.startsWith("rgb"), color.token);
+        assert.equal(
+          color.line,
+          color.token,
+          "the line wears the action token",
+        );
+
+        await rate.locator('svg[role="img"]').screenshot({
+          path: `${screenshots}/start-director-chart-${design}-${width}.png`,
+        });
+        await noOverflow(`Payment error rate at ${width}px in ${design}`);
+
+        // Error results page.
+        await page.goto(`${BASE_URL}/#/results`);
         // Error elements: ranked, with count and share, and the same values in the table.
         const elements = figure("Error elements, most often found first");
+        await elements.waitFor();
         const items = elements.locator("li[data-bar]");
         const bars: (string | number)[][] = [];
         for (let i = 0; i < (await items.count()); i++) {
@@ -469,15 +458,10 @@ test("the director start page charts the payment error rate, error elements and 
           )
           .waitFor();
 
-        // Corrective actions: open and past-due counts, bars and table agree.
-        const actions = section("Corrective actions");
-        assert.equal(
-          (await actions.locator(".workspace-stat").allInnerTexts())
-            .map((t) => t.replace(/\s+/g, " "))
-            .join(" | "),
-          "Open plans 6 of 9 plans | Past the due date 1 of 6 open plans",
-        );
+        // Corrective actions page: bars and table agree.
+        await page.goto(`${BASE_URL}/#/corrective-actions`);
         const plans = figure("Corrective action plans by status");
+        await plans.waitFor();
         const planItems = plans.locator("li[data-bar]");
         const planBars: string[][] = [];
         for (let i = 0; i < (await planItems.count()); i++)
@@ -498,35 +482,7 @@ test("the director start page charts the payment error rate, error elements and 
         assert.deepEqual(planBars, planRows);
         assert.deepEqual(await tableOf(plans), planRows);
 
-        // The Federal upload file: nothing made yet, said plainly.
-        const upload = section("Federal upload file");
-        const status = upload.getByRole("term");
-        assert.deepEqual(await status.allInnerTexts(), lines);
-        assert.equal(
-          await upload
-            .getByText(`No upload file is made for fiscal year ${fy}.`)
-            .count(),
-          2,
-        );
-        assert.equal(await upload.getByText("No file yet").count(), 2);
-
-        // The chart colors come from the theme tokens: the line wears the action color the page itself resolves.
-        const color = await seriesColor(page);
-        assert.ok(color.token.startsWith("rgb"), color.token);
-        assert.equal(
-          color.line,
-          color.token,
-          "the line wears the action token",
-        );
-
-        await rate.locator('svg[role="img"]').screenshot({
-          path: `${screenshots}/start-director-chart-${design}-${width}.png`,
-        });
-        await noOverflow(`${width}px in ${design}`);
-        await page.screenshot({
-          path: `${screenshots}/start-director-${design}-${width}.png`,
-          fullPage: true,
-        });
+        await noOverflow(`Corrective actions at ${width}px in ${design}`);
       }
     }
     // A file made and waiting for approval becomes the next step, and the status line says how many reviews are in it.
@@ -536,6 +492,7 @@ test("the director start page charts the payment error rate, error elements and 
       [randomUUID(), e.cfg.agencyId, fy, total, scenario.ids.director],
     );
     await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${BASE_URL}/#/`);
     await page.reload();
     const step = page.getByRole("region", { name: "Your next step" });
     await step
@@ -543,14 +500,8 @@ test("the director start page charts the payment error rate, error elements and 
         exact: true,
       })
       .waitFor();
-    const upload = section("Federal upload file");
-    await upload
-      .getByText(`Waiting for approval. ${total} reviews in the file.`, {
-        exact: true,
-      })
-      .waitFor();
-    await upload
-      .getByText(`No upload file is made for fiscal year ${fy}.`)
+    await page
+      .getByText("Active reviews: waiting for approval", { exact: true })
       .waitFor();
     await step
       .getByRole("button", { name: "Open Federal upload file", exact: true })
@@ -574,12 +525,30 @@ test("the director start page charts the payment error rate, error elements and 
     await page.setViewportSize({ width: 390, height: 844 });
     await noOverflow("Corrective actions at 390px");
 
-    // Verify Payment error rate phone responsiveness.
-    await page.goto(`${BASE_URL}/#/payment-error-rate`);
-    await page
-      .getByRole("heading", { name: "Payment error rate", exact: true })
-      .waitFor();
-    await noOverflow("Payment error rate at 390px");
+    // With no file waiting, the missing count comes first. The director enters it on Home.
+    const months = MONTHS.filter((m) => fiscalYearOf(m.month) === fy);
+    if (months.length) {
+      await e.db.query("DELETE FROM transmittals WHERE agency_id=$1", [
+        e.cfg.agencyId,
+      ]);
+      await page.goto(`${BASE_URL}/#/`);
+      await page.reload();
+      for (const m of months) {
+        await page
+          .getByRole("heading", {
+            name: `How many active cases were there in ${m.label}?`,
+          })
+          .waitFor();
+        await page.getByLabel("Number of active cases").fill("1240");
+        await page.getByRole("button", { name: "Save the number" }).click();
+      }
+      // The sample cases hold no benefit amounts, so there is still no rate. Home stops asking for the count and says the next reason.
+      await page
+        .getByRole("list", { name: "Results at a glance" })
+        .getByText(/^No finished reviews with benefits issued are on file/)
+        .waitFor();
+      assert.equal(await page.getByLabel("Number of active cases").count(), 0);
+    }
 
     assert.deepEqual(errors, []);
   } finally {

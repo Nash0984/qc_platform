@@ -106,14 +106,14 @@ test("a trainer, whom the manual service refuses, gets a plain notice and no men
     await page.getByRole("button", { name: "Open menu" }).click();
     await page
       .getByRole("dialog")
-      .getByText("Training")
-      .first()
-      .waitFor({ state: "attached" });
+      .getByRole("link", { name: "Policy", exact: true })
+      .click();
+    // The pages of the section are tabs; on a phone one button opens them.
+    const tabs = page.getByRole("navigation", { name: "Policy pages" });
+    await tabs.getByRole("button").click();
+    await tabs.getByRole("link", { name: "Training", exact: true }).waitFor();
     assert.equal(
-      await page
-        .getByRole("dialog")
-        .getByText("Living policy manual", { exact: true })
-        .count(),
+      await tabs.getByText("Living policy manual", { exact: true }).count(),
       0,
       "the menu does not offer the trainer the manual",
     );

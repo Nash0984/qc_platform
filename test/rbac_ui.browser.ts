@@ -11,7 +11,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { chromium } from "playwright-core";
+import { chromium, type Locator } from "playwright-core";
 import { apiEnv, BASE_URL, WEB_ROOT } from "./support.js";
 import { attachApplication } from "./browser_transport.js";
 import { pdfBrowserOptions } from "../server/domain/letters_pdf.js";
@@ -366,18 +366,40 @@ test(
                 .waitFor({ timeout: 12_000 });
               await page.waitForLoadState("networkidle", { timeout: 12_000 });
               if (target.key === "") {
-                const links = page
-                  .getByRole("navigation", {
-                    name: "Available work areas",
-                    exact: true,
-                  })
-                  .getByRole("link");
-                const destinations = await Promise.all(
-                  (await links.all()).map(async (link) =>
-                    (await link.getAttribute("href"))?.slice(2),
-                  ),
-                );
-                assert.ok(destinations.length, "Home offers work destinations");
+                // Every page the person may open is a side menu link, the Messages link or a tab of one of them.
+                const hrefs = async (links: Locator) =>
+                  Promise.all(
+                    (await links.all()).map(async (link) =>
+                      ((await link.getAttribute("href")) ?? "").replace(
+                        /^#?\//,
+                        "",
+                      ),
+                    ),
+                  );
+                const sections = (
+                  await hrefs(
+                    page
+                      .getByRole("navigation", { name: "Main", exact: true })
+                      .getByRole("link")
+                      .or(
+                        page.getByRole("link", { name: /^Messages/ }).first(),
+                      ),
+                  )
+                ).filter(Boolean);
+                assert.ok(sections.length, "the menu offers work destinations");
+                const found = new Set(sections);
+                for (const section of sections) {
+                  await page.goto(`${BASE_URL}/#/${section}`);
+                  await page
+                    .getByRole("heading", { level: 1 })
+                    .first()
+                    .waitFor();
+                  const tabs = page
+                    .getByRole("navigation", { name: / pages$/ })
+                    .getByRole("link");
+                  for (const tab of await hrefs(tabs)) found.add(tab);
+                }
+                const destinations = [...found];
                 const expected = PAGES.filter(
                   (target) =>
                     !!target.group && !!target.key && allowed.has(target.key),
@@ -387,12 +409,12 @@ test(
                     (a ?? "").localeCompare(b ?? ""),
                   ),
                   [...expected].sort((a, b) => a.localeCompare(b)),
-                  "Home shows every grouped page granted by the server",
+                  "the menu and its tabs show every grouped page granted by the server",
                 );
                 for (const dest of destinations)
                   assert.ok(
                     dest && allowed.has(dest),
-                    `Unauthorized Home link: ${dest}`,
+                    `Unauthorized menu link: ${dest}`,
                   );
                 assert.equal(
                   destinations.includes("assurance"),
@@ -400,24 +422,17 @@ test(
                 );
                 if (roleId === "qa_contractor") {
                   assert.equal(destinations.includes("cases"), false);
-                  await page
-                    .getByRole("link", {
-                      name: "Independent assurance",
-                      exact: true,
-                    })
-                    .click();
+                  await page.locator('a[href="#/assurance"]').first().click();
                   await page
                     .getByRole("heading", {
                       name: "Independent assurance",
                       exact: true,
                     })
                     .waitFor();
-                  await page.goBack();
-                  await page
-                    .getByRole("heading", { name: "Home", exact: true })
-                    .waitFor();
-                  currentCalls = [];
                 }
+                await page.goto(`${BASE_URL}/#/`);
+                await page.getByRole("heading", { level: 1 }).first().waitFor();
+                await page.waitForLoadState("networkidle", { timeout: 12_000 });
               }
               const denied =
                 (await page

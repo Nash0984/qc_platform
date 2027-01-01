@@ -44,33 +44,42 @@ test(
       roles: ["system_admin"],
     });
     const adminSession = await admin.signIn();
-    const initialSettings = await e.call(
-      adminSession,
-      "PUT",
-      "/api/mailroom/settings",
-      {
-        settings: {
-          priority: "Priority team",
-          matching: "Matching team",
-          general: "General queue",
-          escalation: "Operations lead",
-          priorityMinutes: 30,
-          matchingMinutes: 120,
-        },
-        reason: "Set the test agency work destinations.",
-        revision: 0,
-      },
-    );
-    assert.equal(
-      initialSettings.status,
-      200,
-      JSON.stringify(initialSettings.json),
-    );
     cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? "public", WEB_ROOT, {
       recursive: true,
     });
     const browser = await chromium.launch(pdfBrowserOptions());
     try {
+      // First set-up: with nothing saved yet, the administrator gets an empty form instead of an error.
+      const setupContext = await browser.newContext();
+      await attachApplication(setupContext, e.app);
+      const setupCut = adminSession.cookie!.indexOf("=");
+      await setupContext.addCookies([
+        {
+          name: adminSession.cookie!.slice(0, setupCut),
+          value: adminSession.cookie!.slice(setupCut + 1),
+          url: BASE_URL,
+        },
+      ]);
+      const setupPage = await setupContext.newPage();
+      await setupPage.goto(`${BASE_URL}/#/mailroom`);
+      for (const [label, value] of [
+        ["Urgent screening destination", "Priority team"],
+        ["Uncertain match destination", "Matching team"],
+        ["General review destination", "General queue"],
+        ["Overdue escalation destination", "Operations lead"],
+        ["Minutes to escalate urgent screening", "30"],
+        ["Minutes to escalate unresolved matching", "120"],
+        [
+          "Reason for the settings change",
+          "Set the test agency work destinations.",
+        ],
+      ])
+        await setupPage.getByLabel(label).fill(value);
+      await setupPage
+        .getByRole("button", { name: "Save queue settings" })
+        .click();
+      await setupPage.getByText("Operational queue settings saved.").waitFor();
+      await setupContext.close();
       const session = await e.signin(
         scenario.emails.supervisor,
         scenario.password,

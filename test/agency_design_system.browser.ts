@@ -269,10 +269,14 @@ test("the agency design can be previewed, saved, used while signed out, and rest
       "qc-standard",
       "Preview does not change the saved agency design.",
     );
-    const manualLink = page.locator('nav.workspace-rail a[href="#/manual"]');
-    if (!(await manualLink.isVisible()))
-      await page.getByRole("button", { name: "Policy and guidance" }).click();
-    await manualLink.click();
+    await page
+      .getByRole("navigation", { name: "Main", exact: true })
+      .getByRole("link", { name: "Policy", exact: true })
+      .click();
+    await page
+      .getByRole("navigation", { name: "Policy pages", exact: true })
+      .getByRole("link", { name: "Living policy manual", exact: true })
+      .click();
     await page.getByRole("heading", { name: "Living policy manual" }).waitFor();
     await page.locator(".pm-manual").waitFor();
     await page.locator(".pc-chat").waitFor();

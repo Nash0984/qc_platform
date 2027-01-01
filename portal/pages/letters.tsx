@@ -180,8 +180,17 @@ export default function Letters({ go }: { go?: (to: string) => void }) {
 function Send({ go }: { go?: (to: string) => void }) {
   const cases = useApi<Case[]>("/api/cases");
   const [find, setFind] = useState("");
-  const [sel, setSel] = useState<string[]>([]);
-  const [kind, setKind] = useState("interview_request");
+  // Home links here with the letter and the cases already chosen (?letter=…&cases=id,id).
+  const [asked] = useState(
+    () => new URLSearchParams(location.hash.split("?")[1] ?? ""),
+  );
+  const [sel, setSel] = useState<string[]>(
+    () => asked.get("cases")?.split(",").filter(Boolean) ?? [],
+  );
+  const [kind, setKind] = useState(() => {
+    const letter = asked.get("letter") ?? "";
+    return letter in KIND ? letter : "interview_request";
+  });
   const [lang, setLang] = useState("");
   const [why, setWhy] = useState("");
   const templates = useApi<Template[]>("/api/letter-templates");

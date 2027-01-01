@@ -156,7 +156,7 @@ The floor also reruns the configuration checks.
 A role may set `menu` in `settings/policy/base.json`. It has two fields:
 
 - **`start`.** The kind of start page for people in this role: `reviewer`, `manager`, `director` or `policy`. No other value is accepted (`server/config.ts`).
-- **`main`.** The page keys to show first in the menu, main tasks first. The keys are the keys in `server/domain/page_registry.ts`. Every other page the person may open goes under "More". Home is not listed in `main`, because `start` names the start page.
+- **`main`.** The page keys that come first, main tasks first. They are the first tabs of their section, and the section opens on its first tab. The keys are the keys in `server/domain/page_registry.ts`. Home is not listed in `main`, because `start` names the start page.
 
 ### How it works
 
@@ -164,9 +164,9 @@ A role may set `menu` in `settings/policy/base.json`. It has two fields:
 - **Two roles.** The first role in the person's role order that has a `menu` decides. With no such role, `menu` is `null`.
 - **Unknown keys.** A key in `main` that is not a page stops the server at start. The message names the role and the key. A key listed twice also stops the server, but the message ("main lists a page key twice", `server/config.ts`) names neither the role nor the key.
 - **Dispatcher.** `Home` in `portal/pages/home.tsx` reads `menu.start` from `/api/auth/me` and shows the start page of that kind. With `menu` null it shows the Home page (`TodayHome` in the same file).
-- **Menu.** `portal/lib/menu_groups.ts` builds the side menu and the Ctrl+K list. Home and the `main` pages come first with no heading. Every other page is under one group, "More", with its old group names as sub-headings. "More" opens by itself when the open page is inside it. Software-owner pages stay in "Owner workspace".
-- **More pages.** Each start page ends with the list "More pages" (`portal/components/app/role_work_areas.tsx`): every page the person may open, by group. The Home page shows the same list under "Your work areas".
-- **Shared parts.** Every start page opens with "Your next step" (`portal/components/app/start/next_step.tsx`; the choice is made in `portal/lib/next_step.ts`). Then come the sections of the role, then the duties of the person's roles (`portal/components/app/role_responsibilities.tsx`), then "More pages". A start page adds no permission. It reads the endpoints named below and the server limits each list.
+- **Menu builder.** `portal/lib/menu_groups.ts` builds the side menu, the tabs and the Ctrl+K list. Software-owner pages stay in "Owner workspace".
+- **Menu and tabs.** The side menu lists the sections of `MENU_GROUPS` in `server/domain/page_registry.ts` that hold a page the person may open. The pages of a section are tabs at the top of the page (`portal/components/app/section_tabs.tsx`). "Messages" and "Help and contacts" are in the top bar. Home does not list the other pages.
+- **Shared parts.** Every start page opens with "Your next step" (`portal/components/app/start/next_step.tsx`; the choice is made in `portal/lib/next_step.ts`). Then come the sections of the role. The duties of the person's roles are on My account (`portal/components/app/role_responsibilities.tsx`). A start page adds no permission. It reads the endpoints named below and the server limits each list.
 
 The four roles that set a menu:
 
@@ -179,7 +179,7 @@ The four roles that set a menu:
 
 ### Reviewer (`qc_reviewer`)
 
-- **Start page.** "Your next step", then "My cases". It shows the reviewer's own open cases, earliest due date first, up to 10 with a "more cases not shown" line. It also shows three counts (open, due soon, late) and a "Returned" chip with the supervisor's comment on a returned case.
+- **Start page.** "Your next step", then "My cases". It shows the reviewer's own open cases, earliest due date first, up to 10 with a "more cases not shown" line. Each case says what it needs next. It also shows a "Returned" chip with the supervisor's comment on a returned case.
 - **Reads.** `GET /api/cases` (`case:read:assigned`), `GET /api/my-tasks` (`case:work:assigned`), `GET /api/how-it-works` (any signed-in user). With the permission only: `GET /api/hitl` (`case:clear`) and `GET /api/rule-changes?status=proposed` (`config:read` or `param:propose`). A reviewer holds neither by default.
 - **Code.** `portal/components/app/start/reviewer_start.tsx`, `portal/components/app/start/case_row.tsx`, `portal/lib/reviewer_start.ts`.
 - **Tests.** `test/reviewer_start.test.ts`; in the browser `test/start_reviewer_ui.browser.ts` (`npm run test:reviewer-ui`).
@@ -192,7 +192,7 @@ The four roles that set a menu:
 
 ### Manager (`qc_supervisor`)
 
-- **Start page.** "Your next step", then "Unit work". It groups the unit's open cases into "Unassigned", "Assigned", and "Returned", earliest due date first. Each group shows up to 5 with a "more cases not shown" line, plus three counts (open, due soon, late). The open count equals the three groups plus the cases at supervisory review. Then, with `case:clear`, "Waiting for supervisory review".
+- **Start page.** "Your next step", then, with `case:clear`, "Waiting for supervisory review" when a case waits. Then "Unit work". It groups the unit's open cases into "Unassigned", "Returned" and "Assigned", earliest due date first. A group with no cases is left out. Each group shows up to 5 with a "more cases not shown" line. One line gives the open, due soon and late counts. The open count equals the three groups plus the cases at supervisory review.
 - **Shared pool.** "Unassigned" is the pool of cases with no reviewer. `case:read:unit` includes that pool (`server/policy/permissions.ts`), so every supervisor sees the same unassigned cases. A case with no reviewer shows no stage name.
 - **Reads.** `GET /api/cases` (`case:read:unit`), `GET /api/how-it-works`. With the permission only: `GET /api/hitl` (`case:clear`) and `GET /api/rule-changes?status=proposed` (`config:read` or `param:propose`). A supervisor holds `case:clear` by default, but not `config:read` or `param:propose`. The server limits the list to the unit; the case summary has no unit field, so the page cannot filter by unit itself.
 - **Code.** `portal/components/app/start/manager_start.tsx`, `portal/components/app/start/case_row.tsx`, sorting in `portal/lib/manager_start.ts` (with `portal/lib/reviewer_start.ts`).
@@ -208,7 +208,7 @@ The four roles that set a menu:
 
 ### Director (`qc_director`)
 
-- **Start page.** In this order: "Your next step", "Payment error rate", "Error elements", "Corrective actions", "Federal upload file", the role duties, "More pages". The rate section shows the jurisdiction's own rate and the published rate. It also shows "Finished reviews with an error, by month" with each month's range, plus next month's forecast. Each chart has a "Show as table" section with the same numbers.
+- **Start page.** "Your next step", then four facts. Each fact is a link to its page: "Payment error rate", "Most common error", "Corrective action plans" and "Federal upload file". A month with no count of active cases has a form on this page to enter it, with `sample:manage`. The charts are on the Payment error rate, Error results and Corrective actions pages. Each chart has a "Show as table" section with the same numbers.
 - **Reads.** `GET /api/payment-error-rate`, `/api/reports/review-results`, `/api/reports/error-rate-forecast` and `/api/analytics` (the sections show with `analytics:read:state`), `/api/corrective-actions` (`ca:read`), `/api/transmittals` (`transmit:create`), `/api/cases` (any case read permission), `/api/rule-changes?status=proposed` (`config:read` or `param:propose`) and `/api/how-it-works`. The page asks `/api/payment-error-rate` for up to 3 earlier years when the year has no published rate.
 - **Code.** `portal/components/app/start/director_start.tsx`, `portal/lib/director_start.ts`, `portal/lib/rates.ts` (fiscal year and rate words), `portal/components/app/charts/` (plain SVG charts), `portal/components/app/error_rate_forecast.tsx`.
 - **Tests.** `test/director_start.test.ts`, `test/chart_colors.test.ts`; in the browser `test/start_director_ui.browser.ts` (`npm run test:director-ui`).
@@ -223,7 +223,7 @@ The four roles that set a menu:
 
 ### Policy staff (`policy_staff`)
 
-- **Start page.** In this order: "Your next step", "Rules and sources", the role duties, "More pages". "Rules and sources" holds four counts: "Rules in force", "Ending soon", "No version in force" and "Rule changes waiting" (shown only with `config:read` or `param:propose`). It lists the rules in force by program, with rules that cite the Code of Federal Regulations first. It also lists the rules that end soon, the rules with no version in force, and the rule changes that wait for a decision. Policy staff cannot decide a rule change, so the next step for them is the rules that ended.
+- **Start page.** "Your next step", then "Rules and sources". "Rules and sources" holds four counts: "Rules in force", "Ending soon", "No version in force" and "Rule changes waiting" (shown only with `config:read` or `param:propose`). It then lists the rules that end soon, the rules with no version in force. The last list is the rule changes that wait for a decision. Policy staff cannot decide a rule change, so the next step for them is the rules that ended.
 - **Reads.** `GET /api/rules` (any signed-in user), `GET /api/how-it-works`, and `GET /api/rule-changes?status=proposed` (`config:read` or `param:propose`). The counts cover the deployment's jurisdiction and the Federal rules.
 - **Code.** `portal/components/app/start/policy_start.tsx`, `portal/lib/policy_start.ts`, `portal/pages/rules/rule_display.ts` (rule place and dates).
 - **Tests.** `test/policy_start.test.ts`; in the browser `test/start_policy_ui.browser.ts` (`npm run test:policy-ui`).
@@ -238,9 +238,9 @@ The four roles that set a menu:
 
 The other 14 roles in `settings/policy/base.json` set no `menu`: `software_owner`, `trainer`, `iee_supervisor`, `iee_worker`, `county_staff`, `call_center_staff`, `fna_reviewer`, `system_admin`, `security_auditor`, `scan_center_transfer`, `service_adapter`, `security_manager`, `qa_contractor` and `qa_vendor`. `/api/auth/me` returns `menu: null` for them. They get:
 
-- **The Home page** (`TodayHome` in `portal/pages/home.tsx`). It shows "Your next step" and role duties. With case read access it adds case counts and "Due next". Hearing or dispute permissions add the deadline panel. The software owner sees the owner workspace.
-- **"Your work areas"**, the list of every page they may open, grouped as in the page registry.
-- **The full side menu**, grouped as in the page registry, with no "More".
+- **The Home page** (`TodayHome` in `portal/pages/home.tsx`). It shows "Your next step". With case read access it adds case counts and "Due next". Hearing or dispute permissions add the deadline panel. The software owner sees the owner workspace.
+- **"Your pages"**, one link for each section they may open, for a role with no cases.
+- **The same side menu and tabs** as every other role, in page registry order.
 
 `scan_center_transfer` and `service_adapter` are services. They use the API and have no browser menu. No menu is invented for the other 12. Giving one of them a start page is an owner decision.
 
@@ -250,14 +250,14 @@ The other 14 roles in `settings/policy/base.json` set no `menu`: `software_owner
 2. **Add the kind.** Add the new value to the `start` list in `server/config.ts` (the `menu` object of the role schema) and to the `menu.start` type in `portal/lib/api.ts`.
 3. **Set the menu.** Add `"menu": {"start": "<kind>", "main": [...]}` to the role in `settings/policy/base.json`. Start the server: it stops on a key that is not a page.
 4. **Write the page logic.** Put sorting, counts and wording that need no browser in `portal/lib/<kind>_start.ts`, so a node test can run it. Reuse `earliestFirst` and `firstCases` from `portal/lib/reviewer_start.ts` for a list of cases.
-5. **Write the component.** Add `portal/components/app/start/<kind>_start.tsx`. Open with "Your next step" (`NextStepCard`), end with `RoleResponsibilities` and `RoleWorkAreas` with `shortMenu`. Read through `useApi` and ask for an endpoint only when the person holds its permission, as the existing pages do. Write the file header from `docs/CONVENTIONS.md`, with the endpoints and permissions in `Access:`.
+5. **Write the component.** Add `portal/components/app/start/<kind>_start.tsx`. Open with "Your next step" (`NextStepCard`), then add the sections of the role. Read through `useApi` and ask for an endpoint only when the person holds its permission, as the existing pages do. Write the file header from `docs/CONVENTIONS.md`, with the endpoints and permissions in `Access:`.
 6. **Connect it.** Add a `case '<kind>':` to the dispatcher in `portal/pages/home.tsx`, and the import above it. A kind with no case falls through to the Home page.
 7. **Write the words.** Follow `docs/COPY_STANDARD.md`. Add the section names to "Names decided" in that file. A word that more than one page uses goes in `portal/lib/terms.ts`.
 8. **Write the tests.** Add `test/<kind>_start.test.ts` for the lib code, and add the role to `test/role_menu.test.ts`. Add `test/start_<kind>_ui.browser.ts` for the page in a browser.
 9. **Add the scripts.** Add `test:<kind>-ui` to `package.json`, with the pattern `bash scripts/browser_tests.sh test/start_<kind>_ui.browser.ts`, and add the file to `test:all-roles-ui`. `npm run check:scripts` checks that every script names a file that exists. No CI job runs these role-specific browser scripts today; see `.handoff/backlog.md`.
 10. **Update the docs.** Change this section, run `npm run docs:sitemap` and `npm run check:sitemap`, then run `npm run check:headers`, `npm run check:links` and `npm run verify`.
 
-Tests for the menu itself: `test/role_menu.test.ts` and `test/menu_groups.test.ts`. For the shared list: `test/role_work_areas.test.ts`.
+Tests for the menu itself: `test/role_menu.test.ts` and `test/menu_groups.test.ts`.
 
 ## Open decisions
 

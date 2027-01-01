@@ -12,6 +12,15 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2027-01-01 A shorter menu and a simpler Home for every role
+
+- The side menu has six sections in place of up to 34 links. The pages of a section are tabs at the top of the page. On a phone, one button opens them.
+- Home shows the next step and the person's own work. The list of every page, the role duties and the charts are gone from Home. The duties are on My account. Each chart is on the page it is about.
+- When two or more cases need the same document, Home offers to write all the request letters at once.
+- When a month has no count of active cases, the director can enter it on Home.
+- An administrator can now set up the mailroom for the first time on screen. The settings page used to show an error in place of the form.
+- The Case board no longer makes the page wider than the screen.
+
 ## 2026-12-26 Court notes on rules
 
 The Rules page names the court case on a rule that a case could change, where the case stands, and the day someone last checked it. The three 2025 law exclusion rules have one. No result changes.

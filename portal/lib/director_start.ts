@@ -361,6 +361,8 @@ export interface PaymentRateView {
   publishedLabel: string;
   published: string;
   publishedNote: string;
+  /** The newest published jurisdiction and national rates in one line, for the start page. */
+  publishedShort: string;
 }
 
 /**
@@ -397,6 +399,14 @@ export function paymentRateView(
     publishedNote: pub.state
       ? nationalNote
       : `None for fiscal year ${r.fiscalYear} or the ${EARLIER_YEARS} years before it. ${nationalNote}`,
+    publishedShort: [
+      pub.state &&
+        `Published rate: ${pub.state.pct}% (fiscal year ${pub.state.fiscalYear}).`,
+      pub.national &&
+        `National rate: ${pub.national.pct}% (fiscal year ${pub.national.fiscalYear}).`,
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 }
 
@@ -545,6 +555,8 @@ export interface UploadLine {
   /** The newest file's status, or "none" when no file was made. */
   status: string;
   text: string;
+  /** The status in a few words, after the label. */
+  short: string;
 }
 
 export interface UploadView {
@@ -580,12 +592,14 @@ export function uploadView(
             label,
             status: f.status,
             text: `${UPLOAD_STATUS[f.status] ?? f.status}. ${env.plural(f.review_count, "review")} in the file.`,
+            short: UPLOAD_STATUS[f.status] ?? f.status,
           }
         : {
             caseType: type,
             label,
             status: "none",
             text: `No upload file is made for fiscal year ${fiscalYear}.`,
+            short: "No file yet",
           };
     }),
   };

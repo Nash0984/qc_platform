@@ -357,8 +357,7 @@ function Reader({
     ) : (
       <Empty>
         No manual is loaded yet. Policy staff or the {roleName("qc_director")}{" "}
-        can load one. Ask them, or use Help and contacts at the bottom of the
-        menu.
+        can load one. Ask them, or select Help and contacts.
       </Empty>
     );
   const foundCurrent = books.data.find((b) => b.status === "current")?.id;

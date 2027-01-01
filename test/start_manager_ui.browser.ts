@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Exercises the QC supervisor start page in the built app: next step, "Unit work" with the unit's unassigned, assigned and returned cases (earliest due date first, a short list with a "more cases not shown" line), the cases waiting for supervisory review, "More pages", only the supervisor's own unit, and no horizontal scroll on a phone, in the QC Standard and Harbor designs.
+ * @file Exercises the QC supervisor start page in the built app: next step, "Unit work" with the unit's unassigned, assigned and returned cases (earliest due date first, a short list with a "more cases not shown" line), the cases waiting for supervisory review, only the supervisor's own unit, and no horizontal scroll on a phone, in the QC Standard and Harbor designs.
  * @module start_manager_ui.browser
  * @remarks
  * Data handled: isolated test records only.
@@ -227,7 +227,7 @@ test("the manager start page lists the unit work by group, the cases waiting for
         await page.reload();
         await page.locator(`html[data-design-system="${design}"]`).waitFor();
         await page
-          .getByRole("heading", { name: "More pages", exact: true })
+          .getByRole("heading", { name: "Unit work", exact: true })
           .waitFor();
         // The headings come in the owner's order.
         const headings = await page
@@ -235,9 +235,8 @@ test("the manager start page lists the unit work by group, the cases waiting for
           .allInnerTexts();
         const order = [
           "Your next step",
-          "Unit work",
           `Waiting for ${reviewLower}`,
-          "More pages",
+          "Unit work",
         ].map((h) => headings.indexOf(h));
         assert.ok(
           order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])),
@@ -252,27 +251,15 @@ test("the manager start page lists the unit work by group, the cases waiting for
           has: page.getByRole("heading", { name: "Unit work", exact: true }),
         });
         await work.waitFor();
-        await work.getByText("Open cases", { exact: true }).first().waitFor();
         const open = 4 + unassigned.length;
-        const tile = async (label: RegExp) =>
-          (
-            await work
-              .locator(".workspace-stat", { hasText: label })
-              .innerText()
-          ).replace(/\s+/g, " ");
-        // The open count adds up: the cases listed below plus the cases at review.
-        assert.equal(
-          await tile(/^Open cases/),
-          `Open cases ${open} ${open - 1} cases listed below, 1 case at ${reviewLower}`,
-        );
-        assert.match(
-          await tile(/Due within/),
-          new RegExp(`^Due within \\d+ days 0 of ${open} open cases$`),
-        );
-        assert.match(
-          await tile(/Past the \d+-day limit/),
-          new RegExp(`limit 1 of ${open} open cases$`),
-        );
+        // One line gives the open, due-soon and late counts.
+        await work
+          .getByText(
+            new RegExp(
+              `^${open} open cases: 0 due within \\d+ days, 1 past the \\d+-day limit\\.`,
+            ),
+          )
+          .waitFor();
 
         const free = work.getByRole("region", {
           name: `Unassigned (${unassigned.length} cases)`,
@@ -331,9 +318,6 @@ test("the manager start page lists the unit work by group, the cases waiting for
         await page
           .getByRole("button", { name: "See all cases", exact: true })
           .waitFor();
-        const more = page.getByRole("region", { name: "More pages" });
-        await more.getByRole("link", { name: "Unit workload" }).waitFor();
-        await more.getByRole("link", { name: "Case board" }).waitFor();
         assert.equal(
           await page.evaluate(
             "document.documentElement.scrollWidth <= innerWidth + 1",
@@ -408,9 +392,13 @@ test("the manager start page lists the unit work by group, the cases waiting for
     await nextStep
       .getByRole("button", { name: "Assign cases", exact: true })
       .waitFor();
-    await page
-      .getByText("Nothing is waiting for you.", { exact: false })
-      .waitFor();
+    assert.equal(
+      await page
+        .getByRole("heading", { name: `Waiting for ${reviewLower}` })
+        .count(),
+      0,
+      "an empty review list is left out",
+    );
 
     await page
       .getByRole("button", { name: "See all cases", exact: true })

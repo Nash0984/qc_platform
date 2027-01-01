@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Exercises the policy staff start page in the built app: the sections in order, the rules in force by program with the rules that cite the Code of Federal Regulations first and each citation as the rule record gives it, the counts and what stands behind them, the rules that end soon and the rules that ended with no later version, the rule changes that wait, the next step, "More pages", a read-only account that sees no rule change and makes no request for one, and no horizontal scroll on a phone, in the QC Standard and Harbor designs.
+ * @file Exercises the policy staff start page in the built app: the counts, the rules that end soon and the rules that ended with no later version (each with its citation as the rule record gives it), the rule changes that wait, the next step, empty lists left out, a read-only account that sees no rule change and makes no request for one, and no horizontal scroll on a phone, in the QC Standard and Harbor designs.
  * @module start_policy_ui.browser
  * @remarks
  * Data handled: invented rule records and isolated test accounts only.
@@ -264,27 +264,12 @@ test("the policy staff start page lists rules by program with CFR citations firs
         await page.reload();
         await page.locator(`html[data-design-system="${design}"]`).waitFor();
         await page
-          .getByRole("heading", { name: "More pages", exact: true })
+          .getByRole("region", { name: "No version in force (2)" })
           .waitFor();
-        // The sections come in the owner's order: the rules first, then the duties, then the other pages.
-        const headings = await page
-          .getByRole("heading", { level: 2 })
-          .allInnerTexts();
-        const order = [
-          "Your next step",
-          "Rules and sources",
-          "Responsibilities configured for your roles",
-          "More pages",
-        ].map((h) => headings.indexOf(h));
-        assert.ok(
-          order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])),
-          `sections in order, found: ${headings.join(" | ")}`,
-        );
-
         // Counts, and what stands behind each one.
         assert.equal(
           await tile(/^Rules in force/),
-          `Rules in force ${12 + base.inForce} On ${said(today)}. ${7 + base.cfr} cite a CFR section. ${17 + here(app).length} rule versions in all.`,
+          `Rules in force ${12 + base.inForce} On ${said(today)}.`,
         );
         assert.equal(
           await tile(/^Ending soon/),
@@ -297,47 +282,6 @@ test("the policy staff start page lists rules by program with CFR citations firs
         assert.equal(
           await tile(/^Rule changes waiting/),
           "Rule changes waiting 1 Proposed, not yet decided.",
-        );
-
-        // SNAP: ten rules, six cite a CFR section. The five shown are CFR citations in section order (273.2 before 273.10).
-        const snap = panel.getByRole("region", {
-          name: "Test SNAP (10 rules in force, 6 cite a CFR section)",
-        });
-        const shown = await itemsOf(snap);
-        assert.deepEqual(
-          shown.map((l) => [l[0], l[1]]),
-          [
-            ["Verification limit", "7 CFR 273.2(f)"],
-            ["Rule that continues", "7 CFR 273.4"],
-            ["Standard deduction", "7 CFR 273.9(d)(1)"],
-            ["Shelter limit ends soon", LONG_CITATION],
-            ["Income test", "7 CFR 273.10(e)"],
-          ],
-        );
-        assert.equal(
-          shown[0][2],
-          `Federal, ${said(addDays(today, -400))} to no end date`,
-        );
-        assert.equal(
-          shown[3][2],
-          `Federal, ${said(addDays(today, -400))} to ${said(addDays(today, 5))}`,
-        );
-        await snap
-          .getByText("5 more rules not shown.", { exact: true })
-          .waitFor();
-        // The programs follow in order of size, then name.
-        const programs = (
-          await panel.getByRole("heading", { level: 4 }).allInnerTexts()
-        ).filter((h) => h.startsWith("Test "));
-        assert.deepEqual(programs, [
-          "Test SNAP (10 rules in force, 6 cite a CFR section)",
-          "Test CHIP (1 rule in force, 0 cite a CFR section)",
-          "Test Medicaid (1 rule in force, 1 cite a CFR section)",
-        ]);
-        const medicaid = panel.getByRole("region", { name: /^Test Medicaid / });
-        assert.deepEqual(
-          (await itemsOf(medicaid)).map((l) => l[1]),
-          ["42 CFR 435.916(a)(2)"],
         );
 
         // The rule that ends in 5 days is listed, the one that continues and the one that ends in 30 days are not.
@@ -403,9 +347,6 @@ test("the policy staff start page lists rules by program with CFR citations firs
         await step
           .getByRole("button", { name: "Open rules and sources", exact: true })
           .waitFor();
-        const more = page.getByRole("region", { name: "More pages" });
-        await more.getByRole("link", { name: "Rules and sources" }).waitFor();
-        await more.getByRole("link", { name: "How it works" }).waitFor();
         assert.equal(
           await page.evaluate(
             "document.documentElement.scrollWidth <= innerWidth + 1",
@@ -444,9 +385,13 @@ test("the policy staff start page lists rules by program with CFR citations firs
         .innerText(),
       /\n0\n/,
     );
-    await panel
-      .getByText("No rule change is waiting.", { exact: false })
-      .waitFor();
+    assert.equal(
+      await panel
+        .getByRole("region", { name: /^Rule changes waiting/ })
+        .count(),
+      0,
+      "an empty list is left out; the count says 0",
+    );
     await step
       .getByRole("button", { name: "Open rules and sources", exact: true })
       .click();
@@ -495,18 +440,11 @@ test("read-only policy staff in the training agency see the rules and no rule ch
       await page.setViewportSize({ width, height });
       await page.goto(`${BASE_URL}/#/`);
       await page.reload();
-      await page
-        .getByRole("heading", { name: "More pages", exact: true })
-        .waitFor();
       const panel = page.locator("section.workspace-panel", {
         has: page.getByRole("heading", { name: "Rules and sources", level: 2 }),
       });
       await panel
         .locator(".workspace-stat", { hasText: /^Rules in force/ })
-        .waitFor();
-      await panel
-        .getByRole("region", { name: /^Test SNAP \(/ })
-        .getByText("7 CFR 273.2(f)")
         .waitFor();
       assert.equal(await panel.getByText("Rule changes waiting").count(), 0);
       assert.equal(

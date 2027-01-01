@@ -34,6 +34,8 @@ export interface ReviewerTask {
   /** The case deadline, kept distinct from an individual task's due date. */
   caseDue: string;
   dueFrom: "task" | "case";
+  /** For a document: the date on the latest request letter printed for the case, if any, so the page does not ask for a second one. */
+  letterOn?: string | null;
 }
 const ymd = (d: unknown) =>
   (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10);
@@ -75,6 +77,13 @@ export class ReviewerTaskService {
       [this.cfg.agencyId, p.id],
     );
     const byId = new Map(cases.map((c) => [c.id, c]));
+    // A letter counts once it is in a print batch. One that came back undelivered does not.
+    const letters = await q<{ case_id: string; sent_on: Date }>(
+      this.db,
+      "SELECT case_id, max(sent_on) AS sent_on FROM letters WHERE agency_id=$1 AND case_id = ANY($2) AND kind='verification_request' AND status='batched' GROUP BY case_id",
+      [this.cfg.agencyId, cases.map((c) => c.id)],
+    );
+    const letterOn = new Map(letters.map((l) => [l.case_id, ymd(l.sent_on)]));
     const out: ReviewerTask[] = [];
     for (const c of cases) {
       const d = typeof c.data === "string" ? JSON.parse(c.data) : c.data;
@@ -105,6 +114,7 @@ export class ReviewerTaskService {
             status: x.st,
             due: ymd(c.due_date),
             dueFrom: "case",
+            letterOn: letterOn.get(c.id) ?? null,
           });
     }
     const waiting = await q<{

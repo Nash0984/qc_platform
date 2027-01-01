@@ -73,8 +73,8 @@ test("the reviewer can verify and replay the chat calculation, then the supervis
     const page = await login(reviewer);
     const screenshots = "generated-artifacts/reports/verification";
     mkdirSync(screenshots, { recursive: true });
-    const workAreas = page.getByRole("navigation", {
-      name: "Available work areas",
+    const tabs = page.getByRole("navigation", {
+      name: "Cases pages",
       exact: true,
     });
     for (const [width, height] of [
@@ -83,29 +83,15 @@ test("the reviewer can verify and replay the chat calculation, then the supervis
       [390, 844],
     ]) {
       await page.setViewportSize({ width, height });
-      await page.goto(`${BASE_URL}/#/`);
-      await page
-        .getByRole("heading", { name: "More pages", exact: true })
-        .waitFor();
-      if (width === 1280) {
-        await page
-          .getByRole("heading", {
-            name: "Responsibilities configured for your roles",
-            exact: true,
-          })
-          .waitFor();
-        await page
-          .getByText(/FNS Handbook 310/)
-          .first()
-          .waitFor();
-      }
-      const links = workAreas.getByRole("link");
-      const linkCount = await links.count();
-      assert.ok(linkCount > 0, "authorized destinations are visible");
-      for (const link of await links.all()) {
-        assert.ok(await link.isVisible(), "work-area links are not collapsed");
+      await page.goto(`${BASE_URL}/#/cases`);
+      await tabs.waitFor();
+      if (width < 1024) await tabs.getByRole("button").click();
+      const links = await tabs.getByRole("link").all();
+      assert.ok(links.length > 1, "the section shows its pages");
+      for (const link of links) {
+        await link.waitFor();
         const box = await link.boundingBox();
-        assert.ok(box && box.height >= 44, "links meet touch-target height");
+        assert.ok(box && box.height >= 44, "tabs meet touch-target height");
       }
       assert.equal(
         await page.evaluate(
@@ -114,22 +100,19 @@ test("the reviewer can verify and replay the chat calculation, then the supervis
         true,
         `no horizontal overflow at ${width}px`,
       );
-      if (width === 1280 || width === 390) {
-        await page.screenshot({
-          path: `${screenshots}/role-work-areas-${width}.png`,
-        });
-        await workAreas.scrollIntoViewIfNeeded();
-        await page.screenshot({
-          path: `${screenshots}/role-work-areas-links-${width}.png`,
-        });
-      }
+      await page.screenshot({
+        path: `${screenshots}/section-tabs-${width}.png`,
+      });
+      await page.reload();
     }
     await page.setViewportSize({ width: 1280, height: 900 });
-    await workAreas
-      .getByRole("link", { name: "My tasks", exact: true })
-      .click();
+    await page.goto(`${BASE_URL}/#/account`);
     await page
-      .getByRole("heading", { name: "My tasks", exact: true })
+      .getByRole("heading", { name: "Your job duties", exact: true })
+      .waitFor();
+    await page
+      .getByText(/FNS Handbook 310/)
+      .first()
       .waitFor();
     await page.goto(`${BASE_URL}/#/case/${id}`);
     await page

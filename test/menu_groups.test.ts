@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Checks the side-menu grouping: the full registry menu without a short menu, and the main tasks first with "More" holding the rest.
+ * @file Checks the menu sections: every page a role may open is in exactly one section, the side menu stays at six links or fewer, and the role's main tasks come first as tabs.
  * @module menu_groups.test
  * @remarks Data handled: configured role ids, permissions and page keys only.
  * Access: pure configuration test; no database or user records.
@@ -10,14 +10,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadStateConfig } from "../server/config.js";
-import { pagesFor } from "../server/domain/page_registry.js";
+import { MENU_GROUPS, pagesFor } from "../server/domain/page_registry.js";
 import { Policy } from "../server/policy/permissions.js";
 import {
-  MORE_GROUP,
-  OWNER_GROUP,
+  MESSAGES_SECTION,
   activeEntry,
-  blockEntries,
-  menuBlocks,
+  menuSections,
   type MenuPage,
 } from "../portal/lib/menu_groups.js";
 
@@ -35,166 +33,97 @@ function pagesOf(roleId: string): MenuPage[] {
   return pagesFor(permissions, { callCenter: true });
 }
 
-const keys = (pages: readonly MenuPage[]) =>
-  pages.filter((p) => p.group).map((p) => p.key);
-const listed = (pages: readonly MenuPage[]) => keys(pages);
-const allKeys = (blocks: ReturnType<typeof menuBlocks>) =>
-  blocks.flatMap((b) => blockEntries(b).map((e) => e.key));
-
-test("without a short menu the menu is the registry groups, as before", () => {
-  const pages = pagesOf("qc_supervisor");
-  const blocks = menuBlocks({ pages, menu: null, counts: {} });
-  assert.deepEqual(
-    blocks.map((b) => b.group),
-    [...new Set(pages.filter((p) => p.group).map((p) => p.group))],
-  );
-  assert.ok(blocks.every((b) => b.subgroups === undefined));
-  assert.deepEqual(allKeys(blocks).sort(), listed(pages).sort());
-  assert.equal(blocks[0].items[0].key, "", "Home stays first");
-});
-
-test("the role main tasks come first, in order, after Home, with no heading", () => {
-  const pages = pagesOf("qc_supervisor");
-  const main = ["review", "cases", "board"];
-  const blocks = menuBlocks({
-    pages,
-    menu: { start: "manager", main },
-    counts: { open: 4, review: 2 },
+const humanRoles = Object.keys(cfg.roles).filter(
+  (id) => cfg.roles[id].kind === "human",
+);
+const sectionsOf = (roleId: string, counts: Record<string, number> = {}) =>
+  menuSections({
+    pages: pagesOf(roleId),
+    menu: cfg.roles[roleId].menu ?? null,
+    counts,
   });
-  assert.equal(blocks[0].group, null);
-  assert.deepEqual(
-    blocks[0].items.map((e) => e.key),
-    ["", ...main],
-  );
-  assert.equal(blocks[0].items.find((e) => e.key === "cases")?.badge, 4);
-  assert.equal(blocks[0].items.find((e) => e.key === "review")?.badge, 2);
-});
 
-test("unknown keys, hidden pages and repeats in main are ignored", () => {
-  const pages = pagesOf("qc_reviewer");
-  assert.ok(!keys(pages).includes("accounts"));
-  const blocks = menuBlocks({
-    pages,
-    menu: {
-      start: "reviewer",
-      main: ["no-such-page", "accounts", "cases", "cases", "case"],
-    },
-    counts: {},
-  });
-  assert.deepEqual(
-    blocks[0].items.map((e) => e.key),
-    ["", "cases"],
-  );
-  assert.deepEqual(allKeys(blocks).sort(), listed(pages).sort());
-});
-
-test("every page the user may open appears exactly once, and More holds the rest", () => {
-  for (const roleId of Object.keys(cfg.roles)) {
-    if (cfg.roles[roleId].kind !== "human") continue;
-    const pages = pagesOf(roleId);
-    const main = keys(pages)
-      .filter((k) => k)
-      .slice(0, 3);
-    for (const softwareOwner of [false, true]) {
-      const blocks = menuBlocks({
-        pages,
-        menu: { start: "reviewer", main },
-        softwareOwner,
-        counts: {},
-      });
-      const shown = allKeys(blocks);
-      assert.equal(new Set(shown).size, shown.length, `${roleId} no repeats`);
-      assert.deepEqual(
-        shown.sort(),
-        listed(pages).sort(),
-        `${roleId} owner=${softwareOwner} shows every page`,
-      );
-      const more = blocks.find((b) => b.group === MORE_GROUP);
-      const rest = (more?.subgroups ?? []).flatMap((s) =>
-        s.items.map((i) => i.key),
-      );
-      for (const k of main) assert.ok(!rest.includes(k), `${k} is a main task`);
-      if (more) assert.equal(blocks.at(-1), more, "More is last");
-      for (const sub of more?.subgroups ?? [])
-        assert.ok(
-          sub.items.every((i) => i.group === sub.group),
-          "More sub-headings are the registry groups",
-        );
-    }
+test("every page a role may open is in exactly one section, for every role", () => {
+  for (const roleId of humanRoles) {
+    const shown = sectionsOf(roleId).flatMap((s) => s.items.map((i) => i.key));
+    const allowed = pagesOf(roleId)
+      .filter((p) => p.group)
+      .map((p) => p.key);
+    assert.equal(new Set(shown).size, shown.length, `${roleId} no repeats`);
+    assert.deepEqual(shown.toSorted(), allowed.toSorted(), roleId);
   }
 });
 
-test("More keeps the registry order of its sub-headings", () => {
-  const pages = pagesOf("qc_director");
-  const blocks = menuBlocks({
-    pages,
-    menu: { start: "director", main: ["reports"] },
-    counts: {},
-  });
-  const more = blocks.find((b) => b.group === MORE_GROUP);
-  assert.ok(more);
-  assert.deepEqual(
-    more.subgroups?.map((s) => s.group),
-    [...new Set(more.subgroups?.map((s) => s.group))],
-  );
-  assert.deepEqual(more.items, []);
-});
-
-test("software-owner pages stay in Owner workspace, even when named in main", () => {
-  const pages = pagesOf("system_admin");
-  const owner = ["accounts", "audit", "ops"].filter((k) =>
-    keys(pages).includes(k),
-  );
-  assert.ok(owner.length > 0);
-  const blocks = menuBlocks({
-    pages,
-    menu: { start: "manager", main: ["accounts", "cases"] },
-    softwareOwner: true,
-    counts: {},
-  });
-  const ownerBlock = blocks.find((b) => b.group === OWNER_GROUP);
-  assert.ok(ownerBlock);
-  for (const k of owner)
-    assert.ok(
-      ownerBlock.items.some((i) => i.key === k),
-      `${k} in Owner workspace`,
+test("the side menu has at most six links, in the registry order, starting with Home", () => {
+  for (const roleId of humanRoles) {
+    const names = sectionsOf(roleId).map((s) => s.name);
+    const side = names.filter((n) => n !== MESSAGES_SECTION);
+    assert.ok(side.length <= 6, `${roleId}: ${side.join(", ")}`);
+    assert.equal(side[0], "Home", roleId);
+    assert.deepEqual(
+      names,
+      MENU_GROUPS.filter((g) => names.includes(g)),
+      `${roleId} order`,
     );
-  assert.ok(!blocks[0].items.some((i) => i.key === "accounts"));
-  const plain = menuBlocks({
-    pages,
-    menu: { start: "manager", main: ["accounts"] },
-    softwareOwner: false,
-    counts: {},
-  });
-  assert.ok(plain[0].items.some((i) => i.key === "accounts"));
-  assert.ok(!plain.some((b) => b.group === OWNER_GROUP));
+  }
 });
 
-test("a page inside More is the active entry of the More block", () => {
-  const pages = pagesOf("qc_supervisor");
-  const blocks = menuBlocks({
-    pages,
-    menu: { start: "manager", main: ["review"] },
-    counts: {},
-  });
-  const inMore = blocks
-    .find((b) => b.group === MORE_GROUP)
-    ?.subgroups?.flatMap((s) => s.items)[0];
-  assert.ok(inMore);
-  const found = activeEntry(blocks, inMore.to);
-  assert.equal(found?.block.group, MORE_GROUP);
-  assert.equal(found?.entry.group, inMore.group);
-  assert.equal(activeEntry(blocks, "/review")?.block.group, null);
-  assert.equal(activeEntry(blocks, "/")?.entry.key, "");
-  assert.equal(activeEntry(blocks, "/no-such-page"), undefined);
+test("a role's main tasks come first in their section, and the section opens on the first one", () => {
+  const results = sectionsOf("qc_director").find((s) => s.name === "Results");
+  assert.ok(results);
+  const main = cfg.roles.qc_director.menu!.main.filter((k) =>
+    results.items.some((i) => i.key === k),
+  );
+  assert.ok(main.length > 1);
+  assert.deepEqual(
+    results.items.slice(0, main.length).map((i) => i.key),
+    main,
+  );
+  assert.equal(results.to, `/${main[0]}`);
 });
 
-test("a case page keeps Cases active", () => {
+test("Cases opens the case list for every role that can read cases", () => {
+  for (const roleId of humanRoles) {
+    const cases = sectionsOf(roleId).find((s) => s.name === "Cases");
+    if (cases?.items.some((i) => i.key === "cases"))
+      assert.equal(cases.to, "/cases", roleId);
+  }
+});
+
+test("unknown and hidden keys in main add nothing", () => {
   const pages = pagesOf("qc_reviewer");
-  const blocks = menuBlocks({
-    pages,
-    menu: { start: "reviewer", main: ["cases"] },
-    counts: {},
+  assert.ok(!pages.some((p) => p.key === "accounts"));
+  const keysWith = (main: string[]) =>
+    menuSections({ pages, menu: { start: "reviewer", main }, counts: {} })
+      .flatMap((s) => s.items.map((i) => i.key))
+      .toSorted();
+  assert.deepEqual(keysWith(["no-such-page", "accounts"]), keysWith([]));
+});
+
+test("a section shows the count its name explains, and no other", () => {
+  const sections = sectionsOf("qc_supervisor", {
+    open: 4,
+    review: 2,
+    unread: 3,
+    late: 1,
   });
-  assert.equal(activeEntry(blocks, "/case/abc")?.entry.key, "cases");
+  const badge = (name: string) => sections.find((s) => s.name === name)?.badge;
+  assert.equal(badge("Cases"), 4);
+  assert.equal(badge("Quality checks"), 2);
+  assert.equal(badge(MESSAGES_SECTION), 3);
+  assert.equal(badge("Results"), undefined, "late cases show on their own tab");
+  assert.equal(
+    sections.flatMap((s) => s.items).find((i) => i.key === "timeliness")?.badge,
+    1,
+  );
+});
+
+test("the open page, and a page inside it, marks its section and tab", () => {
+  const sections = sectionsOf("qc_reviewer");
+  assert.equal(activeEntry(sections, "/")?.entry.key, "");
+  assert.equal(activeEntry(sections, "/letters")?.section.name, "Cases");
+  const inCase = activeEntry(sections, "/case/abc");
+  assert.equal(inCase?.section.name, "Cases");
+  assert.equal(inCase?.entry.key, "cases");
+  assert.equal(activeEntry(sections, "/no-such-page"), undefined);
 });

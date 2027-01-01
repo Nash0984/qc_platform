@@ -40,6 +40,7 @@ import {
   UPLOAD_STATUS,
 } from "../portal/lib/status_labels.js";
 import {
+  ENTER_ACTIVE_CASES,
   nextStep,
   type NextStepData,
   type NextStepEnv,
@@ -613,6 +614,22 @@ test("next step asks the approver to approve a Federal upload file that waits", 
     nextStep({ ...none, uploadWaiting: 1 }, stepEnv(["transmit:approve"]))
       ?.text,
     "1 Federal upload file is waiting for approval",
+  );
+});
+
+test("a missing active case count comes before the QA reviews, only for a person who can enter it", () => {
+  const data = { ...none, countsMissing: ["November 2026"] };
+  const lead = (permissions: string[]) => ({
+    ...stepEnv(permissions),
+    isQaLead: true,
+  });
+  const step = nextStep(data, lead(["sample:manage"]));
+  assert.equal(step?.to, ENTER_ACTIVE_CASES);
+  assert.match(step?.text ?? "", /November 2026$/);
+  assert.equal(nextStep(data, lead([]))?.to, "/qa-reviews");
+  assert.equal(
+    nextStep({ ...none, countsMissing: [] }, lead(["sample:manage"]))?.to,
+    "/qa-reviews",
   );
 });
 

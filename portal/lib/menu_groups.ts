@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Builds the side menu from the pages the server lists for the signed-in user: the registry groups, or the role's main tasks first with every other page under "More".
+ * @file Builds the menu sections from the pages the server lists for the signed-in user: one side-menu link per section, with the section's pages as its tabs.
  * @module lib/menu_groups
  * @see docs/ROLE_MODEL.md
  * @remarks
@@ -15,7 +15,7 @@ export interface MenuPage {
   group?: string;
 }
 
-/** The role's short menu as /api/auth/me sends it. */
+/** The role's main tasks as /api/auth/me sends them. */
 export interface MenuSetting {
   start: string;
   main: readonly string[];
@@ -25,35 +25,23 @@ export interface MenuEntry {
   key: string;
   to: string;
   label: string;
-  /** The group the entry belongs to in the page registry, or "Owner workspace". The breadcrumb shows it. */
-  group: string;
   badge?: number;
 }
 
-export interface MenuBlock {
-  /** Heading of the block; null for the main tasks, which have none. */
-  group: string | null;
+export interface MenuSection {
+  /** The section name from the page registry. */
+  name: string;
+  /** Address the section link opens: its first tab. */
+  to: string;
+  /** The section's pages, in tab order: the role's main tasks, then the registry order. */
   items: MenuEntry[];
-  /** Only "More": the registry groups, as sub-headings. */
-  subgroups?: { group: string; items: MenuEntry[] }[];
+  badge?: number;
 }
 
-/** Title of the block that holds every page that is not a main task. */
-export const MORE_GROUP = "More";
-/** Title of the block for software-owner pages. */
-export const OWNER_GROUP = "Owner workspace";
+/** The section linked from the top bar. Every other section is a side-menu link. */
+export const MESSAGES_SECTION = "Messages";
 
-const OWNER_PAGES = new Set([
-  "accounts",
-  "audit",
-  "access",
-  "security-notices",
-  "access-reviews",
-  "emergency",
-  "ops",
-]);
-
-/** Menu badge counts by page key. */
+/** Badge counts by page key. */
 const badgeFor = (
   key: string,
   counts: Record<string, number>,
@@ -67,6 +55,9 @@ const badgeFor = (
     }) as Record<string, number | undefined>
   )[key];
 
+/** The pages whose count also shows on the section link, because the section name alone says what is counted. */
+const SECTION_BADGE_PAGES = new Set(["cases", "review", "notifications"]);
+
 /** True when the route is the page `to`, or a page inside it. */
 export const isActivePath = (to: string, route: string): boolean =>
   to === "/"
@@ -76,90 +67,50 @@ export const isActivePath = (to: string, route: string): boolean =>
       (to === "/cases" && route.startsWith("/case/"));
 
 /**
- * The menu: the pages the server says this user may open.
- * Without `menu` the pages are grouped as the server's page registry orders them.
- * With `menu`, Home and the pages named in `menu.main` come first with no heading, in that order; software-owner pages stay in "Owner workspace"; every other page goes into one block, "More", under its registry group.
+ * The menu sections, in the order the server lists the pages.
+ * Each page is in exactly one section. The pages named in `menu.main` come first in their section, in that order, so a section opens on the role's own main task.
  */
-export function menuBlocks(input: {
+export function menuSections(input: {
   pages: readonly MenuPage[];
   menu?: MenuSetting | null;
-  softwareOwner?: boolean;
   counts: Record<string, number>;
-}): MenuBlock[] {
-  const { pages, menu, counts } = input;
-  const entries: { entry: MenuEntry; owner: boolean }[] = [];
-  for (const p of pages) {
-    if (!p.group) continue;
-    const owner = input.softwareOwner === true && OWNER_PAGES.has(p.key);
-    entries.push({
-      owner,
-      entry: {
-        key: p.key,
-        to: "/" + p.key,
-        label: p.key === "manual" ? "Living policy manual" : p.label,
-        group: owner ? OWNER_GROUP : p.group,
-        badge: badgeFor(p.key, counts),
-      },
+}): MenuSection[] {
+  const main = input.menu?.main ?? [];
+  const rank = (key: string) => {
+    const at = main.indexOf(key);
+    return at < 0 ? main.length : at;
+  };
+  const byName = new Map<string, MenuEntry[]>();
+  for (const page of input.pages) {
+    if (!page.group) continue;
+    const items = byName.get(page.group) ?? [];
+    byName.set(page.group, items);
+    items.push({
+      key: page.key,
+      to: "/" + page.key,
+      label: page.label,
+      badge: badgeFor(page.key, input.counts),
     });
   }
-
-  const add = (blocks: MenuBlock[], entry: MenuEntry) => {
-    let b = blocks.find((x) => x.group === entry.group);
-    if (!b) blocks.push((b = { group: entry.group, items: [] }));
-    b.items.push(entry);
-  };
-
-  if (!menu) {
-    const out: MenuBlock[] = [];
-    for (const { entry } of entries) add(out, entry);
-    return out;
-  }
-
-  const taken = new Set<string>();
-  const main: MenuEntry[] = [];
-  const home = entries.find((e) => e.entry.key === "" && !e.owner);
-  if (home) {
-    main.push(home.entry);
-    taken.add("");
-  }
-  for (const key of menu.main) {
-    const found = entries.find((e) => e.entry.key === key && !e.owner);
-    if (!found || taken.has(key)) continue;
-    taken.add(key);
-    main.push(found.entry);
-  }
-
-  const owner: MenuBlock[] = [];
-  const more: MenuBlock = { group: MORE_GROUP, items: [], subgroups: [] };
-  for (const { entry, owner: isOwnerPage } of entries) {
-    if (isOwnerPage) add(owner, entry);
-    else if (!taken.has(entry.key)) {
-      let sub = more.subgroups!.find((s) => s.group === entry.group);
-      if (!sub) more.subgroups!.push((sub = { group: entry.group, items: [] }));
-      sub.items.push(entry);
-    }
-  }
-  return [
-    ...(main.length ? [{ group: null, items: main }] : []),
-    ...owner,
-    ...(more.subgroups!.length ? [more] : []),
-  ];
+  return [...byName].map(([name, entries]) => {
+    const items = entries.toSorted((a, b) => rank(a.key) - rank(b.key));
+    return {
+      name,
+      to: items[0].to,
+      items,
+      badge: items.find((i) => SECTION_BADGE_PAGES.has(i.key))?.badge,
+    };
+  });
 }
 
-/** Every entry of a block, in the order the menu shows them. */
-export const blockEntries = (block: MenuBlock): MenuEntry[] => [
-  ...block.items,
-  ...(block.subgroups ?? []).flatMap((s) => s.items),
-];
-
-/** The first menu entry that is, or contains, the route, and the block that holds it. */
+/** The page that is, or contains, the route, and its section. */
 export function activeEntry(
-  blocks: readonly MenuBlock[],
+  sections: readonly MenuSection[],
   route: string,
-): { block: MenuBlock; entry: MenuEntry } | undefined {
-  for (const block of blocks) {
-    const entry = blockEntries(block).find((e) => isActivePath(e.to, route));
-    if (entry) return { block, entry };
+): { section: MenuSection; entry: MenuEntry } | undefined {
+  for (const section of sections) {
+    const entry = section.items.find((e) => isActivePath(e.to, route));
+    if (entry) return { section, entry };
   }
   return undefined;
 }

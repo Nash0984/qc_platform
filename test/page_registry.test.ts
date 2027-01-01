@@ -52,63 +52,75 @@ test("menu groups are known and every rule names at least one ability or is open
   }
 });
 
-test("navigation groups follow the work users are trying to complete", () => {
-  const groupFor = (key: string) => PAGES.find((p) => p.key === key)?.group;
-  assert.deepEqual(MENU_GROUPS, [
-    "My queue",
-    "Casework",
-    "Quality control",
-    "Performance and improvement",
-    "Policy and guidance",
-    "Administration",
-  ]);
-  for (const key of ["", "my-tasks", "alerts", "notifications"])
-    assert.equal(groupFor(key), "My queue", key || "Home");
-  for (const key of [
-    "cases",
-    "board",
-    "pre-approval",
-    "review",
-    "letters",
-    "hearings",
-    "language-access",
-    "transmittal",
-    "disputes",
-  ])
-    assert.equal(groupFor(key), "Casework", key);
-  for (const key of [
-    "qa-reviews",
-    "qa-follow-up",
-    "document-checks",
-    "qa-audits",
-    "assurance",
-    "qa-flagged",
-    "qc",
-    "timeliness",
-    "payment-error-rate",
-    "results",
-  ])
-    assert.equal(groupFor(key), "Quality control", key);
-  for (const key of [
-    "corrective-actions",
-    "my-findings",
-    "reports",
-    "unit-workload",
-  ])
-    assert.equal(groupFor(key), "Performance and improvement", key);
-  for (const key of ["manual", "training", "rules", "how-it-works"])
-    assert.equal(groupFor(key), "Policy and guidance", key);
+test("each section holds the pages for one kind of work, in tab order", () => {
+  const sections = Object.fromEntries(
+    MENU_GROUPS.map((g) => [
+      g,
+      PAGES.filter((p) => p.group === g).map((p) => p.key),
+    ]),
+  );
+  assert.deepEqual(sections, {
+    Home: [""],
+    Cases: [
+      "cases",
+      "my-tasks",
+      "board",
+      "letters",
+      "hearings",
+      "language-access",
+      "calls",
+      "mailroom",
+      "disputes",
+    ],
+    "Quality checks": [
+      "pre-approval",
+      "review",
+      "qa-reviews",
+      "qa-follow-up",
+      "document-checks",
+      "qa-audits",
+      "assurance",
+      "qa-flagged",
+      "second-look",
+    ],
+    Results: [
+      "payment-error-rate",
+      "results",
+      "qc",
+      "timeliness",
+      "transmittal",
+      "corrective-actions",
+      "my-findings",
+      "reports",
+      "unit-workload",
+    ],
+    Policy: ["manual", "training", "rules", "how-it-works"],
+    Settings: [
+      "configuration",
+      "accounts",
+      "staff",
+      "audit",
+      "eligibility-system",
+      "ai-governance",
+      "access",
+      "security-notices",
+      "access-reviews",
+      "emergency",
+      "ops",
+    ],
+    Messages: ["notifications", "alerts"],
+  });
 });
 
 test("a user sees only the pages their abilities unlock, and the calls page also needs its switch", () => {
   const none = pagesFor([], { callCenter: true }).map((p) => p.key);
   assert.deepEqual(none, [
     "",
-    "notifications",
     "training",
     "rules",
     "how-it-works",
     "configuration",
+    "notifications",
     "account",
   ]);
   assert.ok(
