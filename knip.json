@@ -20,7 +20,6 @@
     "shfmt",
     "reuse",
     "openssl",
-    "mkfifo",
     "nix",
     "tesseract",
     "ffmpeg",
