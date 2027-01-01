@@ -34,7 +34,7 @@ export interface Db extends Queryable {
 }
 
 /** The schema files, in order. Before launch the first file is the whole schema and is edited in place; every database is then rebuilt from it. After launch, changes go in new numbered files and an applied file is never edited. */
-const MIGRATIONS = [
+export const MIGRATIONS = [
   "schema.sql",
   "001_software_owner_review.sql",
   "002_clerk_identity.sql",

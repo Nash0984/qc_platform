@@ -2,16 +2,24 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Proves that each schema file runs once and is recorded with its checksum, that a database whose recorded checksum differs from the current file refuses to start with a plain message, that a row recorded before checksums existed is filled in, and that a production start only checks the recorded checksums and changes nothing.
+ * @file Proves that each schema file runs once and is recorded with its checksum, that every deployed migration file matches its pinned SHA-256 checksum, that no already-merged migration file differs from origin/main, that a database whose recorded checksum differs from the current file refuses to start with a plain message, that a row recorded before checksums existed is filled in, and that a production start only checks the recorded checksums and changes nothing.
  * @module db.migrations.test
  * @see docs/DATABASE.md
  * @remarks
  * Data handled: none - an empty embedded database in a temporary folder that the test deletes.
  * Access: none - pure computation on a throwaway database.
  */
+import { execFileSync, spawnSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -20,6 +28,7 @@ import {
   assertProductionPgTls,
   openLocalDb,
   openPgDb,
+  MIGRATIONS,
   migrationChecksum,
   checkMigrationsCurrent,
   MigrationChangedError,
@@ -545,3 +554,210 @@ test("every foreign key constraint in public schema has a valid leading index", 
       await db.close();
     }
   }));
+
+// SHA-256 checksums for all 47 migration files deployed to production as of e4c6048 (including both 009_* files).
+const DEPLOYED_MIGRATION_CHECKSUMS: Readonly<Record<string, string>> = {
+  "schema.sql":
+    "026cc6d32927a38707b5b3f84028928128b0a4f4527312bf42bcb254380566c1",
+  "001_software_owner_review.sql":
+    "438c438c1ad9555d788cf18bc738352a2f5a5a1ba34f0d7259cfc7a9074dee6d",
+  "002_clerk_identity.sql":
+    "9452551ad00a795d05f563eb6a04e71abb83a5bfe9d0365512902a79cf5974e2",
+  "003_software_owner_role_grants.sql":
+    "bbb3de647879e08076a677601ae7ca64ed6ec63e5e8df46779a00d91c9e6e75e",
+  "004_second_look_training_runs.sql":
+    "d1570e2d0502df72c6d8aa8513bf674106ae14eb5dda6e19721c5d86f1a31d92",
+  "005_second_look_training_fingerprints.sql":
+    "1b1310eff6040fc1de18c11aa0f29879a735323e05661c5cb4af17599469719b",
+  "006_retire_unapproved_medicaid_example.sql":
+    "2bc172fb5f68c867510c608fbd35f090950f292dc0f87e05aec6ea1c5e2c1542",
+  "007_snap_payment_correction.sql":
+    "1bf248669590d7a3c57f6b6411d1f553c0c8c087eed03feb5e8db868632d7836",
+  "008_fns245_reporting.sql":
+    "085624ed8747b0a200410088791b4425dc4aac75a137856be459fadd85e42468",
+  "009_benefits_mailroom.sql":
+    "ed93ec4082ce2344feef612047590a353978f86ea1fefce93917d77e16759077",
+  "009_case_evidence_review.sql":
+    "a695829d5f24444c0a934cea24e2066a2b62859d0516c7c8f0d5cb9d089cf0ff",
+  "010_mailroom_neural_reading.sql":
+    "57a6ba04986f0b253d68ca359483f56c3cc0dec56ecdd2fe542adb5d834fe97f",
+  "011_mailroom_filing_corrections.sql":
+    "c57150965ac327f0f5a7c04250438d1de9431ac3dbd888af30eb809a2c21796d",
+  "012_case_eligibility_advice.sql":
+    "9e2d6f4b2683bab764b0ed7c7eefa1977f2e3cc87f51f688ba18c21daa9ae1f6",
+  "013_notification_delivery_audit.sql":
+    "cf0d957ca5509b2f899c351bdc7136a5022b1d4812e0dc2ddc2811f2b85b6454",
+  "014_agency_design_system.sql":
+    "90493d6dd6d40fbf7898abffb6e8e9cd0d40a844ff5308ae1f96319cbc2c296f",
+  "015_shared_database_tenant_isolation.sql":
+    "2ecdccb5760202c6f73f6f4fdc3bc156936620626fc1ac08992b62330b89931c",
+  "016_white_label_agency_settings.sql":
+    "8ce586b5104ab548c242efaa7331286067fce61439325a0e488c0b9aa0c2b6de",
+  "017_document_scan_lifecycle.sql":
+    "68b56c4f8593465ab4579b65b0fa1e01004313ab2269514ae67f4b6f2d2fa5ed",
+  "018_white_label_return_address.sql":
+    "be90ec5183d171c879d99cac65888a9b96776d07e482e21cdc75afe8879c2325",
+  "019_public_glossary_versions.sql":
+    "495a80517a18f1128866ac534495e6e322757563587460764ac5b8152258d5b0",
+  "020_remove_legacy_rule_import_metadata.sql":
+    "058df9fc5bb7fd61c69909d6185e96eec7b5252655dbf7952ecc294144cf2d56",
+  "021_public_glossary_tenant_isolation.sql":
+    "795edadd799d149eaa52abc757cb0ede32a62e7da56ee9cf878bef8b81260f1c",
+  "022_transmittal_review_reservations.sql":
+    "a89dfa2b7cf0853743553330fb14c356ff3f6cc63e9ed5820308d919d131fae1",
+  "023_regional_record_requests.sql":
+    "afe85a6c8a1c6d4a9385f42a8712441d9c7034281343143b61406ea76880f81d",
+  "024_second_party_review.sql":
+    "c61eb1753285750d56ef452cd341a290fe08df03645c9099e18556bf34d8022a",
+  "025_sample_data_reset.sql":
+    "029f1d3f7d0ab92e9b4f923c1b2d6b9bad8986055a17d08bb0219278fa252cd5",
+  "026_remove_sample_data_reset.sql":
+    "915699fb9ca980d15f3175b01b2febc82509171baff576a4ce80b53d36e0ded7",
+  "027_predictive_model_scopes.sql":
+    "b5f44d2c291f5dbe440a17e4945a15be330c1f4e7646aae7a6f2ef8d311467c2",
+  "028_predictive_publication_failures.sql":
+    "3fd303489355b31dafcbfae47aeb37fc4e0b42dbd0a9c3e09a4b7f6cf2d34da5",
+  "029_ai_governance_workspace.sql":
+    "aec56bf3614866b4c1b0618cde3053e7499113cf7c1bfc08a91685767352798a",
+  "030_ai_governance_alerts.sql":
+    "36a5bb1ade9bcd7e418149098b663430c987fc61dd90541695f032a690677ddf",
+  "031_remove_clerk_identity.sql":
+    "76c3cb5eb9efb4432bf5c52ded2e7ede91b6d6e3b6c663a9b7aa89f110e86c7f",
+  "032_visitor_practice.sql":
+    "f73ddd7fa0f75662035ac261dbcb0def2e4c9845d8a54c4cf524978cb44ff7bd",
+  "033_pilot_impact_studies.sql":
+    "226f7a74936782a5e23dfb24c8c6fa821e0df1e64e428ea80f3caf5fd09c24c3",
+  "034_pilot_impact_assignment_attestations.sql":
+    "c6e732fc68738b50528a1f6fb2d462f02759b37e15e0607a893f0a4f256a0c25",
+  "035_break_glass_one_open_request.sql":
+    "2333363a3e2b5cc6c18bcf674622d0edc36dbf4c9f240000fd941e37c0669f08",
+  "036_sign_in_failure_window.sql":
+    "708cd25a8f95fe78b24c222a237a3a82d24d49150b93431f3e60893bc410ab86",
+  "037_benefit_amounts_in_cents.sql":
+    "4058c1529a2cce077f5b6bce1d4c6b66848f9bfe0aa12d98af42235e9752d84e",
+  "038_background_job_leases.sql":
+    "e2e0fa71d4e9699266ef9e62025597f6141ec9d40107855dbba3c388e0812449",
+  "039_audit_hash_algorithm.sql":
+    "a6ec2b411c7be5cf0fc6f64363f414b3cfc2a643a5f676928061479b446a8cfb",
+  "040_practice_password_reset.sql":
+    "8b189c1b1829905c678ec8fd0874eca936f42d4665e24bfd32717e83d007c22c",
+  "041_practice_sandbox.sql":
+    "ae711b0a57ee70eb449b3f72e87ef1b77c478236b4987dbaac16d20949aa6138",
+  "042_practice_sandbox_epoch.sql":
+    "e295021ee940e923599f3fee0a6616d43ba685aa3a2c220c78572e644c876fd1",
+  "043_password_minimum_length.sql":
+    "5ede155c4eb5a0211dcd229e8c039af4695d163019da120662da9273e37d8b5f",
+  "044_foreign_key_indexes.sql":
+    "d547457117e84c5d70b6fc29349116c4ebfa9e487716bdadb020c26dbc0a16c3",
+  "045_second_look_prediction_scores.sql":
+    "91c369cf6d4b2472b10616860cdce2cb3e0cd152921d2f79996f8cb902bd41e4",
+};
+
+function findChangedMergedMigrations(
+  repoDir: string,
+  baseRef = "refs/remotes/origin/main",
+): string[] | null {
+  const refCheck = spawnSync(
+    "git",
+    ["rev-parse", "--verify", "--quiet", baseRef],
+    { cwd: repoDir },
+  );
+  if (refCheck.status !== 0) return null;
+  const base = execFileSync("git", ["merge-base", "HEAD", baseRef], {
+    cwd: repoDir,
+    encoding: "utf8",
+  }).trim();
+  const files = execFileSync(
+    "git",
+    ["ls-tree", "-r", "-z", "--name-only", base, "--", "server/db"],
+    { cwd: repoDir, encoding: "utf8" },
+  )
+    .split("\0")
+    .filter(
+      (file) =>
+        file === "server/db/schema.sql" ||
+        /^server\/db\/\d+_[^/]+\.sql$/.test(file),
+    );
+  const changed: string[] = [];
+  for (const file of files) {
+    const missing = !existsSync(join(repoDir, file));
+    const differs =
+      !missing &&
+      spawnSync("git", ["diff", "--quiet", base, "--", file], { cwd: repoDir })
+        .status !== 0;
+    if (missing || differs) changed.push(file);
+  }
+  return changed.sort();
+}
+
+test("every deployed migration file matches its recorded production SHA-256 checksum", () => {
+  for (const [file, expected] of Object.entries(DEPLOYED_MIGRATION_CHECKSUMS)) {
+    assert.ok(
+      MIGRATIONS.includes(file),
+      `${file} is missing from MIGRATIONS in server/db/client.ts`,
+    );
+    const actual = migrationChecksum(
+      readFileSync(new URL(`../server/db/${file}`, import.meta.url), "utf8"),
+    );
+    assert.equal(
+      actual,
+      expected,
+      `${file} differs from its deployed SHA-256 checksum; revert the edit and add a new numbered migration instead`,
+    );
+  }
+});
+
+test("no already-merged migration file differs from origin/main", () => {
+  const changed = findChangedMergedMigrations(".");
+  if (changed === null) return;
+  assert.deepEqual(
+    changed,
+    [],
+    "already-merged migration files are immutable; add a new numbered migration instead",
+  );
+});
+
+test("migration immutability check catches modified or deleted merged migrations and allows new ones", () => {
+  const dir = mkdtempSync(join(tmpdir(), "qcp-migrate-"));
+  try {
+    const git = (...args: string[]) =>
+      execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+    const dbDir = join(dir, "server", "db");
+    mkdirSync(dbDir, { recursive: true });
+    writeFileSync(join(dbDir, "schema.sql"), "-- baseline\nSELECT 1;\n");
+    writeFileSync(join(dbDir, "001_init.sql"), "-- init\nSELECT 2;\n");
+
+    git("init", "-b", "main");
+    git("config", "user.name", "Test User");
+    git("config", "user.email", "test@example.test");
+    git("add", ".");
+    git("commit", "-m", "baseline");
+    const head = git("rev-parse", "HEAD").trim();
+    git("update-ref", "refs/remotes/origin/main", head);
+    git("checkout", "-b", "feature");
+
+    assert.deepEqual(findChangedMergedMigrations(dir), []);
+
+    writeFileSync(join(dbDir, "002_next.sql"), "-- next\nSELECT 3;\n");
+    assert.deepEqual(findChangedMergedMigrations(dir), []);
+
+    writeFileSync(join(dbDir, "001_init.sql.metadata.json"), "{}\n");
+    assert.deepEqual(findChangedMergedMigrations(dir), []);
+
+    writeFileSync(
+      join(dbDir, "001_init.sql"),
+      "-- changed comment\nSELECT 2;\n",
+    );
+    assert.deepEqual(findChangedMergedMigrations(dir), [
+      "server/db/001_init.sql",
+    ]);
+
+    writeFileSync(join(dbDir, "001_init.sql"), "-- init\nSELECT 2;\n");
+    rmSync(join(dbDir, "schema.sql"));
+    assert.deepEqual(findChangedMergedMigrations(dir), [
+      "server/db/schema.sql",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
