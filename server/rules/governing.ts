@@ -60,45 +60,50 @@ export function governingProblems(list: unknown): string[] {
     return ["Name at least one governing source"];
   const out: string[] = [];
   const seen = new Set<string>();
-  list.forEach((s, i) => {
+  list.forEach((s: unknown, i) => {
     const at = `Source ${i + 1}`;
-    if (!s || typeof s !== "object") {
+    if (!s || typeof s !== "object" || Array.isArray(s)) {
       out.push(`${at} is not a record`);
       return;
     }
-    for (const f of ["identity", "citation", "documentType"] as const)
-      if (typeof s[f] !== "string" || !s[f].trim())
-        out.push(`${at} needs ${f}`);
-    const id = typeof s.identity === "string" ? s.identity.trim() : "";
+    const rec = s as Record<string, unknown>;
+    for (const f of ["identity", "citation", "documentType"] as const) {
+      const val = rec[f];
+      if (typeof val !== "string" || !val.trim()) out.push(`${at} needs ${f}`);
+    }
+    const id = typeof rec.identity === "string" ? rec.identity.trim() : "";
     if (id) {
       if (seen.has(id)) out.push(`${at} repeats the name "${id}"`);
       seen.add(id);
     }
-    if (!httpsOk(s.url))
+    if (!httpsOk(rec.url))
       out.push(`${at} needs a plain https:// address with no sign-in details`);
-    if (s.readOnline === true) {
+    if (rec.readOnline === true) {
       if (
-        s.sha256 !== undefined &&
-        (typeof s.sha256 !== "string" || !HEX.test(s.sha256))
+        rec.sha256 !== undefined &&
+        (typeof rec.sha256 !== "string" || !HEX.test(rec.sha256))
       )
         out.push(`${at} has a sha256 that is not a valid digest`);
-    } else if (typeof s.sha256 !== "string" || !HEX.test(s.sha256))
+    } else if (typeof rec.sha256 !== "string" || !HEX.test(rec.sha256))
       out.push(
         `${at} needs a sha256 digest of the document, or must be marked as read online with no stored copy`,
       );
     if (
-      typeof s.retrievedAt !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(s.retrievedAt) ||
-      Number.isNaN(Date.parse(s.retrievedAt))
+      typeof rec.retrievedAt !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(rec.retrievedAt) ||
+      Number.isNaN(Date.parse(rec.retrievedAt))
     )
       out.push(`${at} needs the date the document was read (YYYY-MM-DD)`);
-    if (typeof s.reviewedBy !== "string" || !s.reviewedBy.trim())
+    if (typeof rec.reviewedBy !== "string" || !rec.reviewedBy.trim())
       out.push(`${at} needs the name of who reviewed it`);
-    if (!GOVERNING_ROLES.includes(s.role))
+    if (
+      typeof rec.role !== "string" ||
+      !(GOVERNING_ROLES as readonly string[]).includes(rec.role)
+    )
       out.push(`${at} needs a role chosen from the list`);
     if (
-      typeof s.roleExplanation !== "string" ||
-      s.roleExplanation.trim().length < 12
+      typeof rec.roleExplanation !== "string" ||
+      rec.roleExplanation.trim().length < 12
     )
       out.push(
         `${at} needs a plain-language reason for its role (at least 12 characters)`,

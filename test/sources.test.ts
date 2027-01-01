@@ -116,3 +116,47 @@ test("a governing source read online needs its address and reviewer but no store
   noUrl[at].url = "http://example.test/x";
   assert.match(governingProblems(noUrl).join(" "), /https/);
 });
+
+test("governingProblems reports invalid entries, duplicates, bad dates, roles, and explanations", () => {
+  const valid = {
+    identity: "7cfr273.9",
+    citation: "7 CFR 273.9",
+    documentType: "regulation",
+    url: "https://example.test/reg",
+    readOnline: true,
+    retrievedAt: "2026-10-01",
+    reviewedBy: "Reviewer",
+    role: "establishes_requirement",
+    roleExplanation: "Sets the core eligibility rule.",
+  };
+  assert.deepEqual(governingProblems([]), [
+    "Name at least one governing source",
+  ]);
+  const probs = governingProblems([
+    null,
+    [],
+    { ...valid, identity: " ", citation: "", documentType: 123 },
+    { ...valid, sha256: "not-a-digest" },
+    {
+      ...valid,
+      url: "https://user:pass@example.test/x",
+      retrievedAt: "2026-99-99",
+      reviewedBy: "",
+      role: "invalid_role",
+      roleExplanation: "too short",
+    },
+    { ...valid, role: 42 },
+  ]).join(" | ");
+  assert.match(probs, /Source 1 is not a record/);
+  assert.match(probs, /Source 2 is not a record/);
+  assert.match(probs, /needs identity/);
+  assert.match(probs, /needs citation/);
+  assert.match(probs, /needs documentType/);
+  assert.match(probs, /sha256 that is not a valid digest/);
+  assert.match(probs, /repeats the name "7cfr273\.9"/);
+  assert.match(probs, /plain https:\/\//);
+  assert.match(probs, /date the document was read/);
+  assert.match(probs, /name of who reviewed it/);
+  assert.match(probs, /role chosen from the list/);
+  assert.match(probs, /at least 12 characters/);
+});

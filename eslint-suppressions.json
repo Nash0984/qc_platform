@@ -34,26 +34,6 @@
       "count": 3
     }
   },
-  "server/domain/account_watch.ts": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 22
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "server/domain/address_check.ts": {
     "@typescript-eslint/require-await": {
       "count": 1
@@ -261,14 +241,6 @@
       "count": 2
     }
   },
-  "server/domain/reviewer_tasks.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 8
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 17
-    }
-  },
   "server/domain/rule_changes.ts": {
     "@typescript-eslint/no-base-to-string": {
       "count": 1
@@ -430,20 +402,6 @@
   "server/routes/staff.ts": {
     "@typescript-eslint/require-await": {
       "count": 1
-    }
-  },
-  "server/rules/governing.ts": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 20
     }
   },
   "server/rules/inventory_glossary.ts": {
