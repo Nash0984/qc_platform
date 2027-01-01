@@ -9,6 +9,8 @@ Every open work item for qc_platform: defects found outside the file being chang
 
 _Ordered by priority as of 2026-12-12. Tiers run P2 to P7, then unprioritized, then closed. Duplicates were merged in the same pass. Each open entry names the section it came from._
 
+- [P4] 2027-01-01: no check at merge time catches a changed byte in a migration file already run in production, only the deploy itself. `#364` edited the SPDX license line in every already-deployed `server/db/*.sql` file and `schema.sql`. Three deploys (`#364`, `#366`, `#365`) then refused to start (`MigrationChangedError`) until this was found and reverted. Consider a CI step that diffs `server/db/schema.sql` and each numbered file already merged to `main` against the last successfully deployed commit, and fails when one differs with no new migration number added.
+
 ## P2: SNAP QC complete (46)
 
 - [P2] 2026-12-26, due 2027-01-25: the exclusion records now end on 2027-04-02. Left: (1) the two older `snap.qc.obbb_*` records are unpinned: rules jawn 03049cd has both with the same values and quotes, but `npm run rules:jawn:pin` at that commit moves the whole lock, drops 45 pinned state gross-income records and changes 9 others, so that repin needs its own review; (2) loaded into Railway `qc-platform-production` on 2026-12-27 via `npm run deploy:predeploy`; (3) agencies correct fiscal year 2026 cases by 2027-01-25; (4) USDA appealed the 2026-09-17 order (9th Cir. 26-8026); if it is overturned, the end date has to change back.

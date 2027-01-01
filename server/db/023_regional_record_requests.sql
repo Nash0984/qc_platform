@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 --
 -- @file Adds the record of requests from the FNS Regional Office for case records (7 CFR 275.21(b)(3)), with the date received, the due date and the answer, and adds the alert trigger that watches them.
 -- @module db/023_regional_record_requests

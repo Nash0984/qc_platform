@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 -- @file Lets the database refuse a second open break-glass request for one agency, so two requests sent at the same moment cannot both be saved.
 -- @module db/035_break_glass_one_open_request
 -- @remarks Data handled: break-glass request status only; no personal data is added.

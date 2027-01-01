@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 
 -- @file Version-bound confirmation of eligibility facts and replay evidence for a human QC clearance.
 -- @module db/012_case_eligibility_advice

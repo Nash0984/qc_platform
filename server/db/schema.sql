@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 
 -- @file Creates the whole database schema in one file: users, sign-in and requests for privileged roles, the hash-chained audit log, cases and their results, rules and rule changes, notifications and letters, alerts, documents, sampling, identity, the second-look list, eligibility-system extracts, policy text sections for meaning-based search, and operations records. Every statement is safe to run again.
 -- @module db/schema

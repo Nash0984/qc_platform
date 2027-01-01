@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceSha256": "a1be769a5d49d50e8d35b7979f18bd983f83ca1bcc21dffa8ab27b9a54a7f2dc",
+  "sourceSha256": "2ecdccb5760202c6f73f6f4fdc3bc156936620626fc1ac08992b62330b89931c",
   "description": "Turns on row-level security for every public table with an agency_id column, so each login sees only its own agency's rows.",
   "module": "db/015_shared_database_tenant_isolation",
   "dataHandled": "No new data. Limits access to existing agency rows, which can include personal data of applicants and staff.",
