@@ -98,6 +98,11 @@ step() { # name, seconds, command...
       # The block ends at "..." indented 2 more than its "not ok" line; an assert diff can hold a bare "..." of its own.
       awk '/^ *not ok/ && !/# (TODO|SKIP)/ { show = 1; match($0, /^ */); end = substr($0, 1, RLENGTH) "  ..." } show { print } show && $0 == end { show = 0 }' "$OUT/$name.log"
     fi
+    # A file that fails outside a test reports only "test failed". Node prints what it wrote, stack included, as "# " comment lines.
+    if grep -qF "error: 'test failed'" "$OUT/$name.log"; then
+      echo "-- messages written while the tests ran:"
+      grep -E '^ *# ' "$OUT/$name.log" | grep -vE '^ *# (Subtest:|(tests|suites|pass|fail|cancelled|skipped|todo|duration_ms) [0-9])'
+    fi
     echo "-- last lines:"
     tail -n 25 "$OUT/$name.log"
     exit 1

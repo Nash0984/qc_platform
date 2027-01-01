@@ -19,8 +19,9 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels the older run. Each commit on main has its own group, so its run finishes.
 concurrency:
-  group: verify-${{ github.ref }}
+  group: verify-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
