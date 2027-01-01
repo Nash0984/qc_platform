@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 -- @file Adds one-time email recovery challenges for practice-account passwords.
 -- @module db/040_practice_password_reset
 -- @remarks Data handled: keyed email identifiers, user references and hashed reset tokens; no plaintext email is added.

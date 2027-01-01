@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceSha256": "a38244197be17d262adaec8beb37881e7146aae19da9279a98f86c012ceac9ff",
+  "sourceSha256": "8ce586b5104ab548c242efaa7331286067fce61439325a0e488c0b9aa0c2b6de",
   "description": "Adds the agency_branding_overrides and agency_module_settings tables for agency names, colors, contact details and module on/off switches.",
   "module": "db/016_white_label_agency_settings",
   "dataHandled": "Agency display text, help phone and email, module switches, and the staff id and time of each change. No applicant data.",

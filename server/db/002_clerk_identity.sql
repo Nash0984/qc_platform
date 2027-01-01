@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 --
 -- @file Adds explicit Clerk identity links and provider-bound application sessions.
 -- @module db/002_clerk_identity

@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 --
 -- @file Records versioned evidence decisions and applications to the SNAP QC computation.
 -- @module db/009_case_evidence_review

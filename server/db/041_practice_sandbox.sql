@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 -- @file Adds per-visitor isolated practice sandbox tenant scoping, simulated role state, and RLS policies.
 -- @module db/041_practice_sandbox
 -- @remarks Data handled: visitor simulated role selection and sandbox seed timestamp; no real agency household data.

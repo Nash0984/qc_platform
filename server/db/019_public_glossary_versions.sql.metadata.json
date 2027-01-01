@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceSha256": "7010f2f04db410ce04ac160eb0f68294b3bf2bf08c23239f0d30d173dd02debd",
+  "sourceSha256": "495a80517a18f1128866ac534495e6e322757563587460764ac5b8152258d5b0",
   "description": "Adds the public_glossary_versions table (versioned glossary terms, definitions and source links, with draft, review, approved and retired status) and the public_glossary_events table (who drafted, submitted, approved or retired each version).",
   "module": "db/019_public_glossary_versions",
   "dataHandled": "Glossary text, source links and the staff user id of each author, approver and actor. No client personal data.",

@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 
 -- Every agency-owned table is isolated by the agency bound to the database login.
 -- Separate logins can therefore share one PostgreSQL database without allowing
