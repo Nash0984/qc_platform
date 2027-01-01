@@ -30,6 +30,8 @@ if (process.env.NODE_ENV === "production" && !process.env.QCP_STATE) {
   process.exit(1);
 }
 const cfg = loadStateConfig();
+const isProduction =
+  cfg.environment === "production" || process.env.NODE_ENV === "production";
 // Reference data (research, analysis, source documents): the repository copy by default, or the verified copy from the bucket.
 try {
   const reference = await startReferenceData(cfg, process.env);
@@ -46,14 +48,14 @@ useSourceReports(process.env.QCP_SOURCE_REPORTS);
 if (!cfg.brand.jurisdictionId && !cfg.brand.federalOnly) {
   const msg =
     "brand.jurisdictionId is not set in the state configuration (set brand.federalOnly to run on Federal rules alone, on purpose), so every State-layer rule (the state's options and waivers) would be silently ignored.";
-  if (process.env.NODE_ENV === "production") {
+  if (isProduction) {
     console.error(`Refusing to start: ${msg}`);
     process.exit(1);
   }
   console.warn(`WARNING: ${msg}`);
 }
 // AC-2: break-glass expiry and the account watch run only on a server with QCP_SCHEDULER=1. System health shows whether any server runs them.
-if (process.env.NODE_ENV === "production" && process.env.QCP_SCHEDULER !== "1")
+if (isProduction && process.env.QCP_SCHEDULER !== "1")
   console.warn(
     "This server runs no scheduled security work. At least one server must set QCP_SCHEDULER=1 (break-glass expiry, inactive accounts, access reviews, security notices).",
   );
@@ -63,7 +65,7 @@ if (!cfg.documents.virusScan)
   );
 const port = Number(process.env.PORT ?? 3000);
 const baseUrl = process.env.BASE_URL ?? `http://localhost:${port}`;
-if (process.env.NODE_ENV === "production" && !baseUrl.startsWith("https://")) {
+if (isProduction && !baseUrl.startsWith("https://")) {
   console.error(
     "Refusing to start: BASE_URL must be https:// in production, so every connection is encrypted in transit.",
   );
@@ -73,8 +75,7 @@ if (!process.env.DATABASE_URL)
   mkdirSync(process.env.QCP_DB_DIR ?? "data/pgdata", { recursive: true });
 // Production checks the schema and never migrates: `npm run db:migrate` runs the migrations at deploy (docs/DATABASE.md).
 const db = await openDbFromEnv(process.env, {
-  production:
-    cfg.environment === "production" || process.env.NODE_ENV === "production",
+  production: isProduction,
 });
 let key: Buffer;
 try {
@@ -99,7 +100,7 @@ const openProvider = openProviderFromEnv(
   process.env,
   cfg.outboundHosts,
   cfg.brand.emailSender,
-  cfg.environment === "production" || process.env.NODE_ENV === "production",
+  isProduction,
 );
 if (openProvider) registerProvider(openProvider);
 const { app } = await buildApp({

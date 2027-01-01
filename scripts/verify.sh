@@ -130,7 +130,8 @@ osv_check() {
     chmod +x "$bin.download" && mv "$bin.download" "$bin"
   fi
   "$bin" scan source --config=osv-scanner.toml --licenses="$ALLOWED_LICENSES" \
-    --lockfile=package-lock.json --lockfile=portal/pnpm-lock.yaml
+    --lockfile=package-lock.json --lockfile=portal/pnpm-lock.yaml &&
+    "$bin" scan source --config=osv-scanner.toml --lockfile=uv.lock
 }
 # step runs its command through timeout, which cannot call a shell function, so the function and its settings are exported for bash -c.
 export OSV_SCANNER_VERSION OSV_SCANNER_SHA256_AMD64 OSV_SCANNER_SHA256_ARM64 ALLOWED_LICENSES

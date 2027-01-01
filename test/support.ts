@@ -549,10 +549,11 @@ export async function bootWorld(
     join(secondLookDir, "lists"),
     { recursive: true },
   );
+  const key = randomBytes(32);
   const built = await buildApp({
     db,
     cfg,
-    key: randomBytes(32),
+    key,
     baseUrl: BASE_URL,
     webRoot: WEB_ROOT,
     documentScanner,
@@ -563,7 +564,7 @@ export async function bootWorld(
     rmSync(secondLookDir, { recursive: true, force: true });
     done();
   });
-  return { cfg, db, secondLookDir, ...built };
+  return { cfg, db, key, secondLookDir, ...built };
 }
 export async function apiEnv(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
