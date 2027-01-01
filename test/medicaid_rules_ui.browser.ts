@@ -6,7 +6,7 @@
  * @module medicaid_rules_ui.browser
  * @remarks
  * Data handled: Synthetic test accounts and facts only.
- * Access: Isolated sign-in with policy staff and director roles.
+ * Access: Isolated sign-in with software owner and director roles.
  */
 import { cpSync, mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -19,6 +19,7 @@ import { loadRuleFiles } from "../server/rules/load.js";
 import { createTestActors } from "./actor_fixture.js";
 import { installRuleFixture } from "./rule_fixture.js";
 import { readJurisdictionFile } from "../server/rules/jurisdictions.js";
+import { claimSoftwareOwner } from "../server/auth/software_owner.js";
 
 test("a director can test a pending Medicaid rule without activating it", async () => {
   assert.ok(
@@ -34,6 +35,7 @@ test("a director can test a pending Medicaid rule without activating it", async 
   const target = records.find((rule) => rule.kind === "test")!;
   const e = await apiEnv((cfg) => {
     cfg.brand.jurisdictionId = "VA";
+    cfg.softwareOwnership.soloApproval = true;
   });
   await installRuleFixture(
     e,
@@ -41,9 +43,11 @@ test("a director can test a pending Medicaid rule without activating it", async 
     readJurisdictionFile().map((item) => item.id),
   );
   const actors = await createTestActors(e, {
-    policy: { name: "Test policy staff", roles: ["policy_staff"] },
+    owner: { name: "Test software owner", roles: ["policy_staff"] },
     director: { name: "Test QC director", roles: ["qc_director"] },
   });
+  // The records include a federal rule, which only the software owner may change.
+  await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, actors.owner.email);
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? "public", WEB_ROOT, {
     recursive: true,
   });
@@ -51,12 +55,12 @@ test("a director can test a pending Medicaid rule without activating it", async 
   try {
     const out = "generated-artifacts/reports/verification";
     mkdirSync(out, { recursive: true });
-    const policy = await actors.policy.signIn();
+    const owner = await actors.owner.signIn();
     const director = await actors.director.signIn();
     let proposalId = "";
     for (const record of records) {
       const { snippetHash: _hash, ...source } = record.source;
-      const proposal = await e.call(policy, "POST", "/api/rule-changes", {
+      const proposal = await e.call(owner, "POST", "/api/rule-changes", {
         record: {
           ...record,
           source: { ...source, verifiedBy: "Test reviewer" },
@@ -68,7 +72,7 @@ test("a director can test a pending Medicaid rule without activating it", async 
       const { id } = proposal.json as { id: string };
       if (record.kind === "parameter") {
         const approved = await e.call(
-          director,
+          owner,
           "POST",
           `/api/rule-changes/${id}/decide`,
           {
