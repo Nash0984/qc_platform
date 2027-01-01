@@ -41,7 +41,9 @@ export function registerQcCalibrationDigestRoutes(h: Hub): void {
         tags: ["reports"],
         operationId: "reports.qcCalibrationDigest",
         summary: "Read the closed-QC error-cluster calibration digest.",
-        querystring: CalibrationQuerySchema,
+        // Not validated here: Fastify would then reject a malformed month before the
+        // permission check below runs, so a denied caller's attempt would skip the audit
+        // log. CalibrationQuerySchema.parse below enforces the same shape, after the audit.
         response: {
           200: z.union([
             SignedQcCalibrationDigestSchema,

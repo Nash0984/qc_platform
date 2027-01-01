@@ -357,6 +357,8 @@ const fileSig = (path: string) => {
 export const SCORING_CODE_FILES = [
   "server/domain/second_look_features.ts",
   "server/domain/second_look_rules.ts",
+  "server/domain/conformal_calibration.ts",
+  "server/domain/second_look_voting.ts",
 ] as const;
 /**
  * The package root: the nearest folder at or above `from` that holds package.json. The scoring files are named from there, so the
@@ -378,7 +380,7 @@ export function packageRoot(from: string | URL = import.meta.url): string {
 
 /**
  * SHA-256 of the scoring code under `root`: the digest of the `sha256sum` lines (`<hex>  <path>`, one per file in SCORING_CODE_FILES order).
- * The same value as `sha256sum server/domain/second_look_features.ts server/domain/second_look_rules.ts | sha256sum` run from the repository root.
+ * The same value as `sha256sum server/domain/second_look_features.ts server/domain/second_look_rules.ts server/domain/conformal_calibration.ts server/domain/second_look_voting.ts | sha256sum` run from the repository root.
  */
 export function scoringCodeSha256(root: string = packageRoot()): string {
   const lines = SCORING_CODE_FILES.map((f) => {
