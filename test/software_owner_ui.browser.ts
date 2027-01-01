@@ -132,8 +132,10 @@ test("every advertised page opens for a hosted-demonstration owner, with usable 
       );
     }
     await page.goto(`${BASE_URL}/#/`);
+    // The status shows loading text until the pending counts arrive.
     const ownerStatus = await page
       .locator('[aria-labelledby="owner-workspace-title"] .usa-alert__text')
+      .filter({ hasNotText: "Checking pending owner work" })
       .innerText();
     assert.match(
       ownerStatus,
