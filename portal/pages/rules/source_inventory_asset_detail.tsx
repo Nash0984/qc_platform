@@ -9,6 +9,7 @@
  * Access: the asset API independently requires sign-in and config:read.
  */
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { api, errText } from "@/lib/api";
 import type { InventoryGlossaryEntry } from "./source_inventory_glossary_types";
 
@@ -61,13 +62,14 @@ export function SourceInventoryAssetDetail({
       {error && (
         <div role="alert" className="mt-2">
           <p>{error}</p>
-          <button
+          <Button
             type="button"
-            className="btn mt-2"
+            variant="outline"
+            className="mt-2"
             onClick={() => void load()}
           >
             Try again
-          </button>
+          </Button>
         </div>
       )}
       {data && (

@@ -9,7 +9,7 @@
  * Data handled: none - shows whatever values the calling page passes in.
  * Access: none - presentation only.
  */
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type AriaRole, type ReactNode, type Ref } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { TableLabel } from "@/components/ui/table";
@@ -17,13 +17,6 @@ import { S, daysLeft, dueSoonDays, marks, pageTitle } from "@/lib/api";
 import { daysText } from "@/lib/terms";
 
 type Tone = "ok" | "warn" | "bad" | "info" | "neutral";
-const tones: Record<Tone, string> = {
-  ok: "bg-ok-soft text-ok border border-ok",
-  warn: "bg-warn-soft text-warn border border-warn",
-  bad: "bg-bad-soft text-bad border border-bad",
-  info: "bg-info-soft text-info border border-info",
-  neutral: "bg-secondary text-foreground border border-input",
-};
 export const Chip = ({
   tone = "neutral",
   children,
@@ -34,9 +27,10 @@ export const Chip = ({
   className?: string;
 }) => (
   <span
+    data-tone={tone}
     className={cn(
       "usa-tag text-sm font-bold whitespace-nowrap",
-      tones[tone],
+      tone === "neutral" && "bg-secondary text-foreground border border-input",
       className,
     )}
   >
@@ -135,8 +129,10 @@ export const CaseRow = ({
   variant?: "row" | "card";
   children: ReactNode;
 }) => (
-  <button
+  <Button
     type="button"
+    variant="plain"
+    size="none"
     onClick={onOpen}
     className={cn(
       variant === "card"
@@ -145,7 +141,7 @@ export const CaseRow = ({
     )}
   >
     {children}
-  </button>
+  </Button>
 );
 export const Stat = ({
   label,
@@ -181,23 +177,39 @@ const alertKind: Record<Tone, string> = {
 };
 /** U.S. Web Design System alert. Errors are announced at once; the others are read in their place. `heading` adds a bold title line; `actions` adds buttons under the text; `slim` is the one-line form with a smaller icon; `className` sets the spacing around it (the default is a 1rem gap below). */
 export const Banner = ({
+  ref,
   tone = "info",
   heading,
   slim,
   className,
+  bodyClassName,
+  role,
+  tabIndex,
+  "aria-live": ariaLive,
+  "data-testid": testId,
   actions,
   children,
 }: {
+  ref?: Ref<HTMLDivElement>;
   tone?: Tone;
   heading?: string;
   slim?: boolean;
   className?: string;
+  bodyClassName?: string;
+  role?: AriaRole;
+  tabIndex?: number;
+  "aria-live"?: "off" | "polite" | "assertive";
+  "data-testid"?: string;
   /** Buttons or links shown under the text. */
   actions?: ReactNode;
   children: ReactNode;
 }) => (
   <div
-    role={tone === "bad" ? "alert" : undefined}
+    ref={ref}
+    tabIndex={tabIndex}
+    role={role ?? (tone === "bad" ? "alert" : undefined)}
+    aria-live={ariaLive}
+    data-testid={testId}
     className={cn(
       "usa-alert mb-4",
       `usa-alert--${alertKind[tone]}`,
@@ -205,7 +217,7 @@ export const Banner = ({
       className,
     )}
   >
-    <div className="usa-alert__body">
+    <div className={cn("usa-alert__body", bodyClassName)}>
       {heading && <h2 className="usa-alert__heading">{heading}</h2>}
       <div className="usa-alert__text">{children}</div>
       {actions}

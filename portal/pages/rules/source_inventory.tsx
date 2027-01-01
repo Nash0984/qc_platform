@@ -644,8 +644,10 @@ export function SourceInventory() {
                           className="border-t align-top"
                         >
                           <TableCell className="py-2 pr-3">
-                            <button
+                            <Button
                               type="button"
+                              variant="plain"
+                              size="none"
                               className="min-h-11 text-left font-semibold underline underline-offset-2"
                               aria-label={`Show source records for ${group.canonicalProgram}`}
                               onClick={() =>
@@ -653,7 +655,7 @@ export function SourceInventory() {
                               }
                             >
                               {group.canonicalProgram}
-                            </button>
+                            </Button>
                             <div>
                               {group.mappingStatus === "unresolved"
                                 ? "Unresolved source label"

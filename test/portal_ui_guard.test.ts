@@ -179,12 +179,15 @@ test("components/ui is the allowed home for buttons, tables and fields but its c
     "portal/components/ui/input.tsx": "export const I = () => <input />;\n",
     "portal/components/app/form.tsx":
       "export const F = () => <label><input /><select /></label>;\n",
+    "portal/components/app/bits.tsx":
+      'export const A = () => <div className="usa-alert usa-alert--info bg-warn-soft" />;\n',
   });
   const counts = scan(root);
   for (const category of [
     "rawButton",
     "literalUsaButton",
     "rawTable",
+    "literalUsaAlert",
     "rawInput",
     "rawSelect",
     "rawLabel",
@@ -192,4 +195,5 @@ test("components/ui is the allowed home for buttons, tables and fields but its c
     assert.equal(counts[category].count, 0, category);
   assert.equal(counts.hexInTsx.count, 1);
   assert.equal(counts.namedPaletteClass.count, 1);
+  assert.equal(counts.softAlertBox.count, 1);
 });

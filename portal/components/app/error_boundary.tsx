@@ -9,6 +9,7 @@
  * Access: none - wraps whatever page is shown.
  */
 import { Component, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 
 /** Catches render errors so one bad record cannot blank the whole app. Reset by changing resetKey (the route). */
 export class ErrorBoundary extends Component<
@@ -32,7 +33,7 @@ export class ErrorBoundary extends Component<
     return (
       <div
         role="alert"
-        className="border-l-8 border-bad bg-bad-soft px-4 py-3 text-foreground"
+        className="error-boundary-alert border-l-8 border-bad px-4 py-3 text-foreground"
       >
         <h1 className="text-lg font-bold">This page could not be shown</h1>
         <p className="text-base">
@@ -40,13 +41,15 @@ export class ErrorBoundary extends Component<
           your supervisor.
         </p>
         <div className="mt-2 flex flex-wrap gap-4">
-          <button
+          <Button
             type="button"
+            variant="plain"
+            size="none"
             className="underline"
             onClick={() => location.reload()}
           >
             Reload the page
-          </button>
+          </Button>
           <a className="underline" href="#/">
             Go to Home
           </a>

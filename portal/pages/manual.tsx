@@ -16,6 +16,7 @@ import { api, has, hasAny, fmtD, roleName } from "@/lib/api";
 import { useApi, useUrlParam, useUrlParamState, useUrlTab } from "@/lib/hooks";
 import { BookOpen, Copy, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Actions,
@@ -564,8 +565,10 @@ function Book({
           <span className="text-xs font-bold uppercase tracking-wide">
             Reading
           </span>
-          <button
+          <Button
             type="button"
+            variant="plain"
+            size="none"
             className="pm-reading-control"
             aria-label="Decrease policy text size"
             disabled={fontScale <= 0.9}
@@ -574,9 +577,11 @@ function Book({
             }
           >
             A−
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="plain"
+            size="none"
             className="pm-reading-control"
             aria-label="Increase policy text size"
             disabled={fontScale >= 1.3}
@@ -585,26 +590,30 @@ function Book({
             }
           >
             A+
-          </button>
+          </Button>
         </fieldset>
         <div className="pm-control-group">
-          <button
+          <Button
             type="button"
+            variant="plain"
+            size="none"
             className="pm-reading-control"
             aria-pressed={wideText}
             onClick={() => setWideText((value) => !value)}
           >
             {wideText ? "Standard text width" : "Wide text"}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="plain"
+            size="none"
             className="pm-reading-control"
             aria-expanded={historyOpen}
             aria-controls="manual-edition-history"
             onClick={() => setHistoryOpen((value) => !value)}
           >
             {historyOpen ? "Hide edition history" : "Edition history"}
-          </button>
+          </Button>
         </div>
       </section>
 
@@ -622,8 +631,10 @@ function Book({
           <ul className="pm-edition-history-list">
             {editions.map((edition) => (
               <li key={edition.id}>
-                <button
+                <Button
                   type="button"
+                  variant="plain"
+                  size="none"
                   className="pm-edition-option w-full"
                   aria-pressed={edition.id === id}
                   onClick={() => onSelectEdition(edition.id)}
@@ -632,7 +643,7 @@ function Book({
                   <span className="text-xs text-muted-foreground">
                     {edition.status === "current" ? "Current" : "Older edition"}
                   </span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -644,15 +655,17 @@ function Book({
       </section>
 
       <div className="pm-book-layout grid min-w-0 gap-5 p-3 sm:p-5">
-        <button
+        <Button
           type="button"
+          variant="plain"
+          size="none"
           className="pm-contents-toggle"
           aria-expanded={contentsOpen}
           aria-controls="manual-contents-panel"
           onClick={() => setContentsOpen((value) => !value)}
         >
           {contentsOpen ? "Hide contents" : `Contents · ${pages.length}`}
-        </button>
+        </Button>
         <aside
           id="manual-contents-panel"
           className={`pm-contents-panel h-fit rounded-xl border border-border bg-secondary/35 p-3 ${
@@ -674,7 +687,7 @@ function Book({
               size={17}
               className="shrink-0 text-muted-foreground"
             />
-            <input
+            <Input
               id="manual-search"
               type="search"
               value={query}
@@ -683,18 +696,20 @@ function Book({
                 if (event.key === "Escape") setQuery("");
               }}
               placeholder="Search sections and rules"
-              className="float-none! min-h-11 min-w-0 flex-1 bg-transparent text-base outline-hidden! placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
+              className="mt-0! h-11! max-w-none! border-0! bg-transparent! px-0! float-none! min-h-11 min-w-0 flex-1 text-base outline-hidden! placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
               aria-describedby="manual-search-count"
             />
             {query && (
-              <button
+              <Button
                 type="button"
+                variant="plain"
+                size="none"
                 onClick={() => setQuery("")}
                 aria-label="Clear manual search"
                 className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <X aria-hidden="true" size={16} />
-              </button>
+              </Button>
             )}
           </div>
           <p
@@ -714,8 +729,10 @@ function Book({
               <ul className="space-y-1">
                 {pages.map((p) => (
                   <li key={p.id}>
-                    <button
+                    <Button
                       type="button"
+                      variant="plain"
+                      size="none"
                       aria-current={
                         activeSection === p.section ? "location" : undefined
                       }
@@ -731,11 +748,14 @@ function Book({
                       </span>
                       <span className="min-w-0">{p.title}</span>
                       {p.openFlags > 0 && (
-                        <span className="ml-auto shrink-0 rounded-full bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn">
+                        <Chip
+                          tone="warn"
+                          className="ml-auto mr-0 shrink-0 rounded-full border-0 px-2 py-0.5 text-xs font-semibold normal-case"
+                        >
                           {p.openFlags}
-                        </span>
+                        </Chip>
                       )}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -986,7 +1006,7 @@ function Section({
           id={`manual-flag-${p.section}`}
           role="region"
           aria-label={`Flag section ${p.section}`}
-          className="mt-4 rounded-xl border border-warn/30 bg-warn-soft/40 p-4"
+          className="pm-flag-region mt-4 rounded-xl border p-4"
         >
           <FlagBox
             p={p}

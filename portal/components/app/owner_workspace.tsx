@@ -15,7 +15,8 @@ import {
   LockKeyhole,
   ShieldAlert,
 } from "lucide-react";
-import { Chip } from "@/components/app/bits";
+import { Banner, Chip } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
 import { soloApprovalLabel } from "@/lib/solo_approval";
 
 export interface OwnerWorkspaceProps {
@@ -108,21 +109,31 @@ export function OwnerWorkspace({
 
       <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.72fr)]">
         <div className="min-w-0">
-          <div
-            className={`usa-alert usa-alert--${status === "error" ? "error" : status === "ready" && (pendingRoleRequests ?? 0) + (pendingAccessChanges ?? 0) === 0 ? "success" : status === "loading" ? "info" : "warning"}`}
+          <Banner
+            tone={
+              status === "error"
+                ? "bad"
+                : status === "ready" &&
+                    (pendingRoleRequests ?? 0) + (pendingAccessChanges ?? 0) ===
+                      0
+                  ? "ok"
+                  : status === "loading"
+                    ? "info"
+                    : "warn"
+            }
             role={status === "error" ? "alert" : "status"}
             aria-live={status === "error" ? "assertive" : "polite"}
           >
-            <div className="usa-alert__body">
-              <p className="usa-alert__text">{statusMessage}</p>
-            </div>
-          </div>
+            {statusMessage}
+          </Banner>
 
           <ul className="grid list-none gap-3 p-0 sm:grid-cols-2">
             {entries.map(({ path, title, description, count, icon: Icon }) => (
               <li key={path} className="min-w-0">
-                <button
+                <Button
                   type="button"
+                  variant="plain"
+                  size="none"
                   onClick={() => onNavigate(path)}
                   className="group flex min-h-full w-full flex-col border-2 border-border bg-background p-4 text-left transition-colors hover:border-primary hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   aria-label={`${title}${count ? `, ${count}` : ""}`}
@@ -156,7 +167,7 @@ export function OwnerWorkspace({
                     Open
                     <ArrowRight size={16} aria-hidden="true" />
                   </span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

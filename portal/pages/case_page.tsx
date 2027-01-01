@@ -815,19 +815,15 @@ export default function CasePage({
                 >
                   <span>{l}</span>
                   {badge && (
-                    <span
-                      className={cn(
-                        // "relative" keeps the hidden words inside the scrolling tab row; without it they widen the page on a phone.
-                        "relative inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
-                        badge.warn
-                          ? "bg-warn-soft text-warn"
-                          : "bg-secondary text-foreground",
-                      )}
+                    <Chip
+                      tone={badge.warn ? "warn" : "neutral"}
+                      // "relative" keeps the hidden words inside the scrolling tab row; without it they widen the page on a phone.
+                      className="relative mr-0 inline-flex min-w-5 items-center justify-center rounded-full border-0 px-1.5 py-0.5 text-xs font-semibold leading-none normal-case"
                     >
                       <span className="sr-only">, </span>
                       {badge.count}
                       {badge.warn && <span className="sr-only"> to do</span>}
-                    </span>
+                    </Chip>
                   )}
                 </TabsTrigger>
               );
