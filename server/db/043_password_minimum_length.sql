@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 -- @file Adds the agency's saved minimum password length, which only the platform owner changes.
 -- @module db/043_password_minimum_length
 -- @remarks Data handled: one whole number per agency (6 to 64) and the id of the account that saved it; no password or personal data.

@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 --
 -- @file Adds a dedicated alert trigger and subject for open AI governance work.
 -- @module db/030_ai_governance_alerts

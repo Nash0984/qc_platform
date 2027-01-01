@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceSha256": "637771a1da9b1e94419f3293e04a5a69ccd329d0af3b19b73fc913666c3efcb0",
+  "sourceSha256": "68b56c4f8593465ab4579b65b0fa1e01004313ab2269514ae67f4b6f2d2fa5ed",
   "description": "Adds virus scan status columns to case_document_versions and mailroom_originals, and a document_scan_jobs table that queues and tracks each scan.",
   "module": "db/017_document_scan_lifecycle",
   "dataHandled": "Scan status, provider, reference and time for case documents and mailroom originals, plus scan job retries and errors. Links to documents that can hold personal data, but holds none itself.",

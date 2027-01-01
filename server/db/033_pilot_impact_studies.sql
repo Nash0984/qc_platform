@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 -- @file Adds agency-local pilot impact protocols and aggregate-only outcome records.
 -- @module db/033_pilot_impact_studies
 -- @remarks Data handled: preregistration metadata, source digests, and aggregate evaluation results; no case rows.

@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 --
 -- @file Ends Clerk-bound sessions and removes retired provider-specific identity storage.
 -- @module db/031_remove_clerk_identity

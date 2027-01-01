@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 -- @module db/026_remove_sample_data_reset
 -- @see docs/TRAINING_ENVIRONMENT.md
 -- @remarks
