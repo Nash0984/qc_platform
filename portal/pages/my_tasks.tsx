@@ -141,7 +141,7 @@ export default function MyTasks({ go }: { go: (t: string) => void }) {
                   <div
                     className={`border-l-4 p-4 ${
                       d < 0
-                        ? "border-bad bg-bad-soft/50"
+                        ? "border-bad workspace-task-overdue"
                         : "border-primary bg-accent/40"
                     }`}
                   >

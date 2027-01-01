@@ -1,80 +1,13 @@
 {
-  "rawButton": {
-    "count": 24,
-    "locations": [
-      "portal/components/app/bits.tsx:138",
-      "portal/components/app/error_boundary.tsx:43",
-      "portal/components/app/owner_workspace.tsx:124",
-      "portal/components/app/pager.tsx:73",
-      "portal/components/app/pager.tsx:97",
-      "portal/components/app/pager.tsx:111",
-      "portal/components/app/section_tabs.tsx:36",
-      "portal/components/app/shell.tsx:413",
-      "portal/components/app/shell.tsx:451",
-      "portal/components/app/shell.tsx:470",
-      "portal/pages/manual.tsx:567",
-      "portal/pages/manual.tsx:578",
-      "portal/pages/manual.tsx:591",
-      "portal/pages/manual.tsx:599",
-      "portal/pages/manual.tsx:625",
-      "portal/pages/manual.tsx:647",
-      "portal/pages/manual.tsx:690",
-      "portal/pages/manual.tsx:717",
-      "portal/pages/policy_chat.tsx:96",
-      "portal/pages/policy_chat.tsx:779",
-      "portal/pages/rules/rules_list.tsx:323",
-      "portal/pages/rules/source_inventory.tsx:647",
-      "portal/pages/rules/source_inventory_asset_detail.tsx:64",
-      "portal/pages/security_notices.tsx:330"
-    ]
-  },
+  "rawButton": { "count": 0 },
   "literalUsaButton": { "count": 0 },
   "rawTable": { "count": 0 },
-  "literalUsaAlert": {
-    "count": 6,
-    "locations": [
-      "portal/components/app/account_notices.tsx:37",
-      "portal/components/app/bits.tsx:202",
-      "portal/components/app/bits.tsx:204",
-      "portal/components/app/form.tsx:116",
-      "portal/components/app/owner_workspace.tsx:112",
-      "portal/components/app/recheck_sign_in.tsx:69"
-    ]
-  },
-  "softAlertBox": {
-    "count": 10,
-    "locations": [
-      "portal/components/app/bits.tsx:21",
-      "portal/components/app/bits.tsx:22",
-      "portal/components/app/bits.tsx:23",
-      "portal/components/app/bits.tsx:24",
-      "portal/components/app/error_boundary.tsx:35",
-      "portal/components/app/shell.tsx:117",
-      "portal/pages/case_page.tsx:823",
-      "portal/pages/manual.tsx:734",
-      "portal/pages/manual.tsx:989",
-      "portal/pages/my_tasks.tsx:144"
-    ]
-  },
-  "rawInput": {
-    "count": 5,
-    "locations": [
-      "portal/pages/manual.tsx:677",
-      "portal/pages/people.tsx:187",
-      "portal/pages/public_policy_glossary.tsx:199",
-      "portal/pages/rules/rule_bundle_import.tsx:512",
-      "portal/pages/second_look_list.tsx:1010"
-    ]
-  },
+  "literalUsaAlert": { "count": 0 },
+  "softAlertBox": { "count": 0 },
+  "rawInput": { "count": 0 },
   "rawSelect": { "count": 0 },
   "rawTextarea": { "count": 0 },
-  "rawLabel": {
-    "count": 2,
-    "locations": [
-      "portal/pages/people.tsx:196",
-      "portal/pages/second_look_list.tsx:1019"
-    ]
-  },
+  "rawLabel": { "count": 0 },
   "hexInTsx": { "count": 0 },
   "namedPaletteClass": { "count": 0 },
   "colorLiteralInCss": { "count": 0 }

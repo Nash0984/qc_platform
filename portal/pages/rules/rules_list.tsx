@@ -320,9 +320,11 @@ export function RulesList({
             ).map(([key, label, count]) => {
               const active = attention === key;
               return (
-                <button
+                <Button
                   key={key}
                   type="button"
+                  variant="plain"
+                  size="none"
                   aria-pressed={active}
                   onClick={() => setAttention(key)}
                   className={cn(
@@ -343,7 +345,7 @@ export function RulesList({
                   >
                     {count}
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>

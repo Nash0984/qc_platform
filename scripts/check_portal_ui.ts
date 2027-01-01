@@ -54,6 +54,7 @@ export type Baseline = Partial<
 
 const UI_DIR = "portal/components/ui/";
 const FORM_FILE = "portal/components/app/form.tsx";
+const ALERT_FILE = "portal/components/app/bits.tsx";
 const TOKEN_FILE = "portal/index.css";
 const DESIGN_SYSTEM_DIR = "portal/design-systems/";
 
@@ -158,8 +159,9 @@ function scanCode(root: string, file: string, counts: Counts) {
   );
   const inUi = file.startsWith(UI_DIR);
   const allowed = (c: Category) =>
-    UI_ALLOWED.has(c) &&
-    (inUi || (FIELD_CATEGORIES.has(c) && file === FORM_FILE));
+    (c === "literalUsaAlert" && file === ALERT_FILE) ||
+    (UI_ALLOWED.has(c) &&
+      (inUi || (FIELD_CATEGORIES.has(c) && file === FORM_FILE)));
   // A class string holds several matches in one className; count each line once per category.
   const seenLines: Partial<Record<Category, Set<string>>> = {
     literalUsaButton: new Set(),

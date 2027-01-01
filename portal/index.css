@@ -535,6 +535,10 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
+  /* Used by ErrorBoundary so the bootstrap chunk does not pull in bits.tsx. */
+  .error-boundary-alert {
+    background-color: var(--color-error-bg);
+  }
 }
 
 /* The toast library sets its own system font stack on its container; keep it on Public Sans. */
