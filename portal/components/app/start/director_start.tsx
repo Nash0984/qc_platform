@@ -162,7 +162,9 @@ export function DirectorStart({ go }: { go: (to: string) => void }) {
                 : undefined
             }
           >
-            {top.bars[0]?.label ?? "No errors found yet"}
+            {top.bars[0]
+              ? (S.ref!.ELNAME[top.bars[0].key] ?? top.bars[0].label)
+              : "No errors found yet"}
           </FactLink>
         )}
         {plan && (

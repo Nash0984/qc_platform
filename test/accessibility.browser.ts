@@ -120,8 +120,9 @@ test("every screen each role can open passes the axe WCAG 2.1 A and AA rules, ap
           (skipped[role] ??= []).push(key);
           continue;
         }
+        // Each screen loads once, from a blank page. Loading it and reloading at once cancelled requests in flight, and the wait below then sometimes never ended.
+        await page.goto("about:blank");
         await page.goto(`${BASE_URL}/#${hash}`);
-        await page.reload();
         await page.waitForLoadState("networkidle");
         await page.locator("main, h1").first().waitFor();
         assert.equal(

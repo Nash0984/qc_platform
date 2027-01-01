@@ -525,7 +525,7 @@ test("the director Home shows four facts and takes a missing active case count, 
     await page.setViewportSize({ width: 390, height: 844 });
     await noOverflow("Corrective actions at 390px");
 
-    // With no file waiting, the missing count comes first. The director enters it on Home and the rate appears.
+    // With no file waiting, the missing count comes first. The director enters it on Home.
     const months = MONTHS.filter((m) => fiscalYearOf(m.month) === fy);
     if (months.length) {
       await e.db.query("DELETE FROM transmittals WHERE agency_id=$1", [
@@ -542,10 +542,12 @@ test("the director Home shows four facts and takes a missing active case count, 
         await page.getByLabel("Number of active cases").fill("1240");
         await page.getByRole("button", { name: "Save the number" }).click();
       }
+      // The sample cases hold no benefit amounts, so there is still no rate. Home stops asking for the count and says the next reason.
       await page
         .getByRole("list", { name: "Results at a glance" })
-        .getByText(/^\d+\.\d\d%$/)
+        .getByText(/^No finished reviews with benefits issued are on file/)
         .waitFor();
+      assert.equal(await page.getByLabel("Number of active cases").count(), 0);
     }
 
     assert.deepEqual(errors, []);

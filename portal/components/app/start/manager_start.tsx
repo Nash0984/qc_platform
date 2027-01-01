@@ -170,39 +170,6 @@ export function ManagerStart({ go }: { go: (to: string) => void }) {
                                 <span className="whitespace-nowrap">
                                   due {fmtD(t.due)}
                                 </span>
-                                <div className="mb-6">
-                                  <Panel
-                                    title="Unit work"
-                                    hint={`${plural(unit.open.length, "open case")}: ${soon} due within ${plural(dueSoonDays(), "day")}, ${late} past the ${S.ref!.dispositionDays}-day limit. All supervisors share the unassigned cases.`}
-                                    actions={
-                                      <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => go("/cases")}
-                                      >
-                                        See all cases
-                                      </Button>
-                                    }
-                                  >
-                                    {unit.open.length === 0 ? (
-                                      <Empty>
-                                        Your unit has no open cases. Cases
-                                        appear here when they come in from the
-                                        sample list.
-                                      </Empty>
-                                    ) : (
-                                      <div className="grid gap-4">
-                                        {groups.map((g) => (
-                                          <UnitGroup
-                                            key={g.id}
-                                            {...g}
-                                            go={go}
-                                          />
-                                        ))}
-                                      </div>
-                                    )}
-                                  </Panel>
-                                </div>
                               </>
                             )}
                           </div>
@@ -229,6 +196,30 @@ export function ManagerStart({ go }: { go: (to: string) => void }) {
           </Panel>
         </div>
       )}
+      <div className="mb-6">
+        <Panel
+          title="Unit work"
+          hint={`${plural(unit.open.length, "open case")}: ${soon} due within ${plural(dueSoonDays(), "day")}, ${late} past the ${S.ref!.dispositionDays}-day limit. All supervisors share the unassigned cases.`}
+          actions={
+            <Button variant="outline" size="sm" onClick={() => go("/cases")}>
+              See all cases
+            </Button>
+          }
+        >
+          {unit.open.length === 0 ? (
+            <Empty>
+              Your unit has no open cases. Cases appear here when they come in
+              from the sample list.
+            </Empty>
+          ) : (
+            <div className="grid gap-4">
+              {groups.map((g) => (
+                <UnitGroup key={g.id} {...g} go={go} />
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
     </>
   );
 }
