@@ -135,8 +135,8 @@ osv_check() {
 }
 migration_immutability_check() {
   if ! git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
-    echo "migration-immutability: refs/remotes/origin/main not present; skipping git base check"
-    return 0
+    printf 'migration-immutability: refs/remotes/origin/main is missing; fetch origin/main before running verify (e.g. git fetch origin main)\n' >&2
+    return 1
   fi
   local base
   base="$(git merge-base HEAD refs/remotes/origin/main)" || return 1
