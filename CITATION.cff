@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: MIT
+
+cff-version: 1.2.0
+type: software
+message: "If you use this software, please cite it using the metadata from this file."
+title: "QC Platform"
+abstract: "White-label SNAP Quality Control platform implementing FNS Handbook 310 workflows, real authentication, configurable agency roles, and human decision gates. Runs standalone as a sidecar or embedded beside an eligibility system."
+version: "0.1.0"
+license: MIT
+repository-code: "https://github.com/Nash0984/qc_platform"
+url: "https://qc.appliedpolicysystems.com"
+authors:
+  - family-names: "O'Neill"
+    given-names: "Graham F."
+    affiliation: "Applied Policy Systems LLC"
+    website: "https://grahamoneill.com"
+keywords:
+  - SNAP
+  - quality-control
+  - public-benefits
+  - handbook-310
+  - civic-tech
