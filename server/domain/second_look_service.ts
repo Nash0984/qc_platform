@@ -11,12 +11,15 @@
  */
 import { certFactsOf } from "./labelled_cases.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
 import { type AgencyConfig, roleSql } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { calc, type CalcResult, type Inputs } from "./calc.js";
+import { scoreCalibratedFeatures } from "./conformal_calibration.js";
 import type { QcRules } from "./qc_rules.js";
 import { DomainError } from "./errors.js";
 import {
@@ -36,6 +39,8 @@ import {
   type RuleIndex,
   type RuleList,
 } from "./second_look_rules.js";
+import type { ModelCard } from "./second_look_train.js";
+import { scoreVoteFeatures } from "./second_look_voting.js";
 import { Policy, type Principal } from "../policy/permissions.js";
 import { SecondLookSettingsService } from "./second_look_settings.js";
 
@@ -68,11 +73,13 @@ export interface SecondLookModel {
   budget: "05" | "10" | "learned";
   roles: ("core" | "buffer")[];
   list: RuleList;
+  card?: ModelCard | null;
 }
 export const MODEL_ID = "snap_qc_rule_list";
 const SOURCE_VERSION = "giannella-v2.7.0";
 /** A learned list's model version: the first 12 hex characters of its file digest. */
 const LEARNED_VERSION_CHARS = 12;
+const CARD_FILE = /^learned_[a-z0-9_]{1,60}\.card\.json$/;
 export { SECOND_LOOK_DIR };
 
 /** Builds the model identity for a delivered list, from the manifest. The file name carries the budget (budget05 or budget10). */
@@ -82,7 +89,33 @@ export function loadSecondLookModel(
   roles: ("core" | "buffer")[] = ["core"],
 ): SecondLookModel {
   const list = loadDeliveredList(dir, listFile);
-  return { ...modelIdentity(listFile, list.fileSha256), listFile, roles, list };
+  let card: ModelCard | null = null;
+  const manifestPath = join(dir, "MANIFEST.json");
+  if (existsSync(manifestPath)) {
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      learned?: Record<string, { cardFile?: unknown }>;
+    };
+    const entry =
+      manifest.learned && Object.hasOwn(manifest.learned, listFile)
+        ? manifest.learned[listFile]
+        : undefined;
+    if (
+      entry &&
+      typeof entry.cardFile === "string" &&
+      CARD_FILE.test(entry.cardFile)
+    ) {
+      const cardPath = join(dir, "cards", entry.cardFile);
+      if (existsSync(cardPath))
+        card = JSON.parse(readFileSync(cardPath, "utf8")) as ModelCard;
+    }
+  }
+  return {
+    ...modelIdentity(listFile, list.fileSha256),
+    listFile,
+    roles,
+    list,
+    card,
+  };
 }
 
 /** The model id, version and budget of a list file with this digest. A learned list has no review budget; it is identified by its own digest. */
@@ -153,6 +186,11 @@ export interface PredictionRow {
   firedRanks: number[];
   needs: string[];
   features: Record<string, number | null>;
+  errorProbability: number | null;
+  conformalUncertainty:
+    "confident_error" | "confident_clean" | "uncertain" | "unavailable" | null;
+  voteCount: number | null;
+  expectedErrorDollars: number | null;
   provenance: "unvalidated_prior" | "validated";
   runBy: string;
   createdAt: string;
@@ -310,7 +348,7 @@ export class SecondLookService {
     const gate = this.cfg.humanGates.find((g) => g.id === "HG-2");
     const done = await this.db.transaction(async (tx) => {
       await tx.query(
-        "INSERT INTO second_look_predictions (id, agency_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)",
+        "INSERT INTO second_look_predictions (id, agency_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, error_probability, conformal_uncertainty, vote_count, expected_error_dollars, provenance, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)",
         [
           row.id,
           this.cfg.agencyId,
@@ -328,6 +366,10 @@ export class SecondLookService {
           JSON.stringify(row.firedRanks),
           JSON.stringify(row.needs),
           JSON.stringify(row.features),
+          row.errorProbability,
+          row.conformalUncertainty,
+          row.voteCount,
+          row.expectedErrorDollars,
           row.provenance,
           row.runBy,
         ],
@@ -409,6 +451,13 @@ export class SecondLookService {
       | CaseSecondLook
       | { status: "unavailable"; reason: UnavailableReason; needs: string[] };
     let features: Record<string, number | null> = {};
+    let errorProbability: number | null = null;
+    let conformalUncertainty: PredictionRow["conformalUncertainty"] = model.card
+      ?.calibrator
+      ? "unavailable"
+      : null;
+    let voteCount: number | null = null;
+    let expectedErrorDollars: number | null = null;
     try {
       if (c.case_type === "Negative")
         screen = {
@@ -453,6 +502,25 @@ export class SecondLookService {
             });
             features = featureValues(f);
             screen = secondLookIndexed(idx, f);
+            if (screen.status !== "unavailable") {
+              if (model.card?.calibrator) {
+                const cal = scoreCalibratedFeatures(
+                  model.card.calibrator,
+                  idx,
+                  f,
+                );
+                errorProbability = cal.pError;
+                conformalUncertainty = cal.uncertainty;
+              }
+              if (model.card?.voteScorer) {
+                const voted = scoreVoteFeatures(model.card.voteScorer, idx, f);
+                voteCount = voted.voteCount;
+                expectedErrorDollars = voted.expectedErrorDollars;
+              } else {
+                voteCount =
+                  screen.status === "flagged" ? screen.firedRanks.length : 0;
+              }
+            }
           }
         }
       }
@@ -484,6 +552,10 @@ export class SecondLookService {
       firedRanks: screen.status === "flagged" ? screen.firedRanks : [],
       needs: screen.status === "unavailable" ? screen.needs : [],
       features,
+      errorProbability,
+      conformalUncertainty,
+      voteCount,
+      expectedErrorDollars,
       provenance: "unvalidated_prior",
       runBy,
       createdAt: new Date().toISOString(),
@@ -594,7 +666,7 @@ export class SecondLookService {
         const chunk = rows.slice(i, i + 100);
         const args: unknown[] = [];
         const values = chunk.map((row, k) => {
-          const o = k * 18;
+          const o = k * 22;
           args.push(
             row.id,
             this.cfg.agencyId,
@@ -612,13 +684,17 @@ export class SecondLookService {
             JSON.stringify(row.firedRanks),
             JSON.stringify(row.needs),
             JSON.stringify(row.features),
+            row.errorProbability,
+            row.conformalUncertainty,
+            row.voteCount,
+            row.expectedErrorDollars,
             row.provenance,
             row.runBy,
           );
-          return `(${Array.from({ length: 18 }, (_, j) => `$${o + j + 1}`).join(",")})`;
+          return `(${Array.from({ length: 22 }, (_, j) => `$${o + j + 1}`).join(",")})`;
         });
         await tx.query(
-          `INSERT INTO second_look_predictions (id, agency_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ${values.join(",")}`,
+          `INSERT INTO second_look_predictions (id, agency_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, error_probability, conformal_uncertainty, vote_count, expected_error_dollars, provenance, run_by) VALUES ${values.join(",")}`,
           args,
         );
       }
@@ -1100,6 +1176,10 @@ export class SecondLookService {
       firedRanks: [],
       needs: [],
       features: {},
+      errorProbability: null,
+      conformalUncertainty: null,
+      voteCount: null,
+      expectedErrorDollars: null,
       provenance: "unvalidated_prior",
       runBy,
       createdAt: new Date().toISOString(),
@@ -1256,6 +1336,10 @@ export class SecondLookService {
       fired_ranks: string;
       needs: string;
       features: string;
+      error_probability: number | null;
+      conformal_uncertainty: PredictionRow["conformalUncertainty"];
+      vote_count: number | null;
+      expected_error_dollars: number | null;
       provenance: "unvalidated_prior" | "validated";
       run_by: string;
       created_at: Date;
@@ -1279,6 +1363,10 @@ export class SecondLookService {
       firedRanks: JSON.parse(r.fired_ranks),
       needs: JSON.parse(r.needs),
       features: JSON.parse(r.features),
+      errorProbability: r.error_probability ?? null,
+      conformalUncertainty: r.conformal_uncertainty ?? null,
+      voteCount: r.vote_count ?? null,
+      expectedErrorDollars: r.expected_error_dollars ?? null,
       provenance: r.provenance,
       runBy: r.run_by,
       createdAt: new Date(r.created_at).toISOString(),
