@@ -133,10 +133,34 @@ osv_check() {
     --lockfile=package-lock.json --lockfile=portal/pnpm-lock.yaml &&
     "$bin" scan source --config=osv-scanner.toml --lockfile=uv.lock
 }
+migration_immutability_check() {
+  if ! git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
+    echo "migration-immutability: refs/remotes/origin/main not present; skipping git base check"
+    return 0
+  fi
+  local base
+  base="$(git merge-base HEAD refs/remotes/origin/main)" || return 1
+  local changed=()
+  local file
+  while IFS= read -r -d '' file; do
+    if [[ "$file" == "server/db/schema.sql" || "$file" =~ ^server/db/[0-9]+_[^/]+\.sql$ ]]; then
+      if [[ ! -f "$file" ]] || ! git diff --quiet "$base" -- "$file"; then
+        changed+=("$file")
+      fi
+    fi
+  done < <(git ls-tree -r -z --name-only "$base" -- server/db)
+  if [[ "${#changed[@]}" -gt 0 ]]; then
+    printf 'Already-merged migration file(s) changed against origin/main:\n' >&2
+    printf '  %s\n' "${changed[@]}" >&2
+    printf 'Applied migrations are byte-immutable (docs/DATABASE.md). Revert edits and add a new numbered migration instead.\n' >&2
+    return 1
+  fi
+}
 # step runs its command through timeout, which cannot call a shell function, so the function and its settings are exported for bash -c.
 export OSV_SCANNER_VERSION OSV_SCANNER_SHA256_AMD64 OSV_SCANNER_SHA256_ARM64 ALLOWED_LICENSES
-export -f osv_check
+export -f osv_check migration_immutability_check
 if [[ "$part" != tests ]]; then
+  step "migration-immutability" 60 bash -c migration_immutability_check
   step "doc-links" 120 npm run --silent check:links
   for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {
     echo "FAIL  lint: $tool is not installed (npm run tools:python)"
