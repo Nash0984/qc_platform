@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 -- @file Records independent verification of the randomized assignment file for an pilot impact study.
 -- @module db/034_pilot_impact_assignment_attestations
 -- @remarks Data handled: assignment digests and reviewer references only; no case-level assignments are retained.

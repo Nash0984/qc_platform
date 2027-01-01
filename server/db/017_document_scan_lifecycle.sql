@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 
 ALTER TABLE case_document_versions
   ADD COLUMN scan_status text NOT NULL DEFAULT 'quarantined'

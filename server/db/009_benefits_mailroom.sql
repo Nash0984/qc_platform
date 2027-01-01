@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 --
 -- @file Benefits mail deliveries, immutable scanned sources, and their staff worklist.
 -- @module db/009_benefits_mailroom

@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: LicenseRef-Proprietary
 -- @file Adds email ownership challenges and visitor-owned practice records; never copies agency cases.
 -- @module db/032_visitor_practice
 -- @remarks Data handled: email challenge hashes, visitor identity boundaries and private practice work.
