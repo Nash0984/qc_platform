@@ -93,8 +93,10 @@ function SourceChip({
   open: (p: Passage) => void;
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="plain"
+      size="none"
       onClick={() => open(p)}
       title={p.label}
       aria-label={`Source ${n}: ${p.label.split(" - ")[0]}`}
@@ -104,7 +106,7 @@ function SourceChip({
         {n}
       </span>
       <span className="pc-source-label">{p.label.split(" - ")[0]}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -776,8 +778,10 @@ export default function PolicyChat({
             <ul className="pc-thread-items max-h-[60vh] divide-y overflow-auto rounded-lg border">
               {threads.data.map((t) => (
                 <li key={t.id}>
-                  <button
+                  <Button
                     type="button"
+                    variant="plain"
+                    size="none"
                     onClick={() => void openThread(t.id)}
                     disabled={busy}
                     aria-current={t.id === threadId ? "true" : undefined}
@@ -787,7 +791,7 @@ export default function PolicyChat({
                     <span className="text-xs text-muted-foreground">
                       {fmtD(t.lastAt ?? t.startedAt)}
                     </span>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

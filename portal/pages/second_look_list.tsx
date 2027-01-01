@@ -30,7 +30,9 @@ import {
   CheckRow,
   FileField,
   Form,
+  Group,
   PickField,
+  RadioChoice,
   useCheck,
 } from "@/components/app/form";
 import {
@@ -1003,26 +1005,21 @@ function RolePick({
   onChange: (v: string) => void;
 }) {
   return (
-    <fieldset className="usa-fieldset">
-      <legend className="usa-legend margin-top-0">Rules used</legend>
+    <Group legend="Rules used">
       {ROLES.map((r) => (
-        <div key={r.value} className="usa-radio">
-          <input
-            className="usa-radio__input usa-radio__input--tile"
-            type="radio"
-            id={`roles-${r.value}`}
-            name="second-look-roles"
-            value={r.value}
-            checked={value === r.value}
-            onChange={() => onChange(r.value)}
-          />
-          <label className="usa-radio__label" htmlFor={`roles-${r.value}`}>
-            {r.label}
-            <span className="usa-radio__label-description">{r.desc}</span>
-          </label>
-        </div>
+        <RadioChoice
+          key={r.value}
+          tile
+          id={`roles-${r.value}`}
+          name="second-look-roles"
+          value={r.value}
+          checked={value === r.value}
+          onChange={() => onChange(r.value)}
+          label={r.label}
+          description={r.desc}
+        />
       ))}
-    </fieldset>
+    </Group>
   );
 }
 

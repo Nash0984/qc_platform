@@ -12,6 +12,7 @@ import { ArrowUpRight, BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import "./public_policy_glossary.css";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   PUBLIC_POLICY_GLOSSARY_API,
@@ -196,8 +197,8 @@ export default function PublicPolicyGlossaryPage() {
                 >
                   Search glossary
                 </Label>
-                <input
-                  className="glossary-entry__search block w-full text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                <Input
+                  className="glossary-entry__search mt-0! h-auto! max-w-none! block w-full text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   id="public-glossary-search"
                   type="search"
                   placeholder="Try “renewal” or “proof”"

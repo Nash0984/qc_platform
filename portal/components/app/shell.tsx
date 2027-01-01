@@ -51,6 +51,7 @@ import { PUBLIC_POLICY_GLOSSARY_PATH } from "../../../shared/public_policy_gloss
 import { AccountNotices } from "@/components/app/account_notices";
 import { RecheckSignIn } from "@/components/app/recheck_sign_in";
 import { HelpButton, HelpDrawer } from "@/components/app/help_drawer";
+import { Banner } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -113,26 +114,28 @@ function DesignSystemPreviewNotice() {
     DESIGN_SYSTEMS.find((system) => system.id === preview)?.name ?? preview;
 
   return (
-    <div
-      className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-info bg-info-soft p-3 text-sm"
+    <Banner
+      tone="info"
+      slim
       data-testid="design-system-preview-notice"
       role="status"
       aria-live="polite"
+      bodyClassName="flex flex-wrap items-center justify-between gap-3"
+      actions={
+        <Button
+          type="button"
+          variant="outline"
+          className="m-0"
+          onClick={() => previewDesignSystem()}
+        >
+          End preview
+        </Button>
+      }
     >
-      <p>
-        Live preview: <strong>{name}</strong>. It affects staff pages in this
-        tab only; the saved agency design is unchanged. Public and sign-in pages
-        keep the saved design.
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        className="m-0"
-        onClick={() => previewDesignSystem()}
-      >
-        End preview
-      </Button>
-    </div>
+      Live preview: <strong>{name}</strong>. It affects staff pages in this tab
+      only; the saved agency design is unchanged. Public and sign-in pages keep
+      the saved design.
+    </Banner>
   );
 }
 
@@ -410,8 +413,10 @@ export function Shell({
           My account
         </a>
         <HelpButton className="workspace-nav-utility min-h-11 text-left underline-offset-4 lg:hidden" />
-        <button
+        <Button
           type="button"
+          variant="plain"
+          size="none"
           onClick={safely(async () => {
             try {
               await signOut();
@@ -422,7 +427,7 @@ export function Shell({
           className="workspace-nav-utility min-h-11 underline-offset-4"
         >
           Sign out
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -448,8 +453,10 @@ export function Shell({
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="workspace-topbar flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2 sm:px-6 lg:px-8">
-          <button
+          <Button
             type="button"
+            variant="plain"
+            size="none"
             onClick={() => setMenu(true)}
             aria-expanded={menu}
             aria-haspopup="dialog"
@@ -458,7 +465,7 @@ export function Shell({
           >
             <Menu size={20} />
             <span className="text-sm font-bold">Menu</span>
-          </button>
+          </Button>
           <div className="flex min-w-0 flex-1 flex-col leading-tight lg:hidden">
             <span
               className="truncate text-sm font-semibold"
@@ -467,8 +474,10 @@ export function Shell({
               {currentPageLabel}
             </span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="plain"
+            size="none"
             onClick={() => setJump(true)}
             aria-label="Find a page, section or case"
             aria-haspopup="dialog"
@@ -482,7 +491,7 @@ export function Shell({
             <kbd aria-hidden="true" className="hidden text-xs 2xl:block">
               ⌘/Ctrl K
             </kbd>
-          </button>
+          </Button>
           {messagesLink(
             "workspace-utility-link inline-flex min-h-11 items-center text-sm lg:order-2",
           )}

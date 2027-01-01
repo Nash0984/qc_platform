@@ -12,6 +12,7 @@
 import { safely } from "@/lib/safely";
 import { useState } from "react";
 import { api, S, fmtD } from "@/lib/api";
+import { Banner } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 
 interface Notice {
@@ -34,14 +35,13 @@ export function AccountNotices() {
       className="mb-6 flex flex-col gap-3"
     >
       {list.map((n) => (
-        <div key={n.id} className="usa-alert usa-alert--info usa-alert--slim">
-          <div className="usa-alert__body flex flex-wrap items-center justify-between gap-3">
-            <p className="usa-alert__text">
-              {n.message}{" "}
-              <span className="text-muted-foreground">
-                ({fmtD(n.createdAt)})
-              </span>
-            </p>
+        <Banner
+          key={n.id}
+          tone="info"
+          slim
+          className="mb-0"
+          bodyClassName="flex flex-wrap items-center justify-between gap-3"
+          actions={
             <Button
               variant="outline"
               size="sm"
@@ -49,8 +49,11 @@ export function AccountNotices() {
             >
               Got it
             </Button>
-          </div>
-        </div>
+          }
+        >
+          {n.message}{" "}
+          <span className="text-muted-foreground">({fmtD(n.createdAt)})</span>
+        </Banner>
       ))}
     </section>
   );

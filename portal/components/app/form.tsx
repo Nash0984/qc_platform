@@ -9,10 +9,18 @@
  * Data handled: none - passes through whatever the user types; storage and protection are up to the calling form.
  * Access: none - presentation only.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { Banner } from "./bits";
 
 /** One label-above-control field with optional hint and error, in U.S. Web Design System markup (usa-form-group, usa-label, usa-hint, usa-error-message). Every form on every page uses these, so spacing, label weight and error wording stay the same. The hint stays visible when there is an error, and both are tied to the control with aria-describedby. */
 export function Field({
@@ -109,40 +117,35 @@ export function ErrorSummary({
   }, [errors.length]);
   if (!errors.length) return null;
   return (
-    <div
+    <Banner
       ref={ref}
       tabIndex={-1}
       role="alert"
-      className="usa-alert usa-alert--error margin-bottom-3"
+      tone="bad"
+      className="margin-bottom-3 mb-0"
+      heading={`There ${
+        errors.length === 1 ? "is 1 problem" : `are ${errors.length} problems`
+      } with this form`}
     >
-      <div className="usa-alert__body">
-        <h2 className="usa-alert__heading">
-          There{" "}
-          {errors.length === 1
-            ? "is 1 problem"
-            : `are ${errors.length} problems`}{" "}
-          with this form
-        </h2>
-        <ul className="usa-list">
-          {errors.map((e) => (
-            <li key={e.id}>
-              <a
-                className="usa-link"
-                href={`#${e.id}`}
-                onClick={(ev) => {
-                  ev.preventDefault();
-                  const el = document.getElementById(e.id);
-                  el?.focus();
-                  el?.scrollIntoView({ block: "center" });
-                }}
-              >
-                {e.message}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+      <ul className="usa-list pl-[2ch]">
+        {errors.map((e) => (
+          <li key={e.id}>
+            <a
+              className="usa-link"
+              href={`#${e.id}`}
+              onClick={(ev) => {
+                ev.preventDefault();
+                const el = document.getElementById(e.id);
+                el?.focus();
+                el?.scrollIntoView({ block: "center" });
+              }}
+            >
+              {e.message}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Banner>
   );
 }
 interface C {
@@ -192,6 +195,8 @@ export const FileField = ({
   multiple,
   name,
   required,
+  disabled,
+  inputRef,
   onFile,
   onFiles,
 }: C & {
@@ -199,6 +204,8 @@ export const FileField = ({
   multiple?: boolean;
   name?: string;
   required?: boolean;
+  disabled?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
   onFile?: (f: File | null) => void;
   onFiles?: (f: File[]) => void;
 }) => (
@@ -215,9 +222,11 @@ export const FileField = ({
     {(a) => (
       <input
         {...a}
+        ref={inputRef}
         type="file"
         name={name}
         required={required}
+        disabled={disabled}
         accept={accept}
         multiple={multiple}
         className="usa-file-input"
@@ -409,6 +418,52 @@ export const RadioRow = ({
     <RadioGroupItem value={value} />
     {label}
   </label>
+);
+/** A native USWDS radio input (or tile) with its label and optional description. */
+export const RadioChoice = ({
+  id,
+  name,
+  value,
+  checked,
+  onChange,
+  label,
+  description,
+  tile = false,
+}: {
+  id: string;
+  name: string;
+  value: string;
+  checked: boolean;
+  onChange: () => void;
+  label: ReactNode;
+  description?: ReactNode;
+  tile?: boolean;
+}) => (
+  <div className="usa-radio">
+    <input
+      className={cn("usa-radio__input", tile && "usa-radio__input--tile")}
+      type="radio"
+      id={id}
+      name={name}
+      value={value}
+      checked={checked}
+      onChange={onChange}
+    />
+    <label className="usa-radio__label" htmlFor={id}>
+      {label}
+      {description && (
+        <span
+          className={
+            tile
+              ? "usa-radio__label-description"
+              : "usa-checkbox__label-description"
+          }
+        >
+          {description}
+        </span>
+      )}
+    </label>
+  </div>
 );
 export const Group = ({
   legend,

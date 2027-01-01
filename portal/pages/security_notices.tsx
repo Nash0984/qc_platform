@@ -327,9 +327,11 @@ export default function SecurityNotices() {
           ).map(([val, label]) => {
             const active = open === val;
             return (
-              <button
+              <Button
                 key={label}
                 type="button"
+                variant="plain"
+                size="none"
                 aria-pressed={active}
                 onClick={() => setOpen(val)}
                 className={cn(
@@ -340,7 +342,7 @@ export default function SecurityNotices() {
                 )}
               >
                 {label}
-              </button>
+              </Button>
             );
           })}
         </div>

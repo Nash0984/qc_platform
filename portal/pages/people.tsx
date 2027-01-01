@@ -22,7 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AreaField, Form } from "@/components/app/form";
+import { AreaField, Form, Group, RadioChoice } from "@/components/app/form";
 import { Chip, Empty, ErrorBox, Loading, Panel } from "@/components/app/bits";
 
 const WHAT: Record<string, string> = {
@@ -176,40 +176,35 @@ function CheckDialog({
         ) : (
           <>
             <Form>
-              <fieldset className="usa-fieldset">
-                <legend className="usa-legend margin-top-0">
-                  Possible matches
-                </legend>
+              <Group legend="Possible matches">
                 {data.map((p) => {
                   const n = p.caseIds.length + p.otherCases;
                   return (
-                    <div key={p.personNo} className="usa-radio">
-                      <input
-                        className="usa-radio__input"
-                        type="radio"
-                        id={`m-${p.personNo}`}
-                        name="match"
-                        value={p.personNo}
-                        checked={chosen === p.personNo}
-                        onChange={() => setPick(p.personNo)}
-                      />
-                      <label
-                        className="usa-radio__label"
-                        htmlFor={`m-${p.personNo}`}
-                      >
-                        <span className="mono">{p.personNo}</span> · matches on{" "}
-                        {list(p.matchedOn)}; differs on {list(p.differsOn)}
-                        <span className="usa-checkbox__label-description">
+                    <RadioChoice
+                      key={p.personNo}
+                      id={`m-${p.personNo}`}
+                      name="match"
+                      value={p.personNo}
+                      checked={chosen === p.personNo}
+                      onChange={() => setPick(p.personNo)}
+                      label={
+                        <>
+                          <span className="mono">{p.personNo}</span> · matches
+                          on {list(p.matchedOn)}; differs on {list(p.differsOn)}
+                        </>
+                      }
+                      description={
+                        <>
                           In {n} {n === 1 ? "case" : "cases"}
                           {p.otherCases
                             ? ` (${p.otherCases} you cannot open)`
                             : ""}
-                        </span>
-                      </label>
-                    </div>
+                        </>
+                      }
+                    />
                   );
                 })}
-              </fieldset>
+              </Group>
               <AreaField
                 label="Why are these the same person?"
                 hint="Write at least 3 characters. Saved with the match."
