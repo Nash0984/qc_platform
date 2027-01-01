@@ -75,12 +75,13 @@ async function world(provider = "console") {
   console_.sent.length = 0;
   flaky.calls = 0;
   return {
-    n: new NotificationService(e.db, e.cfg, e.audit),
+    n: new NotificationService(e.db, e.cfg, e.audit, e.key),
     admin: admin.principal,
     reviewer: reviewer.principal,
     db: e.db,
     cfg: e.cfg,
     audit: e.audit,
+    key: e.key,
   };
 }
 const consent = (over: Record<string, unknown> = {}) => ({
@@ -309,7 +310,7 @@ test("an accepted household notice is never resent when its audit write fails", 
   ]);
 
   t.mock.restoreAll();
-  const restarted = new NotificationService(w.db, w.cfg, w.audit);
+  const restarted = new NotificationService(w.db, w.cfg, w.audit, w.key);
   const later = new Date("2026-10-14T16:00:00Z");
   await Promise.all([w.n.dispatchDue(later), restarted.dispatchDue(later)]);
   assert.equal(console_.sent.length, 1);
@@ -352,7 +353,7 @@ test("a worker holds an unconfirmed notice for review even after its lease would
   await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" }));
   const first = w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
   await started;
-  const restarted = new NotificationService(w.db, w.cfg, w.audit);
+  const restarted = new NotificationService(w.db, w.cfg, w.audit, w.key);
   const later = new Date("2026-10-14T16:00:00Z");
   try {
     assert.equal((await restarted.dispatchDue(later)).sent, 0);
@@ -376,7 +377,7 @@ test("reminders: two send runs at the same time (two servers, or a slow run and 
     w.admin,
     sched({ milestone: "interview-3d", sendAfter: "2026-10-14T15:00:00Z" }),
   );
-  const other = new NotificationService(w.db, w.cfg, w.audit);
+  const other = new NotificationService(w.db, w.cfg, w.audit, w.key);
   const now = new Date("2026-10-14T15:01:00Z");
   const [a, b] = await Promise.all([
     w.n.dispatchDue(now),
@@ -419,6 +420,7 @@ test("reminders: a run that held its claim past the retry wait skips messages an
     w.db,
     w.cfg,
     w.audit,
+    w.key,
   ).dispatchDue(later);
   slow.release();
   const a = await first;
@@ -558,7 +560,7 @@ test("SEC-104: staff consent revocation requires a human with notify:manage", as
     name: "Test policy reader",
     roles: ["policy_staff"],
   });
-  const n = new NotificationService(e.db, e.cfg, e.audit);
+  const n = new NotificationService(e.db, e.cfg, e.audit, e.key);
   await n.grantConsent(admin.principal, consent());
   await n.schedule(
     admin.principal,

@@ -66,7 +66,7 @@ async function world(provider = "console", reminders: unknown[] = [REMINDER]) {
     roles: ["system_admin"],
   });
   const admin = adminActor.principal;
-  const n = new NotificationService(e.db, e.cfg, e.audit);
+  const n = new NotificationService(e.db, e.cfg, e.audit, e.key);
   const caseRows = (
     await e.db.query<{ id: string; case_number: string }>(
       "SELECT id, case_number FROM cases ORDER BY case_number LIMIT 3",
@@ -713,4 +713,86 @@ test("with no sender set up, the delivery job sends nothing, keeps the notice qu
   const result = await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
   assert.deepEqual(result, { sent: 0, failed: 0, blocked: 0, deferred: 0 });
   assert.equal((await w.list(caseRef))[0].status, "scheduled");
+});
+
+test("SEC-118: contact address is sealed at rest, decrypted on send, revokes on STOP with or without CALL_HASH_KEY, and reads legacy plaintext rows", async () => {
+  const sent: string[] = [];
+  registerProvider({
+    name: "sec118-test",
+    send(msg) {
+      sent.push(msg.to);
+      return Promise.resolve({ providerRef: `ref-${sent.length}` });
+    },
+    parseInbound(_h, body) {
+      return body as { from: string; text: string };
+    },
+  });
+  const savedHashKey = process.env.CALL_HASH_KEY;
+  try {
+    process.env.CALL_HASH_KEY = "sec118-synthetic-hash-key";
+    const w = await world("sec118-test");
+    const caseRef = w.caseRows[0].case_number;
+    const phone = "+13025550199";
+    await w.consent(caseRef, "sms", phone);
+    const stored = (
+      await w.db.query<{ address: string; address_hash: string | null }>(
+        "SELECT address, address_hash FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel='sms'",
+        [w.cfg.agencyId, caseRef],
+      )
+    ).rows[0];
+    assert.ok(stored.address.startsWith("enc:v1:"));
+    assert.equal(stored.address.includes(phone), false);
+    assert.ok(stored.address_hash);
+
+    await w.n.schedule(w.admin, {
+      caseRef,
+      channel: "sms",
+      milestone: "sec118-sealed",
+      action: "Send the papers we asked for",
+      template: "reminder",
+      sendAfter: "2026-10-14T15:00:00.000Z",
+    });
+    const dispatched = await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
+    assert.equal(dispatched.sent, 1);
+    assert.deepEqual(sent, [phone]);
+
+    const revokedIndexed = await w.n.handleInbound(
+      {},
+      { from: phone, text: "STOP" },
+      "/webhook",
+    );
+    assert.equal(revokedIndexed.revoked, 1);
+
+    // Re-grant with CALL_HASH_KEY unset to verify fallback scan + decrypt matching.
+    delete process.env.CALL_HASH_KEY;
+    await w.consent(caseRef, "sms", phone);
+    const revokedFallback = await w.n.handleInbound(
+      {},
+      { from: phone, text: "STOP" },
+      "/webhook",
+    );
+    assert.equal(revokedFallback.revoked, 1);
+
+    // Legacy unsealed row remains readable for delivery.
+    const legacyRef = w.caseRows[1].case_number;
+    const legacyPhone = "+13025550188";
+    await w.db.query(
+      "INSERT INTO contact_preferences (agency_id,case_ref,channel,address,consent,consented_at,source,language,timezone) VALUES ($1,$2,'sms',$3,'granted',now(),'legacy','en','America/New_York')",
+      [w.cfg.agencyId, legacyRef, legacyPhone],
+    );
+    await w.n.schedule(w.admin, {
+      caseRef: legacyRef,
+      channel: "sms",
+      milestone: "sec118-legacy",
+      action: "Send the papers we asked for",
+      template: "reminder",
+      sendAfter: "2026-10-14T15:00:00.000Z",
+    });
+    const legacySent = await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
+    assert.equal(legacySent.sent, 1);
+    assert.deepEqual(sent, [phone, legacyPhone]);
+  } finally {
+    if (savedHashKey === undefined) delete process.env.CALL_HASH_KEY;
+    else process.env.CALL_HASH_KEY = savedHashKey;
+  }
 });

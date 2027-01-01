@@ -6,7 +6,7 @@
  * @module domain/notify/service
  * @see DE-5; DE-5.1; DE-5.3; DE-5.6
  * @remarks
- * Data handled: client phone number or email address is stored in plain text in contact_preferences, with a keyed hash used for matching; messages carry only the case reference, action and contact number; inbound webhooks are signature-checked by the provider.
+ * Data handled: client phone number or email address is sealed at rest with AES-256-GCM in contact_preferences, with a keyed hash used for matching; messages carry only the case reference, action and contact number; inbound webhooks are signature-checked by the provider.
  * Access: `notify:manage` to record consent and schedule; reminders are queued by the system on a timer; `notify:manage` or `notify:read` to list; sending and inbound STOP handling run as the system.
  */
 import { randomUUID } from "node:crypto";
@@ -15,6 +15,7 @@ import type { Db } from "../../db/client.js";
 import { one, q } from "../../db/client.js";
 import type { AgencyConfig } from "../../config.js";
 import type { Audit } from "../../audit/chain.js";
+import { open, seal } from "../../auth/crypto.js";
 import { Policy, type Principal } from "../../policy/permissions.js";
 import { DomainError } from "../errors.js";
 import { buildMessage } from "./content.js";
@@ -26,6 +27,8 @@ import {
 } from "./providers.js";
 import { callerHash } from "../call_hash.js";
 import { todayYmd } from "../deadlines.js";
+
+const SEALED_PREFIX = "enc:v1:";
 
 interface ContactPreferenceRow {
   agency_id: string;
@@ -84,8 +87,19 @@ export class NotificationService {
     private db: Db,
     private cfg: AgencyConfig,
     private audit: Audit,
+    private key: Buffer,
   ) {
     this.policy = new Policy(cfg);
+  }
+
+  private sealAddress(plain: string): string {
+    return `${SEALED_PREFIX}${seal(this.key, plain)}`;
+  }
+
+  private openAddress(stored: string): string {
+    return stored.startsWith(SEALED_PREFIX)
+      ? open(this.key, stored.slice(SEALED_PREFIX.length))
+      : stored;
   }
 
   private async deny(
@@ -139,7 +153,7 @@ export class NotificationService {
         this.cfg.agencyId,
         b.caseRef,
         b.channel,
-        b.address,
+        this.sealAddress(b.address),
         b.source,
         b.language,
         b.timezone,
@@ -541,7 +555,7 @@ export class NotificationService {
       let accepted: SendResult;
       try {
         accepted = await provider.send({
-          to: pref.address,
+          to: this.openAddress(pref.address),
           fromName: this.cfg.brand.agency,
           body: m.body,
           language: m.language,
@@ -632,18 +646,26 @@ export class NotificationService {
     const m = provider.parseInbound(headers, body, url);
     if (!/^\s*(stop|stopall|unsubscribe|cancel|end|quit)\s*$/i.test(m.text))
       return { revoked: 0 };
-    const rows = await q<{ case_ref: string }>(
-      this.db,
-      "SELECT case_ref FROM contact_preferences WHERE agency_id=$1 AND channel='sms' AND address=$2 AND consent='granted'",
-      [this.cfg.agencyId, m.from],
-    );
-    for (const r of rows)
+    const h = callerHash(m.from);
+    const rows = h
+      ? await q<{ case_ref: string; address: string }>(
+          this.db,
+          "SELECT case_ref, address FROM contact_preferences WHERE agency_id=$1 AND channel='sms' AND address_hash=$2 AND consent='granted'",
+          [this.cfg.agencyId, h],
+        )
+      : await q<{ case_ref: string; address: string }>(
+          this.db,
+          "SELECT case_ref, address FROM contact_preferences WHERE agency_id=$1 AND channel='sms' AND consent='granted'",
+          [this.cfg.agencyId],
+        );
+    const matched = rows.filter((r) => this.openAddress(r.address) === m.from);
+    for (const r of matched)
       await this.revokeConsent(
         { id: "system", roles: ["service"] },
         r.case_ref,
         "sms",
         "client replied STOP",
       );
-    return { revoked: rows.length };
+    return { revoked: matched.length };
   }
 }

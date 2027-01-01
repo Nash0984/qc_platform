@@ -52,7 +52,12 @@ export function registerCaseRoutes(h: Hub): void {
         caseNumber: z.string().min(1).max(10),
         type: z.enum(["Active", "Negative"]),
         sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-        office: z.string(),
+        office: z
+          .string()
+          .trim()
+          .min(1)
+          .max(60)
+          .regex(/^[\w .,'()-]+$/),
         localAgencyCode: z
           .string()
           .regex(/^\d{3}$/, "The local agency code is three digits")

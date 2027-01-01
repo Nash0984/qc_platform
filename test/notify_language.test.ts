@@ -143,7 +143,7 @@ test("a household whose language has no words is sent English, and the audit log
     name: "Test agency administrator",
     roles: ["system_admin"],
   });
-  const n = new NotificationService(e.db, e.cfg, e.audit);
+  const n = new NotificationService(e.db, e.cfg, e.audit, e.key);
   const caseRef = (
     await e.db.query<{ case_number: string }>(
       "SELECT case_number FROM cases ORDER BY case_number LIMIT 1",

@@ -197,7 +197,7 @@ export class DocumentService {
     p: Principal,
     resourceId: string,
     bytes: Buffer,
-    resourceType: "case" | "mailroom_batch",
+    resourceType: "case" | "mailroom_batch" | "document_screening",
   ): Promise<ScanReceipt> {
     const scanner = this.scanner;
     if (!scanner) {
@@ -411,6 +411,23 @@ export class DocumentService {
       );
   }
 
+  /** Runs the configured scanner on bytes for a synchronous workflow where an async pending receipt cannot be held. */
+  async scanCleanBytes(
+    p: Principal,
+    resourceId: string,
+    bytes: Buffer,
+    resourceType: "case" | "mailroom_batch" | "document_screening",
+  ): Promise<ScanReceipt> {
+    const scan = await this.virusCheck(p, resourceId, bytes, resourceType);
+    if (scan.status === "pending")
+      throw new DomainError(
+        "async_scan_pending",
+        "The document scanner accepted the file for asynchronous review. This workflow cannot use it until a clean result is recorded; retry after the scan is complete.",
+        409,
+      );
+    return scan;
+  }
+
   /** Shared upload boundary, including the required scanner, before inspecting or storing mail. */
   async prepareFile(
     p: Principal,
@@ -433,6 +450,13 @@ export class DocumentService {
         `File is larger than the ${this.maxBytes()} byte limit. Make the file smaller, or split it into parts, and upload it again.`,
         413,
       );
+    const scan = await this.virusCheck(p, resourceId, bytes, resourceType);
+    if (scan.status === "pending" && !options.allowPending)
+      throw new DomainError(
+        "async_scan_pending",
+        "The document scanner accepted the file for asynchronous review. This workflow cannot use it until a clean result is recorded; retry after the scan is complete.",
+        409,
+      );
     const mismatch = () =>
       new DomainError(
         "type_mismatch",
@@ -450,13 +474,6 @@ export class DocumentService {
           413,
         );
     } else if (!SIGNATURES.get(b.mediaType)?.(bytes)) throw mismatch();
-    const scan = await this.virusCheck(p, resourceId, bytes, resourceType);
-    if (scan.status === "pending" && !options.allowPending)
-      throw new DomainError(
-        "async_scan_pending",
-        "The document scanner accepted the file for asynchronous review. This workflow cannot use it until a clean result is recorded; retry after the scan is complete.",
-        409,
-      );
     return { bytes, scan };
   }
 

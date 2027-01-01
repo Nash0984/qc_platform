@@ -6,9 +6,10 @@
  * @module domain/policy_chat/anthropic
  * @see X-10; S-15; X-21.1
  * @remarks
- * Data handled: passages and computed case values (dollar amounts and codes,
- * no names) are sent only to the configured service. The State must approve
- * that data flow. Credentials are read from runtime secrets, never logged.
+ * Data handled: passages, computed case values (dollar amounts and codes, no
+ * names), and free-text questions (checked for SSN-shaped patterns only) are
+ * sent to the configured service. The State must approve that data flow.
+ * Credentials are read from runtime secrets, never logged.
  * Access: none - callers enforce authorization; model output is validated by
  * the policy-chat service before display.
  */
