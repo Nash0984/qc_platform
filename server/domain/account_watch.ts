@@ -79,13 +79,13 @@ export function networkOf(ip: string | null | undefined): string | null {
   const t = tail ? tail.split(":") : [];
   const full = [
     ...h,
-    ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"),
+    ...Array<string>(Math.max(0, 8 - h.length - t.length)).fill("0"),
     ...t,
   ];
   return (
     full
       .slice(0, 3)
-      .map((x) => Number.parseInt(x || "0", 16).toString(16))
+      .map((x) => Number.parseInt(x === "" ? "0" : x, 16).toString(16))
       .join(":") + "::/48"
   );
 }
@@ -125,9 +125,42 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-const parse = (s: string | null) => {
+interface AuditDetail {
+  reason?: string;
+  via?: string;
+  lastDecider?: boolean;
+  removed?: string[];
+  fields?: string[];
+  added?: string[];
+  roles?: string[];
+  expiresAt?: string;
+  method?: string;
+  locked?: boolean;
+  why?: string;
+}
+
+const isStringArray = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x): x is string => typeof x === "string");
+
+const parse = (s: string | null): AuditDetail => {
   try {
-    return JSON.parse(s ?? "{}");
+    const raw: unknown = JSON.parse(s ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    const rec = raw as Record<string, unknown>;
+    return {
+      reason: typeof rec.reason === "string" ? rec.reason : undefined,
+      via: typeof rec.via === "string" ? rec.via : undefined,
+      lastDecider:
+        typeof rec.lastDecider === "boolean" ? rec.lastDecider : undefined,
+      removed: isStringArray(rec.removed) ? rec.removed : undefined,
+      fields: isStringArray(rec.fields) ? rec.fields : undefined,
+      added: isStringArray(rec.added) ? rec.added : undefined,
+      roles: isStringArray(rec.roles) ? rec.roles : undefined,
+      expiresAt: typeof rec.expiresAt === "string" ? rec.expiresAt : undefined,
+      method: typeof rec.method === "string" ? rec.method : undefined,
+      locked: typeof rec.locked === "boolean" ? rec.locked : undefined,
+      why: typeof rec.why === "string" ? rec.why : undefined,
+    };
   } catch {
     return {};
   }
@@ -705,16 +738,10 @@ export class AccountWatch {
           subject: r.resource_id,
           at,
           key: `audit:${r.seq}`,
-          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === "scim" ? " by the agency's sign-in system" : ""}.${(d as { lastDecider?: boolean }).lastDecider ? ` Nobody active is ${this.auth.deciderWords()} now, so nobody can approve privileged role requests. Ask the team that runs the server to run npm run admin:create with the new person's email after --email, their full name after --name, and --security-manager (docs/AUTH_DESIGN.md, "The first security manager").` : ""}`,
+          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === "scim" ? " by the agency's sign-in system" : ""}.${d.lastDecider ? ` Nobody active is ${this.auth.deciderWords()} now, so nobody can approve privileged role requests. Ask the team that runs the server to run npm run admin:create with the new person's email after --email, their full name after --name, and --security-manager (docs/AUTH_DESIGN.md, "The first security manager").` : ""}`,
           detail: { reason: d.reason ?? d.via ?? null },
         });
-      if (
-        r.action === "user.roles" &&
-        ok &&
-        r.resource_id &&
-        Array.isArray(d.removed) &&
-        d.removed.length
-      )
+      if (r.action === "user.roles" && ok && r.resource_id && d.removed?.length)
         await this.tell({
           kind: "account_change",
           signal: "roles_removed",
@@ -735,13 +762,8 @@ export class AccountWatch {
           message: `${await this.nameOf(r.resource_id)}'s sign-in was reset by ${await this.nameOf(r.actor_id)}. They must register a new passkey or security key. Reason: ${d.reason ?? "none given"}.`,
           detail: { reason: d.reason ?? null },
         });
-      if (
-        r.action === "user.update" &&
-        ok &&
-        r.resource_id &&
-        Array.isArray(d.fields)
-      ) {
-        const moved = d.fields.filter((f: string) =>
+      if (r.action === "user.update" && ok && r.resource_id && d.fields) {
+        const moved = d.fields.filter((f) =>
           /office|manager|department|staff/i.test(f),
         );
         if (moved.length)
@@ -756,19 +778,13 @@ export class AccountWatch {
           });
       }
       // AC-2(12): a privileged role given to anyone, at creation or later.
-      const gained = (
+      const gained =
         r.action === "user.roles"
           ? d.added
           : r.action === "user.create"
             ? d.roles
-            : null
-      ) as string[] | null;
-      if (
-        ok &&
-        r.resource_id &&
-        Array.isArray(gained) &&
-        gained.some((x) => privRoles.has(x))
-      ) {
+            : undefined;
+      if (ok && r.resource_id && gained?.some((x) => privRoles.has(x))) {
         const roles = gained.filter((x) => privRoles.has(x));
         await this.tell({
           kind: "unusual_use",
@@ -790,7 +806,7 @@ export class AccountWatch {
           subject: null,
           at,
           key: `audit:${r.seq}`,
-          message: `The emergency (break-glass) account was switched on${d.expiresAt ? ` until ${String(d.expiresAt).slice(0, 16).replace("T", " ")} UTC` : ""}.`,
+          message: `The emergency (break-glass) account was switched on${d.expiresAt ? ` until ${d.expiresAt.slice(0, 16).replace("T", " ")} UTC` : ""}.`,
         });
       if (r.action === "breakglass.use") {
         const bg = await one<{ id: string }>(
