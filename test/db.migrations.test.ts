@@ -656,13 +656,17 @@ const DEPLOYED_MIGRATION_CHECKSUMS: Readonly<Record<string, string>> = {
 function findChangedMergedMigrations(
   repoDir: string,
   baseRef = "refs/remotes/origin/main",
-): string[] | null {
+): string[] {
   const refCheck = spawnSync(
     "git",
     ["rev-parse", "--verify", "--quiet", baseRef],
     { cwd: repoDir },
   );
-  if (refCheck.status !== 0) return null;
+  if (refCheck.status !== 0) {
+    throw new Error(
+      `migration immutability check requires ${baseRef}; fetch origin/main (e.g. git fetch origin main)`,
+    );
+  }
   const base = execFileSync("git", ["merge-base", "HEAD", baseRef], {
     cwd: repoDir,
     encoding: "utf8",
@@ -709,7 +713,6 @@ test("every deployed migration file matches its recorded production SHA-256 chec
 
 test("no already-merged migration file differs from origin/main", () => {
   const changed = findChangedMergedMigrations(".");
-  if (changed === null) return;
   assert.deepEqual(
     changed,
     [],
@@ -718,6 +721,24 @@ test("no already-merged migration file differs from origin/main", () => {
 });
 
 test("migration immutability check catches modified or deleted merged migrations and allows new ones", () => {
+  const verifyScript = readFileSync(
+    new URL("../scripts/verify.sh", import.meta.url),
+    "utf8",
+  );
+  const fnMatch = /^migration_immutability_check\(\) \{[\s\S]*?^\}/m.exec(
+    verifyScript,
+  );
+  assert.ok(
+    fnMatch,
+    "migration_immutability_check must be defined in scripts/verify.sh",
+  );
+  const runShellCheck = (cwd: string) =>
+    spawnSync(
+      "bash",
+      ["-euo", "pipefail", "-c", `${fnMatch[0]}\nmigration_immutability_check`],
+      { cwd, encoding: "utf8" },
+    );
+
   const dir = mkdtempSync(join(tmpdir(), "qcp-migrate-"));
   try {
     const git = (...args: string[]) =>
@@ -732,17 +753,29 @@ test("migration immutability check catches modified or deleted merged migrations
     git("config", "user.email", "test@example.test");
     git("add", ".");
     git("commit", "-m", "baseline");
+
+    assert.throws(
+      () => findChangedMergedMigrations(dir),
+      /refs\/remotes\/origin\/main/,
+    );
+    const missingRef = runShellCheck(dir);
+    assert.equal(missingRef.status, 1);
+    assert.match(missingRef.stderr, /refs\/remotes\/origin\/main/);
+
     const head = git("rev-parse", "HEAD").trim();
     git("update-ref", "refs/remotes/origin/main", head);
     git("checkout", "-b", "feature");
 
     assert.deepEqual(findChangedMergedMigrations(dir), []);
+    assert.equal(runShellCheck(dir).status, 0);
 
     writeFileSync(join(dbDir, "002_next.sql"), "-- next\nSELECT 3;\n");
     assert.deepEqual(findChangedMergedMigrations(dir), []);
+    assert.equal(runShellCheck(dir).status, 0);
 
     writeFileSync(join(dbDir, "001_init.sql.metadata.json"), "{}\n");
     assert.deepEqual(findChangedMergedMigrations(dir), []);
+    assert.equal(runShellCheck(dir).status, 0);
 
     writeFileSync(
       join(dbDir, "001_init.sql"),
@@ -751,12 +784,18 @@ test("migration immutability check catches modified or deleted merged migrations
     assert.deepEqual(findChangedMergedMigrations(dir), [
       "server/db/001_init.sql",
     ]);
+    const edited = runShellCheck(dir);
+    assert.equal(edited.status, 1);
+    assert.match(edited.stderr, /server\/db\/001_init\.sql/);
 
     writeFileSync(join(dbDir, "001_init.sql"), "-- init\nSELECT 2;\n");
     rmSync(join(dbDir, "schema.sql"));
     assert.deepEqual(findChangedMergedMigrations(dir), [
       "server/db/schema.sql",
     ]);
+    const deleted = runShellCheck(dir);
+    assert.equal(deleted.status, 1);
+    assert.match(deleted.stderr, /server\/db\/schema\.sql/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
