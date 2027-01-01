@@ -400,7 +400,7 @@ async function createCoreServices(d: Deps) {
   registerQcCalibrationDigestRoutes(hub);
   registerAdminRoutes(hub);
 
-  const notifySvc = new NotificationService(d.db, d.cfg, audit);
+  const notifySvc = new NotificationService(d.db, d.cfg, audit, d.key);
   const alertSvc = new AlertService(d.db, d.cfg, audit, () =>
     svc.officeRates(),
   );

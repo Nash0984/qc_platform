@@ -59,7 +59,10 @@ const Sample = z
       ...(Object.keys(IMAGE_FORMATS) as [string, ...string[]]),
       "text/plain",
     ]),
-    contentBase64: z.string().min(1),
+    contentBase64: z
+      .string()
+      .min(1)
+      .max(Math.ceil(25_000_000 / 3) * 4),
     docType: z.string().max(60).optional(),
     requirementCode: z.string().max(60).optional(),
     periodEnd: z
@@ -403,6 +406,13 @@ export class DocumentScreeningService {
           `${s.fileName} is not valid base64`,
           400,
         );
+      const maxEncoded = Math.ceil(this.cfg.documents.maxUploadBytes / 3) * 4;
+      if (s.contentBase64.length > maxEncoded)
+        throw new DomainError(
+          "too_large",
+          `${s.fileName} is larger than the ${this.cfg.documents.maxUploadBytes} byte limit.`,
+          413,
+        );
       const bytes = Buffer.from(s.contentBase64, "base64");
       if (!bytes.length)
         throw new DomainError("bad_content", `${s.fileName} is empty`, 400);
@@ -412,6 +422,12 @@ export class DocumentScreeningService {
           `${s.fileName} is larger than the ${this.cfg.documents.maxUploadBytes} byte limit.`,
           413,
         );
+      await this.docs.scanCleanBytes(
+        p,
+        s.fileName,
+        bytes,
+        "document_screening",
+      );
       const req = s.requirementCode
         ? await one<{
             title: string;

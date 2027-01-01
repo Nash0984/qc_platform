@@ -574,6 +574,34 @@ test(
   },
 );
 
+test("SEC-125: upload runs the virus scanner before parsing image headers", async () => {
+  const c = await fakeClamd();
+  try {
+    const e = await apiEnv((cfg) => {
+      cfg.documents.virusScan = { url: c.url, timeoutMs: SCAN_MS };
+      cfg.outboundHosts = [...new Set([...cfg.outboundHosts, c.host])];
+    });
+    const scenario = await createCaseEligibilityScenario(e, { caseCount: 1 });
+    const reviewer = await e.auth.principalOf(
+      scenario.ids.reviewerOne,
+      SIGN_IN_LEVEL,
+      new Date(),
+    );
+    const docs = new DocumentService(e.db, e.cfg, e.audit, () => "2026-10-17");
+    await assert.rejects(
+      () =>
+        docs.prepareFile(reviewer, scenario.caseIds[0], {
+          mediaType: "image/png",
+          contentBase64: Buffer.from(EICAR).toString("base64"),
+        }),
+      (err: { code?: string; status?: number }) =>
+        err.code === "virus_found" && err.status === UNPROCESSABLE,
+    );
+  } finally {
+    await c.close();
+  }
+});
+
 test("asynchronous scans remain quarantined through outages, recover idempotently, and never release infected files", async (t) => {
   const e = await apiEnv();
   t.after(async () => {

@@ -130,7 +130,8 @@ osv_check() {
     chmod +x "$bin.download" && mv "$bin.download" "$bin"
   fi
   "$bin" scan source --config=osv-scanner.toml --licenses="$ALLOWED_LICENSES" \
-    --lockfile=package-lock.json --lockfile=portal/pnpm-lock.yaml
+    --lockfile=package-lock.json --lockfile=portal/pnpm-lock.yaml &&
+    "$bin" scan source --config=osv-scanner.toml --lockfile=uv.lock
 }
 migration_immutability_check() {
   if ! git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then

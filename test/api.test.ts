@@ -268,6 +268,20 @@ test("API keys: adapter can ingest but not read; reviewer sees only own cases; a
     ).status,
     409,
   );
+  for (const badOffice of ["=CMD|'/C calc'!A0", "+SUM(1,1)", "A".repeat(61)]) {
+    assert.equal(
+      (
+        await e.call(
+          {},
+          "POST",
+          "/api/intake",
+          { ...c, reviewNo: `R-bad-${badOffice.length}`, office: badOffice },
+          { authorization: `Bearer ${key}` },
+        )
+      ).status,
+      400,
+    );
+  }
   assert.equal(
     jsonArray(
       (

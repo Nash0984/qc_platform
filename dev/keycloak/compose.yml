@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: MIT
-# Development identity provider for the dev-keycloak State. Plain http on localhost and a known admin password: never for a real deployment.
+# Development identity provider for the dev-keycloak State. Plain http on localhost with an environment-supplied admin password: never for a real deployment.
 services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.0
@@ -8,4 +8,4 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?Set KC_BOOTSTRAP_ADMIN_PASSWORD in the environment}
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]

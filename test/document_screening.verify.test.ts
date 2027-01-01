@@ -115,7 +115,7 @@ async function world() {
     mediaType: "text/plain",
     contentBase64: b64("hi"),
   });
-  return { db, cfg, P, screening, r1, caseId, docId: up.documentId };
+  return { db, cfg, audit, P, screening, r1, caseId, docId: up.documentId };
 }
 
 test("X-5.2: a flag is advice; a person other than the uploader dismisses it with a reason and the flag shows who and when", async () => {
@@ -241,6 +241,54 @@ test("X-5.4: flags are not yet measured until a labelled sample is measured, and
   } finally {
     w.cfg.documents.maxUploadBytes = oldMax;
   }
+  const infectedDocs = new DocumentService(
+    w.db,
+    w.cfg,
+    w.audit,
+    () => "2026-10-17",
+    {
+      id: "fake-infected",
+      scan: () =>
+        Promise.resolve({ outcome: "virus_found", signatures: ["EICAR"] }),
+      poll: () =>
+        Promise.resolve({ outcome: "virus_found", signatures: ["EICAR"] }),
+    },
+  );
+  const infectedScreening = new DocumentScreeningService(
+    w.db,
+    w.cfg,
+    w.audit,
+    infectedDocs,
+    () => "2026-10-17",
+  );
+  await assert.rejects(
+    () => infectedScreening.measure(dir, { samples }),
+    (e: { code?: string; status?: number }) =>
+      e.code === "virus_found" && e.status === 422,
+  );
+  const pendingDocs = new DocumentService(
+    w.db,
+    w.cfg,
+    w.audit,
+    () => "2026-10-17",
+    {
+      id: "fake-pending",
+      scan: () => Promise.resolve({ outcome: "pending", reference: "job-123" }),
+      poll: () => Promise.resolve({ outcome: "pending", reference: "job-123" }),
+    },
+  );
+  const pendingScreening = new DocumentScreeningService(
+    w.db,
+    w.cfg,
+    w.audit,
+    pendingDocs,
+    () => "2026-10-17",
+  );
+  await assert.rejects(
+    () => pendingScreening.measure(dir, { samples }),
+    (e: { code?: string; status?: number }) =>
+      e.code === "async_scan_pending" && e.status === 409,
+  );
 });
 
 test("a wrong kind is named in words, not by its code", async () => {
