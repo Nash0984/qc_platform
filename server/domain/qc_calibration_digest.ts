@@ -77,7 +77,7 @@ const ELEMENT_CALIBRATION_SPECS: Record<string, ElementCalibrationSpec> = {
     matrix_floor_bps: 8500,
     cliff_buffer_bps: 500,
   },
-  "170": {
+  "161": {
     rule_id: "snap.work.abawd_hours",
     field_name: "monthly_work_hours",
     corroborating_subfields: [
@@ -312,7 +312,7 @@ export function verifyQcCalibrationDigest(
   const expectedHash = clustersDigestSha256(digest.clusters);
   if (expectedHash !== digest.clusters_sha256 || !digest.hmac_sha256)
     return false;
-  const expectedSig = createHmac("sha256", signingKey)
+  const expectedSig = createHmac("sha256", signingKey.trim())
     .update(digestSigningPayload({ ...digest, clusters_sha256: expectedHash }))
     .digest("hex");
   return equalHex(digest.hmac_sha256, expectedSig);
@@ -378,7 +378,7 @@ export function verifySignedQcDigestAttestation(
 ): boolean {
   const expectedHash = clustersDigestSha256(attestation.clusters);
   if (expectedHash !== attestation.clusters_sha256) return false;
-  const expectedSig = createHmac("sha256", signingKey)
+  const expectedSig = createHmac("sha256", signingKey.trim())
     .update(
       strictAttestationPayload({
         agency_id: attestation.agency_id,
@@ -581,7 +581,8 @@ export async function generateAgencyQcCalibrationDigest(
   const labelled = await loadLabelledCases(db, cfg.agencyId, qc, {
     fromMonth: opts.fromMonth,
     toMonth: opts.toMonth,
-    errorLabel: cfg.qcSafeguards?.errorLabel ?? "fns",
+    // This digest attests to federal tolerance, never the agency's optional any_variance safeguard.
+    errorLabel: "fns",
     releasedOnly: opts.releasedOnly,
   });
   const latestMonth =

@@ -125,6 +125,24 @@ test("admits a planted pattern through the false-discovery pass and ranks kept r
   );
 });
 
+test("an admitted rule is never also a voting-pool group, so a case that fires it is not counted twice", async () => {
+  const p = (e: number, k: number) => (e > 600 && k === 1 ? 0.45 : 0.06);
+  const res = await learnRules({
+    train: build(M1, 200, p, 21),
+    validation: build(M2, 200, p, 22),
+    provenance: "seeded",
+  });
+  const kept = res.card.rules.filter((r) => r.kept);
+  assert.ok(kept.length >= 1);
+  assert.ok(res.card.voteScorer);
+  const admittedText = new Set(res.list.rules.map((r) => r.text));
+  for (const voteRule of res.card.voteScorer.votingRules)
+    assert.ok(
+      !admittedText.has(voteRule.text),
+      `voting pool repeats admitted rule "${voteRule.text}"`,
+    );
+});
+
 test("exact binomial upper tail matches hand-worked values", () => {
   // 8 or more heads in 10 fair tosses: (45 + 10 + 1) / 1024.
   assert.ok(Math.abs(binomialUpperP(8, 10, 0.5) - 56 / 1024) < 1e-12);

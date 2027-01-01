@@ -61,7 +61,7 @@ test("buildQcCalibrationDigest covers all 6 review-threshold matrix elements, co
   const cases = Array.from({ length: 120 }, (_, i) => {
     if (i < 20) return makeCase(i, ["311"], "2026-02");
     if (i < 35) return makeCase(i, ["363"], "2026-03");
-    if (i < 45) return makeCase(i, ["170"], "2026-04");
+    if (i < 45) return makeCase(i, ["161"], "2026-04");
     if (i < 55) return makeCase(i, ["365"], "2026-04");
     if (i < 65) return makeCase(i, ["130"], "2026-05");
     if (i < 68) return makeCase(i, ["330"], "2026-05");
@@ -95,7 +95,7 @@ test("buildQcCalibrationDigest covers all 6 review-threshold matrix elements, co
   assert.ok(
     byCode.get("311")?.corroborating_subfields.includes("pay_frequency"),
   );
-  assert.equal(byCode.get("170")?.doc011_threshold_bps, 9000);
+  assert.equal(byCode.get("161")?.doc011_threshold_bps, 9000);
   assert.equal(byCode.get("365")?.doc011_threshold_bps, 8500);
   assert.ok(
     byCode
@@ -129,6 +129,7 @@ test("buildQcCalibrationDigest covers all 6 review-threshold matrix elements, co
 
   assert.equal(verifyQcCalibrationDigest(signed, key), true);
   assert.equal(verifyQcCalibrationDigest(signed, "wrong-key"), false);
+  assert.equal(verifyQcCalibrationDigest(signed, `  ${key}\n`), true);
 
   const strict = toSignedQcDigestAttestation(signed, key);
   assert.deepEqual(Object.keys(strict).sort(), [
@@ -158,6 +159,7 @@ test("buildQcCalibrationDigest covers all 6 review-threshold matrix elements, co
   assert.equal(SignedQcDigestAttestationSchema.safeParse(strict).success, true);
   assert.equal(verifySignedQcDigestAttestation(strict, key), true);
   assert.equal(verifySignedQcDigestAttestation(strict, "wrong-key"), false);
+  assert.equal(verifySignedQcDigestAttestation(strict, `  ${key}\n`), true);
   assert.equal(
     verifySignedQcDigestAttestation(
       { ...strict, clusters_sha256: "0".repeat(64) },
@@ -265,6 +267,29 @@ test("GET /api/reports/qc-calibration-digest enforces authentication, state-leve
       "/api/reports/qc-calibration-digest?strict=true",
     );
     assert.equal(strictRes.status, 409, JSON.stringify(strictRes.json));
+  } finally {
+    await e.app.close();
+  }
+});
+
+test("a malformed month does not skip the denied-access audit entry", async () => {
+  const e = await apiEnv();
+  try {
+    const reviewer = await createTestActor(e, {
+      name: "Digest Reviewer Malformed",
+      roles: ["qc_reviewer"],
+    });
+    const revJar = await reviewer.signIn();
+    const res = await e.call(
+      revJar,
+      "GET",
+      "/api/reports/qc-calibration-digest?from=not-a-month",
+    );
+    assert.equal(res.status, 403, JSON.stringify(res.json));
+    const { rows } = await e.db.query<{ n: number }>(
+      "SELECT count(*)::int n FROM audit_log WHERE action='report.qc_calibration_digest' AND outcome='deny'",
+    );
+    assert.equal(rows[0].n, 1);
   } finally {
     await e.app.close();
   }

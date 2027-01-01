@@ -416,11 +416,15 @@ export async function learnRules(o: TrainOptions): Promise<TrainResult> {
     ? fitVoteScorer(
         o.train,
         coreIdx,
-        tried.map((t) => ({
-          stratum: t.stratum,
-          conditions: t.conds,
-          precisionTrainLcb: t.tp.low ?? 0,
-        })),
+        // Excludes rules already admitted into coreIdx, so a case that fires one is not
+        // counted once as an included-rule vote and again as its own voting-pool group.
+        judged
+          .filter((j) => !j.kept)
+          .map((j) => ({
+            stratum: j.t.stratum,
+            conditions: j.t.conds,
+            precisionTrainLcb: j.t.tp.low ?? 0,
+          })),
       )
     : undefined;
   const card: ModelCard = {
