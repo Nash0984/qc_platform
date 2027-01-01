@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
  * SPDX-License-Identifier: MIT
  *
- * @file Page layout and colors for the staff workspace: the side rail, top bar and content area.
+ * @file Page layout and colors for the staff workspace: the side rail, top bar, section tabs and content area.
  * @module components/app/workspace
  * @remarks
  * Data handled: none
@@ -47,7 +47,6 @@
     scrollbar-color: var(--color-rail-scroll) var(--rail);
   }
 
-  .workspace-nav-group,
   .workspace-nav-muted {
     color: var(--color-rail-muted);
   }
@@ -62,25 +61,22 @@
     text-decoration: none;
   }
 
-  .workspace-nav-link:hover,
-  .workspace-nav-group:hover,
-  .workspace-rail-search:hover {
+  .workspace-nav-link:hover {
     background: var(--color-rail-hover);
     color: var(--rail-fg);
   }
 
-  .workspace-nav-link[aria-current="page"] {
+  .workspace-nav-link[aria-current] {
     background: var(--color-rail-current);
     box-shadow: inset 3px 0 var(--color-rail-current-bar);
     color: var(--color-rail-current-text);
     font-weight: 700;
   }
 
-  .workspace-nav-link[aria-current="page"]:focus-visible {
+  .workspace-nav-link[aria-current]:focus-visible {
     --color-focus: var(--color-rail-current-focus);
   }
 
-  .workspace-rail-search,
   .workspace-nav-foot {
     border-color: var(--color-rail-border);
   }
@@ -99,6 +95,41 @@
 
   .workspace-topbar {
     background: var(--background);
+  }
+
+  .workspace-tabs {
+    background: var(--background);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .workspace-tab {
+    border-block-end: 3px solid transparent;
+    color: var(--foreground);
+    text-decoration: none;
+  }
+
+  .workspace-tab:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+
+  .workspace-tab[aria-current] {
+    border-block-end-color: var(--primary);
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  .workspace-tab-count {
+    background: var(--primary);
+    border-radius: 999px;
+    color: var(--primary-foreground);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    min-width: 1.4rem;
+    padding-inline: 0.35rem;
+    text-align: center;
   }
 
   .workspace-content {
@@ -132,39 +163,11 @@
     color: var(--warn);
   }
 
-  .workspace-page-head {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-inline-start: 0.25rem solid var(--primary);
-    border-radius: 0.75rem;
-    box-shadow: 0 4px 12px
-      color-mix(in srgb, var(--color-brand-ink) 6%, transparent);
-    padding: clamp(1rem, 2vw, 1.65rem);
-  }
-
   .workspace-page-head h1 {
     color: var(--accent-foreground);
-    font-size: clamp(1.75rem, 1.25rem + 1.75vw, 2.65rem);
-    letter-spacing: -0.035em;
+    font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+    letter-spacing: -0.02em;
     overflow-wrap: anywhere;
-  }
-
-  .workspace-page-head.is-featured {
-    background: linear-gradient(
-      110deg,
-      var(--color-brand-ink),
-      var(--color-featured-end)
-    );
-    border-color: var(--color-featured-border);
-    color: var(--color-featured-text);
-  }
-
-  .workspace-page-head.is-featured h1 {
-    color: inherit;
-  }
-
-  .workspace-page-head.is-featured .workspace-page-subtitle {
-    color: var(--color-featured-subtitle);
   }
 
   .workspace-panel {

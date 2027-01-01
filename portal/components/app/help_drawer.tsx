@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file The "Help and contacts" panel: who this user contacts for help, what they can ask about, a link to Policy chat, and the agency's accessibility, privacy and language-access lines. Opens from the menu and from the footer.
+ * @file The "Help and contacts" panel: who this user contacts for help, what they can ask about, a link to Policy chat, and the agency's accessibility, privacy and language-access lines. Opens from the top bar, or from the menu on a phone.
  * @module components/app/help_drawer
  * @remarks
  * Data handled: work contact names, phone numbers and email addresses the agency approved; no household data.

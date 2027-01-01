@@ -51,7 +51,7 @@
       ],
       "menu": {
         "start": "reviewer",
-        "main": ["my-tasks", "cases", "letters"]
+        "main": ["cases", "my-tasks", "letters"]
       },
       "duties": [
         {

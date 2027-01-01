@@ -21,6 +21,11 @@ import {
   type NextStepCase,
   type NextStepEnv,
 } from "../portal/lib/next_step.js";
+import {
+  caseNeed,
+  sameDocument,
+  type ReviewerTask,
+} from "../portal/lib/reviewer_tasks.js";
 
 const CLEARED = 5;
 const make = (
@@ -186,4 +191,101 @@ test("the quality assurance lead next step follows the agency function, not perm
   });
   assert.equal(assignedLead?.label, "Open QA reviews");
   assert.equal(assignedLead?.to, "/qa-reviews");
+});
+
+const docTask = (
+  caseId: string,
+  extra: Partial<ReviewerTask> = {},
+): ReviewerTask => ({
+  key: `${caseId}:doc:${extra.label ?? "150"}`,
+  caseId,
+  reviewNo: `R-${caseId}`,
+  head: `Head ${caseId}`,
+  kind: "document",
+  label: "Household composition",
+  status: "Missing",
+  due: "2026-03-01",
+  caseDue: "2026-03-01",
+  dueFrom: "case",
+  letterOn: null,
+  ...extra,
+});
+
+test("cases that miss the same document are found once each; a printed letter, another document or a requested one does not count", () => {
+  const first = docTask("a");
+  const tasks = [
+    first,
+    docTask("b"),
+    docTask("b", { key: "again" }),
+    docTask("c", { letterOn: "2026-02-01" }),
+    docTask("d", { label: "Shelter verification" }),
+    docTask("e", { status: "Requested" }),
+  ];
+  assert.deepEqual(sameDocument(first, tasks), ["a", "b"]);
+  assert.deepEqual(sameDocument(tasks[3], tasks), []);
+  assert.deepEqual(
+    sameDocument(docTask("x", { kind: "review_task" }), tasks),
+    [],
+  );
+});
+
+test("the next step offers all the letters together, only to a person who may send letters", () => {
+  const data = {
+    open: [],
+    work: [docTask("a"), docTask("b")],
+    roleRequests: 0,
+    isOwner: false,
+    waiting: 0,
+    canRules: false,
+    canCases: true,
+    ruleChanges: 0,
+  };
+  const envWith = (...held: string[]): NextStepEnv => ({
+    userId: "me",
+    clearedStage: CLEARED,
+    has: (p) => held.includes(p),
+    fmtD: (iso) => iso,
+    daysLeft: () => 20,
+    dueSoonDays: 14,
+    dispositionDays: 115,
+    soloApproval: false,
+    isQaLead: false,
+    reviewStage: "supervisory review",
+    uploadFile: "Federal upload file",
+    plural: (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`,
+  });
+  const both = nextStep(data, envWith("case:work:assigned", "letter:send"));
+  assert.equal(both?.label, "Write 2 letters");
+  assert.equal(both?.to, "/letters?letter=verification_request&cases=a,b");
+  assert.equal(
+    nextStep(data, envWith("case:work:assigned"))?.label,
+    "Open verification checklist",
+  );
+  assert.equal(
+    nextStep(
+      { ...data, work: [docTask("a")] },
+      envWith("case:work:assigned", "letter:send"),
+    )?.label,
+    "Open verification checklist",
+    "one letter is not a batch",
+  );
+});
+
+test("a case says what it needs next and how many more tasks it has", () => {
+  const tasks = [
+    docTask("a"),
+    docTask("a", { key: "z", label: "Shelter verification" }),
+    docTask("b", { letterOn: "2026-02-01" }),
+    docTask("c", { kind: "review_task", label: "Call the household" }),
+  ];
+  assert.equal(
+    caseNeed("a", tasks),
+    "Needs document: Household composition, and 1 more",
+  );
+  assert.equal(
+    caseNeed("b", tasks),
+    "Waiting for document: Household composition",
+  );
+  assert.equal(caseNeed("c", tasks), "Call the household");
+  assert.equal(caseNeed("none", tasks), null);
 });

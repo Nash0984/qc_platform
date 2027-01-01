@@ -310,17 +310,20 @@ function scene(page: Page, fx: Scene["fx"], camera: Camera): Scene {
       await page.keyboard.type(text, { delay: 32 });
     },
     menu: async (key) => {
-      const nav = page.getByRole("navigation", { name: "Main", exact: true });
-      const link = nav.locator(`a[href="#/${key}"]`).first();
-      if (!(await link.isVisible()))
-        await press(
-          link
-            .locator("xpath=ancestor::section[1]")
-            .getByRole("button")
-            .first(),
-        );
-      // The side menu scrolls on its own.
-      await link.scrollIntoViewIfNeeded();
+      const me = (await page.evaluate(async () =>
+        (await fetch("/api/auth/me")).json(),
+      )) as { pages: { key: string; group?: string }[] };
+      const section = me.pages.find((p) => p.key === key)?.group;
+      assert.ok(section, `"${key}" is a page this person can open`);
+      // Messages is linked from the top bar, every other section from the side menu.
+      const link = page.locator(`a[href="#/${key}"]:visible`).first();
+      await press(
+        page
+          .getByRole("link", { name: new RegExp(`^${section}( ?\\d+)?$`) })
+          .first(),
+      );
+      await loaded(page);
+      if ((await link.getAttribute("aria-current")) === "page") return;
       await press(link);
       await loaded(page);
     },

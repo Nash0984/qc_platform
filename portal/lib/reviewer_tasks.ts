@@ -19,6 +19,44 @@ export interface ReviewerTask {
   due: string;
   caseDue: string;
   dueFrom: "task" | "case";
+  /** For a document: the date on the latest request letter printed for the case, if any. */
+  letterOn?: string | null;
+}
+
+/** The cases that miss the same document as `task` and have no request letter yet, most urgent first. Empty when `task` is not such a document. */
+export function sameDocument(
+  task: ReviewerTask,
+  tasks: readonly ReviewerTask[],
+): string[] {
+  const asks = (t: ReviewerTask) =>
+    t.kind === "document" && t.status === "Missing" && !t.letterOn;
+  if (!asks(task)) return [];
+  return [
+    ...new Set(
+      prioritizeReviewerTasks(tasks)
+        .filter((t) => asks(t) && t.label === task.label)
+        .map((t) => t.caseId),
+    ),
+  ];
+}
+
+/** What a case needs next, in a few words: its most urgent task and how many more there are. Null when the case has no task. */
+export function caseNeed(
+  caseId: string,
+  tasks: readonly ReviewerTask[],
+): string | null {
+  const mine = prioritizeReviewerTasks(tasks).filter(
+    (t) => t.caseId === caseId,
+  );
+  if (!mine.length) return null;
+  const [first] = mine;
+  const what =
+    first.kind !== "document"
+      ? first.label
+      : first.status === "Missing" && !first.letterOn
+        ? `Needs document: ${first.label}`
+        : `Waiting for document: ${first.label}`;
+  return mine.length > 1 ? `${what}, and ${mine.length - 1} more` : what;
 }
 
 /** Never change the caller's list; ties remain deterministic. */

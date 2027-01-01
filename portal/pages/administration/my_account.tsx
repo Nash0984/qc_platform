@@ -2,21 +2,25 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Displays the signed-in account and its agency or recovery security controls.
+ * @file Displays the signed-in account and its agency or recovery security controls, and the duties of the person's roles.
  * @module pages/administration/my_account
- * @remarks Data handled: signed-in account and agency access information.
+ * @remarks Data handled: signed-in account and agency access information, and role duty text from /api/how-it-works.
  * Access: server-authorized pages; audit verification additionally requires audit:verify.
  */
 import { PageHead, Panel } from "@/components/app/bits";
+import { RoleResponsibilities } from "@/components/app/role_responsibilities";
 import { PasskeyHelp } from "@/components/app/passkey_help";
 import { Button } from "@/components/ui/button";
 import { S, passkeyRegister, roleName } from "@/lib/api";
-import { useStepUp } from "@/lib/hooks";
-import { useState } from "react";
+import { useApi, useStepUp } from "@/lib/hooks";
+import { useState, type ComponentProps } from "react";
 
 export function Account({ go }: { go: (to: string) => void }) {
   const m = S.me!;
   const stepUp = useStepUp();
+  const how = useApi<{
+    roles: ComponentProps<typeof RoleResponsibilities>["definitions"];
+  }>("/api/how-it-works");
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   return (
     <>
@@ -93,6 +97,11 @@ export function Account({ go }: { go: (to: string) => void }) {
           )}
         </Panel>
       )}
+      <RoleResponsibilities
+        roleIds={m.user!.roles}
+        definitions={how.data?.roles}
+        jobFunctions={m.jobFunctions}
+      />
     </>
   );
 }

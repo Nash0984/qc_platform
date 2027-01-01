@@ -8,7 +8,7 @@
  * Access: mailroom:work for intake and work, mailroom:configure for settings.
  */
 import { useState } from "react";
-import { api, errText, has } from "@/lib/api";
+import { ApiError, api, errText, has } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,6 +43,10 @@ const fields = [
   ["matchingMinutes", "Minutes to escalate unresolved matching"],
 ] as const;
 
+/** True when the agency has never saved its mailroom settings. That is a first step to take, not a failure. */
+const notSetUp = (e: unknown) =>
+  e instanceof ApiError && e.code === "MAILROOM_SETTINGS_NOT_CONFIGURED";
+
 function QueueConfiguration() {
   const a = useApi<{ settings: QueueSettings; revision: number }>(
     "/api/mailroom/settings",
@@ -53,6 +57,8 @@ function QueueConfiguration() {
       after: QueueSettings;
     })[]
   >("/api/mailroom/settings/history");
+  // Before the first save there is nothing to load: the form starts empty and saves as revision 0.
+  const current = notSetUp(a.error) ? { settings: null, revision: 0 } : a.data;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -87,17 +93,17 @@ function QueueConfiguration() {
         do not extend existing deadlines. They cannot change SNAP filing dates
         or statutory deadlines.
       </p>
-      {a.error ? (
+      {a.error && !current ? (
         <ErrorBox e={a.error} />
-      ) : !a.data ? (
+      ) : !current ? (
         <Loading />
       ) : (
         <form
           className="space-y-3"
-          key={a.data.revision}
+          key={current.revision}
           onSubmit={(e) => {
             e.preventDefault();
-            void save(new FormData(e.currentTarget), a.data!.revision);
+            void save(new FormData(e.currentTarget), current.revision);
           }}
         >
           {fields.map(([k, label]) => (
@@ -106,7 +112,7 @@ function QueueConfiguration() {
               label={label}
               name={k}
               required
-              defaultValue={a.data!.settings[k]}
+              defaultValue={current.settings?.[k]}
               type={k.endsWith("Minutes") ? "number" : "text"}
               min={0}
               max={k === "priorityMinutes" ? 1440 : 10080}
@@ -261,6 +267,12 @@ function Worklist({ go }: { go: (s: string) => void }) {
         </div>
         {w.loading ? (
           <Loading />
+        ) : notSetUp(w.error) ? (
+          <Banner heading="The mailroom is not set up yet">
+            {has("mailroom:configure")
+              ? "Select Queue settings above and fill in the form. Mail items appear here after that."
+              : "An administrator must fill in the queue settings first. Mail items appear here after that."}
+          </Banner>
         ) : w.error ? (
           <ErrorBox e={w.error} />
         ) : !w.data?.items.length ? (

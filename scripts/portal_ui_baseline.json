@@ -1,27 +1,25 @@
 {
   "rawButton": {
-    "count": 26,
+    "count": 24,
     "locations": [
-      "portal/components/app/bits.tsx:154",
+      "portal/components/app/bits.tsx:138",
       "portal/components/app/error_boundary.tsx:43",
       "portal/components/app/owner_workspace.tsx:124",
       "portal/components/app/pager.tsx:73",
       "portal/components/app/pager.tsx:97",
       "portal/components/app/pager.tsx:111",
-      "portal/components/app/shell.tsx:381",
-      "portal/components/app/shell.tsx:477",
-      "portal/components/app/shell.tsx:511",
-      "portal/components/app/shell.tsx:533",
-      "portal/components/app/shell.tsx:586",
-      "portal/components/app/shell.tsx:711",
-      "portal/pages/manual.tsx:568",
-      "portal/pages/manual.tsx:579",
-      "portal/pages/manual.tsx:592",
-      "portal/pages/manual.tsx:600",
-      "portal/pages/manual.tsx:626",
-      "portal/pages/manual.tsx:648",
-      "portal/pages/manual.tsx:691",
-      "portal/pages/manual.tsx:718",
+      "portal/components/app/section_tabs.tsx:36",
+      "portal/components/app/shell.tsx:413",
+      "portal/components/app/shell.tsx:451",
+      "portal/components/app/shell.tsx:470",
+      "portal/pages/manual.tsx:567",
+      "portal/pages/manual.tsx:578",
+      "portal/pages/manual.tsx:591",
+      "portal/pages/manual.tsx:599",
+      "portal/pages/manual.tsx:625",
+      "portal/pages/manual.tsx:647",
+      "portal/pages/manual.tsx:690",
+      "portal/pages/manual.tsx:717",
       "portal/pages/policy_chat.tsx:96",
       "portal/pages/policy_chat.tsx:779",
       "portal/pages/rules/rules_list.tsx:323",
@@ -36,8 +34,8 @@
     "count": 6,
     "locations": [
       "portal/components/app/account_notices.tsx:37",
-      "portal/components/app/bits.tsx:218",
-      "portal/components/app/bits.tsx:220",
+      "portal/components/app/bits.tsx:202",
+      "portal/components/app/bits.tsx:204",
       "portal/components/app/form.tsx:116",
       "portal/components/app/owner_workspace.tsx:112",
       "portal/components/app/recheck_sign_in.tsx:69"
@@ -51,21 +49,21 @@
       "portal/components/app/bits.tsx:23",
       "portal/components/app/bits.tsx:24",
       "portal/components/app/error_boundary.tsx:35",
-      "portal/components/app/shell.tsx:119",
+      "portal/components/app/shell.tsx:117",
       "portal/pages/case_page.tsx:823",
-      "portal/pages/manual.tsx:735",
-      "portal/pages/manual.tsx:990",
+      "portal/pages/manual.tsx:734",
+      "portal/pages/manual.tsx:989",
       "portal/pages/my_tasks.tsx:144"
     ]
   },
   "rawInput": {
     "count": 5,
     "locations": [
-      "portal/pages/manual.tsx:678",
+      "portal/pages/manual.tsx:677",
       "portal/pages/people.tsx:187",
       "portal/pages/public_policy_glossary.tsx:199",
       "portal/pages/rules/rule_bundle_import.tsx:512",
-      "portal/pages/second_look_list.tsx:1008"
+      "portal/pages/second_look_list.tsx:1010"
     ]
   },
   "rawSelect": { "count": 0 },
@@ -74,7 +72,7 @@
     "count": 2,
     "locations": [
       "portal/pages/people.tsx:196",
-      "portal/pages/second_look_list.tsx:1017"
+      "portal/pages/second_look_list.tsx:1019"
     ]
   },
   "hexInTsx": { "count": 0 },

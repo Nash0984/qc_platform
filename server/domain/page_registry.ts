@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file The one list of screens: each page's key, menu group, menu label and the abilities that unlock it. The menu, the route guard and the page inventory all read this list.
+ * @file The one list of screens: each page's key, menu section, tab label and the abilities that unlock it. The menu, the route guard and the page inventory all read this list.
  * @module domain/page_registry
  * @remarks
  * Data handled: none - page names and ability names only.
@@ -11,14 +11,15 @@
  */
 import { MANUAL_READ } from "../policy/permission_sets.js";
 
-/** Navigation groups in display order. */
+/** Menu sections in display order. Each one is a single link in the side menu; the pages in it are its tabs. "Messages" is linked from the top bar. */
 export const MENU_GROUPS = [
-  "My queue",
-  "Casework",
-  "Quality control",
-  "Performance and improvement",
-  "Policy and guidance",
-  "Administration",
+  "Home",
+  "Cases",
+  "Quality checks",
+  "Results",
+  "Policy",
+  "Settings",
+  "Messages",
 ] as const;
 export type MenuGroup = (typeof MENU_GROUPS)[number];
 
@@ -30,7 +31,7 @@ export interface Page {
   key: string;
   /** Menu text, also the page name in the page inventory. */
   label: string;
-  /** Menu group; absent for a page that is reached from another page and has no menu entry. */
+  /** Menu section; absent for a page that is reached from another page and has no menu entry. */
   group?: MenuGroup;
   rule: PageRule;
   /** Runtime switch from the public configuration that must also be on. */
@@ -50,68 +51,37 @@ const any = (...a: readonly string[]): PageRule => ({ any: a });
 
 /** Every page, in navigation order within its group. */
 export const PAGES: readonly Page[] = [
-  { key: "", label: "Home", group: "My queue", rule: OPEN },
-  { key: "cases", label: "Cases", group: "Casework", rule: any(...CASE_READ) },
-  { key: "case", label: "Case", rule: any(...CASE_READ) },
+  { key: "", label: "Home", group: "Home", rule: OPEN },
+
+  { key: "cases", label: "Cases", group: "Cases", rule: any(...CASE_READ) },
   {
     key: "my-tasks",
     label: "My tasks",
-    group: "My queue",
+    group: "Cases",
     rule: any("case:work:assigned"),
-  },
-  {
-    key: "pre-approval",
-    label: "Extra checks before approval",
-    group: "Casework",
-    rule: any("preapproval:read"),
-  },
-  {
-    key: "review",
-    label: "Supervisory review",
-    group: "Casework",
-    rule: any("case:clear"),
   },
   {
     key: "board",
     label: "Case board",
-    group: "Casework",
+    group: "Cases",
     rule: any(...CASE_READ),
   },
   {
-    key: "alerts",
-    label: "Alerts",
-    group: "My queue",
-    rule: any("alert:own", "alert:admin"),
-  },
-  {
-    key: "notifications",
-    label: "Notifications",
-    group: "My queue",
-    rule: OPEN,
-  },
-
-  {
     key: "letters",
     label: "Letters",
-    group: "Casework",
+    group: "Cases",
     rule: any("letter:send", "letter:edit", "letter:approve"),
-  },
-  {
-    key: "manual",
-    label: "Policy manual",
-    group: "Policy and guidance",
-    rule: any(...MANUAL_READ),
   },
   {
     key: "hearings",
     label: "Fair hearings",
-    group: "Casework",
+    group: "Cases",
     rule: any("hearing:manage", "hearing:decide"),
   },
   {
     key: "language-access",
     label: "Language access",
-    group: "Casework",
+    group: "Cases",
     rule: any(
       "language:manage",
       "letter:send",
@@ -123,172 +93,76 @@ export const PAGES: readonly Page[] = [
   {
     key: "calls",
     label: "Calls",
-    group: "Casework",
+    group: "Cases",
     rule: any("call:handle"),
     flag: "callCenter",
   },
   {
     key: "mailroom",
     label: "Benefits mailroom",
-    group: "Casework",
+    group: "Cases",
     rule: any("mailroom:work", "mailroom:configure"),
-  },
-  {
-    key: "transmittal",
-    label: "Federal upload file",
-    group: "Casework",
-    rule: any("transmit:create"),
   },
   {
     key: "disputes",
     label: "Disputes and arbitration",
-    group: "Casework",
+    group: "Cases",
     rule: any("dispute:respond", "dispute:decide"),
   },
+  { key: "case", label: "Case", rule: any(...CASE_READ) },
 
+  {
+    key: "pre-approval",
+    label: "Extra checks before approval",
+    group: "Quality checks",
+    rule: any("preapproval:read"),
+  },
+  {
+    key: "review",
+    label: "Supervisory review",
+    group: "Quality checks",
+    rule: any("case:clear"),
+  },
   {
     key: "qa-reviews",
     label: "QA reviews",
-    group: "Quality control",
+    group: "Quality checks",
     rule: any("sample:manage"),
   },
   {
     key: "qa-follow-up",
     label: "QA follow-up",
-    group: "Quality control",
+    group: "Quality checks",
     rule: any("sample:manage", "finding:read:own", "finding:read:team"),
   },
   {
     key: "document-checks",
     label: "Document checks",
-    group: "Quality control",
+    group: "Quality checks",
     rule: any("doc:requirements:approve"),
   },
   {
     key: "qa-audits",
     label: "Post-QA audits",
-    group: "Quality control",
+    group: "Quality checks",
     rule: any("sample:manage", "audit:work:assigned"),
   },
   {
     key: "assurance",
     label: "Independent assurance",
-    group: "Quality control",
+    group: "Quality checks",
     rule: any("assurance:read"),
   },
   {
     key: "qa-flagged",
     label: "Flagged cases",
-    group: "Quality control",
+    group: "Quality checks",
     rule: any("sample:manage"),
-  },
-  {
-    key: "qc",
-    label: "QC summary",
-    group: "Quality control",
-    rule: any(...CASE_READ),
-  },
-  {
-    key: "timeliness",
-    label: "Timeliness",
-    group: "Quality control",
-    rule: any(...CASE_READ),
-  },
-  {
-    key: "payment-error-rate",
-    label: "Payment error rate",
-    group: "Quality control",
-    rule: any("analytics:read:state"),
-  },
-  {
-    key: "results",
-    label: "Error results",
-    group: "Quality control",
-    rule: any(
-      "analytics:read:state",
-      "analytics:read:office",
-      "analytics:read:unit",
-    ),
-  },
-
-  {
-    key: "corrective-actions",
-    label: "Corrective actions",
-    group: "Performance and improvement",
-    rule: any("ca:read"),
-  },
-  {
-    key: "my-findings",
-    label: "Findings for my work",
-    group: "Performance and improvement",
-    rule: any("finding:read:own", "finding:read:team"),
-  },
-  {
-    key: "training",
-    label: "Training",
-    group: "Policy and guidance",
-    rule: OPEN,
-  },
-  {
-    key: "reports",
-    label: "Reviewer reports",
-    group: "Performance and improvement",
-    rule: any("coaching:read:unit", "coaching:read:state"),
-  },
-  {
-    key: "unit-workload",
-    label: "Unit workload",
-    group: "Performance and improvement",
-    rule: any("coaching:read:unit"),
-  },
-
-  {
-    key: "rules",
-    label: "Rules and sources",
-    group: "Policy and guidance",
-    rule: OPEN,
-  },
-  {
-    key: "how-it-works",
-    label: "How it works",
-    group: "Policy and guidance",
-    rule: OPEN,
-  },
-
-  {
-    key: "configuration",
-    label: "Jurisdiction configuration",
-    group: "Administration",
-    rule: OPEN,
-  },
-  {
-    key: "accounts",
-    label: "Accounts",
-    group: "Administration",
-    rule: any("user:admin"),
-  },
-  {
-    key: "staff",
-    label: "Staff",
-    group: "Administration",
-    rule: any("case:assign", "user:admin", "audit:read"),
-  },
-  {
-    key: "audit",
-    label: "Audit log",
-    group: "Administration",
-    rule: any("audit:read"),
-  },
-  {
-    key: "eligibility-system",
-    label: "Eligibility system",
-    group: "Administration",
-    rule: any("iee:read", "iee:configure"),
   },
   {
     key: "second-look",
     label: "Recheck flagged cases",
-    group: "Administration",
+    group: "Quality checks",
     rule: any(
       "second_look:work",
       "second_look:read",
@@ -296,10 +170,125 @@ export const PAGES: readonly Page[] = [
       "second_look:configure",
     ),
   },
+
+  {
+    key: "payment-error-rate",
+    label: "Payment error rate",
+    group: "Results",
+    rule: any("analytics:read:state"),
+  },
+  {
+    key: "results",
+    label: "Error results",
+    group: "Results",
+    rule: any(
+      "analytics:read:state",
+      "analytics:read:office",
+      "analytics:read:unit",
+    ),
+  },
+  {
+    key: "qc",
+    label: "QC summary",
+    group: "Results",
+    rule: any(...CASE_READ),
+  },
+  {
+    key: "timeliness",
+    label: "Timeliness",
+    group: "Results",
+    rule: any(...CASE_READ),
+  },
+  {
+    key: "transmittal",
+    label: "Federal upload file",
+    group: "Results",
+    rule: any("transmit:create"),
+  },
+  {
+    key: "corrective-actions",
+    label: "Corrective actions",
+    group: "Results",
+    rule: any("ca:read"),
+  },
+  {
+    key: "my-findings",
+    label: "Findings for my work",
+    group: "Results",
+    rule: any("finding:read:own", "finding:read:team"),
+  },
+  {
+    key: "reports",
+    label: "Reviewer reports",
+    group: "Results",
+    rule: any("coaching:read:unit", "coaching:read:state"),
+  },
+  {
+    key: "unit-workload",
+    label: "Unit workload",
+    group: "Results",
+    rule: any("coaching:read:unit"),
+  },
+
+  {
+    key: "manual",
+    label: "Living policy manual",
+    group: "Policy",
+    rule: any(...MANUAL_READ),
+  },
+  {
+    key: "training",
+    label: "Training",
+    group: "Policy",
+    rule: OPEN,
+  },
+  {
+    key: "rules",
+    label: "Rules and sources",
+    group: "Policy",
+    rule: OPEN,
+  },
+  {
+    key: "how-it-works",
+    label: "How it works",
+    group: "Policy",
+    rule: OPEN,
+  },
+
+  {
+    key: "configuration",
+    label: "Jurisdiction configuration",
+    group: "Settings",
+    rule: OPEN,
+  },
+  {
+    key: "accounts",
+    label: "Accounts",
+    group: "Settings",
+    rule: any("user:admin"),
+  },
+  {
+    key: "staff",
+    label: "Staff",
+    group: "Settings",
+    rule: any("case:assign", "user:admin", "audit:read"),
+  },
+  {
+    key: "audit",
+    label: "Audit log",
+    group: "Settings",
+    rule: any("audit:read"),
+  },
+  {
+    key: "eligibility-system",
+    label: "Eligibility system",
+    group: "Settings",
+    rule: any("iee:read", "iee:configure"),
+  },
   {
     key: "ai-governance",
     label: "AI governance",
-    group: "Administration",
+    group: "Settings",
     rule: any(
       "ai_governance:read",
       "ai_governance:manage",
@@ -311,33 +300,47 @@ export const PAGES: readonly Page[] = [
   {
     key: "access",
     label: "Access settings",
-    group: "Administration",
+    group: "Settings",
     rule: any("access:read"),
   },
   {
     key: "security-notices",
     label: "Security notices",
-    group: "Administration",
+    group: "Settings",
     rule: any("access:notices"),
   },
   {
     key: "access-reviews",
     label: "Access reviews",
-    group: "Administration",
+    group: "Settings",
     rule: any("access:notices"),
   },
   {
     key: "emergency",
     label: "Emergency access",
-    group: "Administration",
+    group: "Settings",
     rule: any("breakglass:request", "breakglass:approve", "audit:read"),
   },
   {
     key: "ops",
     label: "System health",
-    group: "Administration",
+    group: "Settings",
     rule: any("ops:read", "ops:manage"),
   },
+
+  {
+    key: "notifications",
+    label: "Notifications",
+    group: "Messages",
+    rule: OPEN,
+  },
+  {
+    key: "alerts",
+    label: "Alerts",
+    group: "Messages",
+    rule: any("alert:own", "alert:admin"),
+  },
+
   // Every user's own page: linked beside their name and Sign out, not under Administration.
   { key: "account", label: "My account", rule: OPEN },
 ];

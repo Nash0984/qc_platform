@@ -11,6 +11,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { q } from "../server/db/client.js";
 import { bootWorld } from "./support.js";
@@ -288,6 +289,39 @@ test("DB-7.1: a state-system record, a household document and a client interview
 });
 
 // ---------- DB-9 ----------
+test("a printed request letter shows on the case's documents; an unprinted or returned one does not", async () => {
+  const w = await world(4);
+  const tasks = new ReviewerTaskService(w.db, w.cfg, w.audit);
+  const rev = await w.P("reviewerOne");
+  const docs = (await tasks.mine(rev)).filter((t) => t.kind === "document");
+  assert.ok(docs.length > 0);
+  assert.ok(docs.every((t) => t.letterOn === null));
+  const { caseId } = docs[0];
+  const templateId = randomUUID();
+  await w.db.query(
+    "INSERT INTO letter_templates (id,agency_id,kind,language,version,title,body,status,authored_by) VALUES ($1,$2,'verification_request','en',1,'Test request','text','approved',$3)",
+    [templateId, w.cfg.agencyId, rev.id],
+  );
+  await w.db.query(
+    "INSERT INTO letters (id,agency_id,case_id,template_id,kind,template_version,rendered,sent_on,response_due,status,created_by) VALUES ($1,$2,$3,$4,'verification_request',1,'text','2026-02-01','2026-02-11','generated',$5)",
+    [randomUUID(), w.cfg.agencyId, caseId, templateId, rev.id],
+  );
+  const seen = async (status: string) => {
+    await w.db.query("UPDATE letters SET status=$2 WHERE case_id=$1", [
+      caseId,
+      status,
+    ]);
+    return new Set(
+      (await tasks.mine(rev))
+        .filter((t) => t.caseId === caseId && t.kind === "document")
+        .map((t) => t.letterOn),
+    );
+  };
+  assert.deepEqual(await seen("generated"), new Set([null]));
+  assert.deepEqual(await seen("batched"), new Set(["2026-02-01"]));
+  assert.deepEqual(await seen("returned"), new Set([null]));
+});
+
 test("DB-9.1: a reviewer's list shows every open task, missing document and nothing from another reviewer's cases", async () => {
   const w = await world(8);
   const tasks = new ReviewerTaskService(w.db, w.cfg, w.audit);

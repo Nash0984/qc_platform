@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Jump-to box (Ctrl+K or Cmd+K): opens any page the user may use (the same pages as the side menu, with the pages outside the role's main tasks under "More"), or any case by review number, head of household or office.
+ * @file Jump-to box (Ctrl+K or Cmd+K): opens any page the user may use (the same pages as the menu, by section), or any case by review number, head of household or office.
  * @module components/app/jump_to
  * @remarks
  * Data handled: Review numbers, household head names and offices from the case list the user may already read. Nothing is stored in the browser.
- * Access: Pages come from navBlocks(), which hides entries the user lacks permission for. Cases come from /api/cases and are restricted to the user's authorized read scope.
+ * Access: Pages come from navSections(), which hides entries the user lacks permission for. Cases come from /api/cases and are restricted to the user's authorized read scope.
  */
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -24,8 +24,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { api, canOpen, has, type Case } from "@/lib/api";
-import { canCases, navBlocks, navIcon } from "@/components/app/shell";
-import { MORE_GROUP, type MenuEntry } from "@/lib/menu_groups";
+import { canCases, navSections, navIcon } from "@/components/app/shell";
+import type { MenuEntry } from "@/lib/menu_groups";
 import {
   destinationHref,
   nestedDestinations,
@@ -33,44 +33,13 @@ import {
 import type { NestedDestination } from "@/lib/nested_destinations";
 import { PUBLIC_POLICY_GLOSSARY_PATH } from "../../../shared/public_policy_glossary.js";
 
-interface JumpGroup {
-  key: string;
-  heading?: string;
-  more: boolean;
-  items: MenuEntry[];
-}
-/** The side menu's pages as search groups: the main tasks without a heading, "More" split by registry group. */
-function jumpGroups(): JumpGroup[] {
-  const groups = navBlocks({}).flatMap((block): JumpGroup[] =>
-    block.subgroups
-      ? block.subgroups.map((sub) => ({
-          key: `${block.group}-${sub.group}`,
-          heading: `${block.group}: ${sub.group}`,
-          more: true,
-          items: sub.items,
-        }))
-      : [
-          {
-            key: block.group ?? "main-tasks",
-            heading: block.group ?? undefined,
-            more: false,
-            items: block.items,
-          },
-        ],
-  );
+/** The menu's pages as search groups, one per section. "My account" has no section, so it is added last. */
+function jumpGroups(): { name: string; items: MenuEntry[] }[] {
+  const groups = navSections({}).map(({ name, items }) => ({ name, items }));
   if (canOpen("account"))
     groups.push({
-      key: "account-utility",
-      heading: "Account",
-      more: false,
-      items: [
-        {
-          key: "account",
-          to: "/account",
-          label: "My account",
-          group: "Account",
-        },
-      ],
+      name: "Account",
+      items: [{ key: "account", to: "/account", label: "My account" }],
     });
   return groups;
 }
@@ -285,11 +254,11 @@ export function JumpTo({
             ) : (
               <>
                 {jumpGroups().map((g) => (
-                  <CommandGroup key={g.key} heading={g.heading}>
+                  <CommandGroup key={g.name} heading={g.name}>
                     {g.items.map((x) => (
                       <CommandItem
                         key={x.to}
-                        value={`${g.more ? MORE_GROUP + " " : ""}${x.group} ${x.label}`}
+                        value={`${g.name} ${x.label}`}
                         onSelect={() => pick(x.to)}
                       >
                         {navIcon(x.key)}
@@ -348,9 +317,9 @@ export function JumpTo({
               </>
             )}
             {canCases() && canOpen("case") && (
-              <CommandGroup heading="Casework">
+              <CommandGroup heading="All cases">
                 <CommandItem
-                  value="browse all cases casework"
+                  value="browse all cases"
                   onSelect={() => pick("/cases")}
                 >
                   <span>Browse all cases</span>

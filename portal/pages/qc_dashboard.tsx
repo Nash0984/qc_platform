@@ -81,7 +81,6 @@ export default function QcDashboard({ go }: { go: (t: string) => void }) {
   return (
     <>
       <PageHead
-        featured
         title="QC summary"
         sub="Check review progress, approaching deadlines, and where errors are occurring."
       />

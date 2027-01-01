@@ -114,11 +114,8 @@ test("a reviewer opens the next task and returns to the worklist across screen s
       await page
         .getByText(`${next.label} — ${next.head}`, { exact: true })
         .waitFor();
-      assert.ok(
-        await page.locator(".workspace-page-head.is-featured").isVisible(),
-      );
       if (width === 1280) {
-        await page.getByRole("navigation", { name: "Location" }).waitFor();
+        await page.getByRole("navigation", { name: "Main" }).waitFor();
         await page.screenshot({ path: `${screenshots}/workspace-home.png` });
       } else {
         await page.getByRole("button", { name: "Open menu" }).click();
@@ -142,8 +139,9 @@ test("a reviewer opens the next task and returns to the worklist across screen s
       await page.getByRole("tablist", { name: "Case sections" }).waitFor();
       if (width === 1280) {
         await page
-          .getByRole("navigation", { name: "Location" })
-          .getByText("Case details", { exact: true })
+          .getByRole("navigation", { name: "Cases pages" })
+          .locator('a[aria-current="true"]')
+          .filter({ hasText: /^Cases/ })
           .waitFor();
         await page.screenshot({ path: `${screenshots}/workspace-case.png` });
       }
@@ -156,24 +154,13 @@ test("a reviewer opens the next task and returns to the worklist across screen s
       await page
         .getByRole("button", { name: "Back to Home", exact: true })
         .click();
-      const workAreas = page.getByRole("region", {
-        name: "More pages",
-        exact: true,
-      });
-      await workAreas.getByRole("link", { name: "My tasks" }).waitFor();
-      assert.equal(
-        await workAreas
-          .getByRole("link", { name: "Supervisory review" })
-          .count(),
-        0,
-      );
-      assert.equal(
-        await workAreas
-          .getByRole("link", { name: "Federal upload file" })
-          .count(),
-        0,
-      );
-      await workAreas.getByRole("link", { name: "My tasks" }).click();
+      // The tabs of the Cases section hold the reviewer's pages; on a phone one button opens them.
+      await page.goto(`${BASE_URL}/#/cases`);
+      const tabs = page.getByRole("navigation", { name: "Cases pages" });
+      if (width < 1024) await tabs.getByRole("button").click();
+      for (const label of ["Supervisory review", "Federal upload file"])
+        assert.equal(await page.getByRole("link", { name: label }).count(), 0);
+      await tabs.getByRole("link", { name: "My tasks" }).click();
       await page
         .getByRole("heading", { name: "My tasks", exact: true })
         .waitFor();

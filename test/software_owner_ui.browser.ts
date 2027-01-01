@@ -111,11 +111,12 @@ test("every advertised page opens for a hosted-demonstration owner, with usable 
       .getByRole("heading", { name: "Owner workspace" })
       .waitFor({ timeout: 15_000 });
     const mainNav = page.getByRole("navigation", { name: "Main" });
-    assert.ok(
-      await mainNav.getByText("Owner workspace", { exact: true }).count(),
-      "owner navigation has a dedicated workspace group",
-    );
-    await mainNav.getByRole("button", { name: "Owner workspace" }).click();
+    await mainNav.getByRole("link", { name: "Settings", exact: true }).click();
+    const settingsTabs = page.getByRole("navigation", {
+      name: "Settings pages",
+      exact: true,
+    });
+    await settingsTabs.waitFor();
     for (const label of [
       "Accounts",
       "Access settings",
@@ -126,10 +127,11 @@ test("every advertised page opens for a hosted-demonstration owner, with usable 
       "Audit log",
     ]) {
       assert.ok(
-        await mainNav.getByRole("link", { name: label }).count(),
-        `owner workspace links to ${label}`,
+        await settingsTabs.getByRole("link", { name: label }).count(),
+        `Settings has a tab for ${label}`,
       );
     }
+    await page.goto(`${BASE_URL}/#/`);
     const ownerStatus = await page
       .locator('[aria-labelledby="owner-workspace-title"] .usa-alert__text')
       .innerText();
@@ -138,16 +140,13 @@ test("every advertised page opens for a hosted-demonstration owner, with usable 
       /^(No privileged-role requests or access changes are pending\.|Pending owner work needs attention\.)$/,
       "the owner dashboard finishes loading a valid work status",
     );
-    const queue = mainNav.getByRole("button", { name: "My queue" });
-    assert.equal(await queue.getAttribute("aria-expanded"), "true");
-    await mainNav.getByRole("button", { name: "Quality control" }).click();
     assert.equal(
       await mainNav
-        .getByRole("button", { name: "Quality control" })
-        .getAttribute("aria-expanded"),
-      "true",
+        .getByRole("link", { name: "Home", exact: true })
+        .getAttribute("aria-current"),
+      "page",
     );
-    await mainNav
+    await page
       .getByRole("button", { name: "Find a page, section or case" })
       .click();
     const finder = page.getByRole("combobox", {
@@ -234,8 +233,11 @@ test("every advertised page opens for a hosted-demonstration owner, with usable 
     await page.getByRole("button", { name: "Open menu" }).click();
     const mobileNav = page.getByRole("navigation", { name: "Main" }).last();
     assert.ok(
-      await mobileNav.getByRole("link", { name: "Accounts" }).isVisible(),
-      "the active owner section opens in the phone menu",
+      await mobileNav
+        .locator('a[aria-current="true"]')
+        .filter({ hasText: "Settings" })
+        .isVisible(),
+      "the phone menu marks the open section",
     );
     const mobileRail = await page.evaluate<{
       drawerBackground: string;
@@ -245,7 +247,7 @@ test("every advertised page opens for a hosted-demonstration owner, with usable 
     }>(`(() => {
       const drawer = document.querySelector('[role="dialog"].workspace-rail');
       const desktop = document.querySelector('nav.workspace-rail');
-      const group = drawer?.querySelector('.workspace-nav-group');
+      const group = drawer?.querySelector('.workspace-nav-link:not([aria-current])');
       const muted = drawer?.querySelector('.workspace-nav-muted');
       if (!drawer || !desktop || !group || !muted) {
         throw new Error('The mobile navigation surface is incomplete.');
@@ -274,7 +276,7 @@ test("every advertised page opens for a hosted-demonstration owner, with usable 
       "the phone menu keeps the theme rail background",
     );
     for (const [label, foreground] of [
-      ["navigation group", mobileRail.groupForeground],
+      ["navigation link", mobileRail.groupForeground],
       ["supporting navigation text", mobileRail.mutedForeground],
     ]) {
       assert.ok(

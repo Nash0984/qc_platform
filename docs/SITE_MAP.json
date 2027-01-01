@@ -22,8 +22,8 @@
     "Solo-owner approval is configuration-dependent and does not remove MFA, evidence or workflow-state requirements.",
     "Chat and manual render the same living policy manual. Chat is hidden from the menu when manual is available, but its direct route remains.",
     "Configuration is open as a screen to authenticated users; configuration changes require their own server permissions.",
-    "The shell moves owner administration links into Owner workspace; all other groups follow the registry.",
-    "Global search lists nested workspace tabs and sections only when their parent page and existing permission checks allow them; the screen and its APIs remain authoritative.",
+    "The side menu has one link per section of the registry; the pages of a section are its tabs. Messages is linked from the top bar.",
+    "Global search lists nested workspace tabs and sections only when parent page and permission checks allow them. The screen and its APIs remain authoritative.",
     "Manual-section search uses the current loaded edition and preserves that edition in the direct link. Other editions remain browsable in the manual reader.",
     "QA error-rate and corrections-due sections are searchable only when QA errors exist or the availability check fails; the page itself explains a failed request."
   ],
@@ -31,14 +31,14 @@
     {
       "key": "",
       "label": "Home",
-      "group": "My queue",
+      "group": "Home",
       "rule": { "open": true },
       "address": "/#/"
     },
     {
       "key": "cases",
       "label": "Cases",
-      "group": "Casework",
+      "group": "Cases",
       "rule": {
         "any": [
           "case:read:assigned",
@@ -49,6 +49,79 @@
         ]
       },
       "address": "/#/cases"
+    },
+    {
+      "key": "my-tasks",
+      "label": "My tasks",
+      "group": "Cases",
+      "rule": { "any": ["case:work:assigned"] },
+      "address": "/#/my-tasks"
+    },
+    {
+      "key": "board",
+      "label": "Case board",
+      "group": "Cases",
+      "rule": {
+        "any": [
+          "case:read:assigned",
+          "case:read:unit",
+          "case:read:state",
+          "case:read:all",
+          "case:read:transmitted"
+        ]
+      },
+      "address": "/#/board"
+    },
+    {
+      "key": "letters",
+      "label": "Letters",
+      "group": "Cases",
+      "rule": { "any": ["letter:send", "letter:edit", "letter:approve"] },
+      "address": "/#/letters"
+    },
+    {
+      "key": "hearings",
+      "label": "Fair hearings",
+      "group": "Cases",
+      "rule": { "any": ["hearing:manage", "hearing:decide"] },
+      "address": "/#/hearings"
+    },
+    {
+      "key": "language-access",
+      "label": "Language access",
+      "group": "Cases",
+      "rule": {
+        "any": [
+          "language:manage",
+          "letter:send",
+          "letter:edit",
+          "letter:approve",
+          "call:handle"
+        ]
+      },
+      "address": "/#/language-access"
+    },
+    {
+      "key": "calls",
+      "label": "Calls",
+      "group": "Cases",
+      "rule": { "any": ["call:handle"] },
+      "flag": "callCenter",
+      "address": "/#/calls"
+    },
+    {
+      "key": "mailroom",
+      "label": "Benefits mailroom",
+      "group": "Cases",
+      "rule": { "any": ["mailroom:work", "mailroom:configure"] },
+      "address": "/#/mailroom"
+    },
+    {
+      "key": "disputes",
+      "label": "Disputes and arbitration",
+      "group": "Cases",
+      "rule": { "any": ["dispute:respond", "dispute:decide"] },
+      "address": "/#/disputes"
     },
     {
       "key": "case",
@@ -65,131 +138,30 @@
       "address": "/#/case/:caseId"
     },
     {
-      "key": "my-tasks",
-      "label": "My tasks",
-      "group": "My queue",
-      "rule": { "any": ["case:work:assigned"] },
-      "address": "/#/my-tasks"
-    },
-    {
       "key": "pre-approval",
       "label": "Extra checks before approval",
-      "group": "Casework",
+      "group": "Quality checks",
       "rule": { "any": ["preapproval:read"] },
       "address": "/#/pre-approval"
     },
     {
       "key": "review",
       "label": "Supervisory review",
-      "group": "Casework",
+      "group": "Quality checks",
       "rule": { "any": ["case:clear"] },
       "address": "/#/review"
     },
     {
-      "key": "board",
-      "label": "Case board",
-      "group": "Casework",
-      "rule": {
-        "any": [
-          "case:read:assigned",
-          "case:read:unit",
-          "case:read:state",
-          "case:read:all",
-          "case:read:transmitted"
-        ]
-      },
-      "address": "/#/board"
-    },
-    {
-      "key": "alerts",
-      "label": "Alerts",
-      "group": "My queue",
-      "rule": { "any": ["alert:own", "alert:admin"] },
-      "address": "/#/alerts"
-    },
-    {
-      "key": "notifications",
-      "label": "Notifications",
-      "group": "My queue",
-      "rule": { "open": true },
-      "address": "/#/notifications"
-    },
-    {
-      "key": "letters",
-      "label": "Letters",
-      "group": "Casework",
-      "rule": { "any": ["letter:send", "letter:edit", "letter:approve"] },
-      "address": "/#/letters"
-    },
-    {
-      "key": "manual",
-      "label": "Policy manual",
-      "group": "Policy and guidance",
-      "rule": { "any": ["case:read:assigned", "config:read", "param:propose"] },
-      "address": "/#/manual (or /#/manual/:caseId)"
-    },
-    {
-      "key": "hearings",
-      "label": "Fair hearings",
-      "group": "Casework",
-      "rule": { "any": ["hearing:manage", "hearing:decide"] },
-      "address": "/#/hearings"
-    },
-    {
-      "key": "language-access",
-      "label": "Language access",
-      "group": "Casework",
-      "rule": {
-        "any": [
-          "language:manage",
-          "letter:send",
-          "letter:edit",
-          "letter:approve",
-          "call:handle"
-        ]
-      },
-      "address": "/#/language-access"
-    },
-    {
-      "key": "calls",
-      "label": "Calls",
-      "group": "Casework",
-      "rule": { "any": ["call:handle"] },
-      "flag": "callCenter",
-      "address": "/#/calls"
-    },
-    {
-      "key": "mailroom",
-      "label": "Benefits mailroom",
-      "group": "Casework",
-      "rule": { "any": ["mailroom:work", "mailroom:configure"] },
-      "address": "/#/mailroom"
-    },
-    {
-      "key": "transmittal",
-      "label": "Federal upload file",
-      "group": "Casework",
-      "rule": { "any": ["transmit:create"] },
-      "address": "/#/transmittal"
-    },
-    {
-      "key": "disputes",
-      "label": "Disputes and arbitration",
-      "group": "Casework",
-      "rule": { "any": ["dispute:respond", "dispute:decide"] },
-      "address": "/#/disputes"
-    },
-    {
       "key": "qa-reviews",
       "label": "QA reviews",
-      "group": "Quality control",
+      "group": "Quality checks",
       "rule": { "any": ["sample:manage"] },
       "address": "/#/qa-reviews"
     },
     {
       "key": "qa-follow-up",
       "label": "QA follow-up",
-      "group": "Quality control",
+      "group": "Quality checks",
       "rule": {
         "any": ["sample:manage", "finding:read:own", "finding:read:team"]
       },
@@ -198,35 +170,69 @@
     {
       "key": "document-checks",
       "label": "Document checks",
-      "group": "Quality control",
+      "group": "Quality checks",
       "rule": { "any": ["doc:requirements:approve"] },
       "address": "/#/document-checks"
     },
     {
       "key": "qa-audits",
       "label": "Post-QA audits",
-      "group": "Quality control",
+      "group": "Quality checks",
       "rule": { "any": ["sample:manage", "audit:work:assigned"] },
       "address": "/#/qa-audits"
     },
     {
       "key": "assurance",
       "label": "Independent assurance",
-      "group": "Quality control",
+      "group": "Quality checks",
       "rule": { "any": ["assurance:read"] },
       "address": "/#/assurance"
     },
     {
       "key": "qa-flagged",
       "label": "Flagged cases",
-      "group": "Quality control",
+      "group": "Quality checks",
       "rule": { "any": ["sample:manage"] },
       "address": "/#/qa-flagged"
     },
     {
+      "key": "second-look",
+      "label": "Recheck flagged cases",
+      "group": "Quality checks",
+      "rule": {
+        "any": [
+          "second_look:work",
+          "second_look:read",
+          "second_look:run",
+          "second_look:configure"
+        ]
+      },
+      "address": "/#/second-look"
+    },
+    {
+      "key": "payment-error-rate",
+      "label": "Payment error rate",
+      "group": "Results",
+      "rule": { "any": ["analytics:read:state"] },
+      "address": "/#/payment-error-rate"
+    },
+    {
+      "key": "results",
+      "label": "Error results",
+      "group": "Results",
+      "rule": {
+        "any": [
+          "analytics:read:state",
+          "analytics:read:office",
+          "analytics:read:unit"
+        ]
+      },
+      "address": "/#/results"
+    },
+    {
       "key": "qc",
       "label": "QC summary",
-      "group": "Quality control",
+      "group": "Results",
       "rule": {
         "any": [
           "case:read:assigned",
@@ -241,7 +247,7 @@
     {
       "key": "timeliness",
       "label": "Timeliness",
-      "group": "Quality control",
+      "group": "Results",
       "rule": {
         "any": [
           "case:read:assigned",
@@ -254,127 +260,107 @@
       "address": "/#/timeliness"
     },
     {
-      "key": "payment-error-rate",
-      "label": "Payment error rate",
-      "group": "Quality control",
-      "rule": { "any": ["analytics:read:state"] },
-      "address": "/#/payment-error-rate"
-    },
-    {
-      "key": "results",
-      "label": "Error results",
-      "group": "Quality control",
-      "rule": {
-        "any": [
-          "analytics:read:state",
-          "analytics:read:office",
-          "analytics:read:unit"
-        ]
-      },
-      "address": "/#/results"
+      "key": "transmittal",
+      "label": "Federal upload file",
+      "group": "Results",
+      "rule": { "any": ["transmit:create"] },
+      "address": "/#/transmittal"
     },
     {
       "key": "corrective-actions",
       "label": "Corrective actions",
-      "group": "Performance and improvement",
+      "group": "Results",
       "rule": { "any": ["ca:read"] },
       "address": "/#/corrective-actions"
     },
     {
       "key": "my-findings",
       "label": "Findings for my work",
-      "group": "Performance and improvement",
+      "group": "Results",
       "rule": { "any": ["finding:read:own", "finding:read:team"] },
       "address": "/#/my-findings"
     },
     {
-      "key": "training",
-      "label": "Training",
-      "group": "Policy and guidance",
-      "rule": { "open": true },
-      "address": "/#/training"
-    },
-    {
       "key": "reports",
       "label": "Reviewer reports",
-      "group": "Performance and improvement",
+      "group": "Results",
       "rule": { "any": ["coaching:read:unit", "coaching:read:state"] },
       "address": "/#/reports"
     },
     {
       "key": "unit-workload",
       "label": "Unit workload",
-      "group": "Performance and improvement",
+      "group": "Results",
       "rule": { "any": ["coaching:read:unit"] },
       "address": "/#/unit-workload"
     },
     {
+      "key": "manual",
+      "label": "Living policy manual",
+      "group": "Policy",
+      "rule": { "any": ["case:read:assigned", "config:read", "param:propose"] },
+      "address": "/#/manual (or /#/manual/:caseId)"
+    },
+    {
+      "key": "training",
+      "label": "Training",
+      "group": "Policy",
+      "rule": { "open": true },
+      "address": "/#/training"
+    },
+    {
       "key": "rules",
       "label": "Rules and sources",
-      "group": "Policy and guidance",
+      "group": "Policy",
       "rule": { "open": true },
       "address": "/#/rules"
     },
     {
       "key": "how-it-works",
       "label": "How it works",
-      "group": "Policy and guidance",
+      "group": "Policy",
       "rule": { "open": true },
       "address": "/#/how-it-works"
     },
     {
       "key": "configuration",
       "label": "Jurisdiction configuration",
-      "group": "Administration",
+      "group": "Settings",
       "rule": { "open": true },
       "address": "/#/configuration"
     },
     {
       "key": "accounts",
       "label": "Accounts",
-      "group": "Administration",
+      "group": "Settings",
       "rule": { "any": ["user:admin"] },
       "address": "/#/accounts"
     },
     {
       "key": "staff",
       "label": "Staff",
-      "group": "Administration",
+      "group": "Settings",
       "rule": { "any": ["case:assign", "user:admin", "audit:read"] },
       "address": "/#/staff"
     },
     {
       "key": "audit",
       "label": "Audit log",
-      "group": "Administration",
+      "group": "Settings",
       "rule": { "any": ["audit:read"] },
       "address": "/#/audit"
     },
     {
       "key": "eligibility-system",
       "label": "Eligibility system",
-      "group": "Administration",
+      "group": "Settings",
       "rule": { "any": ["iee:read", "iee:configure"] },
       "address": "/#/eligibility-system"
     },
     {
-      "key": "second-look",
-      "label": "Recheck flagged cases",
-      "group": "Administration",
-      "rule": {
-        "any": [
-          "second_look:work",
-          "second_look:read",
-          "second_look:run",
-          "second_look:configure"
-        ]
-      },
-      "address": "/#/second-look"
-    },
-    {
       "key": "ai-governance",
       "label": "AI governance",
-      "group": "Administration",
+      "group": "Settings",
       "rule": {
         "any": [
           "ai_governance:read",
@@ -389,28 +375,28 @@
     {
       "key": "access",
       "label": "Access settings",
-      "group": "Administration",
+      "group": "Settings",
       "rule": { "any": ["access:read"] },
       "address": "/#/access"
     },
     {
       "key": "security-notices",
       "label": "Security notices",
-      "group": "Administration",
+      "group": "Settings",
       "rule": { "any": ["access:notices"] },
       "address": "/#/security-notices"
     },
     {
       "key": "access-reviews",
       "label": "Access reviews",
-      "group": "Administration",
+      "group": "Settings",
       "rule": { "any": ["access:notices"] },
       "address": "/#/access-reviews"
     },
     {
       "key": "emergency",
       "label": "Emergency access",
-      "group": "Administration",
+      "group": "Settings",
       "rule": {
         "any": ["breakglass:request", "breakglass:approve", "audit:read"]
       },
@@ -419,9 +405,23 @@
     {
       "key": "ops",
       "label": "System health",
-      "group": "Administration",
+      "group": "Settings",
       "rule": { "any": ["ops:read", "ops:manage"] },
       "address": "/#/ops"
+    },
+    {
+      "key": "notifications",
+      "label": "Notifications",
+      "group": "Messages",
+      "rule": { "open": true },
+      "address": "/#/notifications"
+    },
+    {
+      "key": "alerts",
+      "label": "Alerts",
+      "group": "Messages",
+      "rule": { "any": ["alert:own", "alert:admin"] },
+      "address": "/#/alerts"
     },
     {
       "key": "account",
@@ -1099,36 +1099,35 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "my-tasks",
-            "pre-approval",
-            "review",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "hearings",
             "language-access",
             "calls",
             "mailroom",
-            "transmittal",
             "disputes",
+            "case",
+            "pre-approval",
+            "review",
             "qa-reviews",
             "qa-follow-up",
             "document-checks",
             "qa-audits",
             "assurance",
             "qa-flagged",
-            "qc",
-            "timeliness",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
+            "transmittal",
             "corrective-actions",
             "my-findings",
-            "training",
             "reports",
             "unit-workload",
+            "manual",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
@@ -1136,13 +1135,14 @@
             "staff",
             "audit",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "security-notices",
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -1246,23 +1246,23 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "my-tasks",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "language-access",
             "calls",
+            "case",
             "qa-audits",
+            "second-look",
             "qc",
             "timeliness",
+            "manual",
             "training",
             "rules",
             "how-it-works",
             "configuration",
-            "second-look",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -1343,32 +1343,32 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
-            "review",
             "board",
-            "alerts",
-            "notifications",
             "letters",
             "hearings",
             "language-access",
             "calls",
             "mailroom",
             "disputes",
+            "case",
+            "review",
             "qa-reviews",
             "qa-follow-up",
             "qa-audits",
             "qa-flagged",
+            "second-look",
+            "results",
             "qc",
             "timeliness",
-            "results",
-            "training",
             "reports",
             "unit-workload",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
             "staff",
-            "second-look",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -1476,38 +1476,38 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "hearings",
             "language-access",
-            "transmittal",
             "disputes",
+            "case",
             "qa-reviews",
             "qa-follow-up",
             "document-checks",
             "qa-audits",
             "qa-flagged",
-            "qc",
-            "timeliness",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
+            "transmittal",
             "corrective-actions",
-            "training",
             "reports",
             "unit-workload",
+            "manual",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -1596,20 +1596,20 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "letters",
-            "manual",
             "language-access",
+            "second-look",
             "payment-error-rate",
             "results",
             "corrective-actions",
+            "manual",
             "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
             "ai-governance",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -1652,11 +1652,11 @@
           "permissions": ["training:author", "training:manage"],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -1690,7 +1690,6 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "qa-follow-up",
             "payment-error-rate",
             "results",
@@ -1700,6 +1699,7 @@
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -1734,7 +1734,6 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "qa-follow-up",
             "payment-error-rate",
             "results",
@@ -1744,6 +1743,7 @@
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -1775,13 +1775,13 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "results",
             "corrective-actions",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -1806,11 +1806,11 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -1839,19 +1839,19 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "board",
-            "notifications",
-            "qc",
-            "timeliness",
+            "case",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
             "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -1908,10 +1908,9 @@
           ],
           "pageKeys": [
             "",
-            "alerts",
-            "notifications",
-            "manual",
             "mailroom",
+            "second-look",
+            "manual",
             "training",
             "rules",
             "how-it-works",
@@ -1919,11 +1918,12 @@
             "accounts",
             "staff",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -1971,7 +1971,6 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
@@ -1983,6 +1982,7 @@
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -2037,7 +2037,6 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
@@ -2049,6 +2048,7 @@
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -2076,12 +2076,12 @@
           "permissions": ["assurance:read"],
           "pageKeys": [
             "",
-            "notifications",
             "assurance",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -2108,12 +2108,12 @@
           "permissions": ["audit:work:assigned"],
           "pageKeys": [
             "",
-            "notifications",
             "qa-audits",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -2253,36 +2253,35 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "my-tasks",
-            "pre-approval",
-            "review",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "hearings",
             "language-access",
             "calls",
             "mailroom",
-            "transmittal",
             "disputes",
+            "case",
+            "pre-approval",
+            "review",
             "qa-reviews",
             "qa-follow-up",
             "document-checks",
             "qa-audits",
             "assurance",
             "qa-flagged",
-            "qc",
-            "timeliness",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
+            "transmittal",
             "corrective-actions",
             "my-findings",
-            "training",
             "reports",
             "unit-workload",
+            "manual",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
@@ -2290,13 +2289,14 @@
             "staff",
             "audit",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "security-notices",
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -2400,23 +2400,23 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "my-tasks",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "language-access",
             "calls",
+            "case",
             "qa-audits",
+            "second-look",
             "qc",
             "timeliness",
+            "manual",
             "training",
             "rules",
             "how-it-works",
             "configuration",
-            "second-look",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -2497,32 +2497,32 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
-            "review",
             "board",
-            "alerts",
-            "notifications",
             "letters",
             "hearings",
             "language-access",
             "calls",
             "mailroom",
             "disputes",
+            "case",
+            "review",
             "qa-reviews",
             "qa-follow-up",
             "qa-audits",
             "qa-flagged",
+            "second-look",
+            "results",
             "qc",
             "timeliness",
-            "results",
-            "training",
             "reports",
             "unit-workload",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
             "staff",
-            "second-look",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -2630,38 +2630,38 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "hearings",
             "language-access",
-            "transmittal",
             "disputes",
+            "case",
             "qa-reviews",
             "qa-follow-up",
             "document-checks",
             "qa-audits",
             "qa-flagged",
-            "qc",
-            "timeliness",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
+            "transmittal",
             "corrective-actions",
-            "training",
             "reports",
             "unit-workload",
+            "manual",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -2750,20 +2750,20 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "letters",
-            "manual",
             "language-access",
+            "second-look",
             "payment-error-rate",
             "results",
             "corrective-actions",
+            "manual",
             "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
             "ai-governance",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -2806,11 +2806,11 @@
           "permissions": ["training:author", "training:manage"],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -2844,7 +2844,6 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "qa-follow-up",
             "payment-error-rate",
             "results",
@@ -2854,6 +2853,7 @@
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -2888,7 +2888,6 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "qa-follow-up",
             "payment-error-rate",
             "results",
@@ -2898,6 +2897,7 @@
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -2929,13 +2929,13 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "results",
             "corrective-actions",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -2960,11 +2960,11 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -2993,19 +2993,19 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "board",
-            "notifications",
-            "qc",
-            "timeliness",
+            "case",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
             "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -3062,10 +3062,9 @@
           ],
           "pageKeys": [
             "",
-            "alerts",
-            "notifications",
-            "manual",
             "mailroom",
+            "second-look",
+            "manual",
             "training",
             "rules",
             "how-it-works",
@@ -3073,11 +3072,12 @@
             "accounts",
             "staff",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -3125,7 +3125,6 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
@@ -3137,6 +3136,7 @@
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -3191,7 +3191,6 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
@@ -3203,6 +3202,7 @@
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -3230,12 +3230,12 @@
           "permissions": ["assurance:read"],
           "pageKeys": [
             "",
-            "notifications",
             "assurance",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -3262,12 +3262,12 @@
           "permissions": ["audit:work:assigned"],
           "pageKeys": [
             "",
-            "notifications",
             "qa-audits",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -3407,36 +3407,35 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "my-tasks",
-            "pre-approval",
-            "review",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "hearings",
             "language-access",
             "calls",
             "mailroom",
-            "transmittal",
             "disputes",
+            "case",
+            "pre-approval",
+            "review",
             "qa-reviews",
             "qa-follow-up",
             "document-checks",
             "qa-audits",
             "assurance",
             "qa-flagged",
-            "qc",
-            "timeliness",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
+            "transmittal",
             "corrective-actions",
             "my-findings",
-            "training",
             "reports",
             "unit-workload",
+            "manual",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
@@ -3444,13 +3443,14 @@
             "staff",
             "audit",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "security-notices",
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -3554,23 +3554,23 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "my-tasks",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "language-access",
             "calls",
+            "case",
             "qa-audits",
+            "second-look",
             "qc",
             "timeliness",
+            "manual",
             "training",
             "rules",
             "how-it-works",
             "configuration",
-            "second-look",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -3651,32 +3651,32 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
-            "review",
             "board",
-            "alerts",
-            "notifications",
             "letters",
             "hearings",
             "language-access",
             "calls",
             "mailroom",
             "disputes",
+            "case",
+            "review",
             "qa-reviews",
             "qa-follow-up",
             "qa-audits",
             "qa-flagged",
+            "second-look",
+            "results",
             "qc",
             "timeliness",
-            "results",
-            "training",
             "reports",
             "unit-workload",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
             "staff",
-            "second-look",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -3784,38 +3784,38 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "hearings",
             "language-access",
-            "transmittal",
             "disputes",
+            "case",
             "qa-reviews",
             "qa-follow-up",
             "document-checks",
             "qa-audits",
             "qa-flagged",
-            "qc",
-            "timeliness",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
+            "transmittal",
             "corrective-actions",
-            "training",
             "reports",
             "unit-workload",
+            "manual",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -3904,20 +3904,20 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "letters",
-            "manual",
             "language-access",
+            "second-look",
             "payment-error-rate",
             "results",
             "corrective-actions",
+            "manual",
             "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
             "ai-governance",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -3960,11 +3960,11 @@
           "permissions": ["training:author", "training:manage"],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -3998,7 +3998,6 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "qa-follow-up",
             "payment-error-rate",
             "results",
@@ -4008,6 +4007,7 @@
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -4042,7 +4042,6 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "qa-follow-up",
             "payment-error-rate",
             "results",
@@ -4052,6 +4051,7 @@
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -4083,13 +4083,13 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "results",
             "corrective-actions",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -4114,11 +4114,11 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -4147,19 +4147,19 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "board",
-            "notifications",
-            "qc",
-            "timeliness",
+            "case",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
             "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -4216,10 +4216,9 @@
           ],
           "pageKeys": [
             "",
-            "alerts",
-            "notifications",
-            "manual",
             "mailroom",
+            "second-look",
+            "manual",
             "training",
             "rules",
             "how-it-works",
@@ -4227,11 +4226,12 @@
             "accounts",
             "staff",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -4279,7 +4279,6 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
@@ -4291,6 +4290,7 @@
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -4345,7 +4345,6 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
@@ -4357,6 +4356,7 @@
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -4384,12 +4384,12 @@
           "permissions": ["assurance:read"],
           "pageKeys": [
             "",
-            "notifications",
             "assurance",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -4416,12 +4416,12 @@
           "permissions": ["audit:work:assigned"],
           "pageKeys": [
             "",
-            "notifications",
             "qa-audits",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -4561,36 +4561,35 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "my-tasks",
-            "pre-approval",
-            "review",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "hearings",
             "language-access",
             "calls",
             "mailroom",
-            "transmittal",
             "disputes",
+            "case",
+            "pre-approval",
+            "review",
             "qa-reviews",
             "qa-follow-up",
             "document-checks",
             "qa-audits",
             "assurance",
             "qa-flagged",
-            "qc",
-            "timeliness",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
+            "transmittal",
             "corrective-actions",
             "my-findings",
-            "training",
             "reports",
             "unit-workload",
+            "manual",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
@@ -4598,13 +4597,14 @@
             "staff",
             "audit",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "security-notices",
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -4708,23 +4708,23 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "my-tasks",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "language-access",
             "calls",
+            "case",
             "qa-audits",
+            "second-look",
             "qc",
             "timeliness",
+            "manual",
             "training",
             "rules",
             "how-it-works",
             "configuration",
-            "second-look",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -4805,32 +4805,32 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
-            "review",
             "board",
-            "alerts",
-            "notifications",
             "letters",
             "hearings",
             "language-access",
             "calls",
             "mailroom",
             "disputes",
+            "case",
+            "review",
             "qa-reviews",
             "qa-follow-up",
             "qa-audits",
             "qa-flagged",
+            "second-look",
+            "results",
             "qc",
             "timeliness",
-            "results",
-            "training",
             "reports",
             "unit-workload",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
             "staff",
-            "second-look",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -4938,38 +4938,38 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "hearings",
             "language-access",
-            "transmittal",
             "disputes",
+            "case",
             "qa-reviews",
             "qa-follow-up",
             "document-checks",
             "qa-audits",
             "qa-flagged",
-            "qc",
-            "timeliness",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
+            "transmittal",
             "corrective-actions",
-            "training",
             "reports",
             "unit-workload",
+            "manual",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -5058,20 +5058,20 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "letters",
-            "manual",
             "language-access",
+            "second-look",
             "payment-error-rate",
             "results",
             "corrective-actions",
+            "manual",
             "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
             "ai-governance",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5114,11 +5114,11 @@
           "permissions": ["training:author", "training:manage"],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5152,7 +5152,6 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "qa-follow-up",
             "payment-error-rate",
             "results",
@@ -5162,6 +5161,7 @@
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5196,7 +5196,6 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "qa-follow-up",
             "payment-error-rate",
             "results",
@@ -5206,6 +5205,7 @@
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5237,13 +5237,13 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "results",
             "corrective-actions",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5268,11 +5268,11 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5301,19 +5301,19 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "board",
-            "notifications",
-            "qc",
-            "timeliness",
+            "case",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
             "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5370,10 +5370,9 @@
           ],
           "pageKeys": [
             "",
-            "alerts",
-            "notifications",
-            "manual",
             "mailroom",
+            "second-look",
+            "manual",
             "training",
             "rules",
             "how-it-works",
@@ -5381,11 +5380,12 @@
             "accounts",
             "staff",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -5433,7 +5433,6 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
@@ -5445,6 +5444,7 @@
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5499,7 +5499,6 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
@@ -5511,6 +5510,7 @@
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5538,12 +5538,12 @@
           "permissions": ["assurance:read"],
           "pageKeys": [
             "",
-            "notifications",
             "assurance",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5570,12 +5570,12 @@
           "permissions": ["audit:work:assigned"],
           "pageKeys": [
             "",
-            "notifications",
             "qa-audits",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -5713,36 +5713,35 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "my-tasks",
-            "pre-approval",
-            "review",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "hearings",
             "language-access",
             "calls",
             "mailroom",
-            "transmittal",
             "disputes",
+            "case",
+            "pre-approval",
+            "review",
             "qa-reviews",
             "qa-follow-up",
             "document-checks",
             "qa-audits",
             "assurance",
             "qa-flagged",
-            "qc",
-            "timeliness",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
+            "transmittal",
             "corrective-actions",
             "my-findings",
-            "training",
             "reports",
             "unit-workload",
+            "manual",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
@@ -5750,13 +5749,14 @@
             "staff",
             "audit",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "security-notices",
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -5860,23 +5860,23 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "my-tasks",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "language-access",
             "calls",
+            "case",
             "qa-audits",
+            "second-look",
             "qc",
             "timeliness",
+            "manual",
             "training",
             "rules",
             "how-it-works",
             "configuration",
-            "second-look",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -5957,32 +5957,32 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
-            "review",
             "board",
-            "alerts",
-            "notifications",
             "letters",
             "hearings",
             "language-access",
             "calls",
             "mailroom",
             "disputes",
+            "case",
+            "review",
             "qa-reviews",
             "qa-follow-up",
             "qa-audits",
             "qa-flagged",
+            "second-look",
+            "results",
             "qc",
             "timeliness",
-            "results",
-            "training",
             "reports",
             "unit-workload",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
             "staff",
-            "second-look",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -6090,38 +6090,38 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "board",
-            "alerts",
-            "notifications",
             "letters",
-            "manual",
             "hearings",
             "language-access",
-            "transmittal",
             "disputes",
+            "case",
             "qa-reviews",
             "qa-follow-up",
             "document-checks",
             "qa-audits",
             "qa-flagged",
-            "qc",
-            "timeliness",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
+            "transmittal",
             "corrective-actions",
-            "training",
             "reports",
             "unit-workload",
+            "manual",
+            "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -6202,7 +6202,7 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
+            "second-look",
             "payment-error-rate",
             "results",
             "corrective-actions",
@@ -6211,8 +6211,8 @@
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
             "ai-governance",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -6242,11 +6242,11 @@
           "permissions": ["training:author", "training:manage"],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -6280,7 +6280,6 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "qa-follow-up",
             "payment-error-rate",
             "results",
@@ -6290,6 +6289,7 @@
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -6324,7 +6324,6 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "qa-follow-up",
             "payment-error-rate",
             "results",
@@ -6334,6 +6333,7 @@
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -6365,13 +6365,13 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "results",
             "corrective-actions",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -6396,11 +6396,11 @@
           "pageKeys": [
             "",
             "pre-approval",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -6429,19 +6429,19 @@
           "pageKeys": [
             "",
             "cases",
-            "case",
             "board",
-            "notifications",
-            "qc",
-            "timeliness",
+            "case",
+            "second-look",
             "payment-error-rate",
             "results",
+            "qc",
+            "timeliness",
             "training",
             "rules",
             "how-it-works",
             "configuration",
             "eligibility-system",
-            "second-look",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -6498,10 +6498,9 @@
           ],
           "pageKeys": [
             "",
-            "alerts",
-            "notifications",
-            "manual",
             "mailroom",
+            "second-look",
+            "manual",
             "training",
             "rules",
             "how-it-works",
@@ -6509,11 +6508,12 @@
             "accounts",
             "staff",
             "eligibility-system",
-            "second-look",
             "ai-governance",
             "access",
             "emergency",
             "ops",
+            "notifications",
+            "alerts",
             "account"
           ],
           "nestedKeys": [
@@ -6561,7 +6561,6 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
@@ -6573,6 +6572,7 @@
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -6627,7 +6627,6 @@
           ],
           "pageKeys": [
             "",
-            "notifications",
             "training",
             "rules",
             "how-it-works",
@@ -6639,6 +6638,7 @@
             "access-reviews",
             "emergency",
             "ops",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -6666,12 +6666,12 @@
           "permissions": ["assurance:read"],
           "pageKeys": [
             "",
-            "notifications",
             "assurance",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [
@@ -6698,12 +6698,12 @@
           "permissions": ["audit:work:assigned"],
           "pageKeys": [
             "",
-            "notifications",
             "qa-audits",
             "training",
             "rules",
             "how-it-works",
             "configuration",
+            "notifications",
             "account"
           ],
           "nestedKeys": [

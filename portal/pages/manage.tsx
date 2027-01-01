@@ -12,6 +12,7 @@
  * Data handled: Reviewer names and workload counts, aggregate error figures, the transmittal file with its SHA-256 hash. Reviewer error counts are deliberately not shown.
  * Access: Unit: coaching:read:unit. Transmit: transmit:create, with step-up to approve. Results: analytics:read:state, :office or :unit. Corrective actions: ca:read, and ca:write to add.
  */
+import { ElementRanking } from "@/components/app/element_ranking";
 import {
   Actions,
   Form,
@@ -591,10 +592,6 @@ export function Insights() {
   const offices = Object.entries(a.byOffice).sort(
     (x, y) => y[1].err / (y[1].n || 1) - x[1].err / (x[1].n || 1),
   );
-  const elems = Object.entries(a.byElem).sort(
-    (x, y) => y[1].dollars - x[1].dollars,
-  );
-  const maxD = Math.max(1, ...elems.map(([, v]) => v.dollars));
   const months = Object.entries(a.byMonth).sort((x, y) =>
     x[0].localeCompare(y[0]),
   );
@@ -607,7 +604,11 @@ export function Insights() {
   );
   const maxC = Math.max(1, ...causes.map(([, v]) => v.dollars));
   const hasData =
-    months.length + causes.length + offices.length + elems.length > 0;
+    months.length +
+      causes.length +
+      offices.length +
+      Object.keys(a.byElem).length >
+    0;
   return (
     <>
       <PageHead
@@ -738,27 +739,7 @@ export function Insights() {
                 </div>
               )}
             </Panel>
-            <Panel title="By element">
-              {elems.length === 0 ? (
-                <Empty>No errors by element have been found.</Empty>
-              ) : (
-                <div className="space-y-3">
-                  {elems.map(([e, v]) => (
-                    <div key={e}>
-                      <div className="mb-1 flex justify-between text-sm">
-                        <span>
-                          {e} {S.ref!.ELNAME[e] || ""}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {v.n} · {money(v.dollars)}
-                        </span>
-                      </div>
-                      <Bar pct={(100 * v.dollars) / maxD} tone="warn" />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Panel>
+            <ElementRanking results={a} />
           </div>
         </>
       )}

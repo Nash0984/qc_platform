@@ -43,11 +43,10 @@ export function RoleResponsibilities({
   return (
     <section aria-labelledby="role-responsibilities-heading" className="mb-6">
       <h2 id="role-responsibilities-heading" className="mb-1 text-xl font-bold">
-        Responsibilities configured for your roles
+        Your job duties
       </h2>
       <p className="mb-3 text-sm text-muted-foreground">
-        This comes from your agency’s active role policy. It describes duties;
-        permissions still control which pages and actions you can use.
+        Your agency sets these. They do not change which pages you can open.
       </p>
       {functions.length > 0 && (
         <section aria-labelledby="assigned-functions-heading" className="mb-4">
@@ -55,7 +54,7 @@ export function RoleResponsibilities({
             id="assigned-functions-heading"
             className="m-0 text-base font-semibold"
           >
-            Agency-assigned work functions
+            Work your agency assigned to you
           </h3>
           <ul className="mt-2 list-disc space-y-1 pl-6">
             {functions.map((name) => (
@@ -83,7 +82,7 @@ export function RoleResponsibilities({
                   <li key={`${duty.text}:${duty.source}`}>
                     <p className="m-0">{duty.text}</p>
                     <p className="m-0 text-sm text-muted-foreground">
-                      Recorded basis: {duty.source}
+                      Source: {duty.source}
                     </p>
                   </li>
                 ))}
@@ -100,7 +99,7 @@ export function RoleResponsibilities({
         className="usa-link mt-3 inline-flex min-h-11 items-center"
         href="#/how-it-works"
       >
-        View all role duties, decision gates, and sources
+        See the duties of every role
       </a>
     </section>
   );

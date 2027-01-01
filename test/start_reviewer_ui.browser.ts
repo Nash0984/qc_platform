@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Exercises the QC reviewer start page in the built app: next step, "My cases" with only the reviewer's own open cases and the returned flag, "More pages", and no horizontal scroll on a phone, in the QC Standard and Harbor designs.
+ * @file Exercises the QC reviewer start page in the built app: next step, "My cases" with only the reviewer's own open cases and the returned flag, and no horizontal scroll on a phone, in the QC Standard and Harbor designs.
  * @module start_reviewer_ui.browser
  * @remarks
  * Data handled: isolated test records only.
@@ -141,8 +141,6 @@ test("the reviewer start page lists own open cases, flags a returned case and ke
         await page
           .getByRole("button", { name: "See all cases", exact: true })
           .waitFor();
-        const more = page.getByRole("region", { name: "More pages" });
-        await more.getByRole("link", { name: "My tasks" }).waitFor();
         assert.equal(
           await page.evaluate(
             "document.documentElement.scrollWidth <= innerWidth + 1",

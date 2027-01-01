@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file Page frame: side navigation (the role's main tasks first and the other pages under "More", or groups by task for a role with no short menu), environment notice, the hourly State sign-in check notice, account notices, header, footer, and the badge counts for open, late, review and unread items.
+ * @file Page frame: side menu with one link per section, the tabs of the open section, top bar (search, environment notice, messages, help and the person's name), the hourly State sign-in check notice, account notices, header, footer, and the badge counts for open, late, review and unread items.
  * @module components/app/shell
  * @remarks
  * Data handled: Shows the signed-in user's name and roles. Counts come from the case list and the decision queue; no case details are shown here.
- * Access: The menu order comes from the role's `menu` in /api/auth/me and only orders pages the server already lists; it grants nothing. Each navigation entry appears only when has()/hasAny() allows it (for example case:clear, transmit:create, user:admin, audit:read, ops:read). The server enforces the same permissions.
+ * Access: The tab order comes from the role's `menu` in /api/auth/me and only orders pages the server already lists; it grants nothing. Each navigation entry appears only when has()/hasAny() allows it (for example case:clear, transmit:create, user:admin, audit:read, ops:read). The server enforces the same permissions.
  */
 import { soloApprovalLabel } from "@/lib/solo_approval";
 import { safely } from "@/lib/safely";
 import { toast } from "sonner";
 import { PracticeSandboxBanner } from "./practice_banner";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import {
   S,
   api,
@@ -39,18 +39,18 @@ import {
 import { textToneOnAccent } from "../../../shared/contrast.js";
 import { loadNotes, unreadCount } from "@/pages/notifications";
 import {
+  MESSAGES_SECTION,
   activeEntry,
-  menuBlocks,
-  isActivePath,
-  type MenuBlock,
-  type MenuEntry,
+  menuSections,
+  type MenuSection,
 } from "@/lib/menu_groups";
+import { SectionTabs } from "@/components/app/section_tabs";
 import { JumpTo } from "@/components/app/jump_to";
 import { destinationLabelForLocation } from "@/lib/authorized_nested_destinations";
 import { PUBLIC_POLICY_GLOSSARY_PATH } from "../../../shared/public_policy_glossary.js";
 import { AccountNotices } from "@/components/app/account_notices";
 import { RecheckSignIn } from "@/components/app/recheck_sign_in";
-import { HelpButton, HelpDrawer, openHelp } from "@/components/app/help_drawer";
+import { HelpButton, HelpDrawer } from "@/components/app/help_drawer";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -61,8 +61,6 @@ import {
 import {
   Menu,
   Search,
-  ChevronRight,
-  ChevronDown,
   LayoutGrid,
   ClipboardCheck,
   Users,
@@ -186,17 +184,26 @@ const ICONS: Record<string, ReactNode> = {
   account: <User size={16} />,
 };
 
-/** The menu for the signed-in user. Built by menuBlocks() from the pages and the role's short menu in /api/auth/me. */
-export const navBlocks = (counts: Record<string, number>): MenuBlock[] =>
-  menuBlocks({
+/** The menu sections for the signed-in user. Built by menuSections() from the pages and the role's main tasks in /api/auth/me. */
+export const navSections = (counts: Record<string, number>): MenuSection[] =>
+  menuSections({
     pages: S.me?.pages ?? [],
     menu: S.me?.menu ?? null,
-    softwareOwner: S.me?.softwareOwner?.enabled === true,
     counts,
   });
 
 /** The menu icon of a page. */
 export const navIcon = (key: string): ReactNode => ICONS[key];
+
+/** The side-menu icon of a section. */
+const SECTION_ICONS: Record<string, ReactNode> = {
+  Home: <Home size={18} />,
+  Cases: <LayoutGrid size={18} />,
+  "Quality checks": <ClipboardCheck size={18} />,
+  Results: <BarChart3 size={18} />,
+  Policy: <BookOpen size={18} />,
+  Settings: <Settings size={18} />,
+};
 
 /** State brand block at the top of the menu: the State's logo or a two-letter mark, the agency name and the product name, on the State's accent color. */
 function BrandMark() {
@@ -236,7 +243,7 @@ function BrandMark() {
         </span>
       )}
       <div className="min-w-0 leading-tight">
-        <div className="truncate text-sm font-bold">{b.product}</div>
+        <div className="text-sm font-bold">{b.product}</div>
         <div className="line-clamp-3 text-xs opacity-90">{b.agency}</div>
       </div>
     </div>
@@ -257,7 +264,6 @@ export function Shell({
   const [menu, setMenu] = useState(false);
   const [jump, setJump] = useState(false);
   const [locationVersion, setLocationVersion] = useState(0);
-  const [expandedGroups, setExpandedGroups] = useState<string[] | null>(null);
   useEffect(() => {
     const f = () => setTick((t) => t + 1);
     window.addEventListener("qc:notes", f);
@@ -306,122 +312,58 @@ export function Shell({
   if (menuRoute !== route) {
     setMenuRoute(route);
     setMenu(false);
-    setExpandedGroups(null);
   }
-  const active = (to: string) => isActivePath(to, route);
-  const blocks = navBlocks(counts);
-  const current = activeEntry(blocks, route);
-  // The registry group names the page in the header and breadcrumb; the block is what opens.
-  const currentGroup = current?.entry.group;
-  const currentBlock = current?.block.group ?? undefined;
-  // The menu scrolls inside its own column; wait for the active group's disclosure to open.
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      Array.from(
-        document.querySelectorAll(
-          'nav[aria-label="Main"] a[aria-current="page"]',
-        ),
-      )
-        .find((link) => link.getClientRects().length > 0)
-        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [route, menu]);
-  const toggleGroup = (group: string) =>
-    setExpandedGroups((current) => {
-      const expanded = current ?? (currentBlock ? [currentBlock] : []);
-      return expanded.includes(group)
-        ? expanded.filter((name) => name !== group)
-        : [...expanded, group];
-    });
-  const navLinks = (items: MenuEntry[]) =>
-    items.map((x) => (
-      <li key={x.to}>
-        <a
-          href={"#" + x.to}
-          onClick={(e) => {
-            e.preventDefault();
-            go(x.to);
-          }}
-          className="workspace-nav-link flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm"
-          aria-current={active(x.to) ? "page" : undefined}
-        >
-          <span aria-hidden="true" className="shrink-0">
-            {navIcon(x.key) ?? <ChevronRight size={16} />}
-          </span>
-          <span className="min-w-0 flex-1">{x.label}</span>
-          {!!x.badge && <span className="workspace-nav-count">{x.badge}</span>}
-        </a>
-      </li>
-    ));
-  const navBody = (surface: "desktop" | "mobile") => (
-    <div className="workspace-nav-scroll flex-1 overflow-y-auto px-3 pb-4">
-      {blocks.map((g) => {
-        // The main tasks have no heading and are always shown.
-        if (g.group === null)
-          return (
-            <ul key="main-tasks" className="mt-2 space-y-0.5">
-              {navLinks(g.items)}
-            </ul>
-          );
-        const sectionId = `${surface}-nav-${g.group
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")}`;
-        const expanded =
-          expandedGroups === null
-            ? g.group === currentBlock
-            : expandedGroups.includes(g.group);
-        return (
-          <section
-            key={g.group}
-            aria-labelledby={`${sectionId}-label`}
-            className="mt-2"
-          >
-            <h2 className="m-0">
-              <button
-                id={`${sectionId}-label`}
-                type="button"
-                aria-expanded={expanded}
-                aria-controls={`${sectionId}-links`}
-                onClick={() => toggleGroup(g.group!)}
-                className="workspace-nav-group flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-sm font-semibold"
+  const sections = navSections(counts);
+  const current = activeEntry(sections, route);
+  const messages = sections.find((s) => s.name === MESSAGES_SECTION);
+  // A link that keeps its address for "open in a new tab" and moves inside the app on a plain click.
+  const appLink = (to: string) => ({
+    href: "#" + to,
+    onClick: (e: MouseEvent) => {
+      e.preventDefault();
+      go(to);
+    },
+  });
+  const navBody = (
+    <div className="workspace-nav-scroll flex-1 overflow-y-auto px-3 py-4">
+      <ul className="space-y-1">
+        {sections
+          .filter((s) => s !== messages)
+          .map((s) => (
+            <li key={s.name}>
+              <a
+                {...appLink(s.to)}
+                className="workspace-nav-link flex min-h-12 items-center gap-3 rounded-md px-3 py-2 text-base"
+                aria-current={
+                  current?.section.name !== s.name
+                    ? undefined
+                    : route === s.to
+                      ? "page"
+                      : "true"
+                }
               >
-                <span>{g.group}</span>
-                <ChevronDown
-                  aria-hidden="true"
-                  size={16}
-                  className={cn(
-                    "shrink-0 motion-safe:transition-transform",
-                    expanded && "rotate-180",
-                  )}
-                />
-              </button>
-            </h2>
-            {g.subgroups ? (
-              <div id={`${sectionId}-links`} hidden={!expanded}>
-                {g.subgroups.map((sub) => (
-                  <div key={sub.group}>
-                    <h3 className="workspace-nav-muted m-0 px-2.5 pt-3 pb-1 text-xs font-semibold">
-                      {sub.group}
-                    </h3>
-                    <ul className="space-y-0.5">{navLinks(sub.items)}</ul>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <ul
-                id={`${sectionId}-links`}
-                className="space-y-0.5"
-                hidden={!expanded}
-              >
-                {navLinks(g.items)}
-              </ul>
-            )}
-          </section>
-        );
-      })}
+                <span aria-hidden="true" className="shrink-0">
+                  {SECTION_ICONS[s.name]}
+                </span>
+                <span className="min-w-0 flex-1">{s.name}</span>
+                {!!s.badge && (
+                  <span className="workspace-nav-count">{s.badge}</span>
+                )}
+              </a>
+            </li>
+          ))}
+      </ul>
     </div>
   );
+  const messagesLink = (className: string) =>
+    messages && (
+      <a {...appLink(messages.to)} className={className}>
+        {messages.name}
+        {!!messages.badge && (
+          <span className="workspace-tab-count ml-2">{messages.badge}</span>
+        )}
+      </a>
+    );
   const routeKey = route.split("/").find(Boolean) ?? "";
   const currentLocation = new URLSearchParams(
     location.hash.split("?")[1] ?? "",
@@ -430,10 +372,8 @@ export function Shell({
   const pageLabel =
     routeKey === "case"
       ? "Case details"
-      : routeKey === "manual"
-        ? "Living policy manual"
-        : (S.me?.pages?.find((p) => p.key === routeKey)?.label ??
-          (routeKey ? "Page" : "Home"));
+      : (S.me?.pages?.find((p) => p.key === routeKey)?.label ??
+        (routeKey ? "Page" : "Home"));
   const currentPageLabel = nestedLabel
     ? `${pageLabel} · ${nestedLabel}`
     : pageLabel;
@@ -446,7 +386,7 @@ export function Shell({
       : "Test environment";
   const navFoot = (
     <div className="workspace-nav-foot shrink-0 border-t p-4 text-sm">
-      <div className="font-medium">{S.me?.user?.name}</div>
+      <div className="font-medium lg:hidden">{S.me?.user?.name}</div>
       {S.me?.softwareOwner?.enabled && (
         <p className="workspace-nav-muted mt-1 text-xs leading-5">
           Software owner ·{" "}
@@ -463,17 +403,13 @@ export function Shell({
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3">
         <a
-          href="#/account"
-          onClick={(e) => {
-            e.preventDefault();
-            go("/account");
-          }}
+          {...appLink("/account")}
           aria-current={route.startsWith("/account") ? "page" : undefined}
-          className="workspace-nav-utility inline-flex min-h-11 items-center underline-offset-4"
+          className="workspace-nav-utility inline-flex min-h-11 items-center underline-offset-4 lg:hidden"
         >
           My account
         </a>
-        <HelpButton className="workspace-nav-utility min-h-11 text-left underline-offset-4" />
+        <HelpButton className="workspace-nav-utility min-h-11 text-left underline-offset-4 lg:hidden" />
         <button
           type="button"
           onClick={safely(async () => {
@@ -507,25 +443,7 @@ export function Shell({
         className="workspace-rail sticky top-0 hidden h-dvh w-60 shrink-0 flex-col lg:flex xl:w-64"
       >
         <BrandMark />
-        <div className="px-3 pt-4 pb-2">
-          <button
-            type="button"
-            onClick={() => setJump(true)}
-            className="workspace-rail-search flex min-h-11 w-full items-center gap-2 rounded-md border px-2.5 text-left text-sm"
-            aria-haspopup="dialog"
-            aria-keyshortcuts="Control+K Meta+K"
-          >
-            <Search aria-hidden="true" size={16} className="shrink-0" />
-            <span className="min-w-0 flex-1">Find a page, section or case</span>
-            <kbd
-              aria-hidden="true"
-              className="workspace-nav-muted hidden shrink-0 xl:block"
-            >
-              ⌘/Ctrl K
-            </kbd>
-          </button>
-        </div>
-        {navBody("desktop")}
+        {navBody}
         {navFoot}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -542,60 +460,35 @@ export function Shell({
             <span className="text-sm font-bold">Menu</span>
           </button>
           <div className="flex min-w-0 flex-1 flex-col leading-tight lg:hidden">
-            <span className="truncate text-xs font-semibold text-muted-foreground">
-              {currentGroup ?? "Home"}
-            </span>
-            <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
-              <span aria-hidden="true" className="shrink-0">
-                {ICONS[routeKey] ?? <ChevronRight size={16} />}
-              </span>
-              <span className="truncate" aria-current="page">
-                {currentPageLabel}
-              </span>
+            <span
+              className="truncate text-sm font-semibold"
+              aria-current="page"
+            >
+              {currentPageLabel}
             </span>
           </div>
-          <nav aria-label="Location" className="hidden min-w-0 flex-1 lg:block">
-            <ol className="flex flex-wrap items-center gap-2 text-sm">
-              <li>
-                {route === "/" ? (
-                  <span aria-current="page" className="font-semibold">
-                    Home
-                  </span>
-                ) : (
-                  <a href="#/" className="workspace-utility-link">
-                    Home
-                  </a>
-                )}
-              </li>
-              {route !== "/" && (
-                <>
-                  {currentGroup && (
-                    <li className="flex items-center gap-2 text-muted-foreground">
-                      <ChevronRight aria-hidden="true" size={14} />
-                      {currentGroup}
-                    </li>
-                  )}
-                  <li className="flex items-center gap-2 font-semibold">
-                    <ChevronRight aria-hidden="true" size={14} />
-                    <span aria-current="page">{currentPageLabel}</span>
-                  </li>
-                </>
-              )}
-            </ol>
-          </nav>
           <button
             type="button"
             onClick={() => setJump(true)}
             aria-label="Find a page, section or case"
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md border px-2 hover:bg-muted lg:hidden"
+            className="workspace-search flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border px-3 text-left text-sm hover:bg-muted lg:w-64 lg:justify-start xl:w-80"
           >
-            <Search aria-hidden="true" size={20} />
+            <Search aria-hidden="true" size={18} className="shrink-0" />
+            <span aria-hidden="true" className="hidden flex-1 lg:block">
+              Find a page, section or case
+            </span>
+            <kbd aria-hidden="true" className="hidden text-xs 2xl:block">
+              ⌘/Ctrl K
+            </kbd>
           </button>
+          {messagesLink(
+            "workspace-utility-link inline-flex min-h-11 items-center text-sm lg:order-2",
+          )}
           <aside
             aria-label="Environment notice"
-            className="workspace-environment flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:w-auto"
+            className="workspace-environment flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:w-auto lg:ml-auto"
           >
             <span
               className={cn(
@@ -609,7 +502,25 @@ export function Shell({
               {isProduction ? "Live cases" : "Fictional cases only"}
             </span>
           </aside>
+          <HelpButton className="hidden min-h-11 p-0 text-sm lg:order-3 lg:inline-flex" />
+          <a
+            {...appLink("/account")}
+            aria-label={`My account, ${S.me?.user?.name ?? ""}`}
+            aria-current={route.startsWith("/account") ? "page" : undefined}
+            className="workspace-utility-link hidden min-h-11 items-center text-sm font-bold lg:order-4 lg:inline-flex"
+          >
+            {S.me?.user?.name}
+          </a>
         </header>
+        {current && (
+          <SectionTabs
+            key={current.section.name}
+            section={current.section}
+            current={current.entry}
+            route={route}
+            go={go}
+          />
+        )}
         <Sheet open={menu} onOpenChange={setMenu}>
           <SheetContent
             side="left"
@@ -623,7 +534,7 @@ export function Shell({
             </SheetDescription>
             <BrandMark />
             <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
-              {navBody("mobile")}
+              {navBody}
             </nav>
             {navFoot}
           </SheetContent>
@@ -708,9 +619,6 @@ export function Shell({
                     {S.pub.brand.webAddress.replace(/^https:\/\//, "")}
                   </a>
                 )}
-              <button type="button" className="underline" onClick={openHelp}>
-                Help and contacts
-              </button>
             </p>
           </div>
         </footer>

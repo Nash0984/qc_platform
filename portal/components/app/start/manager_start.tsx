@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * @file The QC supervisor's start page: the next step, "Unit work" (the unit's cases that are unassigned, assigned or returned, with due dates), the cases waiting for supervisory review, the duties of the person's roles, and "More pages" with every page the account can open.
+ * @file The QC supervisor's start page: the next step, the cases waiting for supervisory review, and "Unit work" (the unit's cases that are unassigned, returned or assigned, with due dates). A group or section with no cases is left out.
  * @module components/app/start/manager_start
  * @remarks
  * Data handled: household head names, review numbers, due dates and a supervisor's return comment for cases in the signed-in supervisor's unit, reviewer names from the supervisory review list (/api/hitl), and role duty text from /api/how-it-works.
@@ -32,29 +32,24 @@ import {
   Loading,
   PageHead,
   Panel,
-  Stat,
 } from "@/components/app/bits";
 import { canCases } from "@/components/app/shell";
-import { RoleWorkAreas } from "@/components/app/role_work_areas";
-import { RoleResponsibilities } from "@/components/app/role_responsibilities";
 import { NextStepCard, nextStepEnv } from "@/components/app/start/next_step";
 import { nextStep } from "@/lib/next_step";
 import { earliestFirst, firstCases, moreNotShown } from "@/lib/reviewer_start";
 import { StartCaseRow } from "@/components/app/start/case_row";
 import { UNIT_GROUP_LIMIT, groupUnitWork } from "@/lib/manager_start";
 
-/** One group of the unit's cases: a heading with the number of cases, the first few cases and what to do when there are none. */
+/** One group of the unit's cases: a heading with the number of cases and the first few cases. */
 function UnitGroup({
   id,
   title,
   cases,
-  empty,
   go,
 }: {
   id: string;
   title: string;
   cases: Case[];
-  empty: string;
   go: (to: string) => void;
 }) {
   const { shown, more } = firstCases(cases, UNIT_GROUP_LIMIT);
@@ -71,17 +66,13 @@ function UnitGroup({
           </span>
         </h3>
       </div>
-      {shown.length === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">{empty}</p>
-      ) : (
-        <ul className="divide-y divide-border/70">
-          {shown.map((c) => (
-            <li key={c.id}>
-              <StartCaseRow c={c} go={go} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="divide-y divide-border/70">
+        {shown.map((c) => (
+          <li key={c.id}>
+            <StartCaseRow c={c} go={go} />
+          </li>
+        ))}
+      </ul>
       {more > 0 && (
         <p className="mt-2 mb-0 text-sm text-muted-foreground">
           {moreNotShown(more)}.
@@ -98,16 +89,6 @@ export function ManagerStart({ go }: { go: (to: string) => void }) {
   const changes = useApi<unknown[]>(
     canRules ? "/api/rule-changes?status=proposed" : null,
   );
-  const how = useApi<{
-    roles: Record<
-      string,
-      {
-        kind: string;
-        label: string;
-        duties: { text: string; source: string }[];
-      }
-    >;
-  }>("/api/how-it-works");
   if (cases.loading || tasks.loading) return <Loading />;
   if (cases.error) return <ErrorBox e={cases.error} />;
   const all = cases.data ?? [];
@@ -119,7 +100,12 @@ export function ManagerStart({ go }: { go: (to: string) => void }) {
   const shownWaiting = firstCases(waiting, UNIT_GROUP_LIMIT);
   const late = unit.open.filter(isLate).length;
   const soon = unit.open.filter(isDueSoon).length;
-  const openNote = `of ${plural(unit.open.length, "open case")}`;
+  // Cases that need the supervisor come first. A group with no cases is left out.
+  const groups = [
+    { id: "unit-unassigned", title: "Unassigned", cases: unit.unassigned },
+    { id: "unit-returned", title: "Returned", cases: unit.returned },
+    { id: "unit-assigned", title: "Assigned", cases: unit.assigned },
+  ].filter((g) => g.cases.length > 0);
   const step = nextStep(
     {
       open: unit.open,
@@ -136,78 +122,13 @@ export function ManagerStart({ go }: { go: (to: string) => void }) {
   );
   return (
     <>
-      <PageHead
-        featured
-        title="Home"
-        sub={`Welcome, ${S.me!.user!.name.split(" ")[0]}`}
-      />
+      <PageHead title="Home" />
       <NextStepCard step={step} go={go} />
-      <div className="mb-6">
-        <Panel
-          title="Unit work"
-          hint={`Open cases in your unit, plus cases with no reviewer, which all supervisors share. Earliest due date first. The limit for a final decision is ${S.ref!.dispositionDays} days.`}
-          actions={
-            <Button variant="outline" size="sm" onClick={() => go("/cases")}>
-              See all cases
-            </Button>
-          }
-        >
-          <div className="mb-2 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-            <Stat
-              label="Open cases"
-              value={unit.open.length}
-              note={`${plural(unit.open.length - unit.atReview.length, "case")} listed below, ${plural(unit.atReview.length, "case")} at ${review}`}
-            />
-            <Stat
-              label={`Due within ${plural(dueSoonDays(), "day")}`}
-              value={soon}
-              tone={soon ? "warn" : undefined}
-              note={openNote}
-            />
-            <Stat
-              label={`Past the ${S.ref!.dispositionDays}-day limit`}
-              value={late}
-              tone={late ? "bad" : undefined}
-              note={openNote}
-            />
-          </div>
-          {unit.open.length === 0 ? (
-            <Empty>
-              Your unit has no open cases. Cases appear here when they come in
-              from the sample list.
-            </Empty>
-          ) : (
-            <div className="mt-4 grid gap-4 lg:grid-cols-3">
-              <UnitGroup
-                id="unit-unassigned"
-                title="Unassigned"
-                cases={unit.unassigned}
-                empty="No case waits for a reviewer. New cases appear here until you assign them on the Cases page."
-                go={go}
-              />
-              <UnitGroup
-                id="unit-assigned"
-                title="Assigned"
-                cases={unit.assigned}
-                empty="No case is with a reviewer right now. Assign cases on the Cases page to start the work."
-                go={go}
-              />
-              <UnitGroup
-                id="unit-returned"
-                title="Returned"
-                cases={unit.returned}
-                empty="No case is returned. A case appears here when you return it to its reviewer with a comment."
-                go={go}
-              />
-            </div>
-          )}
-        </Panel>
-      </div>
-      {has("case:clear") && (
+      {has("case:clear") && (!!tasks.error || waiting.length > 0) && (
         <div className="mb-6">
           <Panel
             title={`Waiting for ${review}`}
-            hint="Completed cases from your unit. Clear each case or return it to its reviewer. A case you reviewed yourself is not listed."
+            hint="Clear each case or return it to its reviewer. A case you reviewed yourself is not listed."
             actions={
               <Button variant="outline" size="sm" onClick={() => go("/review")}>
                 Open {review}
@@ -225,53 +146,79 @@ export function ManagerStart({ go }: { go: (to: string) => void }) {
                 <p className="mb-2 text-sm font-bold">
                   {plural(waiting.length, "case")} waiting
                 </p>
-                {shownWaiting.shown.length === 0 ? (
-                  <Empty>
-                    Nothing is waiting for you. A case appears here when its
-                    reviewer sends it to {review}.
-                  </Empty>
-                ) : (
-                  <ul className="divide-y">
-                    {shownWaiting.shown.map((t) => (
-                      <li key={t.id}>
-                        <CaseRow
-                          onOpen={() =>
-                            go(
-                              t.caseId
-                                ? `/case/${t.caseId}?from=workspace`
-                                : "/review",
-                            )
-                          }
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="mono font-medium">{t.reviewNo}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {t.reviewerName
-                                ? `Reviewer ${t.reviewerName}`
-                                : "No reviewer"}
-                              {t.due && (
-                                <>
-                                  {" · "}
-                                  <span className="whitespace-nowrap">
-                                    due {fmtD(t.due)}
-                                  </span>
-                                </>
-                              )}
-                            </div>
+                <ul className="divide-y">
+                  {shownWaiting.shown.map((t) => (
+                    <li key={t.id}>
+                      <CaseRow
+                        onOpen={() =>
+                          go(
+                            t.caseId
+                              ? `/case/${t.caseId}?from=workspace`
+                              : "/review",
+                          )
+                        }
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="mono font-medium">{t.reviewNo}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {t.reviewerName
+                              ? `Reviewer ${t.reviewerName}`
+                              : "No reviewer"}
                             {t.due && (
-                              <div className="mt-1">
-                                <DueChip
-                                  due={t.due}
-                                  stage={marks().supervisory_review}
-                                />
-                              </div>
+                              <>
+                                {" · "}
+                                <span className="whitespace-nowrap">
+                                  due {fmtD(t.due)}
+                                </span>
+                                <div className="mb-6">
+                                  <Panel
+                                    title="Unit work"
+                                    hint={`${plural(unit.open.length, "open case")}: ${soon} due within ${plural(dueSoonDays(), "day")}, ${late} past the ${S.ref!.dispositionDays}-day limit. All supervisors share the unassigned cases.`}
+                                    actions={
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => go("/cases")}
+                                      >
+                                        See all cases
+                                      </Button>
+                                    }
+                                  >
+                                    {unit.open.length === 0 ? (
+                                      <Empty>
+                                        Your unit has no open cases. Cases
+                                        appear here when they come in from the
+                                        sample list.
+                                      </Empty>
+                                    ) : (
+                                      <div className="grid gap-4">
+                                        {groups.map((g) => (
+                                          <UnitGroup
+                                            key={g.id}
+                                            {...g}
+                                            go={go}
+                                          />
+                                        ))}
+                                      </div>
+                                    )}
+                                  </Panel>
+                                </div>
+                              </>
                             )}
                           </div>
-                        </CaseRow>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                          {t.due && (
+                            <div className="mt-1">
+                              <DueChip
+                                due={t.due}
+                                stage={marks().supervisory_review}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </CaseRow>
+                    </li>
+                  ))}
+                </ul>
                 {shownWaiting.more > 0 && (
                   <p className="mt-2 mb-0 text-sm text-muted-foreground">
                     {moreNotShown(shownWaiting.more)}.
@@ -282,12 +229,6 @@ export function ManagerStart({ go }: { go: (to: string) => void }) {
           </Panel>
         </div>
       )}
-      <RoleResponsibilities
-        roleIds={S.me?.user?.roles}
-        definitions={how.data?.roles}
-        jobFunctions={S.me?.jobFunctions}
-      />
-      <RoleWorkAreas kind={S.me?.user?.kind} pages={S.me?.pages} shortMenu />
     </>
   );
 }

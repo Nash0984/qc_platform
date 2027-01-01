@@ -21,62 +21,62 @@ These are frontend entry addresses, not a list of authentication callbacks or ba
 - Solo-owner approval is configuration-dependent and does not remove MFA, evidence or workflow-state requirements.
 - Chat and manual render the same living policy manual. Chat is hidden from the menu when manual is available, but its direct route remains.
 - Configuration is open as a screen to authenticated users; configuration changes require their own server permissions.
-- The shell moves owner administration links into Owner workspace; all other groups follow the registry.
+- The side menu has one link per section of the registry; the pages of a section are its tabs. Messages is linked from the top bar.
 - Global search lists nested workspace tabs and sections only when parent page and permission checks allow them. The screen and its APIs remain authoritative.
 - Manual-section search uses the current loaded edition and preserves that edition in the direct link. Other editions remain browsable in the manual reader.
 - QA error-rate and corrections-due sections are searchable only when QA errors exist or the availability check fails; the page itself explains a failed request.
 
 ## Complete screen map
 
-| Group                       | Screen                       | Address                            | Screen admission                                                                                                               |
-| --------------------------- | ---------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| My queue                    | Home                         | `/#/`                              | Every authenticated user                                                                                                       |
-| Casework                    | Cases                        | `/#/cases`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
-| Linked detail/account       | Case                         | `/#/case/:caseId`                  | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
-| My queue                    | My tasks                     | `/#/my-tasks`                      | `case:work:assigned`                                                                                                           |
-| Casework                    | Extra checks before approval | `/#/pre-approval`                  | `preapproval:read`                                                                                                             |
-| Casework                    | Supervisory review           | `/#/review`                        | `case:clear`                                                                                                                   |
-| Casework                    | Case board                   | `/#/board`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
-| My queue                    | Alerts                       | `/#/alerts`                        | `alert:own` OR `alert:admin`                                                                                                   |
-| My queue                    | Notifications                | `/#/notifications`                 | Every authenticated user                                                                                                       |
-| Casework                    | Letters                      | `/#/letters`                       | `letter:send` OR `letter:edit` OR `letter:approve`                                                                             |
-| Policy and guidance         | Policy manual                | `/#/manual (or /#/manual/:caseId)` | `case:read:assigned` OR `config:read` OR `param:propose`                                                                       |
-| Casework                    | Fair hearings                | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                                                           |
-| Casework                    | Language access              | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle`                                       |
-| Casework                    | Calls                        | `/#/calls`                         | `call:handle`; flag: callCenter                                                                                                |
-| Casework                    | Benefits mailroom            | `/#/mailroom`                      | `mailroom:work` OR `mailroom:configure`                                                                                        |
-| Casework                    | Federal upload file          | `/#/transmittal`                   | `transmit:create`                                                                                                              |
-| Casework                    | Disputes and arbitration     | `/#/disputes`                      | `dispute:respond` OR `dispute:decide`                                                                                          |
-| Quality control             | QA reviews                   | `/#/qa-reviews`                    | `sample:manage`                                                                                                                |
-| Quality control             | QA follow-up                 | `/#/qa-follow-up`                  | `sample:manage` OR `finding:read:own` OR `finding:read:team`                                                                   |
-| Quality control             | Document checks              | `/#/document-checks`               | `doc:requirements:approve`                                                                                                     |
-| Quality control             | Post-QA audits               | `/#/qa-audits`                     | `sample:manage` OR `audit:work:assigned`                                                                                       |
-| Quality control             | Independent assurance        | `/#/assurance`                     | `assurance:read`                                                                                                               |
-| Quality control             | Flagged cases                | `/#/qa-flagged`                    | `sample:manage`                                                                                                                |
-| Quality control             | QC summary                   | `/#/qc`                            | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
-| Quality control             | Timeliness                   | `/#/timeliness`                    | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
-| Quality control             | Payment error rate           | `/#/payment-error-rate`            | `analytics:read:state`                                                                                                         |
-| Quality control             | Error results                | `/#/results`                       | `analytics:read:state` OR `analytics:read:office` OR `analytics:read:unit`                                                     |
-| Performance and improvement | Corrective actions           | `/#/corrective-actions`            | `ca:read`                                                                                                                      |
-| Performance and improvement | Findings for my work         | `/#/my-findings`                   | `finding:read:own` OR `finding:read:team`                                                                                      |
-| Policy and guidance         | Training                     | `/#/training`                      | Every authenticated user                                                                                                       |
-| Performance and improvement | Reviewer reports             | `/#/reports`                       | `coaching:read:unit` OR `coaching:read:state`                                                                                  |
-| Performance and improvement | Unit workload                | `/#/unit-workload`                 | `coaching:read:unit`                                                                                                           |
-| Policy and guidance         | Rules and sources            | `/#/rules`                         | Every authenticated user                                                                                                       |
-| Policy and guidance         | How it works                 | `/#/how-it-works`                  | Every authenticated user                                                                                                       |
-| Administration              | Jurisdiction configuration   | `/#/configuration`                 | Every authenticated user                                                                                                       |
-| Administration              | Accounts                     | `/#/accounts`                      | `user:admin`                                                                                                                   |
-| Administration              | Staff                        | `/#/staff`                         | `case:assign` OR `user:admin` OR `audit:read`                                                                                  |
-| Administration              | Audit log                    | `/#/audit`                         | `audit:read`                                                                                                                   |
-| Administration              | Eligibility system           | `/#/eligibility-system`            | `iee:read` OR `iee:configure`                                                                                                  |
-| Administration              | Recheck flagged cases        | `/#/second-look`                   | `second_look:work` OR `second_look:read` OR `second_look:run` OR `second_look:configure`                                       |
-| Administration              | AI governance                | `/#/ai-governance`                 | `ai_governance:read` OR `ai_governance:manage` OR `ai_governance:review` OR `ai_governance:decide` OR `ai_governance:feedback` |
-| Administration              | Access settings              | `/#/access`                        | `access:read`                                                                                                                  |
-| Administration              | Security notices             | `/#/security-notices`              | `access:notices`                                                                                                               |
-| Administration              | Access reviews               | `/#/access-reviews`                | `access:notices`                                                                                                               |
-| Administration              | Emergency access             | `/#/emergency`                     | `breakglass:request` OR `breakglass:approve` OR `audit:read`                                                                   |
-| Administration              | System health                | `/#/ops`                           | `ops:read` OR `ops:manage`                                                                                                     |
-| Linked detail/account       | My account                   | `/#/account`                       | Every authenticated user                                                                                                       |
+| Group                 | Screen                       | Address                            | Screen admission                                                                                                               |
+| --------------------- | ---------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Home                  | Home                         | `/#/`                              | Every authenticated user                                                                                                       |
+| Cases                 | Cases                        | `/#/cases`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
+| Cases                 | My tasks                     | `/#/my-tasks`                      | `case:work:assigned`                                                                                                           |
+| Cases                 | Case board                   | `/#/board`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
+| Cases                 | Letters                      | `/#/letters`                       | `letter:send` OR `letter:edit` OR `letter:approve`                                                                             |
+| Cases                 | Fair hearings                | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                                                           |
+| Cases                 | Language access              | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle`                                       |
+| Cases                 | Calls                        | `/#/calls`                         | `call:handle`; flag: callCenter                                                                                                |
+| Cases                 | Benefits mailroom            | `/#/mailroom`                      | `mailroom:work` OR `mailroom:configure`                                                                                        |
+| Cases                 | Disputes and arbitration     | `/#/disputes`                      | `dispute:respond` OR `dispute:decide`                                                                                          |
+| Linked detail/account | Case                         | `/#/case/:caseId`                  | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
+| Quality checks        | Extra checks before approval | `/#/pre-approval`                  | `preapproval:read`                                                                                                             |
+| Quality checks        | Supervisory review           | `/#/review`                        | `case:clear`                                                                                                                   |
+| Quality checks        | QA reviews                   | `/#/qa-reviews`                    | `sample:manage`                                                                                                                |
+| Quality checks        | QA follow-up                 | `/#/qa-follow-up`                  | `sample:manage` OR `finding:read:own` OR `finding:read:team`                                                                   |
+| Quality checks        | Document checks              | `/#/document-checks`               | `doc:requirements:approve`                                                                                                     |
+| Quality checks        | Post-QA audits               | `/#/qa-audits`                     | `sample:manage` OR `audit:work:assigned`                                                                                       |
+| Quality checks        | Independent assurance        | `/#/assurance`                     | `assurance:read`                                                                                                               |
+| Quality checks        | Flagged cases                | `/#/qa-flagged`                    | `sample:manage`                                                                                                                |
+| Quality checks        | Recheck flagged cases        | `/#/second-look`                   | `second_look:work` OR `second_look:read` OR `second_look:run` OR `second_look:configure`                                       |
+| Results               | Payment error rate           | `/#/payment-error-rate`            | `analytics:read:state`                                                                                                         |
+| Results               | Error results                | `/#/results`                       | `analytics:read:state` OR `analytics:read:office` OR `analytics:read:unit`                                                     |
+| Results               | QC summary                   | `/#/qc`                            | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
+| Results               | Timeliness                   | `/#/timeliness`                    | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted`                    |
+| Results               | Federal upload file          | `/#/transmittal`                   | `transmit:create`                                                                                                              |
+| Results               | Corrective actions           | `/#/corrective-actions`            | `ca:read`                                                                                                                      |
+| Results               | Findings for my work         | `/#/my-findings`                   | `finding:read:own` OR `finding:read:team`                                                                                      |
+| Results               | Reviewer reports             | `/#/reports`                       | `coaching:read:unit` OR `coaching:read:state`                                                                                  |
+| Results               | Unit workload                | `/#/unit-workload`                 | `coaching:read:unit`                                                                                                           |
+| Policy                | Living policy manual         | `/#/manual (or /#/manual/:caseId)` | `case:read:assigned` OR `config:read` OR `param:propose`                                                                       |
+| Policy                | Training                     | `/#/training`                      | Every authenticated user                                                                                                       |
+| Policy                | Rules and sources            | `/#/rules`                         | Every authenticated user                                                                                                       |
+| Policy                | How it works                 | `/#/how-it-works`                  | Every authenticated user                                                                                                       |
+| Settings              | Jurisdiction configuration   | `/#/configuration`                 | Every authenticated user                                                                                                       |
+| Settings              | Accounts                     | `/#/accounts`                      | `user:admin`                                                                                                                   |
+| Settings              | Staff                        | `/#/staff`                         | `case:assign` OR `user:admin` OR `audit:read`                                                                                  |
+| Settings              | Audit log                    | `/#/audit`                         | `audit:read`                                                                                                                   |
+| Settings              | Eligibility system           | `/#/eligibility-system`            | `iee:read` OR `iee:configure`                                                                                                  |
+| Settings              | AI governance                | `/#/ai-governance`                 | `ai_governance:read` OR `ai_governance:manage` OR `ai_governance:review` OR `ai_governance:decide` OR `ai_governance:feedback` |
+| Settings              | Access settings              | `/#/access`                        | `access:read`                                                                                                                  |
+| Settings              | Security notices             | `/#/security-notices`              | `access:notices`                                                                                                               |
+| Settings              | Access reviews               | `/#/access-reviews`                | `access:notices`                                                                                                               |
+| Settings              | Emergency access             | `/#/emergency`                     | `breakglass:request` OR `breakglass:approve` OR `audit:read`                                                                   |
+| Settings              | System health                | `/#/ops`                           | `ops:read` OR `ops:manage`                                                                                                     |
+| Messages              | Notifications                | `/#/notifications`                 | Every authenticated user                                                                                                       |
+| Messages              | Alerts                       | `/#/alerts`                        | `alert:own` OR `alert:admin`                                                                                                   |
+| Linked detail/account | My account                   | `/#/account`                       | Every authenticated user                                                                                                       |
 
 ## Nested workspace destinations
 
@@ -111,9 +111,9 @@ These links open the named section within its parent workspace. Case sections fi
 | Letters               | Mailed letters                            | `/#/letters?tab=mailed`                        | `letter:send`                                                 | Parent page and permission allow access           |
 | Letters               | Letter templates                          | `/#/letters?tab=templates`                     | Parent page access                                            | Parent page and permission allow access           |
 | Letters               | Contact permission                        | `/#/letters?tab=consent`                       | `notify:manage`                                               | Parent page and permission allow access           |
-| Policy manual         | Read and ask about policy                 | `/#/manual (or /#/manual/:caseId)?tab=read`    | Parent page access                                            | Parent page and permission allow access           |
-| Policy manual         | Policy manual flags and changes           | `/#/manual (or /#/manual/:caseId)?tab=flags`   | Parent page access                                            | Parent page and permission allow access           |
-| Policy manual         | Set up policy manual editions             | `/#/manual (or /#/manual/:caseId)?tab=setup`   | `param:propose`                                               | Parent page and permission allow access           |
+| Living policy manual  | Read and ask about policy                 | `/#/manual (or /#/manual/:caseId)?tab=read`    | Parent page access                                            | Parent page and permission allow access           |
+| Living policy manual  | Policy manual flags and changes           | `/#/manual (or /#/manual/:caseId)?tab=flags`   | Parent page access                                            | Parent page and permission allow access           |
+| Living policy manual  | Set up policy manual editions             | `/#/manual (or /#/manual/:caseId)?tab=setup`   | `param:propose`                                               | Parent page and permission allow access           |
 | System health         | System status                             | `/#/ops?tab=status`                            | Parent page access                                            | Parent page and permission allow access           |
 | System health         | System health targets                     | `/#/ops?tab=targets`                           | Parent page access                                            | Parent page and permission allow access           |
 | System health         | System incidents                          | `/#/ops?tab=incidents`                         | Parent page access                                            | Parent page and permission allow access           |
@@ -166,68 +166,71 @@ Agency: `delaware`. Environment: `test`. 18 configured roles.
 
 Principal kind: **human**. 47 screen entries and 73 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- My tasks: `/#/my-tasks`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
-- Extra checks before approval: `/#/pre-approval`
-- Supervisory review: `/#/review`
+- My tasks: `/#/my-tasks`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 - Benefits mailroom: `/#/mailroom`
-- Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
 - Independent assurance: `/#/assurance`
 - Flagged cases: `/#/qa-flagged`
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Federal upload file: `/#/transmittal`
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Audit log: `/#/audit`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Security notices: `/#/security-notices`
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -314,38 +317,44 @@ Principal kind: **human**. 47 screen entries and 73 searchable nested destinatio
 
 Principal kind: **human**. 20 screen entries and 31 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- My tasks: `/#/my-tasks`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 
-**Quality control**
+**Quality checks**
 
 - Post-QA audits: `/#/qa-audits`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -390,16 +399,13 @@ Principal kind: **human**. 20 screen entries and 31 searchable nested destinatio
 
 Principal kind: **human**. 29 screen entries and 43 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
-- Supervisory review: `/#/review`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
@@ -408,32 +414,38 @@ Principal kind: **human**. 29 screen entries and 43 searchable nested destinatio
 - Benefits mailroom: `/#/mailroom`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
+- Supervisory review: `/#/review`
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Post-QA audits: `/#/qa-audits`
 - Flagged cases: `/#/qa-flagged`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
+- Error results: `/#/results`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
-- Error results: `/#/results`
-
-**Performance and improvement**
-
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -490,56 +502,59 @@ Principal kind: **human**. 29 screen entries and 43 searchable nested destinatio
 
 Principal kind: **human**. 35 screen entries and 61 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
-- Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
 - Flagged cases: `/#/qa-flagged`
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Federal upload file: `/#/transmittal`
 - Corrective actions: `/#/corrective-actions`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -614,38 +629,41 @@ Principal kind: **human**. 35 screen entries and 61 searchable nested destinatio
 
 Principal kind: **human**. 16 screen entries and 29 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 
-**Quality control**
+**Quality checks**
+
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
 
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -687,20 +705,23 @@ Principal kind: **human**. 16 screen entries and 29 searchable nested destinatio
 
 Principal kind: **human**. 7 screen entries and 12 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -725,35 +746,35 @@ Principal kind: **human**. 7 screen entries and 12 searchable nested destination
 
 Principal kind: **human**. 13 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
-
-**Quality control**
-
 - QA follow-up: `/#/qa-follow-up`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -780,35 +801,35 @@ Principal kind: **human**. 13 screen entries and 14 searchable nested destinatio
 
 Principal kind: **human**. 13 screen entries and 13 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
-
-**Quality control**
-
 - QA follow-up: `/#/qa-follow-up`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -834,32 +855,32 @@ Principal kind: **human**. 13 screen entries and 13 searchable nested destinatio
 
 Principal kind: **human**. 10 screen entries and 10 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
 
-**Quality control**
+**Results**
 
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -882,24 +903,27 @@ Principal kind: **human**. 10 screen entries and 10 searchable nested destinatio
 
 Principal kind: **human**. 8 screen entries and 9 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -921,34 +945,40 @@ Principal kind: **human**. 8 screen entries and 9 searchable nested destinations
 
 Principal kind: **human**. 16 screen entries and 22 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
 - Case board: `/#/board`
 
-**Quality control**
+**Quality checks**
 
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -984,34 +1014,40 @@ Principal kind: **human**. 16 screen entries and 22 searchable nested destinatio
 
 Principal kind: **human**. 18 screen entries and 28 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Benefits mailroom: `/#/mailroom`
 
-**Policy and guidance**
+**Quality checks**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Recheck flagged cases: `/#/second-look`
+
+**Policy**
+
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -1052,18 +1088,17 @@ Principal kind: **human**. 18 screen entries and 28 searchable nested destinatio
 
 Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
@@ -1073,6 +1108,10 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -1111,18 +1150,17 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
@@ -1132,6 +1170,10 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -1158,24 +1200,27 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 Principal kind: **human**. 8 screen entries and 13 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
 
 - Independent assurance: `/#/assurance`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -1201,24 +1246,27 @@ Principal kind: **human**. 8 screen entries and 13 searchable nested destination
 
 Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
 
 - Post-QA audits: `/#/qa-audits`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -1247,68 +1295,71 @@ Agency: `demo-state`. Environment: `test`. 18 configured roles.
 
 Principal kind: **human**. 47 screen entries and 73 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- My tasks: `/#/my-tasks`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
-- Extra checks before approval: `/#/pre-approval`
-- Supervisory review: `/#/review`
+- My tasks: `/#/my-tasks`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 - Benefits mailroom: `/#/mailroom`
-- Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
 - Independent assurance: `/#/assurance`
 - Flagged cases: `/#/qa-flagged`
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Federal upload file: `/#/transmittal`
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Audit log: `/#/audit`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Security notices: `/#/security-notices`
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -1395,38 +1446,44 @@ Principal kind: **human**. 47 screen entries and 73 searchable nested destinatio
 
 Principal kind: **human**. 20 screen entries and 31 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- My tasks: `/#/my-tasks`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 
-**Quality control**
+**Quality checks**
 
 - Post-QA audits: `/#/qa-audits`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -1471,16 +1528,13 @@ Principal kind: **human**. 20 screen entries and 31 searchable nested destinatio
 
 Principal kind: **human**. 29 screen entries and 43 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
-- Supervisory review: `/#/review`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
@@ -1489,32 +1543,38 @@ Principal kind: **human**. 29 screen entries and 43 searchable nested destinatio
 - Benefits mailroom: `/#/mailroom`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
+- Supervisory review: `/#/review`
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Post-QA audits: `/#/qa-audits`
 - Flagged cases: `/#/qa-flagged`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
+- Error results: `/#/results`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
-- Error results: `/#/results`
-
-**Performance and improvement**
-
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -1571,56 +1631,59 @@ Principal kind: **human**. 29 screen entries and 43 searchable nested destinatio
 
 Principal kind: **human**. 35 screen entries and 61 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
-- Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
 - Flagged cases: `/#/qa-flagged`
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Federal upload file: `/#/transmittal`
 - Corrective actions: `/#/corrective-actions`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -1695,38 +1758,41 @@ Principal kind: **human**. 35 screen entries and 61 searchable nested destinatio
 
 Principal kind: **human**. 16 screen entries and 29 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 
-**Quality control**
+**Quality checks**
+
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
 
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -1768,20 +1834,23 @@ Principal kind: **human**. 16 screen entries and 29 searchable nested destinatio
 
 Principal kind: **human**. 7 screen entries and 12 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -1806,35 +1875,35 @@ Principal kind: **human**. 7 screen entries and 12 searchable nested destination
 
 Principal kind: **human**. 13 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
-
-**Quality control**
-
 - QA follow-up: `/#/qa-follow-up`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -1861,35 +1930,35 @@ Principal kind: **human**. 13 screen entries and 14 searchable nested destinatio
 
 Principal kind: **human**. 13 screen entries and 13 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
-
-**Quality control**
-
 - QA follow-up: `/#/qa-follow-up`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -1915,32 +1984,32 @@ Principal kind: **human**. 13 screen entries and 13 searchable nested destinatio
 
 Principal kind: **human**. 10 screen entries and 10 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
 
-**Quality control**
+**Results**
 
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -1963,24 +2032,27 @@ Principal kind: **human**. 10 screen entries and 10 searchable nested destinatio
 
 Principal kind: **human**. 8 screen entries and 9 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -2002,34 +2074,40 @@ Principal kind: **human**. 8 screen entries and 9 searchable nested destinations
 
 Principal kind: **human**. 16 screen entries and 22 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
 - Case board: `/#/board`
 
-**Quality control**
+**Quality checks**
 
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -2065,34 +2143,40 @@ Principal kind: **human**. 16 screen entries and 22 searchable nested destinatio
 
 Principal kind: **human**. 18 screen entries and 28 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Benefits mailroom: `/#/mailroom`
 
-**Policy and guidance**
+**Quality checks**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Recheck flagged cases: `/#/second-look`
+
+**Policy**
+
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -2133,18 +2217,17 @@ Principal kind: **human**. 18 screen entries and 28 searchable nested destinatio
 
 Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
@@ -2154,6 +2237,10 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -2192,18 +2279,17 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
@@ -2213,6 +2299,10 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -2239,24 +2329,27 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 Principal kind: **human**. 8 screen entries and 13 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
 
 - Independent assurance: `/#/assurance`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -2282,24 +2375,27 @@ Principal kind: **human**. 8 screen entries and 13 searchable nested destination
 
 Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
 
 - Post-QA audits: `/#/qa-audits`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -2328,68 +2424,71 @@ Agency: `demo-state`. Environment: `test`. 18 configured roles.
 
 Principal kind: **human**. 47 screen entries and 73 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- My tasks: `/#/my-tasks`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
-- Extra checks before approval: `/#/pre-approval`
-- Supervisory review: `/#/review`
+- My tasks: `/#/my-tasks`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 - Benefits mailroom: `/#/mailroom`
-- Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
 - Independent assurance: `/#/assurance`
 - Flagged cases: `/#/qa-flagged`
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Federal upload file: `/#/transmittal`
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Audit log: `/#/audit`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Security notices: `/#/security-notices`
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -2476,38 +2575,44 @@ Principal kind: **human**. 47 screen entries and 73 searchable nested destinatio
 
 Principal kind: **human**. 20 screen entries and 31 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- My tasks: `/#/my-tasks`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 
-**Quality control**
+**Quality checks**
 
 - Post-QA audits: `/#/qa-audits`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -2552,16 +2657,13 @@ Principal kind: **human**. 20 screen entries and 31 searchable nested destinatio
 
 Principal kind: **human**. 29 screen entries and 43 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
-- Supervisory review: `/#/review`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
@@ -2570,32 +2672,38 @@ Principal kind: **human**. 29 screen entries and 43 searchable nested destinatio
 - Benefits mailroom: `/#/mailroom`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
+- Supervisory review: `/#/review`
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Post-QA audits: `/#/qa-audits`
 - Flagged cases: `/#/qa-flagged`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
+- Error results: `/#/results`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
-- Error results: `/#/results`
-
-**Performance and improvement**
-
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -2652,56 +2760,59 @@ Principal kind: **human**. 29 screen entries and 43 searchable nested destinatio
 
 Principal kind: **human**. 35 screen entries and 61 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
-- Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
 - Flagged cases: `/#/qa-flagged`
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Federal upload file: `/#/transmittal`
 - Corrective actions: `/#/corrective-actions`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -2776,38 +2887,41 @@ Principal kind: **human**. 35 screen entries and 61 searchable nested destinatio
 
 Principal kind: **human**. 16 screen entries and 29 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 
-**Quality control**
+**Quality checks**
+
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
 
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -2849,20 +2963,23 @@ Principal kind: **human**. 16 screen entries and 29 searchable nested destinatio
 
 Principal kind: **human**. 7 screen entries and 12 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -2887,35 +3004,35 @@ Principal kind: **human**. 7 screen entries and 12 searchable nested destination
 
 Principal kind: **human**. 13 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
-
-**Quality control**
-
 - QA follow-up: `/#/qa-follow-up`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -2942,35 +3059,35 @@ Principal kind: **human**. 13 screen entries and 14 searchable nested destinatio
 
 Principal kind: **human**. 13 screen entries and 13 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
-
-**Quality control**
-
 - QA follow-up: `/#/qa-follow-up`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -2996,32 +3113,32 @@ Principal kind: **human**. 13 screen entries and 13 searchable nested destinatio
 
 Principal kind: **human**. 10 screen entries and 10 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
 
-**Quality control**
+**Results**
 
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -3044,24 +3161,27 @@ Principal kind: **human**. 10 screen entries and 10 searchable nested destinatio
 
 Principal kind: **human**. 8 screen entries and 9 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -3083,34 +3203,40 @@ Principal kind: **human**. 8 screen entries and 9 searchable nested destinations
 
 Principal kind: **human**. 16 screen entries and 22 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
 - Case board: `/#/board`
 
-**Quality control**
+**Quality checks**
 
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -3146,34 +3272,40 @@ Principal kind: **human**. 16 screen entries and 22 searchable nested destinatio
 
 Principal kind: **human**. 18 screen entries and 28 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Benefits mailroom: `/#/mailroom`
 
-**Policy and guidance**
+**Quality checks**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Recheck flagged cases: `/#/second-look`
+
+**Policy**
+
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -3214,18 +3346,17 @@ Principal kind: **human**. 18 screen entries and 28 searchable nested destinatio
 
 Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
@@ -3235,6 +3366,10 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -3273,18 +3408,17 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
@@ -3294,6 +3428,10 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -3320,24 +3458,27 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 Principal kind: **human**. 8 screen entries and 13 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
 
 - Independent assurance: `/#/assurance`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -3363,24 +3504,27 @@ Principal kind: **human**. 8 screen entries and 13 searchable nested destination
 
 Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
 
 - Post-QA audits: `/#/qa-audits`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -3409,68 +3553,71 @@ Agency: `training-state`. Environment: `training`. 18 configured roles.
 
 Principal kind: **human**. 47 screen entries and 73 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- My tasks: `/#/my-tasks`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
-- Extra checks before approval: `/#/pre-approval`
-- Supervisory review: `/#/review`
+- My tasks: `/#/my-tasks`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 - Benefits mailroom: `/#/mailroom`
-- Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
 - Independent assurance: `/#/assurance`
 - Flagged cases: `/#/qa-flagged`
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Federal upload file: `/#/transmittal`
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Audit log: `/#/audit`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Security notices: `/#/security-notices`
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -3557,38 +3704,44 @@ Principal kind: **human**. 47 screen entries and 73 searchable nested destinatio
 
 Principal kind: **human**. 20 screen entries and 31 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- My tasks: `/#/my-tasks`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 
-**Quality control**
+**Quality checks**
 
 - Post-QA audits: `/#/qa-audits`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -3633,16 +3786,13 @@ Principal kind: **human**. 20 screen entries and 31 searchable nested destinatio
 
 Principal kind: **human**. 29 screen entries and 43 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
-- Supervisory review: `/#/review`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
@@ -3651,32 +3801,38 @@ Principal kind: **human**. 29 screen entries and 43 searchable nested destinatio
 - Benefits mailroom: `/#/mailroom`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
+- Supervisory review: `/#/review`
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Post-QA audits: `/#/qa-audits`
 - Flagged cases: `/#/qa-flagged`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
+- Error results: `/#/results`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
-- Error results: `/#/results`
-
-**Performance and improvement**
-
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -3733,56 +3889,59 @@ Principal kind: **human**. 29 screen entries and 43 searchable nested destinatio
 
 Principal kind: **human**. 35 screen entries and 61 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
-- Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
 - Flagged cases: `/#/qa-flagged`
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Federal upload file: `/#/transmittal`
 - Corrective actions: `/#/corrective-actions`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -3857,38 +4016,41 @@ Principal kind: **human**. 35 screen entries and 61 searchable nested destinatio
 
 Principal kind: **human**. 16 screen entries and 29 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 
-**Quality control**
+**Quality checks**
+
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
 
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -3930,20 +4092,23 @@ Principal kind: **human**. 16 screen entries and 29 searchable nested destinatio
 
 Principal kind: **human**. 7 screen entries and 12 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -3968,35 +4133,35 @@ Principal kind: **human**. 7 screen entries and 12 searchable nested destination
 
 Principal kind: **human**. 13 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
-
-**Quality control**
-
 - QA follow-up: `/#/qa-follow-up`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -4023,35 +4188,35 @@ Principal kind: **human**. 13 screen entries and 14 searchable nested destinatio
 
 Principal kind: **human**. 13 screen entries and 13 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
-
-**Quality control**
-
 - QA follow-up: `/#/qa-follow-up`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -4077,32 +4242,32 @@ Principal kind: **human**. 13 screen entries and 13 searchable nested destinatio
 
 Principal kind: **human**. 10 screen entries and 10 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
 
-**Quality control**
+**Results**
 
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -4125,24 +4290,27 @@ Principal kind: **human**. 10 screen entries and 10 searchable nested destinatio
 
 Principal kind: **human**. 8 screen entries and 9 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -4164,34 +4332,40 @@ Principal kind: **human**. 8 screen entries and 9 searchable nested destinations
 
 Principal kind: **human**. 16 screen entries and 22 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
 - Case board: `/#/board`
 
-**Quality control**
+**Quality checks**
 
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -4227,34 +4401,40 @@ Principal kind: **human**. 16 screen entries and 22 searchable nested destinatio
 
 Principal kind: **human**. 18 screen entries and 28 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Benefits mailroom: `/#/mailroom`
 
-**Policy and guidance**
+**Quality checks**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Recheck flagged cases: `/#/second-look`
+
+**Policy**
+
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -4295,18 +4475,17 @@ Principal kind: **human**. 18 screen entries and 28 searchable nested destinatio
 
 Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
@@ -4316,6 +4495,10 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -4354,18 +4537,17 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
@@ -4375,6 +4557,10 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -4401,24 +4587,27 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 Principal kind: **human**. 8 screen entries and 13 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
 
 - Independent assurance: `/#/assurance`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -4444,24 +4633,27 @@ Principal kind: **human**. 8 screen entries and 13 searchable nested destination
 
 Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
 
 - Post-QA audits: `/#/qa-audits`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -4490,68 +4682,71 @@ Agency: `training-state`. Environment: `training`. 18 configured roles.
 
 Principal kind: **human**. 47 screen entries and 73 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- My tasks: `/#/my-tasks`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
-- Extra checks before approval: `/#/pre-approval`
-- Supervisory review: `/#/review`
+- My tasks: `/#/my-tasks`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 - Benefits mailroom: `/#/mailroom`
-- Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
 - Independent assurance: `/#/assurance`
 - Flagged cases: `/#/qa-flagged`
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Federal upload file: `/#/transmittal`
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Audit log: `/#/audit`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Security notices: `/#/security-notices`
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -4638,38 +4833,44 @@ Principal kind: **human**. 47 screen entries and 73 searchable nested destinatio
 
 Principal kind: **human**. 20 screen entries and 31 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- My tasks: `/#/my-tasks`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 
-**Quality control**
+**Quality checks**
 
 - Post-QA audits: `/#/qa-audits`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -4714,16 +4915,13 @@ Principal kind: **human**. 20 screen entries and 31 searchable nested destinatio
 
 Principal kind: **human**. 29 screen entries and 43 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
-- Supervisory review: `/#/review`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
@@ -4732,32 +4930,38 @@ Principal kind: **human**. 29 screen entries and 43 searchable nested destinatio
 - Benefits mailroom: `/#/mailroom`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
+- Supervisory review: `/#/review`
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Post-QA audits: `/#/qa-audits`
 - Flagged cases: `/#/qa-flagged`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
+- Error results: `/#/results`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
-- Error results: `/#/results`
-
-**Performance and improvement**
-
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -4814,56 +5018,59 @@ Principal kind: **human**. 29 screen entries and 43 searchable nested destinatio
 
 Principal kind: **human**. 35 screen entries and 61 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
 - Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
-- Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Quality control**
+**Quality checks**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
 - Flagged cases: `/#/qa-flagged`
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Federal upload file: `/#/transmittal`
 - Corrective actions: `/#/corrective-actions`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Policy and guidance**
+**Policy**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -4938,32 +5145,35 @@ Principal kind: **human**. 35 screen entries and 61 searchable nested destinatio
 
 Principal kind: **human**. 13 screen entries and 16 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
+
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
 
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -4992,20 +5202,23 @@ Principal kind: **human**. 13 screen entries and 16 searchable nested destinatio
 
 Principal kind: **human**. 7 screen entries and 12 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -5030,35 +5243,35 @@ Principal kind: **human**. 7 screen entries and 12 searchable nested destination
 
 Principal kind: **human**. 13 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
-
-**Quality control**
-
 - QA follow-up: `/#/qa-follow-up`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -5085,35 +5298,35 @@ Principal kind: **human**. 13 screen entries and 14 searchable nested destinatio
 
 Principal kind: **human**. 13 screen entries and 13 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
-
-**Quality control**
-
 - QA follow-up: `/#/qa-follow-up`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -5139,32 +5352,32 @@ Principal kind: **human**. 13 screen entries and 13 searchable nested destinatio
 
 Principal kind: **human**. 10 screen entries and 10 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
 
-**Quality control**
+**Results**
 
 - Error results: `/#/results`
-
-**Performance and improvement**
-
 - Corrective actions: `/#/corrective-actions`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -5187,24 +5400,27 @@ Principal kind: **human**. 10 screen entries and 10 searchable nested destinatio
 
 Principal kind: **human**. 8 screen entries and 9 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Quality checks**
 
 - Extra checks before approval: `/#/pre-approval`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -5226,34 +5442,40 @@ Principal kind: **human**. 8 screen entries and 9 searchable nested destinations
 
 Principal kind: **human**. 16 screen entries and 22 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Cases: `/#/cases`
 - Case board: `/#/board`
 
-**Quality control**
+**Quality checks**
 
-- QC summary: `/#/qc`
-- Timeliness: `/#/timeliness`
+- Recheck flagged cases: `/#/second-look`
+
+**Results**
+
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -5289,34 +5511,40 @@ Principal kind: **human**. 16 screen entries and 22 searchable nested destinatio
 
 Principal kind: **human**. 18 screen entries and 28 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Alerts: `/#/alerts`
-- Notifications: `/#/notifications`
 
-**Casework**
+**Cases**
 
 - Benefits mailroom: `/#/mailroom`
 
-**Policy and guidance**
+**Quality checks**
 
-- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Recheck flagged cases: `/#/second-look`
+
+**Policy**
+
+- Living policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Accounts: `/#/accounts`
 - Staff: `/#/staff`
 - Eligibility system: `/#/eligibility-system`
-- Recheck flagged cases: `/#/second-look`
 - AI governance: `/#/ai-governance`
 - Access settings: `/#/access`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
+- Alerts: `/#/alerts`
 
 **Linked detail/account**
 
@@ -5357,18 +5585,17 @@ Principal kind: **human**. 18 screen entries and 28 searchable nested destinatio
 
 Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
@@ -5378,6 +5605,10 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -5416,18 +5647,17 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 Principal kind: **human**. 14 screen entries and 14 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
 - Staff: `/#/staff`
@@ -5437,6 +5667,10 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 - Access reviews: `/#/access-reviews`
 - Emergency access: `/#/emergency`
 - System health: `/#/ops`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -5463,24 +5697,27 @@ Principal kind: **human**. 14 screen entries and 14 searchable nested destinatio
 
 Principal kind: **human**. 8 screen entries and 13 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
 
 - Independent assurance: `/#/assurance`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 
@@ -5506,24 +5743,27 @@ Principal kind: **human**. 8 screen entries and 13 searchable nested destination
 
 Principal kind: **human**. 8 screen entries and 12 searchable nested destinations.
 
-**My queue**
+**Home**
 
 - Home: `/#/`
-- Notifications: `/#/notifications`
 
-**Quality control**
+**Quality checks**
 
 - Post-QA audits: `/#/qa-audits`
 
-**Policy and guidance**
+**Policy**
 
 - Training: `/#/training`
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
-**Administration**
+**Settings**
 
 - Jurisdiction configuration: `/#/configuration`
+
+**Messages**
+
+- Notifications: `/#/notifications`
 
 **Linked detail/account**
 

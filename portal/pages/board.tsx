@@ -134,7 +134,7 @@ export default function Board({ go }: { go: (to: string) => void }) {
         tabIndex={0}
         role="region"
         aria-label="Stages, scroll sideways to see all"
-        className="grid gap-3 pb-2 md:flex md:items-start md:overflow-x-auto"
+        className="relative grid gap-3 pb-2 md:flex md:items-start md:overflow-x-auto"
       >
         {shown.map(({ name, i }) => {
           const list = all.filter((c) => c.stage === i);

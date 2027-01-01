@@ -58,36 +58,20 @@ export const PageHead = ({
   title,
   sub,
   actions,
-  featured = false,
 }: {
   title: string;
   sub?: ReactNode;
   actions?: ReactNode;
-  featured?: boolean;
 }) => {
   // The browser tab names the page with the same words as its heading, so each page has one name.
   useEffect(() => {
     document.title = pageTitle(title);
   }, [title]);
   return (
-    <header
-      className={cn(
-        "workspace-page-head mb-5 flex flex-wrap items-end justify-between gap-4",
-        featured && "is-featured",
-      )}
-    >
+    <header className="workspace-page-head mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0 max-w-3xl">
         <h1 className="font-bold">{title}</h1>
-        {sub && (
-          <p
-            className={cn(
-              "workspace-page-subtitle mt-1.5 text-base",
-              !featured && "text-muted-foreground",
-            )}
-          >
-            {sub}
-          </p>
-        )}
+        {sub && <p className="mt-1.5 text-base text-muted-foreground">{sub}</p>}
       </div>
       {actions && (
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
