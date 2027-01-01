@@ -24,7 +24,7 @@ const bundle = {
   rules: [
     {
       id: "test.medicaid.magi_fpl_pct",
-      jurisdiction: "US",
+      jurisdiction: "CA",
       program: "MEDICAID",
       kind: "parameter",
       title: "Synthetic Medicaid MAGI threshold",
@@ -40,7 +40,7 @@ const bundle = {
     },
     {
       id: "test.chip.income_fpl_pct",
-      jurisdiction: "US",
+      jurisdiction: "CA",
       program: "CHIP",
       kind: "parameter",
       title: "Synthetic CHIP income threshold",
@@ -189,9 +189,7 @@ test("the Rules workspace previews a JSON rule bundle and stores proposals as in
     const taxCorrectionCount = taxCorrections.rules.length;
     assert.ok(taxCorrectionCount > 0, "reviewed tax corrections are available");
     await page
-      .getByText(
-        `Reviewed federal and state tax corrections: ${taxCorrectionCount} rules`,
-      )
+      .getByText(`Reviewed tax corrections: ${taxCorrectionCount} rules`)
       .waitFor();
     await page
       .getByRole("button", {

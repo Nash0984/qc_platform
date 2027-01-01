@@ -355,7 +355,7 @@ export function RuleBundleImport({
           status: "ready" as const,
         })),
       );
-      setFileName("Reviewed federal and state tax corrections");
+      setFileName("Reviewed tax corrections");
       setTaxCorrectionLimitation(bundle.limitation);
       setCaptureBlocked([]);
       setCaptureNextOffset(null);
@@ -515,9 +515,8 @@ export function RuleBundleImport({
           />
           <div className="space-y-2 rounded-md border p-3">
             <p className="text-sm text-muted-foreground">
-              Or load the reviewed corrections for federal and state tax rules.
-              Each record still goes through the same proposal and approval
-              workflow.
+              Or load the reviewed tax corrections you may propose. Each record
+              still goes through the same proposal and approval workflow.
             </p>
             <Button
               type="button"

@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { apiEnv } from "./support.js";
 import { createTestActor } from "./actor_fixture.js";
+import { claimSoftwareOwner } from "../server/auth/software_owner.js";
 import type { createCaseEligibilityScenario } from "./case_eligibility_scenario.js";
 import type { CaseEvidenceService } from "../server/domain/documents/evidence_review.js";
 import type { CaseService } from "../server/domain/cases.js";
@@ -114,13 +115,15 @@ export async function proposeWageRule(
   e: EvidenceEnv,
   scenario: EvidenceScenario,
 ) {
-  const policyActor = await createTestActor(e, {
-    name: "Test policy staff",
+  // The wage rule is federal, so only the software owner may propose and approve it.
+  e.cfg.softwareOwnership.soloApproval = true;
+  const account = await createTestActor(e, {
+    name: "Test software owner",
     roles: ["policy_staff"],
   });
-  const policy = await policyActor.signIn();
-  const director = await e.signin(scenario.emails.director, scenario.password);
-  const proposal = await e.call(policy, "POST", "/api/rule-changes", {
+  await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, account.email);
+  const owner = await account.signIn();
+  const proposal = await e.call(owner, "POST", "/api/rule-changes", {
     record,
     reason:
       "Compare the October 2026 handbook evidence standard in an isolated case.",
@@ -129,7 +132,7 @@ export async function proposeWageRule(
   const { id } = proposal.json as { id: string };
   return async () => {
     const approved = await e.call(
-      director,
+      owner,
       "POST",
       `/api/rule-changes/${id}/decide`,
       { approve: true, note: "Approved for this isolated test case only." },

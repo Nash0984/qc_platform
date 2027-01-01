@@ -58,6 +58,7 @@ test(
     const e = await apiEnv((cfg) => {
       cfg.auth.localSignIn = "demo";
       cfg.softwareOwnership.localSignIn = true;
+      cfg.brand.jurisdictionId = "MD";
     });
     const requestErrors: string[] = [];
     e.app.addHook("onError", async (_request, _reply, error) => {
@@ -87,6 +88,7 @@ test(
         {
           ...base,
           id: TEST_RULE,
+          jurisdiction: "MD",
           title: "Policy document link test threshold",
           value: 50,
           effective: { from: EFFECTIVE_FROM },
