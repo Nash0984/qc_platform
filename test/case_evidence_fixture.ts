@@ -111,10 +111,7 @@ export async function caseEvidenceFixture(
   return { caseId, path, okay, reviewer, supervisor, reviewerId };
 }
 
-export async function proposeWageRule(
-  e: EvidenceEnv,
-  scenario: EvidenceScenario,
-) {
+export async function proposeWageRule(e: EvidenceEnv) {
   // The wage rule is federal, so only the software owner may propose and approve it.
   e.cfg.softwareOwnership.soloApproval = true;
   const account = await createTestActor(e, {

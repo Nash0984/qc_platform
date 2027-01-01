@@ -145,7 +145,7 @@ test("withdrawal blocks access immediately, preserves decisions for audit, and r
     contentHash: string;
     contentBase64: string;
   }>(reviewer, "GET", contentUrl);
-  const approval = await proposeWageRule(e, scenario);
+  const approval = await proposeWageRule(e);
   await approval();
   const sheet = await okay<EvidenceSheet>(supervisor, "GET", path);
   const rule = sheet.requirements[0];

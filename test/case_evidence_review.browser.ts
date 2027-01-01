@@ -39,7 +39,7 @@ test(
     const scenario = await createCaseEligibilityScenario(e);
     const { caseId, path, okay, reviewer, supervisor } =
       await caseEvidenceFixture(e, scenario);
-    const approval = await proposeWageRule(e, scenario);
+    const approval = await proposeWageRule(e);
     cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? "public", WEB_ROOT, {
       recursive: true,
     });
