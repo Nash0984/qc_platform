@@ -9,7 +9,7 @@ Every open work item for qc_platform: defects found outside the file being chang
 
 _Ordered by priority as of 2026-12-12. Tiers run P2 to P7, then unprioritized, then closed. Duplicates were merged in the same pass. Each open entry names the section it came from._
 
-- [P4] 2027-01-01: no check at merge time catches a changed byte in a migration file already run in production, only the deploy itself. `#364` edited the SPDX license line in every already-deployed `server/db/*.sql` file and `schema.sql`. Three deploys (`#364`, `#366`, `#365`) then refused to start (`MigrationChangedError`) until this was found and reverted. Consider a CI step that diffs `server/db/schema.sql` and each numbered file already merged to `main` against the last successfully deployed commit, and fails when one differs with no new migration number added.
+- [Closed 2027-01-01] 2027-01-01: no check at merge time catches a changed byte in a migration file already run in production, only the deploy itself. `#364` edited the SPDX license line in every already-deployed `server/db/*.sql` file and `schema.sql`. Three deploys (`#364`, `#366`, `#365`) then refused to start (`MigrationChangedError`) until this was found and reverted. Closed by adding `migration-immutability` in `scripts/verify.sh` (`npm run verify -- checks`, comparing already-merged `server/db/` SQL files against `origin/main`'s merge-base) and pinning all 47 deployed SHA-256 checksums (`schema.sql` and `001` through `045`, including both `009_*` files) plus merge-base immutability tests in `test/db.migrations.test.ts`.
 
 ## P2: SNAP QC complete (46)
 
