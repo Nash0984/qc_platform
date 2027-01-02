@@ -1,36 +1,21 @@
 {
   "repository": "Nash0984/rules-jawn",
-  "commit": "94234a521eaa2e95c88432a7a2b2507d3b9bbbfc",
+  "commit": "c11c49ca5a0b1c4fec2210df5255674b7296d47b",
   "records": [
-    {
-      "path": "AK/snap/snap-state-opt-bbce-gross-pct-ak.json",
-      "id": "snap.state.opt.bbce-gross-pct.ak",
-      "sha256": "29a40e3a74904f5b24f36ee4fc04197c46917786effa40d2a40533a825aec1c5"
-    },
     {
       "path": "AL/chip/chip-qc-renewal-limit-children.json",
       "id": "chip.qc.renewal.limit.children",
-      "sha256": "8b251cbe0b99db37b16bc983818c51e9f0a66d2bdb3bae5575a92a7241e6f337"
+      "sha256": "4742dbc4a639df535579711dfe3043a38d5470e09a354e5d05d0ffbdc6fb1f9e"
     },
     {
       "path": "AL/medicaid/medicaid-qc-renewal-limit-children.json",
       "id": "medicaid.qc.renewal.limit.children",
-      "sha256": "ddf5d4b34ff47928228019b354027291174a65c78f279677c2cee7aecaf0e9f8"
+      "sha256": "a50eca2b6e8aa18ce09d95642800c555769ea80a075f0407598f9248a99c805d"
     },
     {
-      "path": "AL/snap/snap-state-opt-bbce-gross-pct-al.json",
-      "id": "snap.state.opt.bbce-gross-pct.al",
-      "sha256": "c2f09f3dca4ea5f73815fea1596070d6b03d48024294f6c2d7f7344b6e492938"
-    },
-    {
-      "path": "AR/snap/snap-state-opt-bbce-gross-pct-with-elderly-or-disabled.json",
-      "id": "snap.state.opt.bbce-gross-pct-with-elderly-or-disabled",
-      "sha256": "911ecc2c38a84fb63e42c66c933b358c311c008893653ea9a7df6eda6f22b6de"
-    },
-    {
-      "path": "AR/snap/snap-state-opt-bbce-gross-pct-without-elderly-or-disabled.json",
-      "id": "snap.state.opt.bbce-gross-pct-without-elderly-or-disabled",
-      "sha256": "73735bfa4c8c325b22ad97d449563e7348f98409cd2938a0d13e590a1df94882"
+      "path": "AS/medicaid/medicaid-qc-renewal-noncompliance-applies-as.json",
+      "id": "medicaid.qc.renewal.noncompliance.applies.as",
+      "sha256": "6e84e4244fb7ea377fd40a8b0e5be1bd6bcf61044cee7821d0d71f3aa9ae7eee"
     },
     {
       "path": "AZ/snap/snap-state-hcsua-hh1-3-az.json",
@@ -46,11 +31,6 @@
       "path": "AZ/snap/snap-state-opt-bbce-az.json",
       "id": "snap.state.opt.bbce.az",
       "sha256": "eb7e8f482372459fcd791ab3b0b6325eb735a71fc7beba1e115f1469e09d812e"
-    },
-    {
-      "path": "AZ/snap/snap-state-opt-bbce-gross-pct-az.json",
-      "id": "snap.state.opt.bbce-gross-pct.az",
-      "sha256": "4ac25801271f2a1e3ebea622fa21f3f58f72013f6c10274e829559c7dcfa0fa9"
     },
     {
       "path": "AZ/snap/snap-state-opt-cert-period-lengths-az.json",
@@ -178,11 +158,6 @@
       "sha256": "1c046aa6a92b3bb7ca4dacdbd93df59c97940a3630ef9a03fe839f48b5b1179b"
     },
     {
-      "path": "CA/snap/snap-state-opt-bbce-gross-pct-ca.json",
-      "id": "snap.state.opt.bbce-gross-pct.ca",
-      "sha256": "1e3f799f2ad544c877981ed9f0baa4e14ee4c767992ae50e835ef4b6811b86dd"
-    },
-    {
       "path": "CA/snap/snap-state-opt-cert-period-lengths-ca.json",
       "id": "snap.state.opt.cert-period-lengths.ca",
       "sha256": "bfd8c93b68c89295f3a829d071162b4786e883d88a14950150c5f224680ff65c"
@@ -253,21 +228,6 @@
       "sha256": "93c3b8d641b7728dea29d3499d6e6a1ac21fda8416311e8bcfe67a1674454343"
     },
     {
-      "path": "CO/snap/snap-state-opt-bbce-gross-pct-co.json",
-      "id": "snap.state.opt.bbce-gross-pct.co",
-      "sha256": "d90ddf3e0184c3094969cb772e2f12c4db480a377f087359f8075083bf96a1a8"
-    },
-    {
-      "path": "CT/snap/snap-state-opt-bbce-gross-pct-ct.json",
-      "id": "snap.state.opt.bbce-gross-pct.ct",
-      "sha256": "f66fdc2380888639dcb86c6a00f8f6071a8c16a152ffd3fae92bc2d82ad8fa32"
-    },
-    {
-      "path": "DC/snap/snap-state-opt-bbce-gross-pct-dc.json",
-      "id": "snap.state.opt.bbce-gross-pct.dc",
-      "sha256": "278794c53a5aa9667e9af3f618e429a864ba235cbbead13d7cbd831045be9bd5"
-    },
-    {
       "path": "DE/snap/snap-state-de-cert-elderly-disabled-months.json",
       "id": "snap.state.de.cert-elderly-disabled-months",
       "sha256": "c84c84ce78b12143e8102b600cd5b40fbee0a5d2da5aa3d34d078270934a121c"
@@ -316,11 +276,6 @@
       "path": "DE/snap/snap-state-opt-bbce-de.json",
       "id": "snap.state.opt.bbce.de",
       "sha256": "eae4fc98e0322513ed37395efcf6233b8bea0e17b754506d469cd17163fd4a9b"
-    },
-    {
-      "path": "DE/snap/snap-state-opt-bbce-gross-pct-de.json",
-      "id": "snap.state.opt.bbce-gross-pct.de",
-      "sha256": "a96b9f41fa9e029bfa8d6be7295b0e5304a8c3019f149a5d43dde033d8d0cb41"
     },
     {
       "path": "DE/snap/snap-state-opt-cert-period-lengths-de.json",
@@ -383,39 +338,19 @@
       "sha256": "cd1d1f149cce1a6d2200f128c5e26b7dad26e7298047e045bf69792647214282"
     },
     {
-      "path": "FL/snap/snap-state-opt-bbce-gross-pct-fl.json",
-      "id": "snap.state.opt.bbce-gross-pct.fl",
-      "sha256": "9f85f79e7088ab094bc941d2eed36e81700cb505642923146d02e28e4691ed26"
-    },
-    {
       "path": "GA/chip/chip-ga-income-limit-percent-peachcare-children.json",
       "id": "chip.ga.income-limit-percent.peachcare-children",
       "sha256": "50b6be3f74988da7e2959d0064ad7e7f4070ec28f688ae9e6452a9d27e5a5775"
     },
     {
-      "path": "GA/snap/snap-state-opt-bbce-gross-pct-ga.json",
-      "id": "snap.state.opt.bbce-gross-pct.ga",
-      "sha256": "ae9424bf425740b1a5c9c9f26f97f28232b440cbfb6a08d10bd61e49ed8c6577"
-    },
-    {
-      "path": "GU/snap/snap-state-opt-bbce-gross-pct-gu.json",
-      "id": "snap.state.opt.bbce-gross-pct.gu",
-      "sha256": "afb6610168bab8897aefcbfbf7a44492316336edb6e0f660ceda38b72dae2846"
-    },
-    {
-      "path": "HI/snap/snap-state-opt-bbce-gross-pct-hi.json",
-      "id": "snap.state.opt.bbce-gross-pct.hi",
-      "sha256": "89f3a5df6061c13e23d4c3041af6c1cfb54f09b5448d63c5b0d6fd1ef87edd27"
-    },
-    {
-      "path": "IA/snap/snap-state-opt-bbce-gross-pct-ia.json",
-      "id": "snap.state.opt.bbce-gross-pct.ia",
-      "sha256": "e65300bac45bfda952730e978b4e6a0477bba6f9ce9e02b4bd7fc2b6c21a1ce9"
+      "path": "GU/medicaid/medicaid-qc-renewal-noncompliance-applies-gu.json",
+      "id": "medicaid.qc.renewal.noncompliance.applies.gu",
+      "sha256": "4a459afb218f6a0fae185da544a57b1980bc4b4d335000a4bdc9139a256a2699"
     },
     {
       "path": "IL/snap/snap-state-hcsua-il.json",
       "id": "snap.state.hcsua.il",
-      "sha256": "57444a1831e8f7837fd6baf01dfa850a92db89746477db40d57fefe1fccde33e"
+      "sha256": "290e885bffa5609d74f346d0ab5473239d98640d4f67ef89a7a87f72324471fb"
     },
     {
       "path": "IL/snap/snap-state-il-cat-elig-ebd-gross-pct.json",
@@ -480,12 +415,7 @@
     {
       "path": "IL/snap/snap-state-il-sua-single.json",
       "id": "snap.state.il.sua-single",
-      "sha256": "d4fd6f66968b7b41da2e167fe51f27ed2a31e7b2da3d2a31ac6ebff7f0e7e701"
-    },
-    {
-      "path": "IL/snap/snap-state-opt-bbce-gross-pct-il.json",
-      "id": "snap.state.opt.bbce-gross-pct.il",
-      "sha256": "a7521c6c4a5f4abc90af609b2d79ed7776a065b2162c64396d6ef1da69c23b8e"
+      "sha256": "0c0d6f211515ef2ece6f988cccdcbba3ec6ca2ca1922489173bc4ed01baf2c14"
     },
     {
       "path": "IL/snap/snap-state-opt-bbce-il.json",
@@ -555,12 +485,12 @@
     {
       "path": "IL/snap/snap-state-phone-allowance-il.json",
       "id": "snap.state.phone-allowance.il",
-      "sha256": "7fa13ffe09de0c618f1c76dcbcc1622c9c056360e1c72cc87ad85361bd789319"
+      "sha256": "94d6950cd1892f8bbe955f589d3f57d68d39ed2ab7aa653837a67f6daa3c3bc4"
     },
     {
       "path": "IL/snap/snap-state-sua-il.json",
       "id": "snap.state.sua.il",
-      "sha256": "8507590dc74e256af378122b181145ec97f5a42e9797b80a9c5470f7798c3dbc"
+      "sha256": "afc576975de1b382a33940d4f5d51fa91a006f834b98d1df661812213e79917a"
     },
     {
       "path": "KS/snap/snap-state-ks-sample-active-frame-system.json",
@@ -628,21 +558,6 @@
       "sha256": "eed5feb27d73df33722f371b79611d31f1130aa2c814dc317ce1a10ae5ce3f7f"
     },
     {
-      "path": "KY/snap/snap-state-opt-bbce-gross-pct-ky.json",
-      "id": "snap.state.opt.bbce-gross-pct.ky",
-      "sha256": "38947ba0ae32295caaf35aa2eb05fa368790ac474cac9e749b9824f5876df1d0"
-    },
-    {
-      "path": "LA/snap/snap-state-opt-bbce-gross-pct-la.json",
-      "id": "snap.state.opt.bbce-gross-pct.la",
-      "sha256": "fdd2749b34410f6577d331c3d5305a690646e6e024bc60261114d2bf8196925e"
-    },
-    {
-      "path": "MA/snap/snap-state-opt-bbce-gross-pct-ma.json",
-      "id": "snap.state.opt.bbce-gross-pct.ma",
-      "sha256": "5e52fc224fcc46f8f00e82226530ba708a7fab8a7851f48ad9b5cd398297c708"
-    },
-    {
       "path": "MD/snap/snap-state-hcsua-md.json",
       "id": "snap.state.hcsua.md",
       "sha256": "3242612691d66829927f4bb7ce2479ef82dbf9cde26113e8941c0f6cb722b12e"
@@ -661,11 +576,6 @@
       "path": "MD/snap/snap-state-md-liheap-route-without-elderly-disabled.json",
       "id": "snap.state.md.liheap-route-without-elderly-disabled",
       "sha256": "78e1d2afc0541aa25388fd4484c402726f9049f1112c1436df3da6266f1b6e34"
-    },
-    {
-      "path": "MD/snap/snap-state-opt-bbce-gross-pct-md.json",
-      "id": "snap.state.opt.bbce-gross-pct.md",
-      "sha256": "337af4f44a5ad6f472012211e666a0b6060a900c2594617269e322e2a910dc8d"
     },
     {
       "path": "MD/snap/snap-state-opt-bbce-md.json",
@@ -691,11 +601,6 @@
       "path": "MD/snap/snap-state-opt-comparable-disq-md.json",
       "id": "snap.state.opt.comparable-disq.md",
       "sha256": "3b69354899decf340719129516f7709f9945188c473732718d897adc7991c344"
-    },
-    {
-      "path": "MD/snap/snap-state-opt-drug-felony-md.json",
-      "id": "snap.state.opt.drug-felony.md",
-      "sha256": "493d40c227a45be702f9ae7014cf933f0e0113b3bc3daa30eb240d23cadcbba6"
     },
     {
       "path": "MD/snap/snap-state-opt-et-programs-md.json",
@@ -778,11 +683,6 @@
       "sha256": "b246dc54907de32720215c60e484b0c28fbfb5b4eaff5649a85f3a99ce931763"
     },
     {
-      "path": "ME/snap/snap-state-opt-bbce-gross-pct-me.json",
-      "id": "snap.state.opt.bbce-gross-pct.me",
-      "sha256": "31274bff98496e2f211ce671dec7cf296b286c7157ad4accffec8d7ef785b83f"
-    },
-    {
       "path": "ME/snap/snap-state-opt-bbce-me.json",
       "id": "snap.state.opt.bbce.me",
       "sha256": "458b2550f8b8fa52134e1aca18a7c8689bfe595e9e7716637ea7e0f2a4f2d070"
@@ -858,11 +758,6 @@
       "sha256": "0ee2e5a519086fed612b6985985e2fecc8e697154ae5813a1e673fbed465935a"
     },
     {
-      "path": "MI/snap/snap-state-opt-bbce-gross-pct-mi.json",
-      "id": "snap.state.opt.bbce-gross-pct.mi",
-      "sha256": "b19604c39511d4b9b79006de300a01cf659201a4ac5f323c6c799febb4a9c7a2"
-    },
-    {
       "path": "MN/chip/chip-mn-income-limit-percent-fcep.json",
       "id": "chip.mn.income-limit-percent.fcep",
       "sha256": "e1fd5f3720f9a976dd695e2fa98b266f6c809638789044f1a56005346f6f3806"
@@ -896,11 +791,6 @@
       "path": "MN/medicaid/medicaid-mn-income-limit-percent-young-adults-19-to-20.json",
       "id": "medicaid.mn.income-limit-percent.young-adults-19-to-20",
       "sha256": "f9924c3c3b782cc8b1b385cd46d5074d044935d5b68154e527ca2d52d6a43acf"
-    },
-    {
-      "path": "MN/snap/snap-state-opt-bbce-gross-pct-mn.json",
-      "id": "snap.state.opt.bbce-gross-pct.mn",
-      "sha256": "b06a0a2dbc2eaaafa820d6b4a2e17ae968f3ee7ce69cff880b5b3a3d02b5c649"
     },
     {
       "path": "MO/snap/snap-state-opt-bbce-mo.json",
@@ -968,29 +858,9 @@
       "sha256": "e1e4ec8d7237d22b80d09c0f40099bddfae594c0b76063da9c2b0a7a1a3dfe4b"
     },
     {
-      "path": "MT/snap/snap-state-opt-bbce-gross-pct-mt.json",
-      "id": "snap.state.opt.bbce-gross-pct.mt",
-      "sha256": "d7ff5250439db71000bd6600e02c97126abbd3b94495e289505b845df2688257"
-    },
-    {
-      "path": "NC/snap/snap-state-opt-bbce-gross-pct-nc.json",
-      "id": "snap.state.opt.bbce-gross-pct.nc",
-      "sha256": "a08aca4c4b1bf887cd5632f0c6029ba0ff7226a0194cfc66ab2fe67a8c1722e0"
-    },
-    {
-      "path": "ND/snap/snap-state-opt-bbce-gross-pct-nd.json",
-      "id": "snap.state.opt.bbce-gross-pct.nd",
-      "sha256": "038dce3d548dc4143b1aaadd82185c65fc6098779605cff9d659055e7d2a9765"
-    },
-    {
-      "path": "NE/snap/snap-state-opt-bbce-gross-pct-ne.json",
-      "id": "snap.state.opt.bbce-gross-pct.ne",
-      "sha256": "c358b2582cfd79cb6536ba8e06aa151b9a6b1ec4a8d8818e25294e61e8b05ebf"
-    },
-    {
-      "path": "NH/snap/snap-state-opt-bbce-gross-pct-nh.json",
-      "id": "snap.state.opt.bbce-gross-pct.nh",
-      "sha256": "9bc8c67fc03928368bcd46c376f062a428538919e378de7072069b41bacdc382"
+      "path": "MP/medicaid/medicaid-qc-renewal-noncompliance-applies-mp.json",
+      "id": "medicaid.qc.renewal.noncompliance.applies.mp",
+      "sha256": "91e756a602097dcc4c6f748f5446e832714b3fb7cc63936fd5686312cf8ba1d8"
     },
     {
       "path": "NJ/snap/snap-state-nj-cert-period-min-months.json",
@@ -1041,11 +911,6 @@
       "path": "NJ/snap/snap-state-nj-sua-update-method.json",
       "id": "snap.state.nj.sua-update-method",
       "sha256": "3a50920ad0b3768683427c582cd90a6b0e3e8eb5e82aeca26471e5ae7eb0e4f6"
-    },
-    {
-      "path": "NJ/snap/snap-state-opt-bbce-gross-pct-nj.json",
-      "id": "snap.state.opt.bbce-gross-pct.nj",
-      "sha256": "44a81cbd118fd0362dcd3fb958926e27edbc58f15da9e20753211d43e7719db4"
     },
     {
       "path": "NJ/snap/snap-state-opt-bbce-nj.json",
@@ -1111,16 +976,6 @@
       "path": "NJ/snap/snap-state-opt-work-disq-period-nj.json",
       "id": "snap.state.opt.work-disq-period.nj",
       "sha256": "ee5a2abfaff353ac7a619043a0c2cb45d13e3312dea4a96a39ea9ae1f2e07549"
-    },
-    {
-      "path": "NM/snap/snap-state-opt-bbce-gross-pct-nm.json",
-      "id": "snap.state.opt.bbce-gross-pct.nm",
-      "sha256": "17102a33580dae5085a37d651b83cc65824fc104d906b5a464abc79d4a995a1b"
-    },
-    {
-      "path": "NV/snap/snap-state-opt-bbce-gross-pct-nv.json",
-      "id": "snap.state.opt.bbce-gross-pct.nv",
-      "sha256": "ff909d1f2fee348c5ab5029a309846384308b2239e68c7f31650283dcb396c93"
     },
     {
       "path": "NY/snap/snap-state-hcsua-nassau-suffolk.json",
@@ -1211,16 +1066,6 @@
       "path": "NY/snap/snap-state-ny-verification-days-initial.json",
       "id": "snap.state.ny.verification-days-initial",
       "sha256": "f1c02aeabfebbdb1250d7eb56f50dd1d457805aad8c270a84283699b62cf4809"
-    },
-    {
-      "path": "NY/snap/snap-state-opt-bbce-gross-pct-depcare.json",
-      "id": "snap.state.opt.bbce-gross-pct-depcare",
-      "sha256": "8563c1c0030a831da8dfb8365ee4365909877d5394139aeb77f53286f262b6a8"
-    },
-    {
-      "path": "NY/snap/snap-state-opt-bbce-gross-pct-earned.json",
-      "id": "snap.state.opt.bbce-gross-pct-earned",
-      "sha256": "335567272df68e8a88214c0e48b095f6fb66341ffd6a5d022039d77f56c82ec9"
     },
     {
       "path": "NY/snap/snap-state-opt-bbce-ny.json",
@@ -1323,21 +1168,6 @@
       "sha256": "7c79678cf0d84a89c09dd875a41ac57f408ccb768853d4b6338ebd956b1ba238"
     },
     {
-      "path": "OK/snap/snap-state-opt-bbce-gross-pct-ok.json",
-      "id": "snap.state.opt.bbce-gross-pct.ok",
-      "sha256": "9de0192da722693ecaa0422d1b6cc2a98decbe898bb1e1df9adef2e63ac349f6"
-    },
-    {
-      "path": "OR/snap/snap-state-opt-bbce-gross-pct-or.json",
-      "id": "snap.state.opt.bbce-gross-pct.or",
-      "sha256": "90128a1a434188fe89c7c45fa0914fc01e0649c79a025eaf7cfbbfc85076870d"
-    },
-    {
-      "path": "PA/snap/snap-state-opt-bbce-gross-pct-pa.json",
-      "id": "snap.state.opt.bbce-gross-pct.pa",
-      "sha256": "78471fc244a81e8fd1f029117e7f2a9532c0f4d0f54ab370fed404f8726797b5"
-    },
-    {
       "path": "PA/snap/snap-state-opt-bbce-pa.json",
       "id": "snap.state.opt.bbce.pa",
       "sha256": "930df9c0fc97f1987d5ed9be65ceb34d4abcc1d7867959ca53e26f816cf35210"
@@ -1365,7 +1195,7 @@
     {
       "path": "PA/snap/snap-state-opt-drug-felony-pa.json",
       "id": "snap.state.opt.drug-felony.pa",
-      "sha256": "30130966b9083995ed108aa27e564d2d2ee8c55a262bf75ed977aa764518d713"
+      "sha256": "e46df021c12ed51d36ac1f56de235e1fada038e1865868bf50268f7d4e0479a4"
     },
     {
       "path": "PA/snap/snap-state-opt-et-programs-pa.json",
@@ -1453,19 +1283,9 @@
       "sha256": "7a914d5955579d0e8e681e76248f05a9730556656e2516917afa8122818271d7"
     },
     {
-      "path": "RI/snap/snap-state-opt-bbce-gross-pct-ri.json",
-      "id": "snap.state.opt.bbce-gross-pct.ri",
-      "sha256": "26b2dd2f5d0c8af6d6c54ac4b2a9360a9076214f1ef0c25fcacf7cc981015afd"
-    },
-    {
-      "path": "SC/snap/snap-state-opt-bbce-gross-pct-sc.json",
-      "id": "snap.state.opt.bbce-gross-pct.sc",
-      "sha256": "0c14caa1c9f01d5cb922bc372c6744c697531394572f6c4ce261e13b1fde6d01"
-    },
-    {
-      "path": "TX/snap/snap-state-opt-bbce-gross-pct-tx.json",
-      "id": "snap.state.opt.bbce-gross-pct.tx",
-      "sha256": "8f8752986599c133c000bbbee50fb6d3d99ebdaf06939e6203795cc964b4a500"
+      "path": "PR/medicaid/medicaid-qc-renewal-noncompliance-applies-pr.json",
+      "id": "medicaid.qc.renewal.noncompliance.applies.pr",
+      "sha256": "50e254b8d4b822513f20f66e643ea34bcf7ed7362789e819fdf5f05f32e0aefb"
     },
     {
       "path": "US/earned-income-tax-credit/federal-eitc-agi-limit-joint.json",
@@ -1508,14 +1328,19 @@
       "sha256": "51a4d243a7bae45ee5a850e4efb2fe4891cd42bfd613bbdc4f47029596a6e20b"
     },
     {
+      "path": "US/medicaid/medicaid-qc-renewal-noncompliance-applies-us.json",
+      "id": "medicaid.qc.renewal.noncompliance.applies.us",
+      "sha256": "bffade13d50be98f406822e1443ee12dbf27c0d44db7c4d04bdc551aa557aab5"
+    },
+    {
       "path": "US/medicaid/medicaid-qc-renewal-noncompliance-receipt-days.json",
       "id": "medicaid.qc.renewal.noncompliance.receipt-days",
-      "sha256": "77d1db0bb493790e991ffb3e4a4adfc326ea3d45e518e4e1d4d342a7a2aedcf0"
+      "sha256": "c9968e1d15cae03f4450d9bcab3174e3f9e0969214b2ecc5a449dfc27e3a7eb9"
     },
     {
       "path": "US/medicaid/medicaid-qc-renewal-noncompliance-response-days.json",
       "id": "medicaid.qc.renewal.noncompliance.response-days",
-      "sha256": "1e8e55dfe18f6eae03b6f5c9a961a888b017f2d3d1026dcfa819609bdbc916bd"
+      "sha256": "ea4684b94080b91048e5a6ec2cbf05d55a7c6ed08b0975660491224e1dba7647"
     },
     {
       "path": "US/snap/qc-any-element-natures.json",
@@ -3248,6 +3073,16 @@
       "sha256": "c2ac538102057e9b33dc485f7fe0652b2597cb7f9ced9ae5ddfc2690f83bd22f"
     },
     {
+      "path": "US/snap/snap-qc-obbb-abawd-misapplication-exclusion-end.json",
+      "id": "snap.qc.obbb-abawd-misapplication-exclusion-end",
+      "sha256": "04050a7e5a98f41da5dd581a21168e1d8563bc454b38fbabd1a1f55b8741ae17"
+    },
+    {
+      "path": "US/snap/snap-qc-obbb-alien-misapplication-exclusion-end.json",
+      "id": "snap.qc.obbb-alien-misapplication-exclusion-end",
+      "sha256": "be7cf22f123f1e159835f47d5bfcd8c6afa7ce46f132eacc865453b2cf6ac890"
+    },
+    {
       "path": "US/snap/snap-recert-interview-max-months.json",
       "id": "snap.recert.interview-max-months",
       "sha256": "546c128873b122cb37a6751d6c8fe8a8f34391554fe075f3236c457161b4e4b0"
@@ -3675,17 +3510,12 @@
     {
       "path": "VA/snap/snap-state-hcsua-hh1-3-va.json",
       "id": "snap.state.hcsua.hh1-3.va",
-      "sha256": "e354286e6be668f7ee234a13ca193564439152bb4357f015290eade24cf77b21"
+      "sha256": "c34925626c5a25b3bc486fa7eb4f1c7557e78d032790991336187c2ebcca1544"
     },
     {
       "path": "VA/snap/snap-state-hcsua-hh4plus-va.json",
       "id": "snap.state.hcsua.hh4plus.va",
-      "sha256": "574f30a1c51fb1e355140725b378bb3c0470b2aaf1e8ccfbcb1cf9b01ec39e2f"
-    },
-    {
-      "path": "VA/snap/snap-state-opt-bbce-gross-pct-va.json",
-      "id": "snap.state.opt.bbce-gross-pct.va",
-      "sha256": "86a100f27a68ce6632fb2adea8be4286ddfa6bd56c25ae56114016b33930ad15"
+      "sha256": "5f54c38f8c735b85ffdeba1d55d417d2a932cef0dca1e852daf4bf37dc8f17ae"
     },
     {
       "path": "VA/snap/snap-state-opt-bbce-va.json",
@@ -3793,29 +3623,9 @@
       "sha256": "34167873ff16362ae1503c4513089231f7fe3c048c27516adb40a412e4c0f7fe"
     },
     {
-      "path": "VI/snap/snap-state-opt-bbce-gross-pct-vi.json",
-      "id": "snap.state.opt.bbce-gross-pct.vi",
-      "sha256": "3d4a71047515b9b3a9776eb40a4fc41b5906b7d89e2d24d179a1801231bca5ed"
-    },
-    {
-      "path": "VT/snap/snap-state-opt-bbce-gross-pct-vt.json",
-      "id": "snap.state.opt.bbce-gross-pct.vt",
-      "sha256": "a7fc71e55ab58305bfc8f45373c2d875a9b6786626e668fb34b042bab61c1742"
-    },
-    {
-      "path": "WA/snap/snap-state-opt-bbce-gross-pct-wa.json",
-      "id": "snap.state.opt.bbce-gross-pct.wa",
-      "sha256": "7e593500088ab47c0fc32adb9cb188201eb6fa84fe4dcb44479548ae6c5fad90"
-    },
-    {
-      "path": "WI/snap/snap-state-opt-bbce-gross-pct-wi.json",
-      "id": "snap.state.opt.bbce-gross-pct.wi",
-      "sha256": "396553d223ababf84c521a12e46f46a4cdd8ab1cda54873516851e74584fad93"
-    },
-    {
-      "path": "WV/snap/snap-state-opt-bbce-gross-pct-wv.json",
-      "id": "snap.state.opt.bbce-gross-pct.wv",
-      "sha256": "d5cce670410dfee5f49cbd1fed9455680ac11bcf4263cb14036bb7d0b289aa8f"
+      "path": "VI/medicaid/medicaid-qc-renewal-noncompliance-applies-vi.json",
+      "id": "medicaid.qc.renewal.noncompliance.applies.vi",
+      "sha256": "ea648e6c5cebb34142dedec73ce17595bbba5c51b266a1b36e25dfe31eda0139"
     }
   ]
 }
