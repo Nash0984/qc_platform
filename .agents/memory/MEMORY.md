@@ -1,6 +1,5 @@
 - [Preview database isolation](preview-database-isolation.md) — Use only fabricated case data; comprehensive coverage must come from explicit, isolated fixtures, never startup generation.
 - [Database deployment evidence](database-deployment-evidence.md) — Use the existing multi-jurisdiction procurement evidence; local migrations do not select a deployment database.
-- [Replit toolchain persistence](replit-toolchain.md) — Use the 26.05 Nix channel for local Node 26; keep npm unpinned and reload after system-package changes.
 - [Authentication boundary](authentication-boundary.md) — Agency-owned, provider-neutral sign-in; preserve QC authorization, explicit ownership, recovery, and identity isolation.
 - [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.
 - [Source reuse authorization](bgl-reuse-authorization.md) — Portfolio reuse is authorized; MAIVE methods and contextual examples are adaptable, not Maryland-only. Preserve provenance and verify application.
