@@ -206,7 +206,7 @@ test("independent Alabama Medicaid and ALL Kids renewal replays verify correctio
     `SELECT record FROM rule_records
      WHERE status = 'active' AND jurisdiction = 'AL'
        AND id LIKE '%.qc.renewal.%'
-     ORDER BY id`,
+     ORDER BY id, effective_from`,
   );
   const expected = readRuleFiles()
     .filter(
@@ -216,7 +216,11 @@ test("independent Alabama Medicaid and ALL Kids renewal replays verify correctio
         rule.id.includes(".qc.renewal."),
     )
     .map(({ rule }) => rule)
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .sort(
+      (a, b) =>
+        a.id.localeCompare(b.id) ||
+        a.effective.from.localeCompare(b.effective.from),
+    );
   assert.equal(installed.rows.length, expected.length);
   assert.deepEqual(
     installed.rows.map(({ record }) => record),
